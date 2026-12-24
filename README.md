@@ -153,7 +153,9 @@ is shown moves it there. Escape on a Fullscreen Table View window switches it to
 **Appearance…** in the File dialog picks the Theme: Default, Dark, Light, Parchment or High contrast. It colours the DM
 View and, on both screens at once, what is drawn on the Map. A first
 start is in Default, and an update from v1.3.0 or older moves you from Dark to Default once; pick Dark again and it stays.
-**Customise** makes a copy to edit, and **Export…** and **Import…** share a Theme as a `.theme.json` file; colours
+**Customise** makes a copy to edit: four main colours, and the rest under **On the Map** and **All colours**, which fold
+open. While you pick a colour only the DM View follows; players see the colour you end on, once you close the picker.
+**Export…** and **Import…** share a Theme as a `.theme.json` file; colours
 missing from a file are Dark's. The Theme is kept on this computer, not in the Project.
 
 ## Development

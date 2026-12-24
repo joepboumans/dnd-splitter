@@ -21,9 +21,12 @@ PCs and sides, Concentration), the Grid, the Ruler, the Fog and the Backdrop are
 
 ## Shape
 
-- `THEME_ROLES` (40 roles), `MAIN_ROLES` shown first, the 13 `MAP_ROLES` not in the Theme editor yet (#423); `Theme`: `name`, `mode`, `colours`.
+- `THEME_ROLES` (40 roles), `MAIN_ROLES` first in the Theme editor, the 13 `MAP_ROLES` under "On the Map", the rest
+  under "All colours", each by its `ROLE_NAMES` name; `Theme`: `name`, `mode`, `colours`.
 - Drawing code asks `mapColour(role)` (`src/renderer/src/render/mapColours.ts`) as it draws; `mapColours(theme)` makes the
   13 `#rrggbb`. The DM View sets them through `MapView.setMapColours`, the Table View window from `onTheme` (`app:theme`).
+- While a colour is dragged in the editor, `App` holds a `draftTheme` that only the DM View draws; the Table View gets the
+  saved Theme once the drag ends (#423).
 - A Token or Effect Marker with colour null in a view is drawn in `map-token` or `map-marker`.
 - `Appearance`: `themeName` plus the DM's `custom` Themes; `READY_MADE_THEMES`: Default, Dark, Light, Parchment, High contrast.
 - `DEFAULT` is the Theme of a first start and the fallback when the chosen one is gone. `DARK` fills the roles a Theme
@@ -32,8 +35,8 @@ PCs and sides, Concentration), the Grid, the Ruler, the Fog and the Backdrop are
   and keeps an own Theme named "Default" as "Default (2)".
 - `movedFromDark`: `readSettings` moves Dark to Default once; `movedToDefaultTheme` in the settings remembers it.
 
-Citations: `src/shared/theme.ts:1`, `:9`, `:15`, `:33`, `:40`, `:53`, `:69`, `:82`, `:139`, `:142`, `:162`, `:185`, `:191`, `:212`;
-`src/renderer/src/render/mapColours.ts:8`, `:15`; `src/main/projectStore.ts:73`, `:104`; `src/main/index.ts:37`, `:132`, `:565`; `src/renderer/src/dm/App.tsx:296`, `:628`;
+Citations: `src/shared/theme.ts:1`, `:9`, `:15`, `:42`, `:49`, `:62`, `:78`, `:91`, `:148`, `:151`, `:171`, `:194`, `:200`, `:221`;
+`src/renderer/src/render/mapColours.ts:8`, `:15`; `src/main/projectStore.ts:73`, `:104`; `src/main/index.ts:37`, `:132`, `:565`; `src/renderer/src/dm/App.tsx:297`, `:631`;
 `src/renderer/src/player/main.ts:206`.
 
 ## Connected to

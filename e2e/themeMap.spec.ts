@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { DARK, MAP_ROLES, type Theme } from '../src/shared/theme'
 import { mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, showTableViewWindow, tableViewSettings, tick, unsent, windowFor, withApp } from './electronApp'
 import { coloursIn, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -241,3 +242,81 @@ test('lines, the selection, the placer, a Ping and the Table View rectangle take
     undefined,
     { scale: 2 },
   ))
+
+test('while the DM drags a Map colour only the DM View follows; the table gets the colour the drag ends on (#423)', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    // An own Theme that does not dim the Map behind a dialog, so its colours can be read while the editor is open.
+    await dm.evaluate((colours) => window.dndSplitter.setAppearance({ themeName: 'Mine', custom: [{ name: 'Mine', mode: 'dark', colours }] }), { ...DARK.colours, backdrop: 'rgba(0, 0, 0, 0)' })
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'medium', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1400, y: 700 } }] })
+      if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 315 } })
+      await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 140, y: 560 }, sizeFt: 5 } })
+      await api.dispatch({ type: 'fitTableViewRectToMap' })
+    }, [...solidPng(1400, 700, [60, 90, 60])])
+    await showTableViewWindow(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
+    await mapFollowed(dm)
+
+    const places = { 'Default Token': { x: 105, y: 338 }, 'Default Effect Marker': { x: 140, y: 560 } }
+    const drawn = async (page: Page, name: keyof typeof places) => hex((await pixelsAt(page, dm, await onScreen(page, [places[name]])))[0])
+    // Every Theme the Table View window is told, so not even a flash between two screenshots goes unseen.
+    await player.evaluate(() => {
+      const told: Theme[] = []
+      Object.assign(window, { told })
+      window.dndSplitter.onTheme((theme) => told.push(theme))
+    })
+    const told = () => player.evaluate(() => (window as unknown as { told: Theme[] }).told)
+
+    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
+    const dialog = dm.getByRole('dialog', { name: 'Appearance' })
+    await dialog.getByText('On the Map', { exact: true }).click()
+
+    let changes = 0
+    for (const [name, role, before] of [['Default Token', 'map-token', TODAY.token], ['Default Effect Marker', 'map-marker', TODAY.marker]] as const) {
+      const field = dialog.getByLabel(name, { exact: true })
+      await expect(field).toHaveValue(before)
+      for (const page of [dm, player]) await expect.poll(() => drawn(page, name)).toBe(before)
+      for (const colour of ['#2040c0', '#20c0c0', '#20c040']) {
+        // As the browser's colour picker does while its thumb is dragged.
+        await field.evaluate((input, colour) => {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, colour)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }, colour)
+        await expect.poll(() => drawn(dm, name), { message: `${name} dragged to ${colour} on the DM View` }).toBe(colour)
+        expect(await drawn(player, name), `${name} on the table while it is dragged`).toBe(before)
+      }
+      if (shots) {
+        await dm.screenshot({ path: `${shots}/theme-drag-${role}-dm.png` })
+        await player.screenshot({ path: `${shots}/theme-drag-${role}-table.png` })
+      }
+      expect(await told()).toHaveLength(changes)
+      await field.evaluate((input) => input.dispatchEvent(new Event('change', { bubbles: true })))
+      await expect.poll(() => drawn(player, name)).toBe('#20c040')
+      expect(await drawn(dm, name)).toBe('#20c040')
+      expect((await told()).map((t) => t.colours[role])).toEqual([...Array(changes).fill(before), '#20c040'])
+      changes++
+    }
+
+    // Each of the 13 has its own field, and its colour is what the table is told.
+    const fields = {
+      'map-table-view': 'Table View rectangle', 'map-table-view-zoomed': 'Table View rectangle, zoomed', 'map-selection': 'Selection and shapes being drawn',
+      'map-area-revealed': 'Revealed Area outline', 'map-area-hidden': 'Hidden Area outline', 'map-path': 'Path', 'map-turn': 'Turn ring', 'map-ping': 'Ping',
+      'map-placer': 'Placer', 'map-token': 'Default Token', 'map-marker': 'Default Effect Marker', 'map-condition': 'Condition Icon background',
+      'map-custom-condition': 'Custom Condition background',
+    }
+    expect(Object.keys(fields)).toEqual([...MAP_ROLES])
+    for (const [i, [role, name]] of Object.entries(fields).entries()) {
+      const colour = `#1020${(16 + i).toString(16)}`
+      await dialog.getByLabel(name, { exact: true }).fill(colour)
+      await expect.poll(async () => (await told()).at(-1)!.colours[role as keyof Theme['colours']], { message: name }).toBe(colour)
+    }
+  }))

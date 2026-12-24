@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { READY_MADE_THEMES, THEME_ROLES } from '../src/shared/theme'
-import { settled, startCombat, tick, withApp } from './electronApp'
+import { resizeDm, settled, startCombat, tick, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -200,6 +200,85 @@ test('an own Theme called Default from v1.3.0 is kept as “Default (2)”, stil
       await expect(dialog.getByRole('radio', { name: 'Default (2)', exact: true })).toBeChecked()
       await expect(dialog.getByRole('radio', { name: 'Default', exact: true })).not.toBeChecked()
     }, userData)))
+
+test('the Theme editor shows four colours, folds the rest open from the keyboard, and scrolls inside itself at 1280×800 (#423)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    const dialog = await openAppearance(dm)
+    await dialog.getByRole('button', { name: 'Customise' }).click()
+    const editor = dialog.getByRole('region', { name: 'Edit Theme' })
+    const rows = editor.locator('.field:visible')
+    await expect(rows.locator('> span:first-child')).toHaveText(['Name', 'Mode', 'Background', 'Panel', 'Text', 'Accent'])
+
+    // What a screen reader is told of a section: its name, and whether it is open.
+    const cdp = await dm.context().newCDPSession(dm)
+    const announced = async (name: string) => {
+      const { nodes } = await cdp.send('Accessibility.getFullAXTree')
+      return nodes.flatMap((n) => (n.name?.value === name ? (n.properties ?? []).filter((p) => p.name === 'expanded').map((p) => p.value.value) : []))
+    }
+    for (const [name, key, count] of [['On the Map', 'Enter', 13], ['All colours', 'Space', 23]] as const) {
+      const before = await rows.count()
+      const heading = editor.locator('summary', { hasText: name })
+      for (let i = 0; i < 40 && !(await heading.evaluate((el) => el === document.activeElement)); i++) await dm.keyboard.press('Tab')
+      await expect(heading).toBeFocused()
+      expect(await announced(name)).toEqual([false])
+      await dm.keyboard.press(key)
+      await expect(rows).toHaveCount(before + count)
+      expect(await announced(name)).toEqual([true])
+      await dm.keyboard.press(key)
+      await expect(rows).toHaveCount(before)
+      await dm.keyboard.press(key)
+      await expect(rows).toHaveCount(before + count)
+    }
+
+    // Every colour has a name of its own in words, on one line, with its field beside it and level with the others.
+    const names = await rows.locator('> span:first-child').allTextContents()
+    expect(names).toHaveLength(2 + THEME_ROLES.length)
+    expect(new Set(names).size).toBe(names.length)
+    for (const name of names) expect(name).toMatch(/^[A-Z][A-Za-z ,]+$/)
+
+    const box = (await dialog.boundingBox())!
+    const page = await dm.evaluate(() => ({ height: innerHeight, scrolls: document.scrollingElement!.scrollHeight > innerHeight }))
+    expect(page.scrolls).toBe(false)
+    expect(box.y).toBeGreaterThanOrEqual(16)
+    expect(box.y + box.height).toBeLessThanOrEqual(page.height - 16)
+    expect(box.width).toBeLessThanOrEqual(480)
+    const body = dialog.locator('.modal-body')
+    expect(await body.evaluate((el) => [el.scrollHeight > el.clientHeight, el.scrollWidth > el.clientWidth])).toEqual([true, false])
+
+    const boxes = await rows.evaluateAll((rows) =>
+      rows.map((row) => {
+        const [label, field] = [row.children[0], row.children[1]]
+        const text = document.createRange()
+        text.selectNodeContents(label)
+        const { top, bottom } = row.getBoundingClientRect()
+        const { left, right, width, height } = field.getBoundingClientRect()
+        return { top, bottom, left, right, width, height, textRight: text.getBoundingClientRect().right, lines: text.getClientRects().length }
+      }),
+    )
+    for (const [i, row] of boxes.entries()) {
+      expect(row, names[i]).toMatchObject({ lines: 1, left: boxes[0].left })
+      expect(row.textRight, names[i]).toBeLessThanOrEqual(row.left)
+      expect(row.right, names[i]).toBeLessThanOrEqual(box.x + box.width)
+      expect(row.height, names[i]).toBeGreaterThanOrEqual(16)
+      expect(row.width, names[i]).toBeGreaterThan(24)
+      if (i) expect(row.top, names[i]).toBeGreaterThanOrEqual(boxes[i - 1].bottom)
+    }
+    if (shots) await dm.screenshot({ path: join(shots, 'theme-editor-end.png') })
+
+    // It scrolls from top to bottom under its title.
+    const title = dialog.getByRole('heading', { name: 'Appearance' })
+    await body.hover()
+    await dm.mouse.wheel(0, -3000)
+    await expect(dialog.getByRole('radio', { name: 'Default', exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(title).toBeInViewport({ ratio: 1 })
+    if (shots) await dm.screenshot({ path: join(shots, 'theme-editor-top.png') })
+    await dm.mouse.wheel(0, 3000)
+    // Not quite 1: the end of the scroll is rounded to a whole pixel.
+    await expect(dialog.getByRole('button', { name: 'Delete Theme' })).toBeInViewport({ ratio: 0.95 })
+    await expect(title).toBeInViewport({ ratio: 1 })
+    if (shots) await dm.screenshot({ path: join(shots, 'theme-editor-bottom.png') })
+  }))
 
 test('“No Map yet.” and the Lair bar’s Used can be read in every ready-made Theme (#420)', () =>
   withApp(async (_app, dm) => {

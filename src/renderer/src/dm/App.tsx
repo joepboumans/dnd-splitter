@@ -18,7 +18,7 @@ import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
-import { currentTheme, mapColours } from '../../../shared/theme'
+import { currentTheme, mapColours, type Theme } from '../../../shared/theme'
 import { MapColoursContext } from './mapColoursContext'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
@@ -305,9 +305,12 @@ export function App() {
   const [model, setModel] = useState<DmViewModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const appearance = appearanceOf(status)
+  /** The Theme as a colour being dragged in its editor would make it: for the DM View only, until it is saved (#423). */
+  const [draftTheme, setDraftTheme] = useState<Theme | null>(null)
+  const theme = useMemo(() => draftTheme ?? currentTheme(appearance), [draftTheme, appearance])
+  useEffect(() => applyTheme(theme), [theme])
+  const onTheMap = useMemo(() => mapColours(theme), [theme])
   const animations = status?.animations ?? true
-  useEffect(() => applyTheme(currentTheme(appearance)), [appearance])
-  const onTheMap = useMemo(() => mapColours(currentTheme(appearance)), [appearance])
   const [tool, setTool] = useState<Tool>('select')
   /** The Fog brush's radius in feet (ADR-0030), kept until the app restarts. */
   const [fogBrushFt, setFogBrushFt] = useState(FOG_BRUSH_FT.start)
@@ -1246,7 +1249,7 @@ export function App() {
         />
       )}
       {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => setTracker(openTracker())} onClose={() => setOpenDialog(null)} />}
-      {openDialog === 'appearance' && <AppearanceDialog appearance={appearance} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'appearance' && <AppearanceDialog appearance={appearance} onDraft={setDraftTheme} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'help' && (
         <HelpDialog
           sections={HELP_SECTIONS}

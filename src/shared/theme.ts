@@ -20,13 +20,22 @@ export const THEME_ROLES = [
 ] as const
 export type ThemeRole = (typeof THEME_ROLES)[number]
 
-/** The roles the Theme editor shows up front; "All colours" shows the rest. */
-export const MAIN_ROLES: { role: ThemeRole; label: string }[] = [
-  { role: 'bg', label: 'Background' },
-  { role: 'panel', label: 'Panel' },
-  { role: 'text', label: 'Text' },
-  { role: 'accent', label: 'Accent' },
-]
+/** The roles the Theme editor shows up front; "On the Map" folds open to the Map's, "All colours" to the rest. */
+export const MAIN_ROLES: readonly ThemeRole[] = ['bg', 'panel', 'text', 'accent']
+
+/** What the Theme editor calls each role: where its colour shows. */
+export const ROLE_NAMES: Record<ThemeRole, string> = {
+  bg: 'Background', panel: 'Panel', 'panel-2': 'Buttons', line: 'Borders', text: 'Text', muted: 'Quiet text',
+  accent: 'Accent', 'accent-ink': 'Text on the accent', danger: 'Danger', gold: 'Selected and legendary', amber: 'Warnings',
+  'input-bg': 'Input fields', primary: 'Main buttons', 'primary-line': 'Main button borders', 'danger-text': 'Danger buttons and errors',
+  'danger-line': 'Danger button borders', 'toast-bg': 'Messages', 'toast-text': 'Text in messages', banner: 'Turn box',
+  'accent-soft': 'Accent background', 'selected-bg': 'Selected rows', 'notice-bg': 'Notices', chip: 'Tags', heading: 'Headings',
+  rule: 'Lines under headings', shadow: 'Shadows', backdrop: 'Dimming behind dialogs',
+  'map-table-view': 'Table View rectangle', 'map-table-view-zoomed': 'Table View rectangle, zoomed',
+  'map-selection': 'Selection and shapes being drawn', 'map-area-revealed': 'Revealed Area outline', 'map-area-hidden': 'Hidden Area outline',
+  'map-path': 'Path', 'map-turn': 'Turn ring', 'map-ping': 'Ping', 'map-placer': 'Placer', 'map-token': 'Default Token',
+  'map-marker': 'Default Effect Marker', 'map-condition': 'Condition Icon background', 'map-custom-condition': 'Custom Condition background',
+}
 
 export type ThemeMode = 'light' | 'dark'
 

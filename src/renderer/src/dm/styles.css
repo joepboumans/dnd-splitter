@@ -698,7 +698,10 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .token-menu button:hover:not(:disabled) { background: var(--panel-2); }
 .move-to-map { position: relative; }
 .stack-picker .stack-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modal.appearance { width: 480px; }
+/* Its content scrolls under the title, so it fits any window with every colour unfolded (#423). */
+.modal.appearance { width: 480px; max-height: 85vh; display: flex; flex-direction: column; }
+.modal.appearance .modal-body { overflow-y: auto; min-height: 0; }
+.modal.appearance .modal-body > * { flex: none; }
 .theme-choice { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); cursor: pointer; }
 .theme-choice.active { border-color: var(--accent); }
 .theme-choice input { margin: 0; }
@@ -706,6 +709,9 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .theme-editor { display: flex; flex-direction: column; gap: 6px; align-self: stretch; }
 .theme-editor details { display: flex; flex-direction: column; gap: 6px; }
 .theme-editor details > .field { margin-top: 6px; }
+.theme-editor summary { cursor: pointer; }
+/* Wide enough for the longest colour's name, so every field starts at the same place. */
+.theme-editor .field > span:first-child { flex: none; width: 230px; }
 /* The Notes drawer (#272, #299): a wide pane docked on the right or floating over the Map; the folder tree in a column
    on its left that folds away, the Note in a centred readable column, under a header bar to drag it by (#313). */
 .notes-drawer { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: var(--panel); }
