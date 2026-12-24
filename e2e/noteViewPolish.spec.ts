@@ -27,7 +27,7 @@ async function hoverGoblin(dm: Page, editor: Locator): Promise<Locator> {
   return card
 }
 
-test('the Library hover card looks the same in the docked Notes drawer as in a Note window: bounded, dark and on screen (#334)', async () => {
+test('the Library hover card looks the same in the docked Notes drawer as in a Note window: bounded, in the Theme’s colour and on screen (#334)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-polish-e2e-'))
   writeFileSync(join(folder, 'Plans.md'), '# Plans\n\nBeware [[@Goblin]].\n')
   try {
@@ -42,7 +42,7 @@ test('the Library hover card looks the same in the docked Notes drawer as in a N
         },
         { path: folder, bytes: png },
       )
-      const dark = 'rgb(29, 32, 39)'
+      const panel = 'rgb(24, 24, 37)'
 
       await dm.getByRole('button', { name: 'Notes', exact: true }).click()
       const drawer = dm.getByRole('complementary', { name: 'Notes' })
@@ -51,7 +51,7 @@ test('the Library hover card looks the same in the docked Notes drawer as in a N
       const inDrawer = await cardLook(await hoverGoblin(dm, drawer.getByRole('textbox', { name: 'Note text' })))
       if (shots) await dm.screenshot({ path: join(shots, 'drawer-hover-card.png') })
       expect(inDrawer.width).toBeLessThanOrEqual(400)
-      expect(inDrawer.background).toBe(dark)
+      expect(inDrawer.background).toBe(panel)
       expect(inDrawer.inside).toBe(true)
       await dm.getByRole('button', { name: 'Notes', exact: true }).click()
 
@@ -59,7 +59,7 @@ test('the Library hover card looks the same in the docked Notes drawer as in a N
       const win = dm.getByRole('dialog', { name: 'Note window Plans' })
       const inWindow = await cardLook(await hoverGoblin(dm, win.getByRole('textbox', { name: 'Note text' })))
       expect(inWindow.width).toBeLessThanOrEqual(400)
-      expect(inWindow.background).toBe(dark)
+      expect(inWindow.background).toBe(panel)
       expect(inWindow.inside).toBe(true)
     })
   } finally {
