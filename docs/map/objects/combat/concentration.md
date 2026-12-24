@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 daf77c9
+status: verified: 2026-12-24 46850c7
 title: Concentration
 entity: src/core/concentration.ts
 description: "A Combatant holding a concentration spell: save DCs and the markers it cast."
@@ -33,7 +33,7 @@ no save notice.
   `dismissConcentrationNotice`.
 
 Citations: `src/core/concentration.ts:8`, `:20`, `:25`; `src/core/sheetConcentration.ts:10`;
-`src/core/session/combat.ts:225`, `:663`, `:675`, `:688`, `:701`, `:710`.
+`src/core/session/combat.ts:225`, `:671`, `:683`, `:696`, `:709`, `:718`.
 
 ## Connected to
 

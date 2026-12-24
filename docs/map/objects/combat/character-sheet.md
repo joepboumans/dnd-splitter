@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 daf77c9
+status: verified: 2026-12-24 46850c7
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -10,8 +10,9 @@ description: "A PC's stats, features, spells and Combat options, imported from a
 
 # Character Sheet
 
-A copy of a player's More Purple More Better (MPMB) sheet on a PC (`Pc.sheet`), read-only in the PC's Detail
-window, and beside it what the DM tracks on it (`Pc.tracking`): spent Charges and prepared spells. Its Combat options are in the
+A copy of a player's More Purple More Better (MPMB) sheet on a PC (`Pc.sheet`), which the DM reads in the
+PC's Detail window and never edits, and beside it what the DM tracks on it there (`Pc.tracking`): spent Charges and
+prepared spells. Its Combat options are in the
 Turn box too, on the PC's turn.
 
 ## Why this shape
@@ -31,12 +32,16 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   description (`readDetails`). A spell that is only in the sheet's memory has a key and no details.
 - `combatOptions`: the Combat options, worked out from the sheet each time and never stored: slots, then `parts`. A
   limited-use feature goes with the attacks and action lines of its name, else the action lines of the same `sources`,
-  else with the spells shown of its name (`isNamedAfter`), else under Other features (`linesOf`). `chargesLine` words its
-  Charges. `needsReimport` asks the DM for a Re-import.
-- `SheetTracking` (`Pc.tracking`): what the DM tracks on the sheet, beside it and not in it, so that a Re-import keeps it
-  (`trackingAfterImport`): `spentSlots` by level and `spentCharges` by `bareName`, the feature's name in lower case without
-  brackets at the end. Features with one such name share their Charges, as many as the one with the most has. `chargesOf` counts them; uses
-  that are no plain number from 1 to 999 have no count and stay text.
+  else with the spells shown of its name (`isNamedAfter`), else under Other features (`linesOf`). `chargesLine` words
+  Charges that are no number to count. `needsReimport` asks the DM for a Re-import.
+- `SheetTracking` (`Pc.tracking`): what the DM tracks on the sheet, beside it and not in it, so that a Re-import can replace the
+  sheet and keep this. `trackingAfterImport` drops what the sheet no longer has, after an import and on loading a Project.
+  - `spentSlots` by level and `spentCharges` by `bareName`, the feature's name in lower case without brackets at the end.
+    Features with one such name share their Charges, as many as the one with the most has. `chargesOf` counts them; uses that
+    are no plain number from 1 to 999 have no count and stay text.
+  - `prepared`, the keys of the `canPrepare` spells the DM ticked. `combatOptions` treats a ticked spell as a known one;
+    `takesLong` lets `CanPrepare` say beside a spell that it is never there. Command `setSpellPrepared` refuses a key that is
+    not in `canPrepare`.
 - Command `setChargesSpent` (`pcId`, `of` a level or feature, `spent`): one undo step; players get nothing of it.
 - Commands `restPc` (`pcId`, `rest`) and `restAllPcs` (`rest`, refused during [Combat](combat-and-combatant.md)), by `withRest`: `recovery` with
   "short rest" or "SR" comes back on both rests, "long rest" or "LR" on a long one, as whole words; anything else stays spent. Of shared
@@ -45,15 +50,12 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   (`slotsGiven`; `spellsTable: false` there only means it has no slot table of its own).
 - The spells in `parts`: those in `known`, by level, under each casting time (`castingTimes`); one of a minute or longer is
   left out, one without a known casting time is counted in `untimedSpells`, never guessed.
-- Place on a spell in the Combat options (#441): `matchingSpell` finds the [Spell](../library/spell.md) it is, by key, then printed
-  name, then the key without its ending; `pickSheetSpell` places it from no Token, with the PC as `casterPcId`.
-- Concentrating (#442): in Combat, placing a concentration Spell marks the PC, and `ConcentrateButton`, in the details of a
+- Place on a spell in the Combat options (#441): `matchingSpell` finds the [Spell](../library/spell.md) it is, by key, then by
+  printed name; `pickSheetSpell` places it from no Token, with the PC as `casterPcId`.
+- Concentrating (#442): in Combat, placing a concentration Spell marks the PC, one that only the
+  sheet's duration calls so too, and `ConcentrateButton`, in the details of a
   concentration spell without Place, sends `setConcentration` with the end `sheetConcentration` reads; see
   [Concentration](concentration.md).
-- `SheetTracking`, kept beside the sheet so a Re-import can replace that: `prepared`, the keys of the `canPrepare` spells
-  the DM ticked. `combatOptions` takes them and treats a ticked spell as a known one; `takesLong` lets `CanPrepare` say
-  beside a spell that it is never there. Command `setSpellPrepared` refuses a key that is not in `canPrepare`.
-  `trackingAfterImport` drops what the sheet no longer has, after an import and on loading a Project.
 - `readActions`, `readSources`: the action lines, and what a tooltip says a row "was gained from".
 - Command `importCharacterSheet` (`pcId`, or null for a new PC named by `characterName`): replaces the sheet, one undo step.
   A PC made this way joins a running [Combat](combat-and-combatant.md), as Add PC does (`addPc`), and App puts the cursor
@@ -65,17 +67,19 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
-Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:183`, `:188`, `:196`; `src/core/combatOptions.ts:56`, `:113`, `:120`, `:125`, `:146`, `:154`, `:164`;
-`src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:157`;
-`src/core/session/combat.ts:279`, `:285`, `:291`, `:297`, `:303`, `:749`; `src/core/session/index.ts:600`; `src/main/characterSheetFiles.ts:14`, `:36`,
+Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:186`, `:191`, `:199`; `src/core/combatOptions.ts:56`, `:113`, `:120`, `:125`, `:146`, `:154`, `:164`;
+`src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:160`;
+`src/core/session/combat.ts:279`, `:285`, `:290`, `:295`, `:300`, `:757`; `src/core/session/index.ts:600`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;
-`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:503`; `src/renderer/src/dm/DetailWindow.tsx:53`, `:191`.
+`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:503`; `src/renderer/src/dm/DetailWindow.tsx:53`, `:191`;
+`src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;
+`src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:15`; `src/renderer/src/dm/RestButtons.tsx:12`.
 
 ## Connected to
 
 - **owns:** nothing.
 - **owned-by:** a PC (`PrepState.pcs`) of the [Project](../project/project.md); no card of its own.
-- **joins:** [Spell](../library/spell.md), by name each time its Combat options are drawn, never stored: its spells and attacks are
+- **joins:** [Spell](../library/spell.md), by key or name each time its Combat options are drawn, never stored: its spells and attacks are
   text.
 - **looks-like-but-is-not:** a [Stat Block](../library/stat-block.md), which is a monster's and has HP and actions to use.
 
