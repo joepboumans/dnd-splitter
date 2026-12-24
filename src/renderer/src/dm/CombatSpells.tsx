@@ -21,8 +21,11 @@ function placeOf(spells: SpellOption[], i: number): string {
   return JSON.stringify([level, key ?? name, spells.slice(0, i).filter((s) => (s.key ?? s.name) === (key ?? name)).length])
 }
 
-/** `open` is the open spell's place in this part, see {@link placeOf}. */
-export function CombatSpells({ pcId, levels, open, onToggle, onSpend }: { pcId: string; levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void; onSpend: OnSpend }) {
+/**
+ * `open` is the open spell's place in this part, see {@link placeOf}. `concentrate` draws the Concentrate button of a spell
+ * without a Place button, while the PC is in Combat.
+ */
+export function CombatSpells({ pcId, levels, open, onToggle, onSpend, concentrate }: { pcId: string; levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void; onSpend: OnSpend; concentrate?: (spell: SpellOption) => ReactNode }) {
   const detailsId = useId()
   const librarySpells = useContext(LibrarySpellsContext)
   const catalogue = useMemo(() => spellCatalogue(librarySpells), [librarySpells])
@@ -48,7 +51,7 @@ export function CombatSpells({ pcId, levels, open, onToggle, onSpend }: { pcId: 
             </li>
           ))}
         </ul>
-        {opened && <SpellDetails spell={opened} id={detailsId} place={placeButton(opened, 'Place')} />}
+        {opened && <SpellDetails spell={opened} id={detailsId} action={placeButton(opened, 'Place') ?? concentrate?.(opened)} />}
       </div>
     )
   })
@@ -62,8 +65,8 @@ function SpellButton({ spell, open, detailsId, onToggle }: { spell: SpellOption;
   )
 }
 
-/** In the sheet's words; scrolled into view when it opens at the lower edge. */
-function SpellDetails({ spell, id, place }: { spell: SheetSpell; id: string; place: ReactNode }) {
+/** In the sheet's words, with `action` beside its name; scrolled into view when it opens at the lower edge. */
+function SpellDetails({ spell, id, action }: { spell: SheetSpell; id: string; action: ReactNode }) {
   const details = useRef<HTMLDivElement>(null)
   useEffect(() => details.current?.scrollIntoView({ block: 'nearest' }), [spell.name])
   const lines: [string, string | null][] = [
@@ -76,7 +79,7 @@ function SpellDetails({ spell, id, place }: { spell: SheetSpell; id: string; pla
     <div ref={details} id={id} className="co-spell-details" role="group" aria-label={spell.name}>
       <div className="co-spell-head">
         <strong>{spell.name}</strong>
-        {place}
+        {action}
       </div>
       <dl>
         {lines.map(([label, value]) => (

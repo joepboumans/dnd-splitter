@@ -49,7 +49,7 @@ export function DetailWindow({ model, view, dispatch, importSheet, onClose }: De
       label="Detail window"
       onClose={onClose}
     >
-      {view.kind === 'pc' && view.pc.sheet && <CombatOptionsView pcId={view.pc.id} pcName={view.pc.name} sheet={view.pc.sheet} tracking={view.pc.tracking} dispatch={dispatch} />}
+      {view.kind === 'pc' && view.pc.sheet && <CombatOptionsView pcId={view.pc.id} pcName={view.pc.name} sheet={view.pc.sheet} tracking={view.pc.tracking} combatant={combatant} dispatch={dispatch} />}
       {combatant && model.combat && <CombatantControls combat={model.combat} combatant={combatant} fiveEIcons={model.fiveEIcons} dispatch={dispatch} />}
       {view.kind === 'token' && <TokenDetails model={model} token={view.token} inCombat={!!combatant} dispatch={dispatch} />}
       {view.kind === 'pc' && (

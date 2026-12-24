@@ -1,27 +1,38 @@
 // A PC's Combat options (#413) as the DM reads them: spell slots, then a part each for what its turn allows.
-import { useContext, useState } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import type { CharacterSheet } from '../../../core/characterSheet'
-import { combatOptions, type CombatOptions } from '../../../core/combatOptions'
+import { combatOptions, type CombatOptions, type SpellOption } from '../../../core/combatOptions'
 import type { SheetTracking } from '../../../core/sheetTracking'
+import type { CombatantView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { ChargeCounter, OptionChargesList, type OnSpend } from './Charges'
 import { ordinal, Section } from './characterSheetParts'
 import { CombatSpells } from './CombatSpells'
+import { ConcentrateButton } from './ConcentrateButton'
 import { usePopoverEscape } from './dialogs'
 import { PlaceSheetSpellContext } from './placeEffect'
 
 /**
  * Nothing when the sheet gives the PC nothing to do in a fight. `label` names it to screen readers: the Detail window and the
- * Turn box can show one PC at once, each with its own open spell.
+ * Turn box can show one PC at once, each with its own open spell. `combatant` is the PC's own in the Combat, if it is in one: a concentration spell can then mark it.
  */
-export function CombatOptionsView({ pcId, pcName, sheet, tracking, dispatch, label = `Combat options of ${pcName}` }: { pcId: string; pcName: string; sheet: CharacterSheet; tracking?: SheetTracking; dispatch: Dispatch; label?: string }) {
+export function CombatOptionsView({ pcId, pcName, sheet, tracking, combatant, dispatch, label = `Combat options of ${pcName}` }: { pcId: string; pcName: string; sheet: CharacterSheet; tracking?: SheetTracking; combatant?: CombatantView | null; dispatch: Dispatch; label?: string }) {
   const options = combatOptions(sheet, tracking)
   if (!options) return null
   // Keyed by the import, so another PC or a Re-import starts with no spell open.
-  return <Options key={`${pcName} ${sheet.importedAt}`} pcId={pcId} label={label} options={options} onSpend={(of, spent) => dispatch({ type: 'setChargesSpent', pcId, of, spent })} />
+  return (
+    <Options
+      key={`${pcName} ${sheet.importedAt}`}
+      pcId={pcId}
+      label={label}
+      options={options}
+      onSpend={(of, spent) => dispatch({ type: 'setChargesSpent', pcId, of, spent })}
+      concentrate={combatant ? (spell) => <ConcentrateButton spell={spell} caster={combatant} dispatch={dispatch} /> : undefined}
+    />
+  )
 }
 
-function Options({ pcId, label, options, onSpend }: { pcId: string; label: string; options: CombatOptions; onSpend: OnSpend }) {
+function Options({ pcId, label, options, onSpend, concentrate }: { pcId: string; label: string; options: CombatOptions; onSpend: OnSpend; concentrate?: (spell: SpellOption) => ReactNode }) {
   const { slots, parts, needsReimport, untimedSpells } = options
   // One at a time, by its part and its place there.
   const [open, setOpen] = useState<{ title: string; place: string } | null>(null)
@@ -65,6 +76,7 @@ function Options({ pcId, label, options, onSpend }: { pcId: string; label: strin
             pcId={pcId}
             levels={spells}
             onSpend={onSpend}
+            concentrate={concentrate}
             open={open?.title === title ? open.place : null}
             onToggle={(place) => setOpen(open?.title === title && open.place === place ? null : { title, place })}
           />

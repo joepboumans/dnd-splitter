@@ -1315,3 +1315,94 @@ test('Place in the Turn box puts a PC’s spell at the mouse with a monster’s 
     await expect.poll(markers).toEqual([['Burning Hands', 0, 350, 560]])
     await expect(options).toBeVisible()
   }))
+
+test('a PC is marked Concentrating by placing a concentration Spell from its sheet, or with Concentrate on one without an area (#442)', () =>
+  withApp(async (app, dm) => {
+    writeFileSync(pdf, await characterSheetPdf(BARD))
+    const { markers } = await branWithSheetOnMap(app, dm, true)
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    const chip = row(dm, 'Bran').locator('.condition-chip.concentrating')
+    const options = optionsOf(dm)
+    const spell = (name: string) => options.getByRole('button', { name, exact: true })
+    const detailsOf = (name: string) => options.getByRole('group', { name, exact: true })
+    const concentrate = options.getByRole('button', { name: /^Concentrate on / })
+
+    // Placed on the goblin's turn: Bran is marked, not the goblin.
+    await options.getByRole('button', { name: 'Place Fear' }).click()
+    const at = await mapPoint(dm, 350, 350)
+    await dm.mouse.move(at.x, at.y, { steps: 2 })
+    await expect(chip).toHaveCount(0)
+    await dm.mouse.click(at.x, at.y)
+    await expect(chip).toHaveText(/^Concentrating: Fear/)
+    await expect(tracker.locator('.condition-chip.concentrating')).toHaveCount(1)
+    await expect.poll(async () => (await markers()).map((m) => m.label)).toEqual(['Fear'])
+
+    // Concentrate is only in the details of a concentration spell that has no Place button.
+    await row(dm, 'Bran').click()
+    for (const name of ['Fear', 'Mage Hand']) {
+      await spell(name).click()
+      await expect(detailsOf(name)).toBeVisible()
+      await expect(concentrate).toHaveCount(0)
+    }
+    for (const width of [280, 400]) {
+      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
+      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      await spell('Hold Person').click()
+      const details = detailsOf('Hold Person')
+      // Looks: a small button of the Theme beside the spell's name, over its lines.
+      await expect(concentrate).toHaveText('Concentrate')
+      await expect(concentrate).toHaveAccessibleName('Concentrate on Hold Person')
+      await expect(concentrate).toHaveCSS('background-color', await role(dm, 'panel-2'))
+      await expect(concentrate).toHaveCSS('color', await role(dm, 'text'))
+      await expectInside(details, concentrate)
+      await expectInside(concentrate, concentrate.locator('svg'))
+      expect((await box(concentrate.locator('svg'))).width).toBeGreaterThanOrEqual(12)
+      const name = await box(details.locator('strong'))
+      expect((await box(concentrate)).x).toBeGreaterThanOrEqual(name.x + name.width)
+      await expectTidy(details, details.locator('dl > div, p, strong').or(concentrate))
+      if (shots) await dm.screenshot({ path: `${shots}/concentrate-${width}.png` })
+      if (width === 280) await spell('Hold Person').click()
+    }
+
+    // It replaces Fear, whose Effect Marker is offered for removal and stays until the DM removes it.
+    await concentrate.click()
+    await expect(chip).toHaveText(/^Concentrating: Hold Person/)
+    await expect(chip).toHaveCount(1)
+    const on = detailsOf('Hold Person').getByRole('status')
+    await expect(on).toHaveText('Concentrating')
+    await expect(concentrate).toHaveCount(0)
+    await expectInside(detailsOf('Hold Person'), on)
+    await expect(on).toHaveCSS('background-color', await chip.evaluate((e) => getComputedStyle(e).backgroundColor))
+    const offer = tracker.locator('.concentration-notice')
+    await expect(offer).toContainText('Fear')
+    await expectInside(tracker, offer)
+    if (shots) await dm.screenshot({ path: `${shots}/concentrating.png` })
+    expect((await markers()).map((m) => m.label)).toEqual(['Fear'])
+    await offer.getByRole('button', { name: /Remove/ }).first().click()
+    await expect.poll(markers).toEqual([])
+
+    // It ends by itself: one minute is 10 Rounds, and Bran's turn comes after the goblin's.
+    const nextTurn = (times: number) => dm.evaluate(async (times) => {
+      for (let i = 0; i < times; i++) await window.dndSplitter.dispatch({ type: 'nextTurn' })
+    }, times)
+    await nextTurn(1)
+    // In the Turn box too, on Bran's turn.
+    const inTurnBox = turnOptionsOf(dm)
+    await inTurnBox.getByRole('button', { name: 'Invisibility', exact: true }).click()
+    const there = inTurnBox.getByRole('button', { name: 'Concentrate on Invisibility' })
+    await expectInside(inTurnBox.getByRole('group', { name: 'Invisibility', exact: true }), there)
+    if (shots) await dm.screenshot({ path: `${shots}/concentrate-turn-box.png` })
+    await nextTurn(17)
+    await expect(chip).toHaveCount(1)
+    await nextTurn(1)
+    await expect(chip).toHaveCount(0)
+    await expect(tracker).toContainText('Concentrating: Hold Person on Bran')
+
+    // Not for a PC out of the Combat, nor outside Combat.
+    await expect(concentrate).toHaveCount(1)
+    await detailOf(dm).getByRole('button', { name: /out of combat/i }).click()
+    await expect(detailsOf('Hold Person')).toBeVisible()
+    await expect(concentrate).toHaveCount(0)
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'endCombat' }))
+    await expect(concentrate).toHaveCount(0)
+  }))
