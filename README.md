@@ -101,7 +101,10 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
     comes back at dawn, you restore by hand, and prepared spells stay ticked. Outside Combat, the tent in the Combat
     Tracker's header rests all PCs at once, as one Undo step. Its spells are small buttons by level
     under their casting time; click one for its range, save, duration and description, and again (or press Esc) to close
-    it. Spells that take a minute or longer are not among them, nor are those the PC only could prepare until you tick them:
+    it. A spell that is built in or in your Library also has a crosshair, **Place**: its area follows the mouse until you
+    click, whichever Token is selected, and Esc goes back to the tool you had. Turn a cone or line afterwards by the handle
+    at its end. Placing spends no spell slot.
+    Spells that take a minute or longer are not among them, nor are those the PC only could prepare until you tick them:
     open **Can prepare** under Spells and tick what the player prepared today. The Project keeps the ticks between
     Combats, each is one Undo step, and a Re-import keeps those of spells still on the list. When the sheet gives
     no casting time for a spell, the Combat options say one is missing. Below them is the rest of the Character Sheet, with

@@ -1,5 +1,5 @@
 // A PC's Combat options (#413) as the DM reads them: spell slots, then a part each for what its turn allows.
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { CharacterSheet } from '../../../core/characterSheet'
 import { combatOptions, type CombatOptions } from '../../../core/combatOptions'
 import type { SheetTracking } from '../../../core/sheetTracking'
@@ -8,6 +8,7 @@ import { ChargeCounter, OptionChargesList, type OnSpend } from './Charges'
 import { ordinal, Section } from './characterSheetParts'
 import { CombatSpells } from './CombatSpells'
 import { usePopoverEscape } from './dialogs'
+import { PlaceSheetSpellContext } from './placeEffect'
 
 /**
  * Nothing when the sheet gives the PC nothing to do in a fight. `label` names it to screen readers: the Detail window and the
@@ -17,14 +18,16 @@ export function CombatOptionsView({ pcId, pcName, sheet, tracking, dispatch, lab
   const options = combatOptions(sheet, tracking)
   if (!options) return null
   // Keyed by the import, so another PC or a Re-import starts with no spell open.
-  return <Options key={`${pcName} ${sheet.importedAt}`} label={label} options={options} onSpend={(of, spent) => dispatch({ type: 'setChargesSpent', pcId, of, spent })} />
+  return <Options key={`${pcName} ${sheet.importedAt}`} pcId={pcId} label={label} options={options} onSpend={(of, spent) => dispatch({ type: 'setChargesSpent', pcId, of, spent })} />
 }
 
-function Options({ label, options, onSpend }: { label: string; options: CombatOptions; onSpend: OnSpend }) {
+function Options({ pcId, label, options, onSpend }: { pcId: string; label: string; options: CombatOptions; onSpend: OnSpend }) {
   const { slots, parts, needsReimport, untimedSpells } = options
   // One at a time, by its part and its place there.
   const [open, setOpen] = useState<{ title: string; place: string } | null>(null)
-  usePopoverEscape(() => setOpen(null), open !== null)
+  const placing = useContext(PlaceSheetSpellContext)?.placing ?? false
+  // While placing, Esc cancels that first and leaves the spell's details to read.
+  usePopoverEscape(() => setOpen(null), open !== null && !placing)
   return (
     <section className="stat-block combat-options" aria-label={label}>
       {needsReimport && (
@@ -59,6 +62,7 @@ function Options({ label, options, onSpend }: { label: string; options: CombatOp
             </ul>
           )}
           <CombatSpells
+            pcId={pcId}
             levels={spells}
             onSpend={onSpend}
             open={open?.title === title ? open.place : null}

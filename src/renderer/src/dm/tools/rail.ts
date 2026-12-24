@@ -76,7 +76,7 @@ const PLACE_AREA: ToolInfo = {
   tool: 'area',
   name: 'Place Area',
   key: '',
-  hint: 'Cones and lines start at the Token and point at the mouse; spheres and cubes follow the mouse (Shift: Off-Grid). Click to drop it; Esc cancels, back to the tool you were using when it started from the Spell search.',
+  hint: 'Cones and lines start at the Token that casts them and point at the mouse; everything else, and all from a PC’s Combat options, follows the mouse (Shift: Off-Grid). Click to drop it, then turn a cone or line by the handle at its end. Esc cancels, back to the tool you were using when you placed a Spell.',
 }
 
 /** Setting up a Map is not on the rail: both start from the ▾ menu on its Map tab, and Esc ends them (#345). */

@@ -1,10 +1,14 @@
 // The spells in one part of a PC's Combat options (#436): a line of small buttons for each level, and what the sheet says of
 // the one the DM opened under its line.
-import { useEffect, useId, useRef } from 'react'
+import { useContext, useEffect, useId, useMemo, useRef, type ReactNode } from 'react'
+import { areaEffectOfSpell, spellCatalogue } from '../../../core/areaEffects'
 import type { SheetSpell } from '../../../core/characterSheet'
 import type { CombatOptionsPart, SpellOption } from '../../../core/combatOptions'
+import { matchingSpell } from '../../../core/sheetSpellMatch'
 import { OptionChargesList, type OnSpend } from './Charges'
 import { BLANK, levelLabel, ordinal } from './characterSheetParts'
+import { LibrarySpellsContext, PlaceSheetSpellContext } from './placeEffect'
+import { PlaceButton } from './StatBlockView'
 
 export const levelTitle = (level: number | null) => (level === null ? 'Spells of an unknown level' : level === 0 ? 'Cantrips' : `${ordinal(level)} level spells`)
 
@@ -18,8 +22,16 @@ function placeOf(spells: SpellOption[], i: number): string {
 }
 
 /** `open` is the open spell's place in this part, see {@link placeOf}. */
-export function CombatSpells({ levels, open, onToggle, onSpend }: { levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void; onSpend: OnSpend }) {
+export function CombatSpells({ pcId, levels, open, onToggle, onSpend }: { pcId: string; levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void; onSpend: OnSpend }) {
   const detailsId = useId()
+  const librarySpells = useContext(LibrarySpellsContext)
+  const catalogue = useMemo(() => spellCatalogue(librarySpells), [librarySpells])
+  const placeSpell = useContext(PlaceSheetSpellContext)?.place
+  /** The Place button of a spell that is a Spell, cast by this PC. */
+  const placeButton = (sheetSpell: SpellOption, text?: string) => {
+    const spell = placeSpell && matchingSpell(sheetSpell, catalogue)
+    return spell && <PlaceButton effect={areaEffectOfSpell(spell)} how="It follows the mouse; turn a cone or line once it is placed." onPlace={() => placeSpell(spell, pcId)} text={text} />
+  }
   return levels.map(({ level, spells }) => {
     const opened = spells.find((_, i) => open === placeOf(spells, i))
     return (
@@ -28,12 +40,15 @@ export function CombatSpells({ levels, open, onToggle, onSpend }: { levels: Comb
         <ul>
           {spells.map((spell, i) => (
             <li key={i}>
-              <SpellButton spell={spell} open={spell === opened} detailsId={detailsId} onToggle={() => onToggle(placeOf(spells, i))} />
+              <span className="co-spell">
+                <SpellButton spell={spell} open={spell === opened} detailsId={detailsId} onToggle={() => onToggle(placeOf(spells, i))} />
+                {placeButton(spell)}
+              </span>
               <OptionChargesList charges={spell.charges} onSpend={onSpend} />
             </li>
           ))}
         </ul>
-        {opened && <SpellDetails spell={opened} id={detailsId} />}
+        {opened && <SpellDetails spell={opened} id={detailsId} place={placeButton(opened, 'Place')} />}
       </div>
     )
   })
@@ -48,7 +63,7 @@ function SpellButton({ spell, open, detailsId, onToggle }: { spell: SpellOption;
 }
 
 /** In the sheet's words; scrolled into view when it opens at the lower edge. */
-function SpellDetails({ spell, id }: { spell: SheetSpell; id: string }) {
+function SpellDetails({ spell, id, place }: { spell: SheetSpell; id: string; place: ReactNode }) {
   const details = useRef<HTMLDivElement>(null)
   useEffect(() => details.current?.scrollIntoView({ block: 'nearest' }), [spell.name])
   const lines: [string, string | null][] = [
@@ -59,7 +74,10 @@ function SpellDetails({ spell, id }: { spell: SheetSpell; id: string }) {
   ]
   return (
     <div ref={details} id={id} className="co-spell-details" role="group" aria-label={spell.name}>
-      <strong>{spell.name}</strong>
+      <div className="co-spell-head">
+        <strong>{spell.name}</strong>
+        {place}
+      </div>
       <dl>
         {lines.map(([label, value]) => (
           <div key={label} className="sb-line">

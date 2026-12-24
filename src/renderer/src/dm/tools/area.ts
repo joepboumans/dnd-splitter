@@ -1,6 +1,6 @@
-// Place Area: an Effect Marker picked from a Stat Block action or spell (ADR-0013). Cones and lines start at the
-// caster's Token and point at the mouse; spheres and cubes follow the mouse. Players watch its placer live (ADR-0008)
-// until a click drops it.
+// Place Area: an Effect Marker picked from a Stat Block action, a Spell or a PC's Combat options (ADR-0013). Cones and
+// lines start at the caster's Token and point at the mouse; all else, and everything without such a Token, follows the
+// mouse. Players watch its placer live (ADR-0008) until a click drops it.
 import { markerFromAreaEffect, placeAreaEffect } from '../../../../core/areaEffects'
 import type { EffectMarkerInput } from '../../../../core/types'
 import { emptyPreview, type MapTool, type PointerInput, type ToolContext } from './context'

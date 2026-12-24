@@ -7,7 +7,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
-import { openNarrowCombatTracker, resizeDm, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { mapPoint, openNarrowCombatTracker, resizeDm, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -440,7 +440,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     await detailOf(dm).getByRole('button', { name: 'Re-import' }).click()
     await expect(notice).toHaveCount(0)
     expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Reactions'])
-    await expect(options.getByRole('button', { name: 'Fireball' })).toBeVisible()
+    await expect(options.getByRole('button', { name: 'Fireball', exact: true })).toBeVisible()
 
     // One saved after the app read action lines (#435), but before it read a spell's details (#436).
     json.state.prep.pcs[0].sheet.data.actionLines = { actions: [], bonusActions: [], reactions: [] }
@@ -734,7 +734,7 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     await expect(options.getByRole('button', { name: 'Prayer of Healing' })).toHaveCount(0)
 
     // An open spell stays the open one when a tick puts another before it.
-    const fireball = part('Actions').getByRole('button', { name: 'Fireball' })
+    const fireball = part('Actions').getByRole('button', { name: 'Fireball', exact: true })
     await fireball.click()
     await tick('Prot. from Evil/Good').click()
     await tick('Spirit Guardians').click()
@@ -937,13 +937,16 @@ test('a caster’s spells fit the Turn box, which scrolls inside, and one opened
     if (shots) await dm.screenshot({ path: `${shots}/turn-box-caster-end.png` })
 
     // A spell at the lower edge opens in view, under its level.
-    const spell = (host: Locator, name: string) => host.getByRole('region', { name: 'Actions', exact: true }).getByRole('button', { name })
+    const spell = (host: Locator, name: string) => host.getByRole('region', { name: 'Actions', exact: true }).getByRole('button', { name, exact: true })
     const detailsOf = (host: Locator, name: string) => host.getByRole('group', { name })
     const fear = spell(options, 'Fear')
     await fear.evaluate((e) => e.scrollIntoView({ block: 'end' }))
     await fear.click()
     await expect(fear).toHaveAttribute('aria-expanded', 'true')
-    await expectInside(lines, detailsOf(options, 'Fear'))
+    // Scrolled to a whole pixel, so it may stick out by a part of one.
+    const [shown, opened] = [await box(lines), await box(detailsOf(options, 'Fear'))]
+    expect(opened.y).toBeGreaterThanOrEqual(shown.y)
+    expect(opened.y + opened.height).toBeLessThanOrEqual(shown.y + shown.height + 0.5)
     await expectInside(lines, fear)
     await expectTidy(options, detailsOf(options, 'Fear').locator('dl > div, p'))
     await expect(detailsOf(options, 'Fear')).toHaveCSS('background-color', await role(dm, 'panel-2'))
@@ -1290,4 +1293,188 @@ test('the Combat Tracker rests all PCs at once outside Combat, as one Undo step 
     await expect(header).toContainText('Round 1')
     await expect(menu).toHaveCount(0)
     expect(await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'restAllPcs', rest: 'long' }))).toMatchObject({ ok: false })
+  }))
+
+/** Bran with the sheet at `pdf`, on a 700 px Map with a goblin's Token whose turn it is in a running Combat. */
+async function branWithSheetOnMap(app: ElectronApplication, dm: Page, combat: boolean) {
+  await resizeDm(app, dm, 1280, 800)
+  await expect(dm.locator('.map-host canvas')).toBeVisible()
+  await dm.evaluate(async (png) => {
+    const api = window.dndSplitter
+    await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Arena' })
+    await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+    await api.dispatch({ type: 'addToken', statBlock: { id: 'gob', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, actions: [] }, at: { x: 105, y: 105 } })
+  }, [...solidPng(700, 700, [60, 90, 60])])
+  await selectedBran(dm)
+  await answerDialog(app, pdf)
+  await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+  await expect(optionsOf(dm)).toBeVisible()
+  if (combat) {
+    await startCombat(dm)
+    // The goblin alone has an initiative, so the turn is its.
+    await expect(dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name: 'Goblin 1', exact: true })).toHaveClass(/active/)
+    await row(dm, 'Bran').click()
+    await expect(optionsOf(dm)).toBeVisible()
+  }
+  await showPlayerScreen(dm)
+  const player = await windowFor(app, 'player.html')
+  await dm.getByRole('button', { name: /^Send/ }).click()
+  await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
+  const markers = () => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, kind: m.kind, sizeFt: m.sizeFt, rotation: m.rotation, x: m.origin.x, y: m.origin.y })))
+  return { markers }
+}
+const toolOf = (dm: Page, name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true })
+
+for (const combat of [false, true]) {
+  test(`Place on a sheet spell puts its area at the mouse, ${combat ? 'on a monster’s turn' : 'outside Combat'}, and Esc goes back to the tool used before`, () =>
+    withApp(async (app, dm) => {
+      const { markers } = await branWithSheetOnMap(app, dm, combat)
+      const options = optionsOf(dm)
+      const noSlotSpent = options.getByRole('group', { name: 'Spent 1st level spell slots: 0 of 4' })
+      await expect(noSlotSpent).toBeVisible()
+      const place = options.getByRole('button', { name: 'Place Burning Hands' })
+      await dm.keyboard.press('v')
+      await expect(toolOf(dm, 'Player Viewport')).toHaveAttribute('aria-pressed', 'true')
+
+      // One Esc cancels it, with the spell's details open too, and keeps Bran and them open.
+      await options.getByRole('button', { name: 'Burning Hands', exact: true }).click()
+      const details = options.getByRole('group', { name: 'Burning Hands' })
+      await details.getByRole('button', { name: 'Place Burning Hands' }).click()
+      let at = await mapPoint(dm, 350, 350)
+      await dm.mouse.move(at.x, at.y, { steps: 2 })
+      const cone = { label: 'Burning Hands', kind: 'cone', sizeFt: 15, rotation: 0, x: 350, y: 350 }
+      await expect.poll(markers).toEqual([cone])
+      await expect(dm.getByText('all from a PC’s Combat options, follows the mouse')).toBeVisible()
+      if (shots) await dm.screenshot({ path: `${shots}/place-spell-${combat ? 'combat' : 'prep'}.png` })
+      await dm.keyboard.press('Escape')
+      await expect.poll(markers).toEqual([])
+      await expect(toolOf(dm, 'Player Viewport')).toHaveAttribute('aria-pressed', 'true')
+      await expect(details).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(details).toHaveCount(0)
+      await expect(options).toBeVisible()
+
+      // From the icon on its button: at the mouse until a click, not at the goblin; then it is turned like any other.
+      await place.click()
+      await expect(details).toHaveCount(0)
+      at = await mapPoint(dm, 490, 350)
+      await dm.mouse.move(at.x, at.y, { steps: 2 })
+      await expect.poll(markers).toEqual([{ ...cone, x: 490 }])
+      at = await mapPoint(dm, 350, 350)
+      await dm.mouse.move(at.x, at.y, { steps: 2 })
+      await expect.poll(markers).toEqual([cone])
+      await dm.mouse.click(at.x, at.y)
+      await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
+      const [end, below] = [await mapPoint(dm, 350 + 210, 350), await mapPoint(dm, 350, 350 + 210)]
+      await dm.mouse.move(end.x, end.y)
+      await dm.mouse.down()
+      await dm.mouse.move(below.x, below.y, { steps: 4 })
+      await dm.mouse.up()
+      await expect.poll(markers).toEqual([{ ...cone, rotation: 90 }])
+
+      // Bran's slots are as they were, and the Spell search does not list it as recent.
+      await row(dm, 'Bran').click()
+      await expect(noSlotSpent).toBeVisible()
+      await dm.keyboard.press('l')
+      await dm.getByRole('tab', { name: /^Spells/ }).click()
+      await expect(dm.getByText('Burning Hands').first()).toBeVisible()
+      await expect(dm.getByText('· recent')).toHaveCount(0)
+    }))
+}
+
+test('Place is a small icon beside each sheet spell that is a Spell, the Library’s own too, and in its details', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    writeFileSync(pdf, await characterSheetPdf(BARD))
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    const options = optionsOf(dm)
+    const places = options.getByRole('button', { name: /^Place / })
+    // Hypnotic Pattern has an area, but is no Spell: neither built in nor in the Library.
+    const placed = () => places.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
+    await expect.poll(placed).toEqual(['Faerie Fire', 'Thunderwave', 'Burning Hands', 'Shatter', 'Fear', 'Mass Cure Wounds'].map((name) => `Place ${name}`))
+    for (const width of [280, 400]) {
+      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
+      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      await expectTidy(options, options.locator('.co-spell').getByRole('button'))
+      for (const place of await places.all()) {
+        const name = (await place.getAttribute('aria-label'))!.slice('Place '.length)
+        const spell = options.getByRole('button', { name, exact: true })
+        const [icon, button, svg] = [await box(place), await box(spell), await box(place.locator('svg'))]
+        // Right against the spell's button, as tall, small but big enough to hit.
+        expect(Math.abs(icon.x - (button.x + button.width))).toBeLessThanOrEqual(1)
+        expect(Math.abs(icon.y - button.y)).toBeLessThanOrEqual(1)
+        expect(Math.abs(icon.height - button.height)).toBeLessThanOrEqual(1)
+        expect(icon.width).toBeGreaterThanOrEqual(20)
+        expect(icon.width).toBeLessThanOrEqual(26)
+        expect(svg.width).toBeGreaterThanOrEqual(12)
+        await expectInside(place, place.locator('svg'))
+        await expectInside(options, place)
+        await expect(place).toHaveCSS('background-color', await role(dm, 'panel-2'))
+      }
+      if (shots) await dm.screenshot({ path: `${shots}/place-icons-${width}.png` })
+      await options.getByRole('button', { name: 'Shatter', exact: true }).click()
+      const details = options.getByRole('group', { name: 'Shatter' })
+      const inDetails = details.getByRole('button', { name: 'Place Shatter' })
+      await expect(inDetails).toHaveText('Place')
+      await expectInside(details, inDetails)
+      await expectTidy(details, details.locator('dl > div, p').or(inDetails))
+      await expect(inDetails).toHaveCSS('color', await role(dm, 'text'))
+      if (shots) await dm.screenshot({ path: `${shots}/place-details-${width}.png` })
+      await options.getByRole('button', { name: 'Hold Person', exact: true }).click()
+      await expect(options.getByRole('group', { name: 'Hold Person' }).getByRole('button')).toHaveCount(0)
+      await options.getByRole('button', { name: 'Hold Person', exact: true }).click()
+    }
+
+    // The DM gives Hold Person an area of its own in the Library: it can then be placed too.
+    const saved = await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Hold Person', shape: 'cube', size: 5 } }))
+    expect(saved).toMatchObject({ ok: true })
+    await dm.keyboard.press('l')
+    await expect(dm.getByRole('complementary', { name: 'Library' })).toBeVisible()
+    await dm.keyboard.press('l')
+    await expect.poll(placed).toContain('Place Hold Person')
+    await options.getByRole('button', { name: 'Place Hold Person' }).click()
+    await expect(toolOf(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
+  }))
+
+test('Place in the Turn box puts a PC’s spell at the mouse with a monster’s Token selected, and one Esc cancels it', () =>
+  withApp(async (app, dm) => {
+    await fightWithBran(app, dm)
+    const options = turnOptionsOf(dm)
+    await turnTo(dm, 'Bran')
+    await row(dm, 'Wyrm 1').click()
+    await expect(detailOf(dm)).toContainText('Wyrm 1')
+    const place = options.getByRole('button', { name: 'Place Burning Hands' })
+    await expectInside(options, place)
+    await showPlayerScreen(dm)
+    const player = await windowFor(app, 'player.html')
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
+    const markers = () => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => [m.label, m.rotation, m.origin.x, m.origin.y]))
+
+    // A line's full text, open in the Turn box, closes too, so it does not take the Esc.
+    const fullText = dm.getByRole('dialog', { name: 'Detect' })
+    // Again when Playwright's scroll to it ends after the click, which closes it.
+    await expect(async () => {
+      if (!(await fullText.isVisible())) await turnBoxOf(dm).getByRole('button', { name: /^Detect/ }).click()
+      await dm.waitForTimeout(100)
+      await expect(fullText).toBeVisible({ timeout: 100 })
+    }).toPass()
+    await place.evaluate((e: HTMLElement) => e.click())
+    await expect(fullText).toHaveCount(0)
+    const at = await mapPoint(dm, 350, 560)
+    await dm.mouse.move(at.x, at.y, { steps: 2 })
+    // On the strip of Map between the Detail window and the Turn box: at the mouse, not at the edge of the Wyrm's Token.
+    await expect.poll(markers).toEqual([['Burning Hands', 0, 350, 560]])
+    if (shots) await dm.screenshot({ path: `${shots}/place-turn-box.png` })
+    await dm.keyboard.press('Escape')
+    await expect.poll(markers).toEqual([])
+    await expect(toolOf(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+
+    await place.click()
+    await dm.mouse.click(at.x, at.y)
+    await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
+    await expect.poll(markers).toEqual([['Burning Hands', 0, 350, 560]])
+    await expect(options).toBeVisible()
   }))

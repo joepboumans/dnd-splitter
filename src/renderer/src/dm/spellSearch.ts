@@ -19,12 +19,25 @@ export function spellCaster(selection: Selection, combat: CombatView | null): st
 
 /** What the Place Area tool places for a Spell picked in the Spell search while the tool `from` is active. */
 export function pickSpell(spell: Spell, casterTokenId: string | null, from: Tool): PlacingEffect {
-  return { effect: areaEffectOfSpell(spell), casterTokenId, spell: { name: spell.name, returnTo: from } }
+  return { effect: areaEffectOfSpell(spell), casterTokenId, returnTo: from, recentSpell: spell.name }
 }
 
-/** The command that records a placed Spell in the Project's Recent Spells; null for an area from a Stat Block. */
+/**
+ * What the Place Area tool places for a spell on the Character Sheet of the PC `casterPcId` (#441). Never from a Token,
+ * whichever is selected or has its turn, and never one of the Recent Spells, which are the Spell search's.
+ */
+export function pickSheetSpell(spell: Spell, casterPcId: string, from: Tool): PlacingEffect {
+  return { effect: areaEffectOfSpell(spell), casterTokenId: null, casterPcId, returnTo: from }
+}
+
+/** The tool Esc goes back to for a Spell picked now: the active one, or while placing already, the one before that. */
+export function toolBeforePlacing(tool: Tool, placing: PlacingEffect | null): Tool {
+  return tool === 'area' ? (placing?.returnTo ?? 'select') : tool
+}
+
+/** The command that records a placed Spell in the Project's Recent Spells; null for an area from a Stat Block or a Character Sheet. */
 export function recentSpellCommand(placing: PlacingEffect): Command | null {
-  return placing.spell ? { type: 'addRecentSpell', name: placing.spell.name } : null
+  return placing.recentSpell ? { type: 'addRecentSpell', name: placing.recentSpell } : null
 }
 
 /**
