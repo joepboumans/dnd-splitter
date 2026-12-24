@@ -217,7 +217,7 @@ export function FileDialog({
         <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
           Add Map Piece…
         </button>
-        <button onClick={start(api.newProject)} title="Save this Project and start an empty one; the Player Display settings stay">
+        <button onClick={start(api.newProject)} title="Save this Project and start an empty one; the Table Display settings stay">
           New Project
         </button>
         <button onClick={run(() => switchProject(api.openProject))}>Open…</button>
@@ -225,7 +225,7 @@ export function FileDialog({
           Open sample
         </button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
-        <button onClick={onAppearance} title="The DM Screen's Theme: pick, customise, export or import one">
+        <button onClick={onAppearance} title="The DM View's Theme: pick, customise, export or import one">
           Appearance…
         </button>
       </div>
@@ -305,10 +305,10 @@ export function PlayerScreenDialog({
   const unit = status?.diagonalUnit ?? 'in'
   const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
   return (
-    <Dialog title="Player Screen" onClose={onClose} className="player-screen">
+    <Dialog title="Table View settings" onClose={onClose} className="player-screen">
       {status?.playerScreenShown ? (
-        <button onClick={() => api.hidePlayerScreen()} title="Close the Player Screen.">
-          Hide Player Screen
+        <button onClick={() => api.hidePlayerScreen()} title="Close the Table View window.">
+          Hide Table View
         </button>
       ) : (
         <button
@@ -317,18 +317,18 @@ export function PlayerScreenDialog({
             api.showPlayerScreen()
             onClose()
           }}
-          title="Open the Player Screen on the Player Display picked below, or Windowed. It shows the last Send, or black until your first Send."
+          title="Open the Table View window on the Table Display picked below, or Windowed. It shows the last Send, or black until your first Send."
         >
-          Show Player Screen
+          Show Table View
         </button>
       )}
       {status?.needsDisplayPick && (
         <p className="small" role="status">
-          The Player Display is no longer connected. Pick where the Player Screen should go.
+          The Table Display is no longer connected. Pick where the Table View window should go.
         </p>
       )}
       <label className="field">
-        <span>Player Display</span>
+        <span>Table Display</span>
         <select
           value={status?.needsDisplayPick ? 'pick' : (status?.playerDisplayId ?? '')}
           onChange={(e) => api.choosePlayerDisplay(e.target.value === '' ? null : Number(e.target.value))}
@@ -374,16 +374,16 @@ export function PlayerScreenDialog({
       {status && status.playerDisplayId === null && (
         <p className="muted small">
           {source === 'typed'
-            ? 'The Player Screen is Windowed, so Table Scale uses the resolution typed above and is only a preview.'
-            : 'The Player Screen is Windowed, so there is no Player Display to detect a resolution from: Table Scale keeps the one last detected, and is only a preview. Type a resolution to use another.'}{' '}
-          Pick the Player Display above for true one-inch Squares.
+            ? 'The Table View window is Windowed, so Table Scale uses the resolution typed above and is only a preview.'
+            : 'The Table View window is Windowed, so there is no Table Display to detect a resolution from: Table Scale keeps the one last detected, and is only a preview. Type a resolution to use another.'}{' '}
+          Pick the Table Display above for true one-inch Squares.
         </p>
       )}
-      <p className="muted small" title="Pixels per inch of the Player Display, and the whole Squares it shows at one Square per inch">
+      <p className="muted small" title="Pixels per inch of the Table Display, and the whole Squares it shows at one Square per inch">
         {tableScaleReadout(display, model.map ? { map: model.map, calibration: model.calibration } : undefined)}
       </p>
       <div className="field">
-        <span title="The edge of the Player Display the Turn Order Strip sits on during Combat. It stays there when the Player Viewport turns.">
+        <span title="The edge of the Table Display the Turn Order Strip sits on during Combat. It stays there when the Table View rectangle turns.">
           Turn Order Strip
         </span>
         <div className="segmented" role="group" aria-label="Turn Order Strip edge">
@@ -449,8 +449,8 @@ export function PlayerScreenDialog({
         <span>Grid</span>
         {(
           [
-            ['dm', 'DM Screen'],
-            ['player', 'Player Screen'],
+            ['dm', 'DM View'],
+            ['player', 'Table View'],
           ] as const
         ).map(([screen, label]) => (
           <button
@@ -527,7 +527,7 @@ function ResolutionField({
       <button
         disabled={source !== 'typed' || !detected}
         onClick={() => api.setResolutionOverride(null)}
-        title={detected ? `Use the Player Display's own resolution, ${detected.widthPx}×${detected.heightPx}` : 'Windowed: there is no Player Display to detect a resolution from'}
+        title={detected ? `Use the Table Display's own resolution, ${detected.widthPx}×${detected.heightPx}` : 'Windowed: there is no Table Display to detect a resolution from'}
       >
         Use detected
       </button>

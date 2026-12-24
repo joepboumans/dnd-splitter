@@ -40,7 +40,7 @@ export function minPlayerZoom(fit: number | null): number {
 }
 
 export function clampZoom(zoom: number, min: number): number {
-  if (!Number.isFinite(zoom) || !(zoom > 0)) throw new Error('Player Zoom must be a positive number')
+  if (!Number.isFinite(zoom) || !(zoom > 0)) throw new Error('Table Zoom must be a positive number')
   return Math.min(MAX_PLAYER_ZOOM, Math.max(min, zoom))
 }
 

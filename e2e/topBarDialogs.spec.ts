@@ -61,20 +61,20 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
 
-    await expect(dm.locator('.sidebar').getByRole('button', { name: 'Show Player Screen' })).toHaveCount(0)
+    await expect(dm.locator('.sidebar').getByRole('button', { name: 'Show Table View' })).toHaveCount(0)
     await expect(dm.locator('.sidebar').getByRole('group', { name: 'Grid' })).toHaveCount(0)
 
-    const settings = dm.getByRole('dialog', { name: 'Player Screen' })
-    await dm.getByRole('button', { name: 'Player Screen', exact: true }).click()
+    const settings = dm.getByRole('dialog', { name: 'Table View settings' })
+    await dm.getByRole('button', { name: 'Table View settings', exact: true }).click()
     await expect(settings).toBeVisible()
-    await expect(settings.getByRole('button', { name: 'Show Player Screen' })).toBeVisible()
-    await expect(settings.getByLabel('Player Display')).toBeVisible()
+    await expect(settings.getByRole('button', { name: 'Show Table View' })).toBeVisible()
+    await expect(settings.getByLabel('Table Display')).toBeVisible()
     await expect(settings.getByRole('button', { name: 'Identify' })).toBeVisible()
     await expect(settings.getByLabel('Diagonal', { exact: true })).toBeVisible()
     await expect(settings.getByText(/^≈ \d+ PPI · \d+ × \d+ of the Map's \d+ × \d+ Squares$/)).toBeVisible()
 
     // With a second monitor the app picks that as the Player Display.
-    await settings.getByLabel('Player Display').selectOption('')
+    await settings.getByLabel('Table Display').selectOption('')
     // Windowed, the typed resolution is Table Scale's only source, and there is nothing detected to go back to.
     // With nothing typed it keeps the resolution last detected, and says so rather than passing it off as typed.
     await expect(settings.getByRole('button', { name: 'Use detected' })).toBeDisabled()
@@ -98,11 +98,11 @@ test('the Player Screen button opens a dialog with the Player Screen settings', 
     await expect(readout).toBeVisible()
 
     // Settings apply straight from the dialog.
-    const playerGrid = settings.getByRole('button', { name: 'Grid on Player Screen' })
+    const playerGrid = settings.getByRole('button', { name: 'Grid on Table View' })
     const wasOn = await playerGrid.getAttribute('aria-pressed')
     await playerGrid.click()
     await expect(playerGrid).toHaveAttribute('aria-pressed', wasOn === 'true' ? 'false' : 'true')
-    await expect(settings.getByRole('button', { name: 'Grid on DM Screen' })).toBeVisible()
+    await expect(settings.getByRole('button', { name: 'Grid on DM View' })).toBeVisible()
 
     // Flip text is a toggle button beside the strip's edge.
     const flip = settings.getByRole('button', { name: 'Flip text' })

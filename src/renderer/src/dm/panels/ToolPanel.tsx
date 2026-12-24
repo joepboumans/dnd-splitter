@@ -132,10 +132,10 @@ function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch
   return (
     <>
       <div className="field">
-        <span>Player Zoom</span>
+        <span>Table Zoom</span>
         <input
           type="range"
-          aria-label="Player Zoom"
+          aria-label="Table Zoom"
           min={Math.log2(min)}
           max={Math.log2(MAX_PLAYER_ZOOM)}
           step="any"
@@ -158,7 +158,7 @@ function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch
         <button disabled={!zoomed} onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="Back to one Square per inch, for combat (0)">
           Table Scale
         </button>
-        <button disabled={fit === null} onClick={() => dispatch({ type: 'fitPlayerViewportToMap' })} title="Show the whole Map on the Player Display">
+        <button disabled={fit === null} onClick={() => dispatch({ type: 'fitPlayerViewportToMap' })} title="Show the whole Map on the Table Display">
           Fit Map
         </button>
       </div>

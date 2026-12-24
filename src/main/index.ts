@@ -252,7 +252,7 @@ function openPlayerWindow(display: Display | null) {
   const bounds = display?.bounds ?? { width: 1280, height: 720 }
   const win = new BrowserWindow({
     ...bounds,
-    title: 'DnD Splitter — Player Screen',
+    title: 'DnD Splitter — Table View',
     backgroundColor: '#000000',
     frame: !display,
     fullscreen: !!display,
@@ -379,7 +379,7 @@ function registerIpc() {
   ipcMain.handle(IPC.dispatch, (_event, command: Command): DispatchResponse => {
     try {
       if (MAIN_ONLY_COMMANDS.has(command.type)) throw new Error(`A window cannot send ${command.type}`)
-      if (command.type === 'send' && !playerScreenShown) throw new Error('Show the Player Screen before Sending')
+      if (command.type === 'send' && !playerScreenShown) throw new Error('Show the Table View window before Sending')
       const result = session.dispatch(command)
       // An in-progress Effect Marker or Ruler drag only changes what players see: nothing to save, and the DM Screen draws its
       // own, so at pointer rate only the Player Screen is updated.

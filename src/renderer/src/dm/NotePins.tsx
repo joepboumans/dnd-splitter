@@ -181,11 +181,11 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
                     <PictureInPicture2 size={14} />
                   </button>
                   {pin.handout ? (
-                    <button className="pin-split-eye" aria-label={`Hide ${label}`} title="Hide: take its card off the Player Screen on the next Send" onClick={() => dispatch({ type: 'hideHandout', pinId: pin.id })}>
+                    <button className="pin-split-eye" aria-label={`Hide ${label}`} title="Hide: take its card out of the Table View window on the next Send" onClick={() => dispatch({ type: 'hideHandout', pinId: pin.id })}>
                       <EyeOff size={14} />
                     </button>
                   ) : (
-                    <button className="pin-split-eye" aria-label={`Show ${label} to players`} title="Show to players: a card of this on the Player Screen, after Send" onClick={() => {
+                    <button className="pin-split-eye" aria-label={`Show ${label} to players`} title="Show to players: a card of this in the Table View window, after Send" onClick={() => {
                         void dispatch({ type: 'showHandout', pinId: pin.id })
                         onShow(pin)
                       }}>

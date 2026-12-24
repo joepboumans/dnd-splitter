@@ -91,7 +91,7 @@ export function NotionImportDialog({ onClose }: { onClose: () => void }) {
       ) : step.kind === 'importing' ? (
         <div className="notion-progress">
           <progress value={step.fraction} aria-label="Import progress" />
-          <span className="muted small">{`${Math.round(step.fraction * 100)}% imported. You can go on using the DM Screen.`}</span>
+          <span className="muted small">{`${Math.round(step.fraction * 100)}% imported. You can go on using the DM View.`}</span>
         </div>
       ) : (
         <>

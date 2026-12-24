@@ -13,7 +13,7 @@ const STYLE_NAMES: Record<FogEdgeStyle, string> = { plain: 'Plain', ragged: 'Rag
 const SLIDERS: Record<FogEdgeNumber, { label: string; step: number; text: (value: number) => string; title: string }> = {
   softness: { label: 'Softness', step: 0.01, text: (v) => v.toFixed(2), title: 'How gradually the Fog thins out, in Squares; 0 is the sharpest' },
   reach: { label: 'Reach', step: 0.01, text: (v) => v.toFixed(2), title: 'How much further in the Fog reaches, in Squares' },
-  speed: { label: 'Speed', step: 0.1, text: (v) => `${v.toFixed(1)}×`, title: 'How fast it moves on the Player Screen; 0 stands still' },
+  speed: { label: 'Speed', step: 0.1, text: (v) => `${v.toFixed(1)}×`, title: 'How fast it moves in the Table View window; 0 stands still' },
   density: { label: 'Density', step: 0.1, text: (v) => v.toFixed(1), title: 'How many wisps there are' },
 }
 

@@ -8,8 +8,8 @@ describe('the Player Zoom warning next to Send', () => {
   })
 
   it('warns as soon as the DM Screen is zoomed, even before Send', () => {
-    expect(zoomWarning(1 / 2, 1)).toBe('Player Zoom ½× · 0 for Table Scale')
-    expect(zoomWarning(1 / 2, null)).toBe('Player Zoom ½× · 0 for Table Scale')
+    expect(zoomWarning(1 / 2, 1)).toBe('Table Zoom ½× · 0 for Table Scale')
+    expect(zoomWarning(1 / 2, null)).toBe('Table Zoom ½× · 0 for Table Scale')
   })
 
   it('keeps warning after going back to 1× until that is Sent', () => {

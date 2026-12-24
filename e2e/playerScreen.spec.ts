@@ -24,7 +24,7 @@ test('every Player Screen setting fits the dialog, at its default width and at 2
     await importGridMap(dm, 'Fits')
     const settings = await playerScreenSettings(dm)
     // A long monitor name, as a real second monitor gives, so the dropdown is at its widest.
-    await settings.getByLabel('Player Display').evaluate((select) => {
+    await settings.getByLabel('Table Display').evaluate((select) => {
       const option = document.createElement('option')
       option.textContent = '2 · Right · 2560×1440 · a very long monitor name'
       select.append(option)
@@ -54,8 +54,8 @@ test('the DM can show and hide the Player Screen, and its X hides it in Windowed
     }, png)
 
     // Show and Hide live in the Player Screen dialog; Show opens it on the Player Display picked there and closes it.
-    const show = async () => (await playerScreenSettings(dm)).getByRole('button', { name: 'Show Player Screen' })
-    const hide = async () => (await playerScreenSettings(dm)).getByRole('button', { name: 'Hide Player Screen' })
+    const show = async () => (await playerScreenSettings(dm)).getByRole('button', { name: 'Show Table View' })
+    const hide = async () => (await playerScreenSettings(dm)).getByRole('button', { name: 'Hide Table View' })
     const send = dm.getByRole('button', { name: /^Send/ })
 
     // Show → Hide. Showing asks nothing more: no second monitor picker.
@@ -70,11 +70,11 @@ test('the DM can show and hide the Player Screen, and its X hides it in Windowed
     await dm.keyboard.press('Escape')
     // The Send box says why nothing can be Sent, and offers Show Player Screen in Send's place (ADR-0033).
     const sendBox = dm.getByRole('region', { name: 'Send box' })
-    await expect(sendBox).toContainText('The Player Screen is hidden, so nothing can be Sent.')
+    await expect(sendBox).toContainText('The Table View window is hidden, so nothing can be Sent.')
     await expect(send).toHaveCount(0)
 
     // Show again from the Send box; then the Windowed X hides the Player Screen instead of being blocked.
-    await sendBox.getByRole('button', { name: 'Show Player Screen' }).click()
+    await sendBox.getByRole('button', { name: 'Show Table View' }).click()
     await expect.poll(() => hasPlayerScreen(app), { timeout: 20_000 }).toBe(true)
     const player = await playerBrowserWindow(app)
     const windowed = await player.evaluate((w) => ({

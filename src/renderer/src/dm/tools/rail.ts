@@ -37,7 +37,7 @@ const FOG_INFO: ToolInfo = {
 export const RAIL_GROUPS: ToolInfo[][] = [
   [
     { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area, Token or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag a Token or Effect Marker to move it (Shift: Off-Grid). A click on several Tokens or Effect Markers opens the Stack picker; Alt+click picks the Effect Marker under a Token.' },
-    { tool: 'viewport', name: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; at Table Scale it snaps to whole Squares. Arrow keys nudge it one Square. Scroll over it to zoom (Shift: no snapping); + and - step the zoom, 0 goes back to Table Scale.' },
+    { tool: 'viewport', name: 'Table View', key: 'v', hint: 'Drag the Table View rectangle; at Table Scale it snaps to whole Squares. Arrow keys nudge it one Square. Scroll over it to zoom (Shift: no snapping); + and - step the zoom, 0 goes back to Table Scale.' },
     {
       tool: 'path',
       name: 'Path',

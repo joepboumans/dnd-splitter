@@ -141,7 +141,7 @@ export function HandoutOutline({ view, pin, at, content, statBlock, rotation, sq
               <Shield size={12} /> Show HP and AC
             </button>
           )}
-          <button className="small" onClick={() => void dispatch({ type: 'hideHandout', pinId: pin.id })} title="Take the card off the Player Screen on the next Send">
+          <button className="small" onClick={() => void dispatch({ type: 'hideHandout', pinId: pin.id })} title="Take the card out of the Table View window on the next Send">
             <EyeOff size={12} /> Hide
           </button>
         </div>
@@ -167,11 +167,11 @@ export function HandoutToggle({ path, pins, dispatch, onShow }: { path: string; 
     if (!shown) onShow(path)
   }
   return shown ? (
-    <button className="small" onClick={toggle} title="Take its card off the Player Screen on the next Send">
+    <button className="small" onClick={toggle} title="Take its card out of the Table View window on the next Send">
       <EyeOff size={14} /> Hide
     </button>
   ) : (
-    <button className="small" onClick={toggle} title={'Show to players\nA card of this on the Player Screen, after Send'}>
+    <button className="small" onClick={toggle} title={'Show to players\nA card of this in the Table View window, after Send'}>
       <Eye size={14} /> Show to players
     </button>
   )

@@ -10,7 +10,7 @@ test('the help opens from the rail and with ?, and ? closes it again', () =>
     // The help button is not a tool: the rail still has its tools, and Select stays the active one.
     await button.click()
     await expect(help).toBeVisible()
-    for (const section of ['Tools', 'General', 'Player Viewport and Player Zoom', 'Areas', 'Effect Markers', 'Tokens', 'Combat', 'View', 'Player Screen']) {
+    for (const section of ['Tools', 'General', 'Table View rectangle and Table Zoom', 'Areas', 'Effect Markers', 'Tokens', 'Combat', 'View', 'Table View window']) {
       await expect(help.getByRole('heading', { name: section, exact: true })).toBeVisible()
     }
     await expect(help.getByRole('row', { name: /^▾ or right-click a Map tab .*Map Pieces….*Calibrate…/ })).toBeVisible()

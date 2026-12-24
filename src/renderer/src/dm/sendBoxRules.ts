@@ -19,7 +19,7 @@ export function sendBoxState(
   const { count, nothingSent } = model.unsent
   const heading = count === 0 ? 'No Unsent Changes' : `${count} Unsent Change${count === 1 ? '' : 's'}`
   const canRevert = !nothingSent && count > 0
-  if (!status?.playerScreenShown) return { kind: 'hidden', heading, detail: 'The Player Screen is hidden, so nothing can be Sent.', canRevert }
+  if (!status?.playerScreenShown) return { kind: 'hidden', heading, detail: 'The Table View window is hidden, so nothing can be Sent.', canRevert }
   if (count === 0) return { kind: 'pill', heading: 'Players see everything' }
   return { kind: 'ready', heading, detail: describeUnsent(model.unsent, switchTo(model)), canRevert }
 }

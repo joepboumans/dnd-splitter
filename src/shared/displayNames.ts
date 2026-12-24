@@ -94,5 +94,5 @@ export function nameDisplays(displays: PositionedDisplay[]): NamedDisplay[] {
 
 /** How a monitor appears in the picker and the Player Display dropdown, e.g. "2 · Right · 1920×1080 · DM Screen". */
 export function displayLabel(d: { number: number; name: string; width: number; height: number; dmScreen: boolean }): string {
-  return `${d.number} · ${d.name} · ${d.width}×${d.height}${d.dmScreen ? ' · DM Screen' : ''}`
+  return `${d.number} · ${d.name} · ${d.width}×${d.height}${d.dmScreen ? ' · DM View' : ''}`
 }

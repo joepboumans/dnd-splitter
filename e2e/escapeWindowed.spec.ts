@@ -23,7 +23,7 @@ test('Escape on a Fullscreen Player Screen drops it to Windowed, and the Player 
 
     // Show it Fullscreen on the first monitor; the DM Screen keeps the keyboard.
     const settings = await playerScreenSettings(dm)
-    const options = settings.getByLabel('Player Display').locator('option')
+    const options = settings.getByLabel('Table Display').locator('option')
     await expect.poll(async () => (await options.allTextContents()).length, { timeout: 10_000 }).toBeGreaterThan(1)
     const firstMonitor = (await options.allTextContents()).find((o) => o !== 'Windowed')!
     await showPlayerScreen(dm, firstMonitor)
@@ -40,10 +40,10 @@ test('Escape on a Fullscreen Player Screen drops it to Windowed, and the Player 
     await pressEscapeOn(app, 'player.html')
     await expect.poll(() => playerMode(app), { timeout: 20_000 }).toBe('Windowed')
     await playerScreenSettings(dm)
-    await expect(settings.getByLabel('Player Display')).toHaveValue('')
-    await expect(settings.getByRole('button', { name: 'Hide Player Screen' })).toBeVisible()
+    await expect(settings.getByLabel('Table Display')).toHaveValue('')
+    await expect(settings.getByRole('button', { name: 'Hide Table View' })).toBeVisible()
 
     // Picking a monitor in the Player Display dropdown makes it Fullscreen there again.
-    await settings.getByLabel('Player Display').selectOption({ label: firstMonitor })
+    await settings.getByLabel('Table Display').selectOption({ label: firstMonitor })
     await expect.poll(() => playerMode(app), { timeout: 20_000 }).toBe('Fullscreen')
   }))

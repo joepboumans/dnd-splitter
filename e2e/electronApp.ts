@@ -99,8 +99,8 @@ export function unsent(dm: Page): Locator {
 
 /** Opens the Player Screen dialog from the Tool Rail (unless it is open already) and returns it. */
 export async function playerScreenSettings(dm: Page): Promise<Locator> {
-  const dialog = dm.getByRole('dialog', { name: 'Player Screen' })
-  if (!(await dialog.isVisible())) await dm.getByRole('button', { name: 'Player Screen', exact: true }).click()
+  const dialog = dm.getByRole('dialog', { name: 'Table View settings' })
+  if (!(await dialog.isVisible())) await dm.getByRole('button', { name: 'Table View settings', exact: true }).click()
   await expect(dialog).toBeVisible()
   return dialog
 }
@@ -111,10 +111,10 @@ export async function playerScreenSettings(dm: Page): Promise<Locator> {
  */
 export async function showPlayerScreen(dm: Page, on = 'Windowed'): Promise<void> {
   const settings = await playerScreenSettings(dm)
-  const playerDisplay = settings.getByLabel('Player Display')
+  const playerDisplay = settings.getByLabel('Table Display')
   if (on === 'Windowed') await playerDisplay.selectOption('')
   else await playerDisplay.selectOption({ label: on })
-  await settings.getByRole('button', { name: 'Show Player Screen' }).click()
+  await settings.getByRole('button', { name: 'Show Table View' }).click()
   await expect(settings).toBeHidden()
 }
 

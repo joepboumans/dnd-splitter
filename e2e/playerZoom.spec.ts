@@ -22,14 +22,14 @@ test('the DM zooms the Player Screen away from Table Scale and back, with a warn
     // `-` steps out to the next notch; the warning shows before Send, and players see it only after.
     await dm.locator('.map-host canvas').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('-')
-    await expect(badge).toHaveText('Player Zoom ½× · 0 for Table Scale')
+    await expect(badge).toHaveText('Table Zoom ½× · 0 for Table Scale')
     await expect.poll(playersZoom).toBe(1)
     await send.click()
     await expect.poll(playersZoom).toBe(0.5)
 
     // The Player Viewport tool's options: the slider and Fit Map.
-    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Player Viewport', exact: true }).click()
-    const options = dm.locator('.sidebar').getByRole('region', { name: 'Player Viewport options' })
+    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Table View', exact: true }).click()
+    const options = dm.locator('.sidebar').getByRole('region', { name: 'Table View options' })
     await expect(options.getByText('½×', { exact: true })).toBeVisible()
     await options.getByRole('button', { name: 'Fit Map' }).click()
     await send.click()

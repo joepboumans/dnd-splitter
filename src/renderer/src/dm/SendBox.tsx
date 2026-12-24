@@ -32,7 +32,7 @@ export function SendBox({
   const state = sendBoxState(model, status)
   if (!state) return null
   const zoom = zoomWarning && (
-    <button className="zoom-badge" onClick={onTableScale} title="The Player Screen is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
+    <button className="zoom-badge" onClick={onTableScale} title="The Table View window is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
       {zoomWarning}
     </button>
   )
@@ -69,11 +69,11 @@ export function SendBox({
         </button>
         {state.kind === 'hidden' ? (
           <button className="primary" onClick={onShowPlayerScreen}>
-            <Monitor size={14} /> Show Player Screen
+            <Monitor size={14} /> Show Table View
           </button>
         ) : (
-          <button className="primary" onClick={onSend} title={`Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Player Screen without a Send.`}>
-            <Send size={14} /> Send
+          <button className="primary" onClick={onSend} title={`Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Table View window without a Send.`}>
+            <Send size={14} /> Send to table
           </button>
         )}
       </div>

@@ -62,7 +62,7 @@ describe('the Send box', () => {
     expect(sendBoxState(model({ count: 3, areaIds: ['a', 'b', 'c'] }), hidden)).toEqual({
       kind: 'hidden',
       heading: '3 Unsent Changes',
-      detail: 'The Player Screen is hidden, so nothing can be Sent.',
+      detail: 'The Table View window is hidden, so nothing can be Sent.',
       canRevert: true,
     })
     expect(sendBoxState(model({}), null)).toMatchObject({ kind: 'hidden', heading: 'No Unsent Changes', canRevert: false })

@@ -9,11 +9,11 @@ test('the Player Display dropdown names monitors by position and Identify number
 
     // The Player Display dropdown labels monitors "number · name · resolution".
     const settings = await playerScreenSettings(dm)
-    const monitorOptions = async () => (await settings.getByLabel('Player Display').locator('option').allTextContents()).filter((o) => o !== 'Windowed')
+    const monitorOptions = async () => (await settings.getByLabel('Table Display').locator('option').allTextContents()).filter((o) => o !== 'Windowed')
     await expect.poll(async () => (await monitorOptions()).length, { timeout: 10_000 }).toBeGreaterThan(0)
     const labels = await monitorOptions()
     expect(labels[0]).toMatch(/^1 · \S.* · \d+×\d+/)
-    expect(labels.filter((l) => l.endsWith(' · DM Screen'))).toHaveLength(1)
+    expect(labels.filter((l) => l.endsWith(' · DM View'))).toHaveLength(1)
 
 
     // Identify puts a number window on every monitor, then takes it away again.

@@ -1347,7 +1347,7 @@ for (const combat of [false, true]) {
       await expect(noSlotSpent).toBeVisible()
       const place = options.getByRole('button', { name: 'Place Burning Hands' })
       await dm.keyboard.press('v')
-      await expect(toolOf(dm, 'Player Viewport')).toHaveAttribute('aria-pressed', 'true')
+      await expect(toolOf(dm, 'Table View')).toHaveAttribute('aria-pressed', 'true')
 
       // One Esc cancels it, with the spell's details open too, and keeps Bran and them open.
       await options.getByRole('button', { name: 'Burning Hands', exact: true }).click()
@@ -1361,7 +1361,7 @@ for (const combat of [false, true]) {
       if (shots) await dm.screenshot({ path: `${shots}/place-spell-${combat ? 'combat' : 'prep'}.png` })
       await dm.keyboard.press('Escape')
       await expect.poll(markers).toEqual([])
-      await expect(toolOf(dm, 'Player Viewport')).toHaveAttribute('aria-pressed', 'true')
+      await expect(toolOf(dm, 'Table View')).toHaveAttribute('aria-pressed', 'true')
       await expect(details).toBeVisible()
       await dm.keyboard.press('Escape')
       await expect(details).toHaveCount(0)

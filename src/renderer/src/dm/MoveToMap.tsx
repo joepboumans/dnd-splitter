@@ -52,7 +52,7 @@ function MoveToMapItems({ model, tokenId, dispatch, onDone }: { model: DmScreenM
         <button
           key={i}
           role="menuitem"
-          title={`Move to ${choice.name}: the middle of its Player Viewport; players see it after Send`}
+          title={`Move to ${choice.name}: the middle of its Table View rectangle; players see it after Send`}
           onClick={() => {
             onDone()
             void dispatch(choice.command)

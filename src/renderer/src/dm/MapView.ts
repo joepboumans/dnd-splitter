@@ -83,7 +83,7 @@ export class MapView {
   private ruler = new RulerLayer()
   private pings = new PingLayer()
   private viewportG = new Graphics()
-  private viewportLabel = new Text({ text: 'Player Viewport', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
+  private viewportLabel = new Text({ text: 'Table View', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
   private draft = new Graphics()
   /** Size label next to the cursor while dragging out an Effect Marker or a Rectangle. */
   private dragLabel = new Text({
@@ -666,8 +666,8 @@ export class MapView {
     this.viewportLabel.position.set(r.x + 4 * px, r.y - 6 * px)
     this.viewportLabel.style.fill = colour
     this.viewportLabel.text = zoomed
-      ? `Player Viewport · ${zoomLabel(viewport.zoom)}, not Table Scale · top of glass = thick edge`
-      : `Player Viewport · top of glass = thick edge`
+      ? `Table View · ${zoomLabel(viewport.zoom)}, not Table Scale · top of glass = thick edge`
+      : `Table View · top of glass = thick edge`
 
     this.drawRuler()
     this.drawPreview(px)

@@ -87,7 +87,7 @@ test('the DM adds a second Map from its tab row, Sends it, and the Player Screen
     // Players see the Tavern: its tab gets the eye.
     await showPlayerScreen(dm)
     const player = await windowFor(app, 'player.html')
-    const send = dm.getByRole('button', { name: 'Send', exact: true })
+    const send = dm.getByRole('button', { name: 'Send to table', exact: true })
     await send.click()
     await expect(tab('Tavern')).toHaveAccessibleDescription('Shown to players')
     const shownMapId = () => player.evaluate(() => window.__playerModel?.map?.id ?? null)

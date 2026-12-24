@@ -44,7 +44,7 @@ describe('tool shortcuts', () => {
 describe('the rail', () => {
   it('holds only the tools for play: Map Pieces and Calibrate are on the Map tab menu', () => {
     expect(RAIL_GROUPS.map((group) => group.map((t) => t.name))).toEqual([
-      ['Select', 'Player Viewport', 'Path'],
+      ['Select', 'Table View', 'Path'],
       ['Polygon', 'Rectangle', 'Edit corners'],
       ['Fog'],
       ['Ping', 'Ruler'],

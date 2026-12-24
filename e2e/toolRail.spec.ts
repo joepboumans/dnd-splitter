@@ -9,7 +9,7 @@ test('the tool rail shows each tool with a tooltip, and M cycles the Effect Mark
 
     // Sphere, Cone, Line and Cube are one button; under the tools sit the Combat Tracker, Library, Notes, Player Screen and
     // File, then Help (ADR-0033). None of these is a tool.
-    const order = ['Select', 'Player Viewport', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler', 'Effect Markers', 'Combat Tracker', 'Library', 'Notes', 'Player Screen', 'File', 'Help']
+    const order = ['Select', 'Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler', 'Effect Markers', 'Combat Tracker', 'Library', 'Notes', 'Table View settings', 'File', 'Help']
     await expect(rail.getByRole('button')).toHaveCount(order.length)
     expect(await rail.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')))).toEqual(order)
     await expect(tool('Rectangle')).toHaveAttribute('title', /^Rectangle \(B\)/)
@@ -92,8 +92,8 @@ test('at 1280×800 the whole rail fits, Help included, and its app buttons work 
     await expect(library).toBeHidden()
 
     // Player Screen and File open their dialogs.
-    await button('Player Screen').click()
-    await expect(dm.getByRole('dialog', { name: 'Player Screen' })).toBeVisible()
+    await button('Table View settings').click()
+    await expect(dm.getByRole('dialog', { name: 'Table View settings' })).toBeVisible()
     await dm.keyboard.press('Escape')
     await button('File').click()
     await expect(dm.getByRole('dialog', { name: 'File' })).toBeVisible()

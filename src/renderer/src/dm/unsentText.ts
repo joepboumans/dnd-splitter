@@ -6,7 +6,7 @@ import type { UnsentChanges } from '../../../core/types'
  */
 export function describeUnsent(u: UnsentChanges, switchTo: string | null = null): string {
   if (u.count === 0) return 'Players already see everything on your screen.'
-  if (u.nothingSent) return switchTo ? `${switchTo} was never Sent: players switch to it.` : 'Nothing has been Sent yet: the Player Screen is black.'
+  if (u.nothingSent) return switchTo ? `${switchTo} was never Sent: players switch to it.` : 'Nothing has been Sent yet: the Table View window is black.'
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   const parts = [
     u.otherMapShown && `players switch to ${switchTo ?? 'this Map'}`,
@@ -16,7 +16,7 @@ export function describeUnsent(u: UnsentChanges, switchTo: string | null = null)
     u.removedTokens > 0 && `${u.removedTokens} Token${u.removedTokens === 1 ? '' : 's'} deleted`,
     u.clearings && 'Clearings',
     u.fogEdge && 'Fog Edge',
-    u.playerViewport && 'Player Viewport',
+    u.playerViewport && 'Table View',
     u.gridOverlay && 'grid overlay',
     u.calibration && 'Calibration',
     u.mapPieces && 'Map Pieces',
