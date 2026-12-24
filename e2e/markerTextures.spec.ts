@@ -12,7 +12,7 @@ import type { EffectMarkerInput, Point } from '../src/core/types'
 const shots = process.env.E2E_SHOTS
 
 const MAP = [60, 90, 60]
-/** Map pixels per Square; the band is 0.3 Square wide, so it reaches 10 px to each side of the outline. */
+/** Map pixels per Square. An upload's band is 0.3 Square wide, so it reaches 10 px to each side of the outline. */
 const SQUARE = 70
 
 /** A Map of 1120 x 630 px (16 x 9 Squares), all revealed and Sent, that fills the 16:9 Table View window. */
@@ -119,7 +119,7 @@ test('a Marker Texture flickers along the outline on both screens; the Animation
       for (const [r, , b] of on[screen].filter((p) => apart(p, MAP) > 25)) expect(r).toBeGreaterThan(b + 40)
     }
     // Nothing past the band, and it moves in place.
-    expect(drawn((await onBoth(ring(centre, RADIUS + 16))).player)).toBe(0)
+    expect(drawn((await onBoth(ring(centre, RADIUS + 0.8 * SQUARE + 4))).player)).toBe(0)
     await expect.poll(async () => (await onBoth(besideSphere)).player.filter((p, i) => apart(p, on.player[i]) > 10).length).toBeGreaterThan(4)
     if (shots) {
       await player.screenshot({ path: `${shots}/marker-textures-on-player.png` })
@@ -450,6 +450,167 @@ test('on the DM View a selected textured marker has a white line over its band, 
     expect(white(selected.dm.slice(outline.length)), 'the line no wider than a line').toBe(0)
     expect(white(selected.player.slice(0, outline.length)), 'players see no selection').toBe(0)
     if (shots) await dm.screenshot({ path: `${shots}/marker-textures-selected-hidden-dm.png` })
+  }))
+
+/** How wide a live Marker Texture's band is at 10 ft across and up, from the boundary outward (#449). */
+const LIVE_BAND = 0.8 * SQUARE
+
+/** Each built-in texture's own hue, wherever it shows. */
+const HUES = {
+  fire: ([r, , b]: number[]) => r > b + 40,
+  lightning: ([r, , b]: number[]) => b > r + 15,
+  acid: ([r, g, b]: number[]) => g > r + 20 && g > b + 40,
+  necrotic: ([, g, b]: number[]) => b > g + 5,
+  radiant: ([r, , b]: number[]) => r > b + 30,
+  poison: ([r, g, b]: number[]) => g > r + 10 && g > b + 20,
+  psychic: ([, g, b]: number[]) => b > g + 30,
+} as const
+
+test('the seven live Marker Textures each move in their own colour from the true boundary outward, on both screens, and loop without a jump', () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const types = Object.keys(HUES) as (keyof typeof HUES)[]
+    // Origins snap to half Squares.
+    const spot = (i: number) => ({ x: 140 + (i % 4) * 280, y: 175 + Math.floor(i / 4) * 280 })
+    for (const [i, damageType] of types.entries()) await place({ kind: 'sphere', origin: spot(i), sizeFt: 5, colour: '#9aa0a6', damageType, label: '' })
+    // Thunder has none: a plain line, to compare with.
+    await place({ kind: 'sphere', origin: spot(7), sizeFt: 5, colour: '#9aa0a6', damageType: 'thunder', label: '' })
+    await dm.waitForTimeout(1200)
+    const at = async (ms: number, points: Point[]) => {
+      await textureClock([dm, player], ms)
+      await dm.waitForTimeout(150)
+      return onBoth(points)
+    }
+
+    const band = types.map((_, i) => [0.15, 0.3, 0.45, 0.6].flatMap((d) => ring(spot(i), SQUARE + d * SQUARE, 48)))
+    const inside = types.map((_, i) => ring(spot(i), SQUARE - 5))
+    const past = types.map((_, i) => ring(spot(i), SQUARE + LIVE_BAND + 4))
+    const plain = ring(spot(7), SQUARE - 5)
+    const parts = [...band, ...inside, ...past, plain]
+    const first = await at(1000, parts.flat())
+    if (shots) {
+      await player.screenshot({ path: `${shots}/live-textures-player.png` })
+      await dm.screenshot({ path: `${shots}/live-textures-dm.png` })
+    }
+    for (const screen of screens) {
+      const all = split(first[screen], parts)
+      types.forEach((type, i) => {
+        const shown = all[i].filter((p) => apart(p, MAP) > 25)
+        expect(shown.length / all[i].length, `${type} fills its band, ${screen}`).toBeGreaterThan(0.35)
+        expect(shown.filter(HUES[type]).length / shown.length, `${type} in its own colour, ${screen}`).toBeGreaterThan(0.85)
+        // The area itself keeps its fill right up to the boundary, as without a texture.
+        expect(changed(all[types.length + i], all.at(-1)!), `${type} stays outside the boundary, ${screen}`).toBeLessThan(6)
+        expect(drawn(all[2 * types.length + i]), `nothing past the ${type} band, ${screen}`).toBe(0)
+      })
+    }
+
+    // They move, and the last frame of their 6 s goes on into the first as any other does into the next.
+    const moment = async (ms: number) => split((await at(ms, band.flat())).player, band)
+    const [a, b, last, again, second] = [await moment(3000), await moment(3034), await moment(5967), await moment(6000), await moment(6034)]
+    const later = await moment(3500)
+    types.forEach((type, i) => {
+      expect(changed(a[i], later[i]), `${type} moves`).toBeGreaterThan(8)
+      if (type === 'lightning') return
+      const step = Math.max(changed(a[i], b[i]), changed(again[i], second[i]))
+      expect(step, `${type} flows`).toBeGreaterThan(0)
+      expect(changed(last[i], again[i]), `${type} loops without a jump`).toBeLessThan(step * 2 + 1)
+    })
+  }))
+
+test("a live Marker Texture follows all four shapes from their true boundary, round corners and a cone's tip, on both screens", () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const as = { colour: '#e8452c', damageType: 'fire' as const, label: '' }
+    await place({ ...as, kind: 'sphere', origin: { x: 175, y: 175 }, sizeFt: 5 })
+    await place({ ...as, kind: 'cube', origin: { x: 420, y: 175 }, sizeFt: 10 })
+    await place({ ...as, kind: 'cone', origin: { x: 735, y: 175 }, sizeFt: 15 })
+    await place({ ...as, kind: 'line', origin: { x: 105, y: 490 }, sizeFt: 40, widthFt: 10 })
+    await place({ ...as, kind: 'cone', origin: { x: 875, y: 490 }, sizeFt: 10, damageType: 'radiant' })
+    await dm.waitForTimeout(1200)
+    if (shots) {
+      await player.screenshot({ path: `${shots}/live-shapes-player.png` })
+      await dm.screenshot({ path: `${shots}/live-shapes-dm.png` })
+    }
+    // Outward from a side's middle, or from a corner, `d` px away.
+    const out = (d: number): Point[] => [
+      ...ring({ x: 175, y: 175 }, SQUARE + d, 12),
+      // The cube covers (420, 105) to (560, 245): its corners, along their diagonals, and its sides.
+      ...([[420, 105, -1, -1], [560, 105, 1, -1], [560, 245, 1, 1], [420, 245, -1, 1]] as const).map(([x, y, dx, dy]) => ({ x: x + dx * d * Math.SQRT1_2, y: y + dy * d * Math.SQRT1_2 })),
+      { x: 420 - d, y: 200 }, { x: 560 + d, y: 175 }, { x: 490, y: 105 - d }, { x: 490, y: 245 + d },
+      // Behind the cone's tip, and past its far side.
+      { x: 735 - d, y: 175 }, { x: 735 - d * 0.8, y: 175 - d * 0.6 }, { x: 735 - d * 0.8, y: 175 + d * 0.6 }, { x: 945 + d, y: 175 },
+      // The line covers (105, 420) to (665, 560).
+      ...[200, 350, 500, 600].flatMap((x) => [{ x, y: 420 - d }, { x, y: 560 + d }]),
+      { x: 105 - d, y: 470 }, { x: 665 + d, y: 490 },
+    ]
+    const [near, past] = [await onBoth([...out(10), ...out(14)]), await onBoth(out(LIVE_BAND + 5))]
+    for (const screen of screens) {
+      expect(drawn(near[screen]), `flames right from the boundary, corners included, ${screen}`).toBeGreaterThan(0.9)
+      expect(drawn(past[screen]), `none past the band, nor in a spike at a corner, ${screen}`).toBe(0)
+    }
+  }))
+
+test('on a 5 ft line and other small markers a live Marker Texture is narrower, so the Squares beside them can still be seen', () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const as = { colour: '#e8452c', damageType: 'acid' as const, label: '' }
+    await place({ ...as, kind: 'line', origin: { x: 70, y: 105 }, sizeFt: 60, widthFt: 5 })
+    await place({ ...as, kind: 'line', origin: { x: 70, y: 315 }, sizeFt: 60, widthFt: 10 })
+    await place({ ...as, kind: 'cube', origin: { x: 140, y: 525 }, sizeFt: 5 })
+    await place({ ...as, kind: 'cone', origin: { x: 420, y: 525 }, sizeFt: 5 })
+    await place({ ...as, kind: 'sphere', origin: { x: 735, y: 525 }, sizeFt: 5 })
+    await dm.waitForTimeout(1200)
+    if (shots) {
+      await player.screenshot({ path: `${shots}/live-small-player.png` })
+      await dm.screenshot({ path: `${shots}/live-small-dm.png` })
+    }
+    const xs = Array.from({ length: 60 }, (_, i) => 100 + i * 13)
+    const narrow = [xs.map((x) => ({ x, y: 70 - 12 })), xs.map((x) => ({ x, y: 70 - 32 }))]
+    const wide = [xs.map((x) => ({ x, y: 245 - 24 })), xs.map((x) => ({ x, y: 245 - 32 }))]
+    const cube = [490, 510, 530, 550].map((y) => ({ x: 140 + SQUARE + 32, y }))
+    const seen = await onBoth([...narrow, ...wide, cube].flat())
+    for (const screen of screens) {
+      const [beside, farther, wideNear, wideFarther, pastCube] = split(seen[screen], [...narrow, ...wide, cube])
+      expect(drawn(beside), `slime beside the 5 ft line, ${screen}`).toBeGreaterThan(0.8)
+      expect(drawn(farther), `more than half of the Square beside it is bare, ${screen}`).toBe(0)
+      expect(drawn(wideNear), `full width on a 10 ft line, ${screen}`).toBeGreaterThan(0.8)
+      expect(drawn(wideFarther), `full width on a 10 ft line, ${screen}`).toBeGreaterThan(0.5)
+      expect(drawn(pastCube), `the Square beside a 5 ft cube, ${screen}`).toBe(0)
+    }
+  }))
+
+test('Lightning holds a shape and snaps to another at irregular moments, and never goes dark', () =>
+  withApp(async (app, dm) => {
+    const { player, place } = await arena(app, dm)
+    await place({ ...fireball, damageType: 'lightning', label: '' })
+    await dm.waitForTimeout(1200)
+    await textureClock([dm, player], 0)
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    const library = dm.getByRole('complementary', { name: 'Library' })
+    await library.getByRole('tab', { name: 'Textures' }).click()
+    const preview = library.getByRole('img', { name: 'Lightning texture' })
+    /** Which pixels of the preview are the white-hot bolt. */
+    const bolt = () =>
+      preview.evaluate((c: HTMLCanvasElement) => {
+        const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height)
+        return Array.from({ length: c.width * c.height }, (_, i) => (Math.min(data[i * 4], data[i * 4 + 1]) > 150 && data[i * 4 + 3] > 150 ? 1 : 0))
+      })
+    // Two seconds, a tick of 1/25 s at a time.
+    const seen: number[][] = []
+    for (let tick = 0; tick < 50; tick++) {
+      await textureClock([dm], (tick + 0.9) * 40)
+      await dm.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+      seen.push(await bolt())
+    }
+    const lit = seen.map((s) => s.reduce((sum, p) => sum + p, 0))
+    expect(Math.min(...lit), 'always a bolt').toBeGreaterThan(Math.max(...lit) * 0.2)
+    // How much of the bolt is still where it was a tick earlier: most of it while it holds, little after a snap.
+    const kept = seen.slice(1).map((now, i) => now.reduce((sum, p, j) => sum + (p && seen[i][j] ? 1 : 0), 0) / Math.min(lit[i], lit[i + 1]))
+    const snaps = kept.flatMap((k, i) => (k < 0.45 ? [i] : []))
+    expect(snaps.length).toBeGreaterThan(8)
+    const holds = new Set(snaps.slice(1).map((s, i) => s - snaps[i]))
+    expect(holds.size, 'for a while that is not always as long').toBeGreaterThan(1)
+    expect(Math.max(...holds)).toBeLessThanOrEqual(4)
   }))
 
 /** Makes the next file pick answer `path`, as if the DM chose it. */
