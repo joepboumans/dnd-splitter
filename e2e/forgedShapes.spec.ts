@@ -155,6 +155,11 @@ test('names in lists, and the titles of drawers and boxes, are in the heading fo
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
     const library = dm.getByRole('complementary', { name: 'Library' })
     await expectFont(dm, library.locator('.list .name').first(), HEADING)
+    // The Feature picker's rows say what a Feature does: text, not names.
+    await library.getByRole('button', { name: 'New Stat Block' }).click()
+    await library.getByRole('button', { name: 'Add Actions from Library' }).click()
+    await expectFont(dm, library.locator('.feature-picker-list .name').first(), TEXT)
+    await library.getByRole('button', { name: 'Cancel' }).last().click()
     await library.getByRole('tab', { name: 'Conditions' }).click()
     await expectFont(dm, library.locator('td.name').first(), HEADING)
     await dm.getByRole('button', { name: 'Notes', exact: true }).click()

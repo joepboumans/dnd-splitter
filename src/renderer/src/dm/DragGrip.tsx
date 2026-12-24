@@ -18,7 +18,7 @@ export function DragGrip({ name, group, onPointerDown }: { name: string; group?:
       onClick={(e) => e.stopPropagation()}
       onPointerDown={onPointerDown}
     >
-      <DotsSixVerticalIcon />
+      <DotsSixVerticalIcon size={16} />
     </span>
   )
 }

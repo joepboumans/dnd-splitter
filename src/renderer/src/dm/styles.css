@@ -73,7 +73,7 @@ input:not([type='radio']), select { font: inherit; color: var(--text); backgroun
 input[type='number'] { width: 80px; }
 textarea { font-family: inherit; border-radius: var(--radius-control); }
 /* Headings and names. */
-:is(h1, h2, h3, h4, h5, h6), .map-tab-name, .project-name, .turn-name, .row-name, .tracker-round, .group-header .group-name, input.pc-name, .note-window-title, .note-embed-title, .note-preview-title, .cm-lp-h, .list .name, .library-table td.name, .stack-name, .notes-header strong, .conditions-box header strong, .conditions-box-step > strong { font-family: var(--font-heading); }
+:is(h1, h2, h3, h4, h5, h6), .map-tab-name, .project-name, .turn-name, .row-name, .tracker-round, .group-header .group-name, input.pc-name, .note-window-title, .note-embed-title, .note-preview-title, .cm-lp-h, .list:not(.feature-picker-list) .name, .library-table td.name, .stack-name, .notes-header strong, .conditions-box header strong, .conditions-box-step > strong { font-family: var(--font-heading); }
 /* A Handout's outline is laid out as the card on the Table View, in the card's own font. */
 .handout-card :is(h1, h2, h3, h4, h5, h6, .note-embed-title) { font-family: inherit; }
 /* Numbers that stand by themselves. */
@@ -505,6 +505,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 [data-drag-line].lifted.in-gap-group { box-shadow: -3px 0 0 var(--accent), var(--shadow-lifted); }
 .group-collapsed { flex: none; white-space: nowrap; }
 .drag-hidden { display: none !important; }
+.drag-grip svg { flex: none; }
 .drag-grip:hover { color: inherit; }
 .drag-grip:active { cursor: grabbing; }
 .tracker-row.lair .chip-face, .tracker-row.lair .row-name { color: var(--heading); }
