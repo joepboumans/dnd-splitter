@@ -6,6 +6,7 @@ import { api } from '../api'
 import { CONCENTRATION_BLUE_CSS } from '../render/concentrationRing'
 import { App } from './App'
 import { applyTheme } from './Appearance'
+import '../assets/fonts/fonts.css'
 import './styles.css'
 
 // Before the first render, so the DM View never shows another Theme first (#177).
