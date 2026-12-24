@@ -176,6 +176,8 @@ test('Ruler: each end snaps to a corner, an edge midpoint or a centre, whichever
 for (const [name, colour] of [['dark', [15, 15, 25]], ['light', [250, 250, 245]]] as [string, Rgb][])
   test(`Ruler: reads on a ${name} Map: a white line and distance with a dark edge, beside each other, at any angle`, () =>
     withApp(async (app, dm) => {
+      // It reads many screenshots: 13 s alone, but over the usual 60 s on a busy computer.
+      test.slow()
       const { drag, both, playersSee, shot } = await arena(app, dm, { colour })
       const angles: [string, [number, number], [number, number], number][] = [
         ['straight', [105, 245], [595, 245], 35],
