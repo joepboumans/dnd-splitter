@@ -377,6 +377,14 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .cs-unread { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; font-size: 12px; }
 .cs-unread li { padding: 0 6px; border-radius: 4px; background: var(--chip); }
 
+/* A PC's Combat options (#413), first in its Detail window: one line each where the width allows. */
+.combat-options { margin-bottom: 10px; overflow-wrap: anywhere; }
+.combat-options .sb-section { margin-top: 8px; }
+.combat-options .sb-section h4 { margin-bottom: 3px; }
+.co-slots { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.co-rows { list-style: none; margin: 0; padding: 0; }
+.co-rows li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; padding: 2px 0; }
+
 /* The combat tracker (ADR-0013). */
 /* The Combat Tracker (ADR-0015): left of the Map; one row per Token and PC, the turn order during Combat. */
 .combat-tracker { flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }

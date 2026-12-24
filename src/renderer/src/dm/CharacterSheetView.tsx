@@ -1,6 +1,8 @@
-// A PC's Character Sheet (#277) as the DM reads it in the Detail window: read-only, laid out like a Stat Block.
+// A PC's Character Sheet (#277) as the DM reads it in the Detail window: read-only, laid out like a Stat Block. Its spell slots and
+// limited-use features are in the Combat options instead (CombatOptionsView.tsx).
 import type { ReactNode } from 'react'
-import { SPELL_GROUPS, type CharacterSheet, type SheetAttack, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
+import { SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
+import { attackLine } from '../../../core/combatOptions'
 import { formatBonus } from '../../../core/library'
 
 const GROUP_TITLES: Record<SheetSpellGroup, string> = {
@@ -16,10 +18,10 @@ const GROUP_TITLES: Record<SheetSpellGroup, string> = {
 const BLANK = '–'
 const plain = (value: string | number | null) => (value === null || value === '' ? BLANK : String(value))
 const bonus = (value: number | null) => (value === null ? BLANK : formatBonus(value))
-const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`
+export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`
 
 export function CharacterSheetView({ pcName, sheet }: { pcName: string; sheet: CharacterSheet }) {
-  const { header: h, abilities, skills, attacks, classFeatures, feats, limitedFeatures, spells } = sheet.data
+  const { header: h, abilities, skills, attacks, classFeatures, feats, spells } = sheet.data
   const stats: [string, string][] = [
     ['AC', plain(h.ac)],
     ['HP max', plain(h.hpMax)],
@@ -100,28 +102,6 @@ export function CharacterSheetView({ pcName, sheet }: { pcName: string; sheet: C
           ))}
         </Section>
       )}
-      {limitedFeatures.length > 0 && (
-        <Section title="Limited use">
-          <table className="cs-table" aria-label="Limited-use features">
-            <thead>
-              <tr>
-                <th>Feature</th>
-                <th>Uses</th>
-                <th>Back after</th>
-              </tr>
-            </thead>
-            <tbody>
-              {limitedFeatures.map((f, i) => (
-                <tr key={i}>
-                  <th scope="row">{f.name}</th>
-                  <td>{plain(f.uses)}</td>
-                  <td>{plain(f.recovery)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Section>
-      )}
       <Spells spells={spells} />
       {sheet.unreadFields.length > 0 && (
         <Section title="Not read">
@@ -137,7 +117,7 @@ export function CharacterSheetView({ pcName, sheet }: { pcName: string; sheet: C
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="sb-section" aria-label={title}>
       <h4>{title}</h4>
@@ -166,28 +146,12 @@ function Entry({ name, note, text }: { name: string; note: string | null; text: 
   )
 }
 
-/** "+5 to hit · 1d6+2 Bludgeoning · Melee"; a save stays as the sheet has it, "DC 15". */
-function attackLine({ toHit, damage, damageType, range }: SheetAttack): string {
-  const hit = toHit && /^[+\-−]?\d/.test(toHit) ? `${toHit} to hit` : toHit
-  return [hit, [damage, damageType].filter(Boolean).join(' '), range].filter(Boolean).join(' · ')
-}
-
-/** The spell slots, then what the PC always has by why it has it, then what a prepared caster picks from, folded. */
-function Spells({ spells: { slots, known, canPrepare } }: { spells: SheetSpells }) {
-  if (!slots.length && !known.length && !canPrepare.length) return null
+/** What the PC always has by why it has it, then what a prepared caster picks from, folded. */
+function Spells({ spells: { known, canPrepare } }: { spells: SheetSpells }) {
+  if (!known.length && !canPrepare.length) return null
   const groups = SPELL_GROUPS.map((group) => ({ group, spells: known.filter((s) => s.group === group) })).filter(({ spells }) => spells.length)
   return (
     <Section title="Spells">
-      {slots.length > 0 && (
-        <ul className="cs-slots" aria-label="Spell slots">
-          {slots.map(({ level, total }) => (
-            <li key={level}>
-              <span className="muted">{ordinal(level)}</span>
-              {total}
-            </li>
-          ))}
-        </ul>
-      )}
       {groups.map(({ group, spells }) => (
         <div key={group}>
           <h5>{GROUP_TITLES[group]}</h5>

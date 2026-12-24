@@ -1,9 +1,10 @@
 // A PC's Character Sheet (#277): importing a More Purple More Better PDF, reading it in the Detail window, Re-import.
-import { mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { characterSheetPdf } from '../src/main/characterSheetFixtures'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { characterSheetPdf, FIGHTER_SORCERER } from '../src/main/characterSheetFixtures'
 import { openNarrowCombatTracker, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -34,6 +35,7 @@ const asked = (app: ElectronApplication) => app.evaluate(() => (globalThis as un
 const box = async (l: Locator) => (await l.boundingBox())!
 const detailOf = (dm: Page) => dm.getByRole('region', { name: 'Detail window' })
 const sheetOf = (dm: Page) => detailOf(dm).getByRole('article', { name: 'Character Sheet of Bran' })
+const optionsOf = (dm: Page) => detailOf(dm).getByRole('region', { name: 'Combat options of Bran' })
 const row = (dm: Page, name: string) => dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name, exact: true })
 
 /** The Combat Tracker, once the DM Screen is up and takes its key. */
@@ -123,17 +125,18 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
     await expect(skills.filter({ hasText: 'Stealth' }).getByRole('img')).toHaveCount(0)
     await expect(skills.filter({ hasText: 'Insight' })).toContainText('+7')
 
-    // Attacks, features, feats and limited uses.
+    // Attacks, features and feats; the limited uses and spell slots are in the Combat options above, not here.
     const attacks = sheet.getByRole('region', { name: 'Attacks' })
     await expect(attacks).toContainText('Mace+5 to hit · 1d6+2 Bludgeoning · Melee')
     await expect(attacks).toContainText('Sacred FlameDC 15 · 2d8 Radiant · 60 ft')
     await expect(sheet.getByRole('region', { name: 'Class features' })).toContainText('Turn Undead or Radiance of the Dawn')
     await expect(sheet.getByRole('region', { name: 'Feats' })).toContainText('War Caster')
-    await expect(sheet.getByRole('table', { name: 'Limited-use features' }).getByRole('row', { name: 'Channel Divinity 2 short rest' })).toBeVisible()
+    await expect(sheet.getByRole('table')).toHaveCount(1)
+    await expect(sheet.getByRole('region', { name: 'Limited use' })).toHaveCount(0)
 
     // Spells: what the PC always has first, the class list folded away under it.
     const spells = sheet.getByRole('region', { name: 'Spells' })
-    await expect(spells.getByRole('list', { name: 'Spell slots' }).getByRole('listitem')).toHaveText(['1st4', '2nd3', '3rd3'])
+    await expect(spells.getByRole('list', { name: 'Spell slots' })).toHaveCount(0)
     expect(await spells.locator('h5').allTextContents()).toEqual(['Cantrips', 'Always prepared', 'Race'])
     await expect(spells).toContainText('Guidance, Sacred Flame')
     const folded = spells.locator('details')
@@ -182,6 +185,136 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
     await dm.keyboard.press('Control+z')
     await expect(sheet).toHaveCount(0)
     await expect(detailOf(dm).getByRole('button', { name: 'Import sheet…' })).toBeVisible()
+  }))
+
+/** The DM Screen at `width`×`height`, whatever the screen it runs on. */
+async function resizeDm(app: ElectronApplication, dm: Page, width: number, height: number) {
+  await app.evaluate(({ BrowserWindow }, [width, height]) => {
+    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
+    win.unmaximize()
+    win.setFullScreen(false)
+    win.setSize(width, height)
+  }, [width, height])
+  await expect.poll(() => dm.evaluate(() => window.outerWidth)).toBe(width)
+}
+
+/** Each part of the Combat options with its rows' texts, in the order drawn. */
+const partsOf = async (options: Locator) =>
+  Promise.all((await options.getByRole('region').all()).map(async (part) => [await part.getAttribute('aria-label'), await part.getByRole('listitem').evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent).join(' | ')))]))
+
+test('a PC’s Combat options come first in its Detail window: slots, Actions, Bonus actions, Reactions, Other features', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await selectedBran(dm)
+    const options = optionsOf(dm)
+    // Without a Character Sheet there is nothing of it.
+    await expect(options).toHaveCount(0)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await expect(options).toBeVisible()
+    const slots = options.getByRole('list', { name: 'Spell slots' })
+    await expect(slots.getByRole('listitem')).toHaveText(['1st4', '2nd3', '3rd3'])
+    // Every Channel Divinity action has the same uses. No bonus actions, so no such part.
+    expect(await partsOf(options)).toEqual([
+      ['Actions', [
+        'Mace | +5 to hit · 1d6+2 Bludgeoning · Melee',
+        'Sacred Flame | DC 15 · 2d8 Radiant · 60 ft',
+        'Channel Divinity: Turn Undead | 2 uses · back after short rest',
+        'Channel Divinity: Radiance of the Dawn | 2 uses · back after short rest',
+      ]],
+      ['Reactions', ['Warding Flare (impose disadvantage)']],
+      ['Other features', ['Hellish Rebuke | 1 use · back after long rest']],
+    ])
+    await expect(options.getByRole('status')).toHaveCount(0)
+
+    // Looks at the narrowest and the default width: at the window's top without scrolling, above the PC's own controls
+    // and the sheet, nothing clipped or overlapping, in the Theme's colours.
+    const rows = options.getByRole('listitem')
+    for (const width of [280, 400]) {
+      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
+      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      await expectTidy(options, rows)
+      await expectTidy(options, slots.or(options.getByRole('region')))
+      for (const item of await rows.all()) await expectInside(options, item)
+      const [o, name, stats] = [await box(options), await box(detailOf(dm).getByRole('textbox', { name: 'PC name Bran' })), await box(sheetOf(dm).locator('.cs-stats'))]
+      expect(o.y + o.height).toBeLessThanOrEqual(name.y)
+      expect(o.y + o.height).toBeLessThanOrEqual(stats.y)
+      expect((await box(slots)).y).toBeLessThan((await box(options.getByRole('region').first())).y)
+      expect(await dm.locator('.detail-window').evaluate((e) => [e.scrollTop, e.scrollWidth - e.clientWidth])).toEqual([0, 0])
+      if (shots) await dm.screenshot({ path: `${shots}/combat-options-${width}.png` })
+    }
+    // At the default width all of it is in view, and an attack is one line.
+    await expectInside(dm.locator('.detail-window'), options)
+    expect((await box(options)).y + (await box(options)).height).toBeLessThanOrEqual(await dm.evaluate(() => window.innerHeight))
+    expect((await box(rows.filter({ hasText: 'Mace' }))).height).toBeLessThan(30)
+    await expect(options.getByRole('heading', { name: 'Actions', exact: true })).toHaveCSS('color', await role(dm, 'heading'))
+    await expect(rows.filter({ hasText: 'Mace' })).toHaveCSS('color', await role(dm, 'text'))
+    await expect(rows.filter({ hasText: 'Turn Undead' }).locator('.muted')).toHaveCSS('color', await role(dm, 'muted'))
+    await expect(slots.getByRole('listitem').first()).toHaveCSS('background-color', await role(dm, 'panel-2'))
+
+    // In Combat too, above the initiative and Conditions.
+    await startCombat(dm)
+    await expect(options).toBeVisible()
+    const initiative = await box(detailOf(dm).getByRole('spinbutton', { name: 'Initiative of Bran' }))
+    expect((await box(options)).y + (await box(options)).height).toBeLessThanOrEqual(initiative.y)
+    if (shots) await dm.screenshot({ path: `${shots}/combat-options-in-combat.png` })
+  }))
+
+test('a limited-use feature sits with the action of its name or its source, else under Other features', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    writeFileSync(pdf, await characterSheetPdf({ ...FIGHTER_SORCERER, omit: [/^SpellSlots/] }))
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    const options = optionsOf(dm)
+    await expect(options).toBeVisible()
+    await expect(options.getByRole('list', { name: 'Spell slots' })).toHaveCount(0)
+    expect((await partsOf(options)).slice(1)).toEqual([
+      ['Bonus actions', ['Second Wind (1d10+2) | 1 use · back after short rest', 'Font of Magic | Sorcery Points: 2 uses · back after long rest']],
+      ['Other features', ['Action Surge | 1 use · back after short rest']],
+    ])
+    await expectTidy(options, options.getByRole('listitem'))
+    if (shots) await dm.screenshot({ path: `${shots}/combat-options-fighter.png` })
+  }))
+
+test('a sheet imported before Combat options shows what it has and says a Re-import fills in the rest', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await selectedBran(dm)
+    await answerDialog(app, pdf)
+    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await expect(sheetOf(dm)).toBeVisible()
+    // The Project as this branch saved it before: without the action lines and where a feature came from.
+    const saved = join(folder, 'fight.dndsplit')
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+    }, saved)
+    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+    const files = unzipSync(readFileSync(saved))
+    const json = JSON.parse(strFromU8(files['project.json']))
+    const { data } = json.state.prep.pcs[0].sheet
+    delete data.actions
+    for (const feature of data.limitedFeatures) delete feature.sources
+    const old = join(folder, 'old.dndsplit')
+    writeFileSync(old, zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) }))
+    await answerDialog(app, old)
+    await dm.evaluate(() => window.dndSplitter.openProject())
+    await row(dm, 'Bran').click()
+
+    const options = optionsOf(dm)
+    const notice = options.getByRole('status')
+    await expect(notice).toHaveText('Imported before the app read actions, bonus actions and reactions. Re-import fills them in.')
+    expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Other features'])
+    await expect(options).toContainText('Channel Divinity2 uses · back after short rest')
+    await expect(notice).toHaveCSS('background-color', await role(dm, 'notice-bg'))
+    await expectInside(options, notice)
+    await expectTidy(options, notice.or(options.getByRole('region')))
+    if (shots) await dm.screenshot({ path: `${shots}/combat-options-old.png` })
+
+    await detailOf(dm).getByRole('button', { name: 'Re-import' }).click()
+    await expect(notice).toHaveCount(0)
+    expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Reactions', 'Other features'])
   }))
 
 test('the button next to Add PC makes a PC from a sheet, named after the character, and shows it', () =>

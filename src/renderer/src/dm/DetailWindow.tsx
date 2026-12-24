@@ -8,6 +8,7 @@ import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, To
 import type { Dispatch, DispatchResponse } from '../../../shared/api'
 import { api } from '../api'
 import { CharacterSheetView } from './CharacterSheetView'
+import { CombatOptionsView } from './CombatOptionsView'
 import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
 import type { DetailView } from './combatTrackerRules'
 import { ConditionChips } from './ConditionsEditor'
@@ -28,7 +29,7 @@ export interface DetailWindowProps {
   onClose: () => void
 }
 
-/** The selected Token, PC or Lair: the controls a Combat Tracker row has no room for, then a monster's Stat Block. */
+/** The selected Token, PC or Lair: a PC's Combat options, the controls a Combat Tracker row has no room for, then a monster's Stat Block. */
 export function DetailWindow({ model, view, dispatch, importSheet, onClose }: DetailWindowProps) {
   const combatant = view.combatant
   const name = view.kind === 'token' ? view.token.name : view.kind === 'pc' ? view.pc.name : view.combatant.name
@@ -48,6 +49,7 @@ export function DetailWindow({ model, view, dispatch, importSheet, onClose }: De
       label="Detail window"
       onClose={onClose}
     >
+      {view.kind === 'pc' && view.pc.sheet && <CombatOptionsView pcName={view.pc.name} sheet={view.pc.sheet} />}
       {combatant && model.combat && <CombatantControls combat={model.combat} combatant={combatant} fiveEIcons={model.fiveEIcons} dispatch={dispatch} />}
       {view.kind === 'token' && <TokenDetails model={model} token={view.token} inCombat={!!combatant} dispatch={dispatch} />}
       {view.kind === 'pc' && (
