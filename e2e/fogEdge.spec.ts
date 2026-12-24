@@ -286,7 +286,7 @@ test('Curling mist moves on the Player Screen unless its speed is 0, and never o
     const mistPoints = (on: (p: Point) => Point) =>
       [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].flatMap((squares) => along(room.map(on), squares * (on({ x: 70, y: 0 }).x - on({ x: 0, y: 0 }).x)))
     /** The green of each point on `screen`, and again two seconds later. */
-    const twice = async (screen: Page, points: Point[]) => {
+    const beforeAndAfter = async (screen: Page, points: Point[]) => {
       const before = await pixelsAt(screen, dm, points)
       await screen.waitForTimeout(2000)
       const after = await pixelsAt(screen, dm, points)
@@ -295,13 +295,14 @@ test('Curling mist moves on the Player Screen unless its speed is 0, and never o
     const spot = await playerSpot(player)
     const points = mistPoints(spot)
     // The mist's own movement never comes close to the step from Fog to this pale Map.
-    const changed = async () => (await twice(player, points)).filter(([before, after]) => Math.abs(before - after) > 100).length
+    const changed = async () => (await beforeAndAfter(player, points)).filter(([before, after]) => Math.abs(before - after) > 100).length
     expect(await changed()).toBeGreaterThan(20)
 
-    // On the DM Screen the Fog is a tint, about 115 darker than the Map. Pixels on lines there differ by up to 16 from
-    // one frame to the next with nothing going on, so two whole screenshots are not always the same (#444).
+    // On the DM Screen the Fog is a tint: about 113 to the Map's 230, so 170 tells them apart. Pixels on lines there
+    // differ by up to 16 from one frame to the next with nothing going on, so two whole screenshots are not always the
+    // same (#444).
     const { onPage } = await settledMapFit(dm, MAP.width, MAP.height)
-    const onDm = await twice(dm, mistPoints((p) => onPage(p.x, p.y)))
+    const onDm = await beforeAndAfter(dm, mistPoints((p) => onPage(p.x, p.y)))
     const tinted = onDm.filter(([before]) => before < 170).length
     expect(tinted, 'the points take in Fog').toBeGreaterThan(20)
     expect(onDm.length - tinted, 'and Map').toBeGreaterThan(20)
