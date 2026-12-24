@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { openNarrowCombatTracker, resizeDm, startCombat, withApp } from './electronApp'
+import { clickMap, openConditionsBox, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
+import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -41,13 +42,7 @@ const expectFont = async (dm: Page, target: Locator, font: string) => {
 
 /** Blurred shadows in the shadow colour of the Theme that is on, as the browser computes them. */
 async function themeShadow(dm: Page) {
-  const colour = await dm.evaluate(() => {
-    const probe = document.body.appendChild(document.createElement('i'))
-    probe.style.color = 'var(--shadow)'
-    const { color } = getComputedStyle(probe)
-    probe.remove()
-    return color
-  })
+  const colour = await themeColour(dm, '--shadow')
   return (x: number, y: number, blur: number) => `${colour} ${x}px ${y}px ${blur}px 0px`
 }
 
@@ -125,6 +120,81 @@ test('text, headings and names, and numbers are drawn in the three fonts the app
     if (shots) await dm.screenshot({ path: join(shots, 'forged-combat-1280.png') })
   }))
 
+test('names in lists, and the titles of drawers and boxes, are in the heading font too (#418)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await openNarrowCombatTracker(dm)
+    await goblinOnAMap(dm)
+    await dm.evaluate(async (goblin) => {
+      const api = window.dndSplitter
+      await api.dispatch({ type: 'addArea', name: 'Crypt', shapes: [{ kind: 'rectangle', from: { x: 350, y: 350 }, to: { x: 490, y: 490 } }] })
+      await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 420, y: 140 }, sizeFt: 10, colour: '#ff7a1a', label: 'Fireball' } })
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
+      await api.dispatch({ type: 'startCombat' })
+    }, GOBLIN)
+    const sidebar = dm.locator('.sidebar')
+    await expectFont(dm, sidebar.getByRole('region', { name: 'Areas' }).locator('.name'), HEADING)
+    await expectFont(dm, sidebar.getByRole('region', { name: 'Effect Markers' }).locator('.name'), HEADING)
+    if (shots) await dm.screenshot({ path: join(shots, 'forged-names-lists.png') })
+
+    await clickMap(dm, 105, 105)
+    await expectFont(dm, dm.getByRole('listbox', { name: 'Stack picker' }).locator('.stack-name').first(), HEADING)
+    await dm.keyboard.press('Escape')
+
+    await dm.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
+    const box = await openConditionsBox(dm, 'Goblin 1')
+    await expectFont(dm, box.getByText('Conditions on Goblin 1'), HEADING)
+    await expectFont(dm, box.getByRole('option', { name: 'Poisoned' }), TEXT)
+    await box.getByRole('option', { name: 'Poisoned' }).click()
+    await expectFont(dm, box.locator('form').getByText('Poisoned', { exact: true }), HEADING)
+    if (shots) await dm.screenshot({ path: join(shots, 'forged-names-conditions.png') })
+    await dm.keyboard.press('Escape')
+    await dm.keyboard.press('Escape')
+
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    const library = dm.getByRole('complementary', { name: 'Library' })
+    await expectFont(dm, library.locator('.list .name').first(), HEADING)
+    await library.getByRole('tab', { name: 'Conditions' }).click()
+    await expectFont(dm, library.locator('td.name').first(), HEADING)
+    await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+    await expectFont(dm, dm.getByRole('complementary', { name: 'Notes' }).locator('.notes-header strong'), HEADING)
+  }))
+
+test('a Handout’s outline on the Map is drawn in the font of its card on the Table View, headings too (#418)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-forged-e2e-'))
+  writeFileSync(join(folder, 'Letter.md'), '# A letter\n\nMeet me at dawn.\n')
+  try {
+    await withApp(async (app, dm) => {
+      await dm.evaluate(
+        async ({ path, bytes }) => {
+          const api = window.dndSplitter
+          await api.dispatch({ type: 'setNotesFolder', path })
+          await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Marsh' })
+          await api.dispatch({ type: 'addNotePin', path: 'Letter.md', x: 350, y: 350 })
+        },
+        { path: folder, bytes: [...solidPng(700, 700, [60, 90, 60])] },
+      )
+      await showTableViewWindow(dm)
+      const player = await windowFor(app, 'player.html')
+      await dm.getByRole('button', { name: 'Note Pin Letter' }).click()
+      await dm.getByRole('dialog', { name: 'Note window Letter' }).getByRole('button', { name: 'Show to players' }).click()
+      await dm.getByRole('button', { name: 'Send to table' }).click()
+      const [outline, card] = [dm.getByRole('group', { name: 'Handout Letter' }), player.locator('#handouts .handout-card')]
+      for (const text of ['A letter', 'Meet me at dawn.']) {
+        const [own, theirs] = [outline.getByText(text, { exact: true }), card.getByText(text, { exact: true })]
+        await expect(own).toBeVisible()
+        await expect(theirs).toBeVisible()
+        expect(await drawnIn(dm, own), text).toEqual(await drawnIn(player, theirs))
+        await expect(own).toHaveCSS('font-family', await theirs.evaluate((el) => getComputedStyle(el).fontFamily))
+      }
+      if (shots) await dm.screenshot({ path: join(shots, 'forged-handout-outline.png') })
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
 test('the skill bonuses of a Character Sheet line up digit by digit (#418)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-forged-e2e-'))
   const pdf = join(folder, 'brannor.pdf')
@@ -132,12 +202,10 @@ test('the skill bonuses of a Character Sheet line up digit by digit (#418)', asy
   try {
     await withApp(async (app, dm) => {
       await expect(dm.locator('.map-host canvas')).toBeVisible()
-    const tracker = await openNarrowCombatTracker(dm)
+      const tracker = await openNarrowCombatTracker(dm)
       await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addPc', name: 'Bran' }))
       await tracker.getByRole('listitem', { name: 'Bran', exact: true }).click()
-      await app.evaluate(({ dialog }, path) => {
-        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
-      }, pdf)
+      await pickFile(app, pdf)
       const detail = dm.getByRole('region', { name: 'Detail window' })
       await detail.getByRole('button', { name: 'Import sheet…' }).click()
       const bonuses = detail.getByRole('list', { name: 'Skills' }).locator('li > span:last-child')

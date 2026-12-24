@@ -59,4 +59,6 @@ Any other failure is real.
   the DM View seems to have shifted between two screenshots, cause unknown
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", under the load of a parallel run
 - `arrowKeys.spec.ts`: "in the Table View tool the arrow keys nudge…", under the load of a parallel run
+- `markerTextures.spec.ts`: "a Spell is aimed as a blue placer…", under the load of a parallel run: the Map's canvas, which waits
+  for the graphics to start, was not there within 5 s
 - `ruler.spec.ts`: "reads on a light Map…" runs past its 60 s under the load of a parallel run on Windows (13 s alone)

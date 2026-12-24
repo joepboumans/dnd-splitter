@@ -78,7 +78,7 @@ const contrast = (a: string, b: string) => {
 }
 
 describe('ready-made Themes', () => {
-  it('are Default, Dark, Light, Parchment and High contrast, Default being the Tabletop Forge palette', () => {
+  it('are Default, Dark, Light, Parchment and High contrast, each of Default and Dark in its own colours', () => {
     expect(READY_MADE_THEMES.map((t) => t.name)).toEqual(['Default', 'Dark', 'Light', 'Parchment', 'High contrast'])
     expect(DEFAULT.colours).toMatchObject({ bg: '#11111b', panel: '#181825', text: '#cdd6f4', accent: '#cba6f7', heading: '#f9e2af' })
     expect(DARK.colours).toMatchObject({ bg: '#15171c', panel: '#1d2027', text: '#e6e8ee', accent: '#5ee0ff', 'input-bg': '#111318' })

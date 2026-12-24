@@ -1,5 +1,5 @@
 // The selected Effect Marker's controls, in a Map box. Its duration (ADR-0013) is picked in a pop-up above the box.
-import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ClockIcon, EyeIcon, EyeSlashIcon, TrashIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ClockIcon, EyeIcon, EyeSlashIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 import { useRef, useState, type RefObject } from 'react'
 import type { CombatView, EffectMarkerChanges, EffectMarkerView, TurnDuration } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -32,8 +32,8 @@ export function EffectMarkerBox({ marker: m, combat, docked, dispatch, onClose }
         <button className="icon danger" title="Delete Effect Marker (Delete)" onClick={() => dispatch({ type: 'removeEffectMarker', markerId: m.id })}>
           <TrashIcon size={14} />
         </button>
-        <button className="small" onClick={onClose} title="Clear the selection (Esc)" aria-label="Clear selection">
-          ✕
+        <button className="icon" onClick={onClose} title="Clear the selection (Esc)" aria-label="Clear selection">
+          <XIcon size={14} />
         </button>
       </div>
       <div className="map-box-line">
