@@ -220,10 +220,14 @@ test('on a slow start neither screen draws text in another font first, and the f
       expect(early, `${url} before its fonts are there`).toEqual({ tokens: 0, strip: 0 })
       await fonts.letGo()
       await expect.poll(() => page.evaluate(() => window.__tokenLayer?.view.children.length ?? 0)).toBe(1)
-      // The very first drawing: nothing has drawn the Token again since.
-      const label = async () => ink(dm, await painted(app, url), await between(page, { x: 100, y: 125 }, { x: 250, y: 225 }), 'Rag')
-      await expect.poll(async () => (await label()).box.width).toBeGreaterThan(5)
-      expect(await label(), `the first text on ${url}`).toMatchObject({ font: 'Space Grotesk' })
+      // The very first drawing: nothing has drawn the Token again since. The Map may be fitted again just after it, and then
+      // the clip is a frame ahead of the picture and holds the Token's rings, which differ by over 0.8 from every font.
+      let label: Awaited<ReturnType<typeof ink>> | undefined
+      await expect.poll(async () => {
+        label = await ink(dm, await painted(app, url), await between(page, { x: 100, y: 125 }, { x: 250, y: 225 }), 'Rag')
+        return Math.min(...Object.values(label.differs))
+      }, `letters on ${url}`).toBeLessThan(0.3)
+      expect(label, `the first text on ${url}`).toMatchObject({ font: 'Space Grotesk' })
       expect((await fonts.read()).network).toEqual([])
     }
 
