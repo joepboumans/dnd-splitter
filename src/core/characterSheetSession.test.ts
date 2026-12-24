@@ -21,12 +21,15 @@ const sheet = (changes: Partial<CharacterSheet> = {}): CharacterSheet => ({
     actionLines: { actions: [{ text: 'Turn Undead', sources: ['Cleric: Turn Undead'] }], bonusActions: [], reactions: [{ text: 'Warding Flare', sources: [] }] },
     spells: {
       slots: [{ level: 1, total: 4 }],
-      known: [{ name: 'Guidance', level: 0, group: 'cantrip' }],
-      canPrepare: [{ name: 'Bless', level: 1 }],
+      known: [{ name: 'Guidance', level: 0, group: 'cantrip', key: 'guidance', time: '1 a', range: 'Touch', save: null, duration: 'Conc, 1 min', description: 'Adds 1d4 to a check' }],
+      canPrepare: [{ name: 'Bless', level: 1, key: 'bless', time: '1 a', range: '30 ft', save: null, duration: 'Conc, 1 min', description: 'Adds 1d4 to attacks and saves' }],
     },
   },
   ...changes,
 })
+
+/** A spell without the details that came with #436. */
+const noDetails = { key: null, time: null, range: null, save: null, duration: null, description: null }
 
 function withPc() {
   const session = new Session()
@@ -142,20 +145,20 @@ describe('saving a Character Sheet with the Project', () => {
       abilities: [{ ability: 'Str', score: null, modifier: null, save: null, saveProficient: false }],
       skills: [],
       attacks: [{ name: 'Bow', toHit: null, damage: null, damageType: null, range: null, description: null }],
-      spells: { known: [{ name: 'Light', level: null, group: 'known' }], slots: [{ level: 2, total: 3 }], canPrepare: [] },
+      spells: { known: [{ name: 'Light', level: null, group: 'known', ...noDetails }], slots: [{ level: 2, total: 3 }], canPrepare: [] },
     })
   })
 })
 
-describe('the action lines of a saved Character Sheet (#435)', () => {
-  /** The sheet as a Project holds it after `edit`, once loaded, saved and loaded again. */
-  function reloaded(edit: (data: Record<string, unknown>) => void) {
-    const { session, pcId } = withPc()
-    session.dispatch({ type: 'importCharacterSheet', pcId, sheet: sheet() })
-    const file = edited(session.save(), (json) => edit((json.state.prep.pcs[0].sheet as { data: Record<string, unknown> }).data))
-    return Session.load(Session.load(file).save()).dmModel().pcs[0].sheet!.data
-  }
+/** The sheet as a Project holds it after `edit`, once loaded, saved and loaded again. */
+function reloaded(edit: (data: Record<string, unknown>) => void) {
+  const { session, pcId } = withPc()
+  session.dispatch({ type: 'importCharacterSheet', pcId, sheet: sheet() })
+  const file = edited(session.save(), (json) => edit((json.state.prep.pcs[0].sheet as { data: Record<string, unknown> }).data))
+  return Session.load(Session.load(file).save()).dmModel().pcs[0].sheet!.data
+}
 
+describe('the action lines of a saved Character Sheet (#435)', () => {
   it('are null on a sheet imported before the app read them, and stay so, unlike on one without any', () => {
     const old = reloaded((data) => {
       delete data.actionLines
@@ -174,6 +177,26 @@ describe('the action lines of a saved Character Sheet (#435)', () => {
     })
     expect(damaged.actionLines).toEqual({ actions: [{ text: 'Dash', sources: [] }], bonusActions: [], reactions: [{ text: 'Parry', sources: ['Fighter: Parry'] }] })
     expect(damaged.limitedFeatures).toEqual([{ name: 'Rage', uses: '2', recovery: 'dawn', sources: [] }])
+  })
+})
+
+describe('the spell details of a saved Character Sheet (#436)', () => {
+  it('stay as imported', () => {
+    expect(reloaded(() => {}).spells).toEqual(sheet().data.spells)
+  })
+
+  it('are null on a sheet imported before the app read them, and stay so', () => {
+    const old = reloaded((data) => {
+      data.spells = { slots: [], known: [{ name: 'Guidance', level: 0, group: 'cantrip' }], canPrepare: [{ name: 'Bless', level: 1 }] }
+    })
+    expect(old.spells).toEqual({ slots: [], known: [{ name: 'Guidance', level: 0, group: 'cantrip', ...noDetails }], canPrepare: [{ name: 'Bless', level: 1, ...noDetails }] })
+  })
+
+  it('load as blank where they are damaged', () => {
+    const damaged = reloaded((data) => {
+      data.spells = { slots: [], known: [], canPrepare: [{ name: 'Bless', level: 1, key: 'bless', time: 1, range: ['30 ft'], save: { evil: true }, duration: 'Conc, 1 min', description: false }] }
+    })
+    expect(damaged.spells.canPrepare).toEqual([{ name: 'Bless', level: 1, ...noDetails, key: 'bless', duration: 'Conc, 1 min' }])
   })
 })
 

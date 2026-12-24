@@ -30,10 +30,14 @@ interface SpellSource {
   chosen: string[]
 }
 
+/** What a spell row says besides its name. */
+type SpellDetails = Pick<SheetSpell, 'time' | 'range' | 'save' | 'duration' | 'description'>
+
 interface SpellRow {
   name: string
   key: string
   level: number | null
+  details: SpellDetails
   /** The key of its source; null when the row has no note of it. */
   source: string | null
   mark: Mark
@@ -56,7 +60,7 @@ export function readSpells(reader: FieldReader, slots: SheetSpellSlots[]): { kno
   const canPrepare: SheetSpell[] = []
   for (const row of spells) {
     const source = row.source === null ? undefined : sources.get(row.source)
-    const spell = { name: row.name, level: row.level }
+    const spell: SheetSpell = { name: row.name, level: row.level, key: row.key, ...row.details }
     const group = source ? groupInSource(row, source) : groupByNotes(row, row.source === null && anyPrepares)
     if (group === null) continue
     if (group === 'can-prepare') {
@@ -135,10 +139,25 @@ function readRows(reader: FieldReader): SpellRow[] {
     const name = reader.text(field)?.replace('\u00AE', '(R)')
     if (!name || HEADER_ROW.test(name) || /^(set(header|divider|glossary)|\w*setcaptions|hidethisline)$/.test(key)) continue
     if (!hasNote) reader.unread.add('PN.SSfront.spells.remember.N')
-    rows.push({ name, key: key || keyOf(name), level, source: source || null, mark: MARKS.get(mark) ?? 'other', printed: true, underPrepare })
+    rows.push({ name, key: key || keyOf(name), level, details: readDetails(reader, field), source: source || null, mark: MARKS.get(mark) ?? 'other', printed: true, underPrepare })
   }
   return rows
 }
+
+function readDetails(reader: FieldReader, nameField: string): SpellDetails {
+  const cell = (column: string) => {
+    const field = nameField.replace('.name.', `.${column}.`)
+    if (reader.has(field)) return reader.text(field)
+    reader.unread.add(`PN.SSfront.spells.${column}.N`)
+    return null
+  }
+  const save = cell('save')
+  // A dash is how the sheet says a spell has no save.
+  return { time: cell('time'), range: cell('range'), save: save && /^[-\u2013\u2014]+$/.test(save) ? null : save, duration: cell('duration'), description: cell('description') }
+}
+
+/** For a spell on no spell page: the sheet's memory has its key and no more. */
+const NO_DETAILS: SpellDetails = { time: null, range: null, save: null, duration: null, description: null }
 
 /** The key of a spell the sheet does not give one for; an abbreviated name does not find its own. */
 function keyOf(name: string): string {
@@ -167,6 +186,7 @@ function unprinted(sources: Map<string, SpellSource>, rows: SpellRow[]): SpellRo
         name: titleCase(spell),
         key: spell,
         level: source.kind === null && source.cantrips.includes(spell) ? 0 : null,
+        details: NO_DETAILS,
         source: key,
         mark: 'none' as const,
         printed: false,

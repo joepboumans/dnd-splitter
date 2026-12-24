@@ -29,13 +29,29 @@ export function stringifiedSpells(sources: string): string {
   return `(${sources})##########({incl:["cleric"], excl:[], glossary:false})`
 }
 
-/** A page of spell rows: each `[name, remember]`, where `remember` is the sheet's own note on what the row is. */
-export function spellRows(page: string, rows: [name: string, remember: string][]): Record<string, string> {
+/** What a spell row says besides its name; left out is blank. */
+export interface SpellRowDetails {
+  time?: string
+  save?: string
+  range?: string
+  duration?: string
+  description?: string
+}
+
+/** The cells of a spell row beside its name, with what the sheet prints above them. */
+const SPELL_CAPTIONS = { time: 'TIME', save: 'SAVE', range: 'RANGE', components: 'COMP', duration: 'DURATION', description: 'DESCRIPTION' }
+
+/** A page of spell rows: each `[name, remember, details]`, where `remember` is the sheet's own note on what the row is. */
+export function spellRows(page: string, rows: [name: string, remember: string, details?: SpellRowDetails][]): Record<string, string> {
   return Object.fromEntries(
-    rows.flatMap(([name, remember], row) => [
-      [`${page}.spells.name.${row}`, name],
-      [`${page}.spells.remember.${row}`, remember],
-    ]),
+    rows.flatMap(([name, remember, details = {}], row) => {
+      const cells: Record<string, string | undefined> = remember.includes('setcaptions') ? SPELL_CAPTIONS : { ...details }
+      return [
+        [`${page}.spells.name.${row}`, name],
+        [`${page}.spells.remember.${row}`, remember],
+        ...Object.keys(SPELL_CAPTIONS).map((cell) => [`${page}.spells.${cell}.${row}`, cells[cell] ?? '']),
+      ]
+    }),
   )
 }
 
@@ -146,23 +162,23 @@ export const CLERIC_FIELDS: Record<string, string | boolean> = {
     ['', 'setdivider##0##0'],
     ['', 'hidethisline'],
     ['SPELL', 'setcaptions##kn'],
-    ['Guidance', 'guidance##atwill##cleric'],
-    ['Sacred Flame', 'sacred flame##atwill##cleric'],
+    ['Guidance', 'guidance##atwill##cleric', { time: '1 a', save: '—', range: 'Touch', duration: 'Conc, 1 min', description: '1 willing crea adds 1d4 to one ability check' }],
+    ['Sacred Flame', 'sacred flame##atwill##cleric', { time: '1 a', save: 'Dex', range: '60 ft', duration: 'Instantaneous', description: '1 crea save or 2d8 Radiant dmg; no bonus from cover' }],
     ['', 'setdivider##1##1'],
     ['', 'hidethisline'],
     ['SPELL', 'setcaptions##pr'],
-    ['Burning Hands', 'burning hands##markedbox##cleric'],
-    ['Detect Magic (R)', 'detect magic##checkbox##cleric'],
-    ['Prot. from Evil/Good', 'protection from evil and good##checkbox##cleric'],
+    ['Burning Hands', 'burning hands##markedbox##cleric', { time: '1 a', save: 'Dex', range: 'S:15-ft cone', duration: 'Instantaneous', description: '3d6 Fire dmg; save halves; +1d6/SL' }],
+    ['Detect Magic (R)', 'detect magic##checkbox##cleric', { time: '1 a', save: '—', range: 'S:30-ft rad', duration: 'Conc, 10 min', description: 'Sense magic; 1 a to see its aura and school' }],
+    ['Prot. from Evil/Good', 'protection from evil and good##checkbox##cleric', { time: '1 a', save: '—', range: 'Touch', duration: 'Conc, 10 min', description: '1 willing crea is warded against six kinds of crea' }],
   ]),
   // The last page before the race's: its first spell still belongs to the level begun on the page before.
   ...spellRows('P7.SSmore', [
-    ['Shield of Faith', 'shield of faith##checkbox##cleric'],
+    ['Shield of Faith', 'shield of faith##checkbox##cleric', { time: '1 bns', save: '—', range: '60 ft', duration: 'Conc, 10 min', description: '1 crea gets +2 AC' }],
     ['', 'setdivider##3##0'],
     ['', 'hidethisline'],
     ['SPELL', 'setcaptions##pr'],
-    ['Fireball', 'fireball##markedbox##cleric'],
-    ['Spirit Guardians', 'spirit guardians##checkbox##cleric'],
+    ['Fireball', 'fireball##markedbox##cleric', { time: '1 a', save: 'Dex', range: '150 ft', duration: 'Instantaneous', description: '20-ft rad; 8d6 Fire dmg; save halves; +1d6/SL' }],
+    ['Spirit Guardians', 'spirit guardians##checkbox##cleric', { time: '1 a', save: 'Wis', range: 'S:15-ft rad', duration: 'Conc, 10 min', description: '3d8 Radiant dmg to enemies; save halves; +1d8/SL' }],
   ]),
   ...spellRows('P10.SSmore', [
     ['', 'setheader##tiefling##0'],
@@ -170,11 +186,11 @@ export const CLERIC_FIELDS: Record<string, string | boolean> = {
     ['', 'setdivider##0##0'],
     ['', 'hidethisline'],
     ['SPELL', 'setcaptions##kn'],
-    ['Thaumaturgy', 'thaumaturgy##atwill##tiefling'],
+    ['Thaumaturgy', 'thaumaturgy##atwill##tiefling', { time: '1 a', save: '—', range: '30 ft', duration: '1 min', description: 'A small wonder, such as a booming voice or a tremor' }],
     ['', 'setdivider##1##1'],
     ['', 'hidethisline'],
     ['SPELL', 'setcaptions##kn'],
-    ['Hellish Rebuke', 'hellish rebuke##oncelr##tiefling'],
+    ['Hellish Rebuke', 'hellish rebuke##oncelr##tiefling', { time: '1 rea', save: 'Dex', range: '60 ft', duration: 'Instantaneous', description: '1 crea that damaged me takes 3d10 Fire dmg; save halves' }],
   ]),
 }
 
@@ -214,6 +230,101 @@ export const FIGHTER_SORCERER: SheetPdfOptions = {
     'Limited Feature 1': 'The feature "Second Wind" was gained from Fighter: Second Wind .',
     'Limited Feature 2': 'The feature "Sorcery Points" was gained from Sorcerer: Font of Magic .',
     'Limited Feature 3': 'The feature "Action Surge" was gained from Fighter: Action Surge .',
+  },
+}
+
+/**
+ * What changes Brannor into Odile Marsh, an invented bard 9 who does not prepare: over 20 spells of every casting time, one
+ * her race gives with uses of its own, and one, Silence, that is only in the sheet's memory.
+ */
+export const BARD: SheetPdfOptions = {
+  omit: [/^P\d+\.SS/, /^(Bonus )?Action \d/, /^Reaction \d/, /^Limited Feature/, /^Attack\.[23]\./],
+  fields: {
+    'PC Name': 'Odile Marsh',
+    'Class and Levels': 'Bard 9',
+    'Character Level': '9',
+    Race: 'Ember Gnome',
+    'Action 1': 'Countercharm (30 ft)',
+    'Bonus Action 1': 'Bardic Inspiration (d8)',
+    'Reaction 1': '',
+    'Class Features': 'Bard, level 9:\r\r\u25C6 Countercharm (Bard 6, PHB 54)',
+    'Limited Feature 1': 'Bardic Inspiration',
+    'Limited Feature Max Usages 1': '4',
+    'Limited Feature Recovery 1': 'short rest',
+    'Limited Feature 2': 'Burning Hands (4d6)',
+    'Limited Feature Max Usages 2': '1',
+    'Limited Feature Recovery 2': 'long rest',
+    'Limited Feature 3': 'Mending',
+    'Limited Feature Max Usages 3': '3',
+    'Limited Feature Recovery 3': 'dawn',
+    'SpellSlots.CheckboxesSet.lvl4': '3',
+    'SpellSlots.CheckboxesSet.lvl5': '1',
+    'CurrentSpells.Stringified': stringifiedSpells(
+      '{bard:{name:"Bard", shortname:"Bard", level:9, typeSp:"known", ability:6, known:{cantrips:[2, 3, 4], spells:[4, 5, 6]}, ' +
+        'selectCa:["dancing lights", "mage hand", "mending", "minor illusion", "prestidigitation", "vicious mockery"], ' +
+        'selectSp:["charm person", "faerie fire", "feather fall", "healing word", "hideous laughter", "identify", "thunderwave", "enhance ability", "hold person", "invisibility", "see invisibility", "shatter", "spark step", "suggestion", "counterspell", "dispel magic", "fear", "hypnotic pattern", "plant growth", "tiny hut", "dimension door", "freedom of movement", "greater invisibility", "polymorph", "animate objects", "mass cure wounds", "planar binding", "silence"]}, ' +
+        '"ember gnome":{name:"Ember Gnome", typeSp:"race", ability:6, selectBo:["burning hands"]}}',
+    ),
+    ...spellRows('P6.SSfront', [
+      ['', 'setheader##bard##0'],
+      ['', 'setdivider##0##0'],
+      ['SPELL', 'setcaptions##kn'],
+      ['Dancing Lights', 'dancing lights####bard', { time: '1 a', save: '—', range: '120 ft', duration: 'Conc, 1 min', description: 'Up to 4 lights, or 1 glowing Medium form' }],
+      ['Mage Hand', 'mage hand####bard', { time: '1 a', save: '—', range: '30 ft', duration: '1 min', description: 'A hand that moves things up to 10 lb' }],
+      ['Mending', 'mending####bard', { time: '1 min', save: '—', range: 'Touch', duration: 'Instantaneous', description: 'Mends 1 break or tear up to 1 ft' }],
+      ['Minor Illusion', 'minor illusion####bard', { time: '1 a', save: '—', range: '30 ft', duration: '1 min', description: '1 sound or image; Int (Investigation) check to see through it' }],
+      ['Prestidigitation', 'prestidigitation####bard', { time: '1 a', save: '—', range: '10 ft', duration: 'Up to 1 h', description: 'A minor trick' }],
+      ['Vicious Mockery', 'vicious mockery####bard', { time: '1 a', save: 'Wis', range: '60 ft', duration: 'Instantaneous', description: '1 crea that hears me save or 2d4 Psychic dmg and disadv. on its next attack' }],
+      ['', 'setdivider##1##1'],
+      ['SPELL', 'setcaptions##kn'],
+      ['Charm Person', 'charm person####bard', { time: '1 a', save: 'Wis', range: '30 ft', duration: '1 h', description: '1 humanoid save or Charmed; +1 crea/SL' }],
+      ['Faerie Fire', 'faerie fire####bard', { time: '1 a', save: 'Dex', range: '60 ft', duration: 'Conc, 1 min', description: '20-ft cube; save or lit up; attacks against them have adv.' }],
+      ['Feather Fall', 'feather fall####bard', { time: '1 rea', save: '—', range: '60 ft', duration: '1 min', description: '5 falling crea fall 60 ft per round' }],
+      ['Healing Word', 'healing word####bard', { time: '1 bns', save: '—', range: '60 ft', duration: 'Instantaneous', description: '1 crea heals 1d4+4 HP; +1d4/SL' }],
+      ['Hideous Laughter', 'hideous laughter####bard', { time: '1 a', save: 'Wis', range: '30 ft', duration: 'Conc, 1 min', description: '1 crea save or Prone and Incapacitated' }],
+      ['Identify (R)', 'identify####bard', { time: '1 min', save: '—', range: 'Touch', duration: 'Instantaneous', description: 'Learn what 1 magic item does' }],
+      ['Thunderwave', 'thunderwave####bard', { time: '1 a', save: 'Con', range: 'S:15-ft cube', duration: 'Instantaneous', description: '2d8 Thunder dmg and pushed 10 ft; save halves; +1d8/SL' }],
+      ['', 'setdivider##2##2'],
+      ['SPELL', 'setcaptions##kn'],
+      ['Enhance Ability', 'enhance ability####bard', { time: '1 a', save: '—', range: 'Touch', duration: 'Conc, 1 h', description: '1 crea has adv. on checks with one ability' }],
+      ['Hold Person', 'hold person####bard', { time: '1 a', save: 'Wis', range: '60 ft', duration: 'Conc, 1 min', description: '1 humanoid save or Paralyzed; +1 crea/SL' }],
+      ['Invisibility', 'invisibility####bard', { time: '1 a', save: '—', range: 'Touch', duration: 'Conc, 1 h', description: '1 crea is Invisible until it attacks or casts' }],
+      ['See Invisibility', 'see invisibility####bard', { time: '1 a', save: '—', range: 'Self', duration: '1 h', description: 'See Invisible crea and into the Ethereal Plane' }],
+      ['Shatter', 'shatter####bard', { time: '1 a', save: 'Con', range: '60 ft', duration: 'Instantaneous', description: '10-ft rad; 3d8 Thunder dmg; save halves; +1d8/SL' }],
+      ['Spark Step', 'spark step####bard', { time: '1a/bns', save: '—', range: 'S:30 ft', duration: 'Instantaneous', description: 'Teleport to a flame I can see' }],
+      ['Suggestion', 'suggestion####bard', { time: '1 a', save: 'Wis', range: '30 ft', duration: 'Conc, 8 h', description: '1 crea save or does what I suggest' }],
+    ]),
+    ...spellRows('P7.SSmore', [
+      ['', 'setdivider##3##3'],
+      ['SPELL', 'setcaptions##kn'],
+      ['Counterspell', 'counterspell####bard', { time: '1 rea', save: '—', range: '60 ft', duration: 'Instantaneous', description: 'Stop 1 spell of up to 3rd level; higher needs a check' }],
+      ['Dispel Magic', 'dispel magic####bard', { time: '1  a', save: '—', range: '120 ft', duration: 'Instantaneous', description: 'End spells of up to 3rd level on 1 target' }],
+      ['Fear', 'fear####bard', { time: '1 a', save: 'Wis', range: 'S:30-ft cone', duration: 'Conc, 1 min', description: 'Save or drop what is held and Frightened' }],
+      ['Hypnotic Pattern', 'hypnotic pattern####bard', { time: '1 a', save: 'Wis', range: '120 ft', duration: 'Conc, 1 min', description: '30-ft cube; save or Charmed and Incapacitated' }],
+      ['Plant Growth', 'plant growth####bard', { time: '1 a/8h', save: '—', range: '150 ft', duration: 'Instantaneous', description: '100-ft rad; plants slow all, or enrich the land' }],
+      ['Tiny Hut (R)', 'tiny hut####bard', { time: '1 min', save: '—', range: 'S:10-ft rad', duration: '8 h', description: 'A dome that keeps weather and foes out' }],
+      ['', 'setdivider##4##4'],
+      ['SPELL', 'setcaptions##kn'],
+      ['Dimension Door', 'dimension door####bard', { time: '1 a', save: '—', range: '500 ft', duration: 'Instantaneous', description: 'Teleport with 1 willing crea' }],
+      ['Freedom of Movement', 'freedom of movement####bard', { time: '1 a', save: '—', range: 'Touch', duration: '1 h', description: '1 willing crea ignores difficult terrain and grapples' }],
+      ['Greater Invisibility', 'greater invisibility####bard', { time: '1 a', save: '—', range: 'Touch', duration: 'Conc, 1 min', description: '1 crea is Invisible' }],
+      ['Polymorph', 'polymorph####bard', { time: '1 a', save: 'Wis', range: '60 ft', duration: 'Conc, 1 h', description: '1 crea becomes a beast of its CR or lower' }],
+      ['', 'setdivider##5##5'],
+      ['SPELL', 'setcaptions##kn'],
+      ['Animate Objects', 'animate objects####bard', { time: '1 a', save: '—', range: '120 ft', duration: 'Conc, 1 min', description: 'Up to 10 objects fight for me' }],
+      ['Mass Cure Wounds', 'mass cure wounds####bard', { time: '1 a', save: '—', range: '60 ft', duration: 'Instantaneous', description: '6 crea in a 30-ft rad heal 3d8+4 HP; +1d8/SL' }],
+      ['Planar Binding', 'planar binding####bard', { time: '1 h', save: 'Cha', range: '60 ft', duration: '24 h', description: '1 celestial, elemental, fey or fiend save or serves me' }],
+    ]),
+    ...spellRows('P8.SSmore', [
+      ['', 'setheader##ember gnome##0'],
+      ['', 'setdivider##1##0'],
+      ['SPELL', 'setcaptions##kn'],
+      ['Burning Hands', 'burning hands##oncelr##ember gnome', { time: '1 a', save: 'Dex', range: 'S:15-ft cone', duration: 'Instantaneous', description: '4d6 Fire dmg; save halves' }],
+    ]),
+  },
+  tooltips: {
+    'Limited Feature 1': 'The feature "Bardic Inspiration" was gained from Bard: Bardic Inspiration .',
+    'Limited Feature 2': 'The feature "Burning Hands (4d6)" was gained from Ember Gnome: Cinder Gift .',
   },
 }
 

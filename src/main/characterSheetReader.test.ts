@@ -267,9 +267,11 @@ describe('readCharacterSheet: spell slots', () => {
 })
 
 describe('readCharacterSheet: spells', () => {
+  /** Each spell without its details, which have tests of their own below. */
   const spellsOf = async (options: Parameters<typeof characterSheetPdf>[0]) => {
     const { data, unreadFields } = await readCharacterSheet(await characterSheetPdf(options))
-    return { ...data.spells, unreadFields }
+    const known = data.spells.known.map(({ name, level, group }) => ({ name, level, group }))
+    return { known, canPrepare: data.spells.canPrepare.map(({ name, level }) => ({ name, level })), unreadFields }
   }
   const names = (spells: { name: string }[]) => spells.map((spell) => spell.name)
   const NO_ROWS = /^P\d+\.SS/
@@ -527,6 +529,51 @@ describe('readCharacterSheet: spells', () => {
   })
 })
 
+describe('readCharacterSheet: what the sheet says of each spell', () => {
+  const read = async (options: Parameters<typeof characterSheetPdf>[0] = {}) => {
+    const { data, unreadFields } = await readCharacterSheet(await characterSheetPdf(options))
+    const { known, canPrepare } = data.spells
+    return { spell: (name: string) => [...known, ...canPrepare].find((s) => s.name === name), unreadFields }
+  }
+  const none = { time: null, range: null, save: null, duration: null, description: null }
+
+  it('reads its key, casting time, range, save, duration and description, in the sheet\u2019s words', async () => {
+    const { spell, unreadFields } = await read()
+    expect(spell('Sacred Flame')).toEqual({
+      name: 'Sacred Flame', level: 0, group: 'cantrip', key: 'sacred flame',
+      time: '1 a', range: '60 ft', save: 'Dex', duration: 'Instantaneous', description: '1 crea save or 2d8 Radiant dmg; no bonus from cover',
+    })
+    // The key is the full name, also of a spell that is only there to prepare.
+    expect(spell('Prot. from Evil/Good')).toMatchObject({ key: 'protection from evil and good', time: '1 a', duration: 'Conc, 10 min' })
+    expect(unreadFields).toEqual([])
+  })
+
+  it('has no save for the dash the sheet prints when there is none', async () => {
+    expect((await read()).spell('Guidance')).toMatchObject({ save: null })
+  })
+
+  it('leaves a blank cell empty without calling it unread', async () => {
+    const { spell, unreadFields } = await read({ fields: spellRows('P6.SSfront', [['Light', 'light##atwill##tiefling']]) })
+    expect(spell('Light')).toMatchObject({ key: 'light', ...none })
+    expect(unreadFields).toEqual([])
+  })
+
+  it('gives a spell that is only in the sheet\u2019s memory a key and nothing else', async () => {
+    const { spell } = await read({ omit: [/^P\d+\.SS/] })
+    expect(spell('Hellish Rebuke')).toEqual({ name: 'Hellish Rebuke', level: null, group: 'race', key: 'hellish rebuke', ...none })
+  })
+
+  it('lists a missing column as unread once, and reads the others', async () => {
+    const { spell, unreadFields } = await read({ omit: [/spells\.time/, /spells\.range/] })
+    expect(spell('Fireball')).toMatchObject({ time: null, range: null, save: 'Dex' })
+    expect(unreadFields.sort()).toEqual(['PN.SSfront.spells.range.N', 'PN.SSfront.spells.time.N'])
+  })
+
+  it('goes by the name for the key of a row that lost its note', async () => {
+    expect((await read({ omit: [/spells\.remember/] })).spell('Detect Magic (R)')).toMatchObject({ key: 'detect magic', time: '1 a' })
+  })
+})
+
 describe('readCharacterSheet: a sheet that means harm', () => {
   it.each([
     '({cleric:(globalThis.sheetWasRun = true)})##########({})',
@@ -549,7 +596,7 @@ describe('readCharacterSheet: a sheet that means harm', () => {
     })
     const { data } = await readCharacterSheet(bytes)
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
-    expect(data.spells.known).toEqual([
+    expect(data.spells.known).toMatchObject([
       { name: 'Shield', level: null, group: 'known' },
       { name: 'Light', level: null, group: 'race' },
     ])

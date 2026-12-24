@@ -90,6 +90,19 @@ export interface SheetSpell {
   name: string
   /** 0 for a cantrip. */
   level: number | null
+  /**
+   * What names the spell for good: its full name in lower case, sometimes with an ending, such as "arcane weapon-uaa3".
+   * Null only on a sheet imported before the app read these details (#436).
+   */
+  key: string | null
+  /** The casting time as the sheet writes it: "1 a", "1 bns", "1 rea", "1a/bns", "10 min". */
+  time: string | null
+  range: string | null
+  /** The ability it is a save of; null also when there is none. */
+  save: string | null
+  duration: string | null
+  /** The sheet's one-line summary. */
+  description: string | null
 }
 
 export interface KnownSheetSpell extends SheetSpell {
@@ -145,6 +158,12 @@ export type SheetChange = 'changed' | 'no-change-seen' | 'not-followed'
 export function attackLine({ toHit, damage, damageType, range }: SheetAttack): string {
   const hit = toHit && /^[+\-−]?\d/.test(toHit) ? `${toHit} to hit` : toHit
   return [hit, [damage, damageType].filter(Boolean).join(' '), range].filter(Boolean).join(' · ')
+}
+
+/** Spells by level, cantrips first and an unknown level last. */
+export function byLevel<T extends Pick<SheetSpell, 'level'>>(spells: T[]): { level: number | null; spells: T[] }[] {
+  const levels = [...new Set(spells.map((s) => s.level))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity))
+  return levels.map((level) => ({ level, spells: spells.filter((s) => s.level === level) }))
 }
 
 /** What a PC made from a sheet is called: the sheet's character, or the PDF's file name when the sheet has no name. */
@@ -220,7 +239,16 @@ const text = (v: unknown) => (typeof v === 'string' ? v : null)
 const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t) => typeof t === 'string') : [])
 const number = (v: unknown) => (isNumber(v) ? v : null)
 const named = <T>(row: Stored, read: (name: string) => T): T | false => typeof row.name === 'string' && read(row.name)
-const spell = (name: string, row: Stored): SheetSpell => ({ name, level: number(row.level) })
+const spell = (name: string, row: Stored): SheetSpell => ({
+  name,
+  level: number(row.level),
+  key: text(row.key),
+  time: text(row.time),
+  range: text(row.range),
+  save: text(row.save),
+  duration: text(row.duration),
+  description: text(row.description),
+})
 
 const actionRows = (list: unknown): SheetAction[] => rows(list, (a) => typeof a.text === 'string' && { text: a.text, sources: texts(a.sources) })
 
