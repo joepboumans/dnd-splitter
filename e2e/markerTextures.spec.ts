@@ -1190,3 +1190,83 @@ test('a Project shows its built-in choice on a computer whose Library lacks it',
     await dm.getByRole('button', { name: /^Send/ }).click()
     await green()
   }))
+
+test("an Effect Marker nobody coloured fills with its texture's picked colour, also as a plain line; a picked one keeps its own, on both screens", () =>
+  withApp(async (app, dm) => {
+    const { player, onPage, place, onBoth } = await arena(app, dm)
+    const PINK = '#e040d0'
+    const other = { x: 840, y: 315 }
+    // The first two are in fire's default colour, as a fire Spell places them; the pink one has a colour of its own.
+    await place({ ...fireball, label: '' })
+    await place({ kind: 'cube', origin: { x: 490, y: 105 }, sizeFt: 10, colour: fireball.colour, damageType: 'fire', label: '' })
+    await place({ ...fireball, origin: other, colour: PINK, label: '' })
+    const insides = {
+      sphere: [40, 100, 160].flatMap((r) => ring(centre, r)),
+      cube: [[520, 60], [560, 60], [600, 60], [520, 150], [560, 150], [600, 150]].map(([x, y]) => ({ x, y })),
+      pink: [40, 100, 160].flatMap((r) => ring(other, r)),
+    }
+    /** The 30% fill over the Map (60, 90, 60). */
+    const FILL = { red: [112, 84, 55], blue: [56, 101, 119], green: [58, 123, 64], pink: [109, 82, 104] }
+    const filled = async (marker: keyof typeof insides, colour: keyof typeof FILL, when: string) => {
+      const points = insides[marker]
+      for (const screen of screens)
+        await expect
+          .poll(async () => (await onBoth(points))[screen].filter((p) => apart(p, FILL[colour]) <= 4).length / points.length, `the ${marker} is filled ${colour}, ${when}, ${screen}`)
+          .toBe(1)
+    }
+    const fire = (colour?: string) =>
+      dm.evaluate(async (colour) => {
+        const r = await window.dndSplitter.library({ type: 'setMarkerTexture', damageType: 'fire', texture: colour ? { builtIn: 'fire', colour } : null })
+        if (!r.ok) throw new Error(r.error)
+      }, colour)
+    const shoot = async (name: string) => {
+      if (!shots) return
+      await player.screenshot({ path: `${shots}/fill-${name}-player.png` })
+      await dm.screenshot({ path: `${shots}/fill-${name}-dm.png` })
+    }
+
+    await filled('sphere', 'red', 'in the original colour')
+    await filled('pink', 'pink', 'in the original colour')
+
+    await fire(BLUE)
+    for (const marker of ['sphere', 'cube'] as const) await filled(marker, 'blue', 'with blue fire')
+    await filled('pink', 'pink', 'with blue fire')
+    await shoot('blue')
+
+    // The plain line is in the colour of the fill, and both still follow.
+    const setAnimations = async () => {
+      const settings = await tableViewSettings(dm)
+      await settings.getByRole('button', { name: 'Animations' }).click()
+      await dm.keyboard.press('Escape')
+      await expect(settings).toBeHidden()
+    }
+    const lined = async (at: Point, is: (p: number[]) => boolean, what: string) => {
+      const points = ring(at, RADIUS)
+      for (const screen of screens) await expect.poll(async () => (await onBoth(points))[screen].filter(is).length / points.length, `a ${what} line, ${screen}`).toBeGreaterThan(0.9)
+    }
+    await setAnimations()
+    await lined(centre, ([r, g, b]) => b > 170 && b > r + 80 && b > g + 50, 'blue')
+    await lined(other, ([r, g, b]) => r > 150 && b > 140 && r > g + 70, 'pink')
+    await filled('sphere', 'blue', 'with Animations off')
+    await shoot('plain')
+    await fire('#35c94a')
+    await lined(centre, ([r, g, b]) => g > 150 && g > r + 70 && g > b + 60, 'green')
+    await filled('sphere', 'green', 'with Animations off')
+    await setAnimations()
+    await filled('sphere', 'green', 'with green fire')
+
+    // The marker's own colour is as it was; one the DM picks for it wins.
+    const at = await onPage(centre.x + 100, centre.y)
+    await dm.mouse.click(at.x, at.y)
+    const box = dm.getByRole('region', { name: 'Selected Effect Marker' })
+    const own = box.locator('input[type=color]')
+    await expect(own).toHaveValue(fireball.colour!)
+    await own.fill(PINK)
+    await filled('sphere', 'pink', 'once picked')
+    await filled('cube', 'green', 'while another is picked')
+
+    // Back in the original colours the stored colour shows again.
+    await fire()
+    await filled('cube', 'red', 'in the original colour again')
+    await shoot('original')
+  }))

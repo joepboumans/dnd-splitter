@@ -50,7 +50,7 @@ export function LibraryTexturesTab({
 
   return (
     <div className="library-table library-textures">
-      <p className="muted small">The animated outline of Effect Markers, by damage type. Choose any built-in one, in its original colour or yours: it starts at the edge of the marker’s area and reaches outward. Or upload your own as a PNG with its frames in one row or one column: it lies over that edge. Kept in the Library, for every Project.</p>
+      <p className="muted small">The animated outline of Effect Markers, by damage type. Choose any built-in one, in its original colour or yours: it starts at the edge of the marker’s area and reaches outward. Your colour also fills markers still in their default colour. Or upload your own as a PNG with its frames in one row or one column: it lies over that edge. Kept in the Library, for every Project.</p>
       <table aria-label="Marker Textures">
         <tbody>
           {DAMAGE_TYPES.map((type) => {
