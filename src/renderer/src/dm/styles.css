@@ -374,6 +374,12 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .cs-spells { margin: 0; }
 .cs-can-prepare { margin-top: 8px; }
 .cs-can-prepare > summary { cursor: pointer; color: var(--accent); }
+/* Up to 60 spells or so: a tick and a name a row, in two columns where the width allows. */
+.cs-can-prepare > div { margin-top: 6px; }
+.cs-can-prepare ul { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 3px 10px; }
+.cs-can-prepare label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 6px; cursor: pointer; }
+.cs-can-prepare button.icon.small { padding: 2px; }
+.cs-can-prepare label > .muted { grid-column: 2; font-size: 12px; line-height: 1.2; }
 .cs-unread { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; font-size: 12px; }
 .cs-unread li { padding: 0 6px; border-radius: 4px; background: var(--chip); }
 

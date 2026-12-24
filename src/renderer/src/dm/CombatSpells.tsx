@@ -5,20 +5,29 @@ import type { SheetSpell } from '../../../core/characterSheet'
 import type { CombatOptionsPart, SpellOption } from '../../../core/combatOptions'
 import { BLANK, ChargesLines, levelLabel, ordinal } from './characterSheetParts'
 
-const levelTitle = (level: number | null) => (level === null ? 'Spells of an unknown level' : level === 0 ? 'Cantrips' : `${ordinal(level)} level spells`)
+export const levelTitle = (level: number | null) => (level === null ? 'Spells of an unknown level' : level === 0 ? 'Cantrips' : `${ordinal(level)} level spells`)
 
-/** `open` is the open spell's place in this part, "<line>-<spell>": one sheet may give two spells the same name. */
+/**
+ * A spell's place in its part: its level, its key and which of that key it is, since one sheet may give a spell twice. It
+ * stays the same when a tick adds another spell before it.
+ */
+function placeOf(spells: SpellOption[], i: number): string {
+  const { level, key, name } = spells[i]
+  return JSON.stringify([level, key ?? name, spells.slice(0, i).filter((s) => (s.key ?? s.name) === (key ?? name)).length])
+}
+
+/** `open` is the open spell's place in this part, see {@link placeOf}. */
 export function CombatSpells({ levels, open, onToggle }: { levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void }) {
   const detailsId = useId()
-  return levels.map(({ level, spells }, line) => {
-    const opened = spells.find((_, i) => open === `${line}-${i}`)
+  return levels.map(({ level, spells }) => {
+    const opened = spells.find((_, i) => open === placeOf(spells, i))
     return (
       <div key={level} className="co-spells" role="group" aria-label={levelTitle(level)}>
         <span className="muted">{levelLabel(level)}</span>
         <ul>
           {spells.map((spell, i) => (
             <li key={i}>
-              <SpellButton spell={spell} open={spell === opened} detailsId={detailsId} onToggle={() => onToggle(`${line}-${i}`)} />
+              <SpellButton spell={spell} open={spell === opened} detailsId={detailsId} onToggle={() => onToggle(placeOf(spells, i))} />
               <ChargesLines charges={spell.charges} />
             </li>
           ))}

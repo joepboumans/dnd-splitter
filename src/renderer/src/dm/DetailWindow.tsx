@@ -49,13 +49,13 @@ export function DetailWindow({ model, view, dispatch, importSheet, onClose }: De
       label="Detail window"
       onClose={onClose}
     >
-      {view.kind === 'pc' && view.pc.sheet && <CombatOptionsView pcName={view.pc.name} sheet={view.pc.sheet} />}
+      {view.kind === 'pc' && view.pc.sheet && <CombatOptionsView pcName={view.pc.name} sheet={view.pc.sheet} tracking={view.pc.tracking} />}
       {combatant && model.combat && <CombatantControls combat={model.combat} combatant={combatant} fiveEIcons={model.fiveEIcons} dispatch={dispatch} />}
       {view.kind === 'token' && <TokenDetails model={model} token={view.token} inCombat={!!combatant} dispatch={dispatch} />}
       {view.kind === 'pc' && (
         <>
           <PcDetails model={model} pc={view.pc} inCombat={!!combatant} dispatch={dispatch} />
-          <PcCharacterSheet pc={view.pc} importSheet={importSheet} />
+          <PcCharacterSheet pc={view.pc} dispatch={dispatch} importSheet={importSheet} />
         </>
       )}
       {view.kind === 'lair' && view.combatant.lair && <LairList lair={view.combatant.lair} />}
@@ -185,8 +185,8 @@ function useSheetChange({ id, sheet }: PcView): SheetChange {
   return change
 }
 
-/** A PC's Character Sheet (#277), read-only, with the buttons that import it; players never see it. */
-function PcCharacterSheet({ pc, importSheet }: { pc: PcView } & Pick<DetailWindowProps, 'importSheet'>) {
+/** A PC's Character Sheet (#277), with the buttons that import it and ticks for its prepared spells; players never see it. */
+function PcCharacterSheet({ pc, dispatch, importSheet }: { pc: PcView } & Pick<DetailWindowProps, 'dispatch' | 'importSheet'>) {
   const { sheet } = pc
   const change = useSheetChange(pc)
   const changed = change === 'changed'
@@ -227,7 +227,12 @@ function PcCharacterSheet({ pc, importSheet }: { pc: PcView } & Pick<DetailWindo
           Changes to {file || 'this PDF'} can’t be checked: the app only looks at PDFs on this computer by itself. Re-import asks for the file.
         </p>
       )}
-      <CharacterSheetView pcName={pc.name} sheet={sheet} />
+      <CharacterSheetView
+        pcName={pc.name}
+        sheet={sheet}
+        prepared={pc.tracking?.prepared ?? []}
+        onPrepare={(spell, prepared) => void dispatch({ type: 'setSpellPrepared', pcId: pc.id, spell, prepared })}
+      />
     </div>
   )
 }
