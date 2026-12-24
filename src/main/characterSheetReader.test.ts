@@ -326,7 +326,7 @@ describe('readCharacterSheet: spells', () => {
     },
   })
 
-  it('takes unticked rows of a cleric\'s full class list as spells to prepare, not as known', async () => {
+  it('takes unticked spells of a cleric\'s full class list as ones to prepare, and leaves unticked cantrips out', async () => {
     const cleric = '{cleric:{name:"Cleric", level:1, typeSp:"list", typeList:4, known:{cantrips:3, spells:"list", prepared:true}, selectCa:["guidance"], extra:["burning hands"], selectBo:["sleep"], selectSp:[]}}'
     const { known, canPrepare } = await spellsOf(fullList(cleric, 'cleric'))
     expect(known).toMatchObject([
@@ -334,7 +334,67 @@ describe('readCharacterSheet: spells', () => {
       { name: 'Burning Hands', group: 'always-prepared' },
       { name: 'Sleep', group: 'known' },
     ])
-    expect(names(canPrepare)).toEqual(['Light', 'Bless', 'Shield'])
+    expect(names(canPrepare)).toEqual(['Bless', 'Shield'])
+  })
+
+  it('leaves out of a wizard\'s full class list what is not in the spellbook', async () => {
+    const wizard = '{wizard:{name:"Wizard", level:1, typeSp:"book", typeList:4, known:{cantrips:3, spells:"book", prepared:true}, selectCa:["guidance"], selectSp:["bless"], selectSpSB:["sleep"]}}'
+    const { known, canPrepare } = await spellsOf(fullList(wizard, 'wizard'))
+    expect(names(known)).toEqual(['Guidance', 'Burning Hands'])
+    expect(names(canPrepare)).toEqual(['Bless', 'Sleep'])
+  })
+
+  it('never lists a cantrip as one to prepare, also for a class that picks them anew each day', async () => {
+    const cleric = '{cleric:{name:"Cleric", level:1, typeSp:"list", preparedCantrips:true, known:{cantrips:3, spells:"list", prepared:true}, selectCa:["guidance"]}}'
+    const { known, canPrepare } = await spellsOf(fullList(cleric, 'cleric'))
+    expect(names(known)).toEqual(['Guidance', 'Burning Hands'])
+    expect(names(canPrepare)).toEqual(['Bless', 'Shield', 'Sleep'])
+  })
+
+  it('has only the picked cantrips as known when the usual class list prints them all', async () => {
+    const { known, canPrepare } = await spellsOf({
+      fields: spellRows('P5.SSfront', [
+        ['', 'setdivider##0##0'],
+        ['Light', 'light##checkbox##cleric'],
+        ['Mending', 'mending##atwill##cleric'],
+      ]),
+    })
+    expect(names(known.filter((spell) => spell.group === 'cantrip'))).toEqual(['Guidance', 'Sacred Flame'])
+    expect(canPrepare.filter((spell) => spell.level === 0)).toEqual([])
+  })
+
+  describe('spells of a level the PC cannot prepare yet', () => {
+    const upTo3rd = (level: number, slots: Record<string, string>) => ({
+      omit: [NO_ROWS, /^SpellSlots/],
+      fields: {
+        ...slots,
+        'CurrentSpells.Stringified': stringifiedSpells(`{cleric:{name:"Cleric", level:${level}, typeSp:"list", known:{cantrips:3, spells:"list", prepared:true}, selectCa:[]}}`),
+        ...spellRows('P4.SSfront', [
+          ['', 'setdivider##1##0'],
+          ['Bless', 'bless##checkbox##cleric'],
+          ['', 'setdivider##2##1'],
+          ['Aid', 'aid##checkbox##cleric'],
+          ['', 'setdivider##3##2'],
+          ['Revivify', 'revivify##checkbox##cleric'],
+        ]),
+      },
+    })
+    const slot = (level: number) => `SpellSlots.CheckboxesSet.lvl${level}`
+
+    it('are left out above the highest spell slot', async () => {
+      const { canPrepare } = await spellsOf(upTo3rd(20, { [slot(1)]: '4', [slot(2)]: '2', [slot(3)]: '0' }))
+      expect(names(canPrepare)).toEqual(['Bless', 'Aid'])
+    })
+
+    it('are left out by the level in that class, since several classes together have higher slots', async () => {
+      const { canPrepare } = await spellsOf(upTo3rd(3, { [slot(1)]: '4', [slot(2)]: '3', [slot(3)]: '3' }))
+      expect(names(canPrepare)).toEqual(['Bless', 'Aid'])
+    })
+
+    it('stay when the sheet has no slots and no class level to go by', async () => {
+      const { canPrepare } = await spellsOf(upTo3rd(0, {}))
+      expect(names(canPrepare)).toEqual(['Bless', 'Aid', 'Revivify'])
+    })
   })
 
   it('leaves unticked rows of a sorcerer\'s full class list out', async () => {

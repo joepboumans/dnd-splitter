@@ -20,6 +20,7 @@ export async function readCharacterSheet(bytes: Uint8Array): Promise<CharacterSh
   }
   checkIsSheet(form)
   const reader = new FieldReader(form)
+  const slots = readSlots(reader)
   const data: CharacterSheetData = {
     header: readHeader(reader),
     abilities: readAbilities(reader),
@@ -28,7 +29,7 @@ export async function readCharacterSheet(bytes: Uint8Array): Promise<CharacterSh
     classFeatures: reader.text('Class Features'),
     feats: readFeats(reader),
     limitedFeatures: readLimitedFeatures(reader),
-    spells: { slots: readSlots(reader), ...readSpells(reader) },
+    spells: { slots, ...readSpells(reader, slots) },
   }
   return { data, sheetVersion: sheetVersion(form), unreadFields: [...reader.unread] }
 }

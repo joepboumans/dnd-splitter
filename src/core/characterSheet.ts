@@ -84,7 +84,7 @@ export interface SheetSpells {
   slots: SheetSpellSlots[]
   /** What the PC always has: cantrips, always-prepared, race, feat and item spells, and all a caster who does not prepare knows. */
   known: KnownSheetSpell[]
-  /** What a prepared caster picks from: the class list, or the spellbook. The sheet does not say which are prepared today. */
+  /** What a prepared caster picks from, up to the level they can prepare: the class list, or the spellbook. No cantrips. The sheet does not say which are prepared today. */
   canPrepare: SheetSpell[]
 }
 

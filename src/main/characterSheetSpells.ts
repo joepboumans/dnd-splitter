@@ -1,7 +1,7 @@
 // The spells of an MPMB sheet. They sit in two places: the rows of the spell pages, which have names and levels, and
 // `CurrentSpells.Stringified`, the sheet's own memory of where each spell comes from. Neither is complete alone.
 import JSON5 from 'json5'
-import type { KnownSheetSpell, SheetSpell, SheetSpellGroup } from '../core/characterSheet'
+import type { KnownSheetSpell, SheetSpell, SheetSpellGroup, SheetSpellSlots } from '../core/characterSheet'
 import { isRecord } from '../core/library'
 import type { FieldReader } from './pdfFields'
 
@@ -15,7 +15,11 @@ type Mark = 'none' | 'box' | 'ticked-box' | 'always-prepared-box' | 'other'
 interface SpellSource {
   /** Set for a source that is no class. */
   kind: 'race' | 'feat' | 'item' | null
+  /** The level in this class; null when the sheet does not say. */
+  classLevel: number | null
   prepares: boolean
+  /** Whether it picks from the whole class list, not from a spellbook. */
+  fromClassList: boolean
   /** Cantrips are picked from the whole list each day too, as the 2024 rules have for some classes. */
   preparesCantrips: boolean
   prints: Printed
@@ -39,7 +43,7 @@ interface SpellRow {
   underPrepare: boolean
 }
 
-export function readSpells(reader: FieldReader): { known: KnownSheetSpell[]; canPrepare: SheetSpell[] } {
+export function readSpells(reader: FieldReader, slots: SheetSpellSlots[]): { known: KnownSheetSpell[]; canPrepare: SheetSpell[] } {
   const sources = readSources(reader)
   const rows = readRows(reader)
   for (const row of rows) row.source ??= sourceListing(row.key, sources)
@@ -47,6 +51,7 @@ export function readSpells(reader: FieldReader): { known: KnownSheetSpell[]; can
   if (rows.length === 0 && spells.length > 0) reader.unread.add('PN.SSfront.spells.name.N')
 
   const anyPrepares = [...sources.values()].some((source) => source.prepares)
+  const highestSlot = slots.length > 0 ? Math.max(...slots.map((slot) => slot.level)) : null
   const known: KnownSheetSpell[] = []
   const canPrepare: SheetSpell[] = []
   for (const row of spells) {
@@ -54,24 +59,34 @@ export function readSpells(reader: FieldReader): { known: KnownSheetSpell[]; can
     const spell = { name: row.name, level: row.level }
     const group = source ? groupInSource(row, source) : groupByNotes(row, row.source === null && anyPrepares)
     if (group === null) continue
-    if (group === 'can-prepare') canPrepare.push(spell)
-    else known.push({ ...spell, group })
+    if (group === 'can-prepare') {
+      if ((row.level ?? 0) <= highestPreparable(source, highestSlot)) canPrepare.push(spell)
+    } else known.push({ ...spell, group })
   }
   return { known, canPrepare }
 }
 
-/** Null for a spell that is only printed: the PC does not have it, nor prepares from a list. */
+/**
+ * The highest spell level a PC can prepare. The slots alone say too much for a PC of several classes, which add up to
+ * higher slots than any one class prepares for; no class prepares above half its level, rounded up.
+ */
+function highestPreparable(source: SpellSource | undefined, highestSlot: number | null): number {
+  return Math.min(highestSlot ?? 9, source?.classLevel ? Math.ceil(source.classLevel / 2) : 9)
+}
+
+/** Null for a spell that is only printed: the PC does not have it and cannot prepare it. A cantrip is never prepared. */
 function groupInSource({ key, level, mark, printed }: SpellRow, source: SpellSource): SheetSpellGroup | 'can-prepare' | null {
-  if (source.prints === 'full-list' && (mark === 'box' || mark === 'none') && !lists(source, key)) return source.prepares ? 'can-prepare' : null
+  if (source.prints === 'full-list' && (mark === 'box' || mark === 'none') && !lists(source, key)) {
+    return source.prepares && source.fromClassList && level !== 0 ? 'can-prepare' : null
+  }
   if (source.kind) return source.kind
-  const isGiven = source.given.includes(key)
-  const isBonus = source.bonus.includes(key)
   if (level === 0 || source.cantrips.includes(key)) {
-    return source.preparesCantrips && !isGiven && !isBonus && !source.cantrips.includes(key) ? 'can-prepare' : 'cantrip'
+    const saysWhichPicked = source.cantrips.length > 0 || source.preparesCantrips
+    return saysWhichPicked && mark !== 'always-prepared-box' && !lists(source, key) ? null : 'cantrip'
   }
   if (!source.prepares) return 'known'
-  if (isGiven || mark === 'always-prepared-box') return 'always-prepared'
-  return isBonus || (source.prints === 'prepared-only' && printed) ? 'known' : 'can-prepare'
+  if (source.given.includes(key) || mark === 'always-prepared-box') return 'always-prepared'
+  return source.bonus.includes(key) || (source.prints === 'prepared-only' && printed) ? 'known' : 'can-prepare'
 }
 
 /** For a spell whose source is unknown: what the row itself shows. */
@@ -203,6 +218,7 @@ function sourceOf(value: Record<string, unknown>): SpellSource {
   const rules = own('known')
   const known = isRecord(rules) ? rules : {}
   const kind = [own('typeSp'), own('refType')].find((type) => type === 'race' || type === 'feat' || type === 'item')
+  const level = own('level')
   const prepares = Object.hasOwn(known, 'prepared') && Boolean(known.prepared)
   const picksFrom = own('typeSp') ?? (typeof known.spells === 'string' ? known.spells : prepares ? 'list' : 'known')
   // `extra` is given outright to a caster with a whole class list, but only widens the choice of the others;
@@ -210,7 +226,9 @@ function sourceOf(value: Record<string, unknown>): SpellSource {
   const extraIsGiven = (picksFrom === 'list') !== Boolean(own('extraSpecial'))
   return {
     kind: (kind as SpellSource['kind']) ?? null,
+    classLevel: typeof level === 'number' ? level : null,
     prepares,
+    fromClassList: picksFrom === 'list',
     preparesCantrips: Boolean(own('preparedCantrips')),
     prints: PRINTED.get(own('typeList')) ?? 'usual',
     cantrips: strings(own('selectCa')),
