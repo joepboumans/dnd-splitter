@@ -123,6 +123,23 @@ describe('where a limited-use feature goes', () => {
     expect(parts({ actionLines: { ...none, actions: [line('Dodge')] }, limitedFeatures: [feature('Action Surge')] })).toEqual([['Actions', [['Dodge']]], ['Other features', [['Action Surge', 'Action Surge']]]])
   })
 
+  it('with the attack of its name or named "<feature>: …"', () => {
+    const attacks = [mace, { ...mace, name: 'Radiant Bolt (60 ft)' }, { ...mace, name: 'Radiant Bolt: Burst' }]
+    expect(parts({ attacks, limitedFeatures: [feature('Radiant Bolt')] })).toEqual([
+      ['Actions', [['Mace'], ['Radiant Bolt (60 ft)', 'Radiant Bolt'], ['Radiant Bolt: Burst', 'Radiant Bolt']]],
+    ])
+  })
+
+  it('with both an attack and an action line that have its name', () => {
+    const data = { attacks: [{ ...mace, name: 'Breath Weapon' }], actionLines: { ...none, bonusActions: [line('Breath Weapon (2d6)')] }, limitedFeatures: [feature('Breath Weapon')] }
+    expect(parts(data)).toEqual([['Actions', [['Breath Weapon', 'Breath Weapon']]], ['Bonus actions', [['Breath Weapon (2d6)', 'Breath Weapon']]]])
+  })
+
+  it('under Other features when neither an attack nor an action line matches', () => {
+    const data = { attacks: [mace], actionLines: { ...none, actions: [line('Dodge')] }, limitedFeatures: [feature('Breath Weapon', 'Dragonborn: Breath Weapon')] }
+    expect(parts(data)).toEqual([['Actions', [['Mace'], ['Dodge']]], ['Other features', [['Breath Weapon', 'Breath Weapon']]]])
+  })
+
   it('never by a name that is nothing but brackets', () => {
     expect(parts({ actionLines: { ...none, actions: [line('(see notes)'), line(': x')] }, limitedFeatures: [feature('(any)')] })!.map(([title]) => title)).toEqual(['Actions', 'Other features'])
   })

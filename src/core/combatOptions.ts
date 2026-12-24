@@ -40,7 +40,9 @@ export interface CombatOptions {
 export function combatOptions({ data }: Pick<CharacterSheet, 'data'>): CombatOptions | null {
   const { attacks, limitedFeatures, spells } = data
   const { actions, bonusActions, reactions } = data.actionLines ?? { actions: [], bonusActions: [], reactions: [] }
-  const placed = limitedFeatures.map((feature) => ({ feature, ...linesOf(feature, [...actions, ...bonusActions, ...reactions]) }))
+  // An attack has no source, so only its name can match.
+  const attackLines = attacks.map(({ name }): SheetAction => ({ text: name, sources: [] }))
+  const placed = limitedFeatures.map((feature) => ({ feature, ...linesOf(feature, [...attackLines, ...actions, ...bonusActions, ...reactions]) }))
   const options = (lines: SheetAction[]): CombatOption[] =>
     lines.map((line) => ({
       name: line.text,
@@ -48,7 +50,7 @@ export function combatOptions({ data }: Pick<CharacterSheet, 'data'>): CombatOpt
       charges: placed.filter(({ lines }) => lines.includes(line)).map(({ feature, sameName }) => chargesOf(feature, sameName)),
     }))
   const all: CombatOptionsPart[] = [
-    { title: 'Actions', rows: [...attacks.map((attack) => ({ name: attack.name, detail: attackLine(attack) || null, charges: [] })), ...options(actions)] },
+    { title: 'Actions', rows: [...options(attackLines).map((option, i) => ({ ...option, detail: attackLine(attacks[i]) || null })), ...options(actions)] },
     { title: 'Bonus actions', rows: options(bonusActions) },
     { title: 'Reactions', rows: options(reactions) },
     { title: 'Other features', rows: placed.filter(({ lines }) => !lines.length).map(({ feature }) => ({ name: feature.name, detail: null, charges: [chargesOf(feature, true)] })) },
@@ -61,7 +63,7 @@ export function combatOptions({ data }: Pick<CharacterSheet, 'data'>): CombatOpt
 const chargesOf = ({ name, uses, recovery }: SheetLimitedFeature, sameName: boolean): OptionCharges => ({ feature: name, sameName, max: uses, recovery })
 
 /**
- * The action lines a limited-use feature belongs to; matched, never guessed. First those with its name or named
+ * The attacks and action lines a limited-use feature belongs to; matched, never guessed. First those with its name or named
  * "<feature>: …" (Channel Divinity: Turn Undead), else those gained from the same source (Sorcery Points and Font of Magic).
  */
 function linesOf(feature: SheetLimitedFeature, lines: SheetAction[]): { lines: SheetAction[]; sameName: boolean } {
