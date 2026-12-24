@@ -1,9 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
-import { THEME_ROLES } from '../src/shared/theme'
-import { withApp, tick } from './electronApp'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { READY_MADE_THEMES, THEME_ROLES } from '../src/shared/theme'
+import { settled, startCombat, tick, withApp } from './electronApp'
+import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
 
@@ -199,3 +200,51 @@ test('an own Theme called Default from v1.3.0 is kept as “Default (2)”, stil
       await expect(dialog.getByRole('radio', { name: 'Default (2)', exact: true })).toBeChecked()
       await expect(dialog.getByRole('radio', { name: 'Default', exact: true })).not.toBeChecked()
     }, userData)))
+
+test('“No Map yet.” and the Lair bar’s Used can be read in every ready-made Theme (#420)', () =>
+  withApp(async (_app, dm) => {
+    /** The WCAG contrast of `text`'s colour on `ground`, both as the browser writes a colour. */
+    const contrast = (text: string, ground: string) => {
+      const [a, b] = [text, ground].map((colour) => {
+        const [r, g, b] = colour.match(/[\d.]+/g)!.slice(0, 3).map((v) => Number(v) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      })
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    }
+    const css = (el: Locator, property: string) => el.evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), property)
+    const inEveryTheme = async (check: (theme: string) => Promise<void>) => {
+      for (const { name } of READY_MADE_THEMES) {
+        await tick((await openAppearance(dm)).getByRole('radio', { name, exact: true }))
+        await dm.keyboard.press('Escape')
+        await settled(dm)
+        await check(name)
+      }
+    }
+
+    // The canvas paints the Map's background, the same near-black (#101216) in every Theme.
+    await inEveryTheme(async (theme) => {
+      expect.soft(contrast(await css(dm.getByText('No Map yet.'), 'color'), 'rgb(16, 18, 22)'), `No Map yet. in ${theme}`).toBeGreaterThanOrEqual(4.5)
+      if (shots) await dm.screenshot({ path: `${shots}/no-map-${theme}.png` })
+    })
+
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Crypt' })
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
+      await api.dispatch({ type: 'addLairAction', name: 'Falling Rocks', text: 'Rocks fall.' })
+    }, [...solidPng(700, 700, [60, 90, 60])])
+    await startCombat(dm)
+    const bar = dm.getByRole('region', { name: 'Turn box' }).locator('.turn-section.lair h4')
+    const used = bar.getByRole('button', { name: 'Used this round: Lair' })
+    for (const pressed of ['false', 'true']) {
+      if (pressed === 'true') await used.click()
+      await expect(used).toHaveAttribute('aria-pressed', pressed)
+      await inEveryTheme(async (theme) => {
+        const colour = await css(used, 'color')
+        expect.soft(contrast(colour, await css(bar, 'background-color')), `Used, pressed ${pressed}, in ${theme}`).toBeGreaterThanOrEqual(4.5)
+        expect.soft(await css(used, 'border-top-color'), `its edge, pressed ${pressed}, in ${theme}`).toBe(colour)
+        if (shots) await bar.screenshot({ path: `${shots}/lair-used-${pressed}-${theme}.png` })
+      })
+    }
+  }))

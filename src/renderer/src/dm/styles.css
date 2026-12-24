@@ -176,8 +176,8 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .turn-section { padding: 2px 10px 4px; }
 .turn-section h4 { height: 22px; margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 8px; align-items: center; }
 .turn-section h4 .used-tick { text-transform: none; letter-spacing: 0; }
-/* On a heading bar the muted grey is unreadable: the line-through alone marks it used. */
-.turn-section h4 button.used-tick[aria-pressed='true'] { color: inherit; }
+/* On a heading bar only the bar's own text colour is readable, for the edge too: the line-through alone marks it used. */
+.turn-section h4 button.used-tick, .turn-section h4 button.used-tick[aria-pressed='true'] { color: inherit; border-color: currentColor; }
 /* The active Combatant's own parts continue its card; Legendary and Lair get heading bars in their colour after a divider. */
 .turn-section:is(.actions, .traits) { border-left: 4px solid var(--accent); background: var(--accent-soft); }
 .turn-section:is(.actions, .traits) h4 { color: var(--accent); }
@@ -215,7 +215,9 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
    a black box over the Map on Linux (not reproduced). */
 .ruler-remove { position: absolute; z-index: 5; width: 24px; height: 24px; padding: 0; margin: 0 6px; border-radius: 50%; line-height: 1; transform: translateY(-50%); }
 .ruler-remove[data-side='left'] { transform: translate(calc(-100% - 12px), -50%); }
-.empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
+.empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+/* Not a Theme role: it stands on the Map's background, which is near-black in every Theme. */
+.empty p { color: #bac2de; }
 .sidebar { width: 330px; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); }
 /* A panel's inner edge (ADR-0014): drag it to make the panel wider or narrower. It straddles the panel's border. */
 .panel-resizer { flex: none; width: 7px; margin: 0 -3px; position: relative; z-index: 2; cursor: col-resize; touch-action: none; }

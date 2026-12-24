@@ -1,7 +1,7 @@
 // The Start combat screen (ADR-0015, ADR-0016): who takes part, initiatives (monsters pre-rolled, PCs typed) sorted
 // highest first, Groups, the Lair and Add PC. The rules are in core/combatSetup.ts; this only draws them, dispatches
 // `addPc` from its Add PC box and `startCombat` on Begin.
-import { CastleTurretIcon, DiceFiveIcon, EyeSlashIcon, SelectionAllIcon, SelectionSlashIcon, SwordIcon, UserCheckIcon, UserIcon, UserMinusIcon, UserPlusIcon } from '@phosphor-icons/react'
+import { CastleTurretIcon, DiceFiveIcon, EyeSlashIcon, LinkSimpleBreakIcon, LinkSimpleIcon, SwordIcon, UserCheckIcon, UserIcon, UserMinusIcon, UserPlusIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   addSetupPc,
@@ -172,7 +172,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
         )}
         <div className="row wrap start-combat-actions">
           <button onClick={group} disabled={pickedIds.length < 2} title={`Group (G)\nJoin the picked monsters into a Group that rolls initiative once`}>
-            <SelectionAllIcon size={14} /> Group (G)
+            <LinkSimpleIcon size={14} /> Group (G)
           </button>
           <span className="spacer" />
           <button onClick={onClose}>Cancel</button>
@@ -374,7 +374,7 @@ function SetupGroupHeader({
       <button className="icon small" aria-label={`Reroll ${group.name}`} title="Reroll: d20 + the members’ average modifier, rounded up" onClick={onReroll}>
         <DiceFiveIcon size={14} />
       </button>
-      <SelectionAllIcon size={14} />
+      <LinkSimpleIcon size={14} />
       <input
         className="group-name"
         value={name}
@@ -386,7 +386,7 @@ function SetupGroupHeader({
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
       />
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps this initiative" onClick={onUngroup}>
-        <SelectionSlashIcon size={12} /> Ungroup
+        <LinkSimpleBreakIcon size={12} /> Ungroup
       </button>
       {collapsed && <span className="group-collapsed muted small">+{group.memberIds.length} members</span>}
     </li>

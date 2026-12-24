@@ -153,8 +153,10 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       const start = dm.getByRole('dialog', { name: 'Start combat' })
       await icon(start.getByRole('listitem', { name: 'Aria', exact: true }).locator('.chip-face, .face, .row-face').first(), 'user')
       await clean('start-combat')
+      await icon(start.getByRole('button', { name: 'Group (G)' }), 'link-simple')
       await start.getByRole('button', { name: /^Begin/ }).click()
       await expect(dm.getByRole('region', { name: 'Turn box' })).toBeVisible()
+      await icon(tracker.getByRole('button', { name: 'Group', exact: true }), 'link-simple')
       await clean('combat')
       await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
       await putCondition(dm, 'Goblin 1', 'Poisoned')
@@ -178,6 +180,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
         await clean(`library-${tab.toLowerCase().replace(' ', '-')}`)
       }
       await library.getByRole('button', { name: 'New Stat Block' }).click()
+      await icon(library.getByTitle('Pick an image file'), 'user-square')
       await clean('stat-block-editor')
       await library.getByRole('button', { name: 'Cancel' }).last().click()
       await library.getByRole('button', { name: 'Close Library' }).click()
@@ -189,7 +192,9 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       const tick = drawer.getByRole('button', { name: 'Light the torches' })
       await icon(tick, 'check')
       await clean('notes-drawer')
+      await icon(drawer.getByRole('button', { name: 'Fold the Notes tree' }), 'caret-double-left')
       await drawer.getByRole('button', { name: 'Fold the Notes tree' }).click()
+      await icon(drawer.getByRole('button', { name: 'Show the Notes tree' }), 'caret-double-right')
       await clean('notes-tree-folded')
       await rail.getByRole('button', { name: 'Notes', exact: true }).click()
 

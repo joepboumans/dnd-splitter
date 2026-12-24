@@ -1,7 +1,7 @@
 // The Combat Tracker (ADR-0015): on the left of the DM View, between the tool rail and the Map. One row per Token
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
-import { CaretLeftIcon, CaretRightIcon, CastleTurretIcon, FileArrowUpIcon, FlagIcon, PlusIcon, SelectionAllIcon, SelectionSlashIcon, SwordIcon, TentIcon, UserIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react'
+import { CaretLeftIcon, CaretRightIcon, CastleTurretIcon, FileArrowUpIcon, FlagIcon, LinkSimpleBreakIcon, LinkSimpleIcon, PlusIcon, SwordIcon, TentIcon, UserIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { CombatantView, CombatView, DmViewModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -178,7 +178,7 @@ function TrackerHeader({
           aria-label="Group"
           title={`Group (G)\nJoin the selected monsters into a Group: one initiative roll, each still takes its own turn. Ctrl- or Shift-click rows to select several`}
         >
-          <SelectionAllIcon size={16} />
+          <LinkSimpleIcon size={16} />
         </button>
       )}
       {combat && (
@@ -336,7 +336,7 @@ function GroupHeader({
       <span className="row-init">
         <InitiativeField combatant={{ ...first, name: group.name }} dispatch={dispatch} />
       </span>
-      <SelectionAllIcon size={14} />
+      <LinkSimpleIcon size={14} />
       <input
         className="group-name"
         value={name}
@@ -349,7 +349,7 @@ function GroupHeader({
       />
       <FriendlyToggle iconOnly name={group.name} friendly={group.friendly} onChange={(friendly) => dispatch({ type: 'setGroupFriendly', groupId: group.id, friendly })} />
       <button className="small" aria-label={`Ungroup ${group.name}`} title="Ungroup: each member keeps its initiative and place" onClick={() => dispatch({ type: 'ungroup', groupId: group.id })}>
-        <SelectionSlashIcon size={12} /> Ungroup
+        <LinkSimpleBreakIcon size={12} /> Ungroup
       </button>
       {collapsed && <span className="group-collapsed muted small">+{group.memberIds.length} members</span>}
     </li>

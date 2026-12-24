@@ -1,4 +1,4 @@
-import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MagnifyingGlassIcon, SidebarSimpleIcon } from '@phosphor-icons/react'
+import { ArrowUUpLeftIcon, CaretDoubleLeftIcon, CaretDoubleRightIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react'
 import { linkSafeName } from '../../../core/linkSafeName'
 import { isImagePath } from '../../../core/noteLinks'
@@ -311,7 +311,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     return (
       <div className="notes-tree-bar" onClick={(e) => e.target === e.currentTarget && onShow(true)} title="Show the Notes tree">
         <button className="icon" aria-label="Show the Notes tree" title="Show the Notes tree" onClick={() => onShow(true)}>
-          <SidebarSimpleIcon size={16} />
+          <CaretDoubleRightIcon size={16} />
         </button>
         <button className="icon" aria-label="New Note" title={`New Note\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('note', folderFor(target))}>
           <FilePlusIcon size={16} />
@@ -402,7 +402,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     >
       <div className="row notes-tree-head">
         <button className="icon" aria-label="Fold the Notes tree" title="Fold the tree to a bar" onClick={() => onShow(false)}>
-          <SidebarSimpleIcon size={16} />
+          <CaretDoubleLeftIcon size={16} />
         </button>
         <span className="muted small library-folder" title={folder ?? undefined}>
           {folder ? nameOf(folder.replace(/[\\/]+$/, '').replace(/\\/g, '/')) : 'Loading…'}

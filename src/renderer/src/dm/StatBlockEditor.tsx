@@ -1,4 +1,4 @@
-import { BooksIcon, ImageIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+import { BooksIcon, PlusIcon, TrashIcon, UserSquareIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { FeaturePicker, SCALE_HINT } from './FeaturePicker'
 import { ABILITIES, CREATURE_SIZES, DETAIL_LINES, FEATURE_SECTIONS, type DetailLine, type FeatureSection } from '../../../core/library'
@@ -225,7 +225,7 @@ export function StatBlockEditor({
           onChange={(e) => set({ image: e.target.value })}
         />
         <label className="button icon" title="Pick an image file">
-          <ImageIcon size={16} />
+          <UserSquareIcon size={16} />
           <input type="file" accept="image/*" aria-label="Token Image file" hidden onChange={(e) => void pickFile(e.target.files?.[0])} />
         </label>
         {(picked || draft.image) && (
