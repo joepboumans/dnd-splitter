@@ -4,7 +4,7 @@ import { MARKER_TEXTURES_DIR } from './markerTexture'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 26
+export const FORMAT_VERSION = 27
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -214,6 +214,9 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // Format 26 carries the uploaded Marker Textures its Effect Markers use (#286), their images under marker-textures/.
   // The bump stops older versions from dropping them.
   25: (state) => ({ ...state, markerTextures: { spells: {}, damageTypes: {} } }),
+  // Format 27 keeps PCs' Character Sheets (#277). Earlier Projects have none, so nothing changes; the bump stops older
+  // versions from dropping them.
+  26: (state) => state,
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {

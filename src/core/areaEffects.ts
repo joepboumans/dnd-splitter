@@ -6,7 +6,7 @@ import srdSpellAreas from './srdSpellAreas.json'
 import type { Spell } from './library'
 import { spellKey } from './spells'
 import type { TurnEdge } from './turnExpiry'
-import type { Calibration, EffectKind, EffectMarkerInput, Point } from './types'
+import type { Calibration, Caster, EffectKind, EffectMarkerInput, Point } from './types'
 
 /** An area's shape as a stat block or spell gives it. Cylinders are drawn as circles (spheres) from above. */
 export const AREA_SHAPES = ['sphere', 'cone', 'line', 'cube', 'cylinder'] as const
@@ -307,14 +307,17 @@ export function placeAreaEffect(
   return { origin: offGrid ? pointer : snapToHalfSquare(pointer, calibration), rotation: 0, offGrid }
 }
 
-/** The Effect Marker an area effect places: named after it, coloured by its damage type, lasting as it lasts. */
-export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacement, casterTokenId?: string): EffectMarkerInput {
+/**
+ * The Effect Marker an area effect places: named after it, coloured by its damage type, lasting as it lasts. It is cast by
+ * `caster`, or by nobody.
+ */
+export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacement, caster?: Caster): EffectMarkerInput {
   const { durationRounds, durationAt } = effect
   const duration: EffectMarkerInput['duration'] =
     durationRounds === null
       ? 'instantaneous'
       : typeof durationRounds === 'number'
-        ? { rounds: durationRounds, ...(durationAt ? { at: durationAt } : {}), ...(casterTokenId ? { tokenId: casterTokenId } : {}) }
+        ? { rounds: durationRounds, ...(durationAt ? { at: durationAt } : {}), ...caster }
         : undefined
   return {
     kind: effect.kind,
@@ -328,6 +331,6 @@ export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacemen
     ...(effect.spellId ? { spellId: effect.spellId } : {}),
     ...(effect.damageType ? { damageType: effect.damageType } : {}),
     ...(duration ? { duration } : {}),
-    ...(effect.concentration && casterTokenId ? { concentration: { tokenId: casterTokenId, ...effect.concentration } } : {}),
+    ...(effect.concentration && caster ? { concentration: { ...caster, ...effect.concentration } } : {}),
   }
 }

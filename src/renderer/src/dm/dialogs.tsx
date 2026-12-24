@@ -32,6 +32,27 @@ export function useEscape(onClose: () => void, open = true) {
 }
 
 /**
+ * Esc for a small thing opened inside a panel, such as a Turn box line's full text: it closes that and nothing else, but
+ * leaves the key to anything opened over it.
+ */
+export function usePopoverEscape(onClose: () => void, open: boolean) {
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    if (!open) return
+    // On the document, before the DM Screen's shortcuts on the window but after what listens in the capture phase.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      // With two of these open, one press closes one.
+      e.stopImmediatePropagation()
+      close.current()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
+}
+
+/**
  * An in-app dialog like the monitor picker. Esc or a click outside it closes it. While `aside` it sits at the bottom of
  * the DM Screen instead, which stays usable around it, Esc included.
  */

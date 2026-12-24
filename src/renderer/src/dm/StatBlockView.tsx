@@ -1,4 +1,4 @@
-import { Fragment, useContext } from 'react'
+import { Fragment, useContext, type MouseEvent } from 'react'
 import { Crosshair } from 'lucide-react'
 import { areaEffectsOf, type AreaEffect } from '../../../core/areaEffects'
 import { LibrarySpellsContext, PlaceEffectContext } from './placeEffect'
@@ -138,21 +138,33 @@ export function PlaceButtons({ feature, onPlace }: { feature: StatBlockFeature; 
   return (
     <span className="sb-place">
       {effects.map((effect) => (
-        <button
+        <PlaceButton
           key={effect.label}
-          type="button"
-          className="small"
-          aria-label={`Place ${effect.label}`}
-          title={`Place ${effect.label}: a ${effect.sizeFt} ft ${effect.kind}${effect.damageType ? ` (${effect.damageType})` : ''}. Cones and lines start at this Token and point at the mouse; others follow the mouse. Click to drop, Esc to cancel.`}
-          onClick={(e) => {
+          effect={effect}
+          how="Cones and lines start at this Token and point at the mouse; others follow the mouse."
+          onPlace={(e) => {
             e.stopPropagation()
             onPlace(effect)
           }}
-        >
-          <Crosshair size={12} style={{ color: effect.colour }} /> {/spellcasting/i.test(feature.name) ? effect.label : 'Place'}
-        </button>
+          text={/spellcasting/i.test(feature.name) ? effect.label : 'Place'}
+        />
       ))}
     </span>
+  )
+}
+
+/** Starts placing `effect`; `how` says where it goes. Without `text` it is the icon alone. */
+export function PlaceButton({ effect, how, onPlace, text }: { effect: AreaEffect; how: string; onPlace: (e: MouseEvent) => void; text?: string }) {
+  return (
+    <button
+      type="button"
+      className="small place-button"
+      aria-label={`Place ${effect.label}`}
+      title={`Place ${effect.label}: a ${effect.sizeFt} ft ${effect.kind}${effect.damageType ? ` (${effect.damageType})` : ''}. ${how} Click to drop, Esc to cancel.`}
+      onClick={onPlace}
+    >
+      <Crosshair size={12} style={{ color: effect.colour }} />{text && <> {text}</>}
+    </button>
   )
 }
 

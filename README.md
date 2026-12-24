@@ -89,6 +89,36 @@ The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists ev
    Combatant's Tags; type to filter it. Text that matches none is offered as a Tag (DM only) first, then as a new
    Custom Condition, which the Library keeps with its optional description. Pick how long it lasts, then press
    **Put on** or Enter. Choosing one already on takes it off; choosing Concentrating again replaces its mark.
+10. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
+    sheet…** in its detail window, or press **PC from sheet…** under Add PC to make a PC from the PDF; during Combat that
+    PC joins it, with the cursor in its initiative box. Players never see any of it. The detail window then shows the PC's
+    Combat options first, in and out of Combat, and the rest of the Character Sheet below them. On the PC's turn, the Turn
+    box in the Map's top-right corner shows the same Combat options, above any Legendary and Lair actions.
+    - **Charges.** The Combat options are the PC's spell slots, actions, bonus actions, reactions and other limited-use
+      features, each with its Charges and when they come back. Up to 6 Charges are round pips: click one to spend, click the
+      last filled one to restore it. More than 6 are a number of what is left, with − and + and a box to type in. Spent
+      Charges stay with the PC in the Project, between Combats and after a Re-import.
+    - **Rests.** **Short rest** and **Long rest** below the Combat options restore the Charges the sheet says come back then,
+      a long rest every spell slot too. A short rest restores spell slots only for a PC with no slots but a warlock's;
+      re-import a warlock's sheet that you imported before the app had rests. Anything else, such as a feature that comes back
+      at dawn, you restore by hand, and prepared spells stay ticked. Outside Combat, the tent in the Combat Tracker's header
+      rests all PCs at once, as one Undo step.
+    - **Spells.** The PC's spells are small buttons by level under their casting time; click one for its range, save, duration
+      and description, and again (or press Esc) to close it. Spells that take a minute or longer are not among them, nor are
+      those the PC only could prepare until you tick them: open **Can prepare** under Spells and tick what the player prepared
+      today. The Project keeps the ticks between Combats, and a Re-import keeps those of spells still on the list. When the
+      sheet gives no casting time for a spell, the Combat options say one is missing.
+    - **Place.** A spell that is built in or in your Library also has a crosshair, **Place**: its area follows the mouse until
+      you click, whichever Token is selected, and Esc goes back to the tool you had. Turn a cone or line afterwards by the
+      handle at its end. Placing spends no spell slot.
+    - **Concentrating.** During Combat, placing a concentration Spell marks the PC as Concentrating on it; a spell without a
+      Place button, such as Bless, has **Concentrate** among its details, which does the same. The mark replaces the one
+      before, and ends by itself after a duration in rounds or minutes. The Combat Tracker then offers to remove the Effect
+      Markers the PC placed for it.
+    - **Re-import.** The Project keeps a copy of the sheet, so it works without the PDF. When the PDF changed since, the window
+      says so; **Re-import** reads it again. A PDF on another computer is not checked for changes: the window says that too,
+      and Re-import asks for the file. A sheet imported before the app read all of this says that a Re-import fills in the
+      rest.
 
 **Enter** Sends, the same as the Send button, unless you are typing in a field or a dialog is open. While you draw a
 Polygon, Enter finishes it instead if it has at least 3 corners, and does nothing otherwise. Enter also does nothing

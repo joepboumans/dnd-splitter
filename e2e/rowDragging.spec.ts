@@ -14,6 +14,8 @@ const box = async (l: Locator) => (await l.boundingBox())!
 async function lift(dm: Page, grip: Locator) {
   // Rows slide after a drop or Escape; press the grip where it ends up, not where it is mid-slide.
   await settled(dm)
+  // The list takes no new drag until the last one is over, a moment after its rows stop sliding.
+  await expect(dm.locator('.drag-sliding, .drag-dropped')).toHaveCount(0)
   const g = await box(grip)
   const x = g.x + g.width / 2
   const y = g.y + g.height / 2

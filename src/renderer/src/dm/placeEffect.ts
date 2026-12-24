@@ -14,7 +14,17 @@ export type PlaceEffect = (effect: AreaEffect, casterTokenId: string | null) => 
 
 export const PlaceEffectContext = createContext<PlaceEffect | null>(null)
 
-/** The Library's own Spells (ADR-0022), so a Spellcasting feature naming one gets a "place" button for it. */
+/** What a Place button on a spell of a PC's Character Sheet does (#441). */
+export interface PlaceSheetSpell {
+  /** Starts placing `spell`, cast by the PC `pcId`: everything follows the mouse, as a PC has no Token. `onSheet` is the concentration the sheet gives it. */
+  place: (spell: Spell, pcId: string, onSheet: AreaEffect['concentration'] | null) => void
+  /** Whether an area is being placed: Esc then cancels that before it closes a spell's details. */
+  placing: boolean
+}
+
+export const PlaceSheetSpellContext = createContext<PlaceSheetSpell | null>(null)
+
+/** The Library's own Spells (ADR-0022), so a Spellcasting feature or a Character Sheet naming one gets a "place" button for it. */
 export const LibrarySpellsContext = createContext<readonly Spell[]>([])
 
 /** What Library references in Notes (#327) name, and opening one in a Note window (#337), or in the Library drawer when `inDrawer`. */
@@ -28,9 +38,10 @@ export const LibraryRefsContext = createContext<LibraryRefs>({ entries: [], open
 export interface PlacingEffect {
   effect: AreaEffect
   casterTokenId: string | null
-  /**
-   * Set when picked in the Spell search: the Spell's name, recorded in the Recent Spells once placed, and the tool Esc
-   * goes back to.
-   */
-  spell?: { name: string; returnTo: Tool }
+  /** The PC that casts it, when placed from its Character Sheet (#441); `casterTokenId` is then null. */
+  casterPcId?: string
+  /** The tool Esc goes back to, for a Spell; Select when left out. */
+  returnTo?: Tool
+  /** Set when picked in the Spell search: the Spell's name, recorded in the Recent Spells once placed. */
+  recentSpell?: string
 }

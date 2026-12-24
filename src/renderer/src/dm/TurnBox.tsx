@@ -1,17 +1,19 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useState } from 'react'
 import { Castle, Crown, Swords, User, type LucideIcon } from 'lucide-react'
 import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow, type TurnBoxSection } from '../../../core/turnBox'
 import type { CombatantView, DmScreenModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
+import { CombatOptionsView } from './CombatOptionsView'
 import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
 import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
+import { usePopoverEscape } from './dialogs'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
 
 /**
  * The Turn box floating in the Map's top-right corner during Combat (ADR-0024, ADR-0033): the active Combatant at its
- * top, then its Actions and Traits and every Legendary and Lair action stacked, one line each; it scrolls inside when
- * longer than the Map leaves room for. The active Combatant's part (Who, Actions, Traits) reads as one accent card;
+ * top, then its Actions and Traits (a PC's Combat options, when it has a Character Sheet) and every Legendary and Lair action stacked, one line each; it scrolls inside when
+ * longer than the Map leaves room for. The active Combatant's part (Who, Actions, Traits, Combat options) reads as one accent card;
  * Legendary and Lair, which apply on every turn, follow a divider under heading bars in their own colour (#227). Live,
  * like the Combat Tracker: it is drawn from every model as it arrives.
  */
@@ -43,17 +45,7 @@ interface Popover {
 /** The Turn box for one turn: the Who on top, the lines under it. */
 function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
   const [popover, setPopover] = useState<Popover | null>(null)
-  useEffect(() => {
-    if (!popover) return
-    // On the document, before the DM Screen's shortcuts on the window but after anything opened over the pop-over.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      setPopover(null)
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [popover])
+  usePopoverEscape(() => setPopover(null), popover !== null)
   const toggle = (key: string, line: HTMLElement) => {
     if (popover?.key === key) return setPopover(null)
     const rect = line.getBoundingClientRect()
@@ -65,6 +57,12 @@ function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispa
         <Who turn={turn} dispatch={dispatch} />
       </section>
       <div className="turn-lines" onScroll={() => setPopover(null)}>
+        {turn.pc?.sheet && (
+          // A spell opening here moves the lines below, so a line's full text closes first.
+          <div className="turn-options" onClick={() => setPopover(null)}>
+            <CombatOptionsView pc={turn.pc} combatant={turn.active} dispatch={dispatch} label={`Combat options on ${turn.pc.name}’s turn`} />
+          </div>
+        )}
         {turn.sections.map((section) => {
           const { className, Icon } = SECTIONS[section.title]
           return (

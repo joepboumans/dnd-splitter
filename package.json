@@ -53,7 +53,9 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
-    "fflate": "^0.8.3"
+    "fflate": "^0.8.3",
+    "json5": "^2.2.3",
+    "pdf-lib": "^1.17.1"
   },
   "build": {
     "appId": "nl.joepboumans.dndsplitter",

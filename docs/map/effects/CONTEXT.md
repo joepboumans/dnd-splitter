@@ -28,8 +28,8 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | colours of the DM Screen | [Theme](../objects/screens/theme.md) |
 | updates or releases | [App update](../processes/app-update.md) |
 | how an Effect Marker's outline looks or moves, or its uploads | [Marker Texture](../objects/effects/marker-texture.md) |
+| what is read from a player's sheet, or shown of it, a PC's Combat options included | [Character Sheet](../objects/combat/character-sheet.md) |
 | the Notion import | [Notion import](../objects/notes/notion-import.md), [Note and Notes folder](../objects/notes/note.md) |
-| a ghost (Character Sheet) | its card, then its spec issue; never the card alone |
 
 ## What points in from outside
 
@@ -44,5 +44,6 @@ Nothing in the tree names these, so a change can break them silently. Each is al
 | Obsidian and other editors | the Notes folder's files and link syntax | [Note and Notes folder](../objects/notes/note.md) |
 | `.dndsplit` files on any machine | `FORMAT_VERSION` and `MIGRATIONS` | [Project file](../objects/project/project-file.md) |
 | the Open5e API | `src/core/open5eWeb.ts` | [Converter](../objects/library/converter.md) |
+| More Purple More Better sheets (PDF) | the field names in `src/main/characterSheetReader.ts` and `characterSheetSpells.ts` | [Character Sheet](../objects/combat/character-sheet.md) |
 
 Known to the owner only: add a row when something else reads or writes these files.

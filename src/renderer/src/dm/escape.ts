@@ -8,11 +8,11 @@ import { MARKER_TOOLS, type Tool } from './tools/rail'
 const LEFT_BY_ESC: ReadonlySet<Tool> = new Set<Tool>([...MARKER_TOOLS, 'token', 'area', 'pieces', 'calibrate', 'ping', 'ruler'])
 
 /**
- * The tool and selection after Esc: back to the tool a Spell was picked in, keeping the selection (the caster); else
+ * The tool and selection after Esc: back to the tool a Spell was picked in, keeping the selection (the caster, or the PC whose sheet it is on); else
  * Select from a tool in `LEFT_BY_ESC`, any other tool staying, with nothing selected.
  */
 export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection: Selection): { tool: Tool; selection: Selection } {
-  if (tool === 'area' && placing?.spell) return { tool: placing.spell.returnTo, selection }
+  if (tool === 'area' && placing?.returnTo) return { tool: placing.returnTo, selection }
   return { tool: LEFT_BY_ESC.has(tool) ? 'select' : tool, selection: emptySelection }
 }
 

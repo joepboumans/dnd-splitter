@@ -1,6 +1,8 @@
 // The Project state Session keeps, shared by its area files (ADR-0034).
 import type { UploadedMarkerTextures } from '../markerTexture'
 import type { DamageType } from '../areaEffects'
+import type { CharacterSheet } from '../characterSheet'
+import type { SheetTracking } from '../sheetTracking'
 import type { Calibration, ClearingStroke, DisplaySettings, EffectKind, EffectMarkerExpiry, FogEdge, NotePin, Point, Rotation, ShapeInput } from '../types'
 import type { Combat, Hp } from '../combat'
 import type { CreatureSize, StatBlock } from '../library'
@@ -36,6 +38,8 @@ export interface EffectMarker {
   expiry?: EffectMarkerExpiry
   /** The Token whose spell or feature placed it, when its duration named one: offered for removal when its Concentrating ends. */
   casterTokenId?: string
+  /** The PC whose concentration Spell placed it in Combat (#442), offered likewise; a PC has no Token. */
+  casterPcId?: string
   /** The Spell it was placed from and the damage it deals (#285); saved Projects from before have neither. */
   spellId?: string
   damageType?: DamageType
@@ -111,12 +115,16 @@ export interface StoredMapImage extends ImageSize {
   mime: string
 }
 
-/** A player character: a name and an optional colour, kept in the Project between Combats. */
+/** A player character: a name, an optional colour and an optional Character Sheet, kept in the Project between Combats. */
 export interface Pc {
   id: string
   name: string
   /** `#rrggbb` for its Turn Order Strip card (ADR-0027); unset: `DEFAULT_PC_COLOUR`. */
   colour?: string
+  /** Its imported Character Sheet (#277), for the DM only. */
+  sheet?: CharacterSheet
+  /** What the DM tracks on that sheet (#413), for the DM only; unset when that is nothing. */
+  tracking?: SheetTracking
 }
 
 /** A lair action the DM typed for the place itself, kept in the Project like PCs. */

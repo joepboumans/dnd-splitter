@@ -1,18 +1,133 @@
 ---
 type: object
 cluster: combat
-universe: ghost
-status: stub
+universe: live
+status: verified: 2026-12-24 46850c7
 title: Character Sheet
-entity: none
-description: "A PC sheet imported from an MPMB PDF. Planned: #277; no code yet."
+entity: src/core/characterSheet.ts
+description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
 ---
 
 # Character Sheet
 
-Planned; no code yet. Implement from the spec, not from this card. When it lands, fill this card in and set
-`universe: live`.
+A copy of a player's More Purple More Better (MPMB) sheet on a PC (`Pc.sheet`), which the DM reads in the
+PC's Detail window and never edits, and beside it what the DM tracks on it there (`Pc.tracking`): spent Charges and
+prepared spells. Its Combat options are in the
+Turn box too, on the PC's turn.
 
-- Spec: #277 (import MPMB character sheets as PCs' Character Sheets).
-- Decided in: wayfinder map #253 (#255, #263, #268).
-- Word: `GLOSSARY.md`, Character Sheet.
+## Why this shape
+
+The Project keeps a copy, so it works without the PDF; the PDF's path is kept only to import again. The PDF and the
+Project may both be someone else's, so neither is trusted: the reader parses and never runs what a sheet holds, main
+follows only a stored path that is a local `.pdf`, and `storedCharacterSheet` blanks what a damaged file holds. No window
+may name a path: `importCharacterSheet` is a main-only Command. Best effort: what could not be read is listed in
+`unreadFields`, never an error. DM-only, with Charges but no HP to track.
+
+## Shape
+
+- `CharacterSheet`: `data` (header, abilities, skills, attacks, features, feats, limited features, action lines, spells), `sheetVersion`,
+  `unreadFields`, `pdfPath`, `importedAt`. `null` in it means blank or unread, but
+  `data.actionLines` and a spell's `key` are null only on a sheet imported before the app read them (#435, #436).
+- `SheetSpell`: name, level, `key` (its stable name) and, in the sheet's words, casting time, range, save, duration and
+  description (`readDetails`). A spell that is only in the sheet's memory has a key and no details.
+- `combatOptions`: the Combat options, worked out from the sheet each time and never stored: slots, then `parts`. A
+  limited-use feature goes with the attacks and action lines of its name, else the action lines of the same `sources`,
+  else with the spells shown of its name (`isNamedAfter`), else under Other features (`linesOf`). `chargesLine` words
+  Charges that are no number to count. `needsReimport` asks the DM for a Re-import.
+- `SheetTracking` (`Pc.tracking`): what the DM tracks on the sheet, beside it and not in it, so that a Re-import can replace the
+  sheet and keep this. `trackingAfterImport` drops what the sheet no longer has, after an import and on loading a Project.
+  - `spentSlots` by level and `spentCharges` by `bareName`, the feature's name in lower case without brackets at the end.
+    Features with one such name share their Charges, as many as the one with the most has. `chargesOf` counts them; uses that
+    are no plain number from 1 to 999 have no count and stay text.
+  - `prepared`, the keys of the `canPrepare` spells the DM ticked. `combatOptions` treats a ticked spell as a known one;
+    `takesLong` lets `CanPrepare` say beside a spell that it is never there. Command `setSpellPrepared` refuses a key that is
+    not in `canPrepare`.
+- Command `setChargesSpent` (`pcId`, `of` a level or feature, `spent`): one undo step; players get nothing of it.
+- Commands `restPc` (`pcId`, `rest`) and `restAllPcs` (`rest`, refused during [Combat](combat-and-combatant.md)), by `withRest`: `recovery` with
+  "short rest" or "SR" comes back on both rests, "long rest" or "LR" on a long one, as whole words; anything else stays spent. Of shared
+  Charges at least as many are left as the features that come back then have. Slots come back on a long rest, and on a short
+  one when `spells.slotsBackOnShortRest` is set: at import, warlock was the only class with a `factor` in the sheet's memory
+  (`slotsGiven`; `spellsTable: false` there only means it has no slot table of its own).
+- The spells in `parts`: those in `known`, by level, under each casting time (`castingTimes`); one of a minute or longer is
+  left out, one without a known casting time is counted in `untimedSpells`, never guessed.
+- Place on a spell in the Combat options (#441): `matchingSpell` finds the [Spell](../library/spell.md) it is, by key, then by
+  printed name; `pickSheetSpell` places it from no Token, with the PC as `casterPcId`.
+- Concentrating (#442): in Combat, placing a concentration Spell marks the PC, one that only the
+  sheet's duration calls so too, and `ConcentrateButton`, in the details of a
+  concentration spell without Place, sends `setConcentration` with the end `sheetConcentration` reads; see
+  [Concentration](concentration.md).
+- `readActions`, `readSources`: the action lines, and what a tooltip says a row "was gained from".
+- Command `importCharacterSheet` (`pcId`, or null for a new PC named by `characterName`): replaces the sheet, one undo step.
+  A PC made this way joins a running [Combat](combat-and-combatant.md), as Add PC does (`addPc`), and App puts the cursor
+  in its initiative box.
+- `importSheetFile`, `storedPdfPath`, `sheetChanged` (`SheetChange`: `changed`, `no-change-seen`, also when the PDF is
+  gone, or `not-followed`, which the Detail window tells the DM).
+- `readSpells`: `known`, or `canPrepare` for a prepared caster; what the PC neither has nor can prepare (an unpicked
+  cantrip, a spell outside the spellbook or of too high a level) is left out.
+- `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
+- IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
+
+Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:186`, `:191`, `:199`; `src/core/combatOptions.ts:56`, `:113`, `:120`, `:125`, `:146`, `:154`, `:164`;
+`src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:160`;
+`src/core/session/combat.ts:279`, `:285`, `:290`, `:295`, `:300`, `:757`; `src/core/session/index.ts:600`; `src/main/characterSheetFiles.ts:14`, `:36`,
+`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;
+`src/main/index.ts:381`, `:1009`; `src/renderer/src/dm/App.tsx:507`; `src/renderer/src/dm/DetailWindow.tsx:53`, `:191`;
+`src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;
+`src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:15`; `src/renderer/src/dm/RestButtons.tsx:12`.
+
+## Connected to
+
+- **owns:** nothing.
+- **owned-by:** a PC (`PrepState.pcs`) of the [Project](../project/project.md); no card of its own.
+- **joins:** [Spell](../library/spell.md), by key or name each time its Combat options are drawn, never stored: its spells and attacks are
+  text.
+- **looks-like-but-is-not:** a [Stat Block](../library/stat-block.md), which is a monster's and has HP and actions to use.
+
+## If you change this
+
+- **Hits, what a sheet holds:** `storedCharacterSheet` (a new field must be read there or loading drops it),
+  `FORMAT_VERSION` and `MIGRATIONS` in `src/core/projectFile.ts`, `src/main/characterSheetReader.ts`,
+  `characterSheetSpells.ts` and `pdfFields.ts`, `CharacterSheetView.tsx` and `styles.css` in
+  `src/renderer/src/dm/`.
+- **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
+  (drawn first in `DetailWindow.tsx` and, on the PC's turn, in `TurnBox.tsx` with `pc` from `src/core/turnBox.ts`: both can
+  show one PC at once, so each has its own `label` and open spell, and must fit 280 px), `CombatSpells.tsx` (a spell's button, its
+  details and its Place buttons), `ConcentrateButton.tsx`, `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
+- **Hits, what Place does:** `src/core/sheetSpellMatch.ts`, `spellSearch.ts`, `placeEffect.ts` and `escape.ts` in
+  `src/renderer/src/dm/`, `placeSheetSpell` in `App.tsx`; see [Spell area](../effects/spell-area.md).
+- **Hits, what the DM tracks on it:** `src/core/sheetTracking.ts` (a new part must be read in `storedSheetTracking` and kept in
+  `trackingAfterImport`, or it is lost), `Pc` in `src/core/session/state.ts`, `PcView` and the Commands
+  `setChargesSpent`, `setSpellPrepared`, `restPc` and `restAllPcs` in `src/core/types.ts`, `src/core/session/combat.ts`, `load` and
+  `COMMAND_TRAITS` in `src/core/session/index.ts`; in `src/renderer/src/dm/` `Charges.tsx`, `CanPrepare.tsx`, `RestButtons.tsx`
+  (in `DetailWindow.tsx` and `CombatTracker.tsx`) and
+  `Pips.tsx`, which legendary actions share; `src/core/sheetTracking.test.ts`, `src/core/preparedSpells.test.ts`, `src/core/rests.test.ts`.
+- **Hits, what both are drawn with:** `attackLine` and `byLevel` in `src/core/characterSheet.ts`, `levelLabel` and `Section` in
+  `src/renderer/src/dm/characterSheetParts.tsx`.
+- **Hits, how it is imported:** `importCharacterSheet` in `src/core/types.ts` (with `MAIN_ONLY_COMMANDS`),
+  `COMMAND_TRAITS` and `load` in `src/core/session/index.ts`, `Pc` in `src/core/session/state.ts`,
+  `src/core/session/combat.ts`, `src/main/characterSheetFiles.ts`, `registerCharacterSheetIpc` in `src/main/index.ts`,
+  `src/shared/api.ts`, `src/preload/index.ts`, `docs/architecture/README.md`.
+- **Hits, where the DM does it:** `PcCharacterSheet` in `src/renderer/src/dm/DetailWindow.tsx`, `PcFromSheet` in
+  `CombatTracker.tsx`, `importSheet` and the help overlay's list in `App.tsx`, `README.md`.
+- **Hits, tests:** `src/main/characterSheetFixtures.ts`, `src/core/characterSheetSession.test.ts`,
+  `src/core/combatOptions.test.ts`, `src/core/sheetSpellMatch.test.ts`, `spellSearch.test.ts`, `src/core/turnBox.test.ts`,
+  `src/main/characterSheetReader.test.ts`, `src/main/characterSheetFiles.test.ts`, `e2e/characterSheet.spec.ts`; a change
+  to `PcView.sheet` also hits `combatTrackerRules.test.ts` and `trackerGroups.test.ts`.
+- **Does not hit:** what players see (a PC on the Turn Order Strip is still a name and a colour), the turn order's rules, or
+  the Library.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM Screen | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first, and ticks prepared spells there; the Combat options are in the Turn box too, on the PC's turn, and the DM spends Charges in both; rests one PC in the Detail window, all in the Combat Tracker outside Combat |
+| main process | asks for the PDF, reads it, checks whether it changed |
+| Player Screen | none |
+| outside: the player's PDF | its field names, corrected against one v13 sheet (#255, #268) |
+
+## See
+
+- Source: [`src/core/characterSheet.ts`](../../../../src/core/characterSheet.ts)
+- Source: [`src/core/combatOptions.ts`](../../../../src/core/combatOptions.ts)
+- Source: [`src/core/sheetTracking.ts`](../../../../src/core/sheetTracking.ts)
+- Spec: #277, decided in #263; the Combat options in #413.

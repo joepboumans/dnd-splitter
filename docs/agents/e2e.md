@@ -52,3 +52,4 @@ Any other failure is real.
 - `fogEdge.spec.ts`: "Curling mist moves on the Player Screen…", on a hidden Windows desktop, about 2 runs in 5
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", under the load of a parallel run
 - `arrowKeys.spec.ts`: "in the Player Viewport tool the arrow keys nudge…", under the load of a parallel run
+- `ruler.spec.ts`: "reads on a light Map…" runs past its 60 s under the load of a parallel run on Windows (13 s alone)

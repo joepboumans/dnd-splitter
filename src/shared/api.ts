@@ -2,6 +2,7 @@ import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { NotesPane } from './notesPane'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { Appearance, Theme } from './theme'
+import type { SheetChange } from '../core/characterSheet'
 import type { ClashChoice, LibraryClash, LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { DamageType } from '../core/areaEffects'
@@ -312,6 +313,17 @@ export interface DndSplitterApi {
   /** Cancels the Open5e download under way, if any. */
   cancelOpen5eImport(): Promise<void>
   onOpen5eProgress(listener: (progress: Open5eProgressEvent) => void): () => void
+  // Character Sheets (#277). Main reads only a PDF the DM picks in its dialog or the one a PC's stored sheet names; a
+  // window never gives it a path. A failed import answers a message for the DM and changes nothing.
+  /**
+   * Lets the DM pick a More Purple More Better PDF and gives it to a PC, replacing the sheet it had; with null, makes a PC
+   * named after the sheet's character, whose id is `createdId`.
+   */
+  importCharacterSheet(pcId: string | null): Promise<DispatchResponse>
+  /** Reads a PC's sheet again from the PDF it came from, or, when that has moved, from the one the DM then picks. */
+  reimportCharacterSheet(pcId: string): Promise<DispatchResponse>
+  /** Whether the PDF of a PC's sheet was modified after the import, or that main does not follow its path. */
+  characterSheetChanged(pcId: string): Promise<SheetChange>
   onDmModel(listener: (model: DmScreenModel) => void): () => void
   // Notes (#272): paths are inside the Project's Notes folder (`DmScreenModel.notesFolder`), with `/`; others are refused.
   /** Lets the DM pick the Project's Notes folder, which new Projects then start with. The path, or null when cancelled. */
@@ -425,6 +437,9 @@ export const IPC = {
   importOpen5eDocument: 'library:open5e-import',
   cancelOpen5eImport: 'library:open5e-cancel',
   open5eProgress: 'library:open5e-progress',
+  importCharacterSheet: 'sheet:import',
+  reimportCharacterSheet: 'sheet:reimport',
+  characterSheetChanged: 'sheet:changed',
   chooseNotesFolder: 'notes:choose-folder',
   listNotes: 'notes:list',
   readNote: 'notes:read',

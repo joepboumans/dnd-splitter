@@ -1,0 +1,163 @@
+// A PC's Character Sheet (#277) as the DM reads it in the Detail window: read-only but for the ticks of its prepared
+// spells, laid out like a Stat Block. Its spell slots and limited-use features are in the Combat options instead
+// (CombatOptionsView.tsx).
+import { attackLine, byLevel, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
+import { formatBonus } from '../../../core/library'
+import { CanPrepare, type CanPrepareProps } from './CanPrepare'
+import { BLANK, levelLabel, Section } from './characterSheetParts'
+
+const GROUP_TITLES: Record<SheetSpellGroup, string> = {
+  cantrip: 'Cantrips',
+  'always-prepared': 'Always prepared',
+  race: 'Race',
+  feat: 'Feats',
+  item: 'Items',
+  known: 'Known',
+}
+
+const plain = (value: string | number | null) => (value === null || value === '' ? BLANK : String(value))
+const bonus = (value: number | null) => (value === null ? BLANK : formatBonus(value))
+
+export function CharacterSheetView({ pcName, sheet, ...ticks }: { pcName: string; sheet: CharacterSheet } & Omit<CanPrepareProps, 'spells'>) {
+  const { header: h, abilities, skills, attacks, classFeatures, feats, spells } = sheet.data
+  const stats: [string, string][] = [
+    ['AC', plain(h.ac)],
+    ['HP max', plain(h.hpMax)],
+    ['Speed', plain(h.speed)],
+    ['Initiative', bonus(h.initiative)],
+    ['Proficiency', bonus(h.proficiencyBonus)],
+    ['Passive Perception', plain(h.passivePerception)],
+  ]
+  return (
+    <article className="stat-block character-sheet" aria-label={`Character Sheet of ${pcName}`}>
+      <h3>{h.name ?? pcName}</h3>
+      {h.classAndLevels && <p className="cs-class">{h.classAndLevels}</p>}
+      {(h.level !== null || h.race) && <p className="sb-type">{[h.level !== null && `Level ${h.level}`, h.race].filter(Boolean).join(' ')}</p>}
+      <dl className="cs-stats">
+        {stats.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {abilities.length > 0 && (
+        <table className="cs-table cs-abilities" aria-label="Abilities and saves">
+          <thead>
+            <tr>
+              <th>Ability</th>
+              <th>Score</th>
+              <th>Mod</th>
+              <th>Save</th>
+            </tr>
+          </thead>
+          <tbody>
+            {abilities.map((a) => (
+              <tr key={a.ability}>
+                <th scope="row">{a.ability}</th>
+                <td>{plain(a.score)}</td>
+                <td>{bonus(a.modifier)}</td>
+                <td>
+                  <Mark proficient={a.saveProficient} />
+                  {bonus(a.save)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {skills.length > 0 && (
+        <Section title="Skills">
+          <ul className="cs-skills" aria-label="Skills">
+            {skills.map((s) => (
+              <li key={s.name}>
+                <span>
+                  <Mark proficient={s.proficient} expertise={s.expertise} />
+                  {s.name}
+                </span>
+                <span>{bonus(s.modifier)}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {attacks.length > 0 && (
+        <Section title="Attacks">
+          {attacks.map((a, i) => (
+            <Entry key={i} name={a.name} note={attackLine(a)} text={a.description} />
+          ))}
+        </Section>
+      )}
+      {classFeatures && (
+        <Section title="Class features">
+          <p className="sb-notes">{classFeatures}</p>
+        </Section>
+      )}
+      {feats.length > 0 && (
+        <Section title="Feats">
+          {feats.map((f, i) => (
+            <Entry key={i} name={f.name} note={f.note} text={f.description} />
+          ))}
+        </Section>
+      )}
+      <Spells spells={spells} {...ticks} />
+      {sheet.unreadFields.length > 0 && (
+        <Section title="Not read">
+          <p className="muted small">These fields of the PDF are missing or hold something unexpected (N is any number). Look them up on the sheet itself.</p>
+          <ul className="cs-unread">
+            {sheet.unreadFields.map((field) => (
+              <li key={field}>{field}</li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </article>
+  )
+}
+
+/** The dot before a proficient save or skill, a diamond with expertise; the same room without either, so names line up. */
+function Mark({ proficient, expertise = false }: { proficient: boolean; expertise?: boolean }) {
+  const label = expertise ? 'expertise' : proficient ? 'proficient' : null
+  return (
+    <span className="cs-mark" {...(label ? { role: 'img', 'aria-label': label, title: label } : {})}>
+      {expertise ? '◆' : proficient ? '●' : ''}
+    </span>
+  )
+}
+
+function Entry({ name, note, text }: { name: string; note: string | null; text: string | null }) {
+  return (
+    <div className="cs-entry">
+      <strong>{name}</strong>
+      {note && <span className="muted">{note}</span>}
+      {text && <p className="sb-notes">{text}</p>}
+    </div>
+  )
+}
+
+/** What the PC always has by why it has it, then what a prepared caster picks from, folded. */
+function Spells({ spells: { known, canPrepare }, ...ticks }: { spells: SheetSpells } & Omit<CanPrepareProps, 'spells'>) {
+  if (!known.length && !canPrepare.length) return null
+  const groups = SPELL_GROUPS.map((group) => ({ group, spells: known.filter((s) => s.group === group) })).filter(({ spells }) => spells.length)
+  return (
+    <Section title="Spells">
+      {groups.map(({ group, spells }) => (
+        <div key={group}>
+          <h5>{GROUP_TITLES[group]}</h5>
+          <SpellLevels spells={spells} levels={group !== 'cantrip'} />
+        </div>
+      ))}
+      {canPrepare.length > 0 && <CanPrepare spells={canPrepare} {...ticks} />}
+    </Section>
+  )
+}
+
+/** One line per spell level, lowest first and unknown last. */
+function SpellLevels({ spells, levels }: { spells: SheetSpell[]; levels: boolean }) {
+  return byLevel(spells).map(({ level, spells }) => (
+    <p key={level} className="cs-spells">
+      {levels && <span className="muted">{levelLabel(level)} </span>}
+      {spells.map((s) => s.name).join(', ')}
+    </p>
+  ))
+}

@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-22 2394e88
+status: verified: 2026-12-24 46850c7
 title: Spell
 entity: src/core/spells.ts
 description: "A Spell in the Library: search, custom, import and export (ADR-0022, 0028)."
@@ -27,14 +27,15 @@ converters (ADR-0028); one whose fields and text give no area is skipped (`NO_AR
 - Built-ins: `SRD_SPELLS` and `spellCatalogue` in `src/core/areaEffects.ts`.
 
 Citations: `src/core/library.ts:88`, `:957`, `:993`, `:1051`, `:1061`; `src/core/spells.ts:8`, `:13`, `:19`, `:74`, `:93`;
-`src/core/areaEffects.ts:184`, `:201`; `src/core/converters/converter.ts:32`.
+`src/core/areaEffects.ts:184`, `:201`; `src/core/converters/converter.ts:32`; `src/core/sheetSpellMatch.ts:11`.
 
 ## Connected to
 
 - **owns:** nothing.
 - **owned-by:** [Library](library.md) (`spells`) or built in.
 - **joins:** [Spell area](../effects/spell-area.md), [Converter](converter.md), [Concentration](../combat/concentration.md).
-- **looks-like-but-is-not:** a Stat Block's spellcasting text.
+- **looks-like-but-is-not:** a Stat Block's spellcasting text, or a spell on a [Character Sheet](../combat/character-sheet.md), which
+  `matchingSpell` (`src/core/sheetSpellMatch.ts`) matches to one by key or name.
 
 ## If you change this
 

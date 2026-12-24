@@ -3,7 +3,7 @@ import { join, basename, dirname, extname } from 'node:path'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { autoUpdater } from 'electron-updater'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
-import { Session, UNSAVED_COMMANDS, usableResolution, type Command } from '../core'
+import { MAIN_ONLY_COMMANDS, Session, UNSAVED_COMMANDS, usableResolution, type Command } from '../core'
 import {
   IPC,
   type AppStatus,
@@ -26,6 +26,7 @@ import {
   type ThemeImportResponse,
 } from '../shared/api'
 import { converterById } from '../core/converters'
+import { pdfName, type SheetChange } from '../core/characterSheet'
 import { type ClashChoice, parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
@@ -34,6 +35,7 @@ import { nameDisplays } from '../shared/displayNames'
 import { usableNotesPane } from '../shared/notesPane'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
+import { importSheetFile, sheetChanged, storedPdfPath } from './characterSheetFiles'
 import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
@@ -376,6 +378,7 @@ function respond(run: () => DispatchResponse | Promise<DispatchResponse>) {
 function registerIpc() {
   ipcMain.handle(IPC.dispatch, (_event, command: Command): DispatchResponse => {
     try {
+      if (MAIN_ONLY_COMMANDS.has(command.type)) throw new Error(`A window cannot send ${command.type}`)
       if (command.type === 'send' && !playerScreenShown) throw new Error('Show the Player Screen before Sending')
       const result = session.dispatch(command)
       // An in-progress Effect Marker or Ruler drag only changes what players see: nothing to save, and the DM Screen draws its
@@ -980,6 +983,55 @@ function registerLibraryIpc() {
   })
 }
 
+// ---------------------------------------------------------------- Character Sheets (#277)
+
+/** The PC a window names, or null when the open Project has no such PC. */
+const pcNamed = (pcId: unknown) => session.dmModel().pcs.find((p) => p.id === pcId) ?? null
+
+/** Asks for a sheet's PDF; null when the DM cancels. */
+async function pickSheet(title: string, defaultPath?: string): Promise<string | null> {
+  const picked = await dialog.showOpenDialog(dmWindow!, { title, defaultPath, properties: ['openFile'], filters: [{ name: 'More Purple More Better sheet', extensions: ['pdf'] }] })
+  return picked.canceled ? null : (picked.filePaths[0] ?? null)
+}
+
+/** Reads the sheet at `path` into a PC, or into a new one; a sheet that cannot be read leaves the Project as it was. */
+async function importSheet(pcId: string | null, path: string | null): Promise<DispatchResponse> {
+  if (path === null) return { ok: true, result: { canceled: true } }
+  const project = session
+  const sheet = await importSheetFile(path)
+  // PC ids repeat between Projects, so a sheet read while the DM opened another one must not land there.
+  if (session !== project) throw new Error('Another Project was opened while the sheet was read; it was not imported')
+  const result = session.dispatch({ type: 'importCharacterSheet', pcId, sheet })
+  changed()
+  return { ok: true, result }
+}
+
+function registerCharacterSheetIpc() {
+  ipcMain.handle(IPC.importCharacterSheet, (_event, pcId: unknown) =>
+    respond(async () => {
+      const pc = pcNamed(pcId)
+      if (pcId !== null && !pc) throw new Error('That PC is no longer in the Project')
+      return importSheet(pc?.id ?? null, await pickSheet(pc ? `Import the sheet of ${pc.name}` : 'Make a PC from a sheet'))
+    })(),
+  )
+
+  // The PDF's path comes from the PC's stored sheet, never from the window. One that has moved, or that someone else's
+  // Project made up, is asked for.
+  ipcMain.handle(IPC.reimportCharacterSheet, (_event, pcId: unknown) =>
+    respond(async () => {
+      const pc = pcNamed(pcId)
+      if (!pc?.sheet) throw new Error('That PC has no Character Sheet to import again')
+      const file = pdfName(pc.sheet)
+      return importSheet(pc.id, (await storedPdfPath(pc.sheet)) ?? (await pickSheet(`Find the sheet of ${pc.name}${file && ` (was ${file})`}`, file)))
+    })(),
+  )
+
+  ipcMain.handle(IPC.characterSheetChanged, async (_event, pcId: unknown): Promise<SheetChange> => {
+    const sheet = pcNamed(pcId)?.sheet
+    return sheet ? sheetChanged(sheet) : 'no-change-seen'
+  })
+}
+
 // ---------------------------------------------------------------- Open5e on the web (ADR-0021)
 
 /** Cancels the Open5e download under way; there is at most one. */
@@ -1053,6 +1105,7 @@ app.whenReady().then(() => {
   registerIpc()
   registerLibraryIpc()
   registerNotesIpc()
+  registerCharacterSheetIpc()
   registerOpen5eIpc()
   createDmWindow()
   placePlayerScreen()

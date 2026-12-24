@@ -22,12 +22,12 @@ import { currentTheme } from '../../../shared/theme'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
 import { formatHelp } from './noteCommands'
-import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectRuler, selectMarker, selectToken, type Selection } from './selectTool'
+import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectRuler, selectMarker, selectPc, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
-import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, type LibraryRefs, type PlaceEffect, type PlacingEffect } from './placeEffect'
+import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, PlaceSheetSpellContext, type LibraryRefs, type PlaceEffect, type PlaceSheetSpell, type PlacingEffect } from './placeEffect'
 import { afterEscape, escapeCloses } from './escape'
-import { pickSpell, recentSpellCommand, spellCaster } from './spellSearch'
+import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, toolBeforePlacing } from './spellSearch'
 import { ContextPanel } from './panels/ContextPanel'
 import { CombatTracker } from './CombatTracker'
 import { FocusInitiativeContext } from './combatControls'
@@ -77,7 +77,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like Send in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu or a Turn box line’s full text) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer goes back to the tool used before), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back on the Player Screen. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back on the Player Screen. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'J', action: 'Open or close the Notes drawer (also its button on the Tool Rail)' },
@@ -238,8 +238,15 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Enter (Add PC, in Combat)', action: 'In the PC name: move to its initiative box. In the initiative box: add the PC (blank joins last, marked missing)' },
       { keys: 'Add to combat (a PC)', action: 'Put the PC in the turn order and the cursor in its initiative box' },
+      { keys: 'PC from sheet… (Add PC)', action: 'Make a PC from a More Purple More Better character sheet (PDF), named after its character; its detail window shows its Combat options (spell slots, actions, bonus actions and reactions with the spells for each, and limited-use features, with their Charges) above the Character Sheet. Tick a spell under Can prepare there to add it to the Combat options. Import sheet… there gives one to a PC you have, and Re-import reads the PDF again after a level up. Players never see it' },
+      { keys: 'Click a spell (Combat options)', action: 'Show its casting time, range, save, duration and description under its line, in the detail window or the Turn box; click it again, or press Esc, to close it. A turn change closes it in the Turn box' },
+      { keys: 'Place on a spell (Combat options)', action: 'Put that spell’s area on the Map: it follows the mouse until you click, whichever Token is selected, and Esc goes back to the tool used before. Turn a cone or line afterwards by the handle at its end. Only on spells that are built in or in your Library; it spends no spell slot' },
+      { keys: 'Concentrate on a spell (Combat options)', action: 'During Combat, mark the PC as Concentrating on that spell, for its duration when that is in rounds or minutes. It is in the details of a concentration spell without Place; placing a concentration Spell does the same. It replaces the mark before, and on the same spell starts its duration again; end it on the Combat Tracker row, which also offers to remove the Effect Markers placed for it' },
+      { keys: 'Click a Charge (Combat options)', action: 'Spend spell slots or a feature\'s Charges up to that pip; click the last filled pip to restore it. More than 6 are a number of what is left: − spends one, + restores one, or type it and press Enter' },
+      { keys: 'Short rest / Long rest (a PC)', action: 'In the detail window of a PC with a Character Sheet, below its Combat options: a short rest restores the Charges the sheet says come back then, and a warlock\'s spell slots when no other class gives slots; a long rest restores those, the long rest features and every spell slot. Anything else, such as dawn, you restore by hand. Prepared spells stay ticked. A greyed-out rest has nothing to restore' },
+      { keys: 'Rest all PCs (the tent in the Combat Tracker\'s header)', action: 'Outside Combat, with a PC that has a Character Sheet: a short or long rest for all of them, as one Undo step' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
-      { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box in the Map\'s top-right corner shows the new turn; the selection stays' },
+      { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box in the Map\'s top-right corner shows the new turn, with the Combat options of a PC that has a Character Sheet; the selection stays' },
       { keys: 'Shift+N', action: 'Previous turn, as ‹ beside the Next turn button does' },
       { keys: 'Move a monster in its turn', action: 'Paths, drags and arrow-key steps add up in the readout above its Token ("Moved 35 ft"), counting every second diagonal as 10 ft; it starts at 0 as its turn (or its Group\'s) starts, and Previous turn or Ctrl+Z bring the count back. A move in another Combatant\'s turn does not count, so the readout shows it apart ("not its turn: 20 ft"). Players never see it' },
       { keys: 'Click a line in the Turn box', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
@@ -493,6 +500,19 @@ export function App() {
     if (!response.ok) setError(response.error)
     return response
   }, [])
+  /**
+   * Runs a Character Sheet import (#277); a PC made from the sheet is selected, so its Detail window shows it. During
+   * Combat that PC joins, and its initiative box takes the cursor (#271).
+   */
+  const importSheet = useCallback(
+    async (run: () => Promise<DispatchResponse>) => {
+      const r = report(await run())
+      if (!r.ok || !r.result.createdId) return
+      if (modelRef.current?.combat) focusInitiativeOf.current = r.result.createdId
+      setSelection(selectPc(r.result.createdId))
+    },
+    [report, setSelection],
+  )
   // The guided tour (#282) starts by itself only on this computer's first start.
   const [touring, setTouring] = useState(false)
   useEffect(() => {
@@ -616,11 +636,22 @@ export function App() {
   }, [])
   /** A Spell placed from the Spell search: placed from `spellCaster`, Esc going back to the tool used before. */
   const placeSpell = useCallback((spell: Spell) => {
-    // Placing another Spell while placing one keeps the tool Esc goes back to.
-    const from = toolRef.current === 'area' ? (placingEffectRef.current?.spell?.returnTo ?? 'select') : toolRef.current
+    const from = toolBeforePlacing(toolRef.current, placingEffectRef.current)
     setPlacingEffect(pickSpell(spell, spellCaster(selectionRef.current, modelRef.current?.combat ?? null), from))
     setTool('area')
   }, [])
+  const placingArea = tool === 'area'
+  /** A spell placed from a PC's Character Sheet (#441), Esc also going back to the tool used before. */
+  const placeSheetSpell = useMemo<PlaceSheetSpell>(
+    () => ({
+      place: (spell, pcId, onSheet) => {
+        setPlacingEffect(pickSheetSpell(spell, pcId, toolBeforePlacing(toolRef.current, placingEffectRef.current), onSheet))
+        setTool('area')
+      },
+      placing: placingArea,
+    }),
+    [placingArea],
+  )
   // The Library's Spells: read on start and again when the Library drawer closes; while the drawer is open it passes
   // up each Library it loads or changes, so Spells edited there are found at once.
   const libraryChanged = useCallback((changed: LibraryView) => setLibrary(changed), [])
@@ -975,6 +1006,7 @@ export function App() {
     <FocusInitiativeContext.Provider value={focusInitiativeOf}>
     <div className="app">
       <LibrarySpellsContext.Provider value={librarySpells}>
+      <PlaceSheetSpellContext.Provider value={placeSheetSpell}>
       <LibraryRefsContext.Provider value={libraryRefs}>
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
@@ -1023,6 +1055,7 @@ export function App() {
               setSelection={setSelection}
               onTurn={turn}
               onStartCombat={startCombat}
+              onPcFromSheet={() => importSheet(() => api.importCharacterSheet(null))}
               onGroup={groupSelected}
               canGroup={groupableCombatants(model, selection).length >= 2}
               onClose={() => setTracker(closeTracker())}
@@ -1044,6 +1077,7 @@ export function App() {
                     model={model}
                     view={detail}
                     dispatch={dispatch}
+                    importSheet={importSheet}
                     onClose={() => setSelection(emptySelection)}
                   />
                 </PlaceEffectContext.Provider>
@@ -1173,6 +1207,7 @@ export function App() {
       </main>
       {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
       </LibraryRefsContext.Provider>
+      </PlaceSheetSpellContext.Provider>
       </LibrarySpellsContext.Provider>
       {notionImportOpen && <NotionImportDialog onClose={() => setNotionImportOpen(false)} />}
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
