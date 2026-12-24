@@ -1,7 +1,7 @@
 // The Conditions box: one floating box, opened from the Detail window's + Condition… or a Combat Tracker row's +, that
 // puts Conditions and Concentrating on a Combatant. Step 1 picks from one searchable list (see conditionsBoxList.ts);
 // step 2 asks how long, and for Concentrating the spell. What a Condition does is unchanged; only the controls moved.
-import { BrainIcon } from '@phosphor-icons/react'
+import { BrainIcon, CheckIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { CustomCondition } from '../../../core/conditions'
@@ -132,8 +132,8 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
     >
       <header className="row">
         <strong>Conditions on {c.name}</strong>
-        <button className="small" aria-label="Close" title="Close (Esc)" onClick={onClose}>
-          ×
+        <button className="icon small" aria-label="Close" title="Close (Esc)" onClick={onClose}>
+          <XIcon size={14} />
         </button>
       </header>
       <ConditionChips combatant={c} dispatch={dispatch} onSetConcentrationDuration={() => setStep({ concentrationDuration: true })} />
@@ -186,7 +186,7 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
                 >
                   <EntryIcon entry={e} fiveEIcons={fiveEIcons} />
                   {entryLabel(e)}
-                  {on && <span aria-hidden> ✓</span>}
+                  {on && <CheckIcon size={14} />}
                 </li>
               )
             })}

@@ -4,7 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { mapPoint, openNarrowCombatTracker, resizeDm, withApp } from './electronApp'
+import { mapPoint, openNarrowCombatTracker, resizeDm, settled, tableViewSettings, withApp } from './electronApp'
+import { themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -66,7 +67,7 @@ async function arena(dm: Page, folder: string) {
       await api.dispatch({ type: 'setNotesFolder', path: folder })
       await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-      await api.dispatch({ type: 'addToken', statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 8, speed: '30 ft.' }, at: { x: 105, y: 105 } })
+      await api.dispatch({ type: 'addToken', statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 8, speed: '30 ft.', actions: [{ name: 'Scimitar', text: 'Melee Weapon Attack: +4 to hit.' }] }, at: { x: 105, y: 105 } })
       await api.dispatch({ type: 'addNotePin', path: 'Cave.md', x: 350, y: 350 })
       await api.dispatch({ type: 'startCombat' })
     },
@@ -78,7 +79,9 @@ async function arena(dm: Page, folder: string) {
   return { tracker, row, rail }
 }
 
-async function withArena(body: (dm: Page, parts: Awaited<ReturnType<typeof arena>>) => Promise<void>) {
+type Parts = Awaited<ReturnType<typeof arena>>
+
+async function withArena(body: (dm: Page, parts: Parts) => Promise<void>) {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-motion-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
   try {
@@ -90,8 +93,6 @@ async function withArena(body: (dm: Page, parts: Awaited<ReturnType<typeof arena
     rmSync(folder, { recursive: true, force: true })
   }
 }
-
-type Parts = Awaited<ReturnType<typeof arena>>
 
 /** One of each thing that opens: what it is, how the DM opens it, and what shows. Esc closes each. */
 const openings = (dm: Page, { tracker, row, rail }: Parts): [string, () => Promise<void>, Locator][] => [
@@ -132,17 +133,70 @@ test('menus, dialogs and drawers open in 180 ms, and nothing on the Map moves wi
     }
   }))
 
+/** What opens from inside a panel, a dialog or a drawer: how the DM gets there, how it opens, and what shows. */
+const innerOpenings = (dm: Page, { rail }: Parts): [string, () => Promise<unknown>, () => Promise<unknown>, Locator][] => {
+  const [notes, library] = [dm.getByRole('complementary', { name: 'Notes' }), dm.getByRole('complementary', { name: 'Library' })]
+  const text = notes.getByRole('textbox', { name: 'Note text' })
+  return [
+    ['the full text in the Turn box', async () => {}, () => dm.locator('.turn-line-text').first().click(), dm.locator('.turn-popover')],
+    ['an Effect Marker’s duration', () => dm.locator('.sidebar').getByText('Fireball').click(), () => dm.getByRole('button', { name: 'Until deleted' }).click(), dm.getByRole('dialog', { name: 'Duration' })],
+    ['the Fog Edge menu', () => tableViewSettings(dm), () => dm.getByRole('button', { name: 'Fog Edge and Backdrop…' }).click(), dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })],
+    ['the guided tour', () => rail('Help').click(), () => dm.getByRole('dialog', { name: 'Help' }).getByRole('button', { name: /tour/i }).click(), dm.locator('.tour-bubble')],
+    ['the Notes tree’s menu', () => rail('Notes').click(), () => notes.getByRole('button', { name: 'Cave' }).click({ button: 'right' }), dm.getByRole('menu', { name: 'Notes tree menu' })],
+    ['a Note’s / menu', async () => {
+      await notes.getByRole('button', { name: 'Cave' }).click()
+      await text.press('Control+End')
+      await text.press('Enter')
+    }, () => text.press('/'), dm.locator('.cm-tooltip-autocomplete')],
+    ['a Note’s link menu', async () => {
+      await text.press('Backspace')
+      await text.press('[')
+    }, () => text.press('['), dm.locator('.cm-tooltip-autocomplete')],
+    ['the Feature picker', async () => {
+      await text.press('Control+s')
+      await rail('Library').click()
+      await library.getByRole('button', { name: 'New Stat Block' }).click()
+    }, () => library.getByRole('button', { name: 'Add Actions from Library' }).click(), library.getByRole('dialog', { name: 'Add Actions from Library' })],
+  ]
+}
+
+for (const reduced of [false, true])
+  test(`what opens inside a panel, a dialog or a drawer ${reduced ? 'is there at once with reduced motion' : 'opens in 180 ms, in its place from the first moment'} (#421)`, () =>
+    withArena(async (dm, parts) => {
+      await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 520, y: 200 }, sizeFt: 10, colour: '#ff7a1a', label: 'Fireball' } }))
+      if (reduced) await dm.emulateMedia({ reducedMotion: 'reduce' })
+      for (const [what, reach, open, box] of innerOpenings(dm, parts)) {
+        await test.step(what, async () => {
+          await playAt(dm, 1)
+          await reach()
+          await settled(dm)
+          await playAt(dm, 0.01)
+          await open()
+          if (reduced) {
+            await expect(box, what).toBeVisible()
+            expect(await opacity(box), what).toBe(1)
+          } else await expectOpening(box)
+          const first = (await box.boundingBox())!
+          const times = await box.evaluate((el) => el.getAnimations().map((a) => {
+            const { duration } = a.effect!.getTiming()
+            a.finish()
+            return duration
+          }))
+          expect(times, what).toEqual(reduced ? [] : [180])
+          await expect(box, what).toHaveCSS('opacity', '1')
+          expect(await box.boundingBox(), what).toEqual(first)
+          if (shots) await dm.screenshot({ path: `${shots}/motion-inner-${what.replace(/\W+/g, '-')}${reduced ? '-reduced' : ''}.png` })
+          await dm.keyboard.press('Escape')
+          await expect(box, what).toHaveCount(0)
+        })
+      }
+    }))
+
 test('a control responds to hover and press in 80 ms (#421)', () =>
   withArena(async (dm, { row, rail, tracker }) => {
     const motion = await watchMotion(dm)
     const button = tracker.getByRole('button', { name: 'Previous turn' })
-    const colour = (role: string) => dm.evaluate((role) => {
-      const probe = document.body.appendChild(document.createElement('i'))
-      probe.style.color = `var(--${role})`
-      const { color } = getComputedStyle(probe)
-      probe.remove()
-      return color
-    }, role)
+    const colour = (role: string) => themeColour(dm, `--${role}`)
     const changes = async () => [...new Set((await motion.ended()).map((m) => `${m.kind} ${m.ms}`))]
     await expect(button).toHaveCSS('border-top-color', await colour('line'))
 

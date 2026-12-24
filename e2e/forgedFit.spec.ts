@@ -221,3 +221,18 @@ test('what a new lair action does is typed in a field like the others, not the b
       await expect(text).toHaveCSS(property, await name.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property))
     await save(dm, 'lair-action')
   }))
+
+test('a long name in the Library shows in full beside its size, AC and HP (#420)', () =>
+  withApp(async (app, dm) => {
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    const library = dm.getByRole('complementary', { name: 'Library' })
+    const row = library.getByRole('listitem').filter({ hasText: 'Ancient Red Dragon' })
+    const [name, stats] = [row.locator('.name'), row.locator('.stats')]
+    await eachSize(app, dm, async (size) => {
+      for (const part of [name, stats]) expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      const [rowBox, nameBox, statsBox] = [(await row.boundingBox())!, (await name.boundingBox())!, (await stats.boundingBox())!]
+      expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(statsBox.x)
+      expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(rowBox.y + rowBox.height)
+      await save(dm, `library-long-name-${size}`)
+    })
+  }))

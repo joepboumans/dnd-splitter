@@ -104,9 +104,7 @@ test('the DM picks a ready-made Theme, customises it, exports and imports Theme 
       expect(windowBackground.toLowerCase()).toBe('#f4f5f8')
       await expect.poll(() => rootVar(dm, 'accent')).toBe('#ff0000')
       await expect(dm.locator('body')).toHaveCSS('background-color', LIGHT_BG)
-      await dm.getByRole('button', { name: 'File', exact: true }).click()
-      await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
-      const dialog = dm.getByRole('dialog', { name: 'Appearance' })
+      const dialog = await openAppearance(dm)
       await expect(dialog.getByRole('radio', { name: 'Mine', exact: true })).toBeChecked()
       await expect(dialog.getByRole('radio', { name: 'Mine (2)', exact: true })).toBeVisible()
 

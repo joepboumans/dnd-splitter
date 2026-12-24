@@ -1,3 +1,4 @@
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { turnedBy } from '../../../../core/mapPieces'
 import { formatSquares, mapSizeInSquares } from '../../../../core/mapSize'
@@ -58,11 +59,11 @@ function SelectedMapPiece({ piece, pieces, dispatch }: { piece: MapPieceView; pi
   return (
     <>
       <div className="row wrap" aria-label={`${piece.name} actions`}>
-        <button onClick={() => turn(-90)} title="Turn 90° anticlockwise">
-          ↺ Turn
+        <button className="turn-button" onClick={() => turn(-90)} title="Turn 90° anticlockwise" aria-label="↺ Turn">
+          <ArrowCounterClockwiseIcon size={14} /> Turn
         </button>
-        <button onClick={() => turn(90)} title="Turn 90° clockwise (right-click)">
-          ↻ Turn
+        <button className="turn-button" onClick={() => turn(90)} title="Turn 90° clockwise (right-click)" aria-label="↻ Turn">
+          <ArrowClockwiseIcon size={14} /> Turn
         </button>
         <button disabled={pieces[pieces.length - 1] === piece} onClick={() => dispatch({ type: 'reorderMapPiece', mapPieceId: piece.id, to: 'front' })} title="Draw it over the other Map Pieces">
           Bring to front
