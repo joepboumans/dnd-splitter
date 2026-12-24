@@ -116,7 +116,7 @@ show the Source "SRD 5.1 (built-in)". Editing a built-in Spell there adds a Libr
 | `duration` | no | Written like a spell's, such as `"Up to 1 minute"`; instantaneous when left out. |
 | `text` | no | Free text shown with the search result. |
 | `concentration` | no | `true` when the Spell needs Concentration; left out means no. |
-| `texture` | no | The Spell's own [Marker Texture](#marker-textures); left out for its damage type's. |
+| `texture` | no | The Spell's own [Marker Texture](#marker-textures), built-in or an upload; left out for its damage type's. |
 | `source` | no | Where it came from, book first, such as `"XPHB · p. 274"` or `"SRD 5.2 · CC-BY-4.0, via Open5e"` (ADR-0028); left out for the DM's own. The Spell search matches it too. |
 
 These are the same fields as a feature's `effect`, plus `id`, `name`, `text`, `concentration`, `source` and `texture`. Both were
@@ -177,7 +177,9 @@ without a schema version change; other fields are kept when the app rewrites the
 ## Marker Textures
 
 `library.json` may hold a `markerTextures` map (#286): the Marker Texture the DM chose for a damage type, in place of its
-default. A Spell may have one of its own in `texture`, which wins over its damage type's. The defaults are the built-in
+default. A Spell may have one of its own in `texture`, written the same way, which wins over its damage type's. The
+built-in Spells Darkness and Fog Cloud have `darkness` and `smoke`; a Library Spell with such a name has only what its
+`texture` says. The defaults for damage types are the built-in
 texture of the same name for fire, cold, lightning, acid, necrotic, radiant, poison and psychic, and a plain line for the
 other damage types. Each entry is either a built-in texture or an upload. For example:
 

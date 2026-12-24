@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
-import { uploadFromDraft, type SheetDraft } from '../../../core/markerTexture'
+import { defaultTexture, uploadFromDraft, type BuiltInMarkerTexture, type SheetDraft } from '../../../core/markerTexture'
 import { blankSpellDraft, draftFromSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { BuiltInTextureFields } from './BuiltInTextureFields'
 import { MarkerTexturePreview, PickSheetButton, TextureSheetFields } from './TextureSheet'
 import { useDirty } from './dialogs'
 import { EditorField } from './StatBlockEditor'
@@ -17,6 +18,10 @@ const SIZE_HINTS: Record<AreaShape, string> = {
   cube: 'side',
   cylinder: 'radius',
 }
+
+/** Where a Spell's Marker Texture comes from. */
+const TEXTURE_CHOICES = { damageType: 'From damage type', builtIn: 'Built-in', own: 'Own' } as const
+type TextureChoice = keyof typeof TEXTURE_CHOICES
 
 /**
  * Creates one of the DM's own Spells (ADR-0022), or edits one, in the Library drawer. Every change is checked the way
@@ -40,17 +45,30 @@ export function SpellEditor({
 }) {
   const [draft, setDraft] = useState<SpellDraft>(() => (spell ? { ...draftFromSpell(spell), ...(builtIn ? { source: '' } : {}) } : blankSpellDraft()))
   const [started] = useState(draft)
-  /** Whether it has its own Marker Texture (#286): the saved one in the draft, or `sheet` once the DM uploads one. */
-  const [own, setOwn] = useState(draft.texture !== null)
+  /** The upload it was saved with, which Own uses until `sheet` holds a new one (#286). */
+  const savedUpload = started.texture && 'image' in started.texture ? started.texture : null
+  const startedChoice: TextureChoice = savedUpload ? 'own' : started.texture ? 'builtIn' : 'damageType'
+  const [choice, setChoice] = useState(startedChoice)
   const [sheet, setSheet] = useState<SheetDraft | null>(null)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(started) || own !== (started.texture !== null) || (own && sheet !== null)
+  /** Its built-in choice (#452), kept while the DM looks at another; null until they first choose Built-in. */
+  const [builtInTexture, setBuiltInTexture] = useState<BuiltInMarkerTexture | null>(started.texture && 'builtIn' in started.texture ? started.texture : null)
+  /** A colour being picked, which only the preview shows until the picker closes. */
+  const [trying, setTrying] = useState<BuiltInMarkerTexture | null>(null)
+  const own = choice === 'own'
+  const chosen: SpellDraft = { ...draft, texture: own ? savedUpload : choice === 'builtIn' ? builtInTexture : null }
+  const dirty = JSON.stringify(chosen) !== JSON.stringify(started) || choice !== startedChoice || (own && sheet !== null)
   useDirty(dirty, onDirtyChange)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<SpellDraft>) => setDraft((d) => ({ ...d, ...patch }))
-  const result = spellFromDraft(own ? draft : { ...draft, texture: null })
+  const choose = (next: TextureChoice) => {
+    setChoice(next)
+    // Starts as what the marker would have anyway, or flames where that is a plain line.
+    if (next === 'builtIn' && !builtInTexture) setBuiltInTexture((draft.damageType && defaultTexture(draft.damageType)) || { builtIn: 'fire' })
+  }
+  const result = spellFromDraft(chosen)
   const upload = own && sheet ? uploadFromDraft(sheet) : null
-  const textureReady = !own || (upload ? upload.ok : draft.texture !== null)
+  const textureReady = !own || (upload ? upload.ok : savedUpload !== null)
 
   const save = async () => {
     if (!result.ok || !textureReady) return
@@ -112,21 +130,36 @@ export function SpellEditor({
         </select>
       </EditorField>
       <EditorField label="Texture">
-        <div className="segmented" role="group" aria-label="Texture">
-          {[false, true].map((choice) => (
-            <button key={String(choice)} type="button" aria-pressed={own === choice} className={own === choice ? 'active' : ''} onClick={() => setOwn(choice)}>
-              {choice ? 'Own' : 'From damage type'}
+        <div className="segmented texture-choice" role="group" aria-label="Texture">
+          {(Object.keys(TEXTURE_CHOICES) as TextureChoice[]).map((c) => (
+            <button key={c} type="button" aria-pressed={choice === c} className={choice === c ? 'active' : ''} onClick={() => choose(c)}>
+              {TEXTURE_CHOICES[c]}
             </button>
           ))}
         </div>
       </EditorField>
+      {choice === 'builtIn' && builtInTexture && (
+        <div className="texture-own">
+          <MarkerTexturePreview label="Its own texture" source={trying ?? builtInTexture} />
+          <BuiltInTextureFields
+            of="this Spell"
+            texture={builtInTexture}
+            plain={false}
+            onInput={setTrying}
+            onChange={(texture) => {
+              setTrying(null)
+              setBuiltInTexture(texture)
+            }}
+          />
+        </div>
+      )}
       {own && (
         <div className="texture-own">
           <div className="row">
-            {!sheet && draft.texture && <MarkerTexturePreview label="Its own texture" source={draft.texture} />}
-            <PickSheetButton replace={!!(sheet || draft.texture)} onPicked={setSheet} onError={setSaveError} />
+            {!sheet && savedUpload && <MarkerTexturePreview label="Its own texture" source={savedUpload} />}
+            <PickSheetButton replace={!!(sheet || savedUpload)} onPicked={setSheet} onError={setSaveError} />
           </div>
-          {sheet ? <TextureSheetFields sheet={sheet} onChange={setSheet} /> : !draft.texture && <p className="muted small">Upload a PNG, or choose From damage type.</p>}
+          {sheet ? <TextureSheetFields sheet={sheet} onChange={setSheet} /> : !savedUpload && <p className="muted small">Upload a PNG, or choose From damage type or Built-in.</p>}
         </div>
       )}
       <EditorField label="Duration">

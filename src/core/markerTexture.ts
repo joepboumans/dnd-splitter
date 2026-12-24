@@ -1,6 +1,6 @@
 // Marker Textures (#285): which one an Effect Marker's outline has, the built-in ones and the colours the DM gives them
 // (#451), and the PNG sprite sheets uploaded as one (#286). Pure.
-import { damageColour, type DamageType } from './areaEffects'
+import { damageColour, defaultSpellTexture, type DamageType } from './areaEffects'
 import { contentId } from './contentId'
 import { readImageInfo } from './imageInfo'
 import type { EffectMarkerView } from './types'
@@ -10,7 +10,7 @@ export type SheetLayout = 'row' | 'column'
 
 const isSheetLayout = (value: unknown): value is SheetLayout => value === 'row' || value === 'column'
 
-/** The Marker Textures that come with the app, any of which can be used for any damage type. */
+/** The Marker Textures that come with the app, any of which can be used for any damage type or Spell. */
 export const BUILT_IN_TEXTURES = ['fire', 'cold', 'lightning', 'acid', 'necrotic', 'radiant', 'poison', 'psychic', 'darkness', 'smoke'] as const
 export type BuiltInTexture = (typeof BUILT_IN_TEXTURES)[number]
 
@@ -66,6 +66,12 @@ export interface ChosenMarkerTextures {
 /** The Marker Texture chosen for an Effect Marker: its Spell's own, else its damage type's, else null. */
 export function textureOf<T>({ spellId, damageType }: Pick<EffectMarkerView, 'spellId' | 'damageType'>, { spells, damageTypes }: MarkerTextures<T>): T | null {
   return (spellId && spells.get(spellId)) || (damageType && damageTypes.get(damageType)) || null
+}
+
+/** The Marker Texture an Effect Marker is drawn with: its Spell's, chosen or default, else its damage type's, else null for a plain line. */
+export function drawnTexture({ spellId, damageType }: Pick<EffectMarkerView, 'spellId' | 'damageType'>, { spells, damageTypes }: MarkerTextures<MarkerTexture>): MarkerTexture | null {
+  const ofSpell = spellId && (spells.get(spellId) ?? defaultSpellTexture(spellId))
+  return ofSpell || (damageType && (damageTypes.get(damageType) ?? defaultTexture(damageType))) || null
 }
 
 /**

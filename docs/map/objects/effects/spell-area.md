@@ -34,8 +34,8 @@ marks its caster, a Token or a PC, [Concentrating](../combat/concentration.md).
   `recentSpell` is set only by the Spell search.
 - Recent Spells (at most `MAX_RECENT_SPELLS` = 10, per Project) live on Session and are saved.
 
-Citations: `src/core/areaEffects.ts:12`, `:36`, `:47`, `:92`, `:119`, `:134`, `:184`, `:201`, `:210`, `:227`, `:265`,
-`:314`; `src/core/session/index.ts:318`, `:541`, `:1125`; `src/core/spells.ts:13`; `src/renderer/src/dm/placeEffect.ts:38`.
+Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:93`, `:120`, `:135`, `:197`, `:219`, `:228`, `:245`, `:283`,
+`:332`; `src/core/session/index.ts:318`, `:541`, `:1125`; `src/core/spells.ts:13`; `src/renderer/src/dm/placeEffect.ts:38`.
 
 ## Connected to
 

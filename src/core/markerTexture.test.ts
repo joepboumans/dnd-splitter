@@ -1,6 +1,8 @@
 // Marker Texture uploads (#286): what makes a PNG a usable sprite sheet, and where each frame is in it.
 import { describe, expect, it } from 'vitest'
-import { checkMarkerTexture, frameRects, layoutsThatFit, readMarkerTexture, shownColour, uploadFromDraft } from './markerTexture'
+import { spellCatalogue } from './areaEffects'
+import { checkMarkerTexture, drawnTexture, frameRects, layoutsThatFit, readMarkerTexture, shownColour, uploadFromDraft } from './markerTexture'
+import { draftFromSpell } from './spellDraft'
 import { fakeJpeg, fakePng } from './testing'
 
 describe('the frames of a sprite sheet', () => {
@@ -135,5 +137,29 @@ describe('the colour an Effect Marker shows in (#453)', () => {
 
   it("is the marker's own with a texture in its original colour, an upload or a plain line", () => {
     for (const texture of [{ builtIn: 'cold' } as const, { image: 'marker-texture-1f-33', frames: 1, layout: 'row' } as const, null]) expect(shownColour(inDefault, texture)).toBe('#e8452c')
+  })
+})
+
+describe('the Marker Texture an Effect Marker is drawn with (#452)', () => {
+  const chosen = {
+    spells: new Map([['green-flames', { builtIn: 'fire' as const, colour: '#35c94a' }]]),
+    damageTypes: new Map([['cold' as const, { builtIn: 'smoke' as const }]]),
+  }
+
+  it("is its Spell's choice, else its damage type's, else that one's default, else none", () => {
+    expect(drawnTexture({ spellId: 'green-flames', damageType: 'cold' }, chosen)).toEqual({ builtIn: 'fire', colour: '#35c94a' })
+    expect(drawnTexture({ spellId: 'srd:ice storm', damageType: 'cold' }, chosen)).toEqual({ builtIn: 'smoke' })
+    expect(drawnTexture({ damageType: 'acid' }, chosen)).toEqual({ builtIn: 'acid' })
+    expect(drawnTexture({ damageType: 'thunder' }, chosen)).toBeNull()
+    expect(drawnTexture({ spellId: 'constructor' }, chosen)).toBeNull()
+  })
+
+  it('is Darkness and Smoke for the built-in Spells Darkness and Fog Cloud, as their Library copies start with', () => {
+    const spell = (name: string) => spellCatalogue().find((s) => s.name === name)!
+    for (const [name, builtIn] of [['Darkness', 'darkness'], ['Fog Cloud', 'smoke']]) {
+      expect(drawnTexture({ spellId: spell(name).id }, chosen), name).toEqual({ builtIn })
+      expect(draftFromSpell(spell(name)).texture, name).toEqual({ builtIn })
+    }
+    expect(spellCatalogue().filter((s) => s.texture)).toHaveLength(2)
   })
 })
