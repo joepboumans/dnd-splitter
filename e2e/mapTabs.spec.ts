@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { browserWindowShowing, mapFit, showPlayerScreen, startCombat, unsent, windowFor, withApp } from './electronApp'
+import { browserWindowShowing, clickMap, showPlayerScreen, startCombat, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('during Combat the DM moves a Token to the other Map from its menu, and its tracker row opens that Map (ADR-0029)', () =>
@@ -32,7 +32,6 @@ test('during Combat the DM moves a Token to the other Map from its menu, and its
     await tab('Tavern').click()
     await expect(tab('Tavern')).toHaveAttribute('aria-selected', 'true')
     await dm.waitForTimeout(300)
-    const { onPage } = await mapFit(dm)
     await dm.evaluate(async () => {
       const goblin = { id: 'goblin', name: 'Goblin', size: 'large', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
       await window.dndSplitter.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 350, y: 350 } })
@@ -44,8 +43,7 @@ test('during Combat the DM moves a Token to the other Map from its menu, and its
     await expect(goblinRow).toBeVisible()
 
     // A right-click on the Token opens its menu, which lists the other Map.
-    const p = onPage(350, 350)
-    await dm.mouse.click(p.x, p.y, { button: 'right' })
+    await clickMap(dm, 350, 350, { button: 'right' })
     const menu = dm.getByRole('menu', { name: 'Goblin 1 menu' })
     await expect(menu.getByRole('menuitem')).toHaveText(['Cave'])
     await menu.getByRole('menuitem', { name: 'Cave' }).click()

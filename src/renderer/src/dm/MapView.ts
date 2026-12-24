@@ -21,7 +21,7 @@ import type { PlacingEffect } from './placeEffect'
 import { createTool, markersAsDragged, pastDragThreshold, pingAt, run, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
 import { FOG_BRUSH_FT } from './tools/fog'
 import type { Tool } from './tools/rail'
-import { keepViewInPlace, type CanvasOrigin } from './stableView'
+import { keepViewInColumn, keepViewOnPage, returnViewToColumn, type CanvasOrigin } from './stableView'
 import { movementReadout } from './movementReadout'
 import { selectedTokenIds } from './selectTool'
 
@@ -31,6 +31,8 @@ declare global {
   interface Window {
     /** The Pings drawn in the DM Screen's last frame, and whether each is the grey one players cannot see; for end-to-end tests. */
     __dmPingsDrawn?: { id: string; hidden: boolean }[]
+    /** Whether the Map on the DM View has taken up its column's place and size, with no change held back; for end-to-end tests. */
+    __dmMapSettled?: () => boolean
   }
 }
 
@@ -44,6 +46,12 @@ const CALIBRATION_COLOUR = 0xff4df0
 const PATH_COLOUR = 0x7fd4ff
 /** Largest side of the texture a selected Inverse Area's highlight is drawn into. */
 const MAX_HIGHLIGHT_SIZE = 2048
+
+/**
+ * How long after a click's press the Map holds still, so a second press lands on the same thing: a little over the
+ * 500 ms in which Windows and Linux by default take two presses for a double-click.
+ */
+const DOUBLE_CLICK_MS = 550
 
 /** Panning the DM's own view: a right-drag anywhere, or a left-drag the active Tool declined. */
 interface Pan {
@@ -110,8 +118,16 @@ export class MapView {
   private ready = false
   private destroyed = false
   private resizeObserver: ResizeObserver | null = null
-  /** Where the canvas was on the page at the last resize, to keep the Map in place when it moves. */
+  /** Where the canvas was on the page at the last resize, to keep the DM's view when it moves. */
   private canvasOrigin: CanvasOrigin | null = null
+  /** True from fitting the Map until the DM pans or zooms: the view then follows the size of the Map's column (#216). */
+  private fitted = false
+  /** The last press on the Map, in page coordinates: it stays a click until the pointer is dragged. */
+  private press = { at: { x: 0, y: 0 }, time: 0, dragged: false }
+  /** Runs after a press ends, until `settleView`: the Map still holds still, for the second press of a double-click. */
+  private settleTimer: ReturnType<typeof setTimeout> | null = null
+  /** Where the canvas was before it moved or changed size under a hold; null while there is nothing to settle. */
+  private originBeforeHold: CanvasOrigin | null = null
   /** What `drawMarkerLayer` last drew, so pointer moves that change nothing do not rebuild it. */
   private drawnMarkersKey: string | null = null
   /** Whether Effect Markers animate (#285). */
@@ -182,7 +198,7 @@ export class MapView {
     this.rulerRemove.addEventListener('wheel', (e) => this.onWheel(e), { passive: false })
     this.host.appendChild(this.rulerRemove)
     // The host also changes size without the window resizing: the Combat Tracker or a docked detail window opens or
-    // closes, or the DM drags a panel's edge. The Map stays where it was on screen, as on a window resize.
+    // closes, or the DM drags a panel's edge.
     this.canvasOrigin = this.hostOrigin()
     this.resizeObserver = new ResizeObserver(() => this.onHostResize())
     this.resizeObserver.observe(this.host)
@@ -219,6 +235,12 @@ export class MapView {
       if (this.pings.running(Date.now()) || window.__dmPingsDrawn?.length) this.drawPings()
     })
     window.__tokenLayer = this.tokens
+    window.__dmMapSettled = () => {
+      const { left, top } = this.hostOrigin()
+      const { width, height } = this.app.screen
+      const sized = Math.abs(width - this.host.clientWidth) < 1 && Math.abs(height - this.host.clientHeight) < 1
+      return !this.originBeforeHold && left === this.canvasOrigin?.left && top === this.canvasOrigin.top && sized
+    }
     this.ready = true
     this.app.canvas.style.setProperty('cursor', this.tool.cursor)
     this.redraw()
@@ -227,6 +249,8 @@ export class MapView {
   destroy() {
     this.resizeObserver?.disconnect()
     this.listeners.abort()
+    this.stopSettleTimer()
+    delete window.__dmMapSettled
     this.readout.remove()
     this.rulerRemove.remove()
     this.tool.cancel()
@@ -288,8 +312,7 @@ export class MapView {
   setTool(tool: Tool) {
     if (tool === this.toolId) return
     this.tool.cancel()
-    this.held = false
-    this.pan = null
+    this.endPress()
     this.toolId = tool
     this.tool = createTool(tool, this.toolContext)
     if (!this.ready) return
@@ -340,7 +363,8 @@ export class MapView {
 
   /** Esc: drops what is being drawn or dragged. A dragged Effect Marker goes back to how players saw it before. */
   cancelDraft() {
-    this.held = false
+    // A pan goes on.
+    if (this.held) this.endPress()
     this.tool.cancel()
     this.drawMarkerLayer()
     this.drawOverlays()
@@ -377,16 +401,64 @@ export class MapView {
     return { left, top }
   }
 
+  /**
+   * The Map's column moved or changed size: a Map still fitted is fitted again, and a view the DM panned or zoomed to
+   * keeps its place in the column. From a press on the Map until `settleView` it holds still on the page instead.
+   */
   private onHostResize() {
-    const origin = this.hostOrigin()
-    if (this.canvasOrigin) {
-      const { x, y } = keepViewInPlace(this.world.position, this.canvasOrigin, origin)
+    const from = this.canvasOrigin
+    const to = this.hostOrigin()
+    this.canvasOrigin = to
+    this.app.resize()
+    const holding = this.pressing || this.settleTimer !== null
+    if (from) {
+      if (holding) this.originBeforeHold ??= from
+      const { x, y } = (holding ? keepViewOnPage : keepViewInColumn)(this.world.position, from, to)
       this.world.position.set(x, y)
     }
-    this.canvasOrigin = origin
-    this.app.resize()
+    this.columnChanged(this.fitted && !holding)
+  }
+
+  /** The end of `onHostResize` and `settleView`: fits the Map, or draws the view where it now is. */
+  private columnChanged(fit: boolean) {
+    if (fit) return this.fitMap()
     this.drawOverlays()
     this.viewChanged()
+  }
+
+  /** Whether a mouse button is down on the Map. */
+  private get pressing(): boolean {
+    return this.held || !!this.pan
+  }
+
+  /**
+   * The press is over, released or given up. After a click the Map holds still until a double-click is no longer
+   * possible, else only until the browser has sent the rest of the release's events (`dblclick` comes last).
+   */
+  private endPress(click = false) {
+    if (!this.pressing) return
+    this.held = false
+    this.pan = null
+    this.stopSettleTimer()
+    const wait = click ? this.press.time + DOUBLE_CLICK_MS - performance.now() : 0
+    this.settleTimer = setTimeout(() => this.settleView(), Math.max(0, wait))
+  }
+
+  private stopSettleTimer() {
+    if (this.settleTimer !== null) clearTimeout(this.settleTimer)
+    this.settleTimer = null
+  }
+
+  /** Ends the hold: the view takes up what the column did meanwhile, as `onHostResize` does at once without one. */
+  private settleView() {
+    if (this.pressing) return
+    this.stopSettleTimer()
+    const from = this.originBeforeHold
+    if (!from || !this.canvasOrigin) return
+    this.originBeforeHold = null
+    const { x, y } = returnViewToColumn(this.world.position, from, this.canvasOrigin)
+    this.world.position.set(x, y)
+    this.columnChanged(this.fitted)
   }
 
   /** Map points to points on the Map's host element and back, and the zoom, for the Note Pins drawn in HTML over the Map (#317). */
@@ -413,15 +485,23 @@ export class MapView {
   /** The arrow keys with nothing selected: moves the DM's view `by` Squares (Calibration's Squares at the current zoom). */
   panBySquares(by: SquarePosition) {
     if (!this.model?.map || !this.ready) return
+    this.settleView()
     const step = this.model.calibration.pixelsPerSquare * this.world.scale.x
     this.world.position.set(this.world.position.x - by.col * step, this.world.position.y - by.row * step)
+    this.fitted = false
     this.drawOverlays()
     this.viewChanged()
   }
 
-  fitMap() {
+  private fitMap() {
     const map = this.model?.map
     if (!map || !this.ready) return
+    this.fitted = true
+    // Another Map may open while the last one is held still; nothing of that is left to settle.
+    this.stopSettleTimer()
+    this.originBeforeHold = null
+    // Panels at their widest can leave the Map no room at all; it is fitted once it has some again.
+    if (this.host.clientWidth === 0 || this.host.clientHeight === 0) return
     const zoom = Math.min(this.app.screen.width / map.width, this.app.screen.height / map.height) * 0.95
     this.world.scale.set(zoom)
     this.world.position.set((this.app.screen.width - map.width * zoom) / 2 - map.x * zoom, (this.app.screen.height - map.height * zoom) / 2 - map.y * zoom)
@@ -702,6 +782,8 @@ export class MapView {
       pingAt(this.toolContext, input.map)
       return
     }
+    this.stopSettleTimer()
+    this.press = { at: { x: e.clientX, y: e.clientY }, time: performance.now(), dragged: false }
     if (e.button === 0 && this.tool.press(input)) this.held = true
     else this.pan = { startScreen: input.screen, startPos: { x: this.world.position.x, y: this.world.position.y }, click: e.button === 0 ? 'primary' : e.button === 2 ? 'secondary' : null, shift: e.shiftKey, alt: e.altKey, mapPoint: input.map }
     this.drawMarkerLayer()
@@ -712,6 +794,7 @@ export class MapView {
     if (!this.model?.map) return
     const input = this.input(e)
     this.lastInput = input
+    if (this.pressing && pastDragThreshold(this.press.at, { x: e.clientX, y: e.clientY })) this.press.dragged = true
     // With one mouse button down, another going down or up arrives as a move that names it.
     if (this.held && e.button === 2 && e.buttons & 2) this.tool.turnDragged?.()
     if (this.held && e.button === 0 && !(e.buttons & 1)) return this.onPointerUp(e)
@@ -722,6 +805,7 @@ export class MapView {
       if (pastDragThreshold(pan.startScreen, input.screen)) pan.click = null
       if (!pan.click) {
         this.world.position.set(pan.startPos.x + dx, pan.startPos.y + dy)
+        this.fitted = false
         this.viewChanged()
       }
     }
@@ -731,18 +815,15 @@ export class MapView {
   }
 
   private onPointerUp(e: FederatedPointerEvent) {
-    const pan = this.pan
-    this.pan = null
+    const { held, pan } = this
+    this.endPress(!this.press.dragged && (held || pan?.click === 'primary'))
     if (!this.model?.map) return
     const input = this.input(e)
     if (pan?.click === 'primary') this.tool.click?.({ ...input, map: pan.mapPoint, shift: pan.shift || e.shiftKey, alt: pan.alt || e.altKey })
     else if (pan?.click === 'secondary') {
       if (!this.takeBack()) this.tool.contextMenu?.({ ...input, map: pan.mapPoint, screen: pan.startScreen })
     }
-    else if (this.held) {
-      this.held = false
-      this.tool.release(input)
-    }
+    else if (held) this.tool.release(input)
     this.drawOverlays()
   }
 
@@ -757,9 +838,9 @@ export class MapView {
 
   /** The release may never come (focus lost, pointer cancelled): end the pan and the Tool's drag without committing. */
   private pointerLost() {
-    this.pan = null
-    if (!this.held) return
-    this.held = false
+    const { held } = this
+    this.endPress()
+    if (!held) return
     if (this.tool.endDrag) this.tool.endDrag()
     else this.tool.cancel()
     this.drawMarkerLayer()
@@ -777,11 +858,13 @@ export class MapView {
   /** The wheel zooms the DM's own view, unless the active Tool uses it (the Player Viewport's Player Zoom). */
   private onWheel(e: WheelEvent) {
     e.preventDefault()
+    this.settleView()
     const rect = this.app.canvas.getBoundingClientRect()
     const screen = { x: e.clientX - rect.left, y: e.clientY - rect.top }
     const before = this.world.toLocal(screen)
     if (this.model?.map && this.tool.wheel?.(before, { x: e.deltaX, y: e.deltaY }, e.shiftKey)) return
     const zoom = Math.min(8, Math.max(0.02, this.world.scale.x * Math.exp(-e.deltaY * 0.0015)))
+    if (zoom !== this.world.scale.x) this.fitted = false
     this.world.scale.set(zoom)
     this.world.position.set(screen.x - before.x * zoom, screen.y - before.y * zoom)
     this.tokens.zoomed()

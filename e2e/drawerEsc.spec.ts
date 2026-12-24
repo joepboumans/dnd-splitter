@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { mapFit, openNarrowCombatTracker, withApp } from './electronApp'
+import { clickMap, mapPoint, openNarrowCombatTracker, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -34,8 +34,6 @@ test('Esc closes the Library: from inside it at once, a search cleared first; fr
   withApp(async (_app, dm) => {
     const { feet } = await arena(dm)
     const { library, rail } = drawers(dm)
-    // The Map stays where it is on screen as the drawer opens and closes.
-    const { onPage } = await mapFit(dm, 700, 700)
 
     await dm.keyboard.press('l')
     const search = library.getByRole('searchbox', { name: 'Search the Library' })
@@ -51,16 +49,17 @@ test('Esc closes the Library: from inside it at once, a search cleared first; fr
     await expect(library).toBeVisible()
     const measure = async () => {
       await dm.keyboard.press('r')
-      await dm.mouse.move(onPage(105, 105).x, onPage(105, 105).y)
+      const [from, to] = [await mapPoint(dm, 105, 105), await mapPoint(dm, 385, 105)]
+      await dm.mouse.move(from.x, from.y)
       await dm.mouse.down()
-      await dm.mouse.move(onPage(385, 105).x, onPage(385, 105).y, { steps: 3 })
+      await dm.mouse.move(to.x, to.y, { steps: 3 })
       await dm.mouse.up()
       await expect.poll(feet).toBe(20)
       await expect(dm.getByRole('button', { name: 'Remove the Ruler' })).toBeVisible()
     }
     const detail = dm.getByRole('region', { name: 'Detail window' })
     await measure()
-    await dm.mouse.click(onPage(105, 595).x, onPage(105, 595).y)
+    await clickMap(dm, 105, 595)
     await expect(detail).toBeVisible()
     if (shots) await dm.screenshot({ path: `${shots}/esc-library-open.png` })
     await dm.keyboard.press('Escape')
