@@ -31,11 +31,14 @@ export function useEscape(onClose: () => void, open = true) {
   }, [open])
 }
 
-/** An in-app dialog like the monitor picker. Esc or a click outside it closes it. */
-export function Dialog({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
-  useEscape(onClose)
+/**
+ * An in-app dialog like the monitor picker. Esc or a click outside it closes it. While `aside` it sits at the bottom of
+ * the DM Screen instead, which stays usable around it, Esc included.
+ */
+export function Dialog({ title, onClose, children, className, aside = false }: { title: string; onClose: () => void; children: ReactNode; className?: string; aside?: boolean }) {
+  useEscape(onClose, !aside)
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`modal-backdrop${aside ? ' aside' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal${className ? ` ${className}` : ''}`} role="dialog" aria-label={title}>
         <h2>{title}</h2>
         <div className="modal-body">{children}</div>

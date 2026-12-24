@@ -5,7 +5,7 @@ import { resolveLibraryRef } from '../../../core/libraryRefs'
 import { isImagePath, resolveLink, type NoteLink } from '../../../core/noteLinks'
 import { api } from '../api'
 import { FormatBar } from './FormatBar'
-import { headingPosition, keepLineEndings, linkAt, livePreview } from './livePreview'
+import { headingPosition, keepLineEndings, linkAt, livePreview, type LivePreviewHost } from './livePreview'
 import { ADD_FILE_EVENT, formatKeymap, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
 import { fileLink, linksText, pastedImageName } from './noteDrop'
@@ -135,6 +135,14 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
       }
       return urls.get(file)!
     }
+    const links: LivePreviewHost = {
+      resolve: (link) => resolveLink(link, path, known()),
+      imageUrl,
+      open: (link, to) => follow(to, link.heading),
+      openNew: onFollowLinkInNew && ((link, to) => openElsewhere(to) || latest.current.onFollowLinkInNew?.(to, link.heading)),
+      library: libraryItem,
+      openLibrary: (entry) => latest.current.libraryRefs.open(entry),
+    }
     const readNote = (file: string) => api.readNote(file).then((r) => (r.ok ? r.value : null))
     const v = new EditorView({
       doc: text,
@@ -154,15 +162,8 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           library: () => latest.current.libraryRefs.entries,
           openLibrary: (entry) => latest.current.libraryRefs.open(entry),
         }),
-        noteTables(),
-        livePreview({
-          resolve: (link) => resolveLink(link, path, known()),
-          imageUrl,
-          open: (link, to) => follow(to, link.heading),
-          openNew: onFollowLinkInNew && ((link, to) => openElsewhere(to) || latest.current.onFollowLinkInNew?.(to, link.heading)),
-          library: libraryItem,
-          openLibrary: (entry) => latest.current.libraryRefs.open(entry),
-        }),
+        noteTables(links),
+        livePreview(links),
         EditorView.domEventHandlers({
           // A plain click below the last line types on an empty last line, adding one after text (#334). CodeMirror
           // still handles the press, so a drag from there selects; the line is added on release if the pointer stayed.

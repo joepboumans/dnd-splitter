@@ -42,6 +42,13 @@ describe('live preview markers', () => {
     expect(preview('Meet [[Bob the Barkeep|Bob]].¦').faint).toEqual([])
   })
 
+  it('an embedded file the app cannot show in place reads as a link, not as a missing image', () => {
+    const pdf = { resolve: () => 'Files/rules.pdf', imageUrl: () => '' }
+    const doc = 'Read ![[rules.pdf|the rules]].'
+    const widgets = previewDecorations(EditorState.create({ doc, extensions: livePreviewLanguage }), [], pdf).map((r) => (r.value.spec as { widget?: { text?: string; href?: string } }).widget)
+    expect(widgets).toMatchObject([{ text: 'the rules', href: '![[rules.pdf|the rules]]' }])
+  })
+
   it('a task marker becomes a tick; done items are struck through', () => {
     const { lines, faint, hidden } = preview('- [x] Done¦\n- [ ] Open')
     expect({ lines, faint }).toEqual({ lines: [], faint: [] })

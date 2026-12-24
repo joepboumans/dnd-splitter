@@ -39,6 +39,7 @@ import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
 import { QuickSearch } from './QuickSearch'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
+import { NotionImportDialog } from './NotionImportDialog'
 import { noteEditors } from './lastNoteEditor'
 import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
@@ -96,6 +97,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drop files on the Notes tree', action: 'Copy them into the folder dropped on; Ctrl+Z in the tree takes them back' },
       { keys: 'Image ▾ › Add file… or /file (Notes drawer)', action: 'Pick files on the computer, for when dropping or pasting can\'t reach the app (WSL): copied next to the Note and linked at the cursor, like a drop' },
       { keys: 'Right-click › Add files here… (Notes tree)', action: 'Pick files on the computer and copy them into that folder; Ctrl+Z in the tree takes them back' },
+      { keys: 'Right-click › Import from Notion… (Notes tree)', action: 'Copy the pages of a Notion export (a “Markdown & CSV” zip) into a folder of the Notes folder, as Notes; importing again updates them and asks about those you changed too' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
       { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in a Note window in the middle of the Map. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
       { keys: 'Click an Embed / ↑ ↓ onto its line (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame, or the arrow keys reaching its line, show the ![[…]] you wrote, to change it, with the Embed still drawn under it' },
@@ -112,7 +114,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Handout outline (DM Map)', action: 'Move only the card; its pin stays. Players see it there after Send' },
       { keys: 'Click below the last line (Notes)', action: 'Put the cursor on an empty line at the end of the Note, adding one when the last line has text' },
       { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
-      { keys: 'Click a table cell (Notes drawer)', action: 'Type in it; only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
+      { keys: 'Click a table cell (Notes drawer)', action: 'Type in it, or open a link in it by clicking the link (Tab, or a click beside it, edits the cell); only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
       { keys: 'Tab / Shift+Tab (Notes drawer table)', action: 'Next or previous cell; Tab in the last cell adds a row' },
       { keys: 'Enter or Ctrl+Enter (Notes drawer table)', action: 'Add a row under the cell and go to it' },
       { keys: 'Right-click a table cell (Notes drawer)', action: 'Insert a row above or below, a column left or right, or delete the row or column' },
@@ -340,6 +342,8 @@ export function App() {
   const [revealed, setRevealed] = useState<LibraryEntry | null>(null)
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
+  /** The import box of Import from Notion… is open: apart from `openDialog`, as the DM Screen stays usable while it imports. */
+  const [notionImportOpen, setNotionImportOpen] = useState(false)
   const openDialogRef = useRef(openDialog)
   /** The question in the in-app confirm dialog (#139), with how to answer it. */
   const [asking, setAsking] = useState<{ question: string; confirmLabel: string; otherLabel?: string; primary?: boolean; answer: (ok: boolean | 'other') => void } | null>(null)
@@ -1152,6 +1156,7 @@ export function App() {
                 setNoteWindows((ws) => moveInNoteWindows(ws, from, to))
               }}
               onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
+              onImportNotion={() => setNotionImportOpen(true)}
               filesAdded={notesFilesAdded}
               onFilesAdded={(paths) => setNotesFilesAdded({ paths })}
               width={shownWidths.notesDrawer}
@@ -1169,6 +1174,7 @@ export function App() {
       {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
       </LibraryRefsContext.Provider>
       </LibrarySpellsContext.Provider>
+      {notionImportOpen && <NotionImportDialog onClose={() => setNotionImportOpen(false)} />}
       {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'playerScreen' && model && (
         <PlayerScreenDialog

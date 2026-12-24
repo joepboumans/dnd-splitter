@@ -56,6 +56,13 @@ describe('front matter properties (the YAML the Notion import writes)', () => {
     expect(fm.properties).toEqual([{ key: 'Type', value: 'Weapon "long"' }])
   })
 
+  it('reads a quoted key, as one with a colon needs (#370)', () => {
+    expect(parseFrontMatter('---\n"Damage: \\"fire\\"": 2d6\n\'It\'\'s: old\': "yes: very"\n---\n')!.properties).toEqual([
+      { key: 'Damage: "fire"', value: '2d6' },
+      { key: "It's: old", value: 'yes: very' },
+    ])
+  })
+
   it('is null without front matter at the very top, or when it never closes', () => {
     expect(parseFrontMatter('Text\n---\nA: b\n---')).toBeNull()
     expect(parseFrontMatter('---\nA: b\nno end')).toBeNull()

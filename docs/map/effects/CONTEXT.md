@@ -28,7 +28,8 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | colours of the DM Screen | [Theme](../objects/screens/theme.md) |
 | updates or releases | [App update](../processes/app-update.md) |
 | how an Effect Marker's outline looks or moves, or its uploads | [Marker Texture](../objects/effects/marker-texture.md) |
-| a ghost (Character Sheet, Notion import) | its card, then its spec issue; never the card alone |
+| the Notion import | [Notion import](../objects/notes/notion-import.md), [Note and Notes folder](../objects/notes/note.md) |
+| a ghost (Character Sheet) | its card, then its spec issue; never the card alone |
 
 ## What points in from outside
 

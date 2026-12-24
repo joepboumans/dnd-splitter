@@ -20,6 +20,35 @@ export interface NoteEntry {
   folder: boolean
 }
 
+/** What a Notion import (#289) did. */
+export interface NotionImportSummary {
+  /** The folder of the Notes folder it wrote to. */
+  folder: string
+  /** How many Notes are new. */
+  added: number
+  /** How many Notes took a change made only in Notion. */
+  updated: number
+  /** How many Notes changed on both sides, settled as the DM chose. */
+  conflicts: number
+  /** The Notes whose page is no longer in Notion, by path; they are kept. */
+  gone: string[]
+}
+
+/** A Note changed both by the DM and in Notion since the last Notion import. */
+export interface NotionConflict {
+  /** Its Notion page's id. */
+  id: string
+  path: string
+  /** The DM changed it while the list was open, so a choice made before does not count. */
+  editedSince: boolean
+}
+
+/** What to do with a Note changed on both sides: Keep mine, Take Notion's, or Keep both. */
+export type NotionChoice = 'mine' | 'notion' | 'both'
+
+/** A Notion import that is done, or that waits for the DM's choices with nothing written yet. */
+export type NotionImportResult = { summary: NotionImportSummary } | { conflicts: NotionConflict[] }
+
 /** A Notes call's answer: its value, or why it failed. */
 export type NotesResponse<T = null> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -304,6 +333,19 @@ export interface DndSplitterApi {
    * the paths added (none when cancelled) and a message for each file it could not copy.
    */
   pickNoteFiles(folder: string): Promise<NotesResponse<{ added: string[]; failed: string[] }>>
+  /**
+   * Import from Notion… (#289): main asks for the zip of a "Markdown & CSV" export and copies its pages into a folder of
+   * the Notes folder, as Notes; Notes from an earlier import are updated. Null when the DM cancels; writes nothing when
+   * it fails, or while Notes changed on both sides wait for `resolveNotionImport`.
+   */
+  importNotion(): Promise<NotesResponse<NotionImportResult | null>>
+  /**
+   * Finishes the waiting Notion import with the DM's choices by page id, or drops it with null (then the answer is null).
+   * Answers conflicts again, writing nothing, when one has no choice or its Note was edited since.
+   */
+  resolveNotionImport(choices: Record<string, NotionChoice> | null): Promise<NotesResponse<NotionImportResult | null>>
+  /** How far the running Notion import is, from 0 to 1; the first comes once the DM has picked the zip (#372). */
+  onNotionProgress(listener: (fraction: number) => void): () => void
   /** Opens a file in the Notes folder in the computer's default app, for a link to something neither a Note nor an image (#326). */
   openNoteFile(path: string): Promise<NotesResponse>
   /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */
@@ -392,6 +434,9 @@ export const IPC = {
   createNoteFolder: 'notes:create-folder',
   addNoteFile: 'notes:add-file',
   pickNoteFiles: 'notes:pick-files',
+  importNotion: 'notes:import-notion',
+  resolveNotionImport: 'notes:resolve-notion-import',
+  notionProgress: 'notes:notion-progress',
   openNoteFile: 'notes:open-file',
   moveNote: 'notes:move',
   trashNote: 'notes:trash',
