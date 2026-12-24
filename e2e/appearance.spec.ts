@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { IPC } from '../src/shared/api'
 import { READY_MADE_THEMES, THEME_ROLES } from '../src/shared/theme'
 import { resizeDm, settled, startCombat, tick, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
@@ -278,6 +279,38 @@ test('the Theme editor shows four colours, folds the rest open from the keyboard
     await expect(dialog.getByRole('button', { name: 'Delete Theme' })).toBeInViewport({ ratio: 0.95 })
     await expect(title).toBeInViewport({ ratio: 1 })
     if (shots) await dm.screenshot({ path: join(shots, 'theme-editor-bottom.png') })
+  }))
+
+test('a colour dragged while the last one is still being saved keeps showing (#423)', () =>
+  withApp(async (app, dm) => {
+    const dialog = await openAppearance(dm)
+    await dialog.getByRole('button', { name: 'Customise' }).click()
+    const accent = dialog.getByLabel('Accent', { exact: true })
+    await expect(accent).toBeVisible()
+    // The answer to a save comes only when the test lets it, as it can come late on a busy computer.
+    await app.evaluate(({ ipcMain }, channel) => {
+      const save = (ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> })._invokeHandlers.get(channel)!
+      ipcMain.removeHandler(channel)
+      ipcMain.handle(channel, async (...args) => {
+        await save(...args)
+        await new Promise((resolve) => Object.assign(globalThis, { answerSave: resolve }))
+      })
+    }, IPC.setAppearance)
+    await accent.fill('#ff0000')
+    await expect.poll(() => app.evaluate(() => 'answerSave' in globalThis)).toBe(true)
+    // The DM View has the saved Theme by now, only not the answer.
+    await dm.waitForTimeout(500)
+
+    // As the browser's colour picker does while its thumb is dragged.
+    await dialog.getByLabel('Background', { exact: true }).evaluate((input) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '#102030')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await expect(dm.locator('body')).toHaveCSS('background-color', 'rgb(16, 32, 48)')
+    await app.evaluate(() => (globalThis as unknown as { answerSave: () => void }).answerSave())
+    await dm.waitForTimeout(500)
+    await expect(dm.locator('body')).toHaveCSS('background-color', 'rgb(16, 32, 48)')
+    expect(await rootVar(dm, 'accent')).toBe('#ff0000')
   }))
 
 test('“No Map yet.” and the Lair bar’s Used can be read in every ready-made Theme (#420)', () =>

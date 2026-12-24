@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { AppStatus } from '../../../shared/api'
 import {
   allThemes,
@@ -54,9 +54,17 @@ export function AppearanceDialog({ appearance, onDraft, onClose }: { appearance:
   const [openSections, setOpenSections] = useState<string[]>([])
   const theme = currentTheme(appearance)
   const names = allThemes(appearance).map((t) => t.name)
+  /** The last draft given to `onDraft`. */
+  const lastDraft = useRef<Theme | null>(null)
+  const draft = (next: Theme | null) => {
+    lastDraft.current = next
+    onDraft(next)
+  }
   const save = async (next: Appearance) => {
+    const saved = lastDraft.current
     await api.setAppearance(next)
-    onDraft(null)
+    // Not the draft of a colour the DM began to drag while this was being saved.
+    if (lastDraft.current === saved) draft(null)
   }
   const replace = (edited: Theme) =>
     save({ themeName: edited.name, custom: appearance.custom.map((t) => (t.name === theme.name ? edited : t)) })
@@ -92,7 +100,7 @@ export function AppearanceDialog({ appearance, onDraft, onClose }: { appearance:
       <label key={role} className="field">
         <span>{label}</span>
         {isHexColour(value) ? (
-          <ColourField aria-label={label} value={value} onInput={(colour) => onDraft(withColour(colour))} onCommit={set} />
+          <ColourField aria-label={label} value={value} onInput={(colour) => draft(withColour(colour))} onCommit={set} />
         ) : (
           <TextField aria-label={label} value={value} onCommit={(text) => isThemeColour(text) && void set(text)} />
         )}
