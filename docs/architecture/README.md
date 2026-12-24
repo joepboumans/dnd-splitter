@@ -91,6 +91,7 @@ flowchart TB
     notesStore["notesStore.ts<br/>Notes folder files, link rewrites on move,<br/>delete to .trash, watch the open Notes"]
     sheetFiles["characterSheetFiles.ts<br/>A Character Sheet's PDF on disk: import,<br/>changed since the import, which stored paths to follow"]
     sheetReader["characterSheetReader.ts<br/>Reads an MPMB sheet's PDF into a Character Sheet,<br/>with characterSheetSpells.ts and pdfFields.ts"]
+    notionImport["notionImport/<br/>Notion import: read the export's zip,<br/>plan the Notes and files, match them to the DM's,<br/>convert each page, compare, write"]
     displayParts["displays.ts, identify.ts<br/>Player Display choice, physical resolution"]
     updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
   end
@@ -160,6 +161,7 @@ flowchart TB
   mainIndex --> projectStore
   mainIndex --> libraryStore
   mainIndex --> notesStore
+  mainIndex --> notionImport
   mainIndex --> displayParts
   mainIndex --> updatesPart
   mainIndex --> api
@@ -176,6 +178,9 @@ flowchart TB
   sheetFiles --> sheetReader
   sheetFiles --> domain
   sheetReader --> domain
+  notionImport --> notesStore
+  notionImport --> domain
+  notionImport --> api
   displayParts --> domain
 
   dmMain --> types
@@ -273,7 +278,7 @@ flowchart LR
   animationsNote -.-> handlers
   updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
   updateNote -.-> handlers
-  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:add-file, notes:pick-files, notes:open-file, notes:move, notes:trash, notes:watch (every open Note: the drawer's and the Note windows', and every file a shown Handout read),<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:trash moves the item into the folder's .trash and answers its path there; notes:move back undoes it.<br/>notes:changed is a main-to-renderer event with a watched Note's new text.<br/>notes:list-changed is a main-to-renderer event after notes:create-note, add-file, pick-files, move or trash succeed, so the Map's pins list the folder again.<br/>app:command (#313) forwards the DM window's browser-backward/forward app-command (Windows mouse buttons) to the Notes drawer.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>notes:add-file (#326) saves the bytes of a file dropped or pasted in the renderer under a free name, never overwriting;<br/>notes:pick-files (#331) shows the computer's file dialog in main and copies the picked files the same way (paths never come from the renderer);<br/>notes:open-file hands a file inside the Notes folder to shell.openPath.<br/>dm:set-notes-pane (#299) keeps the Notes drawer docked or floating, and where it floats,<br/>as a device setting in settings.json; it comes back in app:status."]
+  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:add-file, notes:pick-files, notes:import-notion, notes:resolve-notion-import, notes:open-file, notes:move, notes:trash, notes:watch (every open Note: the drawer's and the Note windows', and every file a shown Handout read),<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:trash moves the item into the folder's .trash and answers its path there; notes:move back undoes it.<br/>notes:changed is a main-to-renderer event with a watched Note's new text.<br/>notes:list-changed is a main-to-renderer event after notes:create-note, add-file, pick-files, import-notion, resolve-notion-import, move or trash succeed, so the Map's pins list the folder again.<br/>app:command (#313) forwards the DM window's browser-backward/forward app-command (Windows mouse buttons) to the Notes drawer.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>notes:add-file (#326) saves the bytes of a file dropped or pasted in the renderer under a free name, never overwriting;<br/>notes:pick-files (#331) shows the computer's file dialog in main and copies the picked files the same way (paths never come from the renderer);<br/>notes:import-notion (#289) shows the file dialog in main for a Notion export's zip, copies its pages, images and attachments into a folder of the Notes folder (or updates the Notes there) and answers the summary, or null on Cancel;<br/>when Notes changed on both sides it writes nothing and answers their list: main keeps the import, and notes:resolve-notion-import finishes it with the DM's choices or drops it;<br/>notes:notion-progress (#372) is a main-to-renderer event with how far that import is, from 0 to 1;<br/>notes:open-file hands a file inside the Notes folder to shell.openPath.<br/>dm:set-notes-pane (#299) keeps the Notes drawer docked or floating, and where it floats,<br/>as a device setting in settings.json; it comes back in app:status."]
   notesNote -.-> handlers
 ```
 
@@ -698,7 +703,7 @@ only stateful object.
   `session/combatViews.ts`; `session/markerTextures.ts` keeps the uploaded Marker Textures; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
-  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteLinks`, `open5eWeb`, `tableScale` and `characterSheet` directly; renderers
+  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `tableScale` and `characterSheet` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -709,12 +714,13 @@ place that constructs a `Session`. It marshals between core and the renderers th
 
 - **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions, Marker Textures),
-  `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts`, delete into the folder's `.trash`, watching a Note),
+  `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts` (an imported Note keeps counting as unedited, through `notionImport/stamp.ts`), delete into the folder's `.trash`, watching a Note),
   `characterSheetFiles.ts` (a Character Sheet's PDF on disk: importing it, whether it changed since, and which stored
   paths main follows),
   `characterSheetReader.ts` (`readCharacterSheet`: a More Purple More Better sheet's PDF bytes to a Character Sheet reading;
   `characterSheetSpells.ts` for its spells, `pdfFields.ts` for the form fields through pdf-lib; the PDF is untrusted, so
   the sheet's JavaScript is only parsed, with JSON5),
+  `notionImport/` (Notion import, one step per file: `readExport.ts` the zip into entries, a piece at a time through `zipFile.ts`, with attachments kept in temporary files, `planNotes.ts` page id to Note path and where files go, `importFolder.ts` which folder an earlier import is in, `matchNotes.ts` and `matchFiles.ts` each page and file to the DM's own and its final path, `linkTargets.ts` what a link to each is written as, `convertNotes.ts` what each Note says, from `convertPage.ts` a page's text and `readDatabase.ts` a database's rows and their properties out of its table (`readCsv.ts`) and row pages, `pageSource.ts` what it says in Notion whatever the DM moved, `stamp.ts` its front matter, `compareNotes.ts` which side changed, `keepLinks.ts` older links stay on the Note they opened, `writeNotes.ts` all or nothing: Notes and files through `NotesStore`, its backup and putting back directly on disk, `takeTurns.ts` keeps the app responsive and lets it stop the import; `index.ts` runs them),
   `displays.ts`, `identify.ts` and `updates.ts` (electron-updater behind a small seam).
 - **Imports:** core, shared. **Imported by:** nothing.
 

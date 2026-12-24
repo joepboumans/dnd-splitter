@@ -117,6 +117,17 @@ describe('rewriting links after a move', () => {
     expect(parseLinks(out)).toMatchObject([{ kind: 'markdown', target: 'maps/Night (21x29).png', text: out }])
   })
 
+  it('reads and rewrites a link with text in a table, whose | is written \\| (#370)', () => {
+    const row = '| [[Goblin cave\\|the cave]] | [[Goblin cave#Loot\\|loot]] |'
+    const moves = new Map([['Goblin cave.md', 'Cave.md']])
+
+    expect(parseLinks(row)).toMatchObject([
+      { target: 'Goblin cave', alias: 'the cave' },
+      { target: 'Goblin cave', heading: 'Loot', alias: 'loot' },
+    ])
+    expect(rewriteLinks(row, 'Session 1.md', vault, moves)).toBe('| [[Cave\\|the cave]] | [[Cave#Loot\\|loot]] |')
+  })
+
   it('leaves missing targets as they are', () => {
     const moves = new Map([['Goblin cave.md', 'Cave.md']])
 

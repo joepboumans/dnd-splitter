@@ -53,7 +53,7 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
  * to a thin bar; the open Note is one live view (#298; links open in the drawer, with back and forward), with Open in
  * Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, filesAdded, onFilesAdded, width, pane, onPane, onSearch, scrollTo }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, onImportNotion, filesAdded, onFilesAdded, width, pane, onPane, onSearch, scrollTo }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
@@ -64,6 +64,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   onMoved: (from: string, to: string) => void
   /** Picks another Notes folder, asking first about unsaved edits. */
   onChooseFolder: () => void
+  /** Opens the import box, which the DM Screen holds: an import outlives the drawer. */
+  onImportNotion: () => void
   /** The files last dropped or pasted into a Note, here or in a Note window, for the tree's Undo. */
   filesAdded: { paths: string[] } | null
   onFilesAdded: (paths: string[]) => void
@@ -105,6 +107,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
     setVault(v.ok && v.value)
   }, [])
   useEffect(() => void refresh(), [refresh, folder])
+  // A Notion import ends whenever it ends, with the drawer open or not.
+  useEffect(() => api.onNotesListChanged(() => void refresh()), [refresh])
 
   const paths = useMemo(() => (entries ?? []).filter((e) => !e.folder).map((e) => e.path), [entries])
   /** Opens a Note, asking first about unsaved edits; false when the DM keeps the open one. */
@@ -158,6 +162,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
             onOpen={open}
             onSearch={onSearch}
             onChooseFolder={onChooseFolder}
+            onImportNotion={onImportNotion}
             ask={ask}
             onError={onError}
             refresh={refresh}

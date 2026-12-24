@@ -29,7 +29,7 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | updates or releases | [App update](../processes/app-update.md) |
 | how an Effect Marker's outline looks or moves, or its uploads | [Marker Texture](../objects/effects/marker-texture.md) |
 | what is read from a player's sheet, or shown of it, a PC's Combat options included | [Character Sheet](../objects/combat/character-sheet.md) |
-| a ghost (Notion import) | its card, then its spec issue; never the card alone |
+| the Notion import | [Notion import](../objects/notes/notion-import.md), [Note and Notes folder](../objects/notes/note.md) |
 
 ## What points in from outside
 

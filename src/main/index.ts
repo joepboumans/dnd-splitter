@@ -17,6 +17,8 @@ import {
   type LibraryIntake,
   type LibraryResponse,
   type NotesResponse,
+  type NotionChoice,
+  type NotionImportResult,
   type Open5eDocumentsResponse,
   type Open5eProgressEvent,
   type PickedBytesResponse,
@@ -38,6 +40,7 @@ import { decidePlayerDisplay, physicalResolution, tableScaleResolution } from '.
 import { identifyDisplays } from './identify'
 import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
+import { importNotionExport, NotPutBackError, type NotionImportStep } from './notionImport'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
@@ -573,7 +576,11 @@ function registerIpc() {
 
   ipcMain.handle(IPC.checkForUpdates, () => updates.check())
 
-  ipcMain.handle(IPC.restartToInstall, () => updates.restart())
+  ipcMain.handle(IPC.restartToInstall, async () => {
+    // The installer doesn't wait for the app to close.
+    await stopImport()
+    updates.restart()
+  })
 
   ipcMain.handle(IPC.exportTheme, async (_event, theme: Theme): Promise<ThemeExportResponse> => {
     try {
@@ -715,8 +722,44 @@ function watchNotes(paths: string[]) {
   for (const path of paths) stopWatchingNotes.push(notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text })))
 }
 
+/** The Notion import that waits for the DM's choices; the renderer only gets the list. */
+let waitingImport: Extract<NotionImportStep, { conflicts: unknown }> | null = null
+/** The Notion import at work, and what stops it. */
+let runningImport: { step: Promise<NotionImportStep>; stop: AbortController } | null = null
+
+async function dropWaitingImport() {
+  const waiting = waitingImport
+  waitingImport = null
+  await waiting?.cancel()
+}
+
+async function runImport(start: (signal: AbortSignal) => Promise<NotionImportStep>): Promise<NotionImportResult> {
+  if (quitting) throw new Error('The app is closing; nothing was imported.')
+  const stop = new AbortController()
+  runningImport = { step: start(stop.signal), stop }
+  try {
+    const step = await runningImport.step
+    waitingImport = 'conflicts' in step ? step : null
+    return 'conflicts' in step ? { conflicts: step.conflicts } : step
+  } finally {
+    runningImport = null
+  }
+}
+
+/** Ends any Notion import before the app closes: one at work first puts the Notes folder back as it was. */
+async function stopImport() {
+  if (runningImport) {
+    runningImport.stop.abort(new Error('The app was closed'))
+    await runningImport.step.catch((error) => {
+      // The import box may be gone already.
+      if (error instanceof NotPutBackError) dialog.showErrorBox('Import from Notion', error.message)
+    })
+  }
+  await dropWaitingImport()
+}
+
 /** The calls that add, move or delete files, after which the DM Screen lists the Notes folder again. */
-const LIST_CHANGING: readonly string[] = [IPC.createNote, IPC.addNoteFile, IPC.pickNoteFiles, IPC.moveNote, IPC.trashNote]
+const LIST_CHANGING: readonly string[] = [IPC.createNote, IPC.addNoteFile, IPC.pickNoteFiles, IPC.importNotion, IPC.resolveNotionImport, IPC.moveNote, IPC.trashNote]
 
 function registerNotesIpc() {
   const handle = <A extends unknown[], T>(channel: string, run: (...args: A) => T | Promise<T>) =>
@@ -729,6 +772,7 @@ function registerNotesIpc() {
         return { ok: false, error: (error as Error).message }
       }
     })
+
   handle(IPC.chooseNotesFolder, async () => {
     const picked = await dialog.showOpenDialog(dmWindow!, {
       title: 'Choose Notes folder',
@@ -765,6 +809,27 @@ function registerNotesIpc() {
   handle(IPC.pickNoteFiles, async (folder: string) => {
     const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Add files to the Notes folder', properties: ['openFile', 'multiSelections'] })
     return picked.canceled ? { added: [], failed: [] } : notesStore().copyFiles(folder, picked.filePaths)
+  })
+  handle(IPC.importNotion, async () => {
+    const store = notesStore()
+    const picked = await dialog.showOpenDialog(dmWindow!, { title: 'Pick the zip Notion exported', properties: ['openFile'], filters: [{ name: 'Notion export', extensions: ['zip'] }] })
+    if (picked.canceled) return null
+    await dropWaitingImport()
+    return runImport((signal) =>
+      importNotionExport(store, picked.filePaths[0], {
+        // Not the system's temporary folder: on Linux that is often in memory, and an export can be GBs.
+        work: userDataFile('notion-import'),
+        onProgress: (fraction) => dmWindow?.webContents.send(IPC.notionProgress, fraction),
+        signal,
+      }),
+    )
+  })
+  handle(IPC.resolveNotionImport, async (choices: Record<string, NotionChoice> | null) => {
+    if (!choices) return (await dropWaitingImport(), null)
+    const waiting = waitingImport
+    waitingImport = null
+    if (!waiting) throw new Error('That import is no longer open. Pick the zip again; nothing was imported.')
+    return runImport((signal) => waiting.resolve(choices, signal))
   })
   handle(IPC.openNoteFile, async (path: string) => {
     const error = await shell.openPath(notesStore().openablePath(path))
@@ -1059,9 +1124,12 @@ app.whenReady().then(() => {
   }
 })
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
   quitting = true
   autosaver.flush()
+  if (!runningImport && !waitingImport) return
+  event.preventDefault()
+  void stopImport().finally(() => app.quit())
 })
 
 app.on('window-all-closed', () => app.quit())

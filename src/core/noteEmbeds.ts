@@ -53,7 +53,7 @@ function scalar(raw: string): string {
 
 /**
  * A Note's front matter: the `---` block at its very top, read as the subset of YAML the Obsidian Notion import writes
- * (`key: value`, quoted values, `[a, b]` and `- item` lists). Null when the Note has none.
+ * (`key: value`, quoted keys and values, `[a, b]` and `- item` lists). Null when the Note has none.
  * shortcut: nested maps and multi-line strings keep only their first line; read them if a DM's Notes have them.
  */
 export function parseFrontMatter(markdown: string): FrontMatter | null {
@@ -72,10 +72,10 @@ export function parseFrontMatter(markdown: string): FrontMatter | null {
       last.value = [...(Array.isArray(last.value) ? last.value : []), scalar(item[1])]
       continue
     }
-    const pair = /^([^\s#:][^:]*):(?:\s+(.*))?$/.exec(line)
+    const pair = /^("(?:\\.|[^"\\])*"|'(?:''|[^'])*'|[^\s#:][^:]*):(?:\s+(.*))?$/.exec(line)
     if (!pair) continue
     const value = (pair[2] ?? '').trim()
-    properties.push({ key: pair[1].trim(), value: /^\[.*\]$/.test(value) ? value.slice(1, -1).split(',').map(scalar).filter(Boolean) : scalar(value) })
+    properties.push({ key: scalar(pair[1]), value: /^\[.*\]$/.test(value) ? value.slice(1, -1).split(',').map(scalar).filter(Boolean) : scalar(value) })
   }
   return { properties, end, bodyStart: end + (/^\r?\n/.exec(markdown.slice(end))?.[0].length ?? 0) }
 }
