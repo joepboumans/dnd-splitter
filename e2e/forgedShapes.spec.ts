@@ -109,6 +109,19 @@ test('text, headings and names, and numbers are drawn in the three fonts the app
       await expectFont(dm, cell, NUMBER)
       expect(await textOutside(cell)).toBeLessThan(0.5)
     }
+    // The ±HP hint fits its box, squeezed here; the browser gives a hint no box of its own, so its width is measured apart.
+    const hpBox = detail.getByRole('textbox', { name: 'Damage or heal Goblin 1' })
+    const spare = await hpBox.evaluate((el: HTMLInputElement) => {
+      const { fontFamily, fontSize } = getComputedStyle(el, '::placeholder')
+      const probe = document.body.appendChild(document.createElement('span'))
+      Object.assign(probe.style, { fontFamily, fontSize, position: 'absolute' })
+      probe.textContent = el.placeholder
+      const width = probe.getBoundingClientRect().width
+      probe.remove()
+      const { paddingLeft, paddingRight } = getComputedStyle(el)
+      return el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - width
+    })
+    expect(spare).toBeGreaterThan(-1)
     if (shots) await dm.screenshot({ path: join(shots, 'forged-combat-1280.png') })
   }))
 

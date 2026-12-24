@@ -75,8 +75,8 @@ textarea { font-family: inherit; border-radius: var(--radius-control); }
 .handout-card :is(h1, h2, h3, h4, h5, h6, .note-embed-title) { font-family: inherit; }
 /* Numbers that stand by themselves. */
 input[type='number'], input.hp-box, .hp-readout, .row-init, .row-ac, .zoom-value, .fog-edge-menu .suffix, .charge-number, .sb-abilities td, .cs-stats dd, .cs-abilities td, .cs-skills li > span:last-child { font-family: var(--font-number); }
-/* A placeholder is a word, not a number. */
-::placeholder { font-family: var(--font-text); }
+/* A number field's placeholder is a word (Init), cut short in the wider number font. */
+input[type='number']::placeholder { font-family: var(--font-text); }
 input[type='color'] { padding: 0; width: 44px; height: 28px; }
 button.icon { display: inline-flex; align-items: center; justify-content: center; padding: 5px; }
 button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; }
