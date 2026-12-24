@@ -12,7 +12,7 @@ const sheet = (data: Partial<CharacterSheetData> = {}): { data: CharacterSheetDa
     classFeatures: null,
     feats: [],
     limitedFeatures: [],
-    actions: { actions: [], bonusActions: [], reactions: [] },
+    actionLines: { actions: [], bonusActions: [], reactions: [] },
     spells: { slots: [], known: [], canPrepare: [] },
     ...data,
   },
@@ -23,13 +23,13 @@ const mace = { name: 'Mace', toHit: '+5', damage: '1d6+2', damageType: 'Bludgeon
 
 /** Each part's rows with the names of the limited-use features on them. */
 const parts = (data: Partial<CharacterSheetData>) =>
-  combatOptions(sheet(data))?.parts.map((part) => [part.title, part.rows.map((row) => [row.name, ...row.uses.map((use) => use.feature)])])
+  combatOptions(sheet(data))?.parts.map((part) => [part.title, part.rows.map((row) => [row.name, ...row.charges.map((c) => c.feature)])])
 
 describe('the parts of the Combat options', () => {
   it('are Actions with the attacks first, Bonus actions, Reactions and Other features, in the sheet’s order', () => {
     const data = {
       attacks: [mace],
-      actions: { actions: [line('Dodge'), line('Aid')], bonusActions: [line('Dash')], reactions: [line('Parry')] },
+      actionLines: { actions: [line('Dodge'), line('Aid')], bonusActions: [line('Dash')], reactions: [line('Parry')] },
       limitedFeatures: [feature('Action Surge')],
     }
     expect(parts(data)).toEqual([
@@ -41,11 +41,11 @@ describe('the parts of the Combat options', () => {
   })
 
   it('leave out an empty part', () => {
-    expect(parts({ actions: { actions: [], bonusActions: [], reactions: [line('Parry')] } })).toEqual([['Reactions', [['Parry']]]])
+    expect(parts({ actionLines: { actions: [], bonusActions: [], reactions: [line('Parry')] } })).toEqual([['Reactions', [['Parry']]]])
   })
 
   it('come with the spell slots', () => {
-    expect(combatOptions(sheet({ spells: { slots: [{ level: 1, total: 4 }], known: [], canPrepare: [] } }))).toEqual({ slots: [{ level: 1, total: 4 }], parts: [], importedBefore: false })
+    expect(combatOptions(sheet({ spells: { slots: [{ level: 1, total: 4 }], known: [], canPrepare: [] } }))).toEqual({ slots: [{ level: 1, total: 4 }], parts: [], needsReimport: false })
   })
 
   it('are nothing at all when the sheet has none', () => {
@@ -53,8 +53,8 @@ describe('the parts of the Combat options', () => {
   })
 
   it('say when the sheet was imported before its action lines were read, and hold what it has', () => {
-    expect(combatOptions(sheet({ actions: null }))).toEqual({ slots: [], parts: [], importedBefore: true })
-    expect(parts({ actions: null, attacks: [mace], limitedFeatures: [feature('Rage')] })).toEqual([['Actions', [['Mace']]], ['Other features', [['Rage', 'Rage']]]])
+    expect(combatOptions(sheet({ actionLines: null }))).toEqual({ slots: [], parts: [], needsReimport: true })
+    expect(parts({ actionLines: null, attacks: [mace], limitedFeatures: [feature('Rage')] })).toEqual([['Actions', [['Mace']]], ['Other features', [['Rage', 'Rage']]]])
   })
 })
 
@@ -76,7 +76,7 @@ describe('where a limited-use feature goes', () => {
   const none = { actions: [], bonusActions: [], reactions: [] }
 
   it('with the action of its name, whatever the case', () => {
-    expect(parts({ actions: { ...none, bonusActions: [line('Rage')] }, limitedFeatures: [feature('rage')] })).toEqual([['Bonus actions', [['Rage', 'rage']]]])
+    expect(parts({ actionLines: { ...none, bonusActions: [line('Rage')] }, limitedFeatures: [feature('rage')] })).toEqual([['Bonus actions', [['Rage', 'rage']]]])
   })
 
   it.each([
@@ -85,45 +85,45 @@ describe('where a limited-use feature goes', () => {
     ['Second Wind (1d10+2) (bonus)', 'Second Wind [1d10 (max 12)]'],
     ['Second Wind (1d10 (max 12))', 'Second Wind'],
   ])('compares names without brackets at the end: %s and %s', (action, name) => {
-    expect(parts({ actions: { ...none, bonusActions: [line(action)] }, limitedFeatures: [feature(name)] })).toEqual([['Bonus actions', [[action, name]]]])
+    expect(parts({ actionLines: { ...none, bonusActions: [line(action)] }, limitedFeatures: [feature(name)] })).toEqual([['Bonus actions', [[action, name]]]])
   })
 
   it('does not drop brackets in the middle of a name', () => {
-    expect(parts({ actions: { ...none, actions: [line('Form (Bear) of Dread')] }, limitedFeatures: [feature('Form')] })!.map(([title]) => title)).toEqual(['Actions', 'Other features'])
+    expect(parts({ actionLines: { ...none, actions: [line('Form (Bear) of Dread')] }, limitedFeatures: [feature('Form')] })!.map(([title]) => title)).toEqual(['Actions', 'Other features'])
   })
 
   it('with every action of its name or named "<feature>: …", also of another kind', () => {
     const actions = { actions: [line('Channel Divinity: Turn Undead'), line('Channel Divinity: Radiance (60 ft)')], bonusActions: [line('Channel Divinity')], reactions: [line('Channel Divinities')] }
-    expect(parts({ actions, limitedFeatures: [feature('Channel Divinity (x2)')] })).toEqual([
+    expect(parts({ actionLines: actions, limitedFeatures: [feature('Channel Divinity (x2)')] })).toEqual([
       ['Actions', [['Channel Divinity: Turn Undead', 'Channel Divinity (x2)'], ['Channel Divinity: Radiance (60 ft)', 'Channel Divinity (x2)']]],
       ['Bonus actions', [['Channel Divinity', 'Channel Divinity (x2)']]],
       ['Reactions', [['Channel Divinities']]],
     ])
   })
 
-  it('shows the same uses with each of its actions', () => {
-    const [first, second] = combatOptions(sheet({ actions: { ...none, actions: [line('Rally: Aid'), line('Rally: Charge')] }, limitedFeatures: [feature('Rally')] }))!.parts[0].rows
-    expect(first.uses).toEqual([{ feature: 'Rally', sameName: true, uses: '2', recovery: 'short rest' }])
-    expect(second.uses).toEqual(first.uses)
+  it('shows the same Charges with each of its actions', () => {
+    const [first, second] = combatOptions(sheet({ actionLines: { ...none, actions: [line('Rally: Aid'), line('Rally: Charge')] }, limitedFeatures: [feature('Rally')] }))!.parts[0].rows
+    expect(first.charges).toEqual([{ feature: 'Rally', sameName: true, max: '2', recovery: 'short rest' }])
+    expect(second.charges).toEqual(first.charges)
   })
 
   it('else with the action of the same source, which has another name', () => {
-    const data = { actions: { ...none, bonusActions: [line('Font of Magic', 'Boots', 'Sorcerer: Font of Magic')] }, limitedFeatures: [feature('Sorcery Points', 'Sorcerer: Font of Magic')] }
+    const data = { actionLines: { ...none, bonusActions: [line('Font of Magic', 'Boots', 'Sorcerer: Font of Magic')] }, limitedFeatures: [feature('Sorcery Points', 'Sorcerer: Font of Magic')] }
     expect(combatOptions(sheet(data))!.parts).toEqual([
-      { title: 'Bonus actions', rows: [{ name: 'Font of Magic', detail: null, uses: [{ feature: 'Sorcery Points', sameName: false, uses: '2', recovery: 'short rest' }] }] },
+      { title: 'Bonus actions', rows: [{ name: 'Font of Magic', detail: null, charges: [{ feature: 'Sorcery Points', sameName: false, max: '2', recovery: 'short rest' }] }] },
     ])
   })
 
   it('by name rather than by source when both match', () => {
     const actions = { ...none, actions: [line('Bless', 'Cleric: Gift'), line('Smite', 'Paladin: Smite')] }
-    expect(parts({ actions, limitedFeatures: [feature('Smite', 'Cleric: Gift')] })).toEqual([['Actions', [['Bless'], ['Smite', 'Smite']]]])
+    expect(parts({ actionLines: actions, limitedFeatures: [feature('Smite', 'Cleric: Gift')] })).toEqual([['Actions', [['Bless'], ['Smite', 'Smite']]]])
   })
 
   it('under Other features when nothing matches, two without a source included', () => {
-    expect(parts({ actions: { ...none, actions: [line('Dodge')] }, limitedFeatures: [feature('Action Surge')] })).toEqual([['Actions', [['Dodge']]], ['Other features', [['Action Surge', 'Action Surge']]]])
+    expect(parts({ actionLines: { ...none, actions: [line('Dodge')] }, limitedFeatures: [feature('Action Surge')] })).toEqual([['Actions', [['Dodge']]], ['Other features', [['Action Surge', 'Action Surge']]]])
   })
 
   it('never by a name that is nothing but brackets', () => {
-    expect(parts({ actions: { ...none, actions: [line('(see notes)'), line(': x')] }, limitedFeatures: [feature('(any)')] })!.map(([title]) => title)).toEqual(['Actions', 'Other features'])
+    expect(parts({ actionLines: { ...none, actions: [line('(see notes)'), line(': x')] }, limitedFeatures: [feature('(any)')] })!.map(([title]) => title)).toEqual(['Actions', 'Other features'])
   })
 })

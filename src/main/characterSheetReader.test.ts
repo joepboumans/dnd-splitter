@@ -203,7 +203,7 @@ describe('readCharacterSheet: attacks and features', () => {
       fields: { 'Bonus Action 1': 'Second Wind (1d10+2)', 'Bonus Action 2': 'Shout at the goblin' },
       tooltips: { 'Bonus Action 1': 'The "Second Wind" bonus action was gained from: \u2022 Fighter: Second Wind' },
     }))
-    expect(data.actions).toEqual({
+    expect(data.actionLines).toEqual({
       actions: [
         { text: 'Channel Divinity: Turn Undead', sources: ['Cleric: Channel Divinity: Turn Undead'] },
         { text: 'Channel Divinity: Radiance of the Dawn', sources: ['Light Domain: Channel Divinity: Radiance of the Dawn'] },
@@ -224,12 +224,12 @@ describe('readCharacterSheet: attacks and features', () => {
     ['other words', 'Type a bonus action here', []],
   ])('reads a tooltip with %s', async (_, tooltip, sources) => {
     const { data } = await readCharacterSheet(await characterSheetPdf({ fields: { 'Bonus Action 1': 'Dash' }, tooltips: { 'Bonus Action 1': tooltip } }))
-    expect(data.actions!.bonusActions).toEqual([{ text: 'Dash', sources }])
+    expect(data.actionLines!.bonusActions).toEqual([{ text: 'Dash', sources }])
   })
 
   it('lists missing action lines as unread, once for each kind', async () => {
     const { data, unreadFields } = await readCharacterSheet(await characterSheetPdf({ omit: [/^(Bonus )?Action /, /^Reaction /] }))
-    expect(data.actions).toEqual({ actions: [], bonusActions: [], reactions: [] })
+    expect(data.actionLines).toEqual({ actions: [], bonusActions: [], reactions: [] })
     expect(unreadFields.sort()).toEqual(['Action N', 'Bonus Action N', 'Reaction N'])
   })
 

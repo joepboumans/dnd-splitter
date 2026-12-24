@@ -115,7 +115,7 @@ export interface CharacterSheetData {
   feats: SheetFeat[]
   limitedFeatures: SheetLimitedFeature[]
   /** Null on a sheet imported before the app read these (#435): only a Re-import can tell whether it has any. */
-  actions: SheetActions | null
+  actionLines: SheetActions | null
   spells: SheetSpells
 }
 
@@ -141,6 +141,12 @@ export interface CharacterSheet extends CharacterSheetReading {
  */
 export type SheetChange = 'changed' | 'no-change-seen' | 'not-followed'
 
+/** "+5 to hit · 1d6+2 Bludgeoning · Melee"; a save stays as the sheet has it, "DC 15". */
+export function attackLine({ toHit, damage, damageType, range }: SheetAttack): string {
+  const hit = toHit && /^[+\-−]?\d/.test(toHit) ? `${toHit} to hit` : toHit
+  return [hit, [damage, damageType].filter(Boolean).join(' '), range].filter(Boolean).join(' · ')
+}
+
 /** What a PC made from a sheet is called: the sheet's character, or the PDF's file name when the sheet has no name. */
 export function characterName(sheet: CharacterSheet): string {
   return sheet.data.header.name?.trim() || pdfName(sheet).replace(/\.pdf$/i, '').trim() || 'PC'
@@ -157,10 +163,10 @@ export function pdfName({ pdfPath }: Pick<CharacterSheet, 'pdfPath'>): string {
  */
 export function storedCharacterSheet(stored: unknown): CharacterSheet | null {
   if (!isRecord(stored) || !isRecord(stored.data)) return null
-  const { header, abilities, skills, attacks, classFeatures, feats, limitedFeatures, actions, spells } = stored.data
+  const { header, abilities, skills, attacks, classFeatures, feats, limitedFeatures, actionLines, spells } = stored.data
   const h = isRecord(header) ? header : {}
   const s = isRecord(spells) ? spells : {}
-  const lines = isRecord(actions) ? actions : {}
+  const lines = isRecord(actionLines) ? actionLines : {}
   return {
     pdfPath: text(stored.pdfPath) ?? '',
     importedAt: number(stored.importedAt) ?? 0,
@@ -191,7 +197,7 @@ export function storedCharacterSheet(stored: unknown): CharacterSheet | null {
       classFeatures: text(classFeatures),
       feats: rows(feats, (f) => named(f, (name) => ({ name, note: text(f.note), description: text(f.description) }))),
       limitedFeatures: rows(limitedFeatures, (f) => named(f, (name) => ({ name, uses: text(f.uses), recovery: text(f.recovery), sources: texts(f.sources) }))),
-      actions: actions === undefined || actions === null ? null : { actions: actionLines(lines.actions), bonusActions: actionLines(lines.bonusActions), reactions: actionLines(lines.reactions) },
+      actionLines: actionLines === undefined || actionLines === null ? null : { actions: actionRows(lines.actions), bonusActions: actionRows(lines.bonusActions), reactions: actionRows(lines.reactions) },
       spells: {
         slots: rows(s.slots, ({ level, total }) => isNumber(level) && isNumber(total) && { level, total }),
         known: rows(s.known, (k) => named(k, (name) => ({ ...spell(name, k), group: SPELL_GROUPS.find((g) => g === k.group) ?? 'known' }))),
@@ -216,7 +222,7 @@ const number = (v: unknown) => (isNumber(v) ? v : null)
 const named = <T>(row: Stored, read: (name: string) => T): T | false => typeof row.name === 'string' && read(row.name)
 const spell = (name: string, row: Stored): SheetSpell => ({ name, level: number(row.level) })
 
-const actionLines = (list: unknown): SheetAction[] => rows(list, (a) => typeof a.text === 'string' && { text: a.text, sources: texts(a.sources) })
+const actionRows = (list: unknown): SheetAction[] => rows(list, (a) => typeof a.text === 'string' && { text: a.text, sources: texts(a.sources) })
 
 /** The rows `read` can make something of. */
 function rows<T>(list: unknown, read: (row: Stored) => T | false): T[] {

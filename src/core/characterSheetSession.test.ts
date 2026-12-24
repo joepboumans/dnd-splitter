@@ -18,7 +18,7 @@ const sheet = (changes: Partial<CharacterSheet> = {}): CharacterSheet => ({
     classFeatures: 'Channel Divinity',
     feats: [{ name: 'War Caster', note: null, description: 'Advantage on saves' }],
     limitedFeatures: [{ name: 'Turn Undead', uses: '2', recovery: 'short rest', sources: ['Cleric: Turn Undead'] }],
-    actions: { actions: [{ text: 'Turn Undead', sources: ['Cleric: Turn Undead'] }], bonusActions: [], reactions: [{ text: 'Warding Flare', sources: [] }] },
+    actionLines: { actions: [{ text: 'Turn Undead', sources: ['Cleric: Turn Undead'] }], bonusActions: [], reactions: [{ text: 'Warding Flare', sources: [] }] },
     spells: {
       slots: [{ level: 1, total: 4 }],
       known: [{ name: 'Guidance', level: 0, group: 'cantrip' }],
@@ -158,21 +158,21 @@ describe('the action lines of a saved Character Sheet (#435)', () => {
 
   it('are null on a sheet imported before the app read them, and stay so, unlike on one without any', () => {
     const old = reloaded((data) => {
-      delete data.actions
+      delete data.actionLines
       data.limitedFeatures = [{ name: 'Turn Undead', uses: '2', recovery: 'short rest' }]
     })
-    expect(old).toEqual({ ...sheet().data, actions: null, limitedFeatures: [{ name: 'Turn Undead', uses: '2', recovery: 'short rest', sources: [] }] })
+    expect(old).toEqual({ ...sheet().data, actionLines: null, limitedFeatures: [{ name: 'Turn Undead', uses: '2', recovery: 'short rest', sources: [] }] })
     const none = { actions: [], bonusActions: [], reactions: [] }
-    expect(reloaded((data) => Object.assign(data, { actions: none })).actions).toEqual(none)
+    expect(reloaded((data) => Object.assign(data, { actionLines: none })).actionLines).toEqual(none)
   })
 
   it('load as blank where they are damaged', () => {
-    expect(reloaded((data) => Object.assign(data, { actions: 'all of them' })).actions).toEqual({ actions: [], bonusActions: [], reactions: [] })
+    expect(reloaded((data) => Object.assign(data, { actionLines: 'all of them' })).actionLines).toEqual({ actions: [], bonusActions: [], reactions: [] })
     const damaged = reloaded((data) => {
-      data.actions = { actions: [null, { sources: ['x'] }, { text: 'Dash', sources: 'Rogue' }], bonusActions: { evil: true }, reactions: [{ text: 'Parry', sources: [3, 'Fighter: Parry'] }] }
+      data.actionLines = { actions: [null, { sources: ['x'] }, { text: 'Dash', sources: 'Rogue' }], bonusActions: { evil: true }, reactions: [{ text: 'Parry', sources: [3, 'Fighter: Parry'] }] }
       data.limitedFeatures = [{ name: 'Rage', uses: '2', recovery: 'dawn', sources: { evil: true } }]
     })
-    expect(damaged.actions).toEqual({ actions: [{ text: 'Dash', sources: [] }], bonusActions: [], reactions: [{ text: 'Parry', sources: ['Fighter: Parry'] }] })
+    expect(damaged.actionLines).toEqual({ actions: [{ text: 'Dash', sources: [] }], bonusActions: [], reactions: [{ text: 'Parry', sources: ['Fighter: Parry'] }] })
     expect(damaged.limitedFeatures).toEqual([{ name: 'Rage', uses: '2', recovery: 'dawn', sources: [] }])
   })
 })

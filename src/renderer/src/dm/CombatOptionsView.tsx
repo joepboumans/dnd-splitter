@@ -1,16 +1,16 @@
 // A PC's Combat options (#413) as the DM reads them: spell slots, then a part each for what its turn allows.
 import type { CharacterSheet } from '../../../core/characterSheet'
-import { combatOptions, type OptionUses } from '../../../core/combatOptions'
-import { ordinal, Section } from './CharacterSheetView'
+import { combatOptions, type OptionCharges } from '../../../core/combatOptions'
+import { ordinal, Section } from './characterSheetParts'
 
 /** Nothing when the sheet gives the PC nothing to do in a fight. */
 export function CombatOptionsView({ pcName, sheet }: { pcName: string; sheet: CharacterSheet }) {
   const options = combatOptions(sheet)
   if (!options) return null
-  const { slots, parts, importedBefore } = options
+  const { slots, parts, needsReimport } = options
   return (
     <section className="stat-block combat-options" aria-label={`Combat options of ${pcName}`}>
-      {importedBefore && (
+      {needsReimport && (
         <p className="ended-notice" role="status">
           Imported before the app read actions, bonus actions and reactions. Re-import fills them in.
         </p>
@@ -35,9 +35,9 @@ export function CombatOptionsView({ pcName, sheet }: { pcName: string; sheet: Ch
               <li key={i}>
                 <strong>{row.name}</strong>
                 {row.detail && <span className="muted">{row.detail}</span>}
-                {row.uses.map((uses, i) => (
+                {row.charges.map((charges, i) => (
                   <span key={i} className="muted">
-                    {usesLine(uses)}
+                    {chargesLine(charges)}
                   </span>
                 ))}
               </li>
@@ -50,7 +50,7 @@ export function CombatOptionsView({ pcName, sheet }: { pcName: string; sheet: Ch
 }
 
 /** "2 uses · back after short rest", with the feature's name in front when the option has another. */
-function usesLine({ feature, sameName, uses, recovery }: OptionUses): string {
-  const count = !uses ? 'uses not on the sheet' : /^\d+$/.test(uses) ? `${uses} ${uses === '1' ? 'use' : 'uses'}` : `uses: ${uses}`
+function chargesLine({ feature, sameName, max, recovery }: OptionCharges): string {
+  const count = !max ? 'uses not on the sheet' : /^\d+$/.test(max) ? `${max} ${max === '1' ? 'use' : 'uses'}` : `uses: ${max}`
   return (sameName ? '' : `${feature}: `) + [count, recovery && `back after ${recovery}`].filter(Boolean).join(' · ')
 }

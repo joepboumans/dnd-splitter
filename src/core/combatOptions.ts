@@ -1,14 +1,16 @@
 // A PC's Combat options (#413): what it can do in a fight, worked out from its Character Sheet. Pure: the DM Screen
 // draws it.
-import type { CharacterSheet, SheetAction, SheetAttack, SheetLimitedFeature, SheetSpellSlots } from './characterSheet'
+import { attackLine, type CharacterSheet, type SheetAction, type SheetLimitedFeature, type SheetSpellSlots } from './characterSheet'
 
-/** A limited-use feature as shown with an option. */
-export interface OptionUses {
+/** The Charges of a limited-use feature, as shown with an option. */
+export interface OptionCharges {
   /** The feature's name on the sheet. */
   feature: string
   /** Whether the option is named after the feature, so its name need not be shown again. */
   sameName: boolean
-  uses: string | null
+  /** How many, in the sheet's words; null when it does not say. */
+  max: string | null
+  /** When they come back, in the sheet's words; null when it does not say. */
   recovery: string | null
 }
 
@@ -17,8 +19,8 @@ export interface CombatOption {
   name: string
   /** An attack's to hit, damage and range. */
   detail: string | null
-  /** The limited-use features it uses; several options of one feature show the same uses. */
-  uses: OptionUses[]
+  /** Those of each limited-use feature it belongs to; several options of one feature show the same Charges. */
+  charges: OptionCharges[]
 }
 
 export interface CombatOptionsPart {
@@ -31,38 +33,32 @@ export interface CombatOptions {
   /** In order; one with nothing in it is left out. */
   parts: CombatOptionsPart[]
   /** The sheet was imported before the app read its action lines: a Re-import fills in the rest. */
-  importedBefore: boolean
+  needsReimport: boolean
 }
 
 /** What the sheet gives its PC to do in a fight, or null when that is nothing. */
 export function combatOptions({ data }: Pick<CharacterSheet, 'data'>): CombatOptions | null {
   const { attacks, limitedFeatures, spells } = data
-  const { actions, bonusActions, reactions } = data.actions ?? { actions: [], bonusActions: [], reactions: [] }
+  const { actions, bonusActions, reactions } = data.actionLines ?? { actions: [], bonusActions: [], reactions: [] }
   const placed = limitedFeatures.map((feature) => ({ feature, ...linesOf(feature, [...actions, ...bonusActions, ...reactions]) }))
   const options = (lines: SheetAction[]): CombatOption[] =>
     lines.map((line) => ({
       name: line.text,
       detail: null,
-      uses: placed.filter(({ lines }) => lines.includes(line)).map(({ feature, sameName }) => usesOf(feature, sameName)),
+      charges: placed.filter(({ lines }) => lines.includes(line)).map(({ feature, sameName }) => chargesOf(feature, sameName)),
     }))
   const all: CombatOptionsPart[] = [
-    { title: 'Actions', rows: [...attacks.map((attack) => ({ name: attack.name, detail: attackLine(attack) || null, uses: [] })), ...options(actions)] },
+    { title: 'Actions', rows: [...attacks.map((attack) => ({ name: attack.name, detail: attackLine(attack) || null, charges: [] })), ...options(actions)] },
     { title: 'Bonus actions', rows: options(bonusActions) },
     { title: 'Reactions', rows: options(reactions) },
-    { title: 'Other features', rows: placed.filter(({ lines }) => !lines.length).map(({ feature }) => ({ name: feature.name, detail: null, uses: [usesOf(feature, true)] })) },
+    { title: 'Other features', rows: placed.filter(({ lines }) => !lines.length).map(({ feature }) => ({ name: feature.name, detail: null, charges: [chargesOf(feature, true)] })) },
   ]
   const parts = all.filter((part) => part.rows.length)
-  const importedBefore = data.actions === null
-  return spells.slots.length || parts.length || importedBefore ? { slots: spells.slots, parts, importedBefore } : null
+  const needsReimport = data.actionLines === null
+  return spells.slots.length || parts.length || needsReimport ? { slots: spells.slots, parts, needsReimport } : null
 }
 
-/** "+5 to hit · 1d6+2 Bludgeoning · Melee"; a save stays as the sheet has it, "DC 15". */
-export function attackLine({ toHit, damage, damageType, range }: SheetAttack): string {
-  const hit = toHit && /^[+\-−]?\d/.test(toHit) ? `${toHit} to hit` : toHit
-  return [hit, [damage, damageType].filter(Boolean).join(' '), range].filter(Boolean).join(' · ')
-}
-
-const usesOf = ({ name, uses, recovery }: SheetLimitedFeature, sameName: boolean): OptionUses => ({ feature: name, sameName, uses, recovery })
+const chargesOf = ({ name, uses, recovery }: SheetLimitedFeature, sameName: boolean): OptionCharges => ({ feature: name, sameName, max: uses, recovery })
 
 /**
  * The action lines a limited-use feature belongs to; matched, never guessed. First those with its name or named

@@ -294,7 +294,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     const files = unzipSync(readFileSync(saved))
     const json = JSON.parse(strFromU8(files['project.json']))
     const { data } = json.state.prep.pcs[0].sheet
-    delete data.actions
+    delete data.actionLines
     for (const feature of data.limitedFeatures) delete feature.sources
     const old = join(folder, 'old.dndsplit')
     writeFileSync(old, zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) }))

@@ -1,9 +1,8 @@
 // A PC's Character Sheet (#277) as the DM reads it in the Detail window: read-only, laid out like a Stat Block. Its spell slots and
 // limited-use features are in the Combat options instead (CombatOptionsView.tsx).
-import type { ReactNode } from 'react'
-import { SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
-import { attackLine } from '../../../core/combatOptions'
+import { attackLine, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
 import { formatBonus } from '../../../core/library'
+import { ordinal, Section } from './characterSheetParts'
 
 const GROUP_TITLES: Record<SheetSpellGroup, string> = {
   cantrip: 'Cantrips',
@@ -18,7 +17,6 @@ const GROUP_TITLES: Record<SheetSpellGroup, string> = {
 const BLANK = '–'
 const plain = (value: string | number | null) => (value === null || value === '' ? BLANK : String(value))
 const bonus = (value: number | null) => (value === null ? BLANK : formatBonus(value))
-export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`
 
 export function CharacterSheetView({ pcName, sheet }: { pcName: string; sheet: CharacterSheet }) {
   const { header: h, abilities, skills, attacks, classFeatures, feats, spells } = sheet.data
@@ -114,15 +112,6 @@ export function CharacterSheetView({ pcName, sheet }: { pcName: string; sheet: C
         </Section>
       )}
     </article>
-  )
-}
-
-export function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="sb-section" aria-label={title}>
-      <h4>{title}</h4>
-      {children}
-    </section>
   )
 }
 

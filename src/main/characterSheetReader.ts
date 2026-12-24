@@ -29,7 +29,7 @@ export async function readCharacterSheet(bytes: Uint8Array): Promise<CharacterSh
     classFeatures: reader.text('Class Features'),
     feats: readFeats(reader),
     limitedFeatures: readLimitedFeatures(reader),
-    actions: {
+    actionLines: {
       actions: readActions(reader, 'Action '),
       bonusActions: readActions(reader, 'Bonus Action '),
       reactions: readActions(reader, 'Reaction '),
