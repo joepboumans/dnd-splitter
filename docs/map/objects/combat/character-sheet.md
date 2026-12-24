@@ -61,7 +61,7 @@ Citations: `src/core/characterSheet.ts:88`, `:155`, `:158`, `:164`, `:173`, `:18
 `src/core/sheetTracking.ts:7`, `:47`, `:57`, `:69`, `:76`, `:93`, `:106`; `src/core/types.ts:156`;
 `src/core/session/combat.ts:277`, `:283`, `:289`, `:729`; `src/core/session/index.ts:596`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:50`, `:82`, `:163`;
-`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:499`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
+`src/main/index.ts:378`, `:944`; `src/renderer/src/dm/App.tsx:500`; `src/renderer/src/dm/DetailWindow.tsx:52`, `:189`.
 
 ## Connected to
 
