@@ -108,7 +108,7 @@ function FogOptions({
 
 function TableViewRectRotation({ model, dispatch }: { model: DmViewModel; dispatch: Dispatch }) {
   return (
-    <div className="field">
+    <div className="field turns">
       <span>Rotation</span>
       <div className="segmented">
         {([0, 90, 180, 270] as Rotation[]).map((rotation) => (

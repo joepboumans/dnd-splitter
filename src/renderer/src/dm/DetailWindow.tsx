@@ -116,12 +116,14 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmViewModel
   const reason = tokenHiddenReason(token)
   return (
     <>
-      <div className="row hp-fields">
+      <div className="row wrap hp-fields">
         <HpBox tokenId={token.id} name={token.name} dispatch={dispatch} />
         {!inCombat && <HealthToggle tokenId={token.id} name={token.name} health={token.health} hidden={token.healthHidden} dispatch={dispatch} />}
-        {(['current', 'max', 'temp'] as const).map((field) => (
-          <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
-        ))}
+        <div className="row hp-fields">
+          {(['current', 'max', 'temp'] as const).map((field) => (
+            <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
+          ))}
+        </div>
       </div>
       <div className="token-fields">
         <label className="field">
