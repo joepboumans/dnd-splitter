@@ -150,7 +150,8 @@ monitor's number in its top-left corner to help you choose. The app remembers yo
 window Fullscreen on the Table Display, or Windowed next to the DM View. Picking another Table Display while the window
 is shown moves it there. Escape on a Fullscreen Table View window switches it to Windowed.
 
-**Appearance…** in the File dialog picks the DM View's Theme: Default, Dark, Light, Parchment or High contrast. A first
+**Appearance…** in the File dialog picks the Theme: Default, Dark, Light, Parchment or High contrast. It colours the DM
+View and, on both screens at once, what is drawn on the Map. A first
 start is in Default, and an update from v1.3.0 or older moves you from Dark to Default once; pick Dark again and it stays.
 **Customise** makes a copy to edit, and **Export…** and **Import…** share a Theme as a `.theme.json` file; colours
 missing from a file are Dark's. The Theme is kept on this computer, not in the Project.

@@ -1,13 +1,22 @@
 /**
- * Themes (#177, #182): the colours of the DM View's own controls, one CSS variable per role. A device setting kept
- * in settings.json, never in a Project. Meaning colours (health, damage types, PC colours, Conditions, Tokens, Effect
- * Markers), the Map, the Fog and the Table View window are not Theme roles.
+ * Themes (#177, #182, ADR-0037): the colours of the DM View's own controls and of what both screens draw on the Map, one
+ * per role; on the DM View each is a CSS variable too. A device setting kept in settings.json, never in a Project.
+ * Meaning colours (health, damage types, PC and side colours, Concentration), picked colours, the Grid, the Ruler, the
+ * Fog and the Backdrop are not Theme roles.
  */
+
+/** What both screens draw on the Map; drawing code asks for one with `mapColour` (render/mapColours.ts). */
+export const MAP_ROLES = [
+  'map-table-view', 'map-table-view-zoomed', 'map-selection', 'map-area-revealed', 'map-area-hidden', 'map-path', 'map-turn',
+  'map-ping', 'map-placer', 'map-token', 'map-marker', 'map-condition', 'map-custom-condition',
+] as const
+export type MapRole = (typeof MAP_ROLES)[number]
 
 export const THEME_ROLES = [
   'bg', 'panel', 'panel-2', 'line', 'text', 'muted', 'accent', 'accent-ink', 'danger', 'gold', 'amber',
   'input-bg', 'primary', 'primary-line', 'danger-text', 'danger-line', 'toast-bg', 'toast-text', 'banner',
   'accent-soft', 'selected-bg', 'notice-bg', 'chip', 'heading', 'rule', 'shadow', 'backdrop',
+  ...MAP_ROLES,
 ] as const
 export type ThemeRole = (typeof THEME_ROLES)[number]
 
@@ -33,6 +42,13 @@ export interface Appearance {
   custom: Theme[]
 }
 
+/** The colours of what is drawn on the Map in every Theme but Default, as they were before Themes had them. */
+const MAP_COLOURS_BEFORE_THEMES: Record<MapRole, string> = {
+  'map-table-view': '#5ee0ff', 'map-table-view-zoomed': '#ffb347', 'map-selection': '#ffd34d', 'map-area-revealed': '#55d68a',
+  'map-area-hidden': '#e0605a', 'map-path': '#7fd4ff', 'map-turn': '#ffc83d', 'map-ping': '#ff9d1a', 'map-placer': '#4070ff',
+  'map-token': '#b33a3a', 'map-marker': '#ff7a1a', 'map-condition': '#1c1f26', 'map-custom-condition': '#4a3a6a',
+}
+
 /** The Theme of a first start, and the one in use when the chosen Theme is gone (#417). styles.css repeats its colours. */
 export const DEFAULT: Theme = {
   name: 'Default',
@@ -43,6 +59,9 @@ export const DEFAULT: Theme = {
     'input-bg': '#11111b', primary: '#574a78', 'primary-line': '#cba6f7', 'danger-text': '#f38ba8', 'danger-line': '#7d4a5e',
     'toast-bg': '#4b2b3a', 'toast-text': '#f5d5de', banner: '#1e1e2e', 'accent-soft': '#3a3352', 'selected-bg': '#3a3740',
     'notice-bg': '#4a4336', chip: '#45475a', heading: '#f9e2af', rule: '#585b70', shadow: 'rgba(0, 0, 0, 0.48)', backdrop: 'rgba(17, 17, 27, 0.7)',
+    'map-table-view': '#94e2d5', 'map-table-view-zoomed': '#fab387', 'map-selection': '#cba6f7', 'map-area-revealed': '#a6e3a1',
+    'map-area-hidden': '#f38ba8', 'map-path': '#89b4fa', 'map-turn': '#f9e2af', 'map-ping': '#fab387', 'map-placer': '#89b4fa',
+    'map-token': '#f38ba8', 'map-marker': '#fab387', 'map-condition': '#1e1e2e', 'map-custom-condition': '#574a78',
   },
 }
 
@@ -56,6 +75,7 @@ export const DARK: Theme = {
     'input-bg': '#111318', primary: '#2a6f80', 'primary-line': '#3a8fa3', 'danger-text': '#ffb4ae', 'danger-line': '#6e3431',
     'toast-bg': '#5a2422', 'toast-text': '#ffe1de', banner: '#13252d', 'accent-soft': '#16303a', 'selected-bg': '#2b2a20',
     'notice-bg': '#4a3b12', chip: '#2b3040', heading: '#e8907c', rule: '#8a3a2e', shadow: 'rgba(0, 0, 0, 0.5)', backdrop: '#000a',
+    ...MAP_COLOURS_BEFORE_THEMES,
   },
 }
 
@@ -71,6 +91,7 @@ export const READY_MADE_THEMES: Theme[] = [
       'input-bg': '#ffffff', primary: '#cfe8ef', 'primary-line': '#0a6c85', 'danger-text': '#a1261e', 'danger-line': '#e3a19c',
       'toast-bg': '#fbe3e1', 'toast-text': '#6b1410', banner: '#dff1f6', 'accent-soft': '#cdeaf2', 'selected-bg': '#fbf1d0',
       'notice-bg': '#fbecc0', chip: '#dde1e8', heading: '#9c3b22', rule: '#c98a78', shadow: 'rgba(0, 0, 0, 0.2)', backdrop: 'rgba(0, 0, 0, 0.35)',
+      ...MAP_COLOURS_BEFORE_THEMES,
     },
   },
   {
@@ -82,6 +103,7 @@ export const READY_MADE_THEMES: Theme[] = [
       'input-bg': '#fffaf0', primary: '#e2cfa5', 'primary-line': '#7a3b12', 'danger-text': '#952215', 'danger-line': '#d49a8c',
       'toast-bg': '#f3d6cc', 'toast-text': '#5e1508', banner: '#e9d7b0', 'accent-soft': '#e4cfa6', 'selected-bg': '#f1e2b6',
       'notice-bg': '#efd99a', chip: '#e0d1b0', heading: '#8a2f14', rule: '#b07a5a', shadow: 'rgba(60, 40, 10, 0.25)', backdrop: 'rgba(40, 25, 5, 0.4)',
+      ...MAP_COLOURS_BEFORE_THEMES,
     },
   },
   {
@@ -93,6 +115,7 @@ export const READY_MADE_THEMES: Theme[] = [
       'input-bg': '#000000', primary: '#003f4d', 'primary-line': '#00e5ff', 'danger-text': '#ffb4ae', 'danger-line': '#ff6b6b',
       'toast-bg': '#5a0000', 'toast-text': '#ffffff', banner: '#002a33', 'accent-soft': '#003a47', 'selected-bg': '#333000',
       'notice-bg': '#3d3000', chip: '#262626', heading: '#ffa98f', rule: '#ff7a5c', shadow: 'rgba(0, 0, 0, 0.8)', backdrop: 'rgba(0, 0, 0, 0.8)',
+      ...MAP_COLOURS_BEFORE_THEMES,
     },
   },
 ]
@@ -103,6 +126,17 @@ const FORMAT = 'dnd-splitter-theme'
 const COLOUR = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i
 
 export const isThemeColour = (value: unknown): value is string => typeof value === 'string' && COLOUR.test(value)
+
+/** A Theme colour as `#rrggbb`, without its transparency. */
+function opaqueHex(colour: string): string {
+  if (!colour.startsWith('#')) return `#${colour.match(/\d+/g)!.slice(0, 3).map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}`
+  const digits = colour.length < 7 ? [...colour.slice(1, 4)].map((d) => d + d).join('') : colour.slice(1, 7)
+  return `#${digits.toLowerCase()}`
+}
+
+/** What a Theme draws on the Map in, each `#rrggbb`: the form pixi, CSS and a colour field all take. */
+export type MapColours = Record<MapRole, string>
+export const mapColours = (theme: Theme): MapColours => Object.fromEntries(MAP_ROLES.map((role) => [role, opaqueHex(theme.colours[role])])) as MapColours
 
 /** The file Export writes. */
 export function themeFile(theme: Theme): string {

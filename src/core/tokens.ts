@@ -7,8 +7,6 @@ import type { Calibration, Point } from './types'
 /** How many Squares across a Token of each 5e size is. Tiny is 2.5 ft, centred in its Square. */
 const SQUARES_ACROSS: Record<CreatureSize, number> = { tiny: 0.5, small: 1, medium: 1, large: 2, huge: 3, gargantuan: 4 }
 
-export const DEFAULT_TOKEN_COLOUR = '#b33a3a'
-
 export function tokenSquares(size: CreatureSize): number {
   return SQUARES_ACROSS[size]
 }

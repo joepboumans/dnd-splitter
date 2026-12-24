@@ -24,7 +24,7 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 - `render()` draws the model; nothing Sent yet means `world.visible = false` (black).
 - Drawing helpers come from `src/renderer/src/render/` (shared with the DM View); Strip and Handouts from
   `src/renderer/src/player/`.
-- `TableViewWindowModel` is the whole contract.
+- `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md), which comes by itself (`onTheme`).
 
 Citations: `src/renderer/src/player/main.ts:161`; `src/core/types.ts:890`; `src/core/session/index.ts:1248`;
 `src/core/session/state.ts:231`.

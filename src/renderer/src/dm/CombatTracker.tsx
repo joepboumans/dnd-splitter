@@ -407,7 +407,7 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
         {r.pc ? (
           <PcColourMark pc={r.pc} dispatch={dispatch} />
         ) : (
-          <span className="chip-face" style={r.token && !imageUrl ? { background: r.token.colour } : undefined}>
+          <span className="chip-face" style={r.token && !imageUrl ? { background: r.token.colour ?? 'var(--map-token)' } : undefined}>
             {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <UserIcon size={14} /> : r.kind === 'lair' ? <CastleTurretIcon size={14} /> : null}
           </span>
         )}

@@ -130,7 +130,7 @@ export function SpellEditor({
         )}
       </div>
       <EditorField label="Damage type">
-        <span className="token-swatch" style={{ background: damageColour(draft.damageType || undefined) }} />
+        <span className="token-swatch" style={{ background: damageColour(draft.damageType || undefined) ?? 'var(--map-marker)' }} />
         <select aria-label="Damage type" value={draft.damageType} onChange={(e) => set({ damageType: e.target.value as SpellDraft['damageType'] })}>
           <option value="">None</option>
           {DAMAGE_TYPES.map((type) => (

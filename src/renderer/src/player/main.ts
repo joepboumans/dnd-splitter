@@ -5,11 +5,13 @@ import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
 import type { TableViewWindowModel, Point, Rect } from '../../../core/types'
+import { currentTheme, mapColours } from '../../../shared/theme'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { paceFrames } from '../render/frames'
 import { drawGrid } from '../render/grid'
+import { setMapColours } from '../render/mapColours'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
@@ -35,6 +37,7 @@ declare global {
 }
 
 async function start() {
+  setMapColours(mapColours(currentTheme(api.initialAppearance)))
   const stage = document.getElementById('stage')!
   const app = new Application()
   await app.init({
@@ -203,6 +206,10 @@ async function start() {
     animations = animate
     receive(next)
     render()
+  })
+  // Only the colours change: what moves or fades goes on.
+  api.onTheme((theme) => {
+    if (setMapColours(mapColours(theme))) render()
   })
   app.ticker.add((ticker) => {
     tokens.tick(ticker.deltaMS)

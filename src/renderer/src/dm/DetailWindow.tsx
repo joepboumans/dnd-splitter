@@ -1,12 +1,13 @@
 // The detail window (ADR-0015): docked right of the Combat Tracker, it shows the selected Token, PC or Lair in full.
 // Which one, and whether it floats over the Map, is decided in combatTracker.ts; this only draws it.
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { ArrowsClockwiseIcon, EyeIcon, EyeSlashIcon, FileArrowUpIcon, XIcon } from '@phosphor-icons/react'
 import { pdfName, type SheetChange } from '../../../core/characterSheet'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmViewModel, PcView, TokenChanges, TokenView } from '../../../core/types'
 import type { Dispatch, DispatchResponse } from '../../../shared/api'
 import { api } from '../api'
+import { MapColoursContext } from './mapColoursContext'
 import { CharacterSheetView } from './CharacterSheetView'
 import { CombatOptionsView } from './CombatOptionsView'
 import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
@@ -111,6 +112,7 @@ function tokenHiddenReason(token: TokenView): string | null {
 
 /** A Token: HP (editable in and out of Combat), name, Token Label, colour and visibility, then its Stat Block. */
 function TokenDetails({ model, token, inCombat, dispatch }: { model: DmViewModel; token: TokenView; inCombat: boolean; dispatch: Dispatch }) {
+  const defaultColour = useContext(MapColoursContext)['map-token']
   const update = (changes: TokenChanges) => dispatch({ type: 'updateToken', tokenId: token.id, changes })
   const imageUrl = useTokenImageUrl(token.imageId)
   const reason = tokenHiddenReason(token)
@@ -145,7 +147,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmViewModel
         </label>
         <label className="field">
           <span>Colour</span>
-          <ColourField value={token.colour} onCommit={(colour) => update({ colour })} />
+          <ColourField value={token.colour ?? defaultColour} onCommit={(colour) => update({ colour })} />
         </label>
       </div>
       <div className="row">

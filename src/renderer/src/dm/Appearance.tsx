@@ -6,6 +6,7 @@ import {
   DEFAULT,
   isThemeColour,
   MAIN_ROLES,
+  MAP_ROLES,
   READY_MADE_THEMES,
   THEME_ROLES,
   uniqueThemeName,
@@ -18,7 +19,10 @@ import { isHexColour } from '../../../core/colour'
 import { Dialog, useAsk } from './dialogs'
 import { ColourField, TextField } from './fields'
 
-/** Puts a Theme on the DM View: its colour roles as CSS variables on <html>, and light or dark native controls. */
+/**
+ * Puts a Theme on the DM View's own controls: its colour roles as CSS variables on <html>, and light or dark native
+ * controls. The Map is drawn on a canvas and takes its colours from `MapView.setMapColours`.
+ */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement
   for (const role of THEME_ROLES) root.style.setProperty(`--${role}`, theme.colours[role])
@@ -138,7 +142,8 @@ export function AppearanceDialog({ appearance, onClose }: { appearance: Appearan
           {MAIN_ROLES.map(({ role, label }) => colourRow(role, label))}
           <details open={allColours} onToggle={(e) => setAllColours(e.currentTarget.open)}>
             <summary>All colours</summary>
-            {THEME_ROLES.filter((role) => !MAIN_ROLES.some((m) => m.role === role)).map((role) => colourRow(role, role))}
+            {/* The Map colours get their own section (#423). */}
+            {THEME_ROLES.filter((role) => !MAIN_ROLES.some((m) => m.role === role) && !(MAP_ROLES as readonly ThemeRole[]).includes(role)).map((role) => colourRow(role, role))}
           </details>
           <button className="danger" onClick={remove}>
             Delete Theme

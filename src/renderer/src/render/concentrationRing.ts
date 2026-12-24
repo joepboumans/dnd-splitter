@@ -17,7 +17,7 @@ export interface RingAt {
   width: number
 }
 
-/** Where the rings round a Token sit, inside out: the HP ring (DM only), the Concentration ring, the gold turn halo. */
+/** Where the rings round a Token sit, inside out: the HP ring (DM only), the Concentration ring, the turn halo. */
 export interface MarkRings {
   hp?: RingAt
   /** The blue band; its white outline under it is `outline` wide. */
@@ -30,7 +30,7 @@ export const edgeWidth = (r: number) => Math.max(1.5, r * 0.08)
 
 /**
  * The rings round a Token of radius `r`: the Concentration ring sits a gap outside what is drawn already (the HP
- * ring on the DM View, else the Token edge), and the gold turn halo stays outermost, moving out past it by the same gap.
+ * ring on the DM View, else the Token edge), and the turn halo stays outermost, moving out past it by the same gap.
  */
 export function markRings(r: number, shown: { hpRing: boolean; concentrating: boolean }): MarkRings {
   const ring = edgeWidth(r)

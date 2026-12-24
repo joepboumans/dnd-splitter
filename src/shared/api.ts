@@ -398,6 +398,8 @@ export interface DndSplitterApi {
   // Table View window
   /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). */
   onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean) => void): () => void
+  /** The Theme in use (#422): once the window is ready, before its first model, and at every change; apart from Send. */
+  onTheme(listener: (theme: Theme) => void): () => void
   /** Asks the main process to send the current models again. */
   ready(): void
 }
@@ -470,6 +472,7 @@ export const IPC = {
   appCommand: 'app:command',
   dmModel: 'model:dm',
   playerModel: 'model:player',
+  theme: 'app:theme',
   status: 'app:status',
   mapImage: 'map:image',
   tokenImage: 'token:image',

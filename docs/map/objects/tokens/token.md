@@ -22,7 +22,7 @@ Change: on Send, players see the Token travel it once, then it is cleared (ADR-0
 ## Shape
 
 - `Token`: `statBlockId`, `statBlockCopyId`, `number` (Goblin 1, 2), `name`, `label` (initials + number, `tokenLabel`),
-  `colour`, `size`, `centre` (Map pixels), `imageId`, `hiddenFromPlayers`, `healthHidden`, `path`.
+  `colour` (unset: the Theme's), `size`, `centre` (Map pixels), `imageId`, `hiddenFromPlayers`, `healthHidden`, `path`.
 - Commands in `applyTokens`: `addToken` (joins a running Combat at once, marked new, ADR-0015), `moveToken` (drops
   the Path), `moveTokenAlongPath`, `nudge`, `updateToken`, `removeToken` (drops its Combatant and HP).
 - Size and snapping: `tokenSquares`, `snapTokenCentre`, `isOnGrid`; movement in feet with the 5-10-5 rule

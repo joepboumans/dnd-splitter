@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentTheme, DARK, DEFAULT, movedFromDark, READY_MADE_THEMES, readThemeFile, themeFile, uniqueThemeName, usableAppearance } from './theme'
+import { currentTheme, DARK, DEFAULT, MAP_ROLES, mapColours, movedFromDark, READY_MADE_THEMES, readThemeFile, themeFile, uniqueThemeName, usableAppearance } from './theme'
 
 describe('reading a Theme file', () => {
   it('loads an exported Theme as it was', () => {
@@ -64,6 +64,50 @@ describe('the Appearance kept in settings', () => {
     const mine = { name: 'Mine', mode: 'dark' as const, colours: DARK.colours }
     expect(movedFromDark({ themeName: 'Dark', custom: [mine] })).toEqual({ themeName: 'Default', custom: [mine] })
     for (const themeName of ['Light', 'Parchment', 'High contrast', 'Mine']) expect(movedFromDark({ themeName, custom: [mine] }).themeName).toBe(themeName)
+  })
+})
+
+// Both columns are the spec's table (#364).
+describe('the Map colours (#422)', () => {
+  const today = {
+    'map-table-view': '#5ee0ff', 'map-table-view-zoomed': '#ffb347', 'map-selection': '#ffd34d', 'map-area-revealed': '#55d68a',
+    'map-area-hidden': '#e0605a', 'map-path': '#7fd4ff', 'map-turn': '#ffc83d', 'map-ping': '#ff9d1a', 'map-placer': '#4070ff',
+    'map-token': '#b33a3a', 'map-marker': '#ff7a1a', 'map-condition': '#1c1f26', 'map-custom-condition': '#4a3a6a',
+  }
+
+  it('are 13, Default’s own and today’s in every other ready-made Theme', () => {
+    expect([...MAP_ROLES].sort()).toEqual(Object.keys(today).sort())
+    expect(mapColours(DEFAULT)).toEqual({
+      'map-table-view': '#94e2d5', 'map-table-view-zoomed': '#fab387', 'map-selection': '#cba6f7', 'map-area-revealed': '#a6e3a1',
+      'map-area-hidden': '#f38ba8', 'map-path': '#89b4fa', 'map-turn': '#f9e2af', 'map-ping': '#fab387', 'map-placer': '#89b4fa',
+      'map-token': '#f38ba8', 'map-marker': '#fab387', 'map-condition': '#1e1e2e', 'map-custom-condition': '#574a78',
+    })
+    const others = READY_MADE_THEMES.filter((t) => t !== DEFAULT)
+    expect(others).toHaveLength(4)
+    for (const theme of others) expect({ name: theme.name, colours: mapColours(theme) }).toEqual({ name: theme.name, colours: today })
+  })
+
+  it('are today’s in an own Theme and a Theme file from before them', () => {
+    const { bg, panel, text } = DEFAULT.colours
+    const old = { name: 'Mine', mode: 'dark', colours: { bg, panel, text } }
+    expect(mapColours(currentTheme(usableAppearance({ themeName: 'Mine', custom: [old] })))).toEqual(today)
+    const file = readThemeFile(JSON.stringify({ format: 'dnd-splitter-theme', version: 1, ...old }))
+    expect(file.ok && mapColours(file.theme)).toEqual(today)
+  })
+
+  it('go with a Theme file, and one that is no colour is refused', () => {
+    const theme = { ...DEFAULT, name: 'Mine', colours: { ...DEFAULT.colours, 'map-turn': '#010203' } }
+    const read = readThemeFile(themeFile(theme))
+    expect(read.ok && mapColours(read.theme)).toEqual({ ...mapColours(DEFAULT), 'map-turn': '#010203' })
+    expect(readThemeFile(themeFile({ ...theme, colours: { ...theme.colours, 'map-turn': 'gold' } }))).toEqual({
+      ok: false,
+      error: 'This Theme has a colour that is not a valid colour: map-turn.',
+    })
+  })
+
+  it('reach the drawing code as #rrggbb, however a Theme file writes them', () => {
+    const drawn = (colour: string) => mapColours({ ...DARK, colours: { ...DARK.colours, 'map-path': colour } })['map-path']
+    expect(['#ABC', '#abcd', '#A1B2C3', '#a1b2c380', 'rgb(1, 20, 255)', 'rgba(1, 20, 999, 0.5)'].map(drawn)).toEqual(['#aabbcc', '#aabbcc', '#a1b2c3', '#a1b2c3', '#0114ff', '#0114ff'])
   })
 })
 

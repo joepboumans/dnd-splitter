@@ -31,7 +31,8 @@ export interface EffectMarker {
   sizeFt: number
   widthFt: number
   rotation: number
-  colour: string
+  /** Unset when it has neither a damage type nor a colour the DM picked: it is drawn in the Theme's (ADR-0037). */
+  colour?: string
   label: string
   hiddenFromPlayers: boolean
   /** Set when it ends with a turn in Combat (ADR-0013); saved Projects from before have none. */
@@ -56,7 +57,8 @@ export interface Token {
   number: number
   name: string
   label: string
-  colour: string
+  /** Its Stat Block's, or one the DM picked; unset without either: it is drawn in the Theme's (ADR-0037). */
+  colour?: string
   size: CreatureSize
   /** Map pixels: a Square centre, or the centre of the block it covers, unless placed Off-Grid. */
   centre: Point

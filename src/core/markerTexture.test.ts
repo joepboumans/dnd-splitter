@@ -126,8 +126,16 @@ describe('the colour an Effect Marker shows in (#453)', () => {
     expect(shownColour(inDefault, blueFire)).toBe('#2f7dff')
   })
 
-  it('without a damage type, is so while it is in the general default colour', () => {
-    expect(shownColour({ colour: '#ff7a1a' }, { builtIn: 'smoke', colour: '#35c94a' })).toBe('#35c94a')
+  it('is so too while it has no colour of its own, with a damage type or without', () => {
+    expect(shownColour({ colour: null }, { builtIn: 'smoke', colour: '#35c94a' })).toBe('#35c94a')
+    expect(shownColour({ damageType: 'fire', colour: null }, blueFire)).toBe('#2f7dff')
+  })
+
+  it("without a colour of its own or its texture's, is its damage type's, else the Theme's: null", () => {
+    for (const texture of [{ builtIn: 'smoke' } as const, null]) {
+      expect(shownColour({ damageType: 'fire', colour: null }, texture)).toBe('#e8452c')
+      expect(shownColour({ colour: null }, texture)).toBeNull()
+    }
   })
 
   it('stays the colour picked for the marker, another default included', () => {

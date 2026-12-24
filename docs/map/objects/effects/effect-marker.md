@@ -25,7 +25,7 @@ Origin dot, with mist from a shader shared by every placer, fixed to the Map and
 
 ## Shape
 
-- `EffectMarker`: `kind` (`sphere`, `cone`, `line`, `cube`), `origin`, `sizeFt`, `widthFt`, `rotation`, `colour`, `label`,
+- `EffectMarker`: `kind` (`sphere`, `cone`, `line`, `cube`), `origin`, `sizeFt`, `widthFt`, `rotation`, `colour` (unset: the Theme's), `label`,
   `hiddenFromPlayers`, `expiry` (ends at a turn in Combat, ADR-0013), `casterTokenId` or `casterPcId` (for Concentration;
   `Session.load` drops a PC that is no id, and players never get either),
   `spellId` and `damageType` (for its [Marker Texture](marker-texture.md); `Session.load` drops a `damageType` that

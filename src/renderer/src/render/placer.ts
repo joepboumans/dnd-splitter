@@ -1,9 +1,8 @@
 import { Color, Graphics, Mesh, MeshGeometry, Shader, UniformGroup, type Container } from 'pixi.js'
 import type { EffectMarkerView, Point } from '../../../core/types'
+import { mapColour } from './mapColours'
 import { noiseGlsl } from './noise'
 
-/** A magic blue, away from the cold texture, the cyan accent and the white selection line. */
-const BLUE = 0x4070ff
 /** The lightest wisps of the mist. */
 const PALE = 0xc6ceff
 
@@ -22,14 +21,14 @@ void main() {
 }
 `
 
-// Small wisps of cloud over a faint blue. The noise is fixed to the Map, so moving the placer never shifts them.
+// Small wisps of cloud over a faint ground of the Theme's placer colour. The noise is fixed to the Map, so moving the placer never shifts them.
 const fragment = /* glsl */ `#version 300 es
 in vec2 vMap;
 in vec4 vColor;
 out vec4 finalColor;
 uniform float uSquare;
 uniform float uTime;
-uniform vec3 uBlue;
+uniform vec3 uColour;
 uniform vec3 uPale;
 
 ${noiseGlsl}
@@ -42,13 +41,13 @@ void main() {
   float t = uTime;
   vec2 warp = vec2(fbm3(p + vec2(t * 0.12, -t * 0.08)), fbm3(p + vec2(-t * 0.09, t * 0.11) + 5.2));
   float wisp = smoothstep(0.36, 0.76, fbm3(p * 1.5 + 0.9 * warp + vec2(t * 0.14, t * 0.07)));
-  // Mostly more blue, not only paler, so the wisps show on a light Map too.
-  finalColor = vec4(mix(uBlue, uPale, 0.4 * wisp), 1.0) * (0.16 + 0.28 * wisp) * vColor;
+  // Mostly more colour, not only paler, so the wisps show on a light Map too.
+  finalColor = vec4(mix(uColour, uPale, 0.4 * wisp), 1.0) * (0.16 + 0.28 * wisp) * vColor;
 }
 `
 
-const rgb = (colour: number) => ({ value: new Float32Array(new Color(colour).toRgbArray()), type: 'vec3<f32>' as const })
-const uniforms = new UniformGroup({ uSquare: { value: 1, type: 'f32' }, uTime: { value: 0, type: 'f32' }, uBlue: rgb(BLUE), uPale: rgb(PALE) })
+const rgb = (colour: string | number) => new Float32Array(new Color(colour).toRgbArray())
+const uniforms = new UniformGroup({ uSquare: { value: 1, type: 'f32' }, uTime: { value: 0, type: 'f32' }, uColour: { value: rgb(0), type: 'vec3<f32>' }, uPale: { value: rgb(PALE), type: 'vec3<f32>' } })
 /** One for every placer: it is drawn anew on each pointer move. */
 let shader: Shader | null = null
 const loadedAt = Date.now()
@@ -66,6 +65,7 @@ function mist(outline: Point[], pixelsPerSquare: number, animations: boolean): M
   })
   uniforms.uniforms.uSquare = pixelsPerSquare
   uniforms.uniforms.uTime = 0
+  uniforms.uniforms.uColour = rgb(mapColour('map-placer'))
   const mesh = new Mesh({ geometry, shader })
   // Runs with each frame drawn, so it costs nothing without a placer.
   if (animations) mesh.onRender = () => (uniforms.uniforms.uTime = (Date.now() - loadedAt) / 1000)
@@ -75,8 +75,8 @@ function mist(outline: Point[], pixelsPerSquare: number, animations: boolean): M
 }
 
 /**
- * Draws a placer (ADR-0008): blue mist in the shape of the marker that will land, a soft glow, and a solid line of the
- * same blue on its exact edge.
+ * Draws a placer (ADR-0008) in the Theme's colour for it: mist in the shape of the marker that will land, a soft glow,
+ * and a solid line on its exact edge.
  */
 export function drawPlacer(layer: Container, { kind, origin, outline: corners, radiusPx = 0 }: EffectMarkerView, pixelsPerSquare: number, animations: boolean) {
   const outline =
@@ -84,11 +84,12 @@ export function drawPlacer(layer: Container, { kind, origin, outline: corners, r
       ? Array.from({ length: 128 }, (_, i) => ({ x: origin.x + Math.cos((i / 64) * Math.PI) * radiusPx, y: origin.y + Math.sin((i / 64) * Math.PI) * radiusPx }))
       : corners
   const width = Math.max(3, pixelsPerSquare * 0.05)
+  const colour = mapColour('map-placer')
   const g = new Graphics()
   const line = () => g.beginPath().poly(outline.flatMap((p) => [p.x, p.y]))
   // The glow: strokes on top of each other, so it is strongest at the edge.
-  for (let i = 8; i > 0; i--) line().stroke({ color: BLUE, width: width * (1.6 + i * 0.9), alpha: 0.07, join: 'round' })
-  line().stroke({ color: BLUE, width, join: 'round' })
-  g.beginPath().circle(origin.x, origin.y, pixelsPerSquare * 0.12).fill({ color: BLUE })
+  for (let i = 8; i > 0; i--) line().stroke({ color: colour, width: width * (1.6 + i * 0.9), alpha: 0.07, join: 'round' })
+  line().stroke({ color: colour, width, join: 'round' })
+  g.beginPath().circle(origin.x, origin.y, pixelsPerSquare * 0.12).fill({ color: colour })
   layer.addChild(mist(outline, pixelsPerSquare, animations), g)
 }

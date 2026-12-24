@@ -29,11 +29,8 @@ test('Token marks: the DM sees the turn halo, both screens show Wounds live, pla
     await startCombat(dm)
     await expect.poll(marks).toEqual({ active: true, health: null })
 
-    // On its turn the Token has a gold halo outside its HP ring (a Small Token is 70 Map pixels across).
-    await expect.poll(async () => {
-      const [r, g, b] = await dmPixel(dm, onPage(315 + 46, 315))
-      return r > 200 && g > 150 && b < 120
-    }).toBe(true)
+    // On its turn the Token has a halo in the Theme's colour outside its HP ring (a Small Token is 70 Map pixels across).
+    await expect.poll(() => dmPixel(dm, onPage(315 + 46, 315))).toEqual([249, 226, 175])
 
     // Damage reaches players at once, without Send.
     await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()

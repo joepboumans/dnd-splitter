@@ -36,10 +36,6 @@ export function customLetters(name: string): string {
   return letters.charAt(0).toUpperCase() + letters.slice(1)
 }
 
-/** A built-in icon's disc, the same in every Theme. */
-export const ICON_DISC = 0x1c1f26
-/** An imageless Custom Condition's disc. */
-export const CUSTOM_ICON_DISC = 0x4a3a6a
 /** The white border round every icon on a Token, as a share of the icon's diameter. */
 export const ICON_BORDER_SHARE = 0.09
 /** The turns-left badge: a cream disc with a dark outline and number. */

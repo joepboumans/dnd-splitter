@@ -1,11 +1,10 @@
-// Ping (look A, Ripples): three gold rings spread from a Token or a Map point, then fade. Drawn in Map pixels.
+// Ping (look A, Ripples): three rings in the Theme's colour spread from a Token or a Map point, then fade. Drawn in Map pixels.
 import { Container, Graphics, Text } from 'pixi.js'
 import { PING_MS } from '../../../core/ping'
 import type { Point } from '../../../core/types'
+import { mapColour } from './mapColours'
 import { pingRings } from './pingRings'
 
-/** Brighter and more orange than the turn highlight's #ffc83d, so a Ping on the active Token stands out from it. */
-export const PING_GOLD = 0xff9d1a
 /** A Ping players cannot see, on the DM View only. */
 const PING_GREY = 0xcfcfcf
 
@@ -47,7 +46,7 @@ export class PingLayer {
     for (const child of this.captions.removeChildren()) child.destroy()
     for (const ping of pings) {
       const elapsed = now - ping.startedAt
-      const colour = ping.hidden ? PING_GREY : PING_GOLD
+      const colour = ping.hidden ? PING_GREY : mapColour('map-ping')
       for (const ring of pingRings(elapsed, ping.radius)) {
         if (ping.hidden) dashedCircle(this.rings, ping.centre, ring.radius, ring.width * 3)
         else this.rings.circle(ping.centre.x, ping.centre.y, ring.radius)

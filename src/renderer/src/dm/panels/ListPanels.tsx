@@ -69,7 +69,7 @@ export function EffectMarkersListPanel({ model, dispatch, setSelection }: { mode
         {model.effectMarkers.map((m) => (
           <li key={m.id} onClick={() => setSelection(selectMarker(m.id))}>
             <HiddenFromPlayersToggle marker={m} dispatch={dispatch} />
-            <span className="swatch" style={{ background: m.colour }} />
+            <span className="swatch" style={{ background: m.colour ?? 'var(--map-marker)' }} />
             <span className="name">
               {m.label || MARKER_NAMES[m.kind]} · {m.sizeFt} ft
             </span>

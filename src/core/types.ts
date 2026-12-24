@@ -527,14 +527,15 @@ export interface EffectMarkerView {
   sizeFt: number
   widthFt: number
   rotation: number
-  colour: string
+  /** Null: nobody picked one, so it is drawn in the Theme's colour for Effect Markers (ADR-0037). */
+  colour: string | null
   label: string
   hiddenFromPlayers: boolean
   /** Set when it ends with a turn in Combat (ADR-0013). */
   expiry?: EffectMarkerExpiry
   /** The wall-clock time in ms (`Date.now()`) it was placed, for it to grow in; unset for one the Project was opened with. */
   placedAt?: number
-  /** A new one still being aimed or dragged out: both screens draw the blue placer instead of its own look (ADR-0008). */
+  /** A new one still being aimed or dragged out: both screens draw the placer instead of its own look (ADR-0008). */
   placer?: true
   /** What picks its Marker Texture: see `EffectMarkerInput.spellId`. */
   spellId?: string
@@ -549,7 +550,8 @@ export interface EffectMarkerView {
 export interface PlayerTokenView {
   id: string
   label: string
-  colour: string
+  /** Null: nobody picked one, so it is drawn in the Theme's colour for Tokens (ADR-0037). */
+  colour: string | null
   /** The Token Image to draw (see `Session.tokenImageBytes`), or null for a coloured circle. */
   imageId: string | null
   /** Map pixels. */

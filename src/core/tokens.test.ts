@@ -148,12 +148,22 @@ describe('naming Tokens', () => {
     expect(session.dmModel().tokens[0]).toMatchObject({ name: 'Grukk', label: 'B' })
   })
 
-  it('colours a Token by its Stat Block, or a default red when the Stat Block has no colour', () => {
+  it('colours a Token by its Stat Block, and leaves it to the Theme when the Stat Block has no colour (#422)', () => {
     const session = revealedSession()
     const { colour: _none, ...plain } = goblin
-    session.dispatch({ type: 'addToken', statBlock: plain, at: { x: 100, y: 100 } })
+    session.dispatch({ type: 'addToken', statBlock: { ...plain, colour: '#4a7c3a' }, at: { x: 100, y: 100 } })
+    session.dispatch({ type: 'addToken', statBlock: plain, at: { x: 300, y: 100 } })
+    session.dispatch({ type: 'send' })
+    const colours = (s: Session) => [s.dmModel().tokens, s.playerModel()!.tokens].map((tokens) => tokens.map((t) => t.colour))
 
-    expect(session.dmModel().tokens[0].colour).toBe('#b33a3a')
+    expect(colours(session)).toEqual([['#4a7c3a', null], ['#4a7c3a', null]])
+    expect(colours(Session.load(session.save()))).toEqual([['#4a7c3a', null], ['#4a7c3a', null]])
+
+    // Picking one is an ordinary change: undoable, and players see it on Send.
+    session.dispatch({ type: 'updateToken', tokenId: session.dmModel().tokens[1].id, changes: { colour: '#b33a3a' } })
+    expect(colours(session)).toEqual([['#4a7c3a', '#b33a3a'], ['#4a7c3a', null]])
+    session.dispatch({ type: 'undo' })
+    expect(colours(session)).toEqual([['#4a7c3a', null], ['#4a7c3a', null]])
   })
 
   it('refuses a colour that is not #rrggbb and edits to a Token that does not exist', () => {

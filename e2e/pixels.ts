@@ -68,3 +68,25 @@ export async function pixelsAt(window: Page, decoder: Page, points: { x: number;
     { shot, points },
   )
 }
+
+/** Every colour in part of a window's page, once each, from a screenshot decoded on a canvas in `decoder`. */
+export async function coloursIn(window: Page, decoder: Page, clip: { x: number; y: number; width: number; height: number }): Promise<number[][]> {
+  const size = await window.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+  const [x, y] = [Math.max(0, clip.x), Math.max(0, clip.y)]
+  const inside = { x, y, width: Math.min(size.width, clip.x + clip.width) - x, height: Math.min(size.height, clip.y + clip.height) - y }
+  const shot = (await window.screenshot({ clip: inside })).toString('base64')
+  return decoder.evaluate(async (shot) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${shot}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    const seen = new Set<number>()
+    for (let i = 0; i < data.length; i += 4) seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
+    return [...seen].map((c) => [c >> 16, (c >> 8) & 255, c & 255])
+  }, shot)
+}

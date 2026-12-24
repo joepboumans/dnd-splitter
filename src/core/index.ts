@@ -1,4 +1,4 @@
-export { Session, DEFAULT_CALIBRATION, DEFAULT_DISPLAY, DEFAULT_MARKER_COLOUR } from './session'
+export { Session, DEFAULT_CALIBRATION, DEFAULT_DISPLAY } from './session'
 export * from './grid'
 export { FORMAT_VERSION } from './projectFile'
 export * from './types'

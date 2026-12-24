@@ -165,7 +165,7 @@ export function PlaceButton({ effect, how, onPlace, text }: { effect: AreaEffect
       title={`Place ${effect.label}: a ${effect.sizeFt} ft ${effect.kind}${effect.damageType ? ` (${effect.damageType})` : ''}. ${how} Click to drop, Esc to cancel.`}
       onClick={onPlace}
     >
-      <CrosshairSimpleIcon aria-hidden size={12} style={{ color: effect.colour }} />{text && <> {text}</>}
+      <CrosshairSimpleIcon aria-hidden size={12} style={{ color: effect.colour ?? 'var(--map-marker)' }} />{text && <> {text}</>}
     </button>
   )
 }

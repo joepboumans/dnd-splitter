@@ -2,12 +2,14 @@ import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'p
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS } from '../../../core/ping'
 import { isTableScale, zoomLabel } from '../../../core/tableZoom'
+import type { MapColours } from '../../../shared/theme'
 import type { DmViewModel, FogEdge, Point, Rect, SquarePosition } from '../../../core/types'
 import { api } from '../api'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { paceFrames } from '../render/frames'
 import { dashSegments } from '../render/geometry'
+import { mapColour, setMapColours } from '../render/mapColours'
 import { drawGrid } from '../render/grid'
 import { InverseRegion } from '../render/inverseRegion'
 import { readMapPixels } from '../render/mapImage'
@@ -37,14 +39,9 @@ declare global {
   }
 }
 
-const SELECTED_COLOUR = 0xffd34d
-/** What the active Tool previews in. */
-const TOOL_COLOUR = 0xffd34d
 /** What the Fog tool previews in while Shift brushes Fog back. */
 const FOG_BACK_COLOUR = 0xff8a65
 const CALIBRATION_COLOUR = 0xff4df0
-/** Unsent Paths (ADR-0026). */
-const PATH_COLOUR = 0x7fd4ff
 /** Largest side of the texture a selected Inverse Area's highlight is drawn into. */
 const MAX_HIGHLIGHT_SIZE = 2048
 
@@ -84,7 +81,7 @@ export class MapView {
   private ruler = new RulerLayer()
   private pings = new PingLayer()
   private tableViewRectG = new Graphics()
-  private tableViewRectLabel = new Text({ text: 'Table View', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
+  private tableViewRectLabel = new Text({ text: 'Table View', style: { fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
   private draft = new Graphics()
   /** Size label next to the cursor while dragging out an Effect Marker or a Rectangle. */
   private dragLabel = new Text({
@@ -359,6 +356,13 @@ export class MapView {
     this.drawMarkerLayer(true)
   }
 
+  /** What the Theme draws on the Map in (#422). */
+  setMapColours(colours: MapColours) {
+    if (!setMapColours(colours)) return
+    this.redraw()
+    this.drawPings()
+  }
+
   setSelection(selection: Selection) {
     this.selection = selection
     this.redraw()
@@ -565,11 +569,11 @@ export class MapView {
       let region = this.highlightRegions.get(id)
       if (!region) {
         region = new InverseRegion(this.app.renderer)
-        region.sprite.tint = SELECTED_COLOUR
         region.sprite.alpha = 0.18
         this.inverseHighlights.addChild(region.sprite)
         this.highlightRegions.set(id, region)
       }
+      region.sprite.tint = mapColour('map-selection')
       region.draw(area.shapes.map((s) => s.points), map, scale)
     }
   }
@@ -625,7 +629,7 @@ export class MapView {
     this.outlines.clear()
     for (const area of areas) {
       const selected = this.selection.areaIds.includes(area.id)
-      const stroke = { color: selected ? SELECTED_COLOUR : area.revealed ? 0x55d68a : 0xe0605a, width: (selected ? 3 : 1.5) * px }
+      const stroke = { color: mapColour(selected ? 'map-selection' : area.revealed ? 'map-area-revealed' : 'map-area-hidden'), width: (selected ? 3 : 1.5) * px }
       for (const shape of area.shapes) {
         if (shape.points.length < 2) continue
         if (area.inverse) {
@@ -638,24 +642,24 @@ export class MapView {
 
     // The selected Map Piece, while a tool that acts on Map Pieces is active (ADR-0017).
     const piece = this.toolId === 'pieces' || this.toolId === 'calibrate' ? this.model.map?.pieces.find((p) => p.id === this.selection.mapPieceId) : undefined
-    if (piece) this.outlines.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height).stroke({ color: SELECTED_COLOUR, width: 3 * px })
+    if (piece) this.outlines.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height).stroke({ color: mapColour('map-selection'), width: 3 * px })
 
     const token = this.selection.tokenId ? this.model.tokens.find((t) => t.id === this.selection.tokenId) : undefined
-    if (token) this.outlines.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: SELECTED_COLOUR, width: 3 * px })
+    if (token) this.outlines.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: mapColour('map-selection'), width: 3 * px })
 
     // Each unsent Path (ADR-0026): a dashed line with a dot at each waypoint.
     for (const t of this.model.tokens) {
       if (!t.path) continue
       for (const [a, b] of dashSegments(t.path, 10 * px, 6 * px, false)) this.outlines.moveTo(a.x, a.y).lineTo(b.x, b.y)
-      this.outlines.stroke({ color: PATH_COLOUR, width: 2 * px })
+      this.outlines.stroke({ color: mapColour('map-path'), width: 2 * px })
       for (const p of t.path.slice(1)) this.outlines.circle(p.x, p.y, 4 * px)
-      this.outlines.fill(PATH_COLOUR)
+      this.outlines.fill(mapColour('map-path'))
     }
 
-    // The Table View rectangle, with the edge that is the top of the glass drawn thicker; amber when not at Table Scale.
+    // The Table View rectangle, with the edge that is the top of the glass drawn thicker; in another colour when not at Table Scale.
     const r = tableViewRect.mapRect
     const zoomed = !isTableScale(tableViewRect.zoom)
-    const colour = zoomed ? 0xffb347 : 0x5ee0ff
+    const colour = mapColour(zoomed ? 'map-table-view-zoomed' : 'map-table-view')
     this.tableViewRectG.clear()
     this.tableViewRectG.rect(r.x, r.y, r.width, r.height).stroke({ color: colour, width: 2 * px })
     const top: [number, number, number, number] = {
@@ -733,7 +737,8 @@ export class MapView {
     const preview = this.model?.map ? this.tool.preview() : null
     this.dragLabel.visible = !!preview?.label
     if (!preview) return
-    const colour = preview.fogBack ? FOG_BACK_COLOUR : TOOL_COLOUR
+    const toolColour = mapColour('map-selection')
+    const colour = preview.fogBack ? FOG_BACK_COLOUR : toolColour
     for (const line of preview.lines) {
       const [first, ...rest] = line.points
       if (!first) continue
@@ -748,9 +753,9 @@ export class MapView {
     }
     for (const { at, radius, style } of preview.dots) {
       d.circle(at.x, at.y, radius * px)
-      if (style === 'ring') d.stroke({ color: TOOL_COLOUR, width: 1.5 * px })
-      else if (style === 'faint') d.fill({ color: TOOL_COLOUR, alpha: 0.65 })
-      else d.fill(TOOL_COLOUR)
+      if (style === 'ring') d.stroke({ color: toolColour, width: 1.5 * px })
+      else if (style === 'faint') d.fill({ color: toolColour, alpha: 0.65 })
+      else d.fill(toolColour)
       if (style === 'handle') d.stroke({ color: 0x000000, width: 1.5 * px })
     }
     if (preview.crosses.length > 0) {

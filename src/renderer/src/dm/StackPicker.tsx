@@ -89,7 +89,7 @@ function TokenRow({ token }: { token: TokenView }) {
   const url = useTokenImageUrl(token.imageId)
   return (
     <>
-      {url ? <img className="stack-icon" src={url} alt="" /> : <span className="stack-icon" style={{ background: token.colour }} />}
+      {url ? <img className="stack-icon" src={url} alt="" /> : <span className="stack-icon" style={{ background: token.colour ?? 'var(--map-token)' }} />}
       <span className="stack-name">{token.label ? `${token.name} (${token.label})` : token.name}</span>
       {token.hiddenFromPlayers && <Hidden />}
     </>
@@ -100,7 +100,7 @@ function MarkerRow({ marker }: { marker: EffectMarkerView }) {
   const Icon = MARKER_ICONS[marker.kind]
   return (
     <>
-      <Icon className="stack-icon" size={18} color={marker.colour} />
+      <Icon className="stack-icon" size={18} color={marker.colour ?? 'var(--map-marker)'} />
       <span className="stack-name">{marker.label || MARKER_NAMES[marker.kind]}</span>
       {marker.hiddenFromPlayers && <Hidden />}
     </>

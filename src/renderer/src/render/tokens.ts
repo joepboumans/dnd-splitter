@@ -2,11 +2,12 @@ import { CanvasTextMetrics, Container, Graphics, GraphicsContext, Sprite, Text, 
 import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenConditionMark, TokenMarks } from '../../../core/types'
 import type { FiveECondition } from '../../../core/conditions'
 import { conditionIconBlob, tokenImageBlob } from './tokenImage'
+import { mapColour } from './mapColours'
 import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords } from './concentrationRing'
 import { loadWoundArt } from './woundArt'
 import { bakeWounds, type WoundArt } from './wounds'
 import { conditionIconLayout, ICON_SHARE, MIN_ICON_SCREEN_PX, type IconRound } from './conditionIconLayout'
-import { BADGE_FILL, BADGE_INK, BUILT_IN_ICON_BOX, BUILT_IN_ICONS, CUSTOM_ICON_DISC, customLetters, ICON_BORDER_SHARE, ICON_DISC } from './conditionIcons'
+import { BADGE_FILL, BADGE_INK, BUILT_IN_ICON_BOX, BUILT_IN_ICONS, customLetters, ICON_BORDER_SHARE } from './conditionIcons'
 
 declare global {
   interface Window {
@@ -20,7 +21,6 @@ declare global {
 /** A Token as drawn; the DM View fades the ones players cannot see, and adds the HP ring to its marks. */
 export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; marks?: TokenMarks | DmTokenMarks }
 
-const TURN_GOLD = 0xffc83d
 const BLOOD_RED = 0xc81e1e
 /** The most screen pixels across a Token's Wounds are baked at. */
 const MAX_WOUNDS_PX = 256
@@ -228,7 +228,8 @@ export class TokenLayer {
     group.alpha = token.faded ? 0.45 : 1
     const texture = token.imageId ? this.texture(token.imageId) : null
     const ring = edgeWidth(r)
-    const disc = new Graphics().circle(0, 0, r).fill({ color: token.colour })
+    const colour = token.colour ?? mapColour('map-token')
+    const disc = new Graphics().circle(0, 0, r).fill({ color: colour })
     group.addChild(disc)
     if (texture) {
       const sprite = new Sprite(texture)
@@ -247,7 +248,7 @@ export class TokenLayer {
       wounds.setSize(2 * r)
       group.addChild(wounds)
     }
-    group.addChild(new Graphics().circle(0, 0, r).stroke({ color: texture ? token.colour : 0xffffff, width: ring, alpha: 0.95 }))
+    group.addChild(new Graphics().circle(0, 0, r).stroke({ color: texture ? colour : 0xffffff, width: ring, alpha: 0.95 }))
     if (token.marks) {
       const concentration = drawMarks(group, token.marks, r, labelRotation, {
         viewScale: this.iconScale,
@@ -299,7 +300,7 @@ export class TokenLayer {
 }
 
 /**
- * A Combatant's marks (ADR-0013): the DM's HP ring, the Concentration ring, a gold halo on its turn outside them, and,
+ * A Combatant's marks (ADR-0013): the DM's HP ring, the Concentration ring, a halo on its turn outside them, and,
  * turned like the Token Label so they read upright, the Dead cross and the Condition Icons above them all. Its Health
  * Description shows as Wounds, drawn under these. Returns the Concentration ring, for `TokenLayer` to turn.
  */
@@ -319,7 +320,7 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
   const concentration = rings.concentration ? concentrationRing(rings.concentration) : null
   if (concentration) group.addChild(concentration)
   if (marks.active) {
-    group.addChild(new Graphics({ label: 'turn' }).circle(0, 0, rings.halo.at).stroke({ color: TURN_GOLD, width: rings.halo.width }))
+    group.addChild(new Graphics({ label: 'turn' }).circle(0, 0, rings.halo.at).stroke({ color: mapColour('map-turn'), width: rings.halo.width }))
   }
   const turned = new Container({ label: 'marks' })
   turned.rotation = labelRotation
@@ -375,8 +376,8 @@ const builtInShape = (condition: FiveECondition) => {
 
 /**
  * One Condition Icon, `d` across and centred on its place (ADR-0032): an uploaded image, the built-in white symbol on
- * a dark disc, or an imageless Custom Condition's two letters on a dark purple disc; a white border round each, the
- * same in every Theme, and its turns left as a number badge at its lower right.
+ * a disc, or an imageless Custom Condition's two letters on a disc of their own colour, both the Theme's; a white border
+ * round each, and its turns left as a number badge at its lower right.
  */
 function conditionIcon(c: TokenConditionMark, d: number, icons: IconSource): Container {
   const rr = d / 2
@@ -384,7 +385,7 @@ function conditionIcon(c: TokenConditionMark, d: number, icons: IconSource): Con
   const picture = c.icon ? 'upload' : c.kind === '5e' ? 'built-in' : 'letters'
   const name = c.kind === '5e' ? c.condition : c.name
   const icon = new Container({ label: `conditionIcon:${name}:${picture}${c.turnsLeft !== null ? `:${c.turnsLeft}` : ''}` })
-  icon.addChild(new Graphics().circle(0, 0, rr).fill({ color: c.kind === 'custom' && !c.icon ? CUSTOM_ICON_DISC : ICON_DISC }))
+  icon.addChild(new Graphics().circle(0, 0, rr).fill({ color: mapColour(c.kind === 'custom' && !c.icon ? 'map-custom-condition' : 'map-condition') }))
   if (upload) {
     const sprite = new Sprite(upload)
     sprite.anchor.set(0.5)

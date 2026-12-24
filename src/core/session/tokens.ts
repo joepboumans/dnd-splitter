@@ -6,7 +6,7 @@ import { snapToHalfSquare, type SquarePosition } from '../grid'
 import { readImageInfo } from '../imageInfo'
 import type { StatBlock } from '../library'
 import { addMove, takingTurn } from '../movement'
-import { DEFAULT_TOKEN_COLOUR, isOnGrid, snapTokenCentre, tokenLabel, tokenSquares } from '../tokens'
+import { isOnGrid, snapTokenCentre, tokenLabel, tokenSquares } from '../tokens'
 import type { Calibration, Command, CommandResult, PlayerTokenView, Point, TokenChanges } from '../types'
 import { addToCombat, combatantOfToken, dropCombatantsWithoutTokens, requireCombat } from './combat'
 import { markerById } from './markers'
@@ -94,7 +94,7 @@ function placeToken(ctx: SessionContext, statBlock: StatBlock, image: Uint8Array
     number,
     name: `${statBlock.name} ${number}`,
     label: tokenLabel(statBlock.name, number),
-    colour: statBlock.colour ?? DEFAULT_TOKEN_COLOUR,
+    ...(statBlock.colour ? { colour: statBlock.colour } : {}),
     size: statBlock.size,
     centre,
     ...(imageId ? { imageId } : {}),
@@ -194,7 +194,7 @@ export function playerTokenView(t: Token, calibration: Calibration): Omit<Player
   return {
     id: t.id,
     label: t.label,
-    colour: t.colour,
+    colour: t.colour ?? null,
     imageId: t.imageId ?? null,
     centre: { ...t.centre },
     diameterPx: tokenSquares(t.size) * calibration.pixelsPerSquare,

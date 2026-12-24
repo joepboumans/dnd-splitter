@@ -217,6 +217,8 @@ test('a newly placed Effect Marker grows in on both screens, each from its Origi
     expect(drawn((await onBoth(ring(centre, RADIUS))).player)).toBeGreaterThan(0.9)
   }))
 
+/** The placer tests read its blue closely, so they run in Dark, whose placer is that blue (#422). */
+const inDark = (dm: Page) => dm.evaluate(() => window.dndSplitter.setAppearance({ themeName: 'Dark', custom: [] }))
 /** How much of these is a placer's solid blue line or dot: nothing pale, dark or see-through (ADR-0008). */
 const solid = (pixels: number[][]) => pixels.filter(([r, g, b]) => b > 225 && r < 110 && g < 125).length / pixels.length
 /** Whether any of these is darker than the Map, or paler than both the Map and the placer's blue: a second line. */
@@ -241,6 +243,7 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
   test(`a Spell is aimed as a blue placer with drifting mist on both screens, and only the click grows the real marker in: ${name} Map`, () =>
     withApp(async (app, dm) => {
       const { player, onPage, moveTo, onBoth } = await arena(app, dm, [...map])
+      await inDark(dm)
       const shoot = async (step: string) => {
         if (!shots) return
         await dm.screenshot({ path: `${shots}/placer-${name}-${step}-dm.png` })
@@ -349,6 +352,7 @@ test('a marker dragged out by hand is a placer until released; with Animations o
   withApp(async (app, dm) => {
     const map = [45, 45, 45]
     const { player, moveTo, onBoth } = await arena(app, dm, map)
+    await inDark(dm)
     await dm.evaluate(() => window.dndSplitter.setAnimations(false))
     await pickEffectMarkerTool(dm, 'Cube')
     await moveTo(280, 315)

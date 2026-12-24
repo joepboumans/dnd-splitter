@@ -202,7 +202,7 @@ flowchart TB
   `shared/api.ts` for its types, never for runtime calls.
 - **Preload** is a thin bridge: each `DndSplitterApi` method maps to one `ipcRenderer.invoke`, `send` or `on`, using
   the channel names in `shared/api.ts`. The one property, `initialAppearance`, is a `sendSync` read once at load so
-  the Theme is on the page before its first paint. No domain logic.
+  the Theme is there before the first paint, on both screens. No domain logic.
 - **Core** is pure TypeScript shared by main and the renderers, with no IO: images arrive as bytes on commands, and
   persistence is bytes in and out of `projectFile.ts`.
 
@@ -258,6 +258,7 @@ flowchart LR
   models -->|"model:dm (onDmModel)"| receive
   models -->|"model:player (onPlayerModel, null = black)"| receive
   models -->|"app:status (onStatus)"| receive
+  handlers -->|"app:theme (onTheme), Table View window only:<br/>before its first model and at every change"| receive
   receive --> ui
   receive --> playerUi
   invoke -->|"app:ready"| handlers
@@ -272,7 +273,7 @@ flowchart LR
 
   sheetNote["Character Sheets (#277): sheet:import (a PC id, or null for a new PC) asks for the PDF in main's dialog;<br/>sheet:reimport reads the PDF the PC's stored sheet names, or asks when it is not there;<br/>both read it in main, then dispatch importCharacterSheet and changed().<br/>sheet:changed compares the PDF's modified time with the import, when the PC's Detail window opens.<br/>No window ever gives main a path, so importCharacterSheet is refused over dm:dispatch.<br/>A stored path may come from someone else's Project: only a local .pdf is followed;<br/>for any other, sheet:changed answers not-followed and the Detail window tells the DM."]
   sheetNote -.-> handlers
-  themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status."]
+  themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status for the DM View. The Table View window gets the chosen Theme<br/>on its own channel, app:theme (#422, ADR-0037), apart from model:player and Send: never saved in the Project,<br/>an Unsent Change or an Undo step."]
   themeNote -.-> handlers
   animationsNote["Animations (#285): dm:set-animations is a device setting in settings.json,<br/>outside the Session. It comes back in app:status for the DM View, and goes with<br/>every model:player as its second value, so the Table View window follows without Send."]
   animationsNote -.-> handlers
@@ -296,6 +297,7 @@ Each kind of command takes its own path:
 | Combat tracker | `nextTurn`, `changeHp`, `addCondition`, Concentrating, Friendly, Groups | Immediate, through the live Turn Order Strip | Autosaved and undoable. |
 | Display / Table Scale | `setDisplay`, resolution override, Table Display choice | Immediate | Settings and/or Project, not Unsent Changes. |
 | Handout | `showHandout`, `hideHandout` (a Note Pin's card, its width); `setHandoutContent` (what it shows now) | Unchanged until `send`, like prep; its images fetched by `handout:image` | Show and Hide autosaved and undoable; `setHandoutContent` neither. |
+| Theme | `setAppearance` (not a command: `dm:set-appearance`) | Immediate, through `app:theme` | In settings.json, never the Project; not undoable. |
 | Notes folder | `setNotesFolder` | Unchanged | Autosaved in the Project; not undoable. |
 | Revert | `revert` | DM View matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
 
@@ -739,7 +741,7 @@ The contract between processes: types, IPC channel names and small pure helpers,
 modules.
 
 - **Entrypoints:** `api.ts` (`DndSplitterApi`, the `IPC` channel names, response unions and DTOs such as `AppStatus`,
-  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `notesPane.ts` (where the Notes drawer sits: docked or floating, and the floating window kept inside the app window), `theme.ts` (Themes: colour roles, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
+  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `notesPane.ts` (where the Notes drawer sits: docked or floating, and the floating window kept inside the app window), `theme.ts` (Themes: colour roles, those of the Map among them, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
   Node launcher can load it too).
 - **Imports:** core types only. **Imported by:** main, preload, renderer-dm, renderer-render, `renderer/src/api.ts`.
 
@@ -767,7 +769,7 @@ rectangle, Effect Markers and Token glides, and draws the Turn Order Strip as HT
 
 - **Entrypoints:** `main.ts` (`start()`), with `strip.ts` (`TurnOrderStrip`) and `transition.ts` (`TableViewRectTransition`,
   `MarkerFades`, `TokenGlides`, `snapsOnReceive`) and `handouts.ts` (the Handout cards, images by `handout:image`).
-- **Imports:** core, renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
+- **Imports:** core, shared (`theme.ts`), renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
 
 ### renderer-render (`src/renderer/src/render`)
 
@@ -780,11 +782,11 @@ Texture, draws the texture on a band along its outline (`markerTextures.ts`, on 
 The built-in ones are drawn live (#449): `liveTextures.ts` runs the shaders of `liveLooks.ts` in a WebGL context of its
 own, one tile for every marker and preview that shows the texture in the same colour at about the same size, and draws
 what stands still in one, Cold's crystals (#450), only once for all colours; an uploaded one loads over IPC and is cut
-into frames there.
+into frames there. What the Theme colours on the Map is asked for by role as it is drawn, with `mapColour` (`mapColours.ts`, #422); each window sets them with `setMapColours` and draws again.
 
 - **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
-  `InverseRegion`, `grownExtent`.
-- **Imports:** core, shared (types), `renderer/src/api.ts` (image bytes). **Imported by:** renderer-dm,
+  `InverseRegion`, `grownExtent`, `mapColour`.
+- **Imports:** core, shared (types, `theme.ts`), `renderer/src/api.ts` (image bytes). **Imported by:** renderer-dm,
   renderer-player.
 
 ## Generated diagrams

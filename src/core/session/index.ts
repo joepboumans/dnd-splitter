@@ -236,7 +236,6 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   redo: { undo: 'none', endsMarkerDrag: true },
 }
 
-export { DEFAULT_MARKER_COLOUR } from './markers'
 
 export interface SessionOptions {
   /** Rolls a d20 for monster initiative; a test can hand in fixed rolls. */
@@ -1610,7 +1609,7 @@ export class Session {
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
     const placedAt = this.placedAt.get(m.id)
-    return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}), ...(placedAt !== undefined ? { placedAt } : {}), ...(m.id === this.drag.reservedId ? { placer: true as const } : {}) }
+    return { ...effectMarkerView({ ...m, colour: m.colour ?? null }, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}), ...(placedAt !== undefined ? { placedAt } : {}), ...(m.id === this.drag.reservedId ? { placer: true as const } : {}) }
   }
 
   private newId(prefix: string): string {

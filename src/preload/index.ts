@@ -83,6 +83,7 @@ const api: DndSplitterApi = {
   markerTexture: (imageId) => ipcRenderer.invoke(IPC.markerTexture, imageId),
   handoutImage: (imageId) => ipcRenderer.invoke(IPC.handoutImage, imageId),
   onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
+  onTheme: (listener) => subscribe(IPC.theme, listener),
   ready: () => ipcRenderer.send(IPC.ready),
 }
 

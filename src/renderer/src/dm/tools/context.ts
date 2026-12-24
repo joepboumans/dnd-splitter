@@ -75,7 +75,7 @@ export interface PointerInput {
   alt: boolean
 }
 
-/** What a Tool shows while it works, in Map pixels; MapView draws it in the Tool colour at a constant screen size. */
+/** What a Tool shows while it works, in Map pixels; MapView draws it in the Theme's selection colour at a constant screen size. */
 export interface Preview {
   /**
    * 2 px lines. A closed one with a `radius` is a circle around `points[0]`. `dashed` draws an open one dashed, as a

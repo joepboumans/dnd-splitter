@@ -145,7 +145,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 key={l.row.id}
                 row={l.row}
                 inGroup={drag.isLifted(`row:${l.row.id}`) ? !!drag.gapGroup : l.inGroup}
-                colour={tokenOf(l.row.id)?.colour ?? null}
+                colour={tokenOf(l.row.id) ? (tokenOf(l.row.id)!.colour ?? 'var(--map-token)') : null}
                 unseen={tokenOf(l.row.id)?.visibleToPlayers === false}
                 picked={pickedIds.includes(l.row.id)}
                 onPick={(e) => l.row.kind === 'monster' && l.row.takesPart && setPicked(clickToSelect(picked, l.row.id, pickable, clickModifiers(e)))}

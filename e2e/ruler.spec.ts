@@ -115,7 +115,7 @@ test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selec
     for (const screen of await both([[105, 443], [315, 443], [525, 443], [210, 443], [420, 443]])) expect(screen.map(isWhite)).toEqual([true, true, true, false, false])
     // On the DM View a handle lies over each end.
     const [handles, noHandles] = await both([[105, 455], [525, 455]])
-    for (const c of handles) expect(c).toEqual([0xff, 0xd3, 0x4d])
+    for (const c of handles) expect(c).toEqual([0xcb, 0xa6, 0xf7])
     for (const c of noHandles) expect(isWhite(c)).toBe(true)
     await shot('fog-selected')
 
@@ -144,7 +144,7 @@ test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selec
     const zoomed = { x: pointer.x + (end.x - pointer.x) * zoom, y: pointer.y + (end.y - pointer.y) * zoom }
     await dm.mouse.move(pointer.x, pointer.y)
     await dm.mouse.wheel(0, 240)
-    await expect.poll(() => pixelsAt(dm, dm, [zoomed])).toEqual([[0xff, 0xd3, 0x4d]])
+    await expect.poll(() => pixelsAt(dm, dm, [zoomed])).toEqual([[0xcb, 0xa6, 0xf7]])
     await remove.click()
     await expect.poll(playersSee).toBeNull()
     await expect(remove).toBeHidden()
@@ -167,7 +167,7 @@ test('Ruler: each end snaps to a corner, an edge midpoint or a centre, whichever
       await expect.poll(playersSee, name).toEqual(ruler(...a, ...b, feet))
       await expect(remove).toBeVisible()
       const [handles, players] = await both([a, b])
-      for (const c of handles) expect(c, name).toEqual([0xff, 0xd3, 0x4d])
+      for (const c of handles) expect(c, name).toEqual([0xcb, 0xa6, 0xf7])
       for (const c of players) expect(isWhite(c), name).toBe(true)
       await shot(`snap-${name}`)
     }

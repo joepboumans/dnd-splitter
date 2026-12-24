@@ -18,7 +18,8 @@ import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
-import { currentTheme } from '../../../shared/theme'
+import { currentTheme, mapColours } from '../../../shared/theme'
+import { MapColoursContext } from './mapColoursContext'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
 import { toolHelp, type HelpSection } from './help'
 import { formatHelp } from './noteCommands'
@@ -306,6 +307,7 @@ export function App() {
   const appearance = appearanceOf(status)
   const animations = status?.animations ?? true
   useEffect(() => applyTheme(currentTheme(appearance)), [appearance])
+  const onTheMap = useMemo(() => mapColours(currentTheme(appearance)), [appearance])
   const [tool, setTool] = useState<Tool>('select')
   /** The Fog brush's radius in feet (ADR-0030), kept until the app restarts. */
   const [fogBrushFt, setFogBrushFt] = useState(FOG_BRUSH_FT.start)
@@ -636,6 +638,7 @@ export function App() {
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
   useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
+  useEffect(() => viewRef.current?.setMapColours(onTheMap), [onTheMap])
   useEffect(() => viewRef.current?.setAnimations(animations), [animations])
   // Leaving the Place Area tool drops the picked area.
   useEffect(() => {
@@ -1021,6 +1024,7 @@ export function App() {
       <LibrarySpellsContext.Provider value={librarySpells}>
       <PlaceSheetSpellContext.Provider value={placeSheetSpell}>
       <LibraryRefsContext.Provider value={libraryRefs}>
+      <MapColoursContext.Provider value={onTheMap}>
       <AnimationsContext.Provider value={animations}>
       <SpellTexturesContext.Provider value={model?.markerTextures.spells ?? NO_TEXTURES}>
       <main className="workspace">
@@ -1223,6 +1227,7 @@ export function App() {
       {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
       </SpellTexturesContext.Provider>
       </AnimationsContext.Provider>
+      </MapColoursContext.Provider>
       </LibraryRefsContext.Provider>
       </PlaceSheetSpellContext.Provider>
       </LibrarySpellsContext.Provider>
