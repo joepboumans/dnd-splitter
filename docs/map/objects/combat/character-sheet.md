@@ -69,7 +69,7 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 
 Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:186`, `:191`, `:199`; `src/core/combatOptions.ts:56`, `:113`, `:120`, `:125`, `:146`, `:154`, `:164`;
 `src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:161`;
-`src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:602`; `src/main/characterSheetFiles.ts:14`, `:36`,
+`src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:601`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;
 `src/main/index.ts:386`, `:1017`; `src/renderer/src/dm/App.tsx:525`; `src/renderer/src/dm/DetailWindow.tsx:54`, `:198`;
 `src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;

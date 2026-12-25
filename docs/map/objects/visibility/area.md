@@ -29,9 +29,10 @@ An Inverse Area covers the Map outside its Shapes; where it reaches past the Map
 - A Token is visible to players when it is clear of Fog in a revealed Area or a Clearing (`tokenVisibleToPlayers`).
 - Looks (#428), DM View only: `drawAreaLines` gives a hidden Area's outline ticks on the side it hides (`ticksFrom`) and an
   Inverse Area's long dashes (`tickedDashes`); revealed has no ticks. Colours are the Theme's: revealed, hidden, selected.
+  With very many ticks in sight they wait until 100 ms after the DM's last zoom step (`MAX_ZOOMING_TICKS`, #364).
 
 Citations: `src/core/session/state.ts:12`, `:19`, `:220`; `src/core/session/areas.ts:28`, `:39`, `:61`;
-`src/core/session/index.ts:159`, `:1156`, `:1797`; `src/core/tokens.ts:49`; `src/renderer/src/dm/MapView.ts:656`; `src/renderer/src/render/geometry.ts:66`, `:97`.
+`src/core/session/index.ts:159`, `:1155`, `:1796`; `src/core/tokens.ts:49`; `src/renderer/src/dm/MapView.ts:684`; `src/renderer/src/render/geometry.ts:66`, `:97`.
 
 ## Connected to
 

@@ -28,7 +28,7 @@ unset until then. With several Map Pieces, their edge rings average into one col
   (in `UNSAVED_COMMANDS`: not saved, no undo).
 
 Citations: `src/core/session/state.ts:95`, `:160`; `src/core/colour.ts:2`; `src/core/backdrop.ts:8`, `:30`, `:60`; `src/core/types.ts:155`,
-`:341`, `:350`; `src/core/session/index.ts:1128`, `:1132`, `:1138`.
+`:341`, `:350`; `src/core/session/index.ts:1127`, `:1131`, `:1137`.
 
 ## Connected to
 

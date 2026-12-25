@@ -29,7 +29,7 @@ down to ⅛×, and the corner may sit anywhere.
   in another Theme colour (`map-table-view-zoomed`) when not at Table Scale (`drawOverlays`).
 
 Citations: `src/core/session/state.ts:84`, `:220`; `src/core/types.ts:320`–`:330`; `src/core/tableZoom.ts:5`, `:16`,
-`:21`, `:48`, `:73`; `src/core/tableScale.ts:24`, `:31`; `src/renderer/src/dm/MapView.ts:727`.
+`:21`, `:48`, `:73`; `src/core/tableScale.ts:24`, `:31`; `src/renderer/src/dm/MapView.ts:773`.
 
 ## Connected to
 

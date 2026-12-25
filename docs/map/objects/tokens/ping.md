@@ -27,8 +27,8 @@ Pings are dropped whenever the list is read, so no timer runs. Players see one o
 - Looks: rings in the Theme's `map-ping` with a dark edge; one players cannot see is grey and dashed, with a caption (DM View).
 - Session takes a `now` clock so tests can drive time.
 
-Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:155`; `src/core/session/index.ts:167`, `:244`, `:1050`,
-`:1302`; `src/main/index.ts:392`; `src/renderer/src/player/main.ts:155`; `src/renderer/src/render/ping.ts:45`.
+Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:155`; `src/core/session/index.ts:167`, `:243`, `:1049`,
+`:1301`; `src/main/index.ts:392`; `src/renderer/src/player/main.ts:155`; `src/renderer/src/render/ping.ts:45`.
 
 ## Connected to
 

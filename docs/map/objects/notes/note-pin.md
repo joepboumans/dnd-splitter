@@ -28,8 +28,8 @@ shows as missing.
   `accent-ink` that reads on it; the two swapped while shown to players, grey and dashed when missing. Its square stays 28 px.
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.
 
-Citations: `src/core/types.ts:965`; `src/core/session/state.ts:170`, `:172`; `src/core/session/index.ts:132`, `:494`, `:870`,
-`:876`, `:883`, `:888`; `src/core/notePins.ts:2`, `:5`, `:11`.
+Citations: `src/core/types.ts:965`; `src/core/session/state.ts:170`, `:172`; `src/core/session/index.ts:132`, `:493`, `:869`,
+`:875`, `:882`, `:887`; `src/core/notePins.ts:2`, `:5`, `:11`.
 
 ## Connected to
 

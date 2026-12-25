@@ -31,7 +31,7 @@ one, this computer's Library wins (`iconOf`). Unused images are deleted from the
   `fiveEIcons` plus files in the Project.
 
 Citations: `src/core/conditions.ts:31`, `:96`, `:99`, `:104`, `:109`; `src/main/libraryStore.ts:70`, `:460`, `:470`;
-`src/core/session/index.ts:306`, `:697`, `:708`, `:750`; `src/core/session/state.ts:309`.
+`src/core/session/index.ts:305`, `:696`, `:707`, `:749`; `src/core/session/state.ts:309`.
 
 ## Connected to
 

@@ -596,7 +596,7 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .condition-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; padding: 0 2px 0 6px; border-radius: var(--radius-round); background: #2b3a4a; color: #e6e8ee; }
 .condition-chip.tag { color: var(--text); background: transparent; border: 1px dashed var(--muted); }
 .condition-chip.custom { background: #1f4f4a; }
-/* Condition Icons look the same in every Theme (ADR-0032): white on a dark disc, a Custom Condition's letters on purple. */
+/* A Condition Icon in the Library: white on a disc in the Theme's Condition Icon colour, a Custom Condition's letters on its own (#422). */
 .condition-icon-preview { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #fff; background: var(--map-condition); color: #fff; box-sizing: border-box; object-fit: cover; padding: 2px; }
 img.condition-icon-preview { padding: 0; }
 .condition-icon-preview.letters { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: var(--map-custom-condition); font-size: 8px; font-weight: 700; }

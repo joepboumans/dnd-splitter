@@ -36,8 +36,8 @@ Change: on Send, players see the Token travel it once, then it is cleared (ADR-0
   dark edge (`strokeEdged`, #428). The Path, DM View only, is dashed with an arrowhead.
 
 Citations: `src/core/session/state.ts:50`, `:332`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
-`:196`, `:208`; `src/core/tokens.ts:10`, `:18`, `:32`, `:49`; `src/core/movement.ts:1`; `src/core/session/index.ts:298`,
-`:1150`; `src/renderer/src/render/tokens.ts:38`, `:402`; `src/renderer/src/render/edgedLine.ts:15`; `src/renderer/src/dm/MapView.ts:69`, `:694`.
+`:196`, `:208`; `src/core/tokens.ts:10`, `:18`, `:32`, `:49`; `src/core/movement.ts:1`; `src/core/session/index.ts:297`,
+`:1149`; `src/renderer/src/render/tokens.ts:38`, `:442`; `src/renderer/src/render/edgedLine.ts:15`; `src/renderer/src/dm/MapView.ts:91`, `:755`.
 
 ## Connected to
 

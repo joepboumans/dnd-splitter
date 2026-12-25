@@ -32,7 +32,7 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
 - Tables: `src/core/noteTables.ts`; panes: `src/shared/notesPane.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:285`;
-`src/core/session/index.ts:1091`; `src/main/index.ts:423`, `:719`, `:730`, `:777`.
+`src/core/session/index.ts:1090`; `src/main/index.ts:423`, `:719`, `:730`, `:777`.
 
 ## Connected to
 

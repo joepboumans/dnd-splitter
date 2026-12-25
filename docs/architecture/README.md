@@ -149,8 +149,10 @@ flowchart TB
   playerMain --> playerStrip
   playerMain --> playerMotion
   playerMain --> rendererApi
+  playerMain --> sharedParts
   playerStrip --> layers
   layers --> rendererApi
+  layers --> sharedParts
 
   rendererApi --> bridge
   bridge --> api
@@ -538,6 +540,7 @@ sequenceDiagram
   Main-->>DM: broadcast(): app:status
 
   Player->>Main: app:ready
+  Main-->>Player: app:theme (the Theme in use, before the model)
   Main-->>Player: model:player (black until the first Send)
 
   Note over DM,Player: Hiding and fullscreen escape
@@ -743,7 +746,8 @@ modules.
 - **Entrypoints:** `api.ts` (`DndSplitterApi`, the `IPC` channel names, response unions and DTOs such as `AppStatus`,
   `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `notesPane.ts` (where the Notes drawer sits: docked or floating, and the floating window kept inside the app window), `theme.ts` (Themes: colour roles, those of the Map among them, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
   Node launcher can load it too).
-- **Imports:** core types only. **Imported by:** main, preload, renderer-dm, renderer-render, `renderer/src/api.ts`.
+- **Imports:** core types only. **Imported by:** main, preload, renderer-dm, renderer-player, renderer-render,
+  `renderer/src/api.ts`.
 
 ### renderer-dm (`src/renderer/src/dm`)
 

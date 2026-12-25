@@ -27,7 +27,7 @@ Token's Health from players (`healthHidden`). Only monsters have HP: players tra
 - Wounds: `sentHealthMark` / `healthMark`; drawn by `src/renderer/src/render/wounds.ts` and `woundArt.ts`.
 
 Citations: `src/core/combat.ts:284`, `:290`, `:297`, `:308`, `:319`; `src/core/session/state.ts:166`, `:252`, `:388`;
-`src/core/session/combat.ts:256`, `:270`; `src/core/session/combatViews.ts:179`, `:240`; `src/core/session/index.ts:204`, `:824`.
+`src/core/session/combat.ts:256`, `:270`; `src/core/session/combatViews.ts:179`, `:240`; `src/core/session/index.ts:204`, `:823`.
 
 ## Connected to
 
@@ -41,7 +41,7 @@ Citations: `src/core/combat.ts:284`, `:290`, `:297`, `:308`, `:319`; `src/core/s
 - **Hits:** `combatView`, `stripView`, Token marks, `src/renderer/src/render/wounds.ts`, `src/core/healthOutsideCombat.test.ts`,
   `src/renderer/src/render/wounds.test.ts`.
 - **Hits also:** [Unsent Changes](../screens/unsent-changes.md) outside Combat: a Token whose Wounds changed is unsent
-  (#269, `src/core/session/index.ts:1418`); in Combat the last Send follows live HP instead.
+  (#269, `src/core/session/index.ts:1417`); in Combat the last Send follows live HP instead.
 - **Does not hit:** a Token's place or Label.
 
 ## Surfaces

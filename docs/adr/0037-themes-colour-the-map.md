@@ -1,6 +1,7 @@
 # Themes colour the Map, on both screens
 
-_Amends ADR-0008 (the placer's "magic blue") and ADR-0010 (Tokens change on the Player Screen only on Send). Decided in
+_Amends ADR-0006 (what players see changes only on Send), ADR-0008 (the placer's "magic blue") and ADR-0010 (Tokens change
+on the Player Screen only on Send). Decided in
 [Which colours, fonts and shapes make up a Theme?](https://github.com/joepboumans/dnd-splitter/issues/349)._
 
 A Theme used to stop at the DM View's own controls, so that a Project looked the same on any computer. It now also
