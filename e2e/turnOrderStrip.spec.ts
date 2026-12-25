@@ -255,6 +255,189 @@ test('a Group’s card is its side’s colour with a row per member in its healt
     }
   }))
 
+/** How far apart two boxes are, on the side where they are furthest apart; below 0 they overlap. */
+const apart = (a: Box, b: Box) => Math.max(a.x - (b.x + b.width), b.x - (a.x + a.width), a.y - (b.y + b.height), b.y - (a.y + a.height))
+type Box = { x: number; y: number; width: number; height: number }
+
+test('the card taking its turn covers no other, the next one starts where it ends, and the cards slide as the turn changes', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await everyKind(dm, [60, 90, 60])
+    const { player, card } = await sentStrip(app, dm)
+    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+    const names = await strip.getByRole('listitem').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')!))
+    expect(names[0]).toBe('Ogre')
+
+    for (const [edge, flipped] of [['bottom', false], ['bottom', true], ['left', false], ['right', true]] as const) {
+      await dispatch(dm, { type: 'setDisplay', stripEdge: edge, stripFlipped: flipped })
+      // The third in the order takes its turn, with cards on both sides of its own.
+      for (let i = 0; i < 2; i++) await dispatch(dm, { type: 'nextTurn' })
+      await expect(card(names[2])).toHaveAttribute('aria-current', 'step')
+      await settled(player)
+      const at = `${edge}${flipped ? ' flipped' : ''}`
+      if (shots) await player.screenshot({ path: `${shots}/strip-raised-${at.replace(' ', '-')}.png` })
+      const raised = await box(card(names[2]))
+      const [along, size] = edge === 'bottom' ? (['x', 'width'] as const) : (['y', 'height'] as const)
+      for (const name of names.filter((n) => n !== names[2])) {
+        expect(apart(await box(card(name)), raised), `${name}, ${at}`).toBeGreaterThanOrEqual(-1)
+        expect(apart(await box(card(name).locator('.name')), raised), `the name of ${name}, ${at}`).toBeGreaterThan(0)
+      }
+      expect(apart(await box(player.locator('.turn-order-strip .round')), raised), at).toBeGreaterThanOrEqual(-1)
+      const next = await box(card(names[3]))
+      const gap = Math.min(Math.abs(next[along] - raised[along] - raised[size]), Math.abs(raised[along] - next[along] - next[size]))
+      expect(gap, at).toBeLessThan(1)
+      for (let i = 0; i < 2; i++) await dispatch(dm, { type: 'previousTurn' })
+      await expect(card('Ogre')).toHaveAttribute('aria-current', 'step')
+    }
+
+    // The next turn: the card before it slides back and makes room for the next one along the edge, which slides out.
+    await settled(player)
+    const slides = await strip.evaluateHandle((list) => {
+      const seen: string[] = []
+      list.addEventListener('transitionrun', (e) => seen.push(`${(e.target as HTMLElement).getAttribute('aria-label')} ${(e as TransitionEvent).propertyName}`))
+      return seen
+    })
+    await dispatch(dm, { type: 'nextTurn' })
+    await expect(card(names[1])).toHaveAttribute('aria-current', 'step')
+    await expect.poll(() => slides.jsonValue()).toEqual(expect.arrayContaining([`${names[1]} top`, `${names[1]} left`, 'Ogre top']))
+  }))
+
+test('a waiting card writes one Condition and shows more as square icons with their turns left below its whole name; the card taking its turn writes them all', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await everyKind(dm, [60, 90, 60])
+    const { player, card, combatantId } = await sentStrip(app, dm)
+    const [goblin, guard, spy, ogre] = [await combatantId('Goblin'), await combatantId('Guard'), await combatantId('Spy'), await combatantId('Ogre')]
+    await dispatch(dm, { type: 'updateToken', tokenId: await player.evaluate(() => window.__playerModel!.tokens.find((t) => t.label === 'Goblin')!.id), changes: { label: 'Hobgoblin' } })
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await dispatch(dm, { type: 'addCondition', combatantId: guard, condition: 'prone' })
+    for (const combatantId of [goblin, ogre, spy]) {
+      await dispatch(dm, { type: 'addCondition', combatantId, condition: 'restrained', ends: { combatantId, at: 'end', rounds: 2 } })
+      await dispatch(dm, { type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
+      await dispatch(dm, { type: 'addCondition', combatantId, condition: 'poisoned', ends: { combatantId, at: 'end', rounds: 10 } })
+    }
+    for (const condition of ['prone', 'blinded', 'charmed'] as const) await dispatch(dm, { type: 'addCondition', combatantId: spy, condition })
+    const boss = card('Hobgoblin')
+    await expect(boss).toBeVisible()
+    await settled(player)
+    if (shots) await player.screenshot({ path: `${shots}/strip-conditions.png` })
+
+    // The whole name, inside its card and what the next one leaves of it.
+    const name = boss.locator('.name')
+    await expect(name).toHaveText('Hobgoblin')
+    expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const [whole, written, next] = [await box(boss), await box(name), await box(card('Guard'))]
+    const screenHeight = await player.evaluate(() => innerHeight)
+    expect(written.x).toBeGreaterThan(whole.x)
+    expect(written.x + written.width).toBeLessThanOrEqual(next.x)
+    expect(written.y).toBeGreaterThan(whole.y)
+
+    // Three square icons in a row below the health word, on the screen, each in the Token's look with its turns left.
+    await expect(boss.locator('.line')).toHaveCount(0)
+    const icons = boss.locator('.condition')
+    expect(await icons.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual(['Restrained, 2 turns left', 'Hexed', 'Poisoned, 10 turns left'])
+    await expect(icons).toHaveText(['2', 'He', '10'])
+    await expect(icons.nth(0).locator('svg path')).toHaveAttribute('d', builtInPath('restrained'))
+    await expect(icons.nth(0).locator('.turns')).toHaveCSS('font-family', /^"?Space Mono/)
+    const [em, health] = [await boss.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), await box(boss.locator('.health'))]
+    let after = whole.x
+    for (const icon of await icons.all()) {
+      const b = await box(icon)
+      expect(b.x).toBeGreaterThan(after)
+      after = b.x + b.width
+      expect(after).toBeLessThanOrEqual(next.x)
+      expect(b.y).toBeGreaterThanOrEqual(health.y + health.height - 1)
+      expect(b.y + b.height).toBeLessThanOrEqual(screenHeight)
+      expect(b.height).toBeGreaterThan(em)
+      await expect(icon).toHaveCSS('color', css(WHITE))
+      await expect(icon).toHaveCSS('border-top-color', css(WHITE))
+      const picture = await box(icon.locator('.icon'))
+      expect(picture.width).toBeCloseTo(picture.height, 0)
+      expect(picture.width).toBeGreaterThan(em * 0.8)
+    }
+    // The Theme's grounds, as on a Token: a Custom Condition without an image has its own.
+    await expect(icons.nth(0)).toHaveCSS('background-color', css('#1e1e2e'))
+    await expect(icons.nth(1)).toHaveCSS('background-color', css('#574a78'))
+
+    // Many, smaller so that they all fit, below a health word too; one, written out.
+    for (const condition of ['prone', 'blinded', 'charmed'] as const) await dispatch(dm, { type: 'addCondition', combatantId: goblin, condition })
+    for (const [name, after] of [['Spy', 'Zombie'], ['Hobgoblin', 'Guard']]) {
+      await expect(card(name).locator('.condition')).toHaveCount(6)
+      const [whole, next] = [await box(card(name)), await box(card(after))]
+      for (const icon of await card(name).locator('.condition').all()) {
+        const b = await box(icon)
+        expect(b.x, name).toBeGreaterThan(whole.x)
+        expect(b.x + b.width, name).toBeLessThanOrEqual(next.x)
+        expect(b.y + b.height, name).toBeLessThanOrEqual(screenHeight)
+      }
+    }
+    await expect(card('Guard').locator('.condition')).toHaveCount(0)
+    await expect(card('Guard').locator('.line')).toHaveText('Prone')
+
+    // Its turn: every Condition written out inside the card, and a larger name.
+    await expect(card('Ogre').locator('.condition')).toHaveCount(0)
+    await expect(card('Ogre').locator('.line')).toHaveText(['Restrained · 2', 'He Hexed', 'Poisoned · 10'])
+    const size = (name: string) => card(name).locator('.name').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+    expect(await size('Ogre')).toBeGreaterThan((await size('Hobgoblin')) * 1.2)
+    const [ogreCard, last] = [await box(card('Ogre')), await box(card('Ogre').locator('.line').last())]
+    expect(last.y + last.height).toBeLessThan(ogreCard.y + ogreCard.height)
+
+    // However many there are.
+    for (const condition of ['prone', 'blinded', 'charmed', 'deafened', 'frightened', 'grappled', 'incapacitated'] as const) await dispatch(dm, { type: 'addCondition', combatantId: ogre, condition })
+    await expect(card('Ogre').locator('.line')).toHaveCount(10)
+    const tenth = await box(card('Ogre').locator('.line').last())
+    if (shots) await player.screenshot({ path: `${shots}/strip-conditions-ten.png` })
+    expect(tenth.y + tenth.height).toBeLessThan(ogreCard.y + ogreCard.height)
+  }))
+
+test('with nothing else to show, the name on the card taking its turn is larger and in the middle, and a long one goes on to more lines', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await everyKind(dm, [60, 90, 60])
+    const { player, card, combatantId } = await sentStrip(app, dm)
+    const size = (name: string) => card(name).locator('.name').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+    const turnTo = async (name: string) => {
+      const now = () => player.locator('.turn-order-strip [aria-current="step"]').getAttribute('aria-label')
+      for (let turn = await now(); turn !== name; turn = await now()) {
+        await dispatch(dm, { type: 'nextTurn' })
+        await expect.poll(now).not.toBe(turn)
+      }
+      await settled(player)
+    }
+    const withHealth = await size('Ogre')
+    await turnTo('Aria')
+    if (shots) await player.screenshot({ path: `${shots}/strip-alone.png` })
+    expect(await size('Aria')).toBeGreaterThan(withHealth * 1.2)
+    const middle = async (name: string) => {
+      const [whole, written] = [await box(card(name)), await box(card(name).locator('.name'))]
+      expect(written.x + written.width / 2).toBeCloseTo(whole.x + whole.width / 2, -1)
+      expect(written.y + written.height / 2).toBeCloseTo(whole.y + whole.height / 2, -1)
+      expect(written.x).toBeGreaterThan(whole.x)
+      expect(written.x + written.width).toBeLessThan(whole.x + whole.width)
+    }
+    await middle('Aria')
+
+    // A Condition below it: smaller, and back at the start of the card.
+    const aria = await combatantId('Aria')
+    await dispatch(dm, { type: 'addCondition', combatantId: aria, condition: 'prone' })
+    await expect(card('Aria').locator('.line')).toHaveText('Prone')
+    expect(await size('Aria')).toBeCloseTo(withHealth, 1)
+    const [whole, written] = [await box(card('Aria')), await box(card('Aria').locator('.name'))]
+    expect(written.x - whole.x).toBeLessThan(withHealth)
+
+    // The whole of a long name, on the Ogre's card with its health below it.
+    const ogre = await player.evaluate(() => window.__playerModel!.tokens.find((t) => t.label === 'Ogre')!.id)
+    await dispatch(dm, { type: 'updateToken', tokenId: ogre, changes: { label: 'Ogre Battering Ram' } })
+    await dm.getByRole('button', { name: /^Send/ }).click()
+    await expect(card('Ogre Battering Ram')).toBeVisible()
+    await turnTo('Ogre Battering Ram')
+    if (shots) await player.screenshot({ path: `${shots}/strip-long-name.png` })
+    const long = card('Ogre Battering Ram').locator('.name')
+    expect(await long.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+    expect((await box(long)).height).toBeGreaterThan(withHealth * 2)
+    expect((await box(card('Ogre Battering Ram').locator('.health'))).y).toBeGreaterThanOrEqual((await box(long)).y + (await box(long)).height)
+  }))
+
 test('Concentrating is a white-edged blue disc with ◎ after the name, on every colour of card', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -308,6 +491,42 @@ test('a card glows around itself for 1.4 s, green as its health gets better and 
       for (const p of seen) expect(p[strong] - p[weak], hex(p)).toBeGreaterThan(70)
       await card('Ogre').evaluate((el) => el.getAnimations().forEach((a) => a.play()))
       await expect(card('Ogre')).not.toHaveClass(new RegExp(flash))
+    }
+  }))
+
+test('a waiting card’s glow goes all around what shows of it, over the next card’s edge but not its name, also flipped', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const tokens = await everyKind(dm, [60, 90, 60])
+    const { player, card } = await sentStrip(app, dm)
+    await dispatch(dm, { type: 'setDisplay', stripSize: 2 })
+    for (const [flipped, delta] of [[false, 10], [true, 5]] as const) {
+      await dispatch(dm, { type: 'setDisplay', stripFlipped: flipped })
+      await expect.poll(async () => (await box(card('Goblin'))).x > (await box(card('Guard'))).x).toBe(flipped)
+      await settled(player)
+      const [text, guard] = [await box(card('Goblin').locator('.name')), await box(card('Guard'))]
+      // The Goblin gets better, so its glow is green, over the red of the cards at both sides.
+      await dispatch(dm, { type: 'changeHp', tokenId: tokens.Goblin, delta })
+      await expect(card('Goblin')).toHaveClass(/flash-better/)
+      await card('Goblin').evaluate((el) => {
+        const glow = el.getAnimations().find((a) => a instanceof CSSAnimation)!
+        glow.pause()
+        glow.currentTime = 500
+      })
+      if (shots) await player.screenshot({ path: `${shots}/strip-flash-waiting${flipped ? '-flipped' : ''}.png` })
+      const b = await box(card('Goblin'))
+      const y = text.y + text.height / 2
+      const seen = await pixelsAt(player, dm, [{ x: b.x - 4, y }, { x: b.x + b.width + 4, y }, { x: b.x + b.width / 2, y: b.y - 4 }])
+      for (const p of seen) expect(p[1] - p[0], seen.map(hex).join()).toBeGreaterThan(70)
+      // It ends where the next card starts to show, clear of that card's name; its own name stays where it was.
+      const next = await box(card('Guard').locator('.name'))
+      const em = await card('Goblin').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+      if (flipped) expect(b.x).toBeCloseTo(guard.x + guard.width, 0)
+      else expect(b.x + b.width).toBeCloseTo(guard.x, 0)
+      expect(apart(b, next)).toBeGreaterThan(em * 0.4)
+      expect((await box(card('Goblin').locator('.name'))).x).toBeCloseTo(text.x, 0)
+      await card('Goblin').evaluate((el) => el.getAnimations().forEach((a) => a.play()))
+      await expect(card('Goblin')).not.toHaveClass(/flash-better/)
     }
   }))
 
@@ -468,7 +687,7 @@ test('a Group has one card with a line per member, and a card once shown stays w
     await expect(strip.getByRole('listitem')).toHaveCount(2)
   }))
 
-test('with more Combatants than fit, the hand overlaps more, the active card slides out in full and the rest sit half off the screen', () =>
+test('with more Combatants than fit, the hand overlaps more, the active card slides out in full beside them and the rest sit half off the screen', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await arenaWithGoblins(dm, 24)
@@ -513,9 +732,14 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
         expect(b.x).toBeCloseTo(edge - depth / 2, 0)
       }
     })
-    // In turn order along the edge, overlapping by more than the usual 10% so the whole hand stays on the screen.
+    // In turn order along the edge. The active card has its full width to itself; the others overlap by more than the
+    // usual 10%, so the whole hand stays on the screen.
     for (let i = 1; i < boxes.length; i++) {
       const step = boxes[i].y - boxes[i - 1].y
+      if (i === 8 || i === 9) {
+        expect(step).toBeCloseTo(width, 0)
+        continue
+      }
       expect(step).toBeGreaterThan(0)
       expect(step).toBeLessThan(width * 0.9)
     }

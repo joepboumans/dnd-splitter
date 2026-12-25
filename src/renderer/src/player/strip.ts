@@ -4,15 +4,15 @@
 // health filling the rest of it (ADR-0039).
 import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, StripEdge, TurnOrderStripView } from '../../../core/types'
-import { handLayout, OVERLAP } from './stripLayout'
+import { handLayout, } from './stripLayout'
 import { CardFlashes, FLASH_MS } from './cardFlashes'
 import { CONCENTRATION_BLUE_CSS } from '../render/concentrationRing'
-import { BUILT_IN_ICON_BOX } from '../render/conditionIcons'
+import { BUILT_IN_ICON_BOX, conditionIconLook } from '../render/conditionIcons'
 import { INK } from '../render/edgedLine'
 import { mapColour } from '../render/mapColours'
 import { MAP_FONT, MAP_NUMBER_FONT } from '../render/mapFonts'
 import { conditionIconBlob, ImageUrls } from '../render/tokenImage'
-import { conditionLine, healthFill, nameColour, sideColour, type StripConditionIcon } from './stripLook'
+import { conditionLine, conditionsShown, healthFill, iconsSize, nameColour, nameSize, sideColour, type StripConditionIcon } from './stripLook'
 
 /** A rectangle on the page, in CSS pixels. */
 export interface Box {
@@ -24,6 +24,8 @@ export interface Box {
 
 /** Text height on a card, in inches at Table Scale. */
 const TEXT_IN = 0.17
+/** What a card keeps free at both sides of the text below its name, in heights of its text. */
+const SIDE_PADDING = 0.6
 
 /**
  * CSS transform (origin top left) taking the strip, laid out as if on the bottom edge (`length` long, `thickness`
@@ -46,22 +48,24 @@ export function edgeTransform(edge: StripEdge, width: number, height: number, th
 /** The light edge of a card, inside a dark one, so it stands out on any Map. */
 const LIGHT = '#f4f1ea'
 
-// Set on the strip as it is drawn: --turn, the Theme's turn ring colour, and --covered, the room a waiting card leaves for
-// the next one over it. On a card, --ink is its name's colour. The strip is cut off at the edge of the Table Display, but toward
+// Set on the strip as it is drawn: --turn, --condition and --custom-condition, the Theme's colours of the turn ring and of
+// the ground of a Condition Icon. On a card, --ink is its name's colour, --name-size the size of its name, --width
+// its size along the strip, and --covered how much of its end the next card lies over. The strip is cut off at the edge of the Table Display, but toward
 // the Map the raised card's point and a card's glow reach past it. A card's face is behind its outline (z-index -1).
 const STYLE = `
 .turn-order-strip { position: fixed; left: 0; top: 0; transform-origin: 0 0; clip-path: inset(-2em 0 0 0); pointer-events: none;
   font-family: ${MAP_FONT}; z-index: 1; }
 .turn-order-strip[hidden] { display: none; }
 .turn-order-strip ol { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.turn-order-strip .card { --edge: 0.09em; --dark: 0 0 0 0.09em ${INK}; position: absolute; color: var(--ink); border-radius: 0.35em;
-  outline: var(--edge) solid ${LIGHT}; outline-offset: calc(-1 * var(--edge)); box-shadow: var(--dark); transition: top 0.25s ease-out; }
+.turn-order-strip .card { --edge: 0.09em; --dark: 0 0 0 0.09em ${INK}; position: absolute; width: var(--width); z-index: var(--z);
+  color: var(--ink); border-radius: 0.35em;
+  outline: var(--edge) solid ${LIGHT}; outline-offset: calc(-1 * var(--edge)); box-shadow: var(--dark); transition: top 0.25s ease-out, left 0.25s ease-out; }
 .turn-order-strip .face { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; overflow: hidden;
   z-index: -1; border-radius: 0.35em; line-height: 1.2; transition: height 0.25s ease-out; }
 .turn-order-strip .round { --ink: ${LIGHT}; background: #1d1a14; font-weight: 700; text-align: center; }
 .turn-order-strip .round .face { justify-content: center; }
 .turn-order-strip .round-number { font-family: ${MAP_NUMBER_FONT}; }
-.turn-order-strip li[aria-current="step"] { --edge: 0.2em; --covered: 0.2em; outline-color: var(--turn); }
+.turn-order-strip li[aria-current="step"] { --edge: 0.2em; outline-color: var(--turn); }
 .turn-order-strip li[aria-current="step"]::before, .turn-order-strip li[aria-current="step"]::after { content: ''; position: absolute; left: 50%;
   bottom: calc(100% - 0.1em); transform: translateX(-50%); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .turn-order-strip li[aria-current="step"]::before { width: 1.9em; height: 0.87em; background: ${INK}; }
@@ -69,14 +73,21 @@ const STYLE = `
 .turn-order-strip li.dead { background: #5a5a5a !important; }
 .turn-order-strip li.dead .face { filter: grayscale(1); opacity: 0.6; }
 .turn-order-strip .dead .name { text-decoration: line-through; text-decoration-thickness: 0.1em; }
-.turn-order-strip .name-row { flex: none; display: flex; align-items: center; gap: 0.25em; padding: 0.2em calc(0.4em + var(--covered)) 0.1em 0.45em; }
+.turn-order-strip .name-row { flex: none; display: flex; align-items: center; gap: 0.25em; padding: 0.2em calc(0.25em + var(--covered)) 0.1em 0.45em; }
 .turn-order-strip .name { flex: 0 1 auto; min-width: 0; font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The card taking its turn: a larger name, on more lines when it is long; alone on the card, in the middle of it. */
+.turn-order-strip .face > .name-row .name { font-size: calc(1em * var(--name-size)); }
+.turn-order-strip li[aria-current="step"] .face > .name-row { padding-right: 0.45em; }
+.turn-order-strip li[aria-current="step"] .face > .name-row .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--name-lines); white-space: normal;
+  overflow-wrap: anywhere; line-height: 1.15; }
+.turn-order-strip li[aria-current="step"].alone .face > .name-row { flex: 1; justify-content: center; }
+.turn-order-strip li[aria-current="step"].alone .face > .name-row .name { text-align: center; }
 .turn-order-strip .concentrating { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 1.1em;
   height: 1.1em; border: 0.1em solid #fff; border-radius: 50%; background: ${CONCENTRATION_BLUE_CSS}; color: #fff; }
-.turn-order-strip .below { flex: 1 0 auto; padding: 0.08em calc(0.1em + var(--covered)) 0 0.45em; }
+.turn-order-strip .below { flex: 1 0 auto; padding: 0.08em calc(0.15em + var(--covered)) 0 0.45em; }
 .turn-order-strip .health-part { border-top: 0.1em solid ${INK}; color: ${INK}; }
 .turn-order-strip .health { display: block; font-size: 0.8em; font-weight: 700; white-space: nowrap; }
-.turn-order-strip .lines { display: flex; flex-direction: column; gap: 0.02em; min-width: 0; font-size: 0.66em; font-weight: 500; line-height: 1.2; }
+.turn-order-strip .lines { display: flex; flex-direction: column; gap: 0.02em; min-width: 0; font-size: min(0.66em, 3.4em / var(--count)); font-weight: 500; line-height: 1.2; }
 .turn-order-strip .line { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
 .turn-order-strip .condition-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .turn-order-strip .ends { flex: none; white-space: pre; }
@@ -87,6 +98,15 @@ const STYLE = `
 .turn-order-strip .line img.icon { object-fit: cover; border-radius: 0.15em; }
 .turn-order-strip .line .letters { font-size: 0.72em; font-weight: 700; letter-spacing: -0.02em; line-height: 1;
   border-bottom: 0.08em solid currentColor; }
+.turn-order-strip .conditions { display: flex; flex-wrap: wrap; gap: 0.22em; padding: 0.12em 0 0 0.05em; }
+.turn-order-strip .condition { flex: none; display: inline-flex; align-items: center; box-sizing: border-box; height: 1.35em; border: 0.07em solid #fff;
+  border-radius: 0.28em; box-shadow: 0 0 0 0.07em ${INK}; background: var(--condition); color: #fff; overflow: hidden; }
+.turn-order-strip .condition.custom { background: var(--custom-condition); }
+.turn-order-strip .condition .icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.21em; height: 1.21em; }
+.turn-order-strip .condition .icon svg { width: 90%; height: 90%; }
+.turn-order-strip .condition img.icon { object-fit: cover; }
+.turn-order-strip .condition .letters { font-size: 0.8em; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.turn-order-strip .condition .turns { font-size: 0.95em; font-weight: 700; line-height: 1; letter-spacing: -0.05em; padding: 0 0.2em 0 0.1em; }
 .turn-order-strip .members { display: flex; flex-direction: column; gap: 0.1em; font-size: 0.74em; line-height: 1.15; }
 .turn-order-strip .member { padding: 0 0.25em; border: 0.08em solid transparent; border-radius: 0.2em; overflow: hidden; }
 .turn-order-strip .member-head { display: flex; justify-content: space-between; gap: 0.2em; white-space: nowrap; }
@@ -96,6 +116,10 @@ const STYLE = `
 .turn-order-strip .member s { opacity: 0.6; }
 @keyframes strip-flash-worse { 0%, 100% { box-shadow: var(--dark), 0 0 0 0 transparent; } 20%, 60% { box-shadow: var(--dark), 0 0 0.6em 0.45em #ff3b30; } }
 @keyframes strip-flash-better { 0%, 100% { box-shadow: var(--dark), 0 0 0 0 transparent; } 20%, 60% { box-shadow: var(--dark), 0 0 0.6em 0.45em #34c759; } }
+/* While it glows, a card lies on top but is only as wide as what showed of it, so that the glow goes all around that. */
+.turn-order-strip .flash-worse, .turn-order-strip .flash-better { width: calc(var(--width) - var(--covered)); z-index: var(--glow-z); }
+.turn-order-strip.flipped .flash-worse, .turn-order-strip.flipped .flash-better { margin-left: var(--covered); }
+.turn-order-strip .flash-worse .face, .turn-order-strip .flash-better .face { --covered: 0px; }
 .turn-order-strip .flash-worse { animation: strip-flash-worse ${FLASH_MS}ms ease-out; }
 .turn-order-strip .flash-better { animation: strip-flash-better ${FLASH_MS}ms ease-out; }
 `
@@ -151,20 +175,25 @@ export class TurnOrderStrip {
       flipped: strip.flipped,
       size: strip.size,
     })
+    this.root.classList.toggle('flipped', strip.flipped)
     const px = (v: number) => `${v * scale}px`
-    const { width, depth, shown } = hand.card
+    const { depth, shown } = hand.card
+    const textPx = TEXT_IN * inchPx * strip.size
     Object.assign(this.root.style, {
       width: px(length),
       height: px(depth),
-      fontSize: px(TEXT_IN * inchPx * strip.size),
+      fontSize: px(textPx),
       transform: `translate(${box.left}px, ${box.top}px) ${edgeTransform(strip.edge, box.width, box.height, depth * scale)}`,
     })
     this.root.style.setProperty('--turn', mapColour('map-turn'))
-    this.root.style.setProperty('--covered', px(width * OVERLAP))
+    this.root.style.setProperty('--condition', mapColour('map-condition'))
+    this.root.style.setProperty('--custom-condition', mapColour('map-custom-condition'))
     // Laid out as if on the bottom edge: a card's lower half is past the strip's bottom, off the screen, unless raised. Its
     // face is the part on the screen, so flipped text too stays clear of the edge.
     const place = (card: HTMLElement, cardFace: HTMLElement, start: number, cardWidth: number, raised: boolean, z: number) => {
-      Object.assign(card.style, { left: px(start), width: px(cardWidth), height: px(depth), top: px(raised ? 0 : depth - shown), zIndex: String(z) })
+      Object.assign(card.style, { left: px(start), height: px(depth), top: px(raised ? 0 : depth - shown) })
+      card.style.setProperty('--width', px(cardWidth))
+      card.style.setProperty('--z', String(z))
       Object.assign(cardFace.style, { height: px(raised ? depth : shown), transform: strip.flipped ? 'rotate(180deg)' : '' })
     }
     place(this.round, this.roundFace, hand.round.start, hand.round.width, false, 0)
@@ -176,8 +205,11 @@ export class TurnOrderStrip {
     const ordered = stripCardList.map((c, i) => {
       const kept = this.cards.get(c.id) ?? { card: document.createElement('li'), cardFace: face() }
       cards.set(c.id, kept)
-      fill(kept, c, (id) => this.icons.get(id))
-      const { start, raised, z } = hand.cards[i]
+      const { start, width, covered, raised, z } = hand.cards[i]
+      fill(kept, c, (width - covered) / textPx - SIDE_PADDING, (id) => this.icons.get(id))
+      kept.card.style.setProperty('--covered', px(covered))
+      // A card that lies all under others stays there while it glows.
+      kept.card.style.setProperty('--glow-z', String(covered < width ? stripCardList.length + 2 : z))
       place(kept.card, kept.cardFace, start, width, raised, z)
       return kept.card
     })
@@ -201,29 +233,38 @@ type IconUrl = (iconId: string) => string | null
 
 /**
  * Writes a card (ADR-0039) in its side's colour: its name at the start (◎ while Concentrating), and below it either a
- * monster's health part or, without one, straight on the side's colour, its Conditions. No image (ADR-0014).
+ * monster's health part or, without one, straight on the side's colour, its Conditions. The name is larger on the card
+ * taking its turn, and in the middle of it when nothing is below. `room` is how wide the text can be, in heights of it. No image (ADR-0014).
  */
-function fill({ card, cardFace }: Card, c: StripCard, iconUrl: IconUrl) {
+function fill({ card, cardFace }: Card, c: StripCard, room: number, iconUrl: IconUrl) {
   const dead = c.kind === 'group' ? c.dead : c.combatant.dead
-  card.className = ['card', c.kind === 'group' ? 'group' : c.combatant.kind, dead ? 'dead' : ''].join(' ').trim()
-  card.setAttribute('aria-label', c.kind === 'group' ? c.name : c.combatant.name)
+  const name = c.kind === 'group' ? c.name : c.combatant.name
+  const alone = c.kind === 'combatant' && !c.combatant.health && !c.combatant.conditions.length
+  card.className = ['card', c.kind === 'group' ? 'group' : c.combatant.kind, dead && 'dead', alone && 'alone'].filter(Boolean).join(' ')
+  // Many Conditions leave less room for a raised card's name.
+  card.style.setProperty('--name-lines', alone ? '4' : c.kind === 'combatant' && c.combatant.conditions.length <= 3 ? '3' : '2')
+  card.style.setProperty('--name-size', String(nameSize(name, { raised: c.active, alone })))
+  card.setAttribute('aria-label', name)
   if (c.active) card.setAttribute('aria-current', 'step')
   else card.removeAttribute('aria-current')
   const side = sideColour(c)
   card.style.setProperty('--ink', nameColour(side))
   card.style.background = side
   cardFace.style.background = side
-  cardFace.replaceChildren(...(c.kind === 'group' ? [nameRow(c.name), membersOf(c.members, iconUrl)] : [nameRow(c.combatant.name, c.combatant.concentrating), belowName(c.combatant, iconUrl)]))
+  cardFace.replaceChildren(...(c.kind === 'group' ? [nameRow(name), membersOf(c.members, iconUrl)] : [nameRow(name, c.combatant.concentrating), ...(alone ? [] : [belowName(c.combatant, room, iconUrl)])]))
   if (cardFace.parentNode !== card) card.append(cardFace)
 }
 
 /** The rest of a Combatant's card: its health part, filled with its Health Description's colour, or just its Conditions. */
-function belowName(c: StripCombatantView, iconUrl: IconUrl): HTMLElement {
+function belowName(c: StripCombatantView, room: number, iconUrl: IconUrl): HTMLElement {
   const fill = healthFill(c)
   const below = div(fill ? 'below health-part' : 'below')
   if (fill) below.style.background = fill
   if (c.health) below.append(span('health', c.health))
-  if (c.conditions.length) below.append(conditionLines(c.conditions, iconUrl))
+  if (c.conditions.length) {
+    const shown = conditionsShown(c.conditions.length, { raised: c.active })
+    below.append(shown === 'icons' ? conditionIcons(c.conditions, room, iconUrl) : conditionLines(c.conditions, iconUrl))
+  }
   return below
 }
 
@@ -277,6 +318,8 @@ function membersOf(members: StripCombatantView[], iconUrl: IconUrl): HTMLElement
  */
 function conditionLines(conditions: StripConditionView[], iconUrl: IconUrl): HTMLElement {
   const lines = div('lines')
+  // Many are drawn smaller, so that all of them fit on the card taking its turn.
+  lines.style.setProperty('--count', String(conditions.length))
   lines.append(
     ...conditions.map((c) => {
       const { icon, name, turns } = conditionLine(c)
@@ -291,6 +334,28 @@ function conditionLines(conditions: StripConditionView[], iconUrl: IconUrl): HTM
     }),
   )
   return lines
+}
+
+/**
+ * Two or more Conditions as square Condition Icons (ADR-0039), each on the ground it has on a Token, with its turns left
+ * beside the picture, large enough to read from across the table; many are
+ * smaller, so that they fit in the `room` (in heights of the card's text).
+ */
+function conditionIcons(conditions: StripConditionView[], room: number, iconUrl: IconUrl): HTMLElement {
+  const icons = div('conditions')
+  icons.style.fontSize = `${iconsSize(conditions.map((c) => conditionLine(c).turns), room)}em`
+  icons.append(
+    ...conditions.map((c) => {
+      const { icon, name, turns } = conditionLine(c)
+      const square = span(conditionIconLook(c, 1).ground === 'map-custom-condition' ? 'condition custom' : 'condition', '')
+      square.setAttribute('role', 'img')
+      square.setAttribute('aria-label', turns ? `${name}, ${turns} ${turns === '1' ? 'turn' : 'turns'} left` : name)
+      square.append(iconOf(icon, iconUrl))
+      if (turns) square.append(span('turns', turns))
+      return square
+    }),
+  )
+  return icons
 }
 
 const SVG = 'http://www.w3.org/2000/svg'

@@ -23,11 +23,16 @@ to be read, and in a full hand the cards and Conditions covered the names, which
   taking its turn has the Theme's turn ring colour (ADR-0037) instead of the light edge, and a point toward the Map, so
   it and the turn ring of its Token belong together. Side, health and flash colours are the same in every Theme.
 - **Concentrating** is ◎ on a blue disc with a white edge, readable on any card colour.
-- **The health flash** is a glow around the card, as red inside a red card would not show.
+- **The health flash** is a glow around the card, as red inside a red card would not show. A waiting card glows around the
+  part of it that shows, over the edge of the next card.
 - **Conditions**: the card taking its turn writes them all out. A waiting card writes one, and shows two or more as square
   Condition Icons with their turns left, so they never push the name away. Turned cards always use icons.
 - **Groups** have their side's colour too: a health-coloured chip per member while waiting, a row per member on its turn.
-- **Room and turning**: the card taking its turn has its full width to itself. When less than three quarters of each
+- **Room**: the card taking its turn has its full width to itself: the card before it ends where it starts, the next one
+  starts where it ends, and the others share the rest. On an edge too short for a whole card at each side, the card
+  before it gets narrower first, as players want to read who is next. Its name is larger, and larger still in the middle
+  when nothing else is on the card.
+- **Turning**: when less than three quarters of each
   waiting card would show, all waiting cards turn their text a quarter and show 1.15 in instead of 0.75, as wide as their
   share of the edge, so that none covers another. Fuller still, the health word goes and its colour stays; after that the
   cards furthest from the turn pile up.

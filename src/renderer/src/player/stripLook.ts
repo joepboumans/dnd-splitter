@@ -93,3 +93,38 @@ export function conditionLine(c: StripConditionView): ConditionLine {
   const name = c.kind === '5e' ? fiveELabel(c.condition) : c.name
   return { icon: conditionPicture(c), name, turns }
 }
+
+/**
+ * How a card shows its `count` Conditions (ADR-0039): the one taking its turn writes them all out, so players learn what
+ * the icons mean; a waiting one writes one and shows more as square icons, so that they fit below its name.
+ */
+export function conditionsShown(count: number, { raised }: { raised: boolean }): 'lines' | 'icons' {
+  return raised || count < 2 ? 'lines' : 'icons'
+}
+
+/**
+ * How large the square icons of a waiting card's Conditions are drawn, as a share of full size, so that all fit in a
+ * `room` that wide (in heights of the card's text), given each one's turns left as text: on one row, or when that would
+ * make them too small, on two.
+ */
+export function iconsSize(turns: string[], room: number): number {
+  // As drawn by the Strip's styles: a square, its digits beside the picture, and the gap to the next.
+  const wide = turns.reduce((sum, t) => sum + 1.57 + (t ? 0.3 + 0.57 * t.length : 0), 0)
+  const oneRow = Math.min(1, room / wide)
+  // Rows do not break evenly, so two hold less than twice as much.
+  return oneRow >= 0.6 ? oneRow : Math.max(0.4, Math.min(0.55, (1.6 * room) / wide))
+}
+
+/** The room for a name across a card and the width of one bold letter, both in heights of a waiting card's text. */
+const [NAME_ROOM, LETTER_WIDTH] = [6.3, 0.62]
+
+/**
+ * How large the name on a card is, against one on a waiting card: larger on the card taking its turn, and larger still
+ * when it is `alone`, with nothing below it. A raised card's name goes on to a second line between words, so it is only
+ * smaller for a word that would not fit on a line.
+ */
+export function nameSize(name: string, { raised, alone }: { raised: boolean; alone: boolean }): number {
+  if (!raised) return 1
+  const longest = Math.max(1, ...name.split(/\s+/).map((word) => word.length))
+  return Math.max(1, Math.min(alone ? 1.9 : 1.35, NAME_ROOM / (longest * LETTER_WIDTH)))
+}

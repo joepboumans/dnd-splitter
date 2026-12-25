@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { stripCards } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripGroupView, TurnOrderStripView } from '../../../core/types'
 import { BUILT_IN_ICONS } from '../render/conditionIcons'
-import { conditionLine, healthFill, healthFlashes, nameColour, sideColour } from './stripLook'
+import { conditionLine, conditionsShown, healthFill, healthFlashes, iconsSize, nameColour, nameSize, sideColour } from './stripLook'
 
 const combatant = (id: string, changes: Partial<StripCombatantView> = {}): StripCombatantView => ({
   id,
@@ -119,5 +119,47 @@ describe('a Condition line: "icon Name · N" (ADR-0032)', () => {
   it('shows an uploaded icon, for a Custom Condition or in place of a built-in one', () => {
     expect(conditionLine({ kind: 'custom', name: 'Blessed', turnsLeft: null, icon: 'abc' }).icon).toEqual({ kind: 'upload', iconId: 'abc' })
     expect(conditionLine({ kind: '5e', condition: 'prone', turnsLeft: null, icon: 'def' }).icon).toEqual({ kind: 'upload', iconId: 'def' })
+  })
+})
+
+describe('how a card shows its Conditions (ADR-0039)', () => {
+  it('writes one out on a waiting card, and shows two or more as icons', () => {
+    expect([1, 2, 3, 8].map((count) => conditionsShown(count, { raised: false }))).toEqual(['lines', 'icons', 'icons', 'icons'])
+  })
+
+  it('writes them all out on the card taking its turn', () => {
+    expect([1, 2, 3, 8].map((count) => conditionsShown(count, { raised: true }))).toEqual(['lines', 'lines', 'lines', 'lines'])
+  })
+})
+
+describe('the size of the Condition Icons on a waiting card (ADR-0039)', () => {
+  it('is full where they fit on a row, smaller for more or longer turns left, and small enough for two rows for many', () => {
+    expect(iconsSize(['2', ''], 6)).toBe(1)
+    const three = iconsSize(['2', '', '10'], 6)
+    expect(three).toBeLessThan(1)
+    expect(three).toBeGreaterThan(0.8)
+    expect(iconsSize(['10', '10', '10'], 6)).toBeLessThan(three)
+    expect(iconsSize(['1', '2', '3', '4', '5', '6'], 6)).toBeLessThanOrEqual(0.55)
+  })
+
+  it('is smaller in less room', () => {
+    expect(iconsSize(['2', '3', '4'], 4.5)).toBeLessThan(iconsSize(['2', '3', '4'], 6))
+  })
+})
+
+describe('the size of the name on a card, against a waiting card’s', () => {
+  it('is larger on the card taking its turn, and larger still with nothing else to show', () => {
+    expect(nameSize('Ogre', { raised: false, alone: true })).toBe(1)
+    expect(nameSize('Ogre', { raised: true, alone: false })).toBe(1.35)
+    expect(nameSize('Ogre', { raised: true, alone: true })).toBe(1.9)
+  })
+
+  it('is smaller for a long word, so that it need not be broken, but never smaller than on a waiting card', () => {
+    const size = nameSize('Brother Bartholomew', { raised: true, alone: true })
+    expect(size).toBeLessThan(1.35)
+    expect(size).toBeGreaterThanOrEqual(1)
+    expect(nameSize('Bartholomewsson', { raised: true, alone: false })).toBe(1)
+    // Several short words go on several lines, at full size.
+    expect(nameSize('Old Tom Reed', { raised: true, alone: true })).toBe(1.9)
   })
 })

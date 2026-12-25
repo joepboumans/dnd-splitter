@@ -327,7 +327,8 @@ every Project, and a Project carries the ones it uses. The DM can delete it from
 _Avoid_: Custom status, homebrew condition
 
 **Condition Icon**:
-The small picture for one of a Combatant's Conditions, drawn on its Token, and next to the Condition's name on its Turn Order Strip card, during Combat. Each 5e condition has a built-in one, which the DM
+The small picture for one of a Combatant's Conditions, drawn on its Token and on its Turn Order Strip card, during Combat: there next to
+the Condition's name, or on a waiting card with two or more as a square with the turns left. Each 5e condition has a built-in one, which the DM
 can replace with an image; a Custom Condition has the image the DM uploaded for it, if any. Players see the Condition Icons of the 5e conditions and
 Custom Conditions on Tokens they can see and on the Strip; a Tag never has one. On a Token it is a rounded square, never smaller than the
 Condition Icon size the DM sets for the Project, a share of a Square.
@@ -350,7 +351,7 @@ The hand of cards on one physical edge of the Table Display, picked by the DM, t
 Descriptions and the Conditions players see while Combat is active. Each card is its side's colour, which tells PCs (each in its PC
 colour, which the DM picks, else blue), enemies and Friendly monsters apart; below the name a monster's Health Description
 fills the rest of its card in its own colour (ADR-0039). Cards sit half off the screen and the active one slides out,
-outlined in the Theme's turn ring colour with a point toward the Map; its text can
+with its full width to itself, outlined in the Theme's turn ring colour with a point toward the Map; its text can
 be flipped to face the other side of the table, and its Strip size draws it up to 3× bigger on top of Table Scale. It
 stays on that edge when the Table View rotates.
 _Avoid_: Initiative bar, sidebar
