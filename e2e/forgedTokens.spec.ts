@@ -184,11 +184,11 @@ test('a selected Token has four corner brackets outside all its rings, on the DM
       const corners = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)]
       expect(corners.reduce((a, b) => a + b, 0)).toBe(found.length)
       expect(Math.min(...corners)).toBeGreaterThan(Math.max(...corners) * 0.7)
-      // A dark edge outside them.
+      // A dark edge outside them; where the line ends between two pixels, the first one beside it is a blend of both.
       const right = Math.max(...found.map(({ x }) => x))
       const arm = found.filter(({ x }) => x > right - 1).map(({ y }) => y).sort((a, b) => b - a)
-      const beside = token.picture.at(token.c.x + right + 1, token.c.y + arm[Math.floor(arm.length / 2)])
-      expect(dark(beside), `the edge of a bracket: ${hex(beside)}`).toBe(true)
+      const beside = [1, 2].map((off) => token.picture.at(token.c.x + right + off, token.c.y + arm[Math.floor(arm.length / 2)]))
+      expect(beside.some(dark), `the edge of a bracket: ${beside.map(hex)}`).toBe(true)
       // The points are inside them.
       for (const p of pointsOf(token)) expect(Math.max(Math.abs(p.x - token.c.x), Math.abs(p.y - token.c.y))).toBeLessThan(nearest)
       expect(nearest).toBeGreaterThan(last)
