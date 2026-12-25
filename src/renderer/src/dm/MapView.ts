@@ -6,6 +6,7 @@ import type { DmViewModel, FogEdge, Point, Rect, SquarePosition } from '../../..
 import { api } from '../api'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
+import { paceFrames } from '../render/frames'
 import { dashSegments } from '../render/geometry'
 import { drawGrid } from '../render/grid'
 import { InverseRegion } from '../render/inverseRegion'
@@ -183,6 +184,7 @@ export class MapView {
       this.app.destroy(true)
       return
     }
+    paceFrames(this.app)
     this.host.appendChild(this.app.canvas)
     this.readout.className = 'token-readout'
     this.readout.setAttribute('role', 'status')
@@ -251,6 +253,7 @@ export class MapView {
     this.listeners.abort()
     this.stopSettleTimer()
     delete window.__dmMapSettled
+    delete window.__mapDrawn
     this.readout.remove()
     this.rulerRemove.remove()
     this.tool.cancel()

@@ -1,13 +1,14 @@
-// Runs the e2e suite as E2E_SHARDS shards at once (default 6), each on its own hidden screen, so the apps cannot
-// take each other's focus. Extra arguments go to every shard (e.g. spec files). Prints one merged report; each shard's
-// own output is in test-results/shard-<n>.log.
+// Runs the e2e suite in E2E_SHARDS shards (default 12), each on its own hidden screen, so the apps cannot take each
+// other's focus. E2E_APPS of them (default 4) run at once, over all worktrees; the rest wait. Short shards give their
+// place back soon, so a second run gets its turn. Extra arguments go to every shard (e.g. spec files). Prints one
+// merged report; each shard's own output is in test-results/shard-<n>.log.
 import { closeSync, mkdirSync, openSync, rmSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { build, playwright, playwrightHidden } from './hidden-screen.mjs'
+import { build, playwright, playwrightHidden, sayWaiting } from './hidden-screen.mjs'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
-const shards = Number(process.env.E2E_SHARDS || 6)
+const shards = Number(process.env.E2E_SHARDS || 12)
 const blobs = 'test-results/blobs'
 rmSync(blobs, { recursive: true, force: true })
 await build()
@@ -17,8 +18,14 @@ const running = []
 for (let i = 1; i <= shards; i++) {
   const log = openSync(`test-results/shard-${i}.log`, 'w')
   const args = ['test', `--shard=${i}/${shards}`, '--reporter=blob', `--output=test-results/shard-${i}`, ...process.argv.slice(2)]
-  running.push(playwrightHidden(args, { env: { PLAYWRIGHT_BLOB_OUTPUT_FILE: `${blobs}/shard-${i}.zip` }, stdio: ['ignore', log, log] }))
-  closeSync(log)
+  const options = {
+    env: { PLAYWRIGHT_BLOB_OUTPUT_FILE: `${blobs}/shard-${i}.zip` },
+    stdio: ['ignore', log, log],
+    // Later shards always wait, for this run's own.
+    onWait: i === 1 ? sayWaiting : undefined,
+  }
+  // The log stays open until the shard ends: it may start much later, once there is a place.
+  running.push(playwrightHidden(args, options).finally(() => closeSync(log)))
   // xvfb-run -a picks a free display; starting them all at once can race for the same one.
   await wait(1000)
 }

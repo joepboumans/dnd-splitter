@@ -8,6 +8,7 @@ import type { TableViewWindowModel, Point, Rect } from '../../../core/types'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
+import { paceFrames } from '../render/frames'
 import { drawGrid } from '../render/grid'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
@@ -42,6 +43,7 @@ async function start() {
     autoDensity: true,
     resolution: window.devicePixelRatio || 1,
   })
+  paceFrames(app)
   stage.appendChild(app.canvas)
 
   const world = new Container()

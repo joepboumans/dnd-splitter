@@ -9,12 +9,18 @@ So every UI test asserts the **looks** of what it changes, as well as its behavi
 - `npm run test:e2e:hidden -- e2e/<name>.spec.ts` runs the named specs on a hidden screen, so the DM's own windows
   keep their focus. It works on Linux (a 1920×1080 Xvfb screen; needs `xvfb` and `openbox`) and on Windows (a separate
   desktop as big as the real one; needs nothing extra). Write tests that fit 1920×1080: a DM's laptop is no bigger.
-- `npm run test:e2e:parallel` runs the whole suite as 6 shards at once, each on its own hidden screen (about 2½
-  minutes; `E2E_SHARDS=<n>` to change the count). Each shard's own output is in
-  `test-results/shard-<n>.log`. Run it after merging into an integration branch and before marking a PR ready. While
-  working, run the specs you touched and the ones covering the same screens with `test:e2e:hidden`.
+- `npm run test:e2e:parallel` runs the whole suite in 12 shards, each on its own hidden screen, 4 at a time (about
+  4 minutes; `E2E_SHARDS=<n>` to change the count). Each shard's own output is in `test-results/shard-<n>.log`.
+  Run it after merging into an integration branch and before marking a PR ready. While working, run the specs you
+  touched and the ones covering the same screens with `test:e2e:hidden`.
 - Within one screen, specs run one at a time (`workers: 1`): each launches the app, and two apps on one screen take
   each other's focus.
+- All hidden runs on this computer, from every worktree, share 4 places (`E2E_APPS=<n>` to change it; #455). A run that
+  finds them taken waits before its tests start, so no test's time is lost; a run that ends or is killed gives its place
+  back. A branch without `scripts/e2e-places.mjs` ignores the places: merge `main` into it before testing beside others.
+- The tests' apps draw the Map at most 30 times a second, not at the monitor's rate, which kept a CPU core busy for each
+  app. `withApp`'s `maxFps` sets another rate. So a change can reach the canvas a moment after the DOM: read pixels
+  through `e2e/pixels.ts`, which waits for the Map to be drawn.
 - `E2E_SHOTS=<folder>` makes specs that support it save screenshots there:
   ``if (shots) await locator.screenshot({ path: `${shots}/<name>.png` })`` with ``const shots = process.env.E2E_SHOTS``.
 - **The style tour** saves pictures of every screen, menu, dialog and window, for the DM to judge the style by eye:
@@ -61,4 +67,5 @@ Any other failure is real.
 - `arrowKeys.spec.ts`: "in the Table View tool the arrow keys nudge…", under the load of a parallel run
 - `markerTextures.spec.ts`: "a Spell is aimed as a blue placer…", under the load of a parallel run: the Map's canvas, which waits
   for the graphics to start, was not there within 5 s
+- `motion.spec.ts`: "a control responds to hover and press in 80 ms", under the load of runs in other worktrees
 - `ruler.spec.ts`: "reads on a light Map…" runs past its 60 s under the load of a parallel run on Windows (13 s alone)

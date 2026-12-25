@@ -2,6 +2,13 @@
 // screen with a window manager, on Windows a separate desktop (scripts/hidden-desktop.ps1).
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { takePlace } from './e2e-places.mjs'
+
+/**
+ * How many hidden runs, and so test apps, there are at once on this computer, over all worktrees. They keep the normal
+ * priority: below it, a busy computer starves them and tests time out (#455).
+ */
+const places = Math.max(1, Math.floor(Number(process.env.E2E_APPS)) || 4)
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -26,8 +33,20 @@ export function playwright(args, options) {
   return run('sh', ['scripts/playwright.sh', ...args], options)
 }
 
-/** Runs the Playwright CLI on a hidden screen of its own. */
-export function playwrightHidden(args, { env = {}, stdio } = {}) {
+/** Says why nothing happens yet, while other runs hold every place. */
+export const sayWaiting = () => console.log('Other e2e runs on this computer hold every place; waiting for one…')
+
+/** Runs the Playwright CLI on a hidden screen of its own, once there is a place for it (scripts/e2e-places.mjs). */
+export async function playwrightHidden(args, { onWait, ...options } = {}) {
+  const giveBack = await takePlace(places, onWait)
+  try {
+    return await runHidden(args, options)
+  } finally {
+    await giveBack()
+  }
+}
+
+function runHidden(args, { env = {}, stdio } = {}) {
   if (process.platform === 'win32') {
     // The command line goes through the environment: PowerShell would mangle quotes in an argument.
     const command = [process.execPath, 'node_modules/@playwright/test/cli.js', ...args].map(quoteForWindows).join(' ')
