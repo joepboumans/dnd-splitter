@@ -136,7 +136,8 @@ test('on the Table View window a Token is drawn above an Effect Marker, the Fog 
     // Along a row through the Goblin below its label: its blue left of the Area edge (the middle), none right of it.
     // Right of it, under Fog, the Fireball shows as it does over any Fog, also where the Goblin is: the Fog there is
     // not drawn over the marker, so it neither hides the marker nor gives the Goblin's outline away.
-    const orange = (rgb: number[]) => rgb[0] > rgb[2] + 40
+    // The marker's middle is a 20% fill (#429): 46 more red than blue on black Fog, a little less on its mist, which has no red of its own.
+    const orange = (rgb: number[]) => rgb[0] > rgb[2] + 25
     await expect
       .poll(
         async () => {
