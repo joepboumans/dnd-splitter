@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-21 10b2a53
+status: verified: 2026-12-25 a206df1
 title: Area
 entity: src/core/session/areas.ts
 description: "A predefined region the DM reveals or hides; Shape and Inverse Area (ADR-0002)."
@@ -26,13 +26,16 @@ An Inverse Area covers the Map outside its Shapes; where it reaches past the Map
   Moving a rectangle's corner makes it a polygon.
 - Commands in `applyAreas`: `addArea`, `renameArea`, `removeArea`, `setAreaInverse`, `addShape`, `replaceShape`,
   `moveShapeCorner`, `removeShape`. Reveal: `setRevealed` in Session (`undo: 'none'`).
-- A Token is visible to players when it is clear of Fog in a revealed Area or a Clearing (`tokenVisibleToPlayers`).
+- A Token is visible to players at rest when it is clear of Fog in a revealed Area or a Clearing (`tokenVisibleToPlayers`);
+  one that is not is still drawn while its Path takes it through one (`sentPath`, ADR-0026).
+- Past the Map edge there is Fog or Backdrop only where an Inverse Area reaches, not inside the Shapes of them all
+  (`bareOfFogPastMapEdge`).
 - Looks (#428), DM View only: `drawAreaLines` gives a hidden Area's outline ticks on the side it hides (`ticksFrom`) and an
   Inverse Area's long dashes (`tickedDashes`); revealed has no ticks. Colours are the Theme's: revealed, hidden, selected.
   With very many ticks in sight they wait until 100 ms after the DM's last zoom step (`MAX_ZOOMING_TICKS`, #364).
 
-Citations: `src/core/session/state.ts:12`, `:19`, `:220`; `src/core/session/areas.ts:28`, `:39`, `:61`;
-`src/core/session/index.ts:159`, `:1155`, `:1796`; `src/core/tokens.ts:49`; `src/renderer/src/dm/MapView.ts:684`; `src/renderer/src/render/geometry.ts:66`, `:97`.
+Citations: `src/core/session/state.ts:12`, `:19`, `:226`; `src/core/session/areas.ts:28`, `:39`, `:61`;
+`src/core/session/index.ts:158`, `:1152`, `:1819`, `:1835`; `src/core/tokens.ts:57`, `:70`; `src/renderer/src/dm/MapView.ts:684`; `src/renderer/src/render/geometry.ts:66`, `:97`.
 
 ## Connected to
 

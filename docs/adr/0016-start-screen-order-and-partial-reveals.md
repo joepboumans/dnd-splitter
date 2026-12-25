@@ -2,6 +2,9 @@
 
 _Amends ADR-0015 (Start combat screen, revealing) and ADR-0010 (when the Player Screen draws a Token)._
 
+_ADR-0026 amends Seen by players: a Token passing through on its Path is drawn, under the Fog, while it travels, though
+players do not see it at rest. The rule here still decides everything else._
+
 _ADR-0018 amends Drag to reorder: the row moves with the pointer, and joining a Group depends on where it lands._
 
 In play the Start combat screen got in the way. A PC row appeared only for PCs added beforehand with Add PC, a

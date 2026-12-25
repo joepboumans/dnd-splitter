@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import type { Point } from '../src/core/types'
 import { clickMap, followSends, openNarrowCombatTracker, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -83,7 +84,6 @@ test('a Path planned for a Goblin shows its feet, and on Send players see the Go
     await expect(unsent(dm)).toHaveText('Players see everything')
   }))
 
-type Point = { x: number; y: number }
 /** The Tokens' colours, which nothing else on the Map comes near. */
 const MAGENTA = '#ff00ff'
 const YELLOW = '#ffff00'
@@ -91,14 +91,23 @@ const YELLOW = '#ffff00'
 const HALL = { left: 210, right: 490 }
 const RADIUS = 35
 
-/** The Table View window with a 700 x 700 Map of 70 px Squares, clear of Fog in the Hall only, and a Token of each colour, all Sent. */
-async function hallWith(app: ElectronApplication, dm: Page, tokens: { at: Point; colour: string; offGrid?: boolean }[]) {
+/**
+ * The Table View window with a 700 x 700 Map of 70 px Squares, clear of Fog in the Hall only, and a Token of each colour,
+ * all Sent. `inverse`: by an Inverse Area over the rest, whose Shapes go on past the Map edge.
+ */
+async function hallWith(app: ElectronApplication, dm: Page, tokens: { at: Point; colour: string; offGrid?: boolean }[], { inverse = false } = {}) {
   const png = [...solidPng(700, 700, [60, 90, 60])]
   await dm.evaluate(async (bytes) => {
     await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Cave' })
   }, png)
   await dispatch(dm, { type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-  const hall = await dispatch(dm, { type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: HALL.left, y: 0 }, to: { x: HALL.right, y: 700 } }] })
+  const across = (left: number, right: number, past = 0) => ({ kind: 'rectangle' as const, from: { x: left, y: -past }, to: { x: right, y: 700 + past } })
+  const hall = await dispatch(
+    dm,
+    inverse
+      ? { type: 'addArea', name: 'Rest', inverse, shapes: [across(-140, HALL.left, 140), across(HALL.right, 840, 140)] }
+      : { type: 'addArea', name: 'Hall', shapes: [across(HALL.left, HALL.right)] },
+  )
   await dispatch(dm, { type: 'setRevealed', areaIds: [hall], revealed: true })
   const ids: string[] = []
   for (const { at, colour, offGrid } of tokens) {
@@ -234,7 +243,7 @@ test('on Send players see one Token travel into Fog and another out of it, and n
     expectOnlySeenInHall(frames, YELLOW)
   }))
 
-test('players glimpse a Token crossing from Fog to Fog, and DM edits during and after it change nothing', () =>
+test('players glimpse a Token crossing from Fog to Fog, and DM edits and another Send during and after it change nothing', () =>
   withApp(async (app, dm) => {
     const { player, hall, ids } = await hallWith(app, dm, [{ at: { x: 105, y: 245 }, colour: MAGENTA }])
     const [id] = ids
@@ -245,8 +254,10 @@ test('players glimpse a Token crossing from Fog to Fog, and DM edits during and 
     // Each edit makes the main process send the model again: on its way in the Hall, and once it is gone.
     await expect.poll(() => player.evaluate((id) => (window.__playerTokenCentres?.[id]?.x ?? 0) > 245, id), { intervals: [10] }).toBe(true)
     await dispatch(dm, { type: 'renameArea', areaId: hall, name: 'Great hall' })
+    await dispatch(dm, { type: 'send' })
     await arrived()
     await dispatch(dm, { type: 'renameArea', areaId: hall, name: 'Long hall' })
+    await dispatch(dm, { type: 'send' })
     await arrived()
     const frames = await film.stop('glimpse', 5)
 
@@ -285,4 +296,22 @@ test('a Token travelling out of Fog along the Map edge shows neither past that e
     expect(out.centres[id]).toEqual({ x: 350, y: 695 })
     expect(out.pastEdge).toBeGreaterThan(100)
     expect(frames.some((f) => f.pings === 1)).toBe(true)
+  }))
+
+test('a Token travelling half past the Map edge inside the Shape of a revealed Inverse Area shows only once it is out', () =>
+  withApp(async (app, dm) => {
+    const { player, ids } = await hallWith(app, dm, [{ at: { x: 60, y: 695 }, colour: MAGENTA, offGrid: true }], { inverse: true })
+    const [id] = ids
+    await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: id, waypoints: [{ x: 350, y: 695 }] })
+    const arrived = await followSends(app, player)
+    const film = await filmed(player, [MAGENTA])
+    await dispatch(dm, { type: 'send' })
+    await arrived()
+    const frames = await film.stop('inverse-map-edge')
+
+    const under = frames.filter((f) => f.centres[id] && f.centres[id].x > 60 && f.centres[id].x < HALL.left - RADIUS)
+    expect(under.length).toBeGreaterThan(3)
+    expect(under.map((f) => f.seen[MAGENTA].count)).toEqual(under.map(() => 0))
+    expect(frames.at(-1)!.centres[id]).toEqual({ x: 350, y: 695 })
+    expect(frames.at(-1)!.seen[MAGENTA].count).toBeGreaterThan(100)
   }))

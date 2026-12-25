@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-22 3b2d4e4
+status: verified: 2026-12-25 a206df1
 title: Ping
 entity: src/core/ping.ts
 description: "A short animation the DM sets off on a Token or point; live and never saved."
@@ -23,12 +23,13 @@ Pings are dropped whenever the list is read, so no timer runs. Players see one o
 - `PING_MS = 2500`; `PingList.add` (a new Ping on a Token replaces the running one), `PingList.on(mapId)`.
 - Command `ping`: `undo: 'none'` and in `UNSAVED_COMMANDS`, so main broadcasts without saving.
 - Players see it on the Shown Map only, and only when its Token is visible or its point is clear of Fog as last Sent
-  (`pingsPlayersSee`, `pointClearOfFog`).
+  (`pingsPlayersSee`, `pointClearOfFog`). One on a Token travelling its Path goes with it, and waits while the Token is
+  under Fog, since Pings go over the Fog (`drawPings`, #245); a Token only passing through has none.
 - Looks: rings in the Theme's `map-ping` with a dark edge; one players cannot see is grey and dashed, with a caption (DM View).
 - Session takes a `now` clock so tests can drive time.
 
-Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:155`; `src/core/session/index.ts:167`, `:243`, `:1049`,
-`:1301`; `src/main/index.ts:392`; `src/renderer/src/player/main.ts:155`; `src/renderer/src/render/ping.ts:45`.
+Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:155`; `src/core/session/index.ts:166`, `:243`, `:1047`,
+`:1333`; `src/main/index.ts:392`; `src/renderer/src/player/main.ts:191`; `src/renderer/src/render/ping.ts:45`.
 
 ## Connected to
 

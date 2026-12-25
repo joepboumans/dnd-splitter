@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
 import { fakePng, fakeWebp, format11Files } from './testing'
-import { isOnGrid } from './tokens'
+import { bareOfFogPastMapEdge, isOnGrid } from './tokens'
 import type { TableViewWindowModel } from './types'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#5b8c3a' }
@@ -533,3 +533,33 @@ function savedState(saved: Uint8Array) {
 function imagesIn(saved: Uint8Array): string[] {
   return Object.keys(unzipSync(saved)).filter((name) => name.endsWith('.webp'))
 }
+
+describe('where no Fog covers a Token past the Map edge (#245)', () => {
+  const map = { x: 0, y: 0, width: 700, height: 700 }
+  const inverse = (left: number, right: number, bottom = 900) => ({
+    inverse: true,
+    shapes: [{ points: [{ x: left, y: 0 }, { x: right, y: 0 }, { x: right, y: bottom }, { x: left, y: bottom }] }],
+  })
+  const box = (x: number, y: number) => ({ x, y, width: 70, height: 70 })
+
+  it('is anywhere past it without Inverse Areas, and never on the Map', () => {
+    expect([box(-1, 100), box(100, -1), box(631, 100), box(100, 631)].map((b) => bareOfFogPastMapEdge(b, map, []))).toEqual([true, true, true, true])
+    expect([box(0, 0), box(630, 630)].map((b) => bareOfFogPastMapEdge(b, map, []))).toEqual([false, false])
+  })
+
+  it('is only inside the Shapes of an Inverse Area', () => {
+    expect(bareOfFogPastMapEdge(box(100, 660), map, [inverse(0, 200)])).toBe(true)
+    // Half in it, and a sliver of it.
+    expect(bareOfFogPastMapEdge(box(165, 660), map, [inverse(0, 200)])).toBe(true)
+    expect(bareOfFogPastMapEdge(box(200, 660), map, [inverse(0, 200)])).toBe(false)
+    expect(bareOfFogPastMapEdge(box(300, 660), map, [inverse(0, 200)])).toBe(false)
+    // The Shape ends at the Map edge, or is inside the box.
+    expect(bareOfFogPastMapEdge(box(100, 660), map, [inverse(0, 200, 700)])).toBe(false)
+    expect(bareOfFogPastMapEdge(box(100, 660), map, [inverse(120, 130)])).toBe(true)
+  })
+
+  it('is inside the Shapes of every Inverse Area when there are several', () => {
+    expect(bareOfFogPastMapEdge(box(100, 660), map, [inverse(0, 200), inverse(300, 500)])).toBe(false)
+    expect(bareOfFogPastMapEdge(box(100, 660), map, [inverse(0, 200), inverse(50, 500)])).toBe(true)
+  })
+})

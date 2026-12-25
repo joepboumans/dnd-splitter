@@ -5,7 +5,7 @@ import { MARKER_TEXTURES_DIR } from './markerTexture'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 29
+export const FORMAT_VERSION = 30
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -236,6 +236,15 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
     const markers = [...maps.flatMap((m) => [...(m.markers ?? []), ...(m.endedMarkers ?? [])]), ...((state.deletedShownMarkers ?? []) as Coloured[])]
     for (const t of tokens) if (t.colour === (statBlocks[t.statBlockCopyId ?? '']?.colour ?? '#b33a3a')) delete t.colour
     for (const m of markers) if (m.colour === (isDamageType(m.damageType) ? damageColour(m.damageType) : '#ff7a1a')) delete m.colour
+    return state
+  },
+  // Format 30 gives each Path an id of its own (#245), so one that was travelled is told from the same one drawn again.
+  // The Sent ones go: they were kept whatever the Fog, and nothing travels when a Project opens.
+  29: (state) => {
+    type Tokens = { tokens?: { id: string; path?: unknown }[] }
+    const { maps } = state.prep as { maps: Tokens[] }
+    for (const t of maps.flatMap((m) => m.tokens ?? [])) if (t.path) t.path = { id: `path-of-${t.id}`, points: t.path }
+    for (const { sent } of Object.values((state.mapLive ?? {}) as Record<string, { sent: Tokens | null }>)) for (const t of sent?.tokens ?? []) delete t.path
     return state
   },
 }

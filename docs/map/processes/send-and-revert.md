@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-22 3b2d4e4
+status: verified: 2026-12-25 a206df1
 title: Send and Revert
 description: "The DM pushes the Open Map to players, or throws away what was not sent."
 consumes: [../objects/screens/unsent-changes.md, ../objects/project/map.md]
@@ -23,13 +23,15 @@ outside the snapshot, so Revert keeps it. Each Map keeps its own last Send, so s
 
 ## Steps
 
-1. Send (`case 'send'`): `snapshotForSend()`, prune Handout images, Shown Map = Open Map, clear every Token's Path
-   (`src/core/session/index.ts:1143`, `:1211`).
-2. Players: `playerModel()` reads `SentState` plus live markers and combat (`src/core/session/index.ts:1247`).
+1. Send (`case 'send'`): `snapshotForSend()`, prune Handout images, Shown Map = Open Map, clear every Token's Path,
+   in undo and redo too (`dropSentPaths`). The snapshot keeps a Path only as players may see it travelled (`sentPath`,
+   ADR-0026) (`src/core/session/index.ts:1141`, `:1208`, `:1233`, `:1835`).
+2. Players: `playerModel()` reads `SentState` plus live markers and combat; Tokens that only pass through on their Path are
+   apart, in `passingTokens` (`src/core/session/index.ts:1259`).
 3. Revert: does nothing before a first Send or with nothing unsent; else rebuilds Areas, Tokens, pieces, Clearings,
    Fog Edge, Backdrop and pins from `SentState`, and records the discarded live state in the undo step
-   (`src/core/session/index.ts:476`).
-4. Black out: `blackOutTableViewWindow` clears every Map's Send (on opening another Project) (`:1151`).
+   (`src/core/session/index.ts:475`).
+4. Black out: `blackOutTableViewWindow` clears every Map's Send (on opening another Project) (`:1148`).
 
 ## If you change this
 

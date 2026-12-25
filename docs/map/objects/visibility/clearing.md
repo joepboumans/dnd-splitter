@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-21 10b2a53
+status: verified: 2026-12-25 a206df1
 title: Clearing
 entity: src/core/clearings.ts
 description: "Fog the DM cleared by hand, alongside Areas (ADR-0030)."
@@ -24,10 +24,12 @@ earlier strokes. Each stroke is checked on the way in (`validStroke`).
 - `ClearingStroke`: `op` (`clear` / `fog`) and `brush` (points, radius), `rectangle` or `circle`.
 - `MapState.clearings`: unset means none (Projects from before Clearings).
 - Commands: `addClearingStroke`, `fogEverything` (throws when there is nothing to fog).
-- Checks: `pointInClearings` (Pings), `circleOverlapsClearings` (Token visibility).
+- Checks: `pointInClearings` (Pings), `circleOverlapsClearings` (Token visibility, at rest and along a Path). Callers go
+  through `pointClearOfFog`, `circleClearOfFog` and `pathClearOfFog`, which take the Clearings and the revealed Areas
+  together (`ClearGround`).
 
 Citations: `src/core/types.ts:50`; `src/core/clearings.ts:6`, `:45`, `:59`; `src/core/session/areas.ts:75`, `:78`;
-`src/core/session/state.ts:155`; `src/core/ping.ts:13`; `src/core/session/index.ts:1799`.
+`src/core/session/state.ts:161`; `src/core/tokens.ts:47`, `:57`, `:85`; `src/core/ping.ts:11`; `src/core/session/index.ts:1807`.
 
 ## Connected to
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_FOG_EDGE } from '../../../core/fogEdge'
+import { Session } from '../../../core/session'
+import { fakePng } from '../../../core/testing'
 import type { EffectMarkerView, TableViewWindowModel, PlayerTokenView, Point } from '../../../core/types'
 import { MarkerFades, snapsOnReceive, TokenGlides, TableViewRectTransition } from './transition'
 
@@ -204,9 +206,9 @@ describe('snap or ease when a Table View window model arrives', () => {
   })
 })
 
-/** A Token as players see it, 100 px Squares; `path` is the Path its Send moved it along. */
-function playerToken(id: string, centre: Point, path?: Point[]): PlayerTokenView {
-  return { id, label: 'G1', colour: '#b33a3a', imageId: null, centre, diameterPx: 100, ...(path ? { path } : {}) }
+/** A Token as players see it, 100 px Squares; `path` is the Path its Send moved it along, the same one while `pathId` is. */
+function playerToken(id: string, centre: Point, path?: Point[], pathId = JSON.stringify(path)): PlayerTokenView {
+  return { id, label: 'G1', colour: '#b33a3a', imageId: null, centre, diameterPx: 100, ...(path ? { path, pathId } : {}) }
 }
 
 describe('Tokens travel their Path on Send', () => {
@@ -363,5 +365,99 @@ describe('Tokens travel their Path on Send', () => {
     glides.update([], 100, { snap: false })
     expect(glides.centre('t')).toBeUndefined()
     expect(glides.running).toBe(false)
+  })
+
+  it('goes on from its place on the way when a new Path comes for a Token players see at rest', () => {
+    const glides = glidesFromA()
+    glides.update([playerToken('t', b, [a, b])], 100, { snap: false })
+    glides.tick(200)
+    glides.update([playerToken('t', c, [b, c])], 100, { snap: false })
+    expect(glides.centre('t')).toEqual({ x: 150, y: 50 })
+  })
+
+  it('takes a new Path as the DM drew it when the Token was only passing', () => {
+    const glides = glidesFromA()
+    glides.update([], 100, { snap: false, passing: [playerToken('t', b, [a, b])] })
+    glides.tick(200)
+    glides.update([], 100, { snap: false, passing: [playerToken('t', a, [b, c, a])] })
+    expect(glides.centre('t')).toEqual(b)
+  })
+})
+
+describe('Sends the DM makes, as players see them', () => {
+  const [west, hall, corner, east] = [{ x: 150, y: 150 }, { x: 750, y: 150 }, { x: 750, y: 350 }, { x: 1350, y: 150 }]
+
+  /** A Map of 100 px Squares, clear of Fog from x 500 to 1000 only, with a Token at `at`, Sent and shown. */
+  function table(at: Point) {
+    const session = new Session()
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(2000, 2000), name: 'Crypt' })
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 100, offsetX: 0, offsetY: 0 } })
+    const area = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 500, y: 0 }, to: { x: 1000, y: 2000 } }] }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [area], revealed: true })
+    const id = session.dispatch({ type: 'addToken', statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }, at }).createdId!
+    const glides = new TokenGlides()
+    let shown: TableViewWindowModel | null = null
+    /** The Table View window gets the model, as after every DM edit. */
+    const show = () => {
+      const next = session.playerModel()!
+      glides.update(next.tokens, 100, { snap: snapsOnReceive(shown, next), passing: next.passingTokens })
+      shown = next
+    }
+    const send = () => {
+      session.dispatch({ type: 'send' })
+      show()
+    }
+    send()
+    return {
+      session,
+      glides,
+      show,
+      send,
+      go: (...waypoints: Point[]) => session.dispatch({ type: 'moveTokenAlongPath', tokenId: id, waypoints }),
+      edit: () => session.dispatch({ type: 'renameArea', areaId: area, name: 'Great hall' }),
+      where: () => glides.centre(id),
+    }
+  }
+
+  it('do not play a Path again that undoing a later edit brought back', () => {
+    const { session, glides, send, go, edit, where } = table(hall)
+    go(corner, { x: 850, y: 350 })
+    edit()
+    send()
+    glides.tick(2000)
+    session.dispatch({ type: 'undo' })
+    send()
+    expect(glides.running).toBe(false)
+    expect(where()).toEqual({ x: 850, y: 350 })
+  })
+
+  it('let a Token finish its glide into Fog through a second Send, and start it no more after that', () => {
+    const { glides, show, send, go, where } = table(hall)
+    go(east)
+    send()
+    glides.tick(600)
+    const on = where()
+    send()
+    show()
+    expect(where()).toEqual(on)
+    expect(glides.running).toBe(true)
+    glides.tick(600)
+    expect(where()).toBeUndefined()
+    send()
+    expect(glides.running).toBe(false)
+    expect(where()).toBeUndefined()
+  })
+
+  it.each([['under Fog', west], ['in the clear', { x: 550, y: 150 }]])('glide the same Path back to where it started, %s, each time it is drawn', (_where, from) => {
+    const { glides, show, send, go, where } = table(from)
+    for (let n = 0; n < 2; n++) {
+      go(hall, from)
+      send()
+      expect(glides.running).toBe(true)
+      glides.tick(2000)
+      show()
+      expect(glides.running).toBe(false)
+      expect(where()).toEqual(from === west ? undefined : from)
+    }
   })
 })

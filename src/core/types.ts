@@ -570,10 +570,13 @@ export interface PlayerTokenView {
   marks?: TokenMarks
   /**
    * The waypoints of the Path its last Send moved it along (ADR-0026), from where the Send before had it to `centre`,
-   * so the Table View window can show it travel; unset when that Send moved it any other way or not at all, and for a
-   * Token that was new, or hidden from players in either Send.
+   * so the Table View window can show it travel, or from where the DM drew it if players did not see it there. Later Sends
+   * that leave it there keep it, so it can finish; unset when it moved any other way or not at all, and for a Token that
+   * was new, or hidden from players in either Send.
    */
   path?: Point[]
+  /** Which Path `path` is, set with it: players see each one travelled once. */
+  pathId?: string
 }
 
 /** The Health Descriptions a Token shows as Wounds (and, at Dead, the cross). Healthy shows nothing. */

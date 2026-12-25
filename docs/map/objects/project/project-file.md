@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-24 0c07564
+status: verified: 2026-12-25 a206df1
 title: Project file
 entity: src/core/projectFile.ts
 description: "The self-contained .dndsplit format and its versions (ADR-0005)."
@@ -20,12 +20,12 @@ file from a newer app is refused instead of misread.
 
 ## Shape
 
-- `FORMAT_VERSION = 29`; `MIGRATIONS[n]` turns format n into n + 1.
+- `FORMAT_VERSION = 30`; `MIGRATIONS[n]` turns format n into n + 1.
 - Zip entries: `project.json`, `map-images/`, `token-images/`, `condition-icons/`, `handout-images/`,
   `marker-textures/`.
 - `writeProjectFile` / `readProjectFile`; Session's `save()` keeps only images still in use.
 
-Citations: `src/core/projectFile.ts:8`, `:20`, `:243`, `:249`, `:282`, `:303`, `:313`; `src/core/session/index.ts:519`, `:586`.
+Citations: `src/core/projectFile.ts:8`, `:20`, `:252`, `:258`, `:291`, `:312`, `:322`; `src/core/session/index.ts:518`, `:585`.
 
 ## Connected to
 

@@ -5,7 +5,6 @@ import { takingTurn } from '../movement'
 import type {
   AreaView,
   Calibration,
-  ClearingStroke,
   Command,
   CommandResult,
   DisplaySettings,
@@ -49,7 +48,7 @@ import { SessionMarkerTextures } from './markerTextures'
 import { clampZoom, fitMapZoom, isTableScale, minTableZoom } from '../tableZoom'
 import { concentrationOf } from '../concentration'
 import { mapImageId } from '../contentId'
-import { circleClearOfFog, pathClearOfFog, snapTokenCentre, tokenSquares } from '../tokens'
+import { circleClearOfFog, type ClearGround, pathClearOfFog, snapTokenCentre, tokenSquares } from '../tokens'
 import { effectMarkerView } from '../effectMarkers'
 import { fromSquares, normaliseCalibration, type SquarePosition, toSquares } from '../grid'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceCentre, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, turnedInPlace, unionRect } from '../mapPieces'
@@ -94,6 +93,7 @@ import {
   storedMarkers,
   type Token,
   tokenHp,
+  type TokenPath,
   type TableViewRectPosition,
 } from './state'
 import { combatConditions, combatView, healthMark, playerTokenWithMarks, sentHealthMark, stripView, tokenConditions } from './combatViews'
@@ -839,8 +839,7 @@ export class Session {
     const combat = this.prep.combat
     const sent = this.shownSent()
     if (!combat || !sent) return
-    const revealed = new Set(sent.revealedAreaIds)
-    const seen = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings)).map((t) => t.id))
+    const seen = new Set(sentTokensSeen(sent).map((t) => t.id))
     const shown = new Set(combat.shownIds ?? [])
     const before = shown.size
     for (const c of combat.combatants) if (c.kind === 'monster' && seen.has(c.tokenId)) shown.add(c.id)
@@ -1144,8 +1143,7 @@ export class Session {
         this.view.sent = this.snapshotForSend()
         this.pruneHandoutImages()
         this.shownMapId = this.openMapId
-        // Players see each Path once, on this Send (ADR-0026).
-        for (const t of this.openMapState.tokens) delete t.path
+        this.dropSentPaths()
         return {}
       case 'blackOutTableViewWindow':
         for (const live of this.mapLive.values()) live.sent = null
@@ -1223,13 +1221,21 @@ export class Session {
       tokenHp: this.openMapState.tokenHp,
       ...(handouts.length ? { handouts } : {}),
     })
-    const before = new Map(this.view.sent?.tokens.map((t) => [t.id, t]))
     for (const t of sent.tokens) {
-      const path = sentPath(t, before.get(t.id), sent)
+      const path = sentPath(t, this.view.sent, sent)
       if (path) t.path = path
       else delete t.path
     }
     return sent
+  }
+
+  /** Players see each Path once, on this Send (ADR-0026): undo and redo do not bring back one it took either (#245). */
+  private dropSentPaths() {
+    const sent = new Set(this.openMapState.tokens.flatMap((t) => (t.path ? [t.path.id] : [])))
+    if (sent.size === 0) return
+    for (const prep of [this.prep, ...[...this.undoStack, ...this.redoStack].map((step) => step.prep)]) {
+      for (const t of prep.maps.flatMap((m) => m.tokens)) if (t.path && sent.has(t.path.id)) delete t.path
+    }
   }
 
   private pruneHandoutImages(): void {
@@ -1256,11 +1262,11 @@ export class Session {
     // The display describes the physical Table Display, so it applies at once rather than on Send.
     const squarePx = squarePxFor(this.display)
     const revealed = new Set(sent.revealedAreaIds)
-    const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings))
+    const tokens = sentTokensSeen(sent)
     const conditions = combatConditions(this.ctx, new Set(tokens.map((t) => t.id)))
     const seen = new Set(tokens)
     // A Sent Path is clear of Fog somewhere (`sentPath`), so one that ends under Fog is glimpsed on its way.
-    const passing = sent.tokens.filter((t) => t.path && !t.hiddenFromPlayers && !seen.has(t))
+    const passing = sent.tokens.filter((t) => t.path && !seen.has(t))
     const view = (t: Token) => playerTokenWithMarks(this.ctx, (target) => this.iconOf(target), t, sent.calibration, sent.tokenHp ?? {})
     return {
       map: this.mapInfo(this.shownMapId!, sent.pieces, sent.calibration),
@@ -1327,10 +1333,9 @@ export class Session {
   private pingsPlayersSee(): PingView[] {
     const sent = this.shownSent()
     if (!sent || this.openMapId !== this.shownMapId) return []
-    const revealed = new Set(sent.revealedAreaIds)
-    const revealedAreas = sent.areas.filter((a) => revealed.has(a.id))
-    const seenTokens = new Set(sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings)).map((t) => t.id))
-    const seen = (p: PingView) => ('tokenId' in p.target ? seenTokens.has(p.target.tokenId) : pointClearOfFog(p.target.point, revealedAreas, sent.clearings))
+    const ground = sentClearGround(sent)
+    const seenTokens = new Set(sentTokensSeen(sent).map((t) => t.id))
+    const seen = (p: PingView) => ('tokenId' in p.target ? seenTokens.has(p.target.tokenId) : pointClearOfFog(p.target.point, ground))
     return this.pings.on(this.shownMapId).filter(seen)
   }
 
@@ -1603,14 +1608,14 @@ export class Session {
       name: t.name,
       size: t.size,
       hiddenFromPlayers: t.hiddenFromPlayers,
-      visibleToPlayers: tokenVisibleToPlayers(t, this.openMapState.areas, this.view.revealed, this.openMapState.calibration, this.openMapState.clearings),
+      visibleToPlayers: tokenVisibleToPlayers(t, this.openMapState.calibration, clearGround(this.openMapState, this.view.revealed)),
       statBlock: structuredClone(statBlock),
       hp: { ...hp },
       health,
       healthHidden: !!t.healthHidden,
       combatantId: combatant?.id ?? null,
       ...(combatant && { moved: { ...(combatant.moved ?? { feet: 0, diagonals: 0 }), ownTurn: takingTurn(this.prep.combat!, combatant) } }),
-      ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}),
+      ...(t.path ? { path: t.path.points.map((p) => ({ ...p })), pathId: t.path.id } : {}),
       // The HP ring and Wounds follow its HP in or out of Combat (#269); the rest only while it is a Combatant.
       marks: combatant
         ? { active: activeCombatant(this.prep.combat!) === combatant, health: healthMark(health), hp: { ...hp }, conditions: tokenConditions(this.ctx, (target) => this.iconOf(target), combatant.id), ...(concentrationOf(this.prep.combat, combatant.id) ? { concentrating: true as const } : {}) }
@@ -1798,26 +1803,42 @@ function playerFacing(ctx: SessionContext, t: Token) {
   return { label: t.label, colour: tokenColour(ctx, t), size: t.size, centre: t.centre, imageId: t.imageId ?? null, hidden: t.hiddenFromPlayers }
 }
 
+/** What Fog leaves clear on a Map with these Areas and Clearings, of which the Areas in `revealed` are revealed. */
+function clearGround({ areas, clearings }: Pick<MapState, 'areas' | 'clearings'>, revealed: Set<string>): ClearGround {
+  return { revealedAreas: areas.filter((a) => revealed.has(a.id)), clearings: clearings ?? [] }
+}
+
+const sentClearGround = (sent: SentState): ClearGround => clearGround(sent, new Set(sent.revealedAreaIds))
+
 /**
- * Players see a Token unless it is hidden from them or all of it is under Fog: outside every revealed Area and every
- * Clearing (ADR-0016, ADR-0030). This one rule decides the Table View window drawing, the Turn Order Strip cards, the DM
- * View fading and the Start combat screen's eye-off mark.
+ * Players see a Token at rest unless it is hidden from them or all of it is under Fog: outside every revealed Area and
+ * every Clearing (ADR-0016, ADR-0030). This one rule decides whether the Table View window keeps drawing it, the Turn Order
+ * Strip cards, the DM View fading and the Start combat screen's eye-off mark. One that fails it is still drawn while it
+ * passes along its Path, for which see `sentPath` (ADR-0026).
  */
-function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, calibration: Calibration, clearings: ClearingStroke[] = []): boolean {
-  if (t.hiddenFromPlayers) return false
-  return circleClearOfFog(t.centre, tokenSquares(t.size) * calibration.pixelsPerSquare, areas.filter((a) => revealed.has(a.id)), clearings)
+function tokenVisibleToPlayers(t: Token, calibration: Calibration, ground: ClearGround): boolean {
+  return !t.hiddenFromPlayers && circleClearOfFog(t.centre, tokenSquares(t.size) * calibration.pixelsPerSquare, ground)
+}
+
+/** The Tokens of a Send that players see at rest. */
+function sentTokensSeen(sent: SentState): Token[] {
+  const ground = sentClearGround(sent)
+  return sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.calibration, ground))
 }
 
 /**
- * The Path the Send `sent` shows players its Token `t` travelling (ADR-0026, #245), from where the Send before had it
- * (`was`). None for a Token new or hidden from players in either Send, nor for one under the newly Sent Fog all the way.
+ * The Path the Send `sent` shows players its Token `t` travelling (ADR-0026, #245), given the Send `before` it. It starts
+ * where players saw the Token at rest; if they did not, it is as the DM drew it, since a line from a place under Fog that
+ * is not on the Path could cross what is revealed. Without a new Path, a Token that stays put keeps the one it may still
+ * be on. None for a Token new or hidden from players in either Send, nor for one under the newly Sent Fog all the way.
  */
-function sentPath(t: Token, was: Token | undefined, sent: SentState): Point[] | undefined {
-  if (!t.path || !was || was.hiddenFromPlayers || t.hiddenFromPlayers) return undefined
-  const path = [{ ...was.centre }, ...t.path.slice(1)]
-  const revealed = new Set(sent.revealedAreaIds)
-  const diameter = tokenSquares(t.size) * sent.calibration.pixelsPerSquare
-  return pathClearOfFog(path, diameter, sent.areas.filter((a) => revealed.has(a.id)), sent.clearings ?? []) ? path : undefined
+function sentPath(t: Token, before: SentState | null, sent: SentState): TokenPath | undefined {
+  const was = before?.tokens.find((b) => b.id === t.id)
+  if (!before || !was || was.hiddenFromPlayers || t.hiddenFromPlayers) return undefined
+  let path = t.path
+  if (path && tokenVisibleToPlayers(was, before.calibration, sentClearGround(before))) path = { ...path, points: [{ ...was.centre }, ...path.points.slice(1)] }
+  if (!path && sameJson(was.centre, t.centre)) path = structuredClone(was.path)
+  return path && pathClearOfFog(path.points, tokenSquares(t.size) * sent.calibration.pixelsPerSquare, sentClearGround(sent)) ? path : undefined
 }
 
 function quarterTurn(rotation: Rotation): Rotation {

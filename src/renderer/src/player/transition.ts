@@ -108,7 +108,7 @@ export const GLIDE_MS_PER_SQUARE = 200
 export const GLIDE_MAX_MS = 2000
 
 interface Glide {
-  /** Where it goes, from where players saw it. */
+  /** Where it goes, from where it was drawn as the glide began. */
   route: Point[]
   /** Distance along `route` at each of its points, in Map pixels. */
   along: number[]
@@ -118,15 +118,15 @@ interface Glide {
 
 /**
  * Tokens travelling their Path on Send (ADR-0026): each Token whose Send carries a Path glides along its waypoints from
- * where the Send before had it, at about 0.2 s per Square and at most about 2 s, all at the same time, whatever part of
+ * where players saw it at rest, or else from the start of the Path, at about 0.2 s per Square and at most about 2 s, all at the same time, whatever part of
  * the way is under Fog (#245). One that ends under Fog is gone once it arrives. Tokens without a Path jump, as does every
  * Token when the screen snaps.
  */
 export class TokenGlides {
   /** Where each Token players see at rest is going: its Sent centre. */
   private targets = new Map<string, Point>()
-  /** The Path each Token's latest Send carried, to tell that Send arriving again from a new one. */
-  private paths = new Map<string, Point[] | undefined>()
+  /** The id of the Path each Token's latest Send carried: a Path travelled or under way is no news, whatever Send brings it. */
+  private paths = new Map<string, string | undefined>()
   private glides = new Map<string, Glide>()
 
   get running(): boolean {
@@ -136,22 +136,20 @@ export class TokenGlides {
   /** The Tokens players see now, with their Map's pixels per Square; `passing` are those they only see on their way. */
   update(tokens: PlayerTokenView[], pixelsPerSquare: number, opts: { snap: boolean; passing?: PlayerTokenView[] }) {
     const targets = new Map<string, Point>()
-    const paths = new Map<string, Point[] | undefined>()
+    const paths = new Map<string, string | undefined>()
     const glides = new Map<string, Glide>()
     for (const t of tokens) targets.set(t.id, t.centre)
     for (const t of [...tokens, ...(opts.passing ?? [])]) {
-      paths.set(t.id, t.path)
+      paths.set(t.id, t.pathId)
       if (opts.snap) continue
       const going = this.glides.get(t.id)
       // Not moved by this Send, or the same Send again (the main process re-sends it on every DM edit): stay on course.
-      // A Path counts as a move even where it ends where it started.
-      const newPath = !!t.path && !samePath(this.paths.get(t.id), t.path)
-      if (!newPath) {
+      if (!t.path || t.pathId === this.paths.get(t.id)) {
         if (going && samePoint(going.route[going.route.length - 1], t.centre)) glides.set(t.id, going)
         continue
       }
-      if (!t.path || t.path.length < 2) continue
-      const route = [this.centre(t.id) ?? t.path[0], ...t.path.slice(1)]
+      // From where players see it, which may be on its way; one they did not see at rest goes just as its Path does (#245).
+      const route = [(this.targets.has(t.id) && this.centre(t.id)) || t.path[0], ...t.path.slice(1)]
       const along = [0]
       for (let i = 1; i < route.length; i++) along.push(along[i - 1] + Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y))
       const squares = along[along.length - 1] / pixelsPerSquare
@@ -181,11 +179,6 @@ export class TokenGlides {
 
 function samePoint(a: Point, b: Point): boolean {
   return a.x === b.x && a.y === b.y
-}
-
-function samePath(a: Point[] | undefined, b: Point[] | undefined): boolean {
-  if (!a || !b) return a === b
-  return a.length === b.length && a.every((p, i) => samePoint(p, b[i]))
 }
 
 /**

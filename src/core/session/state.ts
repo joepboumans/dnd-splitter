@@ -69,9 +69,15 @@ export interface Token {
   healthHidden?: true
   /**
    * Its Path (ADR-0026), from where the move started to `centre`. Live: an Unsent Change, dropped by a later drag and at
-   * Send. Sent: the Path that Send moved it along, which players see it travel.
+   * Send. Sent: the Path players see it travel, kept by later Sends that leave the Token there (see `sentPath`).
    */
-  path?: Point[]
+  path?: TokenPath
+}
+
+/** A Path the DM planned. Its id is its own, so the same waypoints drawn again are another Path (format 30, #245). */
+export interface TokenPath {
+  id: string
+  points: Point[]
 }
 
 /** A Stat Block as copied into the Project when a Token is placed: the Library's image path means nothing here. */

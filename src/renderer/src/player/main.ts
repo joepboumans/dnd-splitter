@@ -4,7 +4,7 @@ import { Application, Container, Graphics } from 'pixi.js'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
-import { circleClearOfFog, type RevealedArea } from '../../../core/tokens'
+import { bareOfFogPastMapEdge, circleClearOfFog, type ClearGround, type RevealedArea } from '../../../core/tokens'
 import type { PlayerTokenView, TableViewWindowModel, Point, Rect } from '../../../core/types'
 import { currentTheme, mapColours } from '../../../shared/theme'
 import { api } from '../api'
@@ -76,8 +76,9 @@ async function start() {
 
   let model: TableViewWindowModel | null = null
   let extent: Rect | null = null
-  /** The model's revealed Areas, for `clearOfFog`. */
-  let revealed: RevealedArea[] = []
+  /** What the model's Fog leaves clear, and its Inverse Areas, revealed or hidden. */
+  let ground: ClearGround = { revealedAreas: [], clearings: [] }
+  let inverseAreas: RevealedArea[] = []
   let animations = true
   /** What `drawMarkers` last returned: an Effect Marker is growing in, or its upload being read (#285, #286). */
   let markersUnsettled = false
@@ -145,7 +146,9 @@ async function start() {
     const snap = snapsOnReceive(model, next)
     model = next
     if (!next) return
-    revealed = next.areas.filter((a) => !a.fogged).map((a) => ({ inverse: a.inverse, shapes: a.polygons.map((points) => ({ points })) }))
+    const shapesOf = (areas: TableViewWindowModel['areas']) => areas.map((a) => ({ inverse: a.inverse, shapes: a.polygons.map((points) => ({ points })) }))
+    ground = { revealedAreas: shapesOf(next.areas.filter((a) => !a.fogged)), clearings: next.clearings }
+    inverseAreas = shapesOf(next.areas.filter((a) => a.inverse))
     const r = next.tableViewRect.mapRect
     tableViewRect.send({ centre: { x: r.x + r.width / 2, y: r.y + r.height / 2 }, rotation: next.tableViewRect.rotation, zoom: next.tableViewRect.zoom }, { snap })
     fades.update(next.effectMarkers, { snap })
@@ -165,7 +168,7 @@ async function start() {
 
   /** Whether players would see a Token resting at `centre`: a Token on its Path can be under Fog there (#245). */
   function clearOfFog(t: { diameterPx: number }, centre: Point): boolean {
-    return circleClearOfFog(centre, t.diameterPx, revealed, model!.clearings)
+    return circleClearOfFog(centre, t.diameterPx, ground)
   }
 
   function drawTokens(centres: Map<string, Point>) {
@@ -175,21 +178,11 @@ async function start() {
       square: model.calibration.pixelsPerSquare,
       size: model.display.conditionIconSize ?? CONDITION_ICON_SIZE.default,
     })
-    concealPastMapEdge()
   }
 
-  /**
-   * Past the Map edge there is no Fog to cover a Token travelling under it, unless an Inverse Area puts it there: so one
-   * that sticks out there, its marks included, is not drawn while the Fog covers the rest of it.
-   */
-  function concealPastMapEdge() {
-    if (!model?.map) return
-    const map = model.areas.some((a) => a.inverse) ? null : model.map
-    tokens.conceal((t, bounds) => {
-      const inside = !map || (bounds.x >= map.x && bounds.y >= map.y && bounds.x + bounds.width <= map.x + map.width && bounds.y + bounds.height <= map.y + map.height)
-      return !inside && !clearOfFog(t, t.centre)
-    })
-  }
+  // Past the Map edge there is no Fog to cover a Token travelling under it, unless an Inverse Area puts it there: so one
+  // that sticks out where there is none, its marks included, is not drawn while the Fog covers the rest of it.
+  tokens.concealed = (t, bounds) => !!model?.map && bareOfFogPastMapEdge(bounds, model.map, inverseAreas) && !clearOfFog(t, t.centre)
 
   /**
    * Draws the Pings at the clock time, each on its Token where it is drawn now (as it travels its Path) or its point. They
@@ -264,10 +257,7 @@ async function start() {
       const centres = tokenCentres()
       // A passing Token that arrived under Fog is no longer drawn.
       if (centres.size !== drawn) drawTokens(centres)
-      else {
-        tokens.moveTo(centres)
-        concealPastMapEdge()
-      }
+      else tokens.moveTo(centres)
     }
     // One more frame after the last Ping ends clears it away. One on a Token travelling under Fog may show any frame now.
     if (travelling || pings.running(Date.now()) || window.__playerPingsDrawn?.length) drawPings(tokenCentres())

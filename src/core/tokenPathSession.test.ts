@@ -1,3 +1,4 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from './library'
 import { Session } from './session'
@@ -141,16 +142,55 @@ describe('the player model and Paths', () => {
     expect(playersToken(session, id)).not.toHaveProperty('path')
   })
 
-  it('drops the Path at the next Send, so it is never played twice', () => {
+  it.each([
+    ['an undone edit', 'undo'],
+    ['a redone edit', 'redo'],
+  ] as const)('never brings back a Path already Sent with %s', (_how, back) => {
+    const session = revealedMap()
+    const id = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 150, y: 150 } }).createdId!
+    const other = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 950, y: 950 } }).createdId!
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'moveTokenAlongPath', tokenId: id, waypoints: [{ x: 350, y: 150 }, { x: 450, y: 450 }] })
+    session.dispatch({ type: 'updateToken', tokenId: other, changes: { label: 'X' } })
+    if (back === 'redo') session.dispatch({ type: 'undo' })
+    session.dispatch({ type: 'send' })
+    const played = playersToken(session, id)!.pathId
+    expect(played).toBeTruthy()
+
+    session.dispatch({ type: back })
+
+    expect(tokenOf(session, id)).toMatchObject({ centre: { x: 450, y: 450 } })
+    expect(tokenOf(session, id).path).toBeUndefined()
+    expect(session.dmModel().unsent.tokenIds).toEqual([other])
+    session.dispatch({ type: 'send' })
+    expect(playersToken(session, id)).toMatchObject({ pathId: played, path: [{ x: 150, y: 150 }, { x: 350, y: 150 }, { x: 450, y: 450 }] })
+  })
+
+  it('undo still brings back a Path not Sent yet', () => {
     const session = revealedMap()
     const id = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 150, y: 150 } }).createdId!
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'moveTokenAlongPath', tokenId: id, waypoints: [{ x: 350, y: 150 }] })
+    session.dispatch({ type: 'moveToken', tokenId: id, to: { x: 950, y: 950 } })
     session.dispatch({ type: 'send' })
 
-    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'undo' })
 
-    expect(playersToken(session, id)).not.toHaveProperty('path')
+    expect(tokenOf(session, id).path).toEqual([{ x: 150, y: 150 }, { x: 350, y: 150 }])
+  })
+
+  it('tells the same Path drawn again from the one Sent before', () => {
+    const session = revealedMap()
+    const id = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 150, y: 150 } }).createdId!
+    session.dispatch({ type: 'send' })
+    const loop = () => {
+      session.dispatch({ type: 'moveTokenAlongPath', tokenId: id, waypoints: [{ x: 350, y: 150 }, { x: 150, y: 150 }] })
+      session.dispatch({ type: 'send' })
+      return playersToken(session, id)!
+    }
+    const [first, second] = [loop(), loop()]
+    expect(second.path).toEqual(first.path)
+    expect(second.pathId).not.toBe(first.pathId)
   })
 
   it('reveals nothing of a Token that stays hidden from players', () => {
@@ -284,16 +324,103 @@ describe('Paths and Fog (#245)', () => {
     expect(passing(other)).toEqual([])
   })
 
-  it('goes by where players last had the Token, when a drag came before the Path', () => {
+  it('starts where players saw the Token at rest, when a drag came before the Path', () => {
     const session = map()
     clearHall['a revealed Area'](session)
-    const id = place(session, west)
+    const id = place(session, inHall)
     send(session)
     session.dispatch({ type: 'moveToken', tokenId: id, to: east })
     go(session, id, { x: 1550, y: 150 })
     send(session)
 
-    expect(passing(session)).toMatchObject([{ id, path: [west, { x: 1550, y: 150 }] }])
+    expect(passing(session)).toMatchObject([{ id, path: [inHall, { x: 1550, y: 150 }] }])
+  })
+
+  it('goes as the DM drew it, when players had not seen the Token before the drag', () => {
+    const session = map()
+    clearHall['a revealed Area'](session)
+    const [under, crossing] = [place(session, west), place(session, west)]
+    send(session)
+    for (const tokenId of [under, crossing]) session.dispatch({ type: 'moveToken', tokenId, to: east })
+    // All of this one is under Fog: gliding from where it was Sent would show it cross the Hall.
+    go(session, under, { x: 1550, y: 150 })
+    go(session, crossing, inHall, { x: 750, y: 950 })
+    send(session)
+
+    expect(JSON.stringify(session.playerModel())).not.toContain(under)
+    expect(playersToken(session, crossing)!.path).toEqual([east, inHall, { x: 750, y: 950 }])
+  })
+
+  describe('a second Send with no new Path for the Token', () => {
+    function glimpsed() {
+      const session = map()
+      const hallId = area(session, 500, 1000)
+      reveal(session, hallId)
+      const id = place(session, west)
+      send(session)
+      go(session, id, east)
+      send(session)
+      return { session, id, hallId, first: passing(session) }
+    }
+
+    it('still carries the Path it is on, as the same one', () => {
+      const { session, first } = glimpsed()
+      place(session, inHall)
+      send(session)
+      expect(first).toHaveLength(1)
+      expect(passing(session)).toEqual(first)
+    })
+
+    it.each<[string, (g: ReturnType<typeof glimpsed>) => void]>([
+      ['deletes it', ({ session, id }) => session.dispatch({ type: 'removeToken', tokenId: id })],
+      ['hides it', ({ session, id }) => hide(session, id, true)],
+      ['moves it', ({ session, id }) => session.dispatch({ type: 'moveToken', tokenId: id, to: { x: 1550, y: 150 } })],
+      ['leaves the Path no clear part', ({ session, hallId }) => reveal(session, hallId, false)],
+    ])('carries nothing of it when that Send %s, nor does a later one', (_what, change) => {
+      const g = glimpsed()
+      change(g)
+      send(g.session)
+      expect(JSON.stringify(g.session.playerModel())).not.toContain(g.id)
+
+      reveal(g.session, g.hallId)
+      if (tokenOf(g.session, g.id)) hide(g.session, g.id, false)
+      send(g.session)
+      expect(JSON.stringify(g.session.playerModel())).not.toContain(g.id)
+    })
+  })
+
+  describe('a Project from format 29, whose Sent Paths were kept whatever the Fog', () => {
+    /** `session` saved as format 29 stored its Paths: bare points, whatever the Fog or Token. */
+    function inFormat29(session: Session, sentPath: { x: number; y: number }[]) {
+      const files = unzipSync(session.save())
+      const json = JSON.parse(strFromU8(files['project.json']))
+      type Stored = { path?: unknown }
+      for (const m of json.state.prep.maps) for (const t of m.tokens as Stored[]) if (t.path) t.path = (t.path as { points: unknown }).points
+      for (const l of Object.values(json.state.mapLive) as { sent: { tokens: Stored[] } | null }[]) for (const t of l.sent?.tokens ?? []) t.path = sentPath
+      return Session.load(zipSync({ ...files, 'project.json': strToU8(JSON.stringify({ ...json, formatVersion: 29 })) }))
+    }
+
+    it('leaves no trace of a Token under Fog in the player model', () => {
+      const session = map()
+      clearHall['a revealed Area'](session)
+      const id = place(session, west)
+      send(session)
+      const opened = inFormat29(session, [{ x: 150, y: 950 }, west])
+      expect(JSON.stringify(opened.playerModel())).not.toContain(id)
+    })
+
+    it('keeps the Paths not Sent yet, each to be travelled once', () => {
+      const session = map()
+      clearHall['a revealed Area'](session)
+      const ids = [place(session, west), place(session, inHall)]
+      send(session)
+      for (const id of ids) go(session, id, east)
+      const opened = inFormat29(session, [west])
+      expect(ids.map((id) => tokenOf(opened, id).path)).toEqual([[west, east], [inHall, east]])
+      send(opened)
+      expect(passing(opened).map((t) => t.path)).toEqual([[west, east], [inHall, east]])
+      expect(new Set(passing(opened).map((t) => t.pathId)).size).toBe(2)
+    })
   })
 
   it.each([
@@ -352,7 +479,7 @@ describe('Paths and Fog (#245)', () => {
     expect(passing(session)).toEqual([])
   })
 
-  it('jumps a dragged Token into and out of Fog as before, and forgets the passing one on the next Send', () => {
+  it('jumps a dragged Token into and out of Fog as before', () => {
     const session = map()
     clearHall['a revealed Area'](session)
     const id = place(session, inHall)
@@ -361,11 +488,10 @@ describe('Paths and Fog (#245)', () => {
     send(session)
     expect(JSON.stringify(session.playerModel())).not.toContain(id)
 
-    go(session, id, west)
+    session.dispatch({ type: 'moveToken', tokenId: id, to: inHall })
     send(session)
-    expect(passing(session)).toHaveLength(1)
-    send(session)
-    expect(passing(session)).toEqual([])
+    expect(playersToken(session, id)).toMatchObject({ centre: inHall })
+    expect(playersToken(session, id)).not.toHaveProperty('path')
   })
 
   it('in Combat, a glimpse adds no card, no Conditions on the Strip and no Ping, and the DM View fades it', () => {
