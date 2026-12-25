@@ -9,15 +9,14 @@ const CORNER = 310
 
 /**
  * The middle of the Hotbar, in px from the left edge of `area`, the room between the panels: the middle of the window,
- * or as near as the panels allow. `beside`: there is also room for the Map's right-hand column (the Send box, and the
- * Turn box above it) next to it; else that column ends above the Hotbar. `docked` is what the detail window takes of
- * the area's left; without room beside the column it ends above the Hotbar too.
+ * or as near as the panels allow. `beside`: there is also room for the Map's right-hand column (the Send box) next to
+ * it; else that column ends above the Hotbar.
  */
-export function hotbarPlace(windowWidth: number, area: { left: number; width: number }, docked = 0): { beside: boolean; middle: number } {
+export function hotbarPlace(windowWidth: number, area: { left: number; width: number }): { beside: boolean; middle: number } {
   const half = HOTBAR_WIDTH / 2
   const wanted = windowWidth / 2 - area.left
-  const beside = area.width - docked >= MARGIN + HOTBAR_WIDTH + CORNER
-  const from = (beside ? docked : 0) + MARGIN + half
+  const beside = area.width >= MARGIN + HOTBAR_WIDTH + CORNER
+  const from = MARGIN + half
   const to = area.width - half - (beside ? CORNER : MARGIN)
   // Too narrow for one row: it takes all the room there is.
   return { beside, middle: from > to ? area.width / 2 : Math.min(Math.max(wanted, from), to) }

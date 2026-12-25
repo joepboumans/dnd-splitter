@@ -334,7 +334,7 @@ test('a Path being drawn has its arrowhead too, along the stretch to the mouse (
     }
     await click({ x: 175, y: 175 })
     await expect(selectedDetails(dm)).toContainText('Goblin 1')
-    // All of the Path clear of the Detail window, which opened over the Map.
+    // All of the Path clear of the Details, which opened over the Map.
     await panClear(dm, 385, 315)
     await dm.keyboard.press('w')
     await expect(toolButton(dm, 'Path')).toHaveAttribute('aria-pressed', 'true')

@@ -172,7 +172,8 @@ test('Token Labels, names, distances and turns left are in the app’s fonts on 
         const inside = await page.evaluate((i) => {
           const { left, top } = document.querySelector('canvas')!.getBoundingClientRect()
           const badge = window.__tokenLayer!.view.children[i].getChildByLabel('turnsLeft', true)!.children[0].getBounds()
-          const line = badge.height * 0.08
+          // Half a pixel more, so none of the outline is read where the badge falls between pixels.
+          const line = badge.height * 0.08 + 0.5
           return { x: left + badge.x + line, y: top + badge.y + line, width: badge.width - 2 * line, height: badge.height - 2 * line }
         }, i)
         const number = await ink(dm, await painted(app, url), inside, turns, { light: false, round: true })

@@ -93,12 +93,11 @@ test('text, headings and names, and numbers are drawn in the three fonts the app
     await expectFont(dm, statBlock.getByRole('heading', { name: 'Actions' }), HEADING)
     await expectFont(dm, row.locator('.row-name'), HEADING)
     await expectFont(dm, dm.locator('.map-tab-name'), HEADING)
-    await expectFont(dm, dm.locator('.turn-name'), HEADING)
 
     await expectFont(dm, row.locator('.hp-readout'), NUMBER)
     await expectFont(dm, row.locator('.row-init'), NUMBER)
     await expectFont(dm, row.locator('.row-ac'), NUMBER)
-    // At the Detail window's narrowest, the wider numbers stay inside their own columns.
+    // At the Details' narrowest, the wider numbers stay inside their own columns.
     const abilities = statBlock.getByRole('table', { name: 'Ability scores' }).getByRole('cell')
     await expect(abilities).toHaveCount(6)
     for (const cell of await abilities.all()) {
@@ -119,6 +118,9 @@ test('text, headings and names, and numbers are drawn in the three fonts the app
     })
     expect(spare).toBeGreaterThan(-1)
     if (shots) await dm.screenshot({ path: join(shots, 'forged-combat-1280.png') })
+    // Deselected, the Turn box is back in the Details' place.
+    await detail.getByRole('button', { name: 'Clear selection' }).click()
+    await expectFont(dm, dm.locator('.turn-name'), HEADING)
   }))
 
 test('names in lists, and the titles of drawers and boxes, are in the heading font too (#418)', () =>
@@ -268,9 +270,9 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
       await expect(railMenu).toHaveCSS('box-shadow', shadow(0, 9, 30))
       await dm.keyboard.press('Escape')
 
-      const turnBox = dm.getByRole('region', { name: 'Turn box' })
-      await expect(turnBox).toHaveCSS('border-radius', '12px')
-      await expect(turnBox).toHaveCSS('box-shadow', shadow(0, 9, 30))
+      const column = dm.locator('.combat-column-card')
+      await expect(column).toHaveCSS('border-radius', '12px')
+      await expect(column).toHaveCSS('box-shadow', shadow(0, 12, 42))
       await expect(await openFile(dm)).toHaveCSS('border-radius', '12px')
       if (shots) await dm.screenshot({ path: join(shots, `forged-dialog-${await dm.locator('html').evaluate((e) => getComputedStyle(e).colorScheme)}.png`) })
     }

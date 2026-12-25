@@ -124,7 +124,7 @@ describe('what the right panel shows during Combat', () => {
     expect(panelView(fighting, emptySelection)).toEqual({ kind: 'lists' })
   })
 
-  it('the lists for a selected Token, PC or the Lair: they open the detail window instead', () => {
+  it('the lists for a selected Token, PC or the Lair: they open the Details instead', () => {
     for (const selection of [selectToken('boss'), selectToken('minion'), selectCombatant(mira), selectCombatant(lair)]) {
       expect(panelView(fighting, selection)).toEqual({ kind: 'lists' })
     }

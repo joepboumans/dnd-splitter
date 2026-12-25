@@ -444,7 +444,7 @@ test('Esc goes to a dialog over the Fog Edge and Backdrop menu or the text field
 /** A screenshot for review goes here when FOG_EDGE_SCREENSHOTS names a folder. */
 const shots = process.env.FOG_EDGE_SCREENSHOTS
 
-test('during Combat the Fog Edge and Backdrop menu sits above the Turn box, and nothing on the Map overlaps', () =>
+test('during Combat the Fog Edge and Backdrop menu sits above the Send box, and nothing on the Map overlaps', () =>
   withApp(async (app, dm) => {
     await app.evaluate(({ BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
@@ -467,10 +467,10 @@ test('during Combat the Fog Edge and Backdrop menu sits above the Turn box, and 
     await expect(sendBox).toContainText('Fog Edge')
     if (shots) await dm.screenshot({ path: `${shots}/combat-fog-edge-menu.png` })
 
-    // Top to bottom in the Map's right-hand column: the menu, the Turn box, the Send box.
+    // Top to bottom in the Map's right-hand column: the menu, the Send box; the Turn box is left of both.
     const [m, t, s] = [(await menu.boundingBox())!, (await turnBox.boundingBox())!, (await sendBox.boundingBox())!]
-    expect(m.y + m.height).toBeLessThanOrEqual(t.y)
-    expect(t.y + t.height).toBeLessThanOrEqual(s.y)
+    expect(m.y + m.height).toBeLessThanOrEqual(s.y)
+    expect(t.x + t.width).toBeLessThanOrEqual(Math.min(m.x, s.x))
 
     // Enter still Sends with the menu open, and Esc closes it.
     await menu.getByRole('heading', { name: 'Fog Edge and Backdrop' }).click()

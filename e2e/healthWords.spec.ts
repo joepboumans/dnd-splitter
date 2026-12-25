@@ -80,7 +80,7 @@ test('every health word reads in every Theme, in the same colour, at rest, hover
             await dm.mouse.move(0, 0)
             await dm.mouse.up()
           }
-          // The word fits its ground, which stays inside the Detail window.
+          // The word fits its ground, which stays inside the Details.
           const [box, panel] = [(await button.boundingBox())!, (await details.boundingBox())!]
           expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
           expect(box.height).toBeGreaterThan(14)

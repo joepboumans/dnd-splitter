@@ -63,7 +63,6 @@
   --shadow-box: 0 12px 42px var(--shadow); /* a box over the Map */
   --shadow-window: 0 9px 36px var(--shadow);
   --shadow-search: 0 18px 60px #0008;
-  --shadow-side: 9px 0 30px var(--shadow); /* the floating Detail window, on its right */
   --shadow-lifted: 0 9px 27px var(--shadow); /* a dragged row */
   --shadow-pin: 0 3px 12px #000a;
   --motion-press: 80ms; /* a control's answer to hover and press */
@@ -119,11 +118,10 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 /* The panels, over the Map; clicks between them pass through to it. No z-index here: a dialog inside a panel must reach
    above the others. */
 .frame { position: absolute; inset: 0; display: flex; pointer-events: none; }
-.frame > :not(.map-area), .map-tabs, .detail-dock { pointer-events: auto; }
+.frame > :not(.map-area), .map-tabs { pointer-events: auto; }
 /* What the panels leave free of the window. */
 .map-gap { flex: 1; position: relative; min-width: 0; }
-/* The room between the panels: the Map tabs, the detail window docked at its left (ADR-0015) and the boxes on the Map. The
-   detail window floats over it when it would leave less than about 400 px beside it (panelArrangement.ts). */
+/* The room between the panels: the Map tabs and the boxes on the Map. */
 .map-area { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
 /* The Hotbar (Hotbar.tsx, ADR-0038) at the foot of the room between the panels, and right above it a tool's options or a Map
    box. In a row of its own the Map's right-hand column ends above it; `beside` that column it floats. Its padding puts it in
@@ -149,21 +147,18 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .map-box-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; }
 .map-box-grid > span:nth-child(odd) { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .map-box-grid select { width: 100%; }
-/* The Map's right-hand column (ADR-0033): the Fog Edge and Backdrop menu and the Turn box at the top, the Send box at
-   the bottom. The menu and the Turn box shrink to the room the Send box leaves, however tall that is, so nothing on the
-   Map overlaps. Clicks pass through to the Map between. */
+/* The Map's right-hand column (ADR-0033): the Fog Edge and Backdrop menu at the top, the Send box at the
+   bottom. The menu shrinks to the room the Send box leaves, however tall that is, so nothing on the Map overlaps. Clicks pass through to the Map between. */
 .map-corner { position: absolute; top: 10px; right: 10px; bottom: 10px; z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 .map-corner > * { pointer-events: auto; }
 .send-box-slot { flex: none; margin-top: auto; }
-/* The Send box (ADR-0033): bottom-right on the Map, lined up with the Turn box above it; a pill when players see everything. */
+/* The Send box (ADR-0033): bottom-right on the Map; a pill when players see everything. */
 .send-box { width: 280px; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: var(--radius-window); box-shadow: var(--shadow-menu); }
 .send-box.pill { width: auto; flex-direction: row; align-items: center; gap: 6px; padding: 4px 10px; border-color: var(--line); border-radius: var(--radius-round); }
 .send-box .zoom-badge { align-self: flex-start; }
 .send-box-calm { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .send-box-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 6px; }
 .send-box-actions button:not(.icon) { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-/* The Detail window and the Map; a floating Detail window positions itself against this row. */
-.map-row { flex: 1; display: flex; position: relative; min-width: 0; min-height: 0; }
 /* The Fog Edge and Backdrop menu: at the top of the Map's right-hand column, so the DM sees the Fog Edge change. */
 .fog-edge-menu { flex: 0 1 auto; min-height: 0; width: 300px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-box); }
 .fog-edge-menu > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
@@ -171,11 +166,11 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .fog-edge-menu input[type='range'] { flex: 1; min-width: 0; }
 .fog-edge-menu .suffix { min-width: 34px; text-align: right; }
 
-/* The Map tabs (ADR-0029): one per Map, above the Map; always there, so the Map never changes height when one arrives. */
-.map-tabs { flex: none; display: flex; align-items: flex-end; gap: 2px; min-height: 34px; padding: 4px 6px 0; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; position: relative; z-index: 5; }
-.map-tab { position: relative; flex: none; display: flex; align-items: center; border: 1px solid var(--line); border-bottom: none; border-radius: var(--radius-control) var(--radius-control) 0 0; background: var(--bg); }
+/* The Map tabs (ADR-0029, ADR-0038): one per Map, in a bar over the Map, right of the Combat column or at the left edge without one. */
+.map-tabs { flex: none; align-self: flex-start; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 20px); margin: 10px 10px 0; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-window); background: var(--panel); box-shadow: var(--shadow-box); flex-wrap: wrap; position: relative; z-index: 5; }
+.map-tab { position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; height: 32px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--bg); }
 .map-tab.open { background: var(--panel-2); border-color: var(--muted); }
-.map-tab button { border: none; border-radius: var(--radius-control) var(--radius-control) 0 0; background: transparent; }
+.map-tab button { border: none; border-radius: var(--radius-card); background: transparent; }
 .map-tab-name { display: inline-flex; align-items: center; gap: 5px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .map-tab.open .map-tab-name { font-weight: 600; }
 .map-tab-name svg { flex: none; color: var(--accent); }
@@ -184,11 +179,21 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .map-tab-menu { position: absolute; left: 0; top: 100%; z-index: 30; display: flex; flex-direction: column; gap: 2px; min-width: 140px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-menu); }
 .map-tab-menu button { border-radius: var(--radius-chip); text-align: left; }
 .map-tab-menu button:hover:not(:disabled) { background: var(--panel-2); }
-.map-tab-add { margin: 0 0 3px 4px; }
 
-/* The Turn box (ADR-0024, ADR-0033): tops the Map's right-hand column during Combat, a 280 px column whose lines under
-   the Who scroll inside it. */
-.turn-box { min-height: 0; width: 280px; display: flex; flex-direction: column; overflow: hidden; background: var(--banner); border: 1px solid var(--accent); border-radius: var(--radius-window); box-shadow: var(--shadow-menu); }
+/* The Combat column (ADR-0038): one panel on the left, the Combat Tracker and under it the Turn box or the Details. Each is as
+   tall as it needs; when both are too long they get half each, and a short one leaves its rest to the other. */
+.combat-column { flex: none; align-self: flex-start; display: flex; position: relative; margin: 10px 0 0 10px; max-height: calc(100% - 20px); }
+.combat-column:has(> .combat-column-card:empty) { display: none; }
+/* Its width is that of what is in it, its border comes on top. Its height comes from the column, stretched: a max-height of its
+   own would not limit the rows. */
+.combat-column-card { flex: none; box-sizing: content-box; display: grid; grid-auto-rows: minmax(0, max-content); overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-box); }
+.combat-column > .panel-resizer { position: absolute; top: 0; bottom: 0; right: -4px; margin: 0; }
+.combat-tracker + * { border-top: 1px solid var(--line); }
+/* The Details, in the Turn box's place: they scroll whole. */
+.details { min-height: 0; overflow-y: auto; background: var(--panel); }
+.details > .panel { border-bottom: 0; }
+/* The Turn box (ADR-0024): its lines scroll under the Who. */
+.turn-box { min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--banner); }
 .turn-who { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--accent-soft); }
 .turn-lines { overflow-y: auto; min-height: 0; padding-bottom: 4px; }
 .turn-name { font-size: 16px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
@@ -209,7 +214,7 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .turn-section:is(.actions, .traits) { border-left: 4px solid var(--accent); background: var(--accent-soft); }
 .turn-section:is(.actions, .traits) h4 { color: var(--accent); }
 :is(.turn-section:is(.actions, .traits), .turn-options:not(:empty)) + .turn-section:is(.legendary, .lair) { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
-/* A PC's Combat options, as in its Detail window, with the headings and text size of this box. */
+/* A PC's Combat options, as in its Details, with the headings and text size of this box. */
 .turn-options:not(:empty) { padding: 2px 10px 4px; border-left: 4px solid var(--accent); background: var(--accent-soft); }
 .turn-options .combat-options { margin: 0; border: 0; padding: 0; font-size: 12px; }
 .turn-options .combat-options .sb-section { margin-top: 4px; }
@@ -226,10 +231,7 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .turn-line .sb-place button { padding: 0 4px; line-height: 16px; }
 .turn-line-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 .own-turn { opacity: 0.5; }
-.turn-popover { position: fixed; z-index: 30; max-width: 380px; padding: 6px 8px; white-space: normal; line-height: 1.35; font-size: 12px; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius-card); box-shadow: var(--shadow-menu); cursor: pointer; }
-.detail-dock { display: flex; flex: none; min-height: 0; }
-.detail-dock.floating { position: absolute; top: 0; bottom: 0; left: 0; z-index: 5; box-shadow: var(--shadow-side); }
-.detail-window { flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
+.turn-popover { position: fixed; z-index: 30; max-width: 380px; overflow-y: auto; padding: 6px 8px; white-space: normal; line-height: 1.35; font-size: 12px; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius-card); box-shadow: var(--shadow-menu); cursor: pointer; }
 /* The right panel, or the Library drawer in its place while open. */
 .right-side { flex: none; display: flex; min-height: 0; }
 /* A drag that starts on the Map and goes on over a panel selects no text there. */
@@ -239,7 +241,7 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .token-readout .speed.amber { color: var(--amber); }
 .token-readout .speed.red { color: var(--danger); }
 .token-readout .moved { color: var(--muted); }
-/* Above the Note Pins: under them it splits the pins, Turn box and Send box into other compositor layers, the likely cause of
+/* Above the Note Pins: under them it splits the pins and the Send box into other compositor layers, the likely cause of
    a black box over the Map on Linux (not reproduced). */
 .ruler-remove { position: absolute; z-index: 5; width: 24px; height: 24px; padding: 0; margin: 0 6px; border-radius: 50%; line-height: 1; transform: translateY(-50%); }
 .ruler-remove[data-side='left'] { transform: translate(calc(-100% - 12px), -50%); }
@@ -301,7 +303,7 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 /* Above the Hotbar, and over what sits there. */
 .toast { position: fixed; z-index: 50; bottom: 72px; left: 50%; transform: translateX(-50%); background: var(--toast-bg); color: var(--toast-text); padding: 10px 16px; border-radius: var(--radius-card); cursor: pointer; max-width: 70vw; }
 /* Stacking order on the DM View: panels and their headers 1–6, boxes floating on the Map (the Hotbar and what is above it, and the Map's
-   right-hand column: Fog Edge and Backdrop menu, Turn box, Send box) 10, their pop-ups and menus 20–30. Dialogs sit
+   right-hand column: Fog Edge and Backdrop menu, Send box) 10, their pop-ups and menus 20–30. Dialogs sit
    above them all at 100 (#215). */
 /* The guided tour (#282): under the modals (100), so the app's own confirm dialog shows over it. */
 .tour { position: fixed; inset: 0; z-index: 90; }
@@ -430,7 +432,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .list li.faded { opacity: 0.55; }
 .token-stat-block { border-top: 1px solid var(--line); padding-top: 8px; }
 
-/* A PC's Character Sheet (#277) in the Detail window: a Stat Block's look, fitting its narrowest width. */
+/* A PC's Character Sheet (#277) in the Details: a Stat Block's look, fitting its narrowest width. */
 .pc-character-sheet { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .sheet-button, .pc-from-sheet { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
 .pc-from-sheet { margin-top: 6px; }
@@ -473,7 +475,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .cs-unread { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; font-size: 12px; }
 .cs-unread li { padding: 0 6px; border-radius: var(--radius-chip); background: var(--chip); }
 
-/* A PC's Combat options (#413), first in its Detail window and, with the changes at .turn-options, in the Turn box: one line each where the width allows. */
+/* A PC's Combat options (#413), first in its Details and, with the changes at .turn-options, in the Turn box: one line each where the width allows. */
 .combat-options { margin-bottom: 10px; overflow-wrap: anywhere; }
 .combat-options .sb-section { margin-top: 8px; }
 .combat-options .sb-section h4 { margin-bottom: 3px; }
@@ -499,8 +501,9 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .co-missing { margin-top: 8px; }
 
 /* The combat tracker (ADR-0013). */
-/* The Combat Tracker (ADR-0015): left of the Map; one row per Token and PC, the turn order during Combat. */
-.combat-tracker { flex: none; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
+/* The Combat Tracker (ADR-0015): tops the Combat column; one row per Token and PC, the turn order during Combat. With few rows
+   it keeps room for its header's menus, which drop inside it. The row of the turn scrolls clear of the header and the turn buttons. */
+.combat-tracker { display: flex; flex-direction: column; min-height: min(340px, 40vh); overflow-y: auto; scroll-padding: 48px 0 60px; background: var(--panel); }
 .combat-tracker .ended-notice { margin: 0 8px 6px; }
 /* One row (ADR-0033), down to the tracker's narrowest 280 px. Sticky, so the menus below drop inside it. */
 .tracker-header { display: flex; align-items: center; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; background: var(--panel); }

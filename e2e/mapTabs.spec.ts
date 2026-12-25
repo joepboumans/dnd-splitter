@@ -61,7 +61,7 @@ test('during Combat the DM moves a Token to the other Map from its menu, and its
     await expect(tab('Cave')).toHaveAttribute('aria-selected', 'true')
     await expect.poll(tokenNames).toEqual(['Goblin 1'])
 
-    // Its detail window moves it back with Move to Map….
+    // Its Details move it back with Move to Map….
     const detail = selectedDetails(dm)
     await detail.getByRole('button', { name: 'Move to Map…' }).click()
     await detail.getByRole('menu', { name: 'Move to Map' }).getByRole('menuitem', { name: 'Tavern' }).click()

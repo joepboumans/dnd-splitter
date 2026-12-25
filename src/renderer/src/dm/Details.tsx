@@ -1,5 +1,5 @@
-// The detail window (ADR-0015): docked right of the Combat Tracker, it shows the selected Token, PC or Lair in full.
-// Which one, and whether it floats over the Map, is decided in combatTracker.ts; this only draws it.
+// The Details (ADR-0038): in the Combat column, in the Turn box's place while a Token, PC or Lair is selected, which they show
+// in full. Which one is decided in combatTrackerRules.ts; this only draws it.
 import { useContext, useEffect, useState } from 'react'
 import { ArrowsClockwiseIcon, EyeIcon, EyeSlashIcon, FileArrowUpIcon, XIcon } from '@phosphor-icons/react'
 import { pdfName, type SheetChange } from '../../../core/characterSheet'
@@ -22,7 +22,7 @@ import { StatBlockView } from './StatBlockView'
 import { useBusy } from './useBusy'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
-export interface DetailWindowProps {
+export interface DetailsProps {
   model: DmViewModel
   view: DetailView
   dispatch: Dispatch
@@ -32,7 +32,7 @@ export interface DetailWindowProps {
 }
 
 /** The selected Token, PC or Lair: a PC's Combat options, the controls a Combat Tracker row has no room for, then a monster's Stat Block. */
-export function DetailWindow({ model, view, dispatch, importSheet, onClose }: DetailWindowProps) {
+export function Details({ model, view, dispatch, importSheet, onClose }: DetailsProps) {
   const combatant = view.combatant
   const name = view.kind === 'token' ? view.token.name : view.kind === 'pc' ? view.pc.name : view.combatant.name
   const kind = { token: '', pc: 'PC', lair: 'Lair' }[view.kind]
@@ -48,7 +48,7 @@ export function DetailWindow({ model, view, dispatch, importSheet, onClose }: De
           )}
         </>
       }
-      label="Detail window"
+      label="Details"
       onClose={onClose}
     >
       {view.kind === 'pc' && <CombatOptionsView pc={view.pc} combatant={combatant} dispatch={dispatch} />}
@@ -179,7 +179,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmViewModel
   )
 }
 
-/** Whether the PDF of a PC's Character Sheet changed since the import; looked up when its Detail window opens and after each import. */
+/** Whether the PDF of a PC's Character Sheet changed since the import; looked up when its Details open and after each import. */
 function useSheetChange({ id, sheet }: PcView): SheetChange {
   const [change, setChange] = useState<SheetChange>('no-change-seen')
   const from = sheet && `${sheet.importedAt} ${sheet.pdfPath}`
@@ -195,7 +195,7 @@ function useSheetChange({ id, sheet }: PcView): SheetChange {
 }
 
 /** A PC's Character Sheet (#277), with the buttons that import it and ticks for its prepared spells; players never see it. */
-function PcCharacterSheet({ pc, dispatch, importSheet }: { pc: PcView } & Pick<DetailWindowProps, 'dispatch' | 'importSheet'>) {
+function PcCharacterSheet({ pc, dispatch, importSheet }: { pc: PcView } & Pick<DetailsProps, 'dispatch' | 'importSheet'>) {
   const { sheet } = pc
   const change = useSheetChange(pc)
   const changed = change === 'changed'

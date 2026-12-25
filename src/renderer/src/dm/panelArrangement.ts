@@ -1,6 +1,6 @@
-// What is open where on the DM View, and how wide: the drawer in the right panel's place, the Combat Tracker, the Fog
-// Edge and Backdrop menu, and the Detail window's room. What the Detail window shows, and so whether it is open, follows
-// the selection (`detailView` in combatTrackerRules.ts). Pure; usePanelArrangement.ts holds it, App.tsx draws it.
+// What is open where on the DM View, and how wide: the drawer in the right panel's place, the Combat Tracker and the Fog
+// Edge and Backdrop menu. What the Details under the tracker show, and so whether they are open, follows the selection
+// (`detailView` in combatTrackerRules.ts). Pure; usePanelArrangement.ts holds it, App.tsx draws it.
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 
@@ -82,15 +82,4 @@ export function resizePanel(now: PanelArrangement, panel: ResizablePanel, width:
 /** The widths to draw in a `windowWidth` wide window: the Notes drawer is about half of it until the DM resizes it. */
 export function shownWidths({ widths }: PanelArrangement, windowWidth: number): PanelWidths {
   return { ...widths, notesDrawer: notesDrawerWidth(widths.notesDrawer, windowWidth) }
-}
-
-/** The least room the Detail window leaves for the boxes on the Map; past that it floats over that room. */
-const MIN_MAP_WIDTH = 400
-
-/**
- * Whether the Detail window floats over the room between the panels instead of narrowing it for the boxes there: when
- * docking it would leave less than {@link MIN_MAP_WIDTH}. `space` is the width of that room. The Map never moves for it.
- */
-export function detailFloats({ widths }: PanelArrangement, space: number): boolean {
-  return space - widths.detailWindow < MIN_MAP_WIDTH
 }

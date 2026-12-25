@@ -27,7 +27,6 @@ function render(combat: CombatView | null): { header: string; foot: string } {
       onGroup: noop,
       canGroup: false,
       onClose: noop,
-      width: 280,
     }),
   )
   const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'))

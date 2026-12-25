@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { closeLibrary, libraryDrawer, openLibrary, rightPanel } from './dmPanels'
+import { closeLibrary, combatColumnResizer, libraryDrawer, openLibrary, rightPanel } from './dmPanels'
 import { mapPoint, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -76,12 +76,12 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
     await expect.poll(async () => (await box(drawer)).width).toBeCloseTo(drawerWidth - 60, 0)
     await closeLibrary(dm)
 
-    // The Combat Tracker, left of the Map, gets wider when its right edge is dragged right.
+    // The Combat Tracker, left of the Map, gets wider when the Combat column's right edge is dragged right.
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('t')
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
     const trackerWidth = (await box(tracker)).width
-    await dragBy(dm, dm.getByRole('separator', { name: 'Resize the Combat Tracker' }), 100)
+    await dragBy(dm, combatColumnResizer(dm), 100)
     await expect.poll(async () => (await box(tracker)).width).toBeCloseTo(trackerWidth + 100, 0)
     expect(await place()).toEqual(placed)
 

@@ -1,4 +1,4 @@
-// A PC's Character Sheet (#277): importing a More Purple More Better PDF, reading it in the Detail window, Re-import.
+// A PC's Character Sheet (#277): importing a More Purple More Better PDF, reading it in the Details, Re-import.
 import { mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -48,7 +48,7 @@ async function openTracker(dm: Page) {
   return openNarrowCombatTracker(dm)
 }
 
-/** The PC Bran, selected, in the narrowest tracker and Detail window. */
+/** The PC Bran, selected, in the narrowest tracker and Details. */
 async function selectedBran(dm: Page) {
   await openTracker(dm)
   await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addPc', name: 'Bran' }))
@@ -94,7 +94,7 @@ async function expectInside(host: Locator, item: Locator) {
   expect(i.y + i.height).toBeLessThanOrEqual(h.y + h.height)
 }
 
-test('a sheet imported from a PC’s Detail window shows the whole Character Sheet there', () =>
+test('a sheet imported from a PC’s Details shows the whole Character Sheet there', () =>
   withApp(async (app, dm) => {
     await selectedBran(dm)
     await answerDialog(app, pdf)
@@ -159,7 +159,7 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
     await expect(folded).toContainText('Detect Magic (R)')
     await expect(sheet.getByRole('region', { name: 'Not read' })).toHaveCount(0)
 
-    // Looks, in the narrowest Detail window: nothing sticks out or overlaps, in the Theme's colours.
+    // Looks, in the narrowest Details: nothing sticks out or overlaps, in the Theme's colours.
     expect((await box(selectedDetails(dm))).width).toBeLessThanOrEqual(280)
     await expectTidy(sheet, stats)
     await expectTidy(sheet, skills)
@@ -204,7 +204,7 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
 const partsOf = async (options: Locator) =>
   Promise.all((await options.getByRole('region').all()).map(async (part) => [await part.getAttribute('aria-label'), await part.getByRole('listitem').evaluateAll((all) => all.map((r) => [...r.children].map((c) => c.textContent).join(' | ')))]))
 
-test('a PC’s Combat options come first in its Detail window: slots, Actions, Bonus actions, Reactions, Other features', () =>
+test('a PC’s Combat options come first in its Details: slots, Actions, Bonus actions, Reactions, Other features', () =>
   withApp(async (app, dm) => {
     await resizeDm(app, dm, 1280, 800)
     await selectedBran(dm)
@@ -387,7 +387,7 @@ test('a caster’s spells are small buttons by level under their casting time, a
     const spark = options.getByRole('group', { name: 'Spark Step' })
     await expect(spark).toHaveCount(1)
     await expect(spark.locator('dl > div').filter({ hasText: 'Save' })).toHaveText('Save–')
-    // Esc closes it and nothing else; the next one closes the Detail window.
+    // Esc closes it and nothing else; the next one closes the Details.
     await dm.keyboard.press('Escape')
     await expect(spark).toHaveCount(0)
     await expect(options).toBeVisible()
@@ -522,7 +522,7 @@ test('a sheet from a path the app does not follow says its changes cannot be che
     expect(await asked(app)).toEqual({ times: 1, title: 'Find the sheet of Bran (was brannor.pdf)' })
   }))
 
-test('the Detail window says when the PDF changed since the import, and Re-import replaces the sheet', () =>
+test('the Details say when the PDF changed since the import, and Re-import replaces the sheet', () =>
   withApp(async (app, dm) => {
     await selectedBran(dm)
     await answerDialog(app, pdf)
@@ -532,7 +532,7 @@ test('the Detail window says when the PDF changed since the import, and Re-impor
     const notice = detail.getByRole('status')
     await expect(notice).toHaveCount(0)
 
-    // The player levels up; the DM opens the Detail window again.
+    // The player levels up; the DM opens the Details again.
     writeFileSync(pdf, await characterSheetPdf({ fields: { 'Character Level': '7', 'Class and Levels': 'Cleric (Light Domain) 7' }, omit: [/^Feat /] }))
     const later = Date.now() / 1000 + 5
     utimesSync(pdf, later, later)
@@ -624,6 +624,7 @@ test('players see nothing of a sheet, and no window can name the PDF main reads'
     await expect(player.getByRole('list', { name: 'Turn Order Strip' }).getByRole('listitem')).toHaveCount(1)
     await expect.poll(() => player.evaluate(() => (window as unknown as { seen: string[] }).seen.at(-1))).toContain('"Bran"')
     // It is Bran's turn, so the Turn box has the Combat options, for the DM only.
+    await selectedDetails(dm).getByRole('button', { name: 'Clear selection' }).click()
     await expect(turnOptionsOf(dm)).toContainText('Guidance')
     const seen = await player.evaluate(() => (window as unknown as { seen: string[] }).seen.join('\n'))
     expect(seen).not.toMatch(/sheet|\.pdf|Brannor|Tiefling|Cleric|Guidance/i)
@@ -812,7 +813,7 @@ const wyrm = {
   lairActions: [{ name: 'Magma Eruption', text: 'Magma erupts from a point on the ground.' }],
 }
 
-/** Bran with a sheet from `pdf`, Aria without one and a Wyrm in Combat at 1280×800, with no Detail window open. */
+/** Bran with a sheet from `pdf`, Aria without one and a Wyrm in Combat at 1280×800, with no Details open. */
 async function fightWithBran(app: ElectronApplication, dm: Page) {
   await resizeDm(app, dm, 1280, 800)
   await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -855,7 +856,7 @@ test('on a PC’s turn the Turn box shows its Combat options, with Legendary and
     const options = turnOptionsOf(dm)
     const [legendary, lair] = ['Legendary', 'Lair'].map((name) => turnBox.getByRole('region', { name, exact: true }))
     await turnTo(dm, 'Bran')
-    // Without a click, and without the Detail window.
+    // Without a click, and without the Details.
     await expect(options).toBeVisible()
     await expect(selectedDetails(dm)).toHaveCount(0)
     const inTurnBox = await partsOf(options)
@@ -879,18 +880,20 @@ test('on a PC’s turn the Turn box shows its Combat options, with Legendary and
     for (const item of await options.getByRole('listitem').all()) await expectInside(options, item)
     if (shots) await dm.screenshot({ path: `${shots}/turn-box-cleric.png` })
 
-    // A Charge spent here is spent in the Detail window too, and the other way round.
+    // A Charge spent here is spent in the Details too, which take its place, and the other way round.
     const slots = (host: Locator) => host.getByRole('group', { name: /^Spent 1st level spell slots/ })
     await slots(options).getByRole('button', { name: 'Charge 2', exact: true }).click()
     await expect(slots(options)).toHaveAccessibleName('Spent 1st level spell slots: 2 of 4')
     await row(dm, 'Bran').click()
     await expect(slots(optionsOf(dm))).toHaveAccessibleName('Spent 1st level spell slots: 2 of 4')
+    await expect(options).toHaveCount(0)
     await slots(optionsOf(dm)).getByRole('button', { name: 'Charge 2', exact: true }).click()
-    await expect(slots(options)).toHaveAccessibleName('Spent 1st level spell slots: 1 of 4')
+    await expect(slots(optionsOf(dm))).toHaveAccessibleName('Spent 1st level spell slots: 1 of 4')
 
-    // The Detail window has the same.
+    // The Details have the same.
     expect(await partsOf(optionsOf(dm))).toEqual(inTurnBox)
     await selectedDetails(dm).getByRole('button', { name: 'Clear selection' }).click()
+    await expect(slots(options)).toHaveAccessibleName('Spent 1st level spell slots: 1 of 4')
 
     // A PC without a Character Sheet, a monster and the Lair look as they did.
     for (const [name, sections] of [['Aria', ['Legendary', 'Lair']], ['Wyrm 1', ['Actions', 'Legendary', 'Lair']], ['Lair', ['Legendary', 'Lair']]] as const) {
@@ -907,7 +910,7 @@ test('on a PC’s turn the Turn box shows its Combat options, with Legendary and
     await expect(selectedDetails(dm)).toHaveCount(0)
   }))
 
-test('a caster’s spells fit the Turn box, which scrolls inside, and one opened there stays apart from the Detail window', () =>
+test('a caster’s spells fit the Turn box, which scrolls inside, and one opened there does not stay open in the Details', () =>
   withApp(async (app, dm) => {
     writeFileSync(pdf, await characterSheetPdf({ ...BARD, fields: { ...BARD.fields, 'Limited Feature Max Usages 2': '30' } }))
     await fightWithBran(app, dm)
@@ -919,11 +922,11 @@ test('a caster’s spells fit the Turn box, which scrolls inside, and one opened
     const buttons = options.locator('button[aria-expanded]')
     expect(await buttons.count()).toBeGreaterThan(20)
 
-    // Longer than the Map leaves room for: it stops above the Send box and scrolls inside, down and never sideways.
-    const [turn, send, map] = [await box(turnBox), await box(dm.getByRole('region', { name: 'Send box' })), await box(dm.locator('.map-host'))]
+    // Longer than the Combat column leaves room for: it stops above the window's foot and scrolls inside, down and never sideways.
+    const [turn, map] = [await box(turnBox), await box(dm.locator('.map-host'))]
     expect(turn.width).toBeCloseTo(280, 0)
     expect(turn.y).toBeGreaterThanOrEqual(map.y)
-    expect(turn.y + turn.height).toBeLessThanOrEqual(send.y)
+    expect(turn.y + turn.height).toBeLessThan(map.y + map.height)
     expect(await lines.evaluate((e) => [e.scrollHeight > e.clientHeight, e.scrollWidth - e.clientWidth])).toEqual([true, 0])
     await expectTidy(options, options.getByRole('listitem'))
     await expectTidy(options, buttons)
@@ -965,7 +968,7 @@ test('a caster’s spells fit the Turn box, which scrolls inside, and one opened
     await expect(detailsOf(options, 'Fear')).toHaveCSS('background-color', await role(dm, 'panel-2'))
     if (shots) await dm.screenshot({ path: `${shots}/turn-box-spell-open.png` })
 
-    // Open in one is not open in the other, and each has a name of its own.
+    // The Details take the Turn box's place, with nothing open yet.
     await row(dm, 'Bran').click()
     const inDetail = optionsOf(dm)
     await expect(inDetail).toBeVisible()
@@ -973,20 +976,19 @@ test('a caster’s spells fit the Turn box, which scrolls inside, and one opened
     await expect(detailsOf(inDetail, 'Fear')).toHaveCount(0)
     await spell(inDetail, 'Hold Person').click()
     await expect(detailsOf(inDetail, 'Hold Person')).toBeVisible()
-    await expect(detailsOf(options, 'Hold Person')).toHaveCount(0)
-    await expect(detailsOf(options, 'Fear')).toBeVisible()
-    if (shots) await dm.screenshot({ path: `${shots}/turn-box-and-detail-window.png` })
+    await expect(options).toHaveCount(0)
+    if (shots) await dm.screenshot({ path: `${shots}/spell-in-details.png` })
 
-    // One Esc closes one of them, the next the other, and only then the Detail window.
+    // One Esc closes the spell, the next the Details, and the Turn box is back with nothing open.
     const open = dm.locator('.co-spell-details')
-    await expect(open).toHaveCount(2)
-    await dm.keyboard.press('Escape')
     await expect(open).toHaveCount(1)
     await dm.keyboard.press('Escape')
     await expect(open).toHaveCount(0)
     await expect(inDetail).toBeVisible()
     await dm.keyboard.press('Escape')
     await expect(selectedDetails(dm)).toHaveCount(0)
+    await expect(options).toBeVisible()
+    await expect(open).toHaveCount(0)
 
     // A Legendary line's full text does not stay behind when a spell opens and moves that line.
     // Scrolled there first: a scroll that ends after the click closes the full text.
@@ -1149,7 +1151,7 @@ test('more than 6 Charges are a number with −, + and a box, also beside a spel
 const restButtons = (host: Locator) => ['Short rest', 'Long rest'].map((name) => host.getByRole('button', { name, exact: true }))
 const spentOf = (options: Locator, what: string) => options.getByRole('group', { name: new RegExp(`^Spent ${what}`) }).first()
 
-test('a Short rest and a Long rest in the Detail window restore what the sheet says comes back then (#439)', () =>
+test('a Short rest and a Long rest in the Details restore what the sheet says comes back then (#439)', () =>
   withApp(async (app, dm) => {
     await resizeDm(app, dm, 1280, 800)
     writeFileSync(pdf, await characterSheetPdf({ fields: { 'Limited Feature 3': 'Cinder Ward', 'Limited Feature Max Usages 3': '1', 'Limited Feature Recovery 3': 'dawn' } }))
@@ -1453,13 +1455,14 @@ test('Place is a small icon beside each sheet spell that is a Spell, the Library
     await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
   }))
 
-test('Place in the Turn box puts a PC’s spell at the mouse with a monster’s Token selected, and one Esc cancels it', () =>
+test('Place in the Turn box puts a PC’s spell at the mouse once a monster’s Token is deselected, and one Esc cancels it', () =>
   withApp(async (app, dm) => {
     await fightWithBran(app, dm)
     const options = turnOptionsOf(dm)
     await turnTo(dm, 'Bran')
     await row(dm, 'Wyrm 1').click()
     await expect(selectedDetails(dm)).toContainText('Wyrm 1')
+    await dm.keyboard.press('Escape')
     const place = options.getByRole('button', { name: 'Place Burning Hands' })
     await expectInside(options, place)
     await showTableViewWindow(dm)
@@ -1482,7 +1485,7 @@ test('Place in the Turn box puts a PC’s spell at the mouse with a monster’s 
     await panClear(dm, 350, 560)
     const at = await mapPoint(dm, 350, 560)
     await dm.mouse.move(at.x, at.y, { steps: 2 })
-    // On the strip of Map between the Detail window and the Turn box: at the mouse, not at the edge of the Wyrm's Token.
+    // At the mouse, not at the edge of the Wyrm's Token.
     await expect.poll(markers).toEqual([['Burning Hands', 0, 350, 560]])
     if (shots) await dm.screenshot({ path: `${shots}/place-turn-box.png` })
     await dm.keyboard.press('Escape')
@@ -1569,12 +1572,15 @@ test('a PC is marked Concentrating by placing a concentration Spell from its she
       for (let i = 0; i < times; i++) await window.dndSplitter.dispatch({ type: 'nextTurn' })
     }, times)
     await nextTurn(1)
-    // In the Turn box too, on Bran's turn.
+    // In the Turn box too, on Bran's turn, once he is deselected.
+    await selectedDetails(dm).getByRole('button', { name: 'Clear selection' }).click()
     const inTurnBox = turnOptionsOf(dm)
     await inTurnBox.getByRole('button', { name: 'Invisibility', exact: true }).click()
     const there = inTurnBox.getByRole('button', { name: 'Concentrate on Invisibility' })
     await expectInside(inTurnBox.getByRole('group', { name: 'Invisibility', exact: true }), there)
     if (shots) await dm.screenshot({ path: `${shots}/concentrate-turn-box.png` })
+    await row(dm, 'Bran').click()
+    await spell('Hold Person').click()
     await nextTurn(17)
     await expect(chip).toHaveCount(1)
     await nextTurn(1)

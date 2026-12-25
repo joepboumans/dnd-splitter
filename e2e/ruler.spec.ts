@@ -52,7 +52,7 @@ async function screens(app: ElectronApplication, dm: Page, width: number) {
   return {
     player,
     onPage: (x: number, y: number) => onPage(x, y),
-    /** Measures the Map again, after the detail window opened or closed beside it. */
+    /** Measures the Map again, after the Details opened or closed beside it. */
     fitAgain: async () => {
       ({ onPage } = await mapFit(dm))
     },

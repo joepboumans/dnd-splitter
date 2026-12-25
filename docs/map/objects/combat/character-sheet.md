@@ -11,7 +11,7 @@ description: "A PC's stats, features, spells and Combat options, imported from a
 # Character Sheet
 
 A copy of a player's More Purple More Better (MPMB) sheet on a PC (`Pc.sheet`), which the DM reads in the
-PC's Detail window and never edits, and beside it what the DM tracks on it there (`Pc.tracking`): spent Charges and
+PC's Details and never edits, and beside it what the DM tracks on it there (`Pc.tracking`): spent Charges and
 prepared spells. Its Combat options are in the
 Turn box too, on the PC's turn.
 
@@ -61,7 +61,7 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   A PC made this way joins a running [Combat](combat-and-combatant.md), as Add PC does (`addPc`), and App puts the cursor
   in its initiative box.
 - `importSheetFile`, `storedPdfPath`, `sheetChanged` (`SheetChange`: `changed`, `no-change-seen`, also when the PDF is
-  gone, or `not-followed`, which the Detail window tells the DM).
+  gone, or `not-followed`, which the Details tell the DM).
 - `readSpells`: `known`, or `canPrepare` for a prepared caster; what the PC neither has nor can prepare (an unpicked
   cantrip, a spell outside the spellbook or of too high a level) is left out.
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
@@ -71,7 +71,7 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
 `src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:161`;
 `src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:601`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;
-`src/main/index.ts:386`, `:1017`; `src/renderer/src/dm/App.tsx:511`; `src/renderer/src/dm/DetailWindow.tsx:54`, `:198`;
+`src/main/index.ts:386`, `:1017`; `src/renderer/src/dm/App.tsx:511`; `src/renderer/src/dm/Details.tsx:54`, `:198`;
 `src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;
 `src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:15`; `src/renderer/src/dm/RestButtons.tsx:12`.
 
@@ -90,7 +90,7 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
   `characterSheetSpells.ts` and `pdfFields.ts`, `CharacterSheetView.tsx` and `styles.css` in
   `src/renderer/src/dm/`.
 - **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
-  (drawn first in `DetailWindow.tsx` and, on the PC's turn, in `TurnBox.tsx` with `pc` from `src/core/turnBox.ts`: both can
+  (drawn first in `Details.tsx` and, on the PC's turn, in `TurnBox.tsx` with `pc` from `src/core/turnBox.ts`: both can
   show one PC at once, so each has its own `label` and open spell, and must fit 280 px), `CombatSpells.tsx` (a spell's button, its
   details and its Place buttons), `ConcentrateButton.tsx`, `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
 - **Hits, what Place does:** `src/core/sheetSpellMatch.ts`, `spellSearch.ts`, `placeEffect.ts` and `escape.ts` in
@@ -99,7 +99,7 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
   `trackingAfterImport`, or it is lost), `Pc` in `src/core/session/state.ts`, `PcView` and the Commands
   `setChargesSpent`, `setSpellPrepared`, `restPc` and `restAllPcs` in `src/core/types.ts`, `src/core/session/combat.ts`, `load` and
   `COMMAND_TRAITS` in `src/core/session/index.ts`; in `src/renderer/src/dm/` `Charges.tsx`, `CanPrepare.tsx`, `RestButtons.tsx`
-  (in `DetailWindow.tsx` and `CombatTracker.tsx`) and
+  (in `Details.tsx` and `CombatTracker.tsx`) and
   `Pips.tsx`, which legendary actions share; `src/core/sheetTracking.test.ts`, `src/core/preparedSpells.test.ts`, `src/core/rests.test.ts`.
 - **Hits, what both are drawn with:** `attackLine` and `byLevel` in `src/core/characterSheet.ts`, `levelLabel` and `Section` in
   `src/renderer/src/dm/characterSheetParts.tsx`.
@@ -107,7 +107,7 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
   `COMMAND_TRAITS` and `load` in `src/core/session/index.ts`, `Pc` in `src/core/session/state.ts`,
   `src/core/session/combat.ts`, `src/main/characterSheetFiles.ts`, `registerCharacterSheetIpc` in `src/main/index.ts`,
   `src/shared/api.ts`, `src/preload/index.ts`, `docs/architecture/README.md`.
-- **Hits, where the DM does it:** `PcCharacterSheet` in `src/renderer/src/dm/DetailWindow.tsx`, `PcFromSheet` in
+- **Hits, where the DM does it:** `PcCharacterSheet` in `src/renderer/src/dm/Details.tsx`, `PcFromSheet` in
   `CombatTracker.tsx`, `importSheet` and the help overlay's list in `App.tsx`, `README.md`.
 - **Hits, tests:** `src/main/characterSheetFixtures.ts`, `src/core/characterSheetSession.test.ts`,
   `src/core/combatOptions.test.ts`, `src/core/sheetSpellMatch.test.ts`, `spellSearch.test.ts`, `src/core/turnBox.test.ts`,
@@ -120,7 +120,7 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
 
 | Surface | Role |
 |---|---|
-| DM View | imports from the Detail window or beside Add PC; reads it in the Detail window, its Combat options first, and ticks prepared spells there; the Combat options are in the Turn box too, on the PC's turn, and the DM spends Charges in both; rests one PC in the Detail window, all in the Combat Tracker outside Combat |
+| DM View | imports from the Details or beside Add PC; reads it in the Details, its Combat options first, and ticks prepared spells there; the Combat options are in the Turn box too, on the PC's turn, and the DM spends Charges in both; rests one PC in the Details, all in the Combat Tracker outside Combat |
 | main process | asks for the PDF, reads it, checks whether it changed |
 | Table View window | none |
 | outside: the player's PDF | its field names, corrected against one v13 sheet (#255, #268) |

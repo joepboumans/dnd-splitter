@@ -1,4 +1,4 @@
-// The Combat Tracker (ADR-0015): on the left of the DM View, between the tool rail and the Map. One row per Token
+// The Combat Tracker (ADR-0015): at the top of the Combat column, on the left of the DM View (ADR-0038). One row per Token
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
 import { CaretLeftIcon, CaretRightIcon, CastleTurretIcon, FileArrowUpIcon, FlagIcon, LinkSimpleBreakIcon, LinkSimpleIcon, PlusIcon, SwordIcon, TentIcon, UserIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react'
@@ -38,12 +38,10 @@ export interface CombatTrackerProps {
   canGroup: boolean
   /** The close button; T does the same. */
   onClose: () => void
-  /** How wide the DM dragged it. */
-  width: number
 }
 
 /** The Combat Tracker: its header, the rows, during Combat who is not in it, and its foot with the turn buttons. */
-export function CombatTracker({ model, dispatch, selection, setSelection, onShowToken, onTurn, onStartCombat, onPcFromSheet, onGroup, canGroup, onClose, width }: CombatTrackerProps) {
+export function CombatTracker({ model, dispatch, selection, setSelection, onShowToken, onTurn, onStartCombat, onPcFromSheet, onGroup, canGroup, onClose }: CombatTrackerProps) {
   const { combat } = model
   const { rows, notInCombat } = trackerRows(model)
   // Dragging a row or a whole Group by its Grip (ADR-0018); the players' strip changes only on the drop.
@@ -105,7 +103,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onShow
     row(r, !!combat, rows),
   ])
   return (
-    <aside className="combat-tracker" aria-label="Combat Tracker" style={{ width }}>
+    <aside className="combat-tracker" aria-label="Combat Tracker">
       <TrackerHeader model={model} dispatch={dispatch} onStartCombat={onStartCombat} onPcFromSheet={onPcFromSheet} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />
       {combat && <EndedNotice combat={combat} />}
       {combat && <ConcentrationNotices combat={combat} dispatch={dispatch} />}

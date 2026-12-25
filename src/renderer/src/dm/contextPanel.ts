@@ -32,7 +32,7 @@ export function shapeCommand(shape: ShapeInput, areas: { id: string }[], selecte
 
 /**
  * What the DM View's right panel shows: the selected Areas if there are any, else the Areas and Effect Markers lists. A
- * selected Token, PC or Lair is shown in the detail window beside the Combat Tracker instead (ADR-0015, `detailView`).
+ * selected Token, PC or Lair is shown in the Details under the Combat Tracker instead (ADR-0038, `detailView`).
  */
 export function panelView(model: Pick<DmViewModel, 'areas'>, selection: Selection): PanelView {
   const areas = model.areas.filter((a) => selection.areaIds.includes(a.id))
