@@ -6,7 +6,8 @@ import { takePlace } from './e2e-places.mjs'
 
 /**
  * How many hidden runs, and so test apps, there are at once on this computer, over all worktrees. They keep the normal
- * priority: below it, a busy computer starves them and tests time out (#455).
+ * priority: below it, a busy computer starves them and tests time out (#455). More at once is hardly faster, also with
+ * nobody at the computer: on 16 threads 6 took 296 and 322 s where 4 took 316 s, with the processor full.
  */
 const places = Math.max(1, Math.floor(Number(process.env.E2E_APPS)) || 4)
 
