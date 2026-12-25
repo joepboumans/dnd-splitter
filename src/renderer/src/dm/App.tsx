@@ -37,7 +37,9 @@ import { FocusInitiativeContext } from './combatControls'
 import { DetailWindow } from './DetailWindow'
 import { FogEdgeMenu } from './FogEdgeMenu'
 import { EffectMarkerBox } from './EffectMarkerBox'
-import { closeTracker, detailView, detailWindowFloats, groupableCombatants, initialTrackerVisibility, openTracker, toggleTracker, trackerAfterModel } from './combatTrackerRules'
+import { detailView, groupableCombatants } from './combatTrackerRules'
+import { closeTracker, detailFloats, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, showFogEdge, shownWidths, toggleTracker, trackerAfterModel, type Drawer } from './panelArrangement'
+import { usePanelArrangement } from './usePanelArrangement'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
 import { QuickSearch } from './QuickSearch'
@@ -51,8 +53,7 @@ import { NoteWindows, useNoteWindows } from './NoteWindows'
 import { NOTE_WINDOW_ROOM, moveInNoteWindows, openLibraryWindow, openNoteWindow, type NoteTarget } from './noteWindowList'
 import { EMPTY_HISTORY, currentNote, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
-import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
-import { DEFAULT_PANEL_WIDTHS, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
+import type { ResizablePanel } from '../../../shared/panelWidths'
 import { shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/tableZoom'
@@ -322,36 +323,22 @@ export function App() {
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
   const [openDialog, setOpenDialog] = useState<'file' | 'tableViewSettings' | 'appearance' | 'help' | 'startCombat' | null>(null)
-  /** The Fog Edge and Backdrop menu, which leaves the Map in use. */
-  const [fogEdgeOpen, setFogEdgeOpen] = useState(false)
-  const fogEdgeOpenRef = useRef(fogEdgeOpen)
-  fogEdgeOpenRef.current = fogEdgeOpen
   const [newAreaInverse, setNewAreaInverse] = useState(false)
-  /** The drawer in the right panel's place (ADR-0033), if any: the Library or the Notes. */
-  const [drawer, setDrawer] = useState<'library' | 'notes' | null>(null)
   /** Bumped by Ctrl+Space to open the search afresh; 0 while it is closed. */
   const [noteSearch, setNoteSearch] = useState(0)
   /** Where the search last opened a Note in the Notes drawer: a new object scrolls there. */
   const [notesScrollTo, setNotesScrollTo] = useState<NoteTarget | null>(null)
-  const drawerRef = useRef(drawer)
-  drawerRef.current = drawer
-  const libraryOpen = drawer === 'library'
   /** The Library filters, kept while the drawer is closed and cleared when the app restarts (ADR-0023). */
   const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(NO_FILTERS)
   /** The drawer's tab and the Spells filters, kept like the Library filters until the app restarts (ADR-0031). */
   const [libraryTab, setLibraryTab] = useState<LibraryTab>('statBlocks')
   const [spellFilters, setSpellFilters] = useState<SpellFilters>(NO_SPELL_FILTERS)
-  /** Whether the Combat Tracker is open, and whether the DM closed it (ADR-0015). */
-  const [tracker, setTracker] = useState(initialTrackerVisibility)
   /** The width the Map and a docked detail window share, to tell whether the window floats over the Map. */
   const [mapAreaWidth, setMapAreaWidth] = useState(0)
   const mapAreaRef = useRef<HTMLDivElement>(null)
   /** The Map's right-hand column's width: its widest box (Turn box, Send box or Fog Edge and Backdrop menu). */
   const [cornerWidth, setCornerWidth] = useState(0)
   const cornerRef = useRef<HTMLDivElement>(null)
-  /** The side panels' widths: the app's remembered ones, or the one being dragged. */
-  const [panelWidths, setPanelWidths] = useState<PanelWidths>(DEFAULT_PANEL_WIDTHS)
-  const [notesPane, setNotesPane] = useState<NotesPane>(DEFAULT_NOTES_PANE)
   /** The files last dropped or pasted into a Note, for the Notes tree's Undo (#326). */
   const [notesFilesAdded, setNotesFilesAdded] = useState<{ paths: string[] } | null>(null)
   /** The Stat Block the Place Token tool places. */
@@ -415,17 +402,16 @@ export function App() {
   const libraryUnsaved = useRef(false)
   const setLibraryUnsaved = useCallback((unsaved: boolean) => void (libraryUnsaved.current = unsaved), [])
   /** Asks about unsaved edits in the open drawer, before it closes; false when the DM stays in it. */
-  const leaveDrawer = useCallback(async () => {
-    if (libraryUnsaved.current && !(await leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'))) return false
-    return drawerRef.current !== 'notes' || leaveNote()
-  }, [ask, leaveNote])
-  /** Opens or closes a drawer (L, J, the rail, its ✕, Esc); leaving one with unsaved edits asks first. */
-  const toggleDrawer = useCallback(
-    async (which: 'library' | 'notes') => {
-      if (await leaveDrawer()) setDrawer((open) => (open === which ? null : which))
+  const askToLeave = useCallback(
+    async (drawer: Drawer | null) => {
+      if (libraryUnsaved.current && !(await leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'))) return false
+      return drawer !== 'notes' || leaveNote()
     },
-    [leaveDrawer],
+    [ask, leaveNote],
   )
+  /** What is open where, and how wide (panelArrangement.ts). */
+  const { panels, panelsRef, arrange, leaveDrawer, toggleDrawer, showRightPanel } = usePanelArrangement(status, askToLeave)
+  const libraryOpen = panels.drawer === 'library'
   const noteHistoryRef = useRef(noteNavigation.history)
   noteHistoryRef.current = noteNavigation.history
   /**
@@ -434,12 +420,12 @@ export function App() {
    */
   const openNote = useCallback(
     async (path: string, asked = false) => {
-      if (!asked && drawerRef.current === 'library' && !(await leaveDrawer())) return false
+      if (!asked && panelsRef.current.drawer === 'library' && !(await leaveDrawer())) return false
       const ok = currentNote(noteHistoryRef.current) === path || (await navigateNotes((h) => openInHistory(h, path)))
-      if (ok) setDrawer('notes')
+      if (ok) arrange((now) => openDrawer(now, 'notes'))
       return ok
     },
-    [navigateNotes, leaveDrawer],
+    [navigateNotes, leaveDrawer, panelsRef, arrange],
   )
   /**
    * Open in drawer from a Note window or pin: asks about the drawer's unsaved edits first, then the Note's window
@@ -448,11 +434,11 @@ export function App() {
   const openInDrawer = useCallback(
     (path: string) =>
       void (async () => {
-        const overLibrary = drawerRef.current === 'library'
+        const overLibrary = panelsRef.current.drawer === 'library'
         if ((overLibrary || currentNote(noteHistoryRef.current) !== path) && !(await leaveDrawer())) return
         if (await closeNoteWindows(path)) await openNote(path, overLibrary)
       })(),
-    [leaveDrawer, closeNoteWindows, openNote],
+    [leaveDrawer, closeNoteWindows, openNote, panelsRef],
   )
   /** Show to players closes the Note's window, leaving only its Handout outline (#329). */
   const closeShownNote = useCallback((path: string) => void closeNoteWindows(path), [closeNoteWindows])
@@ -469,7 +455,7 @@ export function App() {
   // Every open Note, in the drawer and the Note windows, is watched for changes on disk.
   // So are the files shown Handouts read, images too: an edit there is an Unsent Change.
   const [handoutFiles, setHandoutFiles] = useState<string[]>([])
-  const openNotes = [drawer === 'notes' ? currentNote(noteNavigation.history) : null, ...noteWindows.windows.map((w) => currentNote(w.history))]
+  const openNotes = [panels.drawer === 'notes' ? currentNote(noteNavigation.history) : null, ...noteWindows.windows.map((w) => currentNote(w.history))]
   const watchedNotes = JSON.stringify([...new Set([...openNotes.filter((p): p is string => !!p && !isImagePath(p)), ...handoutFiles])].sort())
   const notesFolder = model?.notesFolder
   useEffect(() => void api.watchNotes(JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
@@ -614,7 +600,7 @@ export function App() {
     const unsubscribers = [
       api.onDmModel((m) => {
         setModel(m)
-        setTracker((state) => trackerAfterModel(state, { tokenCount: m.tokens.length }))
+        arrange((now) => trackerAfterModel(now, { tokenCount: m.tokens.length }))
         view.setModel(m)
       }),
       api.onStatus(setStatus),
@@ -628,7 +614,7 @@ export function App() {
       unsubscribers.forEach((u) => u())
       view.destroy()
     }
-  }, [dispatch, setSelection])
+  }, [dispatch, setSelection, arrange])
 
   useEffect(() => {
     viewRef.current?.setTool(tool)
@@ -711,11 +697,11 @@ export function App() {
           if (!closed) return
           setLibraryTab(LIBRARY_TAB[entry.kind])
           setRevealed({ ...entry })
-          if (drawerRef.current !== 'library') void toggleDrawer('library')
+          if (panelsRef.current.drawer !== 'library') void toggleDrawer('library')
         })
       },
     }),
-    [library, toggleDrawer, setNoteWindows, closeLibraryWindow, middleOfMap],
+    [library, toggleDrawer, setNoteWindows, closeLibraryWindow, middleOfMap, panelsRef],
   )
   // Leaving the Place Token tool drops the picked Stat Block.
   useEffect(() => {
@@ -740,18 +726,11 @@ export function App() {
     if (pruned !== selectionRef.current) setSelection(pruned)
   }, [model, setSelection])
 
-  const notesDocked = drawer === 'notes' && !notesPane.floating
-  /** Closes the drawer in the right panel's place, asking first about unsaved edits in it; false when the DM stays in it. */
-  const showRightPanel = useCallback(async () => {
-    if (!libraryOpen && !notesDocked) return true
-    if (!(await leaveDrawer())) return false
-    setDrawer(null)
-    return true
-  }, [libraryOpen, notesDocked, leaveDrawer])
+  const onTheRight = rightPlace(panels)
   // A drawer in the right panel's place hides the options of Map Pieces and Calibrate, so the DM leaves them.
   useEffect(() => {
-    if ((libraryOpen || notesDocked) && isMapSetupTool(tool)) setTool('select')
-  }, [libraryOpen, notesDocked, tool])
+    if (onTheRight !== 'rightPanel' && isMapSetupTool(tool)) setTool('select')
+  }, [onTheRight, tool])
 
   /** Map Pieces… or Calibrate… in a Map tab's menu (#345): opens that Map if needed, then the tool with its options. */
   const setUpMap = async (mapId: string, next: MapSetupTool) => {
@@ -853,9 +832,9 @@ export function App() {
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         projectUndo('redo')
-      } else if (esc && fogEdgeOpenRef.current && m?.map) {
+      } else if (esc && panelsRef.current.fogEdge && m?.map) {
         // Here, not in the menu, so dialogs over it and text fields get their Esc first.
-        setFogEdgeOpen(false)
+        arrange((now) => showFogEdge(now, false))
       } else if (esc) {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
         const busy = !!viewRef.current?.hasWorkInProgress()
@@ -865,7 +844,7 @@ export function App() {
         if (inDrawer && !busy && !placing) {
           // A search field with text in it is cleared first, by the browser.
           if (target.matches('input[type=search]') && (target as HTMLInputElement).value) return
-          if (!closeLinkPreview(inDrawer) && drawerRef.current) void toggleDrawer(drawerRef.current)
+          if (!closeLinkPreview(inDrawer) && panelsRef.current.drawer) void toggleDrawer(panelsRef.current.drawer)
           return
         }
         // Placing a Spell found in the Spell search keeps the search, and the next Esc closes the drawer.
@@ -876,9 +855,9 @@ export function App() {
         viewRef.current?.cancelDraft()
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
-        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!drawerRef.current)
+        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!panelsRef.current.drawer)
         if (closes === 'ruler' && m?.ruler) dispatch({ type: 'clearRuler' })
-        if (closes === 'drawer' && drawerRef.current) void toggleDrawer(drawerRef.current)
+        if (closes === 'drawer' && panelsRef.current.drawer) void toggleDrawer(panelsRef.current.drawer)
         setTool(after.tool)
         setCalibrationPoints([])
         setSelection(after.selection)
@@ -930,7 +909,7 @@ export function App() {
       } else if (e.key.toLowerCase() === 'j' && !ctrl && !e.altKey) {
         void toggleDrawer('notes')
       } else if (e.key.toLowerCase() === 't' && !ctrl && !e.altKey) {
-        setTracker(toggleTracker)
+        arrange(toggleTracker)
       } else if (e.key.toLowerCase() === 'g' && !ctrl && !e.altKey) {
         // Groups (ADR-0015): the selected monster rows; does nothing with fewer than two.
         groupSelected()
@@ -944,7 +923,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected, toggleDrawer])
+  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected, toggleDrawer, panelsRef, arrange])
 
   useEffect(() => {
     if (!error) return
@@ -958,21 +937,6 @@ export function App() {
     if (saveError) setError(saveError)
   }, [saveError])
 
-  // The remembered widths arrive with the app status; each status is a new object, so follow the numbers only.
-  const savedRight = status?.panelWidths.rightPanel
-  const savedLibrary = status?.panelWidths.libraryDrawer
-  const savedNotes = status?.panelWidths.notesDrawer
-  const savedTracker = status?.panelWidths.combatTracker
-  const savedDetail = status?.panelWidths.detailWindow
-  useEffect(() => {
-    if (savedRight === undefined || savedLibrary === undefined || savedNotes === undefined || savedTracker === undefined || savedDetail === undefined) return
-    setPanelWidths({ rightPanel: savedRight, libraryDrawer: savedLibrary, notesDrawer: savedNotes, combatTracker: savedTracker, detailWindow: savedDetail })
-  }, [savedRight, savedLibrary, savedNotes, savedTracker, savedDetail])
-  // The same for where the Notes drawer sits: follow the saved value, not each status object, so a drag is not reset.
-  const savedNotesPane = status && JSON.stringify(status.notesPane)
-  useEffect(() => {
-    if (savedNotesPane) setNotesPane(JSON.parse(savedNotesPane) as NotesPane)
-  }, [savedNotesPane])
   // Follow the width the Map and a docked detail window share, and the Map's right-hand column's (a pill is narrower).
   useEffect(() => {
     const area = mapAreaRef.current
@@ -989,12 +953,12 @@ export function App() {
     return () => observer.disconnect()
   }, [])
   // shortcut: half the window as drawn, not on each window resize; a resize redraws soon enough through other state.
-  const shownWidths = { ...panelWidths, notesDrawer: notesDrawerWidth(panelWidths.notesDrawer, window.innerWidth) }
+  const widths = shownWidths(panels, window.innerWidth)
   const resizer = (panel: ResizablePanel) => (
     <PanelResizer
       panel={panel}
-      width={shownWidths[panel]}
-      onResize={(width) => setPanelWidths((widths) => ({ ...widths, [panel]: width }))}
+      width={widths[panel]}
+      onResize={(width) => arrange((now) => resizePanel(now, panel, width))}
       onCommit={(width) => void api.setPanelWidth(panel, width)}
     />
   )
@@ -1011,7 +975,6 @@ export function App() {
   const selectedMarker = model?.effectMarkers.find((m) => m.id === selection.markerId)
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
   const casterName = caster ? caster.name || caster.label : null
-  const detailFloats = detailWindowFloats(mapAreaWidth, panelWidths.detailWindow)
   /** Start combat, from the Combat Tracker's header: opens the Start combat screen (ADR-0015). */
   const startCombat = useCallback(() => setOpenDialog('startCombat'), [])
 
@@ -1033,11 +996,11 @@ export function App() {
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
           <button
-            className={`icon${tracker.open ? ' active' : ''}`}
+            className={`icon${panels.tracker.open ? ' active' : ''}`}
             aria-label="Combat Tracker"
-            aria-pressed={tracker.open}
+            aria-pressed={panels.tracker.open}
             disabled={!model}
-            onClick={() => setTracker(toggleTracker)}
+            onClick={() => arrange(toggleTracker)}
             title={`Combat Tracker (T)\nEvery Token and PC; Start combat from its header`}
           >
             <SwordIcon size={20} />
@@ -1052,9 +1015,9 @@ export function App() {
             <BooksIcon size={20} />
           </button>
           <button
-            className={`icon${drawer === 'notes' ? ' active' : ''}`}
+            className={`icon${panels.drawer === 'notes' ? ' active' : ''}`}
             aria-label="Notes"
-            aria-pressed={drawer === 'notes'}
+            aria-pressed={panels.drawer === 'notes'}
             onClick={() => void toggleDrawer('notes')}
             title={`Notes (J)\nYour Notes folder (an Obsidian vault works): read, edit and link Notes`}
           >
@@ -1068,7 +1031,7 @@ export function App() {
             {saveError && <span className="warning-dot" aria-hidden />}
           </button>
         </ToolRail>
-        {tracker.open && model && (
+        {panels.tracker.open && model && (
           <>
             <CombatTracker
               model={model}
@@ -1080,8 +1043,8 @@ export function App() {
               onPcFromSheet={() => importSheet(() => api.importCharacterSheet(null))}
               onGroup={groupSelected}
               canGroup={groupableCombatants(model, selection).length >= 2}
-              onClose={() => setTracker(closeTracker())}
-              width={panelWidths.combatTracker}
+              onClose={() => arrange(closeTracker)}
+              width={widths.combatTracker}
             />
             {resizer('combatTracker')}
           </>
@@ -1091,8 +1054,8 @@ export function App() {
           {/* The Detail window and the Map side by side; a floating Detail window floats over this row. */}
           <div className="map-row">
           {detail && model && (
-            <div className={`detail-dock${detailFloats ? ' floating' : ''}`}>
-              <div className="detail-window" style={{ width: panelWidths.detailWindow }}>
+            <div className={`detail-dock${detailFloats(panels, mapAreaWidth) ? ' floating' : ''}`}>
+              <div className="detail-window" style={{ width: widths.detailWindow }}>
                 <PlaceEffectContext.Provider value={placeEffect}>
                   <DetailWindow
                     key={detail.kind === 'token' ? detail.token.id : detail.kind === 'pc' ? detail.pc.id : detail.combatant.id}
@@ -1111,7 +1074,7 @@ export function App() {
             {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
             {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
-              {fogEdgeOpen && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => setFogEdgeOpen(false)} />}
+              {panels.fogEdge && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => arrange((now) => showFogEdge(now, false))} />}
               {model?.combat && (
                 <PlaceEffectContext.Provider value={placeEffect}>
                   <TurnBox model={model} dispatch={dispatch} />
@@ -1148,10 +1111,10 @@ export function App() {
             <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, cornerWidth, selectedMarker.colourPicked)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
           )}
         </div>
-        {resizer(libraryOpen ? 'libraryDrawer' : notesDocked ? 'notesDrawer' : 'rightPanel')}
+        {resizer(onTheRight)}
         {/* One right panel: the Library takes the right panel's place while open, so the Map and its boxes make room (ADR-0033). */}
         <div className="right-side">
-          <aside className="sidebar" hidden={libraryOpen || notesDocked} style={{ width: panelWidths.rightPanel }}>
+          <aside className="sidebar" hidden={onTheRight !== 'rightPanel'} style={{ width: widths.rightPanel }}>
             <PlaceEffectContext.Provider value={placeEffect}>
               {model && (
                 <ContextPanel
@@ -1197,10 +1160,10 @@ export function App() {
                 placingId={placing?.statBlock.id ?? null}
                 reveal={revealed}
                 shared={library}
-                width={panelWidths.libraryDrawer}
+                width={widths.libraryDrawer}
               />
           )}
-          {drawer === 'notes' && (
+          {panels.drawer === 'notes' && (
             <NotesDrawer
               folder={model?.notesFolder ?? null}
               notes={noteNavigation}
@@ -1215,10 +1178,10 @@ export function App() {
               onImportNotion={() => setNotionImportOpen(true)}
               filesAdded={notesFilesAdded}
               onFilesAdded={(paths) => setNotesFilesAdded({ paths })}
-              width={shownWidths.notesDrawer}
-              pane={notesPane}
+              width={widths.notesDrawer}
+              pane={panels.notesPane}
               onPane={(pane, save) => {
-                setNotesPane(pane)
+                arrange((now) => placeNotes(now, pane))
                 if (save) void api.setNotesPane(pane)
               }}
               onSearch={() => setNoteSearch((n) => n + 1)}
@@ -1243,12 +1206,12 @@ export function App() {
           dispatch={dispatch}
           onFogEdge={() => {
             setOpenDialog(null)
-            setFogEdgeOpen(true)
+            arrange((now) => showFogEdge(now, true))
           }}
           onClose={() => setOpenDialog(null)}
         />
       )}
-      {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => setTracker(openTracker())} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => arrange(openTracker)} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'appearance' && <AppearanceDialog appearance={appearance} onDraft={setDraftTheme} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'help' && (
         <HelpDialog

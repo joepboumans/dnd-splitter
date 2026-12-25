@@ -1,42 +1,10 @@
-// The Combat Tracker's rules (ADR-0015): when it is open, what its rows show, and how the detail window sits beside
-// it. The components in CombatTracker.tsx and DetailWindow.tsx only draw what these say.
+// The Combat Tracker's rules (ADR-0015): what its rows show, and what the detail window beside it
+// shows. When they are open is in panelArrangement.ts. The components in CombatTracker.tsx and DetailWindow.tsx only draw what these say.
 import { sixSaves, type Hp, type Save } from '../../../core/combat'
 import type { Dragged, DragRow, Drop } from '../../../core/dragOrder'
 import type { CombatantView, Command, DmViewModel, GroupView, PcView, TokenView } from '../../../core/types'
 import { clickToSelect, type ClickModifiers } from './multiSelect'
 import { isCombatantSelected, selectCombatant, selectedTokenIds, selectToken, type Selection } from './selectTool'
-
-/** Whether the Combat Tracker is open, and whether the DM closed it, which keeps it closed until they open it again. */
-export interface TrackerVisibility {
-  open: boolean
-  closedByDm: boolean
-}
-
-/** What the open/close rules look at in a DM View model. */
-export interface TrackerModelFacts {
-  tokenCount: number
-}
-
-export const initialTrackerVisibility: TrackerVisibility = { open: false, closedByDm: false }
-
-/**
- * The Combat Tracker after a new model: it opens by itself once there is a Token, unless the DM closed it. Combat
- * coming back by Undo or Redo does not open it; only Start combat does ({@link openTracker}).
- */
-export function trackerAfterModel(state: TrackerVisibility, now: TrackerModelFacts): TrackerVisibility {
-  if (!state.open && !state.closedByDm && now.tokenCount > 0) return openTracker()
-  return state
-}
-
-/** Opens the Combat Tracker: T on a closed one, and Start combat, which opens it even after the DM closed it. */
-export function openTracker(): TrackerVisibility {
-  return { open: true, closedByDm: false }
-}
-
-/** The close button. */
-export function closeTracker(): TrackerVisibility {
-  return { open: false, closedByDm: true }
-}
 
 /** One row of the Combat Tracker: a Token, a PC, or (during Combat) the Lair. */
 export interface TrackerRow {
@@ -193,20 +161,4 @@ export function detailView(model: TrackerModel, selection: Selection): DetailVie
   if (pc) return { kind: 'pc', pc, combatant: combatants.find((c) => c.pcId === pc.id) ?? null }
   const lair = selection.combatantId ? combatants.find((c) => c.id === selection.combatantId && c.kind === 'lair') : undefined
   return lair ? { kind: 'lair', combatant: lair } : null
-}
-
-/** The narrowest the Map gets for the detail window; past that the window floats over it. */
-export const MIN_MAP_WIDTH = 400
-
-/**
- * Whether the detail window floats over the Map's left edge instead of pushing it: when docking it would leave the Map
- * narrower than {@link MIN_MAP_WIDTH}. `space` is the width the Map and a docked detail window share.
- */
-export function detailWindowFloats(space: number, detailWidth: number): boolean {
-  return space - detailWidth < MIN_MAP_WIDTH
-}
-
-/** T: opens a closed Combat Tracker, closes an open one as its close button does. */
-export function toggleTracker(state: TrackerVisibility): TrackerVisibility {
-  return state.open ? closeTracker() : openTracker()
 }

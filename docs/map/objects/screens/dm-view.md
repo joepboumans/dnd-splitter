@@ -22,6 +22,9 @@ as Session so they match what is stored. No top bar (ADR-0033): tools sit on the
 ## Shape
 
 - `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
+- What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
+  opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Detail window is
+  open while the selection has something to show in it (`detailView` in `combatTrackerRules.ts`).
 - Keyboard handler in `App.tsx`; its help overlay list is `src/renderer/src/dm/help.ts`.
 - Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`. Map Pieces and Calibrate
   (`MAP_SETUP_TOOLS`) are off the rail, in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
@@ -34,7 +37,8 @@ as Session so they match what is stored. No top bar (ADR-0033): tools sit on the
   the Map holds it still until the drag ends, or after a click until `DOUBLE_CLICK_MS` has passed (`settleView`, #216).
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:305`, `:311`, `:418`, `:615`, `:745`, `:945`;
+Citations: `src/renderer/src/dm/App.tsx:306`, `:312`, `:405`, `:601`, `:924`;
+`src/renderer/src/dm/panelArrangement.ts:10`, `:54`, `:63`; `src/renderer/src/dm/usePanelArrangement.ts:28`, `:37`;
 `src/renderer/src/dm/MapView.ts:56`, `:470`, `:500`, `:515`, `:558`; `src/renderer/src/dm/stableView.ts:16`, `:24`,
 `:32`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`;
 `src/core/types.ts:975`.
