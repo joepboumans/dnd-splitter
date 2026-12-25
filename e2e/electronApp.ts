@@ -10,15 +10,16 @@ import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/elec
  * app and deletes the folder. Given a `keepUserData` folder instead, it uses that and keeps it, to test a restart.
  * A folder without settings starts as a returning DM's, with the guided tour taken (#282), unless `firstStart`.
  * `scale` is the display's scaling (devicePixelRatio), as on a Windows display set to 150%.
+ * `maxFps` is how often the Map is drawn at most: on a fast monitor each app would otherwise keep a CPU core busy (#455).
  */
-export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>, keepUserData?: string, { firstStart = false, scale = 1 } = {}): Promise<void> {
+export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>, keepUserData?: string, { firstStart = false, scale = 1, maxFps = 30 } = {}): Promise<void> {
   const userData = keepUserData ?? mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
   const settings = join(userData, 'settings.json')
   if (!firstStart && !existsSync(settings)) writeFileSync(settings, JSON.stringify({ tourSeen: true }))
   const display = displayForTests()
   const app = await electron.launch({
     args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args, ...(scale !== 1 ? [`--force-device-scale-factor=${scale}`] : [])],
-    env: { ...display.env, DND_SPLITTER_USER_DATA: userData },
+    env: { ...display.env, DND_SPLITTER_USER_DATA: userData, DND_SPLITTER_MAX_FPS: String(maxFps) },
   })
   try {
     await body(app, await windowFor(app, 'dm.html'))

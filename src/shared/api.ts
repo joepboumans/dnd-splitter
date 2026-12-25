@@ -266,6 +266,8 @@ export interface DndSplitterApi {
   setNotesPane(pane: NotesPane): Promise<void>
   /** The Appearance at startup, read before the first paint so the DM View never flashes another Theme. */
   initialAppearance: Appearance
+  /** The most frames per second the Map is drawn at, or 0 for as many as the monitor shows; the e2e tests set it (#455). */
+  maxFps: number
   /** Saves the chosen Theme and the custom Themes on this computer. */
   setAppearance(appearance: Appearance): Promise<void>
   /** Writes a Theme to a `<name>.theme.json` file the DM picks. */

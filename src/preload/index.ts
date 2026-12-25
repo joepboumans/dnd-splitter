@@ -27,6 +27,7 @@ const api: DndSplitterApi = {
   setNotesPane: (pane) => ipcRenderer.invoke(IPC.setNotesPane, pane),
   // Synchronous on purpose: the Theme must be on the page before its first paint.
   initialAppearance: ipcRenderer.sendSync(IPC.appearance),
+  maxFps: Number(process.env.DND_SPLITTER_MAX_FPS) || 0,
   setAppearance: (appearance) => ipcRenderer.invoke(IPC.setAppearance, appearance),
   exportTheme: (theme) => ipcRenderer.invoke(IPC.exportTheme, theme),
   importTheme: () => ipcRenderer.invoke(IPC.importTheme),
