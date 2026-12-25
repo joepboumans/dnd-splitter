@@ -37,10 +37,6 @@ export function openDrawer(now: PanelArrangement, drawer: Drawer): PanelArrangem
   return { ...now, drawer }
 }
 
-export function closeDrawer(now: PanelArrangement): PanelArrangement {
-  return { ...now, drawer: null }
-}
-
 /** Docks the Notes drawer or floats it over the Map, whether or not it is open. */
 export function placeNotes(now: PanelArrangement, notesPane: NotesPane): PanelArrangement {
   return { ...now, notesPane }
@@ -50,7 +46,7 @@ export function setFogEdge(now: PanelArrangement, fogEdge: boolean): PanelArrang
   return { ...now, fogEdge }
 }
 
-/** The one panel on the right of the Map: a docked drawer, else the right panel. A drawer there hides the tool options. */
+/** The one panel on the right of the Map: a docked drawer, else the right panel. */
 export function rightPlace({ drawer, notesPane }: PanelArrangement): 'rightPanel' | 'libraryDrawer' | 'notesDrawer' {
   if (drawer === 'library') return 'libraryDrawer'
   return drawer === 'notes' && !notesPane.floating ? 'notesDrawer' : 'rightPanel'

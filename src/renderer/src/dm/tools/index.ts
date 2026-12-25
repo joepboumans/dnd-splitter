@@ -20,7 +20,7 @@ export { pastDragThreshold, run } from './context'
 export { markersAsDragged } from './markerDrag'
 export { pingAt } from './ping'
 
-/** A fresh Tool, with nothing in progress, for the DM's pick on the tool rail. */
+/** A fresh Tool, with nothing in progress, for the DM's pick in the Hotbar. */
 export function createTool(tool: Tool, ctx: ToolContext): MapTool {
   if (isMarkerTool(tool)) return effectMarkerTool(tool, ctx)
   switch (tool) {

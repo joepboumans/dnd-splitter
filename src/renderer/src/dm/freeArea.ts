@@ -18,14 +18,15 @@ export const SIGHT_ROOM = 40
 const FIXED_PANELS: { at: string; edge: Cover['edge'] }[] = [
   { at: '.rail', edge: 'left' },
   { at: '.map-tabs', edge: 'top' },
+  { at: '.hotbar', edge: 'bottom' },
   { at: '.right-side', edge: 'right' },
   { at: '.combat-tracker', edge: 'left' },
   { at: '.detail-dock', edge: 'left' },
   { at: '.turn-box', edge: 'right' },
   { at: '.fog-edge-menu', edge: 'right' },
 ]
-/** Small boxes in a corner, which take no room but can still lie over a Token. */
-const CORNER_BOXES = ['.send-box']
+/** Boxes that take no room but can still lie over a Token: the Send box, and a tool's options or a Map box. */
+const LOOSE_BOXES = ['.send-box', '.above-hotbar']
 
 /** What `covers` leave of a `window`, at least `room` wide and high; see {@link FIXED_PANELS} for their order. */
 export function freeArea(window: { width: number; height: number }, covers: Cover[], room: number): Rect {
@@ -55,10 +56,10 @@ export function freeAreaNow(room = FIT_ROOM): Rect {
   return freeArea({ width: window.innerWidth, height: window.innerHeight }, covers, room)
 }
 
-/** Whether `box` lies whole in `area` with no corner box over it. */
+/** Whether `box` lies whole in `area` with no loose box over it. */
 export function inSight(box: Rect, area: Rect): boolean {
   const inside = box.x >= area.x && box.y >= area.y && box.x + box.width <= area.x + area.width && box.y + box.height <= area.y + area.height
-  return inside && !CORNER_BOXES.some((at) => {
+  return inside && !LOOSE_BOXES.some((at) => {
     const c = boxOf(at)
     return !!c && box.x < c.x + c.width && c.x < box.x + box.width && box.y < c.y + c.height && c.y < box.y + box.height
   })

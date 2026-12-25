@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { ResizablePanel } from '../src/shared/panelWidths'
 
-// Where things are on the DM View: the one file that names the Tool Rail, the right panel, the drawers and the Detail
+// Where things are on the DM View: the one file that names the Hotbar, the Tool Rail, the right panel, the drawers and the Detail
 // window, so a layout change moves them here and not in every spec (#377, #382). A spec about one of those panels itself
 // may still name it.
 //
@@ -14,17 +14,26 @@ import type { ResizablePanel } from '../src/shared/panelWidths'
 export type ToolName = 'Select' | 'Table View' | 'Path' | 'Polygon' | 'Rectangle' | 'Edit corners' | 'Fog' | 'Ping' | 'Ruler'
 export type MarkerToolName = 'Sphere' | 'Cone' | 'Line' | 'Cube'
 
-/** The Tool Rail: the tools and, under them, the DM View's own buttons. */
-export const toolRail = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Tools' })
+/** The Hotbar at the bottom centre: Undo and Redo, then the tools. */
+export const hotbar = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Hotbar' })
+
+export const undoButton = (dm: Page): Locator => hotbar(dm).getByRole('button', { name: 'Undo', exact: true })
+export const redoButton = (dm: Page): Locator => hotbar(dm).getByRole('button', { name: 'Redo', exact: true })
+
+/** What sits right above the Hotbar, one thing at a time: a tool's options or the selected Effect Marker's Map box. */
+export const aboveHotbar = (dm: Page): Locator => dm.locator('.above-hotbar')
+
+/** The Tool Rail on the left: the buttons that open panels and dialogs, until the Dock takes them (#386). */
+export const toolRail = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Tool Rail' })
 
 /** A tool's button; `aria-pressed` says whether it is in hand. */
-export const toolButton = (dm: Page, name: ToolName): Locator => toolRail(dm).getByRole('button', { name, exact: true })
+export const toolButton = (dm: Page, name: ToolName): Locator => hotbar(dm).getByRole('button', { name, exact: true })
 
 /** Takes a tool in hand by its button. */
 export const pickTool = (dm: Page, name: ToolName): Promise<void> => toolButton(dm, name).click()
 
 /** The Effect Markers button; its title starts with the active Effect Marker tool's name ("Cone · …"). */
-export const effectMarkersButton = (dm: Page): Locator => toolRail(dm).getByRole('button', { name: 'Effect Markers', exact: true })
+export const effectMarkersButton = (dm: Page): Locator => hotbar(dm).getByRole('button', { name: 'Effect Markers', exact: true })
 
 /** The menu the Effect Markers button opens. */
 export const effectMarkersMenu = (dm: Page): Locator => dm.getByRole('menu', { name: 'Effect Markers' })
@@ -35,8 +44,8 @@ export async function pickEffectMarkerTool(dm: Page, name: MarkerToolName): Prom
   await effectMarkersMenu(dm).getByRole('menuitemradio', { name, exact: true }).click()
 }
 
-/** The options of the tool in hand, which show while nothing it edits is selected. */
-export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area'): Locator => inRightPanel(dm, `${tool} options`)
+/** The options of the tool in hand; a selected Effect Marker's Map box can have their place. */
+export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area'): Locator => aboveHotbar(dm).getByRole('region', { name: `${tool} options`, exact: true })
 
 // ---- What opens beside the Map
 
@@ -81,8 +90,7 @@ export const effectMarkersList = (dm: Page): Locator => inRightPanel(dm, 'Effect
 
 /**
  * The list of Areas, or of Effect Markers, once it shows. For now they only wait: nothing opens a list, it shows by
- * itself while nothing has its place. Call it again after something took that place (a selected Area, a tool's options, a
- * drawer) and went.
+ * itself while nothing has its place. Call it again after something took that place (a selected Area, a drawer) and went.
  */
 export const openAreas = (dm: Page): Promise<Locator> => shown(areasList(dm))
 export const openEffectMarkers = (dm: Page): Promise<Locator> => shown(effectMarkersList(dm))

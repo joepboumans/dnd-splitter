@@ -292,6 +292,8 @@ test('a Path being drawn starts at its Token’s edge and leaves its label alone
     await select(dm, centre)
     await dm.keyboard.press('w')
     await expect(toolButton(dm, 'Path')).toHaveAttribute('aria-pressed', 'true')
+    // Further up, so the Path goes down to its waypoint clear of the tool's options above the Hotbar.
+    await panClear(dm, centre.x, centre.y, { x: 960, y: 360 })
     // Clear of the band, which the brackets do not reach either.
     const inside = async () => {
       const { picture, c, px } = await tokenOn(dm, dm, centre, 34)

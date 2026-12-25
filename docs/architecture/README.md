@@ -109,13 +109,14 @@ flowchart TB
 
   subgraph dm["DM renderer (src/renderer/src/dm)"]
     dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
+    dmHotbar["Hotbar, hotbarPlace<br/>Undo, Redo and the tools; above them the tool's options<br/>or the selected Effect Marker's Map box"]
     dmArrangement["panelArrangement<br/>what is open where: drawers, right panel,<br/>Combat Tracker, Detail window, their widths"]
     dmMap["MapView + tools<br/>Pixi scene over the whole window, pointer input, previews, Paths"]
     dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
     dmWindows["NoteWindows<br/>Note windows over the DM Map:<br/>a Note, or a Library item (#337)"]
-    dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
+    dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Detail window"]
     dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
 
@@ -146,6 +147,7 @@ flowchart TB
   dmMain --> dmWindows
   dmWindows --> dmNotes
   dmWindows -- "Library item cards and editors" --> dmPanels
+  dmMain --> dmHotbar
   dmMain --> dmPanels
   dmPanels --> dmNotes
   dmMain --> rendererApi

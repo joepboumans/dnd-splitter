@@ -263,6 +263,9 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
         await expect.poll(markers).toContainEqual({ label: 'Fireball', placed: false })
       }
       const aimed = { x: 490, y: 315 }
+      // A little smaller from its top on, so the whole Fireball is clear of the options above the Hotbar.
+      await moveTo(aimed.x, aimed.y - 4 * SQUARE)
+      await dm.mouse.wheel(0, 100)
       const outline = ring(aimed, 4 * SQUARE, 180)
       const beside = ring(aimed, 4 * SQUARE + 8)
       // Below the Origin, clear of its dot and both labels.

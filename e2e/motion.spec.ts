@@ -96,7 +96,7 @@ async function withArena(body: (dm: Page, parts: Parts) => Promise<void>) {
 
 /** One of each thing that opens: what it is, how the DM opens it, and what shows. Esc closes each. */
 const openings = (dm: Page, { tracker, row }: Parts): [string, () => Promise<void>, Locator][] => [
-  ['a Tool Rail menu', () => effectMarkersButton(dm).click(), effectMarkersMenu(dm)],
+  ['a Hotbar menu', () => effectMarkersButton(dm).click(), effectMarkersMenu(dm)],
   ['a Map tab’s menu', () => dm.getByRole('button', { name: 'Arena menu' }).click(), dm.getByRole('menu', { name: 'Arena menu' })],
   ['a Combat Tracker menu', () => tracker.getByLabel('Add PC', { exact: true }).click(), tracker.locator('.tracker-menu[open] .tracker-menu-body')],
   // It stays in the page while closed, so it has to open softly every time.

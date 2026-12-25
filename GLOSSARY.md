@@ -29,7 +29,7 @@ Discarding all Unsent Changes so the DM View matches what players see again. Rev
 _Avoid_: Reset, discard, rollback
 
 **Map box**:
-A small box that floats centred at the bottom of the Map on the DM View, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the room between the panels is too narrow for it beside the Send box, it docks as a strip across the foot of that room instead. Only one Map box shows at a time. Players never see it.
+A small box right above the Hotbar on the DM View, holding the controls of the thing selected on the Map, such as an Effect Marker. It shows only while that thing is selected and closes with ✕, Esc or a click on empty Map. Taking another tool shows that tool's options there instead: one thing at a time, what the DM did last. Its pop-ups open above it. Players never see it.
 _Avoid_: Popup, toolbar, HUD, floating panel, bar
 
 **Free area**:
@@ -37,9 +37,9 @@ What the fixed panels leave uncovered of the Map, which fills the whole window o
 _Avoid_: Map column, visible area, viewport
 
 **Hotbar**:
-The bar of tools at the bottom centre of the DM View, with Undo and Redo. The options of the tool in hand sit right above
-it. It takes the place of the Tool Rail in the floating layout (ADR-0038).
-_Avoid_: Tool Rail (the bar on the left it replaces), toolbar, action bar
+The bar at the bottom centre of the DM View with Undo and Redo, then the tools. The options of the tool in hand, or a
+Map box, sit right above it. When the panels leave too little room it moves aside or wraps (ADR-0038).
+_Avoid_: Tool Rail (the bar on the left, which only opens panels and dialogs until the Dock replaces it), toolbar, action bar
 
 **Dock**:
 The row of buttons at the top right of the DM View that open the Combat Tracker, the lists of what is on this Map, the
@@ -47,7 +47,7 @@ Vault, Settings, File and Help. What they open appears under it or floats (ADR-0
 _Avoid_: Menu bar, top bar, Tool Rail
 
 **Send box**:
-The box that floats in the Map's bottom-right corner on the DM View: how many Unsent Changes there are and what they are, with Send, Revert, Undo and Redo, or why Send can't be used. It shrinks to a small pill when players see everything (ADR-0033). Players never see it.
+The box that floats in the Map's bottom-right corner on the DM View: how many Unsent Changes there are and what they are, with Send and Revert, or why Send can't be used. Undo and Redo are in the Hotbar. It shrinks to a small pill when players see everything (ADR-0033). Players never see it.
 _Avoid_: Send bar, top bar, toolbar, status box
 
 **Theme**:

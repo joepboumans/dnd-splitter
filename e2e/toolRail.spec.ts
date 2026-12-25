@@ -1,18 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { effectMarkersButton } from './dmPanels'
+import { effectMarkersButton, hotbar, toolRail } from './dmPanels'
 import { barePoint, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the tool rail shows each tool with a tooltip, and M cycles the Effect Marker tools', () =>
+test('the Hotbar shows each tool with a tooltip, and M cycles the Effect Marker tools', () =>
   withApp(async (_app, dm) => {
-    const rail = dm.getByRole('navigation', { name: 'Tools' })
-    const tool = (name: string) => rail.getByRole('button', { name, exact: true })
+    const tool = (name: string) => hotbar(dm).getByRole('button', { name, exact: true })
 
-    // Sphere, Cone, Line and Cube are one button; under the tools sit the Combat Tracker, Library, Notes, Table View settings and
-    // File, then Help (ADR-0033). None of these is a tool.
-    const order = ['Select', 'Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler', 'Effect Markers', 'Combat Tracker', 'Library', 'Notes', 'Table View settings', 'File', 'Help']
-    await expect(rail.getByRole('button')).toHaveCount(order.length)
-    expect(await rail.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')))).toEqual(order)
+    // Sphere, Cone, Line and Cube are one button (ADR-0033); Undo and Redo come first (ADR-0038).
+    const order = ['Undo', 'Redo', 'Select', 'Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler', 'Effect Markers']
+    await expect(hotbar(dm).getByRole('button')).toHaveCount(order.length)
+    expect(await hotbar(dm).getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')))).toEqual(order)
     await expect(tool('Rectangle')).toHaveAttribute('title', /^Rectangle \(B\)/)
     await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Effect Markers \(M\)/)
 
@@ -50,11 +48,11 @@ test('the tool rail shows each tool with a tooltip, and M cycles the Effect Mark
     await dm.mouse.click(600, 400)
     await expect(menu).toHaveCount(0)
 
-    // There is no top bar: Undo, Redo, Revert and Send live in the Send box on the Map (ADR-0033).
+    // There is no top bar (ADR-0033).
     await expect(dm.locator('header.toolbar')).toHaveCount(0)
   }))
 
-test('at 1280×800 the whole rail fits, Help included, and its app buttons work by mouse and by key', () =>
+test('at 1280×800 the whole Tool Rail fits, Help included, and its app buttons work by mouse and by key', () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Forest ruins' }), png)
@@ -66,7 +64,7 @@ test('at 1280×800 the whole rail fits, Help included, and its app buttons work 
     })
     await expect.poll(() => dm.evaluate(() => window.outerWidth)).toBe(1280)
 
-    const rail = dm.getByRole('navigation', { name: 'Tools' })
+    const rail = toolRail(dm)
     const button = (name: string) => rail.getByRole('button', { name, exact: true })
     await expect.poll(() => rail.evaluate((r) => r.scrollHeight - r.clientHeight)).toBe(0)
     const help = await button('Help').boundingBox()

@@ -9,6 +9,7 @@ const tracker = (h: number): Cover => ({ edge: 'left', box: { x: 49, y: 0, width
 const details = (h: number): Cover => ({ edge: 'left', box: { x: 490, y: 35, width: 401, height: h - 35 } })
 const tabs = (x: number, width: number): Cover => ({ edge: 'top', box: { x, y: 0, width, height: 35 } })
 const right = (w: number, h: number, width = 330): Cover => ({ edge: 'right', box: { x: w - width, y: 0, width, height: h } })
+const hotbar = (y: number): Cover => ({ edge: 'bottom', box: { x: 100, y, width: 489, height: 48 } })
 const turnBox = (right: number): Cover => ({ edge: 'right', box: { x: right - 290, y: 45, width: 280, height: 400 } })
 
 describe('the free area at 1280x800', () => {
@@ -18,6 +19,10 @@ describe('the free area at 1280x800', () => {
 
   it('lies between the Tool Rail, the Map tabs and the right panel', () => {
     expect(freeArea(laptop, [rail(800), tabs(49, 901), right(1280, 800)], FIT_ROOM)).toEqual({ x: 49, y: 35, width: 901, height: 765 })
+  })
+
+  it('ends at the Hotbar', () => {
+    expect(freeArea(laptop, [rail(800), tabs(49, 901), hotbar(742), right(1280, 800)], FIT_ROOM)).toEqual({ x: 49, y: 35, width: 901, height: 707 })
   })
 
   it('is narrower by the Combat Tracker, and by a wider drawer', () => {
@@ -43,8 +48,8 @@ describe('the free area at 1920x1080', () => {
     expect(freeArea(desktop, [...covers, turnBox(1590)], FIT_ROOM)).toEqual({ x: 891, y: 35, width: 409, height: 1045 })
   })
 
-  it('ends above a panel at the foot of the window', () => {
-    expect(freeArea(desktop, [rail(1080), { edge: 'bottom', box: { x: 700, y: 1010, width: 520, height: 60 } }], FIT_ROOM)).toEqual({ x: 49, y: 0, width: 1871, height: 1010 })
+  it('ends at the Hotbar', () => {
+    expect(freeArea(desktop, [rail(1080), hotbar(1022)], FIT_ROOM)).toEqual({ x: 49, y: 0, width: 1871, height: 1022 })
   })
 
   it('leaves out a panel that is closed, and so has no size', () => {

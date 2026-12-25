@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { closeLibrary, closeNotes, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, rightPanel, selectedDetails, selectedDetailsBox, setDetailsWidth, toolRail } from './dmPanels'
+import { closeLibrary, closeNotes, hotbar, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, pickTool, rightPanel, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, toolRail } from './dmPanels'
 import { mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -48,9 +48,8 @@ async function mapNow(dm: Page) {
 
 /** What the panels on each side leave of the window, read from their boxes. */
 async function uncovered(dm: Page, { left, right }: { left: Locator; right: Locator }): Promise<Box> {
-  const [l, r, t] = [await box(left), await box(right), await box(tabs(dm))]
-  const height = await dm.evaluate(() => innerHeight)
-  return { x: l.x + l.width, y: t.y + t.height, width: r.x - l.x - l.width, height: height - t.y - t.height }
+  const [l, r, t, h] = [await box(left), await box(right), await box(tabs(dm)), await box(hotbar(dm))]
+  return { x: l.x + l.width, y: t.y + t.height, width: r.x - l.x - l.width, height: h.y - t.y - t.height }
 }
 
 function expectInside(inner: Box, outer: Box) {
@@ -102,6 +101,13 @@ for (const size of SIZES)
         await dragBy(dm, resizer('right panel'), -60)
         await expect.poll(async () => (await box(rightPanel(dm))).width).toBeCloseTo(390, 0)
         await stays('right panel wider')
+
+        await pickTool(dm, 'Fog')
+        await expect(toolOptions(dm, 'Fog')).toBeVisible()
+        await stays('tool options open')
+        await pickTool(dm, 'Select')
+        await expect(toolOptions(dm, 'Fog')).toHaveCount(0)
+        await stays('tool options closed')
 
         await openLibrary(dm)
         await stays('Library open')
@@ -272,7 +278,7 @@ test('clicks, wheels and drags between the panels reach the Map; those on a pane
     // On the panels: no pan, no zoom, and the selection stays.
     await dm.mouse.click(middle.x, middle.y)
     await expect(selectedDetails(dm)).toContainText('Goblin 1')
-    for (const panel of [toolRail(dm), tracker(dm), selectedDetailsBox(dm), rightPanel(dm), tabs(dm)]) {
+    for (const panel of [toolRail(dm), hotbar(dm), tracker(dm), selectedDetailsBox(dm), rightPanel(dm), tabs(dm)]) {
       const b = await box(panel)
       const at = { x: b.x + b.width - 12, y: b.y + b.height - 6 }
       expect(await topAt(dm, at)).not.toBe('CANVAS')
@@ -285,18 +291,18 @@ test('clicks, wheels and drags between the panels reach the Map; those on a pane
       expect(await mapNow(dm)).toEqual(before)
     }
     // Each has a background of its own, so the Map does not show through.
-    for (const panel of [toolRail(dm), tracker(dm), selectedDetailsBox(dm), rightPanel(dm), tabs(dm)]) await expect(panel).toHaveCSS('background-color', 'rgb(24, 24, 37)')
+    for (const panel of [toolRail(dm), hotbar(dm), tracker(dm), selectedDetailsBox(dm), rightPanel(dm), tabs(dm)]) await expect(panel).toHaveCSS('background-color', 'rgb(24, 24, 37)')
 
     // Nor between two that touch.
     const [left, details] = [await box(tracker(dm)), await box(selectedDetailsBox(dm))]
     expect(details.x).toBe(left.x + left.width)
 
-    // Between them, up to the resize edge of a panel and down to the window's foot: the Map.
+    // Between them, up to the resize edge of a panel and down to the Hotbar: the Map.
     const gap = await uncovered(dm, { left: selectedDetailsBox(dm), right: rightPanel(dm) })
     const spots = [{ x: gap.x + 8, y: gap.y + 4 }, { x: gap.x + 8, y: gap.y + gap.height - 3 }, { x: gap.x + gap.width - 8, y: gap.y + gap.height / 2 }, { x: gap.x + gap.width - 8, y: gap.y + 4 }]
     for (const at of spots) expect(await topAt(dm, at), JSON.stringify(at)).toBe('CANVAS')
-    // Past the shadow of the Detail window, which floats at this width.
-    const colours = await pixelsAt(dm, dm, [{ x: gap.x + 60, y: spots[1].y }, spots[2]])
+    // Past the shadows of the Detail window, which floats at this width, and of the Hotbar.
+    const colours = await pixelsAt(dm, dm, [{ x: gap.x + 60, y: spots[2].y }, spots[2]])
     for (const c of colours) c.forEach((v, i) => expect(Math.abs(v - MAP.colour[i]), JSON.stringify(colours)).toBeLessThan(6))
 
     // A drag there pans, and goes on under a panel without selecting its text.
@@ -380,7 +386,7 @@ test('dialogs lie above every panel', () =>
       await dm.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
     }
-    const fixed = [toolRail(dm), tabs(dm), tracker(dm), selectedDetailsBox(dm), dm.getByRole('region', { name: 'Send box' })]
+    const fixed = [toolRail(dm), hotbar(dm), tabs(dm), tracker(dm), selectedDetailsBox(dm), dm.getByRole('region', { name: 'Send box' })]
     await aboveAll(() => openFile(dm), [...fixed, rightPanel(dm)])
     await aboveAll(() => openHelp(dm), [...fixed, rightPanel(dm)])
     await openLibrary(dm)

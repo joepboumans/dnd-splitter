@@ -52,7 +52,7 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     await expect(size).toHaveValue('15')
     await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Cone · /)
 
-    // Each creation is one undo step: the new marker goes, so the panel falls back to the Cone tool's options.
+    // Each creation is one undo step: the new marker goes, so the Cone tool's options take its Map box's place.
     await dm.getByRole('button', { name: 'Undo' }).click()
     await expect(toolOptions(dm, 'Cone')).toBeVisible()
 

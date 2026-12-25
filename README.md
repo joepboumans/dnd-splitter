@@ -6,22 +6,23 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 
 ## Using it
 
-The Map fills the DM View's window, and three parts lie over it; opening one never moves the Map. The tool rail on the
-left holds the tools, Combat Tracker, Library, Notes, Table View settings, File and Help. The Send box at the bottom
-right holds undo and redo, Revert and Send. The right panel shows the selection if there is one, otherwise the active
-tool's options, otherwise the lists of Areas and Effect Markers. Hover a rail icon to see its name, shortcut and how to
-use it. The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists every shortcut and mouse control;
-Esc, `?` again or a click outside closes it.
+The Map fills the DM View's window, and the panels lie over it; opening one never moves the Map. The Hotbar at the
+bottom centre holds undo and redo, then the tools. The options of the tool in hand show right above it, or the
+controls of the Effect Marker you just selected. The tool rail on the left opens the Combat Tracker, Library, Notes, Table View
+settings, File and Help. The Send box at the bottom right holds Revert and Send. The right panel shows the selected
+Areas, otherwise the lists of Areas and Effect Markers. Hover an icon to see its name, shortcut and how to use it. The
+**Help** button (? icon) at the bottom of the rail, or the `?` key, lists every shortcut and mouse control; Esc, `?`
+again or a click outside closes it.
 
 1. Open the **File** dialog (folder icon) and use **Import Map…** to load a PNG or JPG, or a Dungeondraft `.dd2vtt`
    file. The app reads the Grid Calibration from a `.dd2vtt` file. Then pick where to save the Project. The app
    autosaves everything to that `.dndsplit` file and reopens the last Project on launch. The dialog also has
    **Open…** and **Save as…**.
-2. Fit the Grid: open the ▾ menu on the Map's tab (or right-click the tab) and pick **Calibrate…**. Its options show in
-   the right panel; Esc goes back to Select. There are three ways to do it:
+2. Fit the Grid: open the ▾ menu on the Map's tab (or right-click the tab) and pick **Calibrate…**. Its options show
+   above the Hotbar; Esc goes back to Select. There are three ways to do it:
    - Type the battlemap's size in Squares, such as 21 × 27, and press **Fit Grid**. The larger number goes on the
      image's longer side.
-   - Type the pixels per Square and the offset in the tool's panel.
+   - Type the pixels per Square and the offset in the tool's options.
    - Click two Grid corners on the Map, enter how many Squares apart they are, and press **Apply**.
 
    To build a Map from several images, use **Add Map Piece…** in the File dialog, or **Map Pieces…** in the same tab
@@ -38,19 +39,19 @@ Esc, `?` again or a click outside closes it.
    On a Map with lots of cover, clear Fog by hand instead with the **Fog** tool (F): drag a Grid-snapped rectangle,
    or press F again for the round **Fog brush** (drag to paint, click for one circle, `[` and `]` for its size).
    Shift+drag brushes Fog back over these **Clearings**; it never fogs a revealed Area. **Fog everything** in the
-   tool's panel removes them all. Clearings wait for Send like Reveal State.
+   tool's options removes them all. Clearings wait for Send like Reveal State.
    Both screens draw a **Fog Edge** along Areas and Clearings, always inside what is revealed. Each Map has its own:
    **Fog Edge and Backdrop…** in the **Table View settings** opens a menu over the Map to pick its style (Plain, Ragged,
    Curling mist or Tendrils), softness, reach, speed and density, and the Backdrop colour. It waits for Send too.
 5. Move the Table View rectangle with the **Table View** tool (V) or the arrow keys. Rotate it in the Table View
-   tool's options in the right panel. Set the Table Display's diagonal in inches or cm in the **Table View settings**
+   tool's options above the Hotbar. Set the Table Display's diagonal in inches or cm in the **Table View settings**
    (sliders icon). The default is 58 cm, about 23 inches. The app detects the Table Display's resolution in physical
    panel pixels, ignoring the OS display scaling. Type another resolution to override it, or press **Use detected** to
    go back. When the Table View window is Windowed, the app uses the typed resolution. These settings apply at once.
 6. Place Effect Markers with the **Sphere**, **Cone**, **Line** and **Cube** tools. M cycles through them. Drag from
    the Origin. The drag's length sets the size and its direction sets the rotation. Hold Shift to place the marker
    Off-Grid with free rotation. A click places a marker at the default size. To edit a marker, select it and use the
-   right panel. You can also:
+   box above the Hotbar. You can also:
    - drag it to move it, holding Shift to move it Off-Grid,
    - drag the handle at its far end, or a sphere's edge, to resize it and turn it about its Origin,
    - turn it with the ↺ and ↻ buttons or the degrees field in its box,

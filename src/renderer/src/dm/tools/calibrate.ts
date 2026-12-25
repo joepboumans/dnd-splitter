@@ -1,7 +1,7 @@
 import type { Point } from '../../../../core/types'
 import { emptyPreview, type MapTool, type ToolContext } from './context'
 
-/** Calibrate: click two Grid corners; the right panel then asks how many Squares apart they are. */
+/** Calibrate: click two Grid corners; its options then ask how many Squares apart they are. */
 export function calibrateTool(ctx: ToolContext): MapTool {
   let points: Point[] = []
   return {

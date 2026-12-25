@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppStatus } from '../../../shared/api'
 import type { NotesPane } from '../../../shared/notesPane'
 import type { PanelWidths } from '../../../shared/panelWidths'
-import { closeDrawer, initialArrangement, placeNotes, rightPlace, toggleDrawer as toggled, type Drawer, type PanelArrangement } from './panelArrangement'
+import { initialArrangement, placeNotes, toggleDrawer as toggled, type Drawer, type PanelArrangement } from './panelArrangement'
 
 /**
  * Holds the DM View's panel arrangement, and follows the widths and Notes place the app remembers (`status`). `leave`
@@ -37,13 +37,6 @@ export function usePanelArrangement(status: AppStatus | null, leave: (drawer: Dr
     },
     [leaveDrawer],
   )
-  /** Closes the drawer in the right panel's place, asking first about unsaved edits in it; false when the DM stays in it. */
-  const showRightPanel = useCallback(async () => {
-    if (rightPlace(panelsRef.current) === 'rightPanel') return true
-    if (!(await leaveDrawer())) return false
-    arrange(closeDrawer)
-    return true
-  }, [leaveDrawer])
 
-  return { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer, showRightPanel }
+  return { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer }
 }

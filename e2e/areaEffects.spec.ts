@@ -157,7 +157,7 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
 
     // Place in the Turn box places the cone from the dragon's Token, as the Stat Block's does.
     await actions.getByRole('button', { name: 'Place Fire Breath' }).click()
-    const below = onPage(385, 650)
+    const below = onPage(385, 580)
     await dm.mouse.move(below.x, below.y, { steps: 2 })
     await dm.mouse.click(below.x, below.y)
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()

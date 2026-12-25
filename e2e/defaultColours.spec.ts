@@ -162,7 +162,7 @@ test('a Token and an Effect Marker follow the Theme until the DM picks a colour,
       await expectBeside(button, box.locator('input[type=color]'), box)
       const [around, sendBox] = [(await box.boundingBox())!, (await dm.getByRole('region', { name: 'Send box' }).boundingBox())!]
       expect(around.x).toBeGreaterThanOrEqual(0)
-      const apart = around.x + around.width <= sendBox.x || around.y >= sendBox.y + sendBox.height
+      const apart = around.x + around.width <= sendBox.x || around.y >= sendBox.y + sendBox.height || around.y + around.height <= sendBox.y
       expect(apart, `the box is clear of the Send box at ${width} px`).toBe(true)
     }
     if (shots) await dm.screenshot({ path: `${shots}/default-colour-marker-1280.png` })

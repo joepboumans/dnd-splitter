@@ -62,7 +62,7 @@ const abilityCells = (statBlock: Locator) =>
     }),
   )
 
-test('the Table View tool’s four rotations stay inside the right panel, in one row (#420)', () =>
+test('the Table View tool’s four rotations stay inside its options, in one row (#420)', () =>
   withApp(async (app, dm) => {
     await titanOnAMap(dm)
     await pickTool(dm, 'Table View')
@@ -74,9 +74,9 @@ test('the Table View tool’s four rotations stay inside the right panel, in one
       expect(await pastRight(turns.last(), options.locator('.panel-body'))).toBeLessThan(0.5)
       await save(dm, `rotation-${size}`)
     })
-    // The narrowest panel has no room for one row.
-    await setRightPanelWidth(dm, 280)
-    await expect(rightPanel(dm)).toHaveCSS('width', '280px')
+    // The least room there is for them, between wide panels.
+    await setRightPanelWidth(dm, 700)
+    await expect(rightPanel(dm)).toHaveCSS('width', '700px')
     for (const turn of await turns.all()) expect(await pastRight(turn, options.locator('.panel-body'))).toBeLessThan(0.5)
   }))
 

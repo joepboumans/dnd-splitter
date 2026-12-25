@@ -1,11 +1,11 @@
-import { ArrowCounterClockwiseIcon, ArrowUUpLeftIcon, ArrowUUpRightIcon, CheckIcon, MonitorIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
+import { ArrowCounterClockwiseIcon, CheckIcon, MonitorIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
 import type { DmViewModel } from '../../../core/types'
 import type { AppStatus } from '../../../shared/api'
 import { sendBoxState } from './sendBoxRules'
 
 /**
  * The Send box (GLOSSARY, ADR-0033), floating in the Map's bottom-right corner: the Unsent Changes and what they are,
- * Undo, Redo, Revert and Send, or why Send can't be used. A pill when players see everything. The Table Zoom warning
+ * Revert and Send, or why Send can't be used. A pill when players see everything. The Table Zoom warning
  * sits at its top while players are not at Table Scale.
  */
 export function SendBox({
@@ -14,8 +14,6 @@ export function SendBox({
   zoomWarning,
   onSend,
   onRevert,
-  onUndo,
-  onRedo,
   onShowTableViewWindow,
   onTableScale,
 }: {
@@ -24,8 +22,6 @@ export function SendBox({
   zoomWarning: string | null
   onSend: () => void
   onRevert: () => void
-  onUndo: () => void
-  onRedo: () => void
   onShowTableViewWindow: () => void
   onTableScale: () => void
 }) {
@@ -36,16 +32,6 @@ export function SendBox({
       {zoomWarning}
     </button>
   )
-  const undoRedo = (
-    <>
-      <button className="icon" aria-label="Undo" disabled={!model.canUndo} onClick={onUndo} title="Undo (Ctrl+Z)">
-        <ArrowUUpLeftIcon size={16} />
-      </button>
-      <button className="icon" aria-label="Redo" disabled={!model.canRedo} onClick={onRedo} title="Redo (Ctrl+Shift+Z)">
-        <ArrowUUpRightIcon size={16} />
-      </button>
-    </>
-  )
   if (state.kind === 'pill')
     return (
       <section className="send-box pill" aria-label="Send box">
@@ -53,7 +39,6 @@ export function SendBox({
         <span className="send-box-calm">
           <CheckIcon size={14} /> {state.heading}
         </span>
-        {undoRedo}
       </section>
     )
   return (
@@ -62,8 +47,6 @@ export function SendBox({
       <strong>{state.heading}</strong>
       <span className="muted small">{state.detail}</span>
       <div className="send-box-actions">
-        {undoRedo}
-        <span className="send-box-gap" />
         <button disabled={!state.canRevert} onClick={onRevert} title="Revert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)">
           <ArrowCounterClockwiseIcon size={14} /> Revert
         </button>

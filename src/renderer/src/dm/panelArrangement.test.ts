@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeDrawer, closeTracker, detailFloats, initialArrangement, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleDrawer, toggleTracker, trackerAfterModel } from './panelArrangement'
+import { closeTracker, detailFloats, initialArrangement, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleDrawer, toggleTracker, trackerAfterModel } from './panelArrangement'
 
 const FLOATING = { floating: true, float: { x: 100, y: 100, w: 500, h: 400 } }
 
@@ -13,7 +13,7 @@ describe('what is on the right of the Map', () => {
     expect(rightPlace(library)).toBe('libraryDrawer')
     const notes = toggleDrawer(initialArrangement, 'notes')
     expect(rightPlace(notes)).toBe('notesDrawer')
-    expect(rightPlace(closeDrawer(notes))).toBe('rightPanel')
+    expect(rightPlace(toggleDrawer(notes, 'notes'))).toBe('rightPanel')
   })
 
   it('has one drawer at a time: opening one closes the other', () => {
@@ -96,7 +96,7 @@ describe('when the Combat Tracker opens and closes', () => {
     expect(drawerFirst).toMatchObject({ drawer: 'library', fogEdge: true, tracker: { open: true } })
     expect(closeTracker(drawerFirst)).toMatchObject({ drawer: 'library', fogEdge: true, tracker: { open: false } })
     expect(toggleDrawer(drawerFirst, 'notes').tracker.open).toBe(true)
-    expect(closeDrawer(drawerFirst).tracker.open).toBe(true)
+    expect(toggleDrawer(drawerFirst, 'library').tracker.open).toBe(true)
   })
 })
 

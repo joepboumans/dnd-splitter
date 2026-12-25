@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, effectMarkersButton, effectMarkersMenu, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openTableViewSettings, toolButton, toolOptions, toolRail } from './dmPanels'
+import { closeNotes, effectMarkersButton, effectMarkersMenu, hotbar, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openTableViewSettings, toolButton, toolOptions, toolRail } from './dmPanels'
 import { openConditionsBox, panClear, putCondition, settled, showTableViewWindow, withApp } from './electronApp'
 import { drawingIn, iconFaults, phosphor } from './icons'
 import { pickFile } from './notionExport'
@@ -11,12 +11,13 @@ import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
 
-test('the Tool Rail and the Send box wear the Phosphor icons the DM approved, with Select and Cone still Lucide in a matching line (#419)', () =>
+test('the Hotbar, the Tool Rail and the Send box wear the Phosphor icons the DM approved, with Select and Cone still Lucide in a matching line (#419)', () =>
   withApp(async (_app, dm) => {
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Crypt' }), png)
-    const rail = toolRail(dm)
     const approved = {
+      Undo: 'arrow-u-up-left',
+      Redo: 'arrow-u-up-right',
       'Table View': 'corners-out',
       Path: 'footprints',
       Polygon: 'polygon',
@@ -31,7 +32,7 @@ test('the Tool Rail and the Send box wear the Phosphor icons the DM approved, wi
       'Table View settings': 'sliders-horizontal',
     }
     for (const [name, icon] of Object.entries(approved)) {
-      const button = rail.getByRole('button', { name, exact: true })
+      const button = hotbar(dm).or(toolRail(dm)).getByRole('button', { name, exact: true })
       expect(await drawingIn(button), name).toBe(await phosphor(icon))
       expect((await button.locator('svg').boundingBox())!.width, name).toBe(20)
     }
@@ -40,7 +41,7 @@ test('the Tool Rail and the Send box wear the Phosphor icons the DM approved, wi
     await expect(select).toHaveClass(/lucide-mouse-pointer-2/)
     await expect(select).toHaveAttribute('stroke-width', '1.5')
 
-    // The Effect Markers menu, and the rail button showing the one picked.
+    // The Effect Markers menu, and its button showing the one picked.
     await effectMarkersButton(dm).click()
     const menu = effectMarkersMenu(dm)
     for (const [name, icon] of Object.entries({ Sphere: 'circle', Line: 'minus', Cube: 'cube' }))
@@ -55,7 +56,6 @@ test('the Tool Rail and the Send box wear the Phosphor icons the DM approved, wi
     await showTableViewWindow(dm)
     const sendBox = dm.getByRole('region', { name: 'Send box' })
     expect(await drawingIn(sendBox.getByRole('button', { name: 'Send to table' }))).toBe(await phosphor('paper-plane-tilt'))
-    expect(await drawingIn(sendBox.getByRole('button', { name: 'Undo' }))).toBe(await phosphor('arrow-u-up-left'))
     expect(await iconFaults(dm)).toEqual([])
   }))
 
@@ -111,7 +111,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('effect-marker-box')
       await dm.keyboard.press('Escape')
 
-      // The right panel: a selected Area, the Fog brush's steps, and turning a Map Piece.
+      // The right panel and above the Hotbar: a selected Area, the Fog brush's steps, and turning a Map Piece.
       await selectArea(dm, 'Tomb')
       await icon(selectedArea(dm).getByRole('button', { name: 'Clear selection' }), 'x')
       await clean('selected-area')

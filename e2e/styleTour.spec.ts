@@ -163,7 +163,7 @@ part('A', 'first start', async ({ dm, stop, dialog, button }) => {
 part('B', 'tools and the right panel', async ({ onPage, dm, stop, dialog }) => {
   await stop('dm-view', areasList(dm), stay)
 
-  // ---- Tool Rail and the right panel
+  // ---- The Hotbar, what is above it, and the right panel
   await stop('menu-effect-markers', effectMarkersMenu(dm), () => effectMarkersButton(dm).click())
   const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-')
   for (const name of ['Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler'] as const)

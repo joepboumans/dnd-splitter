@@ -9,9 +9,10 @@ import { api } from '../api'
 import { BooksIcon, FolderIcon, NotebookIcon, SlidersHorizontalIcon, SwordIcon } from '@phosphor-icons/react'
 import { MapView } from './MapView'
 import { ToolRail } from './ToolRail'
+import { Hotbar, HotbarPlace } from './Hotbar'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
-import { isFogTool, isMapSetupTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
+import { isFogTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
 import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, TableViewSettingsDialog, startNewProject, type Ask } from './dialogs'
 import { Tour } from './Tour'
@@ -32,6 +33,7 @@ import { NO_TEXTURES, SpellTexturesContext } from './SpellEditor'
 import { afterEscape, escapeCloses } from './escape'
 import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, toolBeforePlacing } from './spellSearch'
 import { ContextPanel } from './panels/ContextPanel'
+import { ToolPanel } from './panels/ToolPanel'
 import { CombatTracker } from './CombatTracker'
 import { FocusInitiativeContext } from './combatControls'
 import { DetailWindow } from './DetailWindow'
@@ -55,7 +57,7 @@ import { NOTE_WINDOW_ROOM, moveInNoteWindows, openLibraryWindow, openNoteWindow,
 import { EMPTY_HISTORY, currentNote, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import type { ResizablePanel } from '../../../shared/panelWidths'
-import { shapeCommand } from './contextPanel'
+import { aboveHotbar, shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/tableZoom'
 import { zoomWarning } from './zoomWarning'
@@ -64,14 +66,14 @@ import { TurnBox } from './TurnBox'
 import { MapTabs } from './MapTabs'
 import { SendBox } from './SendBox'
 import { intakeMessage, ResolveDuplicatesDialog } from './ResolveDuplicates'
-import { mapBoxDocks } from './mapBoxRules'
+import { hotbarPlace } from './hotbarPlace'
 import { sendBoxState } from './sendBoxRules'
 
 /** The Library drawer's tab for each kind a Library reference names. */
 const LIBRARY_TAB: Record<LibraryKind, LibraryTab> = { 'Stat Block': 'statBlocks', Spell: 'spells', 'Lair Actions': 'lairActions', Condition: 'conditions' }
 
 /**
- * The help overlay's list. Tool keys come from the rail; everything else is written here, next to the keyboard
+ * The help overlay's list. Tool keys come from the list of tools; everything else is written here, next to the keyboard
  * handler below. Change it whenever a shortcut or mouse control changes.
  */
 const HELP_SECTIONS: HelpSection[] = [
@@ -80,8 +82,8 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'General',
     rows: [
       { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
-      { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
-      { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
+      { keys: 'Ctrl+Z', action: 'Undo, like the first button in the Hotbar at the bottom of the Map (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
+      { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo, like the button beside it (in a text field, its typing first)' },
       { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
@@ -150,7 +152,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Click a Map tab', action: 'Open that Map: your screen shows and edits it; players keep seeing theirs (the tab with the eye) until you Send' },
       { keys: 'Double-click a Map tab', action: 'Rename the Map; Enter keeps the name, Esc cancels' },
-      { keys: '▾ or right-click a Map tab', action: 'Its menu: Rename, Map Pieces… and Calibrate… (each opens that Map and shows its options in the right panel; Esc or another tool leaves), Move left, Move right, Delete (asks first; a Project keeps at least one Map)' },
+      { keys: '▾ or right-click a Map tab', action: 'Its menu: Rename, Map Pieces… and Calibrate… (each opens that Map and shows its options above the Hotbar; Esc or another tool leaves), Move left, Move right, Delete (asks first; a Project keeps at least one Map)' },
       { keys: '+ (after the tabs), or Import Map', action: 'Add a Map to this Project from an image or .dd2vtt; it opens' },
       { keys: 'Send on another Map', action: 'The Send box says players switch to <Map>; Send shows players the open Map' },
       { keys: 'Click a Combat Tracker row on another Map', action: 'Open the Map its Token is on' },
@@ -163,7 +165,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Add Map Piece (File, or Map Pieces… in a Map tab’s menu)', action: 'Add another image or .dd2vtt to the Map, just right of it; players see it after Send' },
       { keys: 'Click (Map Pieces)', action: 'Select a Map Piece; the front one where they overlap' },
       { keys: 'Drag (Map Pieces)', action: 'Move a Map Piece in whole Squares; Areas, Tokens and Effect Markers stay where they are' },
-      { keys: 'Right-click (Map Pieces)', action: 'Turn a Map Piece 90° clockwise; while dragging it too, as one undo step with the move. The ↺ and ↻ Turn buttons in the panel turn the selected one either way' },
+      { keys: 'Right-click (Map Pieces)', action: 'Turn a Map Piece 90° clockwise; while dragging it too, as one undo step with the move. The ↺ and ↻ Turn buttons in its options turn the selected one either way' },
       { keys: 'Delete / Backspace (Map Pieces)', action: 'Remove the selected Map Piece (a Map keeps at least one)' },
       { keys: 'Click two corners (Calibrate)', action: 'Calibrate the selected Map Piece, else the one under the first corner' },
     ],
@@ -190,7 +192,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag (Fog brush)', action: 'Paint Fog away along the drag, Off-Grid; a click clears one circle of the brush size' },
       { keys: 'Shift+drag (Fog tool)', action: 'Brush Fog back over Clearings; it never fogs a revealed Area. The outline turns orange while Shift is held' },
       { keys: '[ / ] (Fog tool)', action: 'Brush radius 2.5 ft smaller / larger (2.5 to 30 ft)' },
-      { keys: 'Fog everything (Fog tool panel)', action: 'Remove every Clearing on this Map in one undo step; revealed Areas stay revealed' },
+      { keys: 'Fog everything (Fog tool options)', action: 'Remove every Clearing on this Map in one undo step; revealed Areas stay revealed' },
     ],
     notes: ['Clearings wait for Send like Reveal State; Revert and Ctrl+Z bring the Fog back.'],
   },
@@ -215,6 +217,7 @@ const HELP_SECTIONS: HelpSection[] = [
         action: 'The moving outline of every Effect Marker of a damage type: any built-in one, or Your upload, which stays in the list while you use a built-in one. ↺ goes back to the default and deletes the upload',
         detail: 'The default stays, also when you open an older Project with another texture for that damage type.',
       },
+      { keys: 'Click an Effect Marker in the list', action: 'Select it; its controls show above the Hotbar until you take another tool, whose options then show there' },
       { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
       { keys: 'Drag end handle / edge', action: 'Resize and turn an Effect Marker (a Sphere by its edge)' },
       { keys: 'Place (a Token\'s Stat Block)', action: 'Place an action\'s or spell\'s area as a labelled Effect Marker, coloured by damage type. Cones and lines start at the Token and point at the mouse; spheres and cubes follow it. Click drops it, Esc cancels' },
@@ -334,8 +337,8 @@ export function App() {
   /** The drawer's tab and the Spells filters, kept like the Library filters until the app restarts (ADR-0031). */
   const [libraryTab, setLibraryTab] = useState<LibraryTab>('statBlocks')
   const [spellFilters, setSpellFilters] = useState<SpellFilters>(NO_SPELL_FILTERS)
-  /** The width between the panels, to tell whether the detail window leaves room beside it, and the Map box. */
-  const [mapAreaWidth, setMapAreaWidth] = useState(0)
+  /** The room between the panels, to tell whether the detail window leaves room beside it, and where the Hotbar stands. */
+  const [mapArea, setMapArea] = useState({ left: 0, width: 0 })
   const mapAreaRef = useRef<HTMLDivElement>(null)
   /** The window's width, which the docked Notes drawer takes about half of. */
   const [windowWidth, setWindowWidth] = useState(window.innerWidth)
@@ -346,9 +349,6 @@ export function App() {
   }, [])
   /** The Token a click on its Combat Tracker row brings into sight; a new object for each click. */
   const [shownToken, setShownToken] = useState<{ tokenId: string } | null>(null)
-  /** The Map's right-hand column's width: its widest box (Turn box, Send box or Fog Edge and Backdrop menu). */
-  const [cornerWidth, setCornerWidth] = useState(0)
-  const cornerRef = useRef<HTMLDivElement>(null)
   /** The files last dropped or pasted into a Note, for the Notes tree's Undo (#326). */
   const [notesFilesAdded, setNotesFilesAdded] = useState<{ paths: string[] } | null>(null)
   /** The Stat Block the Place Token tool places. */
@@ -420,7 +420,7 @@ export function App() {
     [ask, leaveNote],
   )
   /** What is open where, and how wide (panelArrangement.ts). */
-  const { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer, showRightPanel } = usePanelArrangement(status, askToLeave)
+  const { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer } = usePanelArrangement(status, askToLeave)
   const libraryOpen = panels.drawer === 'library'
   const noteHistoryRef = useRef(noteNavigation.history)
   noteHistoryRef.current = noteNavigation.history
@@ -499,6 +499,9 @@ export function App() {
   statusRef.current = status
   const toolRef = useRef(tool)
   toolRef.current = tool
+  /** The tool in hand when the selection was made; forgotten once another is taken, whose options then show (`aboveHotbar`). */
+  const [selectedWith, setSelectedWith] = useState<Tool | null>(null)
+  if (selectedWith && selectedWith !== tool) setSelectedWith(null)
   const selectionRef = useRef(selection)
   selectionRef.current = selection
   /** The arrow keys' current run (#160): a new one starts at every selection change, so it ends the run's undo step. */
@@ -508,6 +511,7 @@ export function App() {
     if (next !== selectionRef.current) nudgeRunRef.current++
     selectionRef.current = next
     setSelectionState(next)
+    setSelectedWith(toolRef.current)
   }, [])
 
   const report = useCallback((response: DispatchResponse) => {
@@ -745,14 +749,9 @@ export function App() {
   }, [model, setSelection])
 
   const onTheRight = rightPlace(panels)
-  // A drawer in the right panel's place hides the options of Map Pieces and Calibrate, so the DM leaves them.
-  useEffect(() => {
-    if (onTheRight !== 'rightPanel' && isMapSetupTool(tool)) setTool('select')
-  }, [onTheRight, tool])
 
   /** Map Pieces… or Calibrate… in a Map tab's menu (#345): opens that Map if needed, then the tool with its options. */
   const setUpMap = async (mapId: string, next: MapSetupTool) => {
-    if (!(await showRightPanel())) return
     if (mapId !== modelRef.current?.openMapId && !(await dispatch({ type: 'openMap', mapId })).ok) return
     // Corners clicked on the Map open before are not for this one.
     viewRef.current?.cancelDraft()
@@ -762,14 +761,13 @@ export function App() {
 
   /** Add Map Piece (ADR-0017): picks a file, then selects the new Map Piece in the Map Pieces tool to drag into place. */
   const addMapPiece = useCallback(async (): Promise<DispatchResponse> => {
-    if (!(await showRightPanel())) return { ok: true, result: { canceled: true } }
     const r = report(await api.addMapPiece())
     if (r.ok && r.result.createdId) {
       setTool('pieces')
       setSelection(selectMapPiece(r.result.createdId))
     }
     return r
-  }, [report, setSelection, showRightPanel])
+  }, [report, setSelection])
 
   const revertToPlayers = useCallback(async () => {
     const unsent = modelRef.current?.unsent
@@ -955,18 +953,16 @@ export function App() {
     if (saveError) setError(saveError)
   }, [saveError])
 
-  // Follow the width between the panels, which a docked detail window shares, and the right-hand column's (a pill is narrower).
-  useEffect(() => {
+  // Follow the room between the panels, which a docked detail window shares.
+  useLayoutEffect(() => {
     const area = mapAreaRef.current
-    const corner = cornerRef.current
-    if (!area || !corner) return
+    if (!area) return
     const measure = () => {
-      setMapAreaWidth(area.clientWidth)
-      setCornerWidth(corner.offsetWidth)
+      const { left, width } = area.getBoundingClientRect()
+      setMapArea((now) => (now.left === left && now.width === width ? now : { left, width }))
     }
     const observer = new ResizeObserver(measure)
     observer.observe(area)
-    observer.observe(corner)
     measure()
     return () => observer.disconnect()
   }, [])
@@ -989,7 +985,7 @@ export function App() {
 
   const warning = model?.map ? zoomWarning(model.tableViewRect.zoom, model.tableZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
-  const selectedMarker = model?.effectMarkers.find((m) => m.id === selection.markerId)
+  const above = model ? aboveHotbar(model, selection, tool, selectedWith === tool) : null
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
   const casterName = caster ? caster.name || caster.label : null
   /** Start combat, from the Combat Tracker's header: opens the Start combat screen (ADR-0015). */
@@ -1017,7 +1013,7 @@ export function App() {
         </div>
         {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
         <div className="frame">
-        <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
+        <ToolRail helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
           <button
             className={`icon${panels.tracker.open ? ' active' : ''}`}
             aria-label="Combat Tracker"
@@ -1078,7 +1074,7 @@ export function App() {
           {/* The Detail window and the room beside it; without enough of it, the Detail window floats over this row. */}
           <div className="map-row">
           {detail && model && (
-            <div className={`detail-dock${detailFloats(panels, mapAreaWidth) ? ' floating' : ''}`}>
+            <div className={`detail-dock${detailFloats(panels, mapArea.width) ? ' floating' : ''}`}>
               <div className="detail-window" style={{ width: widths.detailWindow }}>
                 <PlaceEffectContext.Provider value={placeEffect}>
                   <DetailWindow
@@ -1095,7 +1091,7 @@ export function App() {
             </div>
           )}
           <div className="map-gap">
-            <div className="map-corner" ref={cornerRef}>
+            <div className="map-corner">
               {panels.fogEdge && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => arrange((now) => setFogEdge(now, false))} />}
               {model?.combat && (
                 <PlaceEffectContext.Provider value={placeEffect}>
@@ -1110,8 +1106,6 @@ export function App() {
                     zoomWarning={warning}
                     onSend={send}
                     onRevert={() => void revertToPlayers()}
-                    onUndo={() => dispatch({ type: 'undo' })}
-                    onRedo={() => dispatch({ type: 'redo' })}
                     onShowTableViewWindow={() => void api.showTableViewWindow()}
                     onTableScale={() => dispatch({ type: 'zoomTableViewRect', zoom: 1 })}
                   />
@@ -1129,17 +1123,14 @@ export function App() {
             )}
           </div>
           </div>
-          {selectedMarker && model && (
-            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, cornerWidth, selectedMarker.colourPicked)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
-          )}
-        </div>
-        {resizer(onTheRight)}
-        {/* One right panel: the Library takes the right panel's place while open, so the boxes on the Map make room (ADR-0033). */}
-        <div className="right-side">
-          <aside className="sidebar" hidden={onTheRight !== 'rightPanel'} style={{ width: widths.rightPanel }}>
-            <PlaceEffectContext.Provider value={placeEffect}>
-              {model && (
-                <ContextPanel
+          <HotbarPlace
+            place={hotbarPlace(windowWidth, mapArea, detail ? widths.detailWindow : 0)}
+            width={mapArea.width}
+            above={
+              model && above?.kind === 'marker' ? (
+                <EffectMarkerBox key={above.marker.id} marker={above.marker} combat={model.combat} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
+              ) : model && above ? (
+                <ToolPanel
                   model={model}
                   dispatch={dispatch}
                   tool={tool}
@@ -1158,8 +1149,17 @@ export function App() {
                     setTool('select')
                   }}
                 />
-              )}
-            </PlaceEffectContext.Provider>
+              ) : null
+            }
+          >
+            <Hotbar tool={tool} onPick={setTool} canUndo={!!model?.canUndo} canRedo={!!model?.canRedo} onUndo={() => dispatch({ type: 'undo' })} onRedo={() => dispatch({ type: 'redo' })} />
+          </HotbarPlace>
+        </div>
+        {resizer(onTheRight)}
+        {/* One right panel: the Library takes the right panel's place while open, so the boxes on the Map make room (ADR-0033). */}
+        <div className="right-side">
+          <aside className="sidebar" hidden={onTheRight !== 'rightPanel'} style={{ width: widths.rightPanel }}>
+            {model && <ContextPanel model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} />}
           </aside>
           {libraryOpen && (
               <LibraryDrawer
