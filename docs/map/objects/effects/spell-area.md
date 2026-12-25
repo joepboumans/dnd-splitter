@@ -22,7 +22,7 @@ marks its caster, a Token or a PC, [Concentrating](../combat/concentration.md).
 
 ## Shape
 
-- `AREA_SHAPES` (adds `cylinder`), `DAMAGE_TYPES`, `damageColour` (orange without a damage type).
+- `AREA_SHAPES` (adds `cylinder`), `DAMAGE_TYPES`, `damageColour` (null without a damage type: the Theme's, ADR-0037).
 - `AreaEffect`: `label`, `kind`, `sizeFt`, `widthFt`, `colour`, `damageType`, `spellId` (only for a Spell's),
   `durationRounds` (null: instantaneous; unset: until deleted), `durationAt`, `concentration`.
 - `areaFromText`, `durationRounds`, `areaEffectOfSpell`, `areaEffectsOf`, `placeAreaEffect`, `markerFromAreaEffect`,

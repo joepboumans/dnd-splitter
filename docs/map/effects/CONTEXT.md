@@ -25,7 +25,7 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | Handouts | [Handout](../objects/notes/handout.md), [Send and Revert](../processes/send-and-revert.md) |
 | displays or Table Scale | [Table Display placement](../processes/table-display-placement.md), [Table View rectangle and Table Zoom](../objects/screens/table-view-rectangle-and-table-zoom.md) |
 | a DM View shortcut or control | [DM View](../objects/screens/dm-view.md) (and `docs/agents/conventions.md`) |
-| colours of the DM View | [Theme](../objects/screens/theme.md) |
+| colours of the DM View, or of what both screens draw on the Map | [Theme](../objects/screens/theme.md) |
 | updates or releases | [App update](../processes/app-update.md) |
 | how an Effect Marker's outline looks or moves, or its uploads | [Marker Texture](../objects/effects/marker-texture.md) |
 | what is read from a player's sheet, or shown of it, a PC's Combat options included | [Character Sheet](../objects/combat/character-sheet.md) |

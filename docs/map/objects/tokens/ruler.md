@@ -32,6 +32,7 @@ use it: a Token's Off-Grid move is rounded to 5 ft, the Ruler shows 0.1 ft.
 - Opening another Map, or a Calibration that snaps both ends to one point, drops it, by any Command, Undo included
   (`Session.dispatch`).
 - `RulerDrag` sends one update at a time, the latest next; Esc mid-drag puts the Ruler before it back.
+- Looks: white with a soft dark edge in every Theme, not a Theme role.
 - The ✕ is HTML over the canvas, with a `z-index` above the Note Pins: under them it splits the HTML over the Map into other
   compositor layers (the suspected, unreproduced cause of a black box seen on Linux).
 - `Selection.ruler`: selected alone. Under Tokens and over Effect Markers for a click. Esc removes it when selected, and

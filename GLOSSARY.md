@@ -17,7 +17,7 @@ Whether the Table View window is Hidden (not open, as at startup), Windowed (a n
 _Avoid_: Open/closed, visible
 
 **Send**:
-Making the Table View window show the DM View's current state. Its button reads "Send to table"; everywhere else it is just Send. Apart from Effect Markers, Combat, Pings and the Ruler, the window changes at no other time.
+Making the Table View window show the DM View's current state. Its button reads "Send to table"; everywhere else it is just Send. Apart from Effect Markers, Combat, Pings, the Ruler and the Theme, the window changes at no other time.
 _Avoid_: Push, sync, update player view
 
 **Unsent Changes**:
@@ -47,7 +47,7 @@ The box that floats in the Map's bottom-right corner on the DM View: how many Un
 _Avoid_: Send bar, top bar, toolbar, status box
 
 **Theme**:
-The colours of the app: the DM View's panels, text, buttons and accents, and what either screen draws on the Map, such as Area outlines, the Path, the turn ring, Condition Icons, and Tokens and Effect Markers whose colour nobody picked. A picked colour always wins, a Stat Block's included; for an Effect Marker that is first the marker's own, then its Marker Texture's, and only then the default of its damage type or the Theme. It never colours the Fog, the Backdrop, the Grid, or colours that carry meaning, such as health, damage types, PC colours and Concentration, and fonts and shapes are the same in every Theme. Each computer keeps its own Theme, and a change shows on both screens at once, without Send. The DM picks a ready-made Theme (Default, Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
+The colours of the app: the DM View's panels, text, buttons and accents, and what either screen draws on the Map, such as Area outlines, the Path, the turn ring, Condition Icons, and Tokens and Effect Markers whose colour nobody picked. A picked colour always wins, a Stat Block's included; for an Effect Marker that is first the marker's own, then its Marker Texture's, and only then the default of its damage type or the Theme. It never colours the Fog, the Backdrop, the Grid, the Ruler, or colours that carry meaning, such as health, damage types, PC colours and Concentration, and fonts and shapes are the same in every Theme. Each computer keeps its own Theme, and a change shows on both screens at once, without Send. The DM picks a ready-made Theme (Default, Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
 _Avoid_: Skin, colour scheme, style, background
 
 **Table Display**:
@@ -114,7 +114,7 @@ A polygon or rectangle that forms part of an Area. Its corners snap to the Grid,
 _Avoid_: Polygon (when the Area is meant)
 
 **Inverse Area**:
-An Area that covers the Map outside the union of its Shapes instead of inside them. Where it reaches past the Map edge, the Backdrop shows.
+An Area that covers the Map outside the union of its Shapes instead of inside them. Where it reaches past the Map edge, the Backdrop shows. Its outline on the DM View is dashed.
 _Avoid_: Outside area, negative area, inverted mask
 
 **Backdrop**:
@@ -122,7 +122,7 @@ The flat colour shown beyond the Map edge, with the Grid continuing over it, whe
 _Avoid_: Background (reserved for the app's own window colours), border, padding
 
 **Reveal State**:
-Whether an Area is revealed or hidden. There is no third state.
+Whether an Area is revealed or hidden. There is no third state. On the DM View a hidden Area's outline has ticks on the side it hides.
 _Avoid_: Explored, dimmed, visibility level
 
 **Clearing**:
@@ -140,7 +140,7 @@ _Avoid_: Soft Edge (its old name), feather, blur, glow, fade (the reveal animati
 ## Tokens
 
 **Token**:
-A monster or NPC placed on the Map from a Stat Block, drawn as a dark disc with a Token Label, or as its Token Image, in a band of its colour. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area or a Clearing, unless it is hidden on its own (ADR-0016).
+A monster or NPC placed on the Map from a Stat Block, drawn as a dark disc with a Token Label, or as its Token Image, in a band of its colour. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. On its turn in Combat it has the turn ring, a ring with four points outward, on both screens. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area or a Clearing, unless it is hidden on its own (ADR-0016).
 _Avoid_: Mini, piece, figure, monster (for the thing on the Map)
 
 **Token Label**:
@@ -329,7 +329,7 @@ _Avoid_: Custom status, homebrew condition
 **Condition Icon**:
 The small picture for one of a Combatant's Conditions, drawn on its Token, and next to the Condition's name on its Turn Order Strip card, during Combat. Each 5e condition has a built-in one, which the DM
 can replace with an image; a Custom Condition has the image the DM uploaded for it, if any. Players see the Condition Icons of the 5e conditions and
-Custom Conditions on Tokens they can see and on the Strip; a Tag never has one. On a Token it is never smaller than the
+Custom Conditions on Tokens they can see and on the Strip; a Tag never has one. On a Token it is a rounded square, never smaller than the
 Condition Icon size the DM sets for the Project, a share of a Square.
 _Avoid_: Condition marker, status icon, badge
 

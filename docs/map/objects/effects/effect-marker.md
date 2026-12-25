@@ -19,7 +19,7 @@ must show now. So they are never Unsent Changes, Revert keeps them, and the Tabl
 current markers, not `SentState`. While the DM drags one on the Shown Map, players see the drag (`MarkerDrag`), kept
 outside `PrepState` and the saved file; it reserves the id the placed marker then gets, so it does not flicker.
 A new one being aimed is a placer (`EffectMarkerView.placer`, never on a placed marker): `drawMarkers` has
-`drawPlacer` draw it on both screens (`markersAsDragged` on the DM View): one blue, a solid line and
+`drawPlacer` draw it on both screens (`markersAsDragged` on the DM View): in the Theme's `map-placer`, a solid line with a dark edge and
 Origin dot, with mist from a shader shared by every placer, fixed to the Map and still while Animations are off.
 `MarkerFades` never fades it.
 

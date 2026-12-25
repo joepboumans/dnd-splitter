@@ -31,10 +31,13 @@ Change: on Send, players see the Token travel it once, then it is cleared (ADR-0
   (`src/core/movement.ts`).
 - Visible to players when part of its circle is clear of Fog (`tokenClearOfFog`, ADR-0016); touching an edge is not.
 - Token Image: at most 512 px WebP, one per Stat Block however many Tokens share it (ADR-0012).
+- Looks (#426): `TokenLayer` draws a dark disc or the Token Image in a band of its colour; on its turn a ring with four points
+  outward. The DM View puts corner brackets round the selected one, outside all its rings. The turn ring, the brackets and the Path have a
+  dark edge (`strokeEdged`, #428). The Path, DM View only, is dashed with an arrowhead.
 
 Citations: `src/core/session/state.ts:50`, `:332`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
 `:196`, `:208`; `src/core/tokens.ts:10`, `:18`, `:32`, `:49`; `src/core/movement.ts:1`; `src/core/session/index.ts:298`,
-`:1150`.
+`:1150`; `src/renderer/src/render/tokens.ts:38`, `:402`; `src/renderer/src/render/edgedLine.ts:15`; `src/renderer/src/dm/MapView.ts:69`, `:694`.
 
 ## Connected to
 

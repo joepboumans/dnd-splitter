@@ -24,10 +24,11 @@ Pings are dropped whenever the list is read, so no timer runs. Players see one o
 - Command `ping`: `undo: 'none'` and in `UNSAVED_COMMANDS`, so main broadcasts without saving.
 - Players see it on the Shown Map only, and only when its Token is visible or its point is clear of Fog as last Sent
   (`pingsPlayersSee`, `pointClearOfFog`).
+- Looks: rings in the Theme's `map-ping` with a dark edge; one players cannot see is grey and dashed, with a caption (DM View).
 - Session takes a `now` clock so tests can drive time.
 
 Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:155`; `src/core/session/index.ts:167`, `:244`, `:1050`,
-`:1302`; `src/main/index.ts:392`; `src/renderer/src/player/main.ts:155`.
+`:1302`; `src/main/index.ts:392`; `src/renderer/src/player/main.ts:155`; `src/renderer/src/render/ping.ts:45`.
 
 ## Connected to
 
