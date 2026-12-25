@@ -33,6 +33,17 @@ export const dispatch = (dm: Page, command: Command) =>
     return r.result.createdId!
   }, command)
 
+/** The Combatants' ids of these Tokens, all in Combat, in the same order. */
+export const combatantsOf = (dm: Page, tokenIds: string[]) =>
+  dm.evaluate(
+    (tokenIds) =>
+      new Promise<string[]>((done) => {
+        const stop = window.dndSplitter.onDmModel((m) => (stop(), done(tokenIds.map((id) => m.combat!.combatants.find((c) => c.tokenId === id)!.id))))
+        window.dndSplitter.ready()
+      }),
+    tokenIds,
+  )
+
 /** Where Map points are on a screen's page now. */
 export const onScreen = (page: Page, points: { x: number; y: number }[]) =>
   page.evaluate((points) => {

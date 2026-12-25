@@ -3,7 +3,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { EffectMarkerInput, Point } from '../src/core/types'
 import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
-import { dark, dispatch, is, onScreen, pictureRound, pixelsAt, rgb } from './pixels'
+import { combatantsOf, dark, dispatch, is, onScreen, pictureRound, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -213,15 +213,7 @@ async function fight(dm: Page, player: Page, sentArrived: () => Promise<void>, t
     if (hidden) await dispatch(dm, { type: 'updateToken', tokenId, changes: { hiddenFromPlayers: true } })
   }
   await dispatch(dm, { type: 'startCombat', tokenIds: ids, initiatives: Object.fromEntries(ids.map((id, i) => [id, 20 - i])) })
-  const fighters = await dm.evaluate(
-    (ids) =>
-      new Promise<string[]>((done) => {
-        const stop = window.dndSplitter.onDmModel((m) => (stop(), done(ids.map((id) => m.combat!.combatants.find((c) => c.tokenId === id)!.id))))
-        window.dndSplitter.ready()
-      }),
-    ids,
-  )
-  for (const combatantId of fighters) {
+  for (const combatantId of await combatantsOf(dm, ids)) {
     await dispatch(dm, { type: 'setConcentration', combatantId })
     for (const condition of ['restrained', 'prone', 'poisoned'] as const) await dispatch(dm, { type: 'addCondition', combatantId, condition, ends: { combatantId, at: 'end', rounds: 8 } })
     await dispatch(dm, { type: 'addCondition', combatantId, custom: { name: 'Hexed' } })

@@ -105,7 +105,7 @@ export class TokenLayer {
     return scale
   }
 
-  /** Moves Tokens already drawn to new centres, by id, as they travel their Path on Send (ADR-0026). */
+  /** Puts Tokens already drawn at `centres`, by id: along their Path (ADR-0026), jumping without one, or not moved at all. */
   moveTo(centres: Map<string, Point>) {
     this.last.tokens = this.last.tokens.map((t) => ({ ...t, centre: centres.get(t.id) ?? t.centre }))
     for (const { children } of [this.view, this.shapes]) this.last.tokens.forEach((t, i) => children[i]?.position.set(t.centre.x, t.centre.y))
