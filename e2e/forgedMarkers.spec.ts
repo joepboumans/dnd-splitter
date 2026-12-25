@@ -261,7 +261,8 @@ test('the turn ring, Concentration ring and Condition Icons of a Token in an Eff
     // One in the marker's clear middle, one across its strong edge.
     const tokens = [{ x: 420, y: 350 }, { x: 700, y: 350 }]
     await fight(dm, player, tokens.map((at) => ({ at })))
-    await expect.poll(() => player.evaluate(() => Math.abs(Math.sin(window.__tokenLayer!.view.parent!.rotation)))).toBeCloseTo(1, 5)
+    // The cosine: the sine is this close to 1 while the table still has a third of a pixel to turn.
+    await expect.poll(() => player.evaluate(() => Math.cos(window.__tokenLayer!.view.parent!.rotation))).toBeCloseTo(0, 5)
     const bare = new Map<Page, Awaited<ReturnType<typeof near>>[]>()
     for (const [screen, page] of screens) {
       const seen = [await near(page, dm, tokens[0], 145), await near(page, dm, tokens[1], 145)]
