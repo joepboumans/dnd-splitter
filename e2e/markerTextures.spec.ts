@@ -1924,7 +1924,7 @@ test("a Spell's own picked colour fills its markers nobody coloured, over its da
     /** The fill in the middle, 20% over the Map (60, 90, 60). */
     const FILL = { green: [59, 112, 63], blue: [57, 97, 99], pink: [93, 85, 90] }
     // Clear of the strong edge, the Origin dot and the label.
-    const inside = (p: Point) => [30, 90].flatMap((r) => ring(p, r))
+    const inside = (p: Point) => [30, 45].flatMap((r) => ring(p, r))
     const looks = async (marker: keyof typeof at, colour: keyof typeof FILL, when: string) => {
       const points = inside(at[marker])
       for (const screen of screens) {

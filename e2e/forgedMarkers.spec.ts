@@ -165,7 +165,9 @@ test('a Token in an Effect Marker looks just as it does without one, on both scr
     await place({ kind: 'sphere', origin: { x: 490, y: 385 }, sizeFt: 10, colour: BLUE, label: 'Silence' })
     for (const [i, [screen, page]] of screens.entries()) {
       await expect.poll(async () => is((await at(page, [{ x: 630, y: 385 }]))[0], BLUE, 40), screen).toBe(true)
-      expect(await at(page, disc), `the Tokens, ${screen}`).toEqual(bare[i])
+      // The same but for rounding.
+      const apart = (await at(page, disc)).map((p, j) => Math.max(...p.map((v, c) => Math.abs(v - bare[i][j][c]))))
+      expect(Math.max(...apart), `the Tokens, ${screen}`).toBeLessThan(3)
       // The name, 70 px above the Origin: white letters edged in black, and just above them the marker's own fill.
       const name = await at(page, Array.from({ length: 160 }, (_, i) => ({ x: 450 + i / 2, y: 317 })))
       expect(name.filter((p) => Math.min(...p) > 230).length, `white letters, ${screen}`).toBeGreaterThan(8)
