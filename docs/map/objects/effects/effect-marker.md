@@ -36,13 +36,16 @@ Origin dot, with mist from a shader shared by every placer, fixed to the Map and
   colour", which is `updateEffectMarker` with `colour: null`.
 - Commands in `applyMarkers`: `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` (on any Map),
   `showInProgressEffectMarker` (`undo: 'none'`; main sends only the player model for it).
+- Looks (#429): `drawMarkers` fills it strongest at its edge, fading over 0.6 Square inward (`inwardFade`, one mesh per
+  marker), under a plain edge line or its Marker Texture. The selected one's edge line, on the DM View only, is in the
+  Theme's selection colour with a dark edge, over the texture. Tokens are drawn above markers, on both screens.
 - Origins snap to half Squares (`snapToHalfSquare`); outline from `effectOutline`.
 - Players: `markersPlayersSee`, less hidden ones; a deleted Shown Map's markers stay until the next Send.
 - Expired markers move to `MapState.endedMarkers` so Previous turn can bring them back.
 
 Citations: `src/core/session/state.ts:27`, `:168`, `:342`; `src/core/session/markers.ts:9`, `:21`, `:37`, `:44`;
 `src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:116`; `src/core/session/index.ts:163`, `:396`, `:597`,
-`:1292`, `:1612`; `src/main/index.ts:391`; `src/renderer/src/render/markers.ts:14`;
+`:1292`, `:1612`; `src/main/index.ts:391`; `src/renderer/src/render/markers.ts:18`, `:63`;
 `src/renderer/src/render/placer.ts:82`;
 `src/renderer/src/dm/tools/markerDrag.ts:26`; `src/renderer/src/player/transition.ts:76`.
 
@@ -58,6 +61,7 @@ Citations: `src/core/session/state.ts:27`, `:168`, `:342`; `src/core/session/mar
 
 - **Hits:** `markerView` in both models, `src/renderer/src/render/markers.ts`, the marker tools and
   `src/renderer/src/dm/EffectMarkerBox.tsx`, Combat expiry in `src/core/session/combat.ts`, `e2e/effectMarkers.spec.ts`,
+  `e2e/forgedMarkers.spec.ts` (its looks),
   `e2e/liveMarkerDrag.spec.ts`, `e2e/markerTextures.spec.ts` (the placer).
 - **Does not hit:** [Unsent Changes](../screens/unsent-changes.md) or `SentState`.
 

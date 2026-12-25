@@ -383,7 +383,7 @@ test('a marker dragged out by hand is a placer until released; with Animations o
     await dm.mouse.up()
     await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers[0].placedAt)).toBeDefined()
     const placed = await onBoth([...side, ...inside])
-    expect(Math.min(...placed.player.map((p) => p[0] - p[2])), 'its colour, whole at once').toBeGreaterThan(50)
+    expect(Math.min(...placed.player.map((p) => p[0] - p[2])), 'its colour, whole at once').toBeGreaterThan(35)
     if (shots) await player.screenshot({ path: `${shots}/placer-cube-placed-player.png` })
 
     // Undo takes the marker off, and never brings the placer back.
@@ -430,7 +430,7 @@ test("a Cone's mist stays put on the Map as the placer grows, and is clipped to 
     for (const screen of screens) expect(touched(released[screen], map), `nothing blue left, ${screen}`).toBe(false)
   }))
 
-test('on the DM View a selected textured marker has a white line over its band, and one hidden from players a paler band', () =>
+test('on the DM View a selected textured marker has a line in the selection colour over its band, and one hidden from players a paler band', () =>
   withApp(async (app, dm) => {
     const { place, onBoth, onPage } = await arena(app, dm)
     const hiddenCentre = { x: 840, y: 315 }
@@ -449,16 +449,16 @@ test('on the DM View a selected textured marker has a white line over its band, 
     expect(drawn(beside.player.slice(0, shown.length))).toBeGreaterThan(0.7)
     expect(drawn(beside.player.slice(shown.length)), 'players see none of it').toBe(0)
 
-    const white = (pixels: number[][]) => pixels.filter((p) => Math.min(...p) > 200).length / pixels.length
+    const lined = (pixels: number[][]) => pixels.filter((p) => apart(p, [0xcb, 0xa6, 0xf7]) < 40).length / pixels.length
     const outline = ring(centre, RADIUS)
-    expect(white((await onBoth(outline)).dm)).toBe(0)
+    expect(lined((await onBoth(outline)).dm)).toBe(0)
     const inside = await onPage(centre.x + 100, centre.y + 100)
     await dm.mouse.click(inside.x, inside.y)
-    await expect.poll(async () => white((await onBoth(outline)).dm), 'white line once selected').toBeGreaterThan(0.9)
+    await expect.poll(async () => lined((await onBoth(outline)).dm), 'its line once selected').toBeGreaterThan(0.9)
     const selected = await onBoth([...outline, ...shown])
     expect(drawn(selected.dm.slice(outline.length)), 'its band still beside the line').toBeGreaterThan(0.7)
-    expect(white(selected.dm.slice(outline.length)), 'the line no wider than a line').toBe(0)
-    expect(white(selected.player.slice(0, outline.length)), 'players see no selection').toBe(0)
+    expect(lined(selected.dm.slice(outline.length)), 'the line no wider than a line').toBe(0)
+    expect(lined(selected.player.slice(0, outline.length)), 'players see no selection').toBe(0)
     if (shots) await dm.screenshot({ path: `${shots}/marker-textures-selected-hidden-dm.png` })
   }))
 
@@ -496,7 +496,8 @@ test('the eight built-in Marker Textures each move in their own colour from the 
     const band = types.map((_, i) => [0.15, 0.3, 0.45, 0.6].flatMap((d) => ring(spot(i), SQUARE + d * SQUARE, 48)))
     const inside = types.map((_, i) => ring(spot(i), SQUARE - 5))
     const past = types.map((_, i) => ring(spot(i), SQUARE + LIVE_BAND + 4))
-    const plain = ring({ x: 280, y: 315 }, 20)
+    // As far inside its top side, the cube covering (245, 280) to (315, 350).
+    const plain = Array.from({ length: 24 }, (_, i) => ({ x: 257 + i * 2, y: 285 }))
     const parts = [...band, ...inside, ...past, plain]
     const first = await at(1000, parts.flat())
     if (shots) {
@@ -1370,11 +1371,21 @@ test('Darkness and Fog Cloud have their own textures as they come, and a Library
       await player.screenshot({ path: `${shots}/spell-default-${what}-player.png` })
       await dm.screenshot({ path: `${shots}/spell-default-${what}-dm.png` })
     }
+    /** Waits until the Fog Cloud is filled 20% in this colour over the Map, on both screens; read clear of its strong edge, Origin dot and label. */
+    const filled = async (colour: number[], what: string) => {
+      const inside = [60, 220].flatMap((r) => ring(at, r))
+      const fill = colour.map((v, i) => v * 0.2 + MAP[i] * 0.8)
+      for (const screen of screens) await expect.poll(async () => (await onBoth(inside))[screen].filter((p) => apart(p, fill) <= 4).length / inside.length, `${what}, ${screen}`).toBe(1)
+    }
     await placeSpell('Darkness')
     await looks(3 * SQUARE, (p) => Math.max(...p) < 40, 'darkness')
     await dm.keyboard.press('Control+z')
     await placeSpell('Fog Cloud')
     await looks(4 * SQUARE, (p) => apart(p, MAP) > 25 && Math.max(...p) - Math.min(...p) < 30 && Math.max(...p) > 90, 'smoke')
+    // Nobody coloured it, it has no damage type and its texture no picked colour: it follows the Theme (#422).
+    await filled([0xfa, 0xb3, 0x87], "Default's colour")
+    await inDark(dm)
+    await filled([0xff, 0x7a, 0x1a], "Dark's colour")
     await dm.keyboard.press('Control+z')
 
     // In a Note window the editor shows the same: Darkness, animating, in controls that stay inside the window.
@@ -1415,6 +1426,7 @@ test('Darkness and Fog Cloud have their own textures as they come, and a Library
     await expect(editor).toBeHidden()
     await placeSpell('Fog Cloud')
     await looks(4 * SQUARE, ([r, g, b]) => r > g + 40 && r > b + 40, 'red smoke')
+    await filled([0xc9, 0x2a, 0x2a], "the texture's picked colour, before the Theme's")
   }))
 
 const BLUE = '#2f7dff'
@@ -1813,11 +1825,11 @@ test("an Effect Marker nobody coloured fills with its texture's picked colour, a
     await place({ ...fireball, origin: other, colour: PINK, label: '' })
     const insides = {
       sphere: [40, 100, 160].flatMap((r) => ring(centre, r)),
-      cube: [[520, 60], [560, 60], [600, 60], [520, 150], [560, 150], [600, 150]].map(([x, y]) => ({ x, y })),
+      cube: [[540, 90], [560, 90], [580, 90], [540, 120], [560, 120], [580, 120]].map(([x, y]) => ({ x, y })),
       pink: [40, 100, 160].flatMap((r) => ring(other, r)),
     }
-    /** The 30% fill over the Map (60, 90, 60). */
-    const FILL = { red: [112, 84, 55], blue: [56, 101, 119], green: [58, 123, 64], pink: [109, 82, 104] }
+    /** The fill in the middle, 20% over the Map (60, 90, 60). */
+    const FILL = { red: [94, 86, 57], blue: [57, 97, 99], green: [59, 112, 63], pink: [93, 85, 90] }
     const filled = async (marker: keyof typeof insides, colour: keyof typeof FILL, when: string) => {
       const points = insides[marker]
       for (const screen of screens)
@@ -1909,10 +1921,10 @@ test("a Spell's own picked colour fills its markers nobody coloured, over its da
     await expect(library).toBeHidden()
     await place({ kind: 'sphere', origin: at.other, sizeFt: 10, damageType: 'thunder', label: '' })
 
-    /** The 30% fill over the Map (60, 90, 60). */
-    const FILL = { green: [58, 123, 64], blue: [56, 101, 119], pink: [109, 82, 104] }
-    // Clear of the Origin dot and the label.
-    const inside = (p: Point) => [30, 115].flatMap((r) => ring(p, r))
+    /** The fill in the middle, 20% over the Map (60, 90, 60). */
+    const FILL = { green: [59, 112, 63], blue: [57, 97, 99], pink: [93, 85, 90] }
+    // Clear of the strong edge, the Origin dot and the label.
+    const inside = (p: Point) => [30, 90].flatMap((r) => ring(p, r))
     const looks = async (marker: keyof typeof at, colour: keyof typeof FILL, when: string) => {
       const points = inside(at[marker])
       for (const screen of screens) {

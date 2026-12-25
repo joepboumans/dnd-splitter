@@ -24,6 +24,8 @@ shows as missing.
 - `NotePin`: `id`, `path`, `x`, `y`, `handout?` (set while shown: width, middle, `stats`).
 - Commands in Session: `addNotePin`, `moveNotePin`, `removeNotePin`, `moveNotePins`.
 - `inTrash`, `pinMissing`, `noteName`, `pinLabel` (`src/core/notePins.ts`).
+- Looks (#429): a slip of paper with a folded corner (`Slip` in `NotePins.tsx`), in the Theme's `gold` and the
+  `accent-ink` that reads on it; the two swapped while shown to players, grey and dashed when missing. Its square stays 28 px.
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.
 
 Citations: `src/core/types.ts:965`; `src/core/session/state.ts:170`, `:172`; `src/core/session/index.ts:132`, `:494`, `:870`,

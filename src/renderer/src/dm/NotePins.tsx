@@ -1,11 +1,22 @@
 import { EyeIcon, EyeSlashIcon, FileTextIcon, ImageIcon, PictureInPictureIcon, SidebarSimpleIcon } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { isImagePath } from '../../../core/noteLinks'
 import { pinLabel, pinMissing } from '../../../core/notePins'
 import type { Command, NotePin, Point } from '../../../core/types'
 import { api } from '../api'
 import { HandoutOutline, useHandoutContent } from './HandoutOutline'
 import type { MapView } from './MapView'
+
+/** The slip of paper a pin is drawn as, its top right corner folded over (#429), with an icon on it. */
+const Slip = ({ children }: { children: ReactNode }) => (
+  <span className="pin-slip">
+    <svg viewBox="0 0 28 28" aria-hidden>
+      <path className="pin-paper" d="M5 1h12l7 7v18a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" />
+      <path className="pin-fold" d="M17 1v6a1 1 0 0 0 1 1h6z" />
+    </svg>
+    {children}
+  </span>
+)
 
 /**
  * The open Map's Note Pins (#317), drawn in HTML over the DM Map; never on the Table View window. Dropping a Note or image
@@ -168,9 +179,9 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
                 dispatch({ type: 'removeNotePin', pinId: pin.id })
               }}
             >
-              <span className="pin-dot">
-                <Icon size={15} />
-              </span>
+              <Slip>
+                <Icon size={14} />
+              </Slip>
               <span className="pin-label">
                 {pin.handout && <EyeIcon size={11} aria-hidden />}
                 {label}
@@ -202,9 +213,9 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
         })}
       {ghost && (
         <div className="note-pin ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden>
-          <span className="pin-dot">
-            <FileTextIcon size={15} />
-          </span>
+          <Slip>
+            <FileTextIcon size={14} />
+          </Slip>
           <span className="pin-label">Drop to pin here</span>
         </div>
       )}

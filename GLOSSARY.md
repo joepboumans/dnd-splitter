@@ -229,7 +229,7 @@ _Avoid_: Custom effect, preset, template
 ## Effects
 
 **Effect Marker**:
-A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. Every change reaches the Table View window as it happens, without a Send, so players can watch it being placed.
+A 5e area-of-effect shape (sphere, cone, line, cube) the DM places on the Map, shown on both screens unless hidden from players. It is strongest at its edge and fades inward. Every change reaches the Table View window as it happens, without a Send, so players can watch it being placed.
 _Avoid_: Area marker, template, AoE (to keep it distinct from Area)
 
 **Placer**:
@@ -436,7 +436,7 @@ Note.
 _Avoid_: Library link, mention
 
 **Note Pin**:
-A Note or image from the Notes folder placed at a spot on a Map. Only the DM sees it; the Note itself stays in the
+A Note or image from the Notes folder placed at a spot on a Map, drawn as a slip of paper with a folded corner. Only the DM sees it; the Note itself stays in the
 Notes folder. One Note can be pinned more than once.
 _Avoid_: Marker (which is for Effect Markers), bookmark
 

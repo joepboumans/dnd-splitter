@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { effectMarkerView, grownMarker } from '../../../core/effectMarkers'
 import type { EffectKind } from '../../../core/types'
-import { liveBandSquares, markerBand, outwardBand } from './markerBand'
+import { inwardFade, liveBandSquares, markerBand, outwardBand, type Band } from './markerBand'
 
 describe('the band a Marker Texture is drawn on', () => {
   /** A 20 ft marker at (0, 0) pointing right, at 50 px per Square: 200 px. */
@@ -122,5 +122,56 @@ describe('the band a live Marker Texture is drawn on, from the true boundary out
     expect(liveBandSquares(marker('cube', 5))).toBe(0.4)
     expect(liveBandSquares(marker('cone', 5))).toBe(0.4)
     expect(liveBandSquares(grownMarker(marker('cube', 20), 0.1))).toBe(0.8)
+  })
+})
+
+describe("an Effect Marker's fill, which fades inward from its edge", () => {
+  const marker = (kind: EffectKind, rotation = 0) =>
+    effectMarkerView({ id: 'm', kind, origin: { x: 0, y: 0 }, sizeFt: 20, widthFt: 10, rotation, colour: '#ff0000', label: '', hiddenFromPlayers: false }, 50)
+  type Corner = { x: number; y: number; u: number }
+  const triangles = ({ positions, uvs, indices }: Band) =>
+    Array.from({ length: indices.length / 3 }, (_, t) =>
+      [0, 1, 2].map((k): Corner => {
+        const i = indices[t * 3 + k]
+        return { x: positions[i * 2], y: positions[i * 2 + 1], u: uvs[i * 2] }
+      }),
+    )
+  const area = ([a, b, c]: Corner[]) => Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2
+  /** The texture's u at a point, in whichever triangle covers it. */
+  const uAt = (band: Band, x: number, y: number) => {
+    for (const t of triangles(band)) {
+      const p = { x, y, u: 0 }
+      const w = [area([p, t[1], t[2]]), area([t[0], p, t[2]]), area([t[0], t[1], p])].map((a) => a / area(t))
+      if (w[0] + w[1] + w[2] < 1 + 1e-6) return w[0] * t[0].u + w[1] * t[1].u + w[2] * t[2].u
+    }
+    return null
+  }
+
+  it('covers each shape once, no more and no less', () => {
+    const covered = (kind: EffectKind) => triangles(inwardFade(marker(kind, 30), 30)!).reduce((sum, t) => sum + area(t), 0)
+    expect(covered('cube')).toBeCloseTo(40000, 3)
+    expect(covered('line')).toBeCloseTo(20000, 3)
+    expect(covered('cone')).toBeCloseTo(20000, 3)
+    expect(covered('sphere') / (Math.PI * 200 * 200)).toBeCloseTo(1, 2)
+  })
+
+  it('runs across the texture by the distance to the nearest edge, and is 1 at the depth given', () => {
+    // The cube covers (0, -100) to (200, 100).
+    const cube = inwardFade(marker('cube'), 50)!
+    expect(uAt(cube, 100, -100)).toBeCloseTo(0)
+    expect(uAt(cube, 90, -75)).toBeCloseTo(0.5)
+    expect(uAt(cube, 190, -80)).toBeCloseTo(0.2)
+    expect(uAt(cube, 103, 8)).toBeCloseTo(92 / 50)
+    // The cone's sides are 200 long and 100 across from its tip.
+    const cone = inwardFade(marker('cone'), 50)!
+    expect(uAt(cone, 190, 3)).toBeCloseTo(0.2)
+    expect(uAt(cone, 40, 0)).toBeCloseTo(40 / Math.sqrt(5) / 50)
+    const sphere = inwardFade(marker('sphere'), 50)!
+    expect(uAt(sphere, 175, 0)).toBeCloseTo(0.5)
+    expect(uAt(sphere, 0, 0)).toBeCloseTo(4)
+  })
+
+  it('is nothing for a marker without a size yet', () => {
+    for (const kind of ['sphere', 'cube', 'cone', 'line'] as const) expect(inwardFade(grownMarker(marker(kind), 0), 50)).toBeNull()
   })
 })

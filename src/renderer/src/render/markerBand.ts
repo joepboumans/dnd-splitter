@@ -1,6 +1,6 @@
 // The bands along an Effect Marker's outline that its Marker Texture is drawn on: `markerBand` over the outline, for
-// uploads (#285), and `outwardBand` from it outward, for the live built-in ones (#449). Pure geometry, no Pixi, so it
-// can be unit-tested.
+// uploads (#285), and `outwardBand` from it outward, for the live built-in ones (#449); and `inwardFade`, its fill
+// (#429). Pure geometry, no Pixi, so it can be unit-tested.
 import type { EffectMarkerView, Point } from '../../../core/types'
 
 /** How many straight pieces a sphere's circle is drawn in. */
@@ -133,4 +133,49 @@ export function outwardBand(marker: EffectMarkerView, width: number, aspect: num
   const perPx = tilesPerPx(along, width * aspect)
   band.uvs = band.uvs.map((uv, i) => (i % 2 ? uv : uv * perPx))
   return band
+}
+
+/**
+ * All of a marker's inside, for a fill that changes from its boundary inward: u is the distance to the nearest edge, 0
+ * on the boundary and 1 at `depth` from it, more past that. Null while the marker has no size yet.
+ */
+export function inwardFade(marker: EffectMarkerView, depth: number): Band | null {
+  const fade: Band = { positions: [], uvs: [], indices: [] }
+  const add = (p: Point, distance: number) => {
+    fade.positions.push(p.x, p.y)
+    fade.uvs.push(distance / depth, 0.5)
+  }
+  if (marker.kind === 'sphere') {
+    const radius = marker.radiusPx ?? 0
+    if (!(radius > 1e-6)) return null
+    add(marker.origin, radius)
+    for (const p of circle(marker.origin, radius)) add(p, 0)
+    for (let i = 0; i < CIRCLE_POINTS; i++) fade.indices.push(0, 1 + i, 1 + ((i + 1) % CIRCLE_POINTS))
+    return fade
+  }
+  // Every outline is convex and runs clockwise on screen (see `effectOutline`). Each side gets the part of the inside
+  // that is nearer to it than to any other, across which the distance changes evenly.
+  const edges = edgesOf(marker.outline)
+  if (!edges) return null
+  const distance = (e: (typeof edges)[number], p: Point) => (p.y - e.from.y) * e.x - (p.x - e.from.x) * e.y
+  for (const edge of edges) {
+    let part = marker.outline
+    for (const other of edges) if (other !== edge) part = whereAtLeastZero(part, (p) => distance(other, p) - distance(edge, p))
+    const first = fade.positions.length / 2
+    for (const p of part) add(p, distance(edge, p))
+    for (let i = 2; i < part.length; i++) fade.indices.push(first, first + i - 1, first + i)
+  }
+  return fade
+}
+
+/** The part of a convex polygon where `value`, which changes evenly across it, is not below 0. */
+function whereAtLeastZero(polygon: Point[], value: (p: Point) => number): Point[] {
+  return polygon.flatMap((a, i) => {
+    const b = polygon[(i + 1) % polygon.length]
+    const [va, vb] = [value(a), value(b)]
+    const kept = va >= 0 ? [a] : []
+    if (va * vb >= 0) return kept
+    const t = va / (va - vb)
+    return [...kept, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }]
+  })
 }
