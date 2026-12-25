@@ -26,7 +26,8 @@ export async function withApp(body: (app: ElectronApplication, dm: Page) => Prom
     await body(app, await windowFor(app, 'dm.html'))
   } finally {
     await app.close()
-    if (!keepUserData) rmSync(userData, { recursive: true, force: true })
+    // Windows can hold on to a file for a moment after the app has closed.
+    if (!keepUserData) rmSync(userData, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
   }
 }
 
