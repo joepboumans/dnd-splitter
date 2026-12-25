@@ -5,7 +5,7 @@ import type { FiveECondition } from '../src/core/conditions'
 import type { Command, StripEdge } from '../src/core/types'
 import type { StripSize } from '../src/core/stripSize'
 import { pickTheme, settled, withApp } from './electronApp'
-import { combatantIds, drawArt, drawSheets, openWindows, px, type Sheet, SIZES, slug, TABLE_SQUARES } from './pictures'
+import { combatantIds, drawArt, drawSheets, openWindows, px, type Sheet, slug, TABLE_SQUARES } from './pictures'
 import { dispatch as dispatchFrom } from './pixels'
 
 /**
@@ -109,6 +109,16 @@ const FIGHTS: Record<string, { all: (Fighter | Band)[]; turn: string }> = {
 }
 /** How long the app lets a card flash, in ms (`cardFlashes.ts`, which a spec cannot import). */
 const FLASH_MS = 1400
+/** The sizes of the Table View window, each with its Map: a light and a dark one. */
+interface Screen {
+  width: number
+  height: number
+  map: 'light' | 'dark'
+}
+const LARGE: Screen = { width: 1920, height: 1080, map: 'light' }
+const SMALL: Screen = { width: 1280, height: 800, map: 'dark' }
+const SCREENS = [SMALL, LARGE]
+const sizeOf = ({ width, height }: Screen) => `${width}x${height}`
 const EDGES = ['bottom', 'top', 'left', 'right'] as const
 
 /** Puts a fight on the Map, revealed all over, everything Sent. The initiatives are given, so nothing is rolled. */
@@ -162,8 +172,7 @@ async function fight(dm: Page, all: (Fighter | Band)[]) {
 type Clip = { x: number; y: number; width: number; height: number }
 
 /** Takes the pictures of one fight at one size: each brought about by its own steps, so that one failure leaves the rest. */
-async function camera(app: ElectronApplication, dm: Page, folder: string, fightName: string, [width, height]: readonly [number, number]) {
-  const map = MAP_OF[height]
+async function camera(app: ElectronApplication, dm: Page, folder: string, fightName: string, { width, height, map }: Screen) {
   const player = await openWindows(app, dm, (await drawArt(dm, map)).map, width, height)
   const { all, turn } = FIGHTS[fightName]
   const { tokenOf } = await fight(dm, all)
@@ -173,8 +182,8 @@ async function camera(app: ElectronApplication, dm: Page, folder: string, fightN
   // Groups are named after what is in them until the DM renames them; they stand in turn order.
   for (const [i, { name, friendly }] of groups.entries()) {
     const groupId = await player.evaluate((i) => {
-      const { combatants, groups } = window.__playerModel!.combat!
-      return [...new Set(combatants.flatMap((c) => (c.groupId ? [c.groupId] : [])))].map((id) => groups.find((g) => g.id === id)!.id)[i]
+      const { combatants } = window.__playerModel!.combat!
+      return [...new Set(combatants.flatMap((c) => (c.groupId ? [c.groupId] : [])))][i]
     }, i)
     await dispatchFrom(dm, { type: 'renameGroup', groupId, name })
     if (friendly) await dispatchFrom(dm, { type: 'setGroupFriendly', groupId, friendly })
@@ -239,20 +248,18 @@ const TURNS = TWENTY.slice(0, 14).filter((f) => f.hp !== 0)
 /** The same, from the one whose turn it is: a whole Round more would end some of their Conditions. */
 const FROM_NOX = [...TURNS.slice(TURNS.findIndex((f) => f.name === 'Nox')), ...TURNS.slice(0, TURNS.findIndex((f) => f.name === 'Nox'))]
 
-/** The Map of each size, by its height: a light and a dark one. */
-const MAP_OF: Record<number, 'light' | 'dark'> = { 1080: 'light', 800: 'dark' }
 /** The Strip sizes each fight is pictured at besides 1, on the bottom edge: turned, without health words, and piled up. */
 const LARGER: Record<string, StripSize[]> = { five: [2], fourteen: [1.5, 2], twenty: [2, 3], groups: [2] }
 
-for (const size of SIZES)
+for (const screen of SCREENS)
   for (const [name, { turn }] of Object.entries(FIGHTS))
-    test(`Turn Order Strip pictures at ${size.join('x')}: ${name}`, async () => {
+    test(`Turn Order Strip pictures at ${sizeOf(screen)}: ${name}`, async () => {
       test.skip(!shots, 'needs E2E_SHOTS')
       test.setTimeout(170_000)
-      const folder = join(shots!, size.join('x'))
+      const folder = join(shots!, sizeOf(screen))
       mkdirSync(folder, { recursive: true })
       await withApp(async (app, dm) => {
-        const { player, tokenOf, failed, strip, turnTo, along, raised, picture } = await camera(app, dm, folder, name, size)
+        const { player, tokenOf, failed, strip, turnTo, along, raised, picture } = await camera(app, dm, folder, name, screen)
         for (const flipped of [false, true])
           for (const edge of EDGES) {
             const as = `${edge}${flipped ? '-flipped' : ''}`
@@ -297,8 +304,9 @@ for (const size of SIZES)
 
 const COUNTS: Record<string, string> = { five: '5 Combatants', fourteen: '14 Combatants', twenty: '20 Combatants', groups: '20 Combatants, 13 of them in three Groups' }
 const at = (size: string, fight: string, name: string, caption: string): [string, string] => [caption, `${size}/${fight}-${name}.png`]
-const sheetsOf = (size: string, map: string, first: number): [string, Sheet][] => {
-  const [width, height] = size.split('x').map(Number)
+const sheetsOf = (screen: Screen, first: number): [string, Sheet][] => {
+  const { width, height, map } = screen
+  const size = sizeOf(screen)
   const number = (i: number) => `${first + i}`.padStart(2, '0')
   const side = Math.round((width / TABLE_SQUARES) * 1.8)
   return [
@@ -322,19 +330,19 @@ const sheetsOf = (size: string, map: string, first: number): [string, Sheet][] =
     }],
   ]
 }
-const full = '1920x1080'
+const full = sizeOf(LARGE)
 const pairs = <T,>(all: T[], n: number) => Array.from({ length: Math.ceil(all.length / n) }, (_, i) => all.slice(i * n, i * n + n))
 
 const SHEETS: Record<string, Sheet> = {
   '00-windows': {
     title: 'The whole Table View window',
     width: 1200,
-    rows: SIZES.map((s) => s.join('x')).flatMap((s) => [
+    rows: SCREENS.map(sizeOf).flatMap((s) => [
       [at(s, 'five', 'bottom-window', `5 Combatants, ${s}`), at(s, 'twenty', 'bottom-window', `20 Combatants, ${s}`)],
       [at(s, 'fourteen', 'right-window', `14 Combatants on the right edge, ${s}`), at(s, 'groups', 'bottom-window', `Groups, ${s}`)],
     ]),
   },
-  ...Object.fromEntries([...sheetsOf('1920x1080', 'light', 1), ...sheetsOf('1280x800', 'dark', 4)]),
+  ...Object.fromEntries([...sheetsOf(LARGE, 1), ...sheetsOf(SMALL, 4)]),
   '07-raised-cards': {
     title: 'In the fight of 14, everyone taking their turn, at 1920x1080',
     width: 480,

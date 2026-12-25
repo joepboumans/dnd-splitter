@@ -39,14 +39,25 @@ to be read, and in a full hand the cards and Conditions covered the names, which
 - **Room**: the card taking its turn has its full width to itself: the card before it ends where it starts, the next one
   starts where it ends, and the others share the rest. Its name is larger, and larger still in the middle
   when nothing else is on the card.
+  - That name always shows whole, a Group's too: it goes on to more lines between words, and is made smaller until its
+    longest word and all its lines fit. It gets smaller than a waiting card's name only when it would not fit whole at that
+    size, and ends in "…" only below half of it, for a name of an absurd length.
+  - ◎ stands beside a short name and goes below any other, so that it takes no room from a word.
 - **Turning**: when less than three quarters of each
   waiting card would show, all waiting cards turn their text a quarter and show 1.15 in instead of 0.75, as wide as their
   share of the edge, so that none covers another. The raised card and the Round card stay upright.
   - Whether they turn depends on how many cards there are and on the edge, not on whose turn it is: a raised card at an end
     of the hand leaves a little more room, and the cards must not turn and turn back every Round.
   - Below 0.66 in a card, name, health word and icons no longer fit side by side: the health word goes and its colour stays,
-    on every waiting card, so that words do not come and go with Conditions. Icons and chips shrink to the room left.
+    on every waiting card, so that words do not come and go with Conditions. It goes by the share left beside a
+    raised card, also while none is raised, as in the turn of a monster players have not seen: words must not come and go
+    within a Round either. Icons and chips shrink to the room left.
   - Below 0.4 in a card, the cards furthest from the turn pile up, under the nearest one of them.
+  - How far a card is from the turn is counted round the whole order, both ways: after the last card comes the first. So
+    whoever is next always shows whole, also in the last card's turn, when that is the first card, at the other
+    end of the edge. The cards stay in turn order, so in the middle of the order there is a pile at each end of the hand, and
+    near an end of it one pile between the cards that are next and those that just had their turn.
+  - While no card is raised players cannot see who is next, and the pile is at the end of the hand.
   - A turned card's glow reaches less far, as the next card's name is near its edge.
 
 ## Considered options

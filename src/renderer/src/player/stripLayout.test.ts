@@ -181,19 +181,58 @@ describe('turning the waiting cards when the Strip is full', () => {
     expect(handLayout({ ...fight, count: 3, activeIndex: 0, lengthPx: 2000 }).healthWords).toBe(true)
   })
 
+  it('keeps or leaves out the health words for a whole Round, also while an unseen monster takes its turn and no card is raised', () => {
+    // Fourteen at Strip size 2 on a 20 in edge: 0.615 in each with a raised card, 0.661 without.
+    const words = (count: number, lengthPx: number) =>
+      new Set(Array.from({ length: count + 1 }, (_, i) => handLayout({ ...fight, count, activeIndex: i - 1, lengthPx, size: 2 }).healthWords))
+    expect([...words(14, 2000)]).toEqual([false])
+    for (const count of [2, 3, 9, 12, 13, 14, 15, 20]) for (const lengthPx of [1000, 1500, 2000]) expect(words(count, lengthPx).size, `${count} on ${lengthPx}`).toBe(1)
+  })
+
+  /** The cards of a hand that share a place, as `first-last`, and which of them lies on top. */
+  const piles = (cards: ReturnType<typeof handLayout>['cards']) => {
+    const at = new Map<number, number[]>()
+    cards.forEach((c, i) => at.set(Math.round(c.start), [...(at.get(Math.round(c.start)) ?? []), i]))
+    return [...at.values()].filter((p) => p.length > 1).map((p) => ({ from: p[0], to: p[p.length - 1], top: p.reduce((a, b) => (cards[b].z > cards[a].z ? b : a)) }))
+  }
+
   it('piles up the cards furthest from the turn when each would get less than 0.4 in', () => {
     // 200 px for the Round card and the raised one leave 400 for 19: ten places, five on each side of the raised card.
     const { cards } = handLayout({ ...fight, count: 20, activeIndex: 9, lengthPx: 600 })
     expect(starts({ cards }).map(Math.round)).toEqual([75, 75, 75, 75, 75, 115, 155, 195, 235, 275, 400, 440, 480, 520, 560, 560, 560, 560, 560, 560])
     for (const c of cards) if (!c.raised) expect(c.width).toBeCloseTo(40)
     // In each pile the card nearest the turn lies on top, whole.
-    const top = (from: number, to: number) => cards.slice(from, to).reduce((a, b) => (b.z > a.z ? b : a))
-    expect(top(0, 5)).toBe(cards[4])
-    expect(top(14, 20)).toBe(cards[14])
+    expect(piles(cards)).toEqual([{ from: 0, to: 4, top: 4 }, { from: 14, to: 19, top: 14 }])
     expect(cards.map((c) => (c.covered ? 1 : 0)).join('')).toBe('11110000000000011111')
-    // At an end of the turn order, all the places are on the one side.
-    expect(new Set(starts(handLayout({ ...fight, count: 20, activeIndex: 0, lengthPx: 600 }))).size).toBe(11)
-    expect(new Set(starts(handLayout({ ...fight, count: 20, activeIndex: 18, lengthPx: 600 }))).size).toBe(11)
+  })
+
+  it('counts how far a card is from the turn round the whole order: at an end of it the pile is in the middle, not on who is next', () => {
+    // The last card's turn: the first five are next, the four before it just had theirs, and the rest lie between them.
+    const last = handLayout({ ...fight, count: 20, activeIndex: 19, lengthPx: 600 }).cards
+    expect(starts({ cards: last }).map(Math.round)).toEqual([75, 115, 155, 195, 235, ...Array.from({ length: 10 }, () => 275), 315, 355, 395, 435, 475])
+    expect(piles(last)).toEqual([{ from: 5, to: 14, top: 14 }])
+    // The first card's: the same, and the last one, which had its turn before it, keeps its place too.
+    expect(piles(handLayout({ ...fight, count: 20, activeIndex: 0, lengthPx: 600 }).cards)).toEqual([{ from: 6, to: 15, top: 15 }])
+  })
+
+  it('turned, always shows the next card whole, wrapping round, with the cards in order and none over another outside a pile', () => {
+    for (const flipped of [false, true])
+      for (const count of [2, 3, 8, 14, 20, 40])
+        for (const lengthPx of [250, 290, 400, 600, 900].filter((lengthPx) => handLayout({ ...fight, count, activeIndex: 0, lengthPx }).turned))
+          for (let activeIndex = 0; activeIndex < count; activeIndex++) {
+            const at = JSON.stringify({ flipped, count, lengthPx, activeIndex })
+            const { cards } = handLayout({ count, activeIndex, lengthPx, inchPx: 100, flipped })
+            const next = cards[(activeIndex + 1) % count]
+            expect(next.covered, at).toBe(0)
+            expect(cards.filter((c) => c !== next && c.z > next.z && c.start < next.start + next.width - 1e-6 && c.start + c.width > next.start + 1e-6), at).toEqual([])
+            const inOrder = flipped ? [...cards].reverse() : cards
+            for (let i = 1; i < count; i++) {
+              const [a, b] = [inOrder[i - 1], inOrder[i]]
+              const piled = Math.abs(a.start - b.start) < 1e-6
+              expect(piled || b.start >= a.start + a.width - a.covered - 1e-6, at).toBe(true)
+            }
+            for (const c of cards) expect(c.start + c.width, at).toBeLessThanOrEqual(lengthPx + 1e-6)
+          }
   })
 
   it('with more Combatants than fit, keeps the active card and its neighbours in full view on the edge', () => {

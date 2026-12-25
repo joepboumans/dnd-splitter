@@ -12,7 +12,7 @@ import { INK } from '../render/edgedLine'
 import { mapColour } from '../render/mapColours'
 import { MAP_FONT, MAP_NUMBER_FONT } from '../render/mapFonts'
 import { conditionIconBlob, ImageUrls } from '../render/tokenImage'
-import { type Chip, chipLabels, chipsSize, chipWidth, conditionLine, conditionsShown, healthFill, iconsSize, iconsWidth, nameColour, nameSize, sideColour, type StripConditionIcon } from './stripLook'
+import { type Chip, chipLabels, chipsSize, chipWidth, conditionLine, conditionsShown, healthFill, iconsSize, iconsWidth, nameAlone, nameColour, raisedName, sideColour, SIZES, type StripConditionIcon, TEXT_IN } from './stripLook'
 
 /** A rectangle on the page, in CSS pixels. */
 export interface Box {
@@ -22,15 +22,16 @@ export interface Box {
   height: number
 }
 
-/** Text height on a card, in inches at Table Scale. */
-const TEXT_IN = 0.17
+const { name: NAME, disc: DISC, below: BELOW, health: HEALTH, lines: LINES, icon: ICON, chip: CHIP } = SIZES
 /** What a card keeps free at both sides of the text below its name, in heights of its text. */
-const SIDE_PADDING = 0.6
-/** The height of a waiting card's name, with what is kept free above and below it and above the card's edge, in heights of its text. */
-const NAME_HEIGHT = 1.9
+const SIDE_PADDING = NAME.side + BELOW.end
+/** What stays free at the edge of a waiting card, past its icons or chips. */
+const FOOT = 0.2
+/** The height of a waiting card's name, with what is free above and below it and at the card's edge, in heights of its text. */
+const NAME_HEIGHT = NAME.above + NAME.lineHeight + NAME.under + BELOW.above + BELOW.row + FOOT
 /** The same across a turned card, whose name row is lower, and what a health word takes there. */
-const TURNED_NAME_HEIGHT = 1.6
-const HEALTH_WORD_HEIGHT = 1.04
+const TURNED_NAME_HEIGHT = NAME.turnedAbove + NAME.lineHeight + NAME.turnedUnder + BELOW.turnedAbove + BELOW.turnedRow + FOOT
+const HEALTH_WORD_HEIGHT = HEALTH.text * (HEALTH.lineHeight + HEALTH.turnedUnder)
 
 /**
  * CSS transform (origin top left) taking the strip, laid out as if on the bottom edge (`length` long, `thickness`
@@ -52,11 +53,14 @@ export function edgeTransform(edge: StripEdge, width: number, height: number, th
 
 /** The light edge of a card, inside a dark one, so it stands out on any Map. */
 const LIGHT = '#f4f1ea'
+/** The picture in a square Condition Icon fills it, edge to edge. */
+const ICON_PICTURE = ICON.height - 2 * ICON.border
 
-// Set on the strip as it is drawn: --turn, --turn-ink (text on it), --condition and --custom-condition, the Theme's colours of the turn ring and of
-// the ground of a Condition Icon. On a card, --ink is its name's colour, --name-size the size of its name, --width
-// its size along the strip, and --covered how much of its end the next card lies over. The strip is cut off at the edge of the Table Display, but toward
-// the Map the raised card's point and a card's glow reach past it. A card's face is behind its outline (z-index -1).
+// Set on the strip as it is drawn: --turn, --turn-ink (text on it), --condition and --custom-condition, the Theme's
+// colours of the turn ring and of the ground of a Condition Icon. On a card, --ink is its name's colour, --width its size
+// along the strip, and --covered how much of its end the next card lies over; on a raised one --name-size is the size of
+// its name and --name-lines the lines that may take. The strip is cut off at the edge of the Table Display, but toward the
+// Map the raised card's point and a card's glow reach past it. A card's face is behind its outline (z-index -1).
 const STYLE = `
 .turn-order-strip { position: fixed; left: 0; top: 0; transform-origin: 0 0; clip-path: inset(-2em 0 0 0); pointer-events: none;
   font-family: ${MAP_FONT}; z-index: 1; }
@@ -66,7 +70,7 @@ const STYLE = `
   color: var(--ink); border-radius: 0.35em;
   outline: var(--edge) solid ${LIGHT}; outline-offset: calc(-1 * var(--edge)); box-shadow: var(--dark); transition: top 0.25s ease-out, left 0.25s ease-out; }
 .turn-order-strip .face { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; overflow: hidden;
-  z-index: -1; border-radius: 0.35em; line-height: 1.2; transition: height 0.25s ease-out; }
+  z-index: -1; border-radius: 0.35em; line-height: ${NAME.lineHeight}; transition: height 0.25s ease-out; }
 .turn-order-strip .round { --ink: ${LIGHT}; background: #1d1a14; font-weight: 700; text-align: center; }
 .turn-order-strip .round .face { justify-content: center; padding-right: var(--covered); }
 .turn-order-strip .round-number { font-family: ${MAP_NUMBER_FONT}; }
@@ -78,21 +82,21 @@ const STYLE = `
 .turn-order-strip li.dead { background: #5a5a5a !important; }
 .turn-order-strip li.dead .face { filter: grayscale(1); opacity: 0.6; }
 .turn-order-strip .dead .name { text-decoration: line-through; text-decoration-thickness: 0.1em; }
-.turn-order-strip .name-row { flex: none; display: flex; align-items: center; gap: 0.25em; padding: 0.2em calc(0.25em + var(--covered)) 0.1em 0.45em; }
+.turn-order-strip .name-row { flex: none; display: flex; align-items: center; gap: ${DISC.above}em ${DISC.beside}em;
+  padding: ${NAME.above}em calc(0.25em + var(--covered)) ${NAME.under}em ${NAME.side}em; }
 .turn-order-strip .name { flex: 0 1 auto; min-width: 0; font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The card taking its turn: a larger name, on more lines when it is long; alone on the card, in the middle of it. */
-.turn-order-strip .face > .name-row .name { font-size: calc(1em * var(--name-size)); }
-.turn-order-strip li[aria-current="step"] .face > .name-row { padding-right: 0.45em; }
-.turn-order-strip li[aria-current="step"] .face > .name-row .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--name-lines); white-space: normal;
-  overflow-wrap: anywhere; line-height: 1.15; }
-.turn-order-strip li[aria-current="step"].alone .face > .name-row { flex: 1; justify-content: center; }
+/* The card taking its turn: a larger name, on more lines when it is long, with ◎ below it when both do not fit on one; alone on the card, in the middle of it. */
+.turn-order-strip li[aria-current="step"] .face > .name-row { flex-wrap: wrap; padding-right: ${NAME.side}em; }
+.turn-order-strip li[aria-current="step"] .face > .name-row .name { font-size: calc(1em * var(--name-size)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--name-lines);
+  white-space: normal; overflow-wrap: anywhere; line-height: ${NAME.raisedLineHeight}; }
+.turn-order-strip li[aria-current="step"].alone .face > .name-row { flex: 1; justify-content: center; align-content: center; }
 .turn-order-strip li[aria-current="step"].alone .face > .name-row .name { text-align: center; }
-.turn-order-strip .concentrating { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 1.1em;
-  height: 1.1em; border: 0.1em solid #fff; border-radius: 50%; background: ${CONCENTRATION_BLUE_CSS}; color: #fff; }
-.turn-order-strip .below { flex: 1 0 auto; padding: 0.08em calc(0.15em + var(--covered)) 0 0.45em; }
-.turn-order-strip .health-part { border-top: 0.1em solid ${INK}; color: ${INK}; }
-.turn-order-strip .health { display: block; font-size: 0.8em; font-weight: 700; white-space: nowrap; }
-.turn-order-strip .lines { display: flex; flex-direction: column; gap: 0.02em; min-width: 0; font-size: min(0.66em, 3.4em / var(--count)); font-weight: 500; line-height: 1.2; }
+.turn-order-strip .concentrating { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: ${DISC.size}em;
+  height: ${DISC.size}em; border: 0.1em solid #fff; border-radius: 50%; background: ${CONCENTRATION_BLUE_CSS}; color: #fff; }
+.turn-order-strip .below { flex: 1 0 auto; padding: ${BELOW.above}em calc(${BELOW.end}em + var(--covered)) 0 ${NAME.side}em; }
+.turn-order-strip .health-part { border-top: ${BELOW.line}em solid ${INK}; color: ${INK}; }
+.turn-order-strip .health { display: block; font-size: ${HEALTH.text}em; line-height: ${HEALTH.lineHeight}; font-weight: 700; white-space: nowrap; }
+.turn-order-strip .lines { display: flex; flex-direction: column; gap: ${LINES.gap}em; min-width: 0; font-size: min(${LINES.text}em, ${LINES.together}em / var(--count)); font-weight: 500; line-height: ${LINES.lineHeight}; }
 .turn-order-strip .line { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
 .turn-order-strip .condition-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .turn-order-strip .ends { flex: none; white-space: pre; }
@@ -103,34 +107,34 @@ const STYLE = `
 .turn-order-strip .line img.icon { object-fit: cover; border-radius: 0.15em; }
 .turn-order-strip .line .letters { font-size: 0.72em; font-weight: 700; letter-spacing: -0.02em; line-height: 1;
   border-bottom: 0.08em solid currentColor; }
-.turn-order-strip .conditions { display: flex; flex-wrap: wrap; gap: 0.22em; padding: 0.12em 0 0 0.05em; }
-.turn-order-strip .condition { flex: none; display: inline-flex; align-items: center; box-sizing: border-box; height: 1.35em; border: 0.07em solid #fff;
-  border-radius: 0.28em; box-shadow: 0 0 0 0.07em ${INK}; background: var(--condition); color: #fff; overflow: hidden; }
+.turn-order-strip .conditions { display: flex; flex-wrap: wrap; gap: ${ICON.gap}em; padding: ${BELOW.row}em 0 0 0.05em; }
+.turn-order-strip .condition { flex: none; display: inline-flex; align-items: center; box-sizing: border-box; height: ${ICON.height}em; border: ${ICON.border}em solid #fff;
+  border-radius: 0.28em; box-shadow: 0 0 0 ${ICON.border}em ${INK}; background: var(--condition); color: #fff; overflow: hidden; }
 .turn-order-strip .condition.custom { background: var(--custom-condition); }
-.turn-order-strip .condition .icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.21em; height: 1.21em; }
+.turn-order-strip .condition .icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: ${ICON_PICTURE}em; height: ${ICON_PICTURE}em; }
 .turn-order-strip .condition .icon svg { width: 90%; height: 90%; }
 .turn-order-strip .condition img.icon { object-fit: cover; }
 .turn-order-strip .condition .letters { font-size: 0.8em; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
-.turn-order-strip .condition .turns { font-size: 0.95em; font-weight: 700; line-height: 1; letter-spacing: -0.05em; padding: 0 0.2em 0 0.1em; }
+.turn-order-strip .condition .turns { font-size: ${ICON.turns}em; font-weight: 700; line-height: 1; letter-spacing: -0.05em; padding: 0 ${ICON.afterTurns}em 0 ${ICON.beforeTurns}em; }
 /* A Group's members: chips while it waits, and a row each on its turn. */
-.turn-order-strip .chips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0.22em; padding-top: 0.12em; }
-.turn-order-strip .chip { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 0.2em; height: 1.3em; max-width: 100%; padding: 0 0.25em;
+.turn-order-strip .chips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: ${CHIP.gap}em; padding-top: ${BELOW.row}em; }
+.turn-order-strip .chip { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: ${CHIP.beforeDisc}em; height: ${CHIP.height}em; max-width: 100%; padding: 0 ${CHIP.side}em;
   border-radius: 0.25em; box-shadow: 0 0 0 0.07em ${INK}; font-family: ${MAP_NUMBER_FONT}; font-weight: 700; line-height: 1; white-space: nowrap; }
 .turn-order-strip .chip .label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; text-decoration: inherit; }
-.turn-order-strip .chip .concentrating { width: 1em; height: 1em; font-family: ${MAP_FONT}; }
+.turn-order-strip .chip .concentrating { width: ${CHIP.disc}em; height: ${CHIP.disc}em; font-family: ${MAP_FONT}; }
 .turn-order-strip .chip.dead, .turn-order-strip .member.dead .member-health { text-decoration: line-through; text-decoration-thickness: 0.12em; }
-/* The rows share the height below the name (cqh), up to a size, and all they hold is sized by theirs: --chip and --icons
-   are how wide the widest chip and a row's icons are, in heights of their own text. */
 /* A full Strip's waiting cards: their text runs from the edge toward the Map, across a card as narrow as it needs to be. */
 .turn-order-strip .turned { --covered: 0px; right: auto; border-radius: 0 0.35em 0.35em 0; transform-origin: 0 0; transition: none; }
 .turn-order-strip.flipped .turned { border-radius: 0.35em 0 0 0.35em; }
 /* The next card's name is near its edge, so a glow reaches less far over it. */
 .turn-order-strip .card:has(> .turned) { --glow: 0.5em 0.3em; }
-.turn-order-strip .turned .name-row { padding-top: 0.1em; padding-bottom: 0.04em; }
-.turn-order-strip .turned .below { padding-top: 0.03em; }
+.turn-order-strip .turned .name-row { padding-top: ${NAME.turnedAbove}em; padding-bottom: ${NAME.turnedUnder}em; }
+.turn-order-strip .turned .below { padding-top: ${BELOW.turnedAbove}em; }
 /* Clear of the dark edge of the icons beside it. */
-.turn-order-strip .turned .health { margin-bottom: 0.1em; }
-.turn-order-strip .turned .conditions, .turn-order-strip .turned .chips { padding-top: 0.04em; }
+.turn-order-strip .turned .health { margin-bottom: ${HEALTH.turnedUnder}em; }
+.turn-order-strip .turned .conditions, .turn-order-strip .turned .chips { padding-top: ${BELOW.turnedRow}em; }
+/* A Group's rows share the height below the name (cqh), up to a size, and all they hold is sized by theirs: --chip and
+   --icons are how wide the widest chip and a row's icons are, in heights of their own text. */
 .turn-order-strip .members { flex: 1 1 0; min-height: 0; margin-bottom: 0.3em; padding-right: 0.35em; padding-left: 0.35em; padding-top: 0; container-type: size; }
 .turn-order-strip .member { --row: min(2em, 100cqh / var(--count)); --chip-text: min(var(--row) * 0.66, 42cqw / var(--chip)); --beside: calc(100cqw - var(--chip) * var(--chip-text) - 0.5em);
   box-sizing: border-box; display: flex; align-items: center; gap: 0.2em; height: var(--row); padding: 0 0.1em; border-radius: 0.25em; }
@@ -146,7 +150,7 @@ const STYLE = `
 .turn-order-strip .members.tall .many .member-health { font-size: min(var(--row) * 0.34, var(--beside) / 7.4); }
 .turn-order-strip .members.tall .many .conditions { flex-wrap: wrap; font-size: min(var(--row) * 0.2, var(--beside) * 1.6 / var(--icons)); }
 /* No border: the browser draws one at least a pixel wide, which many small icons have no room for. */
-.turn-order-strip .member .condition { border: 0; padding: 0.07em; box-shadow: inset 0 0 0 0.07em #fff, 0 0 0 0.07em ${INK}; }
+.turn-order-strip .member .condition { border: 0; padding: ${ICON.border}em; box-shadow: inset 0 0 0 ${ICON.border}em #fff, 0 0 0 ${ICON.border}em ${INK}; }
 .turn-order-strip .member.active { background: var(--turn); color: var(--turn-ink); }
 @keyframes strip-flash-worse { 0%, 100% { box-shadow: var(--dark), 0 0 0 0 transparent; } 20%, 60% { box-shadow: var(--dark), 0 0 var(--glow) #ff3b30; } }
 @keyframes strip-flash-better { 0%, 100% { box-shadow: var(--dark), 0 0 0 0 transparent; } 20%, 60% { box-shadow: var(--dark), 0 0 var(--glow) #34c759; } }
@@ -249,7 +253,7 @@ export class TurnOrderStrip {
       const room = turned
         ? { width: shown / textPx - SIDE_PADDING, height: width / textPx - TURNED_NAME_HEIGHT }
         : { width: (width - covered) / textPx - SIDE_PADDING, height: shown / textPx - NAME_HEIGHT }
-      fill(kept, c, { room, turned: turned && !raised, healthWord: hand.healthWords || raised }, (id) => this.icons.get(id))
+      fill(kept, c, { room, raised, turned: turned && !raised, healthWord: hand.healthWords || raised }, (id) => this.icons.get(id))
       kept.card.style.setProperty('--covered', px(covered))
       // A card that lies all under others stays there while it glows.
       kept.card.style.setProperty('--glow-z', String(covered < width ? stripCardList.length + 2 : z))
@@ -277,9 +281,10 @@ interface Room {
   height: number
 }
 
-/** How a card is written: with what `room` below its name, its text `turned` or upright, and with its health word or only its colour. */
+/** How a card is written: with what `room` below its name, `raised` on its turn, its text `turned` or upright, and with its health word or only its colour. */
 interface Writing {
   room: Room
+  raised: boolean
   turned: boolean
   healthWord: boolean
 }
@@ -293,34 +298,42 @@ type IconUrl = (iconId: string) => string | null
  * taking its turn, and in the middle of it when nothing is below. No image (ADR-0014).
  */
 function fill({ card, cardFace }: Card, c: StripCard, writing: Writing, iconUrl: IconUrl) {
-  const dead = c.kind === 'group' ? c.dead : c.combatant.dead
-  const name = c.kind === 'group' ? c.name : c.combatant.name
-  const alone = c.kind === 'combatant' && !c.combatant.health && !c.combatant.conditions.length
-  card.className = ['card', c.kind === 'group' ? 'group' : c.combatant.kind, dead && 'dead', alone && 'alone'].filter(Boolean).join(' ')
-  // Many Conditions or members leave less room for a raised card's name.
-  const roomy = c.kind === 'group' ? c.members.length <= 4 : c.combatant.conditions.length <= 3
-  card.style.setProperty('--name-lines', alone ? '4' : roomy ? '3' : '2')
-  card.style.setProperty('--name-size', String(nameSize(name, { raised: c.active, alone, group: c.kind === 'group', concentrating: c.kind === 'combatant' && c.combatant.concentrating })))
+  const { kind, name, dead, concentrating, below } = written(c, writing, iconUrl)
+  card.className = ['card', kind, dead && 'dead', nameAlone(c) && 'alone'].filter(Boolean).join(' ')
   card.setAttribute('aria-label', name)
-  if (c.active) card.setAttribute('aria-current', 'step')
-  else card.removeAttribute('aria-current')
+  if (writing.raised) {
+    const { size, lines } = raisedName(c)
+    card.setAttribute('aria-current', 'step')
+    card.style.setProperty('--name-size', String(size))
+    card.style.setProperty('--name-lines', String(lines))
+  } else card.removeAttribute('aria-current')
   const side = sideColour(c)
   card.style.setProperty('--ink', nameColour(side))
   card.style.background = side
   cardFace.style.background = side
-  cardFace.replaceChildren(...(c.kind === 'group' ? [nameRow(name), c.active ? memberRows(c.members, iconUrl) : memberChips(c.members, writing.room)] : [nameRow(name, c.combatant.concentrating), ...(alone ? [] : [belowName(c.combatant, writing, iconUrl)])]))
+  cardFace.replaceChildren(nameRow(name, concentrating), ...below)
   if (cardFace.parentNode !== card) card.append(cardFace)
 }
 
+/** What a card says, a Combatant's or a Group's: `below` its name is nothing when the name is alone on it. */
+function written(c: StripCard, writing: Writing, iconUrl: IconUrl): { kind: string; name: string; dead: boolean; concentrating?: boolean; below: HTMLElement[] } {
+  if (c.kind === 'group') {
+    const below = writing.raised ? memberRows(c.members, iconUrl) : memberChips(c.members, writing.room)
+    return { kind: 'group', name: c.name, dead: c.dead, below: [below] }
+  }
+  const { kind, name, dead, concentrating } = c.combatant
+  return { kind, name, dead, concentrating, below: nameAlone(c) ? [] : [belowName(c.combatant, writing, iconUrl)] }
+}
+
 /** The rest of a Combatant's card: its health part, filled with its Health Description's colour, or just its Conditions. */
-function belowName(c: StripCombatantView, { room, turned, healthWord }: Writing, iconUrl: IconUrl): HTMLElement {
-  const fill = healthFill(c)
-  const below = div(fill ? 'below health-part' : 'below')
-  if (fill) below.style.background = fill
+function belowName(c: StripCombatantView, { room, raised, turned, healthWord }: Writing, iconUrl: IconUrl): HTMLElement {
+  const healthColour = healthFill(c)
+  const below = div(healthColour ? 'below health-part' : 'below')
+  if (healthColour) below.style.background = healthColour
   const word = healthWord ? c.health : null
   if (word) below.append(span('health', word))
   if (c.conditions.length) {
-    const shown = conditionsShown(c.conditions.length, { raised: c.active, turned })
+    const shown = conditionsShown(c.conditions.length, { raised, turned })
     if (shown === 'icons') {
       const icons = conditionIcons(c.conditions, iconUrl)
       // Many are smaller, so that they fit.
@@ -334,7 +347,8 @@ function belowName(c: StripCombatantView, { room, turned, healthWord }: Writing,
 
 /**
  * A name, with ◎ on a blue disc after it while Concentrating (a symbol only, never the spell or its duration). The disc
- * sits beside the name rather than in it, so a long name cut short with "…" keeps it.
+ * stands beside the name rather than in it, so a waiting card's long name cut short with "…" keeps it. On a raised card it
+ * goes below a name that leaves it no room (`raisedName`).
  */
 function nameRow(name: string, concentrating = false): HTMLElement {
   const row = div('name-row')
@@ -356,11 +370,11 @@ function concentratingMark(): HTMLElement {
  * Concentrating, struck through when Dead. One with a hidden Health Description has the colours of what it is on.
  */
 function chipsOf(members: StripCombatantView[]): HTMLElement[] {
-  const held = chipsHold(members)
+  const held = chipContents(members)
   return members.map((m, i) => {
     const chip = div(m.dead ? 'chip dead' : 'chip')
-    const fill = healthFill(m)
-    if (fill) Object.assign(chip.style, { background: fill, color: INK })
+    const healthColour = healthFill(m)
+    if (healthColour) Object.assign(chip.style, { background: healthColour, color: INK })
     chip.append(span('label', held[i].label))
     if (m.concentrating) chip.append(concentratingMark())
     return chip
@@ -368,7 +382,7 @@ function chipsOf(members: StripCombatantView[]): HTMLElement[] {
 }
 
 /** What each member's chip holds. */
-const chipsHold = (members: StripCombatantView[]): Chip[] => {
+const chipContents = (members: StripCombatantView[]): Chip[] => {
   const labels = chipLabels(members.map((m) => m.name))
   return members.map((m, i) => ({ label: labels[i], concentrating: m.concentrating }))
 }
@@ -377,7 +391,7 @@ const chipsHold = (members: StripCombatantView[]): Chip[] => {
 function memberChips(members: StripCombatantView[], room: Room): HTMLElement {
   const below = div('below')
   const chips = div('chips')
-  chips.style.fontSize = `${chipsSize(chipsHold(members), room)}em`
+  chips.style.fontSize = `${chipsSize(chipContents(members), room)}em`
   chips.append(...chipsOf(members))
   below.append(chips)
   return below
@@ -392,7 +406,7 @@ function memberRows(members: StripCombatantView[], iconUrl: IconUrl): HTMLElemen
   const tall = members.length <= 4 && members.some((m) => m.conditions.length)
   const rows = div(tall ? 'below members tall' : 'below members')
   rows.style.setProperty('--count', String(members.length))
-  rows.style.setProperty('--chip', String(Math.max(...chipsHold(members).map(chipWidth))))
+  rows.style.setProperty('--chip', String(Math.max(...chipContents(members).map(chipWidth))))
   const chips = chipsOf(members)
   rows.append(
     ...members.map((m, i) => {
@@ -462,8 +476,8 @@ const turnsOf = (conditions: StripConditionView[]) => conditions.map((c) => cond
 const SVG = 'http://www.w3.org/2000/svg'
 
 /**
- * A Condition Icon with no disc, border or outline: a built-in one in the text's colour, an upload as it is with slightly rounded corners, or an imageless Custom
- * Condition's two letters, underlined. The name beside it says what it is.
+ * The bare picture of a Condition: a built-in one in the text's colour, an upload as it is, or an imageless Custom
+ * Condition's two letters. A written line has it before the name; `conditionIcons` puts it in a bordered square on a ground.
  */
 function iconOf(icon: StripConditionIcon, iconUrl: IconUrl): HTMLElement | SVGElement {
   if (icon.kind === 'upload') {

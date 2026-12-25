@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { stripCards } from '../../../core/turnOrderStrip'
-import type { StripCombatantView, StripGroupView, TurnOrderStripView } from '../../../core/types'
+import type { StripCombatantView, StripConditionView, StripGroupView, TurnOrderStripView } from '../../../core/types'
 import { BUILT_IN_ICONS } from '../render/conditionIcons'
-import { chipLabels, chipsSize, conditionLine, conditionsShown, healthFill, healthFlashes, iconsSize, nameColour, nameSize, sideColour } from './stripLook'
+import { chipLabels, chipsSize, conditionLine, conditionsShown, healthFill, healthFlashes, iconsSize, nameColour, raisedName, sideColour } from './stripLook'
 
 const combatant = (id: string, changes: Partial<StripCombatantView> = {}): StripCombatantView => ({
   id,
@@ -160,36 +160,62 @@ describe('the size of the Condition Icons on a waiting card (ADR-0039)', () => {
   })
 })
 
-describe('the size of the name on a card, against a waiting card’s', () => {
-  it('is larger on the card taking its turn, and larger still with nothing else to show', () => {
-    expect(nameSize('Ogre', { raised: false, alone: true })).toBe(1)
-    expect(nameSize('Ogre', { raised: true, alone: false })).toBe(1.35)
-    expect(nameSize('Ogre', { raised: true, alone: true })).toBe(1.9)
+describe('the name on the card taking its turn, against one on a waiting card (ADR-0039)', () => {
+  const conditions = (count: number) => Array.from({ length: count }, (): StripConditionView => ({ kind: '5e', condition: 'poisoned', turnsLeft: null }))
+  const monster = (name: string, changes: Partial<StripCombatantView> = {}) => raisedName(card(combatant('m', { name, ...changes })))
+  /** A PC without Conditions: only its name is on the card. */
+  const alone = (name: string, changes: Partial<StripCombatantView> = {}) => monster(name, { kind: 'pc', health: null, ...changes })
+  const group = (name: string) => raisedName(stripCards(view([combatant('g1', { groupId: 'grp' }), combatant('g2', { groupId: 'grp' })], [{ id: 'grp', name, friendly: false }]))[0])
+
+  it('is larger, and larger still with nothing else to show', () => {
+    expect(monster('Ogre')).toEqual({ size: 1.35, lines: 1 })
+    expect(alone('Ogre')).toEqual({ size: 1.9, lines: 1 })
   })
 
-  it('is smaller for a long word, so that it need not be broken, but never smaller than on a waiting card', () => {
-    const size = nameSize('Brother Bartholomew', { raised: true, alone: true })
-    expect(size).toBeLessThan(1.35)
-    expect(size).toBeGreaterThanOrEqual(1)
-    expect(nameSize('Bartholomewsson', { raised: true, alone: false })).toBe(1)
-    // Several short words go on several lines, at full size.
-    expect(nameSize('Old Tom Reed', { raised: true, alone: true })).toBe(1.9)
+  it('goes on to more lines between words, and is only smaller when it would not fit whole', () => {
+    // In Space Grotesk Bold "Captain of" is 5.35 heights of its text wide and "the Marsh" 5.0, of the 6.4 across a card.
+    const captain = monster('Bandit Captain of the Marsh', { conditions: conditions(3) })
+    expect(captain.lines).toBe(3)
+    expect(captain.size).toBeGreaterThan(1)
+    expect(alone('Old Tom Reed')).toEqual({ size: 1.9, lines: 3 })
+    const longer = monster('Bandit Captain of the Great Salt Marsh', { conditions: conditions(10) })
+    expect(longer.size).toBeLessThan(1)
+    expect(longer.size).toBeGreaterThan(0.6)
   })
 
-  it('leaves room for ◎ beside it, so that Concentrating does not break a word either', () => {
-    expect(nameSize('Druid', { raised: true, alone: false, concentrating: true })).toBe(1.35)
-    // Seven heights of text across a card, less its padding and ◎, for letters some 0.6 wide.
-    for (const [name, alone] of [['Shaman', false], ['Shaman', true], ['Elowen Nightbreeze', true]] as const) {
-      const word = Math.max(...name.split(' ').map((w) => w.length))
-      expect(nameSize(name, { raised: true, alone, concentrating: true }) * word * 0.6, name).toBeLessThan(5)
+  it('is never broken within a word: a long one makes it smaller, below a waiting one’s size only when it would not fit whole at that', () => {
+    // "Nightbreeze" is 5.88 heights of its text wide, "Bartholomewsson" 8.69.
+    expect(monster('Nightbreeze').size).toBeCloseTo(6.4 / 5.88, 1)
+    expect(monster('Bartholomewsson').size).toBeCloseTo(6.4 / 8.69, 1)
+    expect(monster('Bartholomewsson').lines).toBe(1)
+  })
+
+  it('is as large while Concentrating, with ◎ below it where it does not fit beside it', () => {
+    for (const name of ['Druid', 'Shaman', 'Elowen Nightbreeze']) {
+      expect(monster(name, { concentrating: true, conditions: conditions(2) }), name).toEqual(monster(name, { conditions: conditions(2) }))
+      expect(alone(name, { concentrating: true }), name).toEqual(alone(name))
     }
-    expect(nameSize('Shaman', { raised: true, alone: false, concentrating: true })).toBeGreaterThan(1.2)
-    expect(nameSize('Elowen Nightbreeze', { raised: false, alone: false, concentrating: true })).toBe(1)
+    expect(monster('Elowen Nightbreeze', { concentrating: true }).size).toBeGreaterThan(1)
   })
 
-  it('is not larger for a long Group’s name, as the rows of its members need the height', () => {
-    expect(nameSize('Goblins and Wolves', { raised: true, alone: false, group: true })).toBe(1.35)
-    expect(nameSize('Raiders of the Red Hand', { raised: true, alone: false, group: true })).toBe(1)
+  it('leaves the rows of a Group’s members their height, and shows a long name whole', () => {
+    expect(group('Goblins')).toEqual({ size: 1.35, lines: 1 })
+    expect(group('Goblins and Wolves').lines).toBe(2)
+    expect(group('Goblins and Wolves').size).toBeGreaterThan(1.1)
+    const long = group('Raiders of the Red Hand')
+    expect(long.size).toBeGreaterThanOrEqual(1)
+    expect(long.size * long.lines).toBeLessThan(3.2)
+  })
+
+  it('only ends in "…" for a name of an absurd length, at half the size of a waiting one', () => {
+    const absurd = 'The Most Honourable and Terrible '.repeat(12)
+    expect(monster(absurd).size).toBe(0.5)
+    expect(monster(absurd).lines).toBeGreaterThan(5)
+    expect(monster('The Most Honourable and Terrible Captain of the Seven Drowned Bells').size).toBeGreaterThan(0.5)
+  })
+
+  it('knows accented letters by the letter they are on', () => {
+    expect(monster('Élöwén Nïghtbreeze')).toEqual(monster('Elowen Nightbreeze'))
   })
 })
 

@@ -830,8 +830,9 @@ export interface StripCombatantView {
   /** A Dead monster, greyed until the DM removes it; false while its Health Description is hidden. */
   dead: boolean
   /**
-   * The 5e conditions and the Custom Conditions players see (ADR-0025), each one line: its Condition Icon, name and
-   * turns left (ADR-0032); never free-text tags.
+   * The 5e conditions and the Custom Conditions players see (ADR-0025), with their Condition Icon, name and turns left:
+   * written out on the card taking its turn, and when waiting one written and more as icons, or only icons on a turned
+   * card (ADR-0039); never free-text tags.
    */
   conditions: StripConditionView[]
   /** Set while it is Concentrating: a symbol only, never the spell or its duration. */

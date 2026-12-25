@@ -6,22 +6,61 @@ import { pickTheme, showTableViewWindow, startCombat, windowFor, withApp, settle
 import { coloursIn, dispatch, hex, is, pixelsAt, rgb, rgba } from './pixels'
 import { solidPng } from './pngFixture'
 
-/** A 700 x 700 Map revealed all over, with `count` Goblin Tokens on it; returns the Area's id. */
-async function arenaWithGoblins(dm: Page, count: number): Promise<string> {
-  const png = [...solidPng(700, 700, [60, 90, 60])]
-  return dm.evaluate(
-    async ({ bytes, count }) => {
-      const api = window.dndSplitter
-      const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
-      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
-      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-      const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
-      if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
-      for (let i = 0; i < count; i++) await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 35 + 70 * (i % 10), y: 35 + 70 * Math.floor(i / 10) } })
-      return area.ok ? area.result.createdId! : ''
-    },
-    { bytes: png, count },
-  )
+/** The colour of the Map's ground where it does not matter. */
+const GREEN: Ground = [60, 90, 60]
+type Ground = readonly [number, number, number]
+const abilities = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }
+/** A monster with 20 HP. */
+const fighter = (name: string) => ({ id: name.toLowerCase(), name, size: 'medium', ac: 12, hp: 20, speed: '30 ft.', abilities }) as const
+/** The middle of a Square of the Map, 10 to a row. */
+const square = (i: number) => ({ x: 35 + 70 * (i % 10), y: 35 + 70 * Math.floor(i / 10) })
+
+/** Once the DM View is up, a 700 x 700 Map of one `ground` colour, its upper `revealed` pixels revealed; returns the id of the Area that covers those. */
+async function arena(dm: Page, ground: Ground = GREEN, revealed = 700): Promise<string> {
+  await expect(dm.locator('.map-host canvas')).toBeVisible()
+  // The bytes go as a plain list, and are made into what a Command takes in the page.
+  await dm.evaluate(async (bytes) => {
+    const r = await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+    if (!r.ok) throw new Error(r.error)
+  }, [...solidPng(700, 700, [...ground])])
+  await dispatch(dm, { type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+  const area = await dispatch(dm, { type: 'addArea', name: 'Seen', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: revealed } }] })
+  await dispatch(dm, { type: 'setRevealed', areaIds: [area], revealed: true })
+  return area
+}
+
+/** Puts a monster on the Map with its `label` as Token Label; returns the Token's id. */
+async function addMonster(dm: Page, label: string, at: { x: number; y: number }, name = label): Promise<string> {
+  const id = await dispatch(dm, { type: 'addToken', statBlock: fighter(name), at })
+  await dispatch(dm, { type: 'updateToken', tokenId: id, changes: { label } })
+  return id
+}
+
+/** Shows the Table View window with everything Sent; gives its Turn Order Strip, a card by name and a Combatant's id by name. */
+async function sentStrip(app: ElectronApplication, dm: Page) {
+  await showTableViewWindow(dm)
+  const player = await windowFor(app, 'player.html')
+  await dm.getByRole('button', { name: /^Send/ }).click()
+  const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+  const cards = strip.getByRole('listitem')
+  const card = (name: string) => strip.getByRole('listitem', { name, exact: true })
+  const combatantId = (name: string) => player.evaluate((name) => window.__playerModel!.combat!.combatants.find((c) => c.name === name)!.id, name)
+  return { player, strip, cards, card, combatantId }
+}
+
+/** `count` Goblins of 7 HP on a Map revealed all over and Sent, before Combat; also gives the Area's id. */
+async function goblins(app: ElectronApplication, dm: Page, count: number) {
+  const areaId = await arena(dm)
+  for (let i = 0; i < count; i++) await dispatch(dm, { type: 'addToken', statBlock: { ...fighter('Goblin'), size: 'small', hp: 7 }, at: square(i) })
+  return { areaId, ...(await sentStrip(app, dm)) }
+}
+
+/** The same in Combat. */
+async function goblinFight(app: ElectronApplication, dm: Page, count: number) {
+  const sent = await goblins(app, dm, count)
+  await startCombat(dm)
+  await expect(sent.cards).toHaveCount(count)
+  return sent
 }
 
 const shots = process.env.E2E_SHOTS
@@ -34,60 +73,37 @@ const css = (colour: string) => `rgb(${rgb(colour).join(', ')})`
 
 /**
  * One Combatant of every kind on a Map of one `ground` colour, with the Strip on the bottom edge and the Ogre taking
- * its turn; returns the Tokens' ids by name.
+ * its turn, everything Sent; also gives the Tokens' ids by name.
  */
-const everyKind = (dm: Page, ground: [number, number, number]): Promise<Record<string, string>> =>
-  dm.evaluate(async (bytes) => {
-    const api = window.dndSplitter
-    const stats = { id: 'one', name: 'One', size: 'medium', ac: 12, hp: 20, speed: '30 ft.', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } } as const
-    await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
-    await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-    const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
-    if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
-    await api.dispatch({ type: 'fitTableViewRectToMap' })
-    await api.dispatch({ type: 'addLairAction', name: 'Quake', text: 'The ground shakes.' })
-    await api.dispatch({ type: 'setDisplay', stripEdge: 'bottom' })
-    const ids: Record<string, string> = {}
-    const initiatives: Record<string, number> = {}
-    for (const [i, name] of ['Ogre', 'Goblin', 'Guard', 'Spy', 'Zombie'].entries()) {
-      const token = await api.dispatch({ type: 'addToken', statBlock: { ...stats, id: name.toLowerCase(), name }, at: { x: 35 + 70 * i, y: 35 } })
-      if (!token.ok) throw new Error(token.error)
-      ids[name] = token.result.createdId!
-      await api.dispatch({ type: 'updateToken', tokenId: ids[name], changes: { label: name } })
-      initiatives[ids[name]] = name === 'Ogre' ? 30 : 10 - i
-    }
-    for (const [i, [name, colour]] of ([['Aria', null], ['Tom', '#f2e05a'], ['Nox', '#2b1b4d']] as const).entries()) {
-      const pc = await api.dispatch({ type: 'addPc', name })
-      if (!pc.ok) throw new Error(pc.error)
-      const pcId = pc.result.createdId!
-      if (colour) await api.dispatch({ type: 'setPcColour', pcId, colour })
-      initiatives[pcId] = 18 - i
-    }
-    await api.dispatch({ type: 'setHealthHidden', tokenId: ids.Spy, hidden: true })
-    await api.dispatch({ type: 'changeHp', tokenId: ids.Ogre, delta: -12 })
-    await api.dispatch({ type: 'changeHp', tokenId: ids.Goblin, delta: -17 })
-    await api.dispatch({ type: 'startCombat', initiatives })
-    await api.dispatch({ type: 'changeHp', tokenId: ids.Zombie, delta: -20 })
-    return ids
-  }, [...solidPng(700, 700, ground)])
-
-/** Shows the Table View window with everything Sent; gives its Turn Order Strip, a card by name and a Combatant's id by name. */
-async function sentStrip(app: ElectronApplication, dm: Page) {
-  await showTableViewWindow(dm)
-  const player = await windowFor(app, 'player.html')
-  await dm.getByRole('button', { name: /^Send/ }).click()
-  const strip = player.getByRole('list', { name: 'Turn Order Strip' })
-  await expect(strip.getByRole('listitem')).toHaveCount(9)
-  const card = (name: string) => strip.getByRole('listitem', { name, exact: true })
-  const combatantId = (name: string) => player.evaluate((name) => window.__playerModel!.combat!.combatants.find((c) => c.name === name)!.id, name)
-  return { player, card, combatantId }
+async function everyKind(app: ElectronApplication, dm: Page, ground: Ground = GREEN) {
+  await arena(dm, ground)
+  await dispatch(dm, { type: 'fitTableViewRectToMap' })
+  await dispatch(dm, { type: 'addLairAction', name: 'Quake', text: 'The ground shakes.' })
+  await dispatch(dm, { type: 'setDisplay', stripEdge: 'bottom' })
+  const tokens: Record<string, string> = {}
+  const initiatives: Record<string, number> = {}
+  for (const [i, name] of ['Ogre', 'Goblin', 'Guard', 'Spy', 'Zombie'].entries()) {
+    tokens[name] = await addMonster(dm, name, square(i))
+    initiatives[tokens[name]] = name === 'Ogre' ? 30 : 10 - i
+  }
+  for (const [i, [name, colour]] of ([['Aria', null], ['Tom', '#f2e05a'], ['Nox', '#2b1b4d']] as const).entries()) {
+    const pcId = await dispatch(dm, { type: 'addPc', name })
+    if (colour) await dispatch(dm, { type: 'setPcColour', pcId, colour })
+    initiatives[pcId] = 18 - i
+  }
+  await dispatch(dm, { type: 'setHealthHidden', tokenId: tokens.Spy, hidden: true })
+  await dispatch(dm, { type: 'changeHp', tokenId: tokens.Ogre, delta: -12 })
+  await dispatch(dm, { type: 'changeHp', tokenId: tokens.Goblin, delta: -17 })
+  await dispatch(dm, { type: 'startCombat', initiatives })
+  await dispatch(dm, { type: 'changeHp', tokenId: tokens.Zombie, delta: -20 })
+  const sent = await sentStrip(app, dm)
+  await expect(sent.cards).toHaveCount(9)
+  return { tokens, ...sent }
 }
 
 test('each card is its side’s colour, its name at the start in near-black or white, and a monster’s health fills the rest below a dark line', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await everyKind(dm, [217, 206, 176])
-    const { player, card, combatantId } = await sentStrip(app, dm)
+    const { player, card, combatantId } = await everyKind(app, dm, [217, 206, 176])
     await dispatch(dm, { type: 'setFriendly', combatantId: await combatantId('Guard'), friendly: true })
     await expect(card('Guard')).toHaveCSS('background-color', css(SIDE.friendly))
     await settled(player)
@@ -159,9 +175,7 @@ test('each card is its side’s colour, its name at the start in near-black or w
 for (const [map, ground] of [['light', [238, 232, 214]], ['dark', [24, 22, 28]]] as const) {
   test(`cards have a light edge inside a dark one, and the one taking its turn an outline in the Theme's turn ring colour with a point toward the Map, on a ${map} Map`, () =>
     withApp(async (app, dm) => {
-      await expect(dm.locator('.map-host canvas')).toBeVisible()
-      await everyKind(dm, [...ground])
-      const { player, card } = await sentStrip(app, dm)
+      const { player, card } = await everyKind(app, dm, ground)
       const before = await box(card('Ogre'))
       await dispatch(dm, { type: 'setDisplay', stripSize: 3 })
       await expect.poll(async () => (await box(card('Ogre'))).height).toBeCloseTo(before.height * 3, 0)
@@ -207,9 +221,7 @@ for (const [map, ground] of [['light', [238, 232, 214]], ['dark', [24, 22, 28]]]
 
 test('a waiting Group’s card is its side’s colour with a chip per member in its health colour, Conditions sit below a card’s name, and flipped every card reads from the other side', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await everyKind(dm, [60, 90, 60])
-    const { player, card, combatantId } = await sentStrip(app, dm)
+    const { player, card, combatantId } = await everyKind(app, dm)
     const [goblin, guard, spy, aria, ogre] = [await combatantId('Goblin'), await combatantId('Guard'), await combatantId('Spy'), await combatantId('Aria'), await combatantId('Ogre')]
     await dispatch(dm, { type: 'groupCombatants', combatantIds: [goblin, guard, spy] })
     await dispatch(dm, { type: 'renameGroup', groupId: await player.evaluate(() => window.__playerModel!.combat!.groups[0].id), name: 'Raiders' })
@@ -296,44 +308,21 @@ type Box = { x: number; y: number; width: number; height: number }
  * a hidden Health Description, and the others Healthy. Gives the seen Goblins' Combatant ids.
  */
 async function groupFight(app: ElectronApplication, dm: Page, count: number) {
-  await expect(dm.locator('.map-host canvas')).toBeVisible()
-  await dm.evaluate(
-    async ({ bytes, count }) => {
-      const run = async (command: Parameters<typeof window.dndSplitter.dispatch>[0]) => {
-        const r = await window.dndSplitter.dispatch(command)
-        if (!r.ok) throw new Error(`${command.type}: ${r.error}`)
-        return r.result.createdId!
-      }
-      const stats = { id: 'goblin', name: 'Goblin', size: 'medium', ac: 12, hp: 20, speed: '30 ft.', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } } as const
-      await run({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
-      await run({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-      const seen = await run({ type: 'addArea', name: 'Seen', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 490 } }] })
-      await run({ type: 'setRevealed', areaIds: [seen], revealed: true })
-      await run({ type: 'fitTableViewRectToMap' })
-      await run({ type: 'setDisplay', stripEdge: 'bottom', stripSize: 3 })
-      const goblins: string[] = []
-      for (let i = 0; i <= count; i++) {
-        const inFog = i === count
-        const id = await run({ type: 'addToken', statBlock: stats, at: inFog ? { x: 35, y: 665 } : { x: 35 + 70 * (i % 10), y: 35 + 70 * Math.floor(i / 10) } })
-        await run({ type: 'updateToken', tokenId: id, changes: { label: `G${i + 1}` } })
-        goblins.push(id)
-      }
-      const guard = await run({ type: 'addToken', statBlock: { ...stats, id: 'guard', name: 'Guard' }, at: { x: 35, y: 455 } })
-      await run({ type: 'updateToken', tokenId: guard, changes: { label: 'Guard' } })
-      const aria = await run({ type: 'addPc', name: 'Aria' })
-      await run({ type: 'startCombat', groups: [{ tokenIds: goblins, initiative: 20 }], initiatives: { [guard]: 1, [aria]: 30 } })
-      for (const [i, delta] of [-8, -20, -17, -20].entries()) await run({ type: 'changeHp', tokenId: goblins[i], delta })
-      for (const i of [2, 3]) await run({ type: 'setHealthHidden', tokenId: goblins[i], hidden: true })
-    },
-    { bytes: [...solidPng(700, 700, [60, 90, 60])], count },
-  )
-  await showTableViewWindow(dm)
-  const player = await windowFor(app, 'player.html')
-  await dm.getByRole('button', { name: /^Send/ }).click()
-  const strip = player.getByRole('list', { name: 'Turn Order Strip' })
-  await expect(strip.getByRole('listitem')).toHaveCount(3)
+  await arena(dm, GREEN, 490)
+  await dispatch(dm, { type: 'fitTableViewRectToMap' })
+  await dispatch(dm, { type: 'setDisplay', stripEdge: 'bottom', stripSize: 3 })
+  const tokenIds: string[] = []
+  // The last one stands in Fog.
+  for (let i = 0; i <= count; i++) tokenIds.push(await addMonster(dm, `G${i + 1}`, i === count ? square(90) : square(i), 'Goblin'))
+  const guardToken = await addMonster(dm, 'Guard', square(60))
+  const aria = await dispatch(dm, { type: 'addPc', name: 'Aria' })
+  await dispatch(dm, { type: 'startCombat', groups: [{ tokenIds, initiative: 20 }], initiatives: { [guardToken]: 1, [aria]: 30 } })
+  for (const [i, delta] of [-8, -20, -17, -20].entries()) await dispatch(dm, { type: 'changeHp', tokenId: tokenIds[i], delta })
+  for (const i of [2, 3]) await dispatch(dm, { type: 'setHealthHidden', tokenId: tokenIds[i], hidden: true })
+  const { player, cards, card } = await sentStrip(app, dm)
+  await expect(cards).toHaveCount(3)
   const ids = await player.evaluate(() => window.__playerModel!.combat!.combatants.filter((c) => c.groupId).map((c) => c.id))
-  return { player, ids, group: strip.getByRole('listitem', { name: 'Goblins', exact: true }), guard: strip.getByRole('listitem', { name: 'Guard', exact: true }) }
+  return { player, ids, group: card('Goblins'), guard: card('Guard') }
 }
 
 /** Whether `inner` lies within `outer`, give or take a pixel. */
@@ -465,9 +454,7 @@ for (const count of [4, 8, 12]) {
 
 test('the card taking its turn covers no other, the next one starts where it ends, and the cards slide as the turn changes', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await everyKind(dm, [60, 90, 60])
-    const { player, card } = await sentStrip(app, dm)
+    const { player, card } = await everyKind(app, dm)
     const strip = player.getByRole('list', { name: 'Turn Order Strip' })
     const names = await strip.getByRole('listitem').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')!))
     expect(names[0]).toBe('Ogre')
@@ -496,11 +483,7 @@ test('the card taking its turn covers no other, the next one starts where it end
 
     // The next turn: the card before it slides back and makes room for the next one along the edge, which slides out.
     await settled(player)
-    const slides = await strip.evaluateHandle((list) => {
-      const seen: string[] = []
-      list.addEventListener('transitionrun', (e) => seen.push(`${(e.target as HTMLElement).getAttribute('aria-label')} ${(e as TransitionEvent).propertyName}`))
-      return seen
-    })
+    const slides = await recordSlides(strip)
     await dispatch(dm, { type: 'nextTurn' })
     await expect(card(names[1])).toHaveAttribute('aria-current', 'step')
     await expect.poll(() => slides.jsonValue()).toEqual(expect.arrayContaining([`${names[1]} top`, `${names[1]} left`, 'Ogre top']))
@@ -508,11 +491,9 @@ test('the card taking its turn covers no other, the next one starts where it end
 
 test('a waiting card writes one Condition and shows more as square icons with their turns left below its whole name; the card taking its turn writes them all', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await everyKind(dm, [60, 90, 60])
-    const { player, card, combatantId } = await sentStrip(app, dm)
+    const { tokens, player, card, combatantId } = await everyKind(app, dm)
     const [goblin, guard, spy, ogre] = [await combatantId('Goblin'), await combatantId('Guard'), await combatantId('Spy'), await combatantId('Ogre')]
-    await dispatch(dm, { type: 'updateToken', tokenId: await player.evaluate(() => window.__playerModel!.tokens.find((t) => t.label === 'Goblin')!.id), changes: { label: 'Hobgoblin' } })
+    await dispatch(dm, { type: 'updateToken', tokenId: tokens.Goblin, changes: { label: 'Hobgoblin' } })
     await dm.getByRole('button', { name: /^Send/ }).click()
     await dispatch(dm, { type: 'addCondition', combatantId: guard, condition: 'prone' })
     for (const combatantId of [goblin, ogre, spy]) {
@@ -596,9 +577,7 @@ test('a waiting card writes one Condition and shows more as square icons with th
 
 test('with nothing else to show, the name on the card taking its turn is larger and in the middle, and a long one goes on to more lines', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await everyKind(dm, [60, 90, 60])
-    const { player, card, combatantId } = await sentStrip(app, dm)
+    const { tokens, player, card, combatantId } = await everyKind(app, dm)
     const size = (name: string) => card(name).locator('.name').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
     const turnTo = async (name: string) => {
       const now = () => player.locator('.turn-order-strip [aria-current="step"]').getAttribute('aria-label')
@@ -630,8 +609,7 @@ test('with nothing else to show, the name on the card taking its turn is larger 
     expect(written.x - whole.x).toBeLessThan(withHealth)
 
     // The whole of a long name, on the Ogre's card with its health below it.
-    const ogre = await player.evaluate(() => window.__playerModel!.tokens.find((t) => t.label === 'Ogre')!.id)
-    await dispatch(dm, { type: 'updateToken', tokenId: ogre, changes: { label: 'Ogre Battering Ram' } })
+    await dispatch(dm, { type: 'updateToken', tokenId: tokens.Ogre, changes: { label: 'Ogre Battering Ram' } })
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect(card('Ogre Battering Ram')).toBeVisible()
     await turnTo('Ogre Battering Ram')
@@ -642,49 +620,74 @@ test('with nothing else to show, the name on the card taking its turn is larger 
     expect((await box(card('Ogre Battering Ram').locator('.health'))).y).toBeGreaterThanOrEqual((await box(long)).y + (await box(long)).height)
   }))
 
-test('a name on the card taking its turn is never broken in the middle of a word, also beside ◎', () =>
+test('a name on the card taking its turn is whole and larger than on a waiting card, never broken within a word, with ◎ below it where it does not fit beside it', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await everyKind(dm, [60, 90, 60])
-    const { player, card, combatantId } = await sentStrip(app, dm)
+    const { tokens, player, card, combatantId } = await everyKind(app, dm)
     const ogreId = await combatantId('Ogre')
-    const ogre = await player.evaluate(() => window.__playerModel!.tokens.find((t) => t.label === 'Ogre')!.id)
-    const wholeWords = async (name: string) => {
+    const isWhole = async (name: string, atLeast: number) => {
       await expect(card(name)).toHaveAttribute('aria-current', 'step')
       await settled(player)
-      if (shots) await player.screenshot({ path: `${shots}/strip-name-${name.split(' ')[0].toLowerCase()}.png` })
-      const broken = await card(name).locator('.name').evaluate((el) => {
+      const lines = await card(name).locator('.name').evaluate((el) => {
         const text = el.firstChild as Text
-        return [...text.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+        const rows = (from: number, to: number) => {
           const range = document.createRange()
-          range.setStart(text, index)
-          range.setEnd(text, index + word.length)
-          return new Set([...range.getClientRects()].map((r) => Math.round(r.y))).size > 1
-        }).map(([word]) => word)
+          range.setStart(text, from)
+          range.setEnd(text, to)
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.y))).size
+        }
+        const { fontSize } = getComputedStyle(el)
+        const waiting = parseFloat(getComputedStyle(el.closest('.card')!).fontSize)
+        return {
+          broken: [...text.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => rows(index, index + word.length) > 1).map(([word]) => word),
+          cut: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1,
+          size: parseFloat(fontSize) / waiting,
+        }
       })
-      expect(broken).toEqual([])
-      expect(await card(name).locator('.name').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+      expect(lines, name).toMatchObject({ broken: [], cut: false })
+      expect(lines.size, name).toBeGreaterThan(atLeast)
+      // All of it is on the card, and nothing over anything else.
+      const whole = await box(card(name))
+      const parts = await Promise.all((await card(name).locator('.name, .concentrating, .health, .line').all()).map(box))
+      for (const [i, part] of parts.entries()) {
+        expect(within(part, whole), `part ${i + 1} of ${name}`).toBe(true)
+        for (const other of parts.slice(i + 1)) expect(apart(part, other), `part ${i + 1} of ${name}`).toBeGreaterThan(-1)
+      }
     }
-    for (const [label, concentrating] of [['Shaman'], ['Mammoth'], ['WARG'], ['Shaman', true], ['Mammoth', true], ['Elowen Nightbreeze', true]] as [string, true?][]) {
-      if (concentrating) await dispatch(dm, { type: 'setConcentration', combatantId: ogreId })
-      await dispatch(dm, { type: 'updateToken', tokenId: ogre, changes: { label } })
+    const names: [label: string, atLeast: number, concentrating?: true][] = [
+      ['Shaman', 1.2], ['Mammoth', 1.2], ['WARG', 1.2], ['Bandit Captain of the Marsh', 1], ['Bandit Captain of the Great Salt Marsh', 0.8], ['Bartholomewsson', 0.7],
+      ['Shaman', 1.2, true], ['Mammoth', 1.2, true], ['Elowen Nightbreeze', 1, true], ['Bandit Captain of the Marsh', 1, true],
+    ]
+    for (const [i, [label, atLeast, concentrating]] of names.entries()) {
+      const shot = async (as: string) => shots && (await player.screenshot({ path: `${shots}/strip-name-${i + 1}${as}.png` }))
+      if (concentrating && !names[i - 1][2]) await dispatch(dm, { type: 'setConcentration', combatantId: ogreId })
+      await dispatch(dm, { type: 'updateToken', tokenId: tokens.Ogre, changes: { label } })
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect(card(label)).toBeVisible()
       await expect(card(label).getByRole('img', { name: 'Concentrating' })).toHaveCount(concentrating ? 1 : 0)
-      await wholeWords(label)
+      await isWhole(label, atLeast)
+      await shot('')
       // Without its Health Description only the name is on the card, and largest.
-      await dispatch(dm, { type: 'setHealthHidden', tokenId: ogre, hidden: true })
+      await dispatch(dm, { type: 'setHealthHidden', tokenId: tokens.Ogre, hidden: true })
       await expect(card(label).locator('.health-part')).toHaveCount(0)
-      await wholeWords(label)
-      await dispatch(dm, { type: 'setHealthHidden', tokenId: ogre, hidden: false })
+      await isWhole(label, atLeast)
+      await shot('-alone')
+      await dispatch(dm, { type: 'setHealthHidden', tokenId: tokens.Ogre, hidden: false })
     }
+    // With its Conditions written out below it too.
+    for (const condition of ['prone', 'blinded', 'charmed'] as const) await dispatch(dm, { type: 'addCondition', combatantId: ogreId, condition })
+    const captain = 'Bandit Captain of the Marsh'
+    await expect(card(captain).locator('.line')).toHaveCount(3)
+    await isWhole(captain, 0.75)
+    if (shots) await player.screenshot({ path: `${shots}/strip-name-conditions-concentrating.png` })
+    await dispatch(dm, { type: 'clearConcentration', combatantId: ogreId })
+    await expect(card(captain).getByRole('img', { name: 'Concentrating' })).toHaveCount(0)
+    await isWhole(captain, 1)
+    if (shots) await player.screenshot({ path: `${shots}/strip-name-conditions.png` })
   }))
 
 test('Concentrating is a white-edged blue disc with ◎ after the name, on every colour of card', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await everyKind(dm, [60, 90, 60])
-    const { player, card, combatantId } = await sentStrip(app, dm)
+    const { player, card, combatantId } = await everyKind(app, dm)
     const names = ['Ogre', 'Aria', 'Tom', 'Nox', 'Guard', 'Spy']
     for (const name of names) await dispatch(dm, { type: 'setConcentration', combatantId: await combatantId(name) })
     await expect(card('Spy').getByRole('img', { name: 'Concentrating' })).toBeVisible()
@@ -708,21 +711,13 @@ test('Concentrating is a white-edged blue disc with ◎ after the name, on every
 
 test('a card glows around itself for 1.4 s, green as its health gets better and red as it gets worse', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    const tokens = await everyKind(dm, [60, 90, 60])
-    const { player, card } = await sentStrip(app, dm)
+    const { tokens, player, card } = await everyKind(app, dm)
     await settled(player)
     // Bloodied at 8 of 20: healed to 13 it is Hurt, and hurt back to 8 Bloodied again.
     for (const [delta, flash, colour] of [[5, 'flash-better', '#34c759'], [-5, 'flash-worse', '#ff3b30']] as const) {
       await dispatch(dm, { type: 'changeHp', tokenId: tokens.Ogre, delta })
       await expect(card('Ogre')).toHaveClass(new RegExp(flash))
-      // Held at its brightest, for as long as it takes to look at it.
-      const look = await card('Ogre').evaluate((el) => {
-        const glow = el.getAnimations().find((a) => a instanceof CSSAnimation)!
-        glow.pause()
-        glow.currentTime = 500
-        return { ms: glow.effect!.getTiming().duration, shadow: getComputedStyle(el).boxShadow }
-      })
+      const look = await holdGlow(card('Ogre'))
       expect(look.ms).toBe(1400)
       expect(look.shadow).toContain(css(colour))
       expect(look.shadow).not.toContain('inset')
@@ -732,16 +727,13 @@ test('a card glows around itself for 1.4 s, green as its health gets better and 
       const seen = await pixelsAt(player, dm, [{ x: b.x + b.width + 3, y: b.y + b.height * 0.2 }, { x: b.x + b.width * 0.2, y: b.y - 4 }])
       const [strong, weak] = flash === 'flash-worse' ? [0, 1] : [1, 0]
       for (const p of seen) expect(p[strong] - p[weak], hex(p)).toBeGreaterThan(70)
-      await card('Ogre').evaluate((el) => el.getAnimations().forEach((a) => a.play()))
-      await expect(card('Ogre')).not.toHaveClass(new RegExp(flash))
+      await releaseGlow(card('Ogre'))
     }
   }))
 
 test('a waiting card’s glow goes all around what shows of it, over the next card’s edge but not its name, also flipped and turned', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    const tokens = await everyKind(dm, [60, 90, 60])
-    const { player, card, combatantId } = await sentStrip(app, dm)
+    const { tokens, player, card, combatantId } = await everyKind(app, dm)
     // One less, so that at Strip size 2 the others are still upright.
     await dispatch(dm, { type: 'removeCombatant', combatantId: await combatantId('Zombie') })
     for (const [flipped, delta, stripSize] of [[false, 6, 2], [true, 5, 2], [false, 6, 3], [true, -16, 3]] as const) {
@@ -758,11 +750,7 @@ test('a waiting card’s glow goes all around what shows of it, over the next ca
       }
       await dispatch(dm, { type: 'changeHp', tokenId: tokens.Goblin, delta: Math.abs(delta) })
       await expect(card('Goblin')).toHaveClass(/flash-better/)
-      await card('Goblin').evaluate((el) => {
-        const glow = el.getAnimations().find((a) => a instanceof CSSAnimation)!
-        glow.pause()
-        glow.currentTime = 500
-      })
+      await holdGlow(card('Goblin'))
       if (shots) await player.screenshot({ path: `${shots}/strip-flash-waiting${turned ? '-turned' : ''}${flipped ? '-flipped' : ''}.png` })
       const b = await box(card('Goblin'))
       const y = turned ? b.y + b.height * 0.3 : text.y + text.height / 2
@@ -779,8 +767,7 @@ test('a waiting card’s glow goes all around what shows of it, over the next ca
         expect(is(ground, SIDE.npc, 30), hex(ground)).toBe(true)
       } else expect(apart(b, next)).toBeGreaterThan(em * 0.4)
       expect((await box(card('Goblin').locator('.name'))).x).toBeCloseTo(text.x, 0)
-      await card('Goblin').evaluate((el) => el.getAnimations().forEach((a) => a.play()))
-      await expect(card('Goblin')).not.toHaveClass(/flash-better/)
+      await releaseGlow(card('Goblin'))
     }
   }))
 
@@ -789,40 +776,17 @@ test('a waiting card’s glow goes all around what shows of it, over the next ca
  * Conditions, and Tom with one, everything Sent. `crowd` adds PCs after them live, `thin` takes those out again.
  */
 async function growingFight(app: ElectronApplication, dm: Page) {
-  await expect(dm.locator('.map-host canvas')).toBeVisible()
-  await dm.evaluate(async (bytes) => {
-    const run = async (command: Parameters<typeof window.dndSplitter.dispatch>[0]) => {
-      const r = await window.dndSplitter.dispatch(command)
-      if (!r.ok) throw new Error(`${command.type}: ${r.error}`)
-      return r.result.createdId!
-    }
-    const stats = { id: 'goblin', name: 'Goblin', size: 'medium', ac: 12, hp: 20, speed: '30 ft.', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } } as const
-    await run({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
-    await run({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-    const area = await run({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
-    await run({ type: 'setRevealed', areaIds: [area], revealed: true })
-    await run({ type: 'fitTableViewRectToMap' })
-    await run({ type: 'setDisplay', stripEdge: 'bottom', stripSize: 2 })
-    const token = async (label: string, i: number) => {
-      const id = await run({ type: 'addToken', statBlock: stats, at: { x: 35 + 70 * i, y: 35 } })
-      await run({ type: 'updateToken', tokenId: id, changes: { label } })
-      return id
-    }
-    const [ogre, shaman, captain] = [await token('Ogre', 0), await token('Shaman', 1), await token('Bandit Captain of the Marsh', 2)]
-    const goblins: string[] = []
-    for (let i = 1; i <= 4; i++) goblins.push(await token(`G${i}`, 2 + i))
-    const [aria, tom] = [await run({ type: 'addPc', name: 'Aria' }), await run({ type: 'addPc', name: 'Tom' })]
-    await run({ type: 'startCombat', groups: [{ tokenIds: goblins, initiative: 25 }], initiatives: { [ogre]: 30, [aria]: 28, [shaman]: 22, [captain]: 20, [tom]: 18 } })
-    for (const [tokenId, delta] of [[shaman, -17], [captain, -4], [goblins[1], -4], [goblins[3], -20]] as const) await run({ type: 'changeHp', tokenId, delta })
-  }, [...solidPng(700, 700, [217, 206, 176])])
-  await showTableViewWindow(dm)
-  const player = await windowFor(app, 'player.html')
-  await dm.getByRole('button', { name: /^Send/ }).click()
-  const strip = player.getByRole('list', { name: 'Turn Order Strip' })
-  const cards = strip.getByRole('listitem')
+  await arena(dm, [217, 206, 176])
+  await dispatch(dm, { type: 'fitTableViewRectToMap' })
+  await dispatch(dm, { type: 'setDisplay', stripEdge: 'bottom', stripSize: 2 })
+  const tokens: string[] = []
+  for (const [i, label] of ['Ogre', 'Shaman', 'Bandit Captain of the Marsh', 'G1', 'G2', 'G3', 'G4'].entries()) tokens.push(await addMonster(dm, label, square(i), /^G\d/.test(label) ? 'Goblin' : label))
+  const [ogre, shaman, leader, ...tokenIds] = tokens
+  const [ariaPc, tomPc] = [await dispatch(dm, { type: 'addPc', name: 'Aria' }), await dispatch(dm, { type: 'addPc', name: 'Tom' })]
+  await dispatch(dm, { type: 'startCombat', groups: [{ tokenIds, initiative: 25 }], initiatives: { [ogre]: 30, [ariaPc]: 28, [shaman]: 22, [leader]: 20, [tomPc]: 18 } })
+  for (const [tokenId, delta] of [[shaman, -17], [leader, -4], [tokenIds[1], -4], [tokenIds[3], -20]] as const) await dispatch(dm, { type: 'changeHp', tokenId, delta })
+  const { player, strip, cards, card, combatantId } = await sentStrip(app, dm)
   await expect(cards).toHaveCount(6)
-  const card = (name: string) => strip.getByRole('listitem', { name, exact: true })
-  const combatantId = (name: string) => player.evaluate((name) => window.__playerModel!.combat!.combatants.find((c) => c.name === name)!.id, name)
   const [captain, tom, goblin] = [await combatantId('Bandit Captain of the Marsh'), await combatantId('Tom'), await combatantId('G1')]
   await dispatch(dm, { type: 'addCondition', combatantId: tom, condition: 'restrained', ends: { combatantId: tom, at: 'end', rounds: 2 } })
   await dispatch(dm, { type: 'addCondition', combatantId: captain, condition: 'poisoned', ends: { combatantId: captain, at: 'end', rounds: 10 } })
@@ -866,15 +830,43 @@ const FACINGS = [
   { edge: 'right', flipped: true, upright: 'down', turned: 'right' },
 ] as const
 
-/** What of `b` is inside the Table Display's part of the window. */
-const onScreen = (player: Page, b: Box): Promise<Box> =>
-  player.evaluate((b) => {
+/** The Table Display's part of the window: windowed, it is centred there, and what is past its edges is cut off. */
+const displayBox = (player: Page): Promise<Box> =>
+  player.evaluate(() => {
     const { widthPx, heightPx } = window.__playerModel!.display
     const fit = Math.min(innerWidth / widthPx, innerHeight / heightPx)
-    const [left, top] = [(innerWidth - widthPx * fit) / 2, (innerHeight - heightPx * fit) / 2]
-    const [x, y] = [Math.max(b.x, left), Math.max(b.y, top)]
-    return { x, y, width: Math.min(b.x + b.width, innerWidth - left) - x, height: Math.min(b.y + b.height, innerHeight - top) - y }
-  }, b)
+    const [width, height] = [widthPx * fit, heightPx * fit]
+    return { x: (innerWidth - width) / 2, y: (innerHeight - height) / 2, width, height }
+  })
+
+/** What of `b` is inside the Table Display's part of the window. */
+const insideDisplay = async (player: Page, b: Box): Promise<Box> => {
+  const display = await displayBox(player)
+  const [x, y] = [Math.max(b.x, display.x), Math.max(b.y, display.y)]
+  return { x, y, width: Math.min(b.x + b.width, display.x + display.width) - x, height: Math.min(b.y + b.height, display.y + display.height) - y }
+}
+
+/** Writes down which cards start to slide from now on, and which way: "Ogre top". */
+const recordSlides = (strip: Locator) =>
+  strip.evaluateHandle((list) => {
+    const seen: string[] = []
+    list.addEventListener('transitionrun', (e) => seen.push(`${(e.target as HTMLElement).getAttribute('aria-label')} ${(e as TransitionEvent).propertyName}`))
+    return seen
+  })
+
+/** Holds a card's health flash at its brightest, for as long as it takes to look at it; gives how long it lasts in ms and its glow. */
+const holdGlow = (card: Locator) =>
+  card.evaluate((el) => {
+    const glow = el.getAnimations().find((a) => a instanceof CSSAnimation)!
+    glow.pause()
+    glow.currentTime = 500
+    return { ms: glow.effect!.getTiming().duration, shadow: getComputedStyle(el).boxShadow }
+  })
+/** Lets a held flash go on to its end. */
+const releaseGlow = async (card: Locator) => {
+  await card.evaluate((el) => el.getAnimations().forEach((a) => a.play()))
+  await expect(card).not.toHaveClass(/flash-/)
+}
 
 for (const { edge, flipped, upright, turned } of FACINGS) {
   const at = `${edge}${flipped ? '-flipped' : ''}`
@@ -889,7 +881,7 @@ for (const { edge, flipped, upright, turned } of FACINGS) {
       const [along, across] = vertical ? (['height', 'width'] as const) : (['width', 'height'] as const)
       const whole = await box(card('Ogre'))
       /** How far a card stands out from the edge, as a share of its depth of 1.5 in. */
-      const out = async (name: string) => (await onScreen(player, await box(card(name))))[across] / whole[across]
+      const out = async (name: string) => (await insideDisplay(player, await box(card(name))))[across] / whole[across]
 
       const isUpright = async () => {
         await settled(player)
@@ -919,11 +911,7 @@ for (const { edge, flipped, upright, turned } of FACINGS) {
       await isUpright()
       if (shots) await player.screenshot({ path: `${shots}/strip-turned-${at}-before.png` })
 
-      const slides = await strip.evaluateHandle((list) => {
-        const seen: string[] = []
-        list.addEventListener('transitionrun', (e) => seen.push(`${(e.target as HTMLElement).getAttribute('aria-label')} ${(e as TransitionEvent).propertyName}`))
-        return seen
-      })
+      const slides = await recordSlides(strip)
       await crowd(5)
       await expect.poll(() => slides.jsonValue()).toEqual(expect.arrayContaining(['Shaman top', 'Shaman left', 'Tom top', 'Tom left']))
       await settled(player)
@@ -940,7 +928,7 @@ for (const { edge, flipped, upright, turned } of FACINGS) {
         for (const [other, b] of boxes) if (other !== name) expect(apart(boxes.get(name)!, b), `${name} and ${other}`).toBeGreaterThan(-0.5)
         expect(boxes.get(name)![along], name).toBeCloseTo(boxes.get(waiting[0])![along], 0)
         // All that is written is on what shows of its card.
-        const seen = await onScreen(player, boxes.get(name)!)
+        const seen = await insideDisplay(player, boxes.get(name)!)
         for (const part of await card(name).locator('.name, .health, .condition, .chip, .health-part').all()) expect(within(await box(part), seen), `${name}: ${await part.getAttribute('class')}`).toBe(true)
       }
       // The card taking its turn is upright, whole and as wide as before; the Round card is as it was.
@@ -1006,7 +994,7 @@ test('on a fuller Strip the health word goes and its colour stays, and on the fu
     await expect(card('Ogre').locator('.health')).toHaveText('Healthy')
     const fills = [['Shaman', HEALTH['Looking Rough']], ['Bandit Captain of the Marsh', HEALTH.Hurt]] as const
     const inside = async (name: string) => {
-      const seen = await onScreen(player, await box(card(name)))
+      const seen = await insideDisplay(player, await box(card(name)))
       for (const part of await card(name).locator('.name, .condition, .chip').all()) expect(within(await box(part), seen), `${name}: ${await part.getAttribute('class')}`).toBe(true)
     }
     for (const [name, fill] of fills) {
@@ -1021,18 +1009,39 @@ test('on a fuller Strip the health word goes and its colour stays, and on the fu
     boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(apart(a, b)).toBeGreaterThan(-0.5)))
     for (const name of ['Bandit Captain of the Marsh', 'Tom', 'Goblins']) await inside(name)
 
-    // At Strip size 3 the same cards no longer get 0.4 in each: the last ones lie on one another at the end of the edge.
+    // At Strip size 3 the same cards no longer get 0.4 in each: the ones furthest from the turn, either way round the order, lie on one another.
     await dispatch(dm, { type: 'setDisplay', stripSize: 3 })
-    await expect.poll(async () => (await box(cards.nth(15))).x - (await box(cards.nth(14))).x).toBeCloseTo(0, 0)
+    /** The cards that share a place with another, and which of them lies on top. */
+    const pile = async () => {
+      const at = await cards.evaluateAll((els) => els.map((el) => ({ x: Math.round(el.getBoundingClientRect().x), z: Number(getComputedStyle(el).zIndex) })))
+      const inPile = at.flatMap(({ x }, i) => (at.some((o, j) => j !== i && Math.abs(o.x - x) <= 1) ? [i] : []))
+      return { cards: inPile, top: inPile.reduce((a, b) => (at[b].z > at[a].z ? b : a), inPile[0]) }
+    }
+    await expect.poll(async () => (await pile()).cards.length).toBeGreaterThan(3)
     await settled(player)
     if (shots) await player.screenshot({ path: `${shots}/strip-turned-pile.png` })
-    const piled = await Promise.all((await cards.all()).map(box))
-    const last = piled.findIndex((b) => Math.abs(b.x - piled[15].x) < 1)
-    expect(last).toBeGreaterThan(3)
-    for (let i = 1; i <= last; i++) expect(apart(piled[i], piled[i - 1])).toBeGreaterThan(-0.5)
-    // On top of the pile lies the one that is next in the order.
-    const z = await cards.evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).zIndex)))
-    expect(Math.max(...z.slice(last))).toBe(z[last])
+    const onlyPiled = async () => {
+      const piled = await pile()
+      const boxes = await Promise.all((await cards.all()).map(box))
+      for (let i = 1; i < boxes.length; i++) if (!piled.cards.includes(i) || !piled.cards.includes(i - 1)) expect(boxes[i].x - boxes[i - 1].x - boxes[i - 1].width, `card ${i + 1}`).toBeCloseTo(0, 0)
+      return piled
+    }
+    // The Ogre's turn, the first: the next ones and the last ones keep their places, and the pile lies between them.
+    const first = await onlyPiled()
+    expect(first.cards[0]).toBeGreaterThan(2)
+    expect(first.cards.at(-1)).toBeLessThan(15)
+    expect([first.cards[0], first.cards.at(-1)]).toContain(first.top)
+
+    // The last one's turn: the Ogre is next, at the other end of the edge, and its card can be read whole.
+    for (let i = 0; i < 25 && (await cards.last().getAttribute('aria-current')) !== 'step'; i++) await dispatch(dm, { type: 'nextTurn' })
+    await expect(cards.last()).toHaveAttribute('aria-current', 'step')
+    await settled(player)
+    if (shots) await player.screenshot({ path: `${shots}/strip-turned-pile-last.png` })
+    const last = await onlyPiled()
+    expect(last.cards.length).toBeGreaterThan(3)
+    expect(last.cards[0]).toBeGreaterThan(1)
+    expect(await runs(card('Ogre').locator('.name'))).toBe('up')
+    await inside('Ogre')
     for (const name of ['Bandit Captain of the Marsh', 'Goblins']) await inside(name)
   }))
 
@@ -1044,20 +1053,11 @@ const builtInPath = (condition: string) =>
 
 test('a Strip card reads each Condition as "icon Name · N", with the bare Condition Icon and no timing (ADR-0032)', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await arenaWithGoblins(dm, 1)
-    await showTableViewWindow(dm)
-    const player = await windowFor(app, 'player.html')
-    await dm.getByRole('button', { name: /^Send/ }).click()
-    await startCombat(dm)
-    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
-    await expect(strip.getByRole('listitem')).toHaveCount(1)
+    const { player, strip } = await goblinFight(app, dm, 1)
     // Goblin 1, the only Combatant.
     const goblin = await player.evaluate(() => window.__playerModel!.combat!.combatants[0].id)
-    await dm.evaluate(async (combatantId) => {
-      await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, condition: 'restrained', ends: { combatantId, at: 'end', rounds: 2 } })
-      await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
-    }, goblin)
+    await dispatch(dm, { type: 'addCondition', combatantId: goblin, condition: 'restrained', ends: { combatantId: goblin, at: 'end', rounds: 2 } })
+    await dispatch(dm, { type: 'addCondition', combatantId: goblin, custom: { name: 'Hexed' } })
 
     const lines = strip.getByRole('listitem').first().locator('.line')
     await expect(lines).toHaveText(['Restrained · 2', 'He Hexed'])
@@ -1083,13 +1083,7 @@ test('a Strip card reads each Condition as "icon Name · N", with the bare Condi
 
 test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays there when the Table View rectangle turns', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await arenaWithGoblins(dm, 3)
-    await showTableViewWindow(dm)
-    const player = await windowFor(app, 'player.html')
-    await dm.getByRole('button', { name: /^Send/ }).click()
-
-    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+    const { player, strip } = await goblins(app, dm, 3)
     await expect(strip).toHaveCount(0)
     await startCombat(dm)
     // Live: no Send needed.
@@ -1099,20 +1093,15 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     await expect(strip.getByRole('listitem').first()).toHaveText(/^G\d+Healthy$/)
     // 5e conditions show as a line each, live; free-text tags stay with the DM.
     const firstId = await player.evaluate(() => window.__playerModel!.combat!.combatants[0].id)
-    await dm.evaluate(async (combatantId) => {
-      await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, condition: 'poisoned' })
-      await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, tag: 'Hexed' })
-    }, firstId)
+    await dispatch(dm, { type: 'addCondition', combatantId: firstId, condition: 'poisoned' })
+    await dispatch(dm, { type: 'addCondition', combatantId: firstId, tag: 'Hexed' })
     await expect(strip.getByRole('listitem').first().locator('.line')).toHaveText(['Poisoned'])
     await expect(strip.getByText('Hexed')).toHaveCount(0)
     // A Custom Condition (ADR-0025): players see its name, never its description.
-    const blessed = await dm.evaluate(async (combatantId) => {
-      const r = await window.dndSplitter.dispatch({ type: 'addCondition', combatantId, custom: { name: 'Blessed', description: '+1d4' } })
-      return r.ok ? r.result.createdId! : null
-    }, firstId)
+    const blessed = await dispatch(dm, { type: 'addCondition', combatantId: firstId, custom: { name: 'Blessed', description: '+1d4' } })
     await expect(strip.getByRole('listitem').first().getByText('Blessed', { exact: true })).toBeVisible()
     await expect(strip.getByText('+1d4')).toHaveCount(0)
-    await dm.evaluate((conditionId) => window.dndSplitter.dispatch({ type: 'removeCondition', conditionId: conditionId! }), blessed)
+    await dispatch(dm, { type: 'removeCondition', conditionId: blessed })
     await expect(strip.getByText('Blessed')).toHaveCount(0)
 
     // Default: the left (short) edge of a landscape Table Display, reading upright for players on that side.
@@ -1122,7 +1111,7 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     expect(onLeft.height).toBeGreaterThan(onLeft.width)
 
     // Rotating the Table View rectangle leaves it on the same edge.
-    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'rotateTableViewRect', rotation: 90 }))
+    await dispatch(dm, { type: 'rotateTableViewRect', rotation: 90 })
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tableViewRect.rotation)).toBe(90)
     expect(await box(strip)).toEqual(onLeft)
@@ -1154,19 +1143,12 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
 
 test('a Group has one card with a row per member on its turn, and a card once shown stays when its Token goes under Fog', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    const areaId = await arenaWithGoblins(dm, 3)
-    await showTableViewWindow(dm)
-    const player = await windowFor(app, 'player.html')
-    await dm.getByRole('button', { name: /^Send/ }).click()
-    await startCombat(dm)
-    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
-    await expect(strip.getByRole('listitem')).toHaveCount(3)
+    const { areaId, player, strip } = await goblinFight(app, dm, 3)
 
     // Group the first two in the turn order: one card.
     const combat = () => player.evaluate(() => window.__playerModel!.combat!)
     const ids = (await combat()).combatants.map((c) => c.id)
-    await dm.evaluate((combatantIds) => window.dndSplitter.dispatch({ type: 'groupCombatants', combatantIds }), ids.slice(0, 2))
+    await dispatch(dm, { type: 'groupCombatants', combatantIds: ids.slice(0, 2) })
     await expect(strip.getByRole('listitem')).toHaveCount(2)
     const group = strip.getByRole('listitem', { name: 'Goblins' })
 
@@ -1181,11 +1163,11 @@ test('a Group has one card with a row per member on its turn, and a card once sh
     // A Dead member stays, crossed out.
     const member = (await combat()).combatants.find((c) => c.id === ids[1])!
     const tokenId = await player.evaluate((label) => window.__playerModel!.tokens.find((t) => t.label === label)!.id, member.name)
-    await dm.evaluate((tokenId) => window.dndSplitter.dispatch({ type: 'changeHp', tokenId, delta: -20 }), tokenId)
+    await dispatch(dm, { type: 'changeHp', tokenId, delta: -20 })
     await expect(group.locator('.member.dead')).toHaveText(`${member.name.replace(/\D/g, '')}Dead`)
 
     // Fog everything and Send: no Tokens on the Map, but the cards stay.
-    await dm.evaluate((areaId) => window.dndSplitter.dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: false }), areaId)
+    await dispatch(dm, { type: 'setRevealed', areaIds: [areaId], revealed: false })
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel!.tokens.length)).toBe(0)
     await expect(strip.getByRole('listitem')).toHaveCount(2)
@@ -1193,16 +1175,7 @@ test('a Group has one card with a row per member on its turn, and a card once sh
 
 test('with 22 Combatants, the whole hand stays on the edge in turn order: narrow turned cards that stand 1.15 in out, and the active card slid out in full between them', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await arenaWithGoblins(dm, 22)
-    await showTableViewWindow(dm)
-    const player = await windowFor(app, 'player.html')
-    await dm.getByRole('button', { name: /^Send/ }).click()
-    await startCombat(dm)
-
-    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
-    const cards = strip.getByRole('listitem')
-    await expect(cards).toHaveCount(22)
+    const { player, cards } = await goblinFight(app, dm, 22)
     // Move the turn into the middle of the order.
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     for (let i = 0; i < 8; i++) await dm.keyboard.press('n')
@@ -1213,12 +1186,8 @@ test('with 22 Combatants, the whole hand stays on the edge in turn order: narrow
     if (process.env.STRIP_SCREENSHOT) await player.screenshot({ path: process.env.STRIP_SCREENSHOT })
     const screen = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     const boxes = await Promise.all((await cards.all()).map(box))
-    // Windowed, the Table Display is centred in the window, so its left edge is the window's only when their shapes
-    // match (a Windows title bar takes some of the height). What is past that edge is cut off.
-    const edge = await player.evaluate(() => {
-      const { widthPx, heightPx } = window.__playerModel!.display
-      return (innerWidth - widthPx * Math.min(innerWidth / widthPx, innerHeight / heightPx)) / 2
-    })
+    // Its left edge is the window's only when their shapes match: a Windows title bar takes some of the height.
+    const edge = (await displayBox(player)).x
     await expect(player.locator('.turn-order-strip')).toHaveCSS('clip-path', /^inset\(-[\d.]+px 0px 0px\)$/)
     expect((await box(player.locator('.turn-order-strip'))).x).toBeCloseTo(edge, 0)
     // On the left edge a card's depth runs across the screen, its width along the edge. The active card is a whole one,
@@ -1252,14 +1221,7 @@ test('with 22 Combatants, the whole hand stays on the edge in turn order: narrow
 
 test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Table View window, live', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await arenaWithGoblins(dm, 2)
-    await showTableViewWindow(dm)
-    const player = await windowFor(app, 'player.html')
-    await dm.getByRole('button', { name: /^Send/ }).click()
-    await startCombat(dm)
-    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
-    await expect(strip.getByRole('listitem')).toHaveCount(2)
+    const { strip } = await goblinFight(app, dm, 2)
     const card = strip.getByRole('listitem').last()
     const before = await box(card)
     const textBefore = await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
@@ -1278,14 +1240,7 @@ test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Table 
 
 test('a Goblin marked Friendly gets a green card on the Table View window, and its health part turns from green to yellow when hurt', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await arenaWithGoblins(dm, 2)
-    await showTableViewWindow(dm)
-    const player = await windowFor(app, 'player.html')
-    await dm.getByRole('button', { name: /^Send/ }).click()
-    await startCombat(dm)
-    const strip = player.getByRole('list', { name: 'Turn Order Strip' })
-    await expect(strip.getByRole('listitem')).toHaveCount(2)
+    const { strip } = await goblinFight(app, dm, 2)
     const card = strip.getByRole('listitem', { name: 'G1' })
     const health = card.locator('.health-part')
     // An enemy: a red card, its health part Healthy green.

@@ -27,8 +27,9 @@ export interface HandCard {
   z: number
 }
 
-const CARD_WIDTH_IN = 1.25
-const CARD_DEPTH_IN = 1.5
+/** A whole card, along the strip and across it, in inches at Table Scale and Strip size 1. */
+export const CARD_WIDTH_IN = 1.25
+export const CARD_DEPTH_IN = 1.5
 /** How far a waiting card, and the Round card, stands out from the edge: upright, and with its text turned. */
 const UPRIGHT_SHOWN_IN = 0.75
 const TURNED_SHOWN_IN = 1.15
@@ -47,8 +48,8 @@ const LEAST_TURNED_IN = 0.4
  * inch). The Round card comes first, then the Combatants in turn order. The active card slides out and has its full width
  * to itself (ADR-0039): the card before it ends where it starts, and the next one starts where it ends. On each side of it
  * the waiting cards overlap by 10%, or by more when the hand would run past the edge's `lengthPx`. When less than three
- * quarters of each would show, all of them turn instead, share the edge without overlap, and at last pile up away from
- * the active card. `flipped` means the text faces the far side of the table, so the hand runs
+ * quarters of each would show, all of them turn instead, share the edge without overlap, and at last those furthest from
+ * the turn pile up. `flipped` means the text faces the far side of the table, so the hand runs
  * from the other end of the strip to read left to right there. `size` is the Strip size: every card, the Round card
  * and these limits grow by it on top of Table Scale, so fewer cards fit the edge before they turn.
  */
@@ -71,12 +72,11 @@ export function handLayout({
   const edge = { count, activeIndex, lengthPx, width: CARD_WIDTH_IN * inchPx, roundWidth: ROUND_WIDTH_IN * inchPx }
   const turned = lengthPx < uprightNeeds(edge)
   const places = turned ? turnedPlaces(edge, LEAST_TURNED_IN * inchPx) : uprightPlaces(edge)
-  const waiting = places.find((_, i) => i !== activeIndex)
   const along = (start: number, w: number) => (flipped ? lengthPx - start - w : start)
   return {
     card: { width: edge.width, depth: CARD_DEPTH_IN * inchPx, shown: (turned ? TURNED_SHOWN_IN : UPRIGHT_SHOWN_IN) * inchPx },
     turned,
-    healthWords: !turned || !waiting || waiting.width >= HEALTH_WORD_IN * inchPx,
+    healthWords: !turned || turnedShare(edge) >= HEALTH_WORD_IN * inchPx,
     round: { start: along(0, edge.roundWidth), width: edge.roundWidth, shown: UPRIGHT_SHOWN_IN * inchPx, covered: places.length ? Math.max(0, edge.roundWidth - places[0].start) : 0 },
     cards: places.map((card, i) => ({ ...card, start: along(card.start, card.width), raised: i === activeIndex })),
   }
@@ -117,28 +117,53 @@ function uprightPlaces({ count, activeIndex, lengthPx, width, roundWidth }: Edge
   })
 }
 
-/** Side by side, each waiting card as wide as its share; below `least`, the ones furthest from the raised card share a place. */
+/**
+ * How wide each waiting card is when all of them turn and none pile up, beside a raised card. It counts one also while no
+ * card is raised, as in the turn of a monster players have not seen: health words must not come and go within a Round.
+ */
+function turnedShare({ count, lengthPx, width, roundWidth }: Edge): number {
+  return Math.max(0, lengthPx - roundWidth - width) / Math.max(1, count - 1)
+}
+
+/** Side by side, each waiting card as wide as its share; below `least`, the ones furthest from the turn share a place. */
 function turnedPlaces({ count, activeIndex, lengthPx, width, roundWidth }: Edge, least: number): Place[] {
   const raised = activeIndex >= 0
-  const [before, after] = raised ? [activeIndex, count - 1 - activeIndex] : [0, count]
+  const waiting = nearestFirst(count, activeIndex)
   const room = Math.max(0, lengthPx - roundWidth - (raised ? width : 0))
-  const places = Math.min(before + after, Math.max(before && after ? 2 : 1, Math.floor(room / least + 1e-9)))
+  const sides = raised && activeIndex > 0 && activeIndex < count - 1 ? 2 : 1
+  const places = Math.min(waiting.length, Math.max(sides, Math.floor(room / least + 1e-9)))
   const share = places ? Math.min(width, room / places) : 0
-  const placesBefore = Math.min(before, Math.max(Math.floor(places / 2), places - after))
-  const placesAfter = places - placesBefore
-  const raisedStart = roundWidth + placesBefore * share
-  const afterStart = raised ? raisedStart + width : roundWidth
+  // As many of the nearest as possible keep a place of their own. The others stand next to each other in the turn order,
+  // so they share one place, or one at each end of the hand when the raised card or the cards near it lie between them.
+  let own = waiting.length
+  const inPile = (i: number) => i >= 0 && i < count && i !== activeIndex && waiting.indexOf(i) >= own
+  const startsPlace = (i: number) => !(inPile(i) && inPile(i - 1))
+  const taken = () => waiting.filter(startsPlace).length
+  while (taken() > places) own--
+
+  let end = roundWidth
+  let onTop = -1
   return Array.from({ length: count }, (_, i) => {
-    if (i === activeIndex) return { start: raisedStart, width, covered: 0, z: count + 1 }
-    // How many cards are nearer to the raised card on its side. In a pile the nearest one lies on top.
-    const nearer = i < activeIndex ? activeIndex - 1 - i : i - (raised ? activeIndex + 1 : 0)
-    const own = i < activeIndex ? placesBefore : placesAfter
-    const at = Math.min(nearer, own - 1)
-    return {
-      start: i < activeIndex ? raisedStart - (at + 1) * share : afterStart + at * share,
-      width: share,
-      covered: nearer < own ? 0 : share,
-      z: i > activeIndex && nearer >= own ? 0 : i + 1,
+    const wide = i === activeIndex ? width : share
+    if (startsPlace(i)) {
+      end += wide
+      // Of a pile, the card nearest to the turn lies on top.
+      onTop = i
+      for (let j = i + 1; inPile(i) && inPile(j); j++) if (waiting.indexOf(j) < waiting.indexOf(onTop)) onTop = j
     }
+    return { start: end - wide, width: wide, covered: i === onTop ? 0 : wide, z: i === activeIndex ? count + 1 : count - waiting.indexOf(i) }
+  })
+}
+
+/**
+ * The waiting cards, nearest to the turn first, counted round the whole order both ways: after the last card comes the
+ * first one, so whoever is next is always the nearest. While no card is raised, players cannot see who is next, and the
+ * hand counts from its start.
+ */
+function nearestFirst(count: number, activeIndex: number): number[] {
+  if (activeIndex < 0) return Array.from({ length: count }, (_, i) => i)
+  return Array.from({ length: count - 1 }, (_, i) => {
+    const away = (i >> 1) + 1
+    return (activeIndex + (i % 2 ? count - away : away)) % count
   })
 }
