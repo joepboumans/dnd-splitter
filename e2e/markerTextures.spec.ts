@@ -221,8 +221,10 @@ test('a newly placed Effect Marker grows in on both screens, each from its Origi
 const inDark = (dm: Page) => dm.evaluate(() => window.dndSplitter.setAppearance({ themeName: 'Dark', custom: [] }))
 /** How much of these is a placer's solid blue line or dot: nothing pale, dark or see-through (ADR-0008). */
 const solid = (pixels: number[][]) => pixels.filter(([r, g, b]) => b > 225 && r < 110 && g < 125).length / pixels.length
-/** Whether any of these is darker than the Map, or paler than both the Map and the placer's blue: a second line. */
-const edged = (pixels: number[][], map: readonly number[]) => pixels.some(([r, g, b]) => b < map[2] - 3 || r > Math.max(map[0], 110) || g > Math.max(map[1], 125))
+/** Whether any of these is paler than both the Map and the placer's blue. */
+const pale = (pixels: number[][], map: readonly number[]) => pixels.some(([r, g]) => r > Math.max(map[0], 110) || g > Math.max(map[1], 125))
+/** How much of these is darker than the Map. */
+const darker = (pixels: number[][], map: readonly number[]) => pixels.filter(([, , b]) => b < map[2] - 3).length / pixels.length
 /** How blue the least blue of these is, and how unlike the bare Map: above 0 where a placer's fill or glow shows. */
 const blue = (pixels: number[][], map: readonly number[]) => Math.min(...pixels.map((p) => Math.min(p[2] - Math.max(p[0], p[1]), apart(p, [...map]))))
 /** How much these points changed between two moments, on average. */
@@ -267,7 +269,7 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
       const mist = grid(400, 380, 180, 120)
       // Not where the DM View puts the placed marker's handle.
       const everywhere = [...outline, ...beside, ...mist].filter((p) => Math.abs(p.y - aimed.y) > 20)
-      // Across the line and the Origin's dot, whose radius is 8.4 px, and just past them.
+      // Across the line, 90 points at each distance, and the Origin's dot, whose radius is 8.4 px, and just past them.
       const across = [-4, -3, -2, 2, 3, 4].flatMap((off) => ring(aimed, 4 * SQUARE + off, 90))
       const dot = [0, 3, 6].flatMap((radius) => ring(aimed, radius, 12))
       const aroundDot = [7, 8, 9, 10, 11].flatMap((radius) => ring(aimed, radius))
@@ -279,9 +281,13 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
         for (const screen of screens) {
           const [on, out, past, fill, over, origin, besideOrigin] = split(all[screen], parts)
           expect(solid(on), `one solid blue line all the way round, ${screen}`).toBe(1)
-          expect(edged(over, map), `no dark or pale line along it, ${screen}`).toBe(false)
+          expect(pale(over, map), `no pale line along it, ${screen}`).toBe(false)
+          // A thin dark edge on each side of the line (#428); the dark Map is too dark itself to tell.
+          const side = (from: number, count: number) => darker(over.slice(from * 90, (from + count) * 90), map)
+          if (name !== 'dark') for (const from of [1, 3]) expect(side(from, 2), `a dark edge along it, ${screen}`).toBeGreaterThan(0.5)
+          for (const from of [0, 5]) expect(side(from, 1), `and that edge is thin, ${screen}`).toBeLessThan(0.05)
           expect(solid(origin), `a solid blue Origin dot, ${screen}`).toBe(1)
-          expect(edged(besideOrigin, map), `no dark or pale ring around it, ${screen}`).toBe(false)
+          expect(pale(besideOrigin, map) || darker(besideOrigin, map) > 0, `no dark or pale ring around it, ${screen}`).toBe(false)
           expect(blue(out, map), `a glow beside it, ${screen}`).toBeGreaterThan(3)
           expect(drawn(past, [...map]), `and nothing past that, ${screen}`).toBe(0)
           expect(blue(fill, map), `a blue fill, ${screen}`).toBeGreaterThan(5)
