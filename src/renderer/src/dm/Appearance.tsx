@@ -24,11 +24,13 @@ import { ColourField, TextField } from './fields'
 
 /**
  * Puts a Theme on the DM View's own controls: its colour roles as CSS variables on <html>, and light or dark native
- * controls. The Map is drawn on a canvas and takes its colours from `MapView.setMapColours`.
+ * controls. The Map is drawn on a canvas and takes its colours from `MapView.setMapColours`; beside it they are the
+ * same, without transparency.
  */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement
-  for (const role of THEME_ROLES) root.style.setProperty(`--${role}`, theme.colours[role])
+  const colours = { ...theme.colours, ...mapColours(theme) }
+  for (const role of THEME_ROLES) root.style.setProperty(`--${role}`, colours[role])
   root.style.colorScheme = theme.mode
 }
 

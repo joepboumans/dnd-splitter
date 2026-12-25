@@ -1,6 +1,10 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { DARK, MAP_ROLES, type Theme } from '../src/shared/theme'
 import { mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, pickTheme, showTableViewWindow, tableViewSettings, unsent, windowFor, withApp } from './electronApp'
+import { pickFile } from './notionExport'
 import { coloursIn, hex, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -299,4 +303,46 @@ test('while the DM drags a Map colour only the DM View follows; the table gets t
       await dialog.getByLabel(name, { exact: true }).fill(colour)
       await expect.poll(async () => (await told()).at(-1)!.colours[role as keyof Theme['colours']], { message: name }).toBe(colour)
     }
+  }))
+
+test('a see-through Map colour of an imported Theme is as solid beside the Map as on it (#364)', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    const file = join(mkdtempSync(join(tmpdir(), 'dnd-splitter-theme-')), 'faint.theme.json')
+    writeFileSync(
+      file,
+      JSON.stringify({ format: 'dnd-splitter-theme', version: 1, name: 'Faint', mode: 'dark', colours: { 'map-token': 'rgba(32, 80, 224, 0.2)', 'map-marker': '#20a04033', backdrop: 'rgba(0, 0, 0, 0.5)' } }),
+    )
+    await pickFile(app, file)
+    await dm.evaluate(async () => {
+      const r = await window.dndSplitter.importTheme()
+      if (!r.ok || !r.theme) throw new Error('No Theme')
+      await window.dndSplitter.setAppearance({ themeName: r.theme.name, custom: [r.theme] })
+    })
+    await dm.evaluate(async (bytes) => {
+      const api = window.dndSplitter
+      const goblin = { id: 'goblin', name: 'Goblin', size: 'large', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      for (const x of [520, 540]) await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x, y: 350 }, offGrid: true })
+      await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 520, y: 350 }, sizeFt: 20 } })
+    }, [...solidPng(700, 700, [60, 90, 60])])
+    const tracker = await openNarrowCombatTracker(dm)
+    await mapFollowed(dm)
+    const [token, marker] = ['rgb(32, 80, 224)', 'rgb(32, 160, 64)']
+
+    // The Combat Tracker, the Effect Markers list and the Stack picker.
+    await expect(tracker.locator('.chip-face').first()).toHaveCSS('background-color', token)
+    await expect(dm.getByRole('region', { name: 'Effect Markers' }).locator('.swatch')).toHaveCSS('background-color', marker)
+    const [at] = await onScreen(dm, [{ x: 530, y: 350 }])
+    await dm.mouse.click(at.x, at.y)
+    const picker = dm.getByRole('listbox', { name: 'Stack picker' })
+    await expect(picker.locator('span.stack-icon').first()).toHaveCSS('background-color', token)
+    await expect(picker.locator('svg.stack-icon')).toHaveCSS('fill', marker)
+    if (shots) await dm.screenshot({ path: `${shots}/review-solid-theme-colours.png` })
+    await dm.keyboard.press('Escape')
+    await tracker.getByRole('button', { name: 'Start combat' }).click()
+    await expect(dm.getByRole('dialog', { name: 'Start combat' }).locator('.chip-face').first()).toHaveCSS('background-color', token)
+    // Colours that are not for the Map may still be see-through.
+    expect(await dm.evaluate(() => document.documentElement.style.getPropertyValue('--backdrop'))).toBe('rgba(0, 0, 0, 0.5)')
   }))
