@@ -23,7 +23,7 @@ const CARD_WIDTH_IN = 1.25
 const CARD_DEPTH_IN = 1.5
 const ROUND_WIDTH_IN = 0.75
 /** How much of a card the next one covers when the hand fits. */
-const OVERLAP = 0.1
+export const OVERLAP = 0.1
 /** The least of each card the next one leaves showing, however many Combatants there are. */
 const MIN_STEP_IN = 0.25
 

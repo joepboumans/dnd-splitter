@@ -5,7 +5,7 @@ universe: live
 status: verified: 2026-12-24 46850c7
 title: Combat Tracker and Turn Order Strip
 entity: src/core/session/combatViews.ts
-description: "The views built from combat state for each screen (ADR-0014, 0015, 0027)."
+description: "The views built from combat state for each screen (ADR-0014, 0015, 0027, 0039)."
 ---
 
 # Combat Tracker and Turn Order Strip
@@ -17,7 +17,8 @@ Tracker (`combatView`) and the players' Turn Order Strip (`stripView`), plus Con
 
 They change nothing; Session puts them in its screen models. The Strip is live but shows only monsters whose Token
 players have seen as Sent, and keeps a monster's card until End combat once seen (`shownIds`), so a vanishing card
-never gives away where it went. It never shows initiative; sides and Health are drawn in colour (ADR-0027).
+never gives away where it went. It never shows initiative; sides and Health are drawn in colour (ADR-0039), and a
+hidden Health Description also hides that a monster is Dead.
 
 ## Shape
 
@@ -27,7 +28,7 @@ never gives away where it went. It never shows initiative; sides and Health are 
   Outside Combat the tracker's header can rest all PCs (`restAllPcs`).
 - Players: `src/renderer/src/player/strip.ts`, `stripLayout.ts`, `stripLook.ts`, `cardFlashes.ts`.
 
-Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:189`, `:240`; `src/core/combat.ts:218`;
+Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:189`, `:242`; `src/core/combat.ts:218`;
 `src/core/turnBox.ts:47`; `src/core/session/combat.ts:301`.
 
 ## Connected to
@@ -54,4 +55,4 @@ Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:
 ## See
 
 - Source: [`src/core/session/combatViews.ts`](../../../../src/core/session/combatViews.ts)
-- As built: [ADR-0014](../../../adr/0014-tracker-bar-and-hand-of-cards.md), [ADR-0027](../../../adr/0027-turn-order-strip-shows-sides-and-health-in-colour.md)
+- As built: [ADR-0014](../../../adr/0014-tracker-bar-and-hand-of-cards.md), [ADR-0027](../../../adr/0027-turn-order-strip-shows-sides-and-health-in-colour.md), [ADR-0039](../../../adr/0039-strip-cards-take-their-sides-colour.md)

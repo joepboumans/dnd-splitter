@@ -1,15 +1,16 @@
-// How a Turn Order Strip card looks (ADR-0027): the colour of its side, its health fill, the health flash and its
-// Condition lines (ADR-0032). Pure, so the Strip's DOM code only has to apply them.
+// How a Turn Order Strip card looks (ADR-0039): the colour of its side and of the name on it, its health part, the
+// health flash (ADR-0027) and its Condition lines (ADR-0032). Pure, so the Strip's DOM code only has to apply them.
 import { DEFAULT_PC_COLOUR, type HealthDescription } from '../../../core/combat'
 import { fiveELabel } from '../../../core/conditions'
+import { INK } from '../render/edgedLine'
 import { conditionPicture, type ConditionPicture } from '../render/conditionIcons'
 import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, TurnOrderStripView } from '../../../core/types'
 
-/** The top band and border of a card: which side it is on. A PC's is its own colour. */
+/** What a card is filled with: which side it is on. A PC's is its own colour. */
 export const SIDE_COLOURS = { npc: '#b3261e', friendly: '#0f7a3a', lair: '#555555' } as const
 
-/** A monster card's fill: its Health Description's colour. */
+/** What the health part of a monster's card is filled with: its Health Description's colour. */
 export const HEALTH_COLOURS: Record<HealthDescription, string> = {
   Healthy: '#3fb950',
   Hurt: '#e3c341',
@@ -20,7 +21,7 @@ export const HEALTH_COLOURS: Record<HealthDescription, string> = {
 
 const HEALTH_ORDER: HealthDescription[] = ['Healthy', 'Hurt', 'Bloodied', 'Looking Rough', 'Dead']
 
-/** The band and border colour of a card: the PC's colour, red for an NPC, green for a Friendly one, grey for the Lair. */
+/** The colour of a card: the PC's colour, red for an NPC, green for a Friendly one, grey for the Lair. */
 export function sideColour(card: StripCard): string {
   if (card.kind === 'group') return card.friendly ? SIDE_COLOURS.friendly : SIDE_COLOURS.npc
   const c = card.combatant
@@ -29,8 +30,23 @@ export function sideColour(card: StripCard): string {
   return c.friendly ? SIDE_COLOURS.friendly : SIDE_COLOURS.npc
 }
 
-/** A card filled with its Health Description's colour, or null for the cream card (PCs, the Lair, a hidden health). */
-export function cardFill(c: Pick<StripCombatantView, 'health'>): string | null {
+/** How much light a `#rrggbb` colour gives off, 0 to 1, as WCAG measures it. */
+function luminance(colour: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(colour.slice(i, i + 2), 16) / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** The colour of a name on its card's `side` colour: near-black or white, whichever has the most contrast. */
+export function nameColour(side: string): string {
+  const on = luminance(side) + 0.05
+  return 1.05 / on >= on / (luminance(INK) + 0.05) ? '#ffffff' : INK
+}
+
+/** What fills the health part of a card, or null for a card without one (PCs, the Lair, a hidden Health Description). */
+export function healthFill(c: Pick<StripCombatantView, 'health'>): string | null {
   return c.health ? HEALTH_COLOURS[c.health] : null
 }
 
@@ -64,16 +80,16 @@ export function healthFlashes(previous: TurnOrderStripView | null, next: TurnOrd
  */
 export type StripConditionIcon = ConditionPicture
 
-/** One Condition line, "☠ Poisoned · 2": its icon, its name and " · N" while it has turns left. Nothing else. */
+/** One Condition line, "☠ Poisoned · 2": its icon, its name and its turns left. Nothing else. */
 export interface ConditionLine {
   icon: StripConditionIcon
   name: string
-  /** " · N", or "" without turns left. */
+  /** The number of turns left, or "" without any. */
   turns: string
 }
 
 export function conditionLine(c: StripConditionView): ConditionLine {
-  const turns = c.turnsLeft === null ? '' : ` · ${c.turnsLeft}`
+  const turns = c.turnsLeft === null ? '' : String(c.turnsLeft)
   const name = c.kind === '5e' ? fiveELabel(c.condition) : c.name
   return { icon: conditionPicture(c), name, turns }
 }

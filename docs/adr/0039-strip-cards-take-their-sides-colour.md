@@ -1,0 +1,40 @@
+# Turn Order Strip cards take their side's colour, and turn when the Strip is full
+
+_Amends ADR-0014 (0.75 in of a card shows), ADR-0027 (cream cards with a side band, the active card's dark outline, dark
+Group cards) and ADR-0032 (Conditions always as written lines). Edge, flip, Strip size, the hand and the slide-out stay.
+Specified in [#365](https://github.com/joepboumans/dnd-splitter/issues/365), from the prototype in
+[#353](https://github.com/joepboumans/dnd-splitter/issues/353) with two later changes by the DM: the side's colour and the
+turned text._
+
+Players read the Strip from across the table. A side band next to a health fill gave every card two colours that both asked
+to be read, and in a full hand the cards and Conditions covered the names, which matter most.
+
+## Decisions
+
+- **The side fills the card**: a PC's own colour, red for an NPC, green for a Friendly one, grey for the Lair. There is no
+  band. The name stands at the start, in near-black or white, whichever has the most contrast with that colour.
+- **Health fills the rest**: a monster's Health Description, as a word on its colour, fills the card below the name, with a
+  dark line between the two. PCs, the Lair and a monster with a hidden Health Description have no such part. A monster
+  whose hidden Health Description is Dead is not faded or struck through either, so its card gives nothing away.
+- **Why the side's colour now**: ADR-0027 rejected filling a PC's card with its colour because it competed with the health
+  colours. In use the separate band proved noisier than that. A dark line now keeps side and health apart, also an enemy's
+  red and Looking Rough's red, and only monsters have both.
+- **Edge**: a thin light edge inside a dark one, so a card of any colour stands out on a light and a dark Map. The card
+  taking its turn has the Theme's turn ring colour (ADR-0037) instead of the light edge, and a point toward the Map, so
+  it and the turn ring of its Token belong together. Side, health and flash colours are the same in every Theme.
+- **Concentrating** is ◎ on a blue disc with a white edge, readable on any card colour.
+- **The health flash** is a glow around the card, as red inside a red card would not show.
+- **Conditions**: the card taking its turn writes them all out. A waiting card writes one, and shows two or more as square
+  Condition Icons with their turns left, so they never push the name away. Turned cards always use icons.
+- **Groups** have their side's colour too: a health-coloured chip per member while waiting, a row per member on its turn.
+- **Room and turning**: the card taking its turn has its full width to itself. When less than three quarters of each
+  waiting card would show, all waiting cards turn their text a quarter and show 1.15 in instead of 0.75, as wide as their
+  share of the edge, so that none covers another. Fuller still, the health word goes and its colour stays; after that the
+  cards furthest from the turn pile up.
+
+## Considered options
+
+- The earlier "Hand" of the prototype, dark cards with a side band: rejected by the DM for the noise of the band.
+- "Now and next" and "Queue", other ways to lay out the Strip: rejected in #353, every card stays on the screen.
+- Letting a full hand cover more of each card, as ADR-0014 did: rejected, players could not read who is next.
+- Turning only the cards that do not fit: rejected, players read all waiting cards the same way.

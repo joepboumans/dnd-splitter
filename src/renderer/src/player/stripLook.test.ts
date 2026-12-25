@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { stripCards } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripGroupView, TurnOrderStripView } from '../../../core/types'
 import { BUILT_IN_ICONS } from '../render/conditionIcons'
-import { cardFill, conditionLine, healthFlashes, sideColour } from './stripLook'
+import { conditionLine, healthFill, healthFlashes, nameColour, sideColour } from './stripLook'
 
 const combatant = (id: string, changes: Partial<StripCombatantView> = {}): StripCombatantView => ({
   id,
@@ -20,7 +20,7 @@ const combatant = (id: string, changes: Partial<StripCombatantView> = {}): Strip
 const view = (combatants: StripCombatantView[], groups: StripGroupView[] = []): TurnOrderStripView => ({ round: 1, edge: 'bottom', flipped: false, size: 1, combatants, groups })
 const card = (c: StripCombatantView) => stripCards(view([c]))[0]
 
-describe('the side colour of a Turn Order Strip card (ADR-0027)', () => {
+describe('the side colour of a Turn Order Strip card (ADR-0039)', () => {
   it('is the PC’s colour for a PC, red for an NPC, green for a Friendly NPC and grey for the Lair', () => {
     expect(sideColour(card(combatant('aria', { kind: 'pc', health: null, colour: '#3d8bfd' })))).toBe('#3d8bfd')
     expect(sideColour(card(combatant('tom', { kind: 'pc', health: null, colour: '#b06bff' })))).toBe('#b06bff')
@@ -40,18 +40,33 @@ describe('the side colour of a Turn Order Strip card (ADR-0027)', () => {
   })
 })
 
-describe('a monster card’s fill', () => {
-  it('is its Health Description’s colour', () => {
-    expect(cardFill(combatant('g1', { health: 'Healthy' }))).toBe('#3fb950')
-    expect(cardFill(combatant('g1', { health: 'Hurt' }))).toBe('#e3c341')
-    expect(cardFill(combatant('g1', { health: 'Bloodied' }))).toBe('#f0883e')
-    expect(cardFill(combatant('g1', { health: 'Looking Rough' }))).toBe('#f85149')
-    expect(cardFill(combatant('g1', { health: 'Dead', dead: true }))).toBe('#8b8b8b')
+describe('the colour of the name on its side’s colour', () => {
+  it('is white on the red, green and grey sides and on a dark PC colour', () => {
+    for (const side of ['#b3261e', '#0f7a3a', '#555555', '#2b1b4d', '#000000']) expect(nameColour(side)).toBe('#ffffff')
   })
 
-  it('stays the cream card when its Health Description is hidden, and for PCs and the Lair', () => {
-    expect(cardFill(combatant('g1', { health: null }))).toBeNull()
-    expect(cardFill(combatant('aria', { kind: 'pc', health: null, colour: '#3d8bfd' }))).toBeNull()
+  it('is near-black on the default PC blue and on a light PC colour', () => {
+    for (const side of ['#3d8bfd', '#e8b923', '#e64fa0', '#ffffff']) expect(nameColour(side)).toBe('#11111b')
+  })
+
+  it('reads a colour as an eye does: a full green is light, a full blue is dark', () => {
+    expect(nameColour('#00ff00')).toBe('#11111b')
+    expect(nameColour('#0000ff')).toBe('#ffffff')
+  })
+})
+
+describe('the health part of a monster’s card', () => {
+  it('is its Health Description’s colour', () => {
+    expect(healthFill(combatant('g1', { health: 'Healthy' }))).toBe('#3fb950')
+    expect(healthFill(combatant('g1', { health: 'Hurt' }))).toBe('#e3c341')
+    expect(healthFill(combatant('g1', { health: 'Bloodied' }))).toBe('#f0883e')
+    expect(healthFill(combatant('g1', { health: 'Looking Rough' }))).toBe('#f85149')
+    expect(healthFill(combatant('g1', { health: 'Dead', dead: true }))).toBe('#8b8b8b')
+  })
+
+  it('is not there when its Health Description is hidden, nor for PCs and the Lair', () => {
+    expect(healthFill(combatant('g1', { health: null }))).toBeNull()
+    expect(healthFill(combatant('aria', { kind: 'pc', health: null, colour: '#3d8bfd' }))).toBeNull()
   })
 })
 
@@ -85,11 +100,11 @@ describe('a Condition line: "icon Name · N" (ADR-0032)', () => {
     expect(conditionLine({ kind: '5e', condition: 'restrained', turnsLeft: 2 })).toEqual({
       icon: { kind: 'built-in', path: BUILT_IN_ICONS.restrained.path },
       name: 'Restrained',
-      turns: ' · 2',
+      turns: '2',
     })
   })
 
-  it('has no " · " for a Condition with no turns left', () => {
+  it('has no turns for a Condition that does not end', () => {
     expect(conditionLine({ kind: '5e', condition: 'poisoned', turnsLeft: null })).toEqual({
       icon: { kind: 'built-in', path: BUILT_IN_ICONS.poisoned.path },
       name: 'Poisoned',
@@ -98,7 +113,7 @@ describe('a Condition line: "icon Name · N" (ADR-0032)', () => {
   })
 
   it('shows a Custom Condition with no image as its first two letters, with no ✦', () => {
-    expect(conditionLine({ kind: 'custom', name: 'Hexed', turnsLeft: 3 })).toEqual({ icon: { kind: 'letters', letters: 'He' }, name: 'Hexed', turns: ' · 3' })
+    expect(conditionLine({ kind: 'custom', name: 'Hexed', turnsLeft: 3 })).toEqual({ icon: { kind: 'letters', letters: 'He' }, name: 'Hexed', turns: '3' })
   })
 
   it('shows an uploaded icon, for a Custom Condition or in place of a built-in one', () => {

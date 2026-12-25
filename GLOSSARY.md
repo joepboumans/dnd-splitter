@@ -347,9 +347,10 @@ _Avoid_: Concentration condition
 
 **Turn Order Strip**:
 The hand of cards on one physical edge of the Table Display, picked by the DM, that shows the turn order, Health
-Descriptions and the Conditions players see while Combat is active. Each card's colour band tells PCs (each in its PC
-colour, which the DM picks, else blue), enemies and Friendly monsters apart, and a monster's card is filled with its
-Health Description's colour (ADR-0027). Cards sit half off the screen and the active one slides out; its text can
+Descriptions and the Conditions players see while Combat is active. Each card is its side's colour, which tells PCs (each in its PC
+colour, which the DM picks, else blue), enemies and Friendly monsters apart; below the name a monster's Health Description
+fills the rest of its card in its own colour (ADR-0039). Cards sit half off the screen and the active one slides out,
+outlined in the Theme's turn ring colour with a point toward the Map; its text can
 be flipped to face the other side of the table, and its Strip size draws it up to 3× bigger on top of Table Scale. It
 stays on that edge when the Table View rotates.
 _Avoid_: Initiative bar, sidebar
