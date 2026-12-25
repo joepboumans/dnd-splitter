@@ -82,7 +82,7 @@ const STYLE = `
 .turn-order-strip .flash-better { animation: strip-flash-better ${FLASH_MS}ms ease-out; }
 `
 
-/** Draws the Turn Order Strip into the page; `draw` again on every Table View window model or layout change. */
+/** Draws the Turn Order Strip into the page; `draw` again when what it is given changes. */
 export class TurnOrderStrip {
   private readonly root = document.createElement('div')
   private readonly round = document.createElement('div')

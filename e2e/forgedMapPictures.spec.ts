@@ -6,7 +6,7 @@ import type { FiveECondition } from '../src/core/conditions'
 import type { Command, Point } from '../src/core/types'
 import { pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
 import { browserWindowShowing, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, settled, showTableViewWindow, tableViewBrowserWindow, windowFor, withApp } from './electronApp'
-import { dispatch as dispatchFrom, onScreen } from './pixels'
+import { combatantsOf, dispatch as dispatchFrom, onScreen } from './pixels'
 
 /**
  * Not a test of behaviour: pictures of everything drawn on the Map (#430), for the DM to judge by eye. Three scenes, on a
@@ -326,12 +326,9 @@ async function openStage(app: ElectronApplication, dm: Page, notes: string, map:
         )
       // The initiatives are given, so nothing is rolled.
       await dispatch({ type: 'startCombat', tokenIds: ids, initiatives: Object.fromEntries(ids.map((id, i) => [id, 30 - i])) })
-      const combatants = await dm.evaluate(() => new Promise<Record<string, string>>((done) => {
-        const stop = window.dndSplitter.onDmModel((m) => (stop(), done(Object.fromEntries(m.combat!.combatants.map((c) => [c.tokenId, c.id])))))
-        window.dndSplitter.ready()
-      }))
+      const combatants = await combatantsOf(dm, ids)
       for (const [i, { hp = 100, concentrating, conditions = 0, hidden, name }] of all.entries()) {
-        const [tokenId, combatantId] = [ids[i], combatants[ids[i]]]
+        const [tokenId, combatantId] = [ids[i], combatants[i]]
         if (hp < 100) await dispatch({ type: 'setHp', tokenId, hp: { current: hp } })
         if (concentrating) await dispatch({ type: 'setConcentration', combatantId })
         if (hidden) await dispatch({ type: 'updateToken', tokenId, changes: { hiddenFromPlayers: true } })

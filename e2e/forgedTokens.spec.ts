@@ -3,7 +3,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import type { Point } from '../src/core/types'
 import { selectedDetails, toolButton } from './dmPanels'
 import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
-import { dark, dispatch, hex, is as isNear, onScreen, pictureRound, type Picture } from './pixels'
+import { combatantsOf, dark, dispatch, hex, is as isNear, onScreen, pictureRound, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -137,16 +137,6 @@ test('a Token is a dark disc with its colour in a band, an image inside it, and 
     }
   }))
 
-/** The Combatants' ids, in the order of their Tokens. */
-const combatantIds = (dm: Page) =>
-  dm.evaluate(
-    () =>
-      new Promise<string[]>((done) => {
-        const stop = window.dndSplitter.onDmModel((m) => (stop(), done(m.tokens.map((t) => m.combat!.combatants.find((c) => c.tokenId === t.id)!.id))))
-        window.dndSplitter.ready()
-      }),
-  )
-
 const CONDITIONS = ['restrained', 'prone', 'poisoned', 'blinded', 'grappled', 'charmed', 'deafened', 'frightened', 'stunned'] as const
 
 const select = async (dm: Page, centre: Point) => {
@@ -206,7 +196,7 @@ test('a selected Token has four corner brackets outside all its rings, on the DM
     await dispatch(dm, { type: 'startCombat', tokenIds: ids })
     await mapFollowed(dm)
     await check('turn ring', true)
-    await dispatch(dm, { type: 'setConcentration', combatantId: (await combatantIds(dm))[0] })
+    await dispatch(dm, { type: 'setConcentration', combatantId: (await combatantsOf(dm, ids))[0] })
     await check('Concentration and turn ring', true)
 
     // Selected Tokens go on being told from others when nothing is selected any more.
@@ -221,8 +211,8 @@ for (const [size, reach, width, count] of [['medium', 110, 420, 5], ['huge', 280
     withApp(async (app, dm) => {
       const centre = { x: width / 2, y: width / 2 }
       // The Tiny one, in the corner, takes the turn from the other.
-      const { player } = await scene(app, dm, width, width, [{ size, at: centre, colour: PICKED }, { size: 'tiny', at: { x: 25, y: width - 25 }, colour: PICKED }])
-      const [combatantId] = await combatantIds(dm)
+      const { player, ids } = await scene(app, dm, width, width, [{ size, at: centre, colour: PICKED }, { size: 'tiny', at: { x: 25, y: width - 25 }, colour: PICKED }])
+      const [combatantId] = await combatantsOf(dm, ids)
       await select(dm, centre)
       const on: string[] = []
       let started = false
@@ -324,7 +314,7 @@ test('Tiny to Gargantuan Tokens read well with and without an image, wounded, Co
     const colours = [undefined, '#5b8c3a', PICKED, '#3a6ea5', undefined]
     const tokens = [250, 670].flatMap((y, row) => sizes.map(([size, x], i): Placed => ({ size, at: { x, y }, image: row === 1, colour: colours[(i + row) % 5] })))
     const { player, ids, sentArrived } = await scene(app, dm, 1200, 840, tokens)
-    const fighters = await combatantIds(dm)
+    const fighters = await combatantsOf(dm, ids)
     const [PLAIN, PICTURED] = [0, 5]
     const [TINY, MEDIUM, LARGE, HUGE, GARGANTUAN] = [0, 1, 2, 3, 4]
     const wounded = [PLAIN + LARGE, PLAIN + HUGE, PICTURED + LARGE, PICTURED + GARGANTUAN]

@@ -188,6 +188,7 @@ async function start() {
     const drawn = model.map ? [...model.tokens, ...model.passingTokens].filter((t) => centres.has(t.id)) : []
     const iconSize = { square: model.calibration.pixelsPerSquare, size: model.display.conditionIconSize ?? CONDITION_ICON_SIZE.default }
     // All but where they are, which way up (`layout` turns them) and what the Fog conceals: `moveTo` sees to the first and last.
+    // The scale is in it since `zoomed` lets icons be up to 2% off their size: the next model draws them exactly.
     const key = JSON.stringify([drawn.map((t) => ({ ...t, centre: null })), iconSize, world.scale.x])
     if (key === drawnTokens) return tokens.moveTo(centres)
     drawnTokens = key

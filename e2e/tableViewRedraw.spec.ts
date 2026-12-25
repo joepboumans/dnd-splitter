@@ -1,6 +1,6 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { followSends, pickTheme, showTableViewWindow, openNarrowCombatTracker, tableViewBrowserWindow, windowFor, withApp } from './electronApp'
-import { dispatch, hex, onScreen, pixelsAt } from './pixels'
+import { combatantsOf, dispatch, hex, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
 // While an Effect Marker is dragged the Table View window leaves alone what did not change (#461), and still follows
@@ -20,14 +20,7 @@ async function fight(app: ElectronApplication, dm: Page) {
   const player = await windowFor(app, 'player.html')
   const sentArrived = await followSends(app, player)
   await dispatch(dm, { type: 'startCombat', tokenIds: tokens, initiatives: { [tokens[0]]: 20, [tokens[1]]: 10 } })
-  const combatants = await dm.evaluate(
-    (tokens) =>
-      new Promise<string[]>((done) => {
-        const stop = window.dndSplitter.onDmModel((m) => (stop(), done(tokens.map((id) => m.combat!.combatants.find((c) => c.tokenId === id)!.id))))
-        window.dndSplitter.ready()
-      }),
-    tokens,
-  )
+  const combatants = await combatantsOf(dm, tokens)
   await dispatch(dm, { type: 'setConcentration', combatantId: combatants[0] })
   await dispatch(dm, { type: 'addCondition', combatantId: combatants[0], condition: 'prone' })
   await dispatch(dm, { type: 'fitTableViewRectToMap' })
@@ -74,6 +67,23 @@ const modelsLater = (player: Page, n: number) =>
     }
   }, n)
 
+/**
+ * Records a card's red flash in its own page, from now on, so a slow test cannot miss it: each time its class came or
+ * went, at what time and after how many models, and how often its animation started.
+ */
+const recordFlash = (card: Locator) =>
+  card.evaluateHandle((card) => {
+    const record = { changes: [] as { on: boolean; at: number; models: number }[], starts: 0 }
+    let models = 0
+    window.dndSplitter.onPlayerModel(() => void models++)
+    card.addEventListener('animationstart', (e) => void ((e as AnimationEvent).animationName === 'strip-flash-worse' && record.starts++))
+    new MutationObserver(() => {
+      const on = card.classList.contains('flash-worse')
+      if (on !== (record.changes.at(-1)?.on ?? false)) record.changes.push({ on, at: performance.now(), models })
+    }).observe(card, { attributes: true, attributeFilter: ['class'] })
+    return record
+  })
+
 test('dragging an Effect Marker draws neither the Tokens nor the Turn Order Strip again (#461)', () =>
   withApp(async (app, dm) => {
     const { player, dragMarker } = await fight(app, dm)
@@ -92,54 +102,73 @@ test("while an Effect Marker is dragged, Conditions, health, the turn, a Token's
     const { player, tokens, combatants, icons, dragMarker } = await fight(app, dm)
     const stop = await dragMarker()
     const card = (name: string) => player.getByRole('listitem', { name, exact: true })
-
-    // A Condition, on the Token and on its card.
-    await dispatch(dm, { type: 'addCondition', combatantId: combatants[1], condition: 'poisoned' })
-    await expect.poll(icons).toEqual([1, 1])
-    await expect(card('G2')).toContainText('Poisoned')
-
-    // Damage: Wounds on the Token, and a flash on its card that goes on for its 1.4 s, and no longer, as the marker moves.
-    await dispatch(dm, { type: 'setHp', tokenId: tokens[1], hp: { current: 3 } })
-    await expect(card('G2')).toHaveClass(/flash-worse/)
-    await modelsLater(player, 10)
-    await expect(card('G2')).toHaveClass(/flash-worse/)
-    await expect(card('G2')).toContainText('Bloodied')
-    await expect.poll(() => player.evaluate((id) => window.__tokenWounds![id], tokens[1])).toBe('Bloodied')
-    await expect(card('G2')).not.toHaveClass(/flash-worse/)
-
-    // The turn.
-    await expect(card('G1')).toHaveAttribute('aria-current', 'step')
-    await dispatch(dm, { type: 'nextTurn' })
-    await expect(card('G2')).toHaveAttribute('aria-current', 'step')
-    await expect.poll(() => player.evaluate(() => window.__tokenLayer!.view.children.map((t) => !!t.getChildByLabel('turn')))).toEqual([false, true])
-
-    // A Token moved without a Path jumps on Send, and so does its shape, which markers leave out.
-    const places = () => player.evaluate(() => [window.__tokenLayer!.view, window.__tokenLayer!.shapes].map((layer) => [layer.children[1].x, layer.children[1].y]))
-    await expect.poll(places).toEqual([[455, 245], [455, 245]])
-    await dispatch(dm, { type: 'moveToken', tokenId: tokens[1], to: { x: 455, y: 385 } })
-    await dispatch(dm, { type: 'send' })
-    await expect.poll(places).toEqual([[455, 385], [455, 385]])
-
-    // The Theme's colour in the second Token's band, below its middle.
-    const band = async () => hex((await pixelsAt(player, dm, await onScreen(player, [{ x: 455, y: 385 + 32 }])))[0])
-    await expect.poll(band).toBe('#f38ba8')
-    await pickTheme(dm, 'Dark')
-    await expect.poll(band).toBe('#b33a3a')
-
-    // A smaller window: the Strip is as long as the edge it is on, and the Condition Icons stay at least 18 px.
+    /** The smallest Condition Icon's size on the screen, in px. */
     const smallestIcon = () =>
       player.evaluate(() => Math.min(...window.__tokenLayer!.inspect().iconDiameters.flatMap((d) => (d === null ? [] : [d * window.__tokenLayer!.view.parent!.scale.x]))))
-    const strip = player.locator('.turn-order-strip')
-    const long = (await strip.boundingBox())!.height
-    await (await tableViewBrowserWindow(app)).evaluate((w) => w!.setContentSize(500, 300))
-    await expect.poll(async () => (await strip.boundingBox())!.height).toBeLessThan(Math.min(long, 301))
-    await expect.poll(smallestIcon).toBeGreaterThan(17.6)
 
-    // Table Zoom, out as far as it goes: the icons are held at 18 px there too.
-    await dispatch(dm, { type: 'zoomTableViewRect', zoom: 0.125 })
-    await dispatch(dm, { type: 'send' })
-    await expect.poll(() => player.evaluate(() => window.__playerSettled!() && window.__playerModel!.tableViewRect.zoom)).toBe(0.125)
-    await expect.poll(smallestIcon).toBeCloseTo(18, 0)
+    await test.step('a Condition, on the Token and on its card', async () => {
+      await dispatch(dm, { type: 'addCondition', combatantId: combatants[1], condition: 'poisoned' })
+      await expect.poll(icons).toEqual([1, 1])
+      await expect(card('G2')).toContainText('Poisoned')
+    })
+
+    await test.step('damage', async () => {
+      // Wounds on the Token, and a flash on its card that comes once, lasts its 1.4 s as the marker moves, and goes.
+      const flash = await recordFlash(card('G2'))
+      await dispatch(dm, { type: 'setHp', tokenId: tokens[1], hp: { current: 3 } })
+      await expect(card('G2')).toContainText('Bloodied')
+      await expect.poll(() => player.evaluate((id) => window.__tokenWounds![id], tokens[1])).toBe('Bloodied')
+      await expect.poll(() => flash.evaluate(({ changes }) => changes.at(-1)?.on)).toBe(false)
+      await modelsLater(player, 10)
+      const { changes, starts } = await flash.jsonValue()
+      expect(changes.map((c) => c.on)).toEqual([true, false])
+      expect(starts).toBe(1)
+      const [came, went] = changes
+      expect(went.at - came.at).toBeGreaterThan(1300)
+      expect(went.models - came.models).toBeGreaterThan(2)
+    })
+
+    await test.step('the turn', async () => {
+      await expect(card('G1')).toHaveAttribute('aria-current', 'step')
+      await dispatch(dm, { type: 'nextTurn' })
+      await expect(card('G2')).toHaveAttribute('aria-current', 'step')
+      await expect.poll(() => player.evaluate(() => window.__tokenLayer!.view.children.map((t) => !!t.getChildByLabel('turn')))).toEqual([false, true])
+    })
+
+    await test.step('a Token moved without a Path', async () => {
+      // A Token moved without a Path jumps on Send, and so does its shape, which markers leave out.
+      const places = () => player.evaluate(() => [window.__tokenLayer!.view, window.__tokenLayer!.shapes].map((layer) => [layer.children[1].x, layer.children[1].y]))
+      await expect.poll(places).toEqual([[455, 245], [455, 245]])
+      await dispatch(dm, { type: 'moveToken', tokenId: tokens[1], to: { x: 455, y: 385 } })
+      await dispatch(dm, { type: 'send' })
+      await expect.poll(places).toEqual([[455, 385], [455, 385]])
+    })
+
+    await test.step('the Theme', async () => {
+      // The Theme's colour in the second Token's band, below its middle.
+      const band = async () => hex((await pixelsAt(player, dm, await onScreen(player, [{ x: 455, y: 385 + 32 }])))[0])
+      await expect.poll(band).toBe('#f38ba8')
+      await pickTheme(dm, 'Dark')
+      await expect.poll(band).toBe('#b33a3a')
+    })
+
+    await test.step('a smaller window', async () => {
+      // A smaller window: the Strip is as long as the edge it is on, and the Condition Icons stay at least 18 px.
+      const strip = player.locator('.turn-order-strip')
+      const long = (await strip.boundingBox())!.height
+      await (await tableViewBrowserWindow(app)).evaluate((w) => w!.setContentSize(500, 300))
+      await expect.poll(async () => (await strip.boundingBox())!.height).toBeLessThan(Math.min(long, 301))
+      await expect.poll(smallestIcon).toBeGreaterThan(17.6)
+    })
+
+    await test.step('the Table Zoom', async () => {
+      // Table Zoom, out as far as it goes: the icons are held at 18 px there too.
+      await dispatch(dm, { type: 'zoomTableViewRect', zoom: 0.125 })
+      await dispatch(dm, { type: 'send' })
+      await expect.poll(() => player.evaluate(() => window.__playerSettled!() && window.__playerModel!.tableViewRect.zoom)).toBe(0.125)
+      await expect.poll(smallestIcon).toBeCloseTo(18, 0)
+    })
+
     await stop()
   }))
 
