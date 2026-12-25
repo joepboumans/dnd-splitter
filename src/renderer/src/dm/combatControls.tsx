@@ -130,8 +130,8 @@ export function HealthToggle({ tokenId, name, health, hidden, dispatch }: { toke
 }
 
 /**
- * The Friendly switch (ADR-0027) of a monster in its detail window, or icon-only on a Group header: players see its Turn Order Strip card with the
- * friendly band. Setting a Group member's sets its Group's.
+ * The Friendly switch (ADR-0027) of a monster in its detail window, or icon-only on a Group header: players see its Turn Order Strip card in the
+ * friendly green. Setting a Group member's sets its Group's.
  */
 export function FriendlyToggle({ name, friendly, iconOnly = false, onChange }: { name: string; friendly: boolean; iconOnly?: boolean; onChange: (friendly: boolean) => void }) {
   return (
@@ -139,7 +139,7 @@ export function FriendlyToggle({ name, friendly, iconOnly = false, onChange }: {
       className={`toggle small${iconOnly ? ' icon' : ''}`}
       aria-pressed={friendly}
       aria-label={`Friendly: ${name}`}
-      title={friendly ? 'Friendly: players see a green band on its Turn Order Strip card' : 'Mark Friendly, an ally of the PCs: a green band on its Turn Order Strip card'}
+      title={friendly ? 'Friendly: its card is green on the Turn Order Strip' : 'Mark Friendly, an ally of the PCs: its card is then green on the Turn Order Strip'}
       onClick={() => onChange(!friendly)}
     >
       <HandshakeIcon size={12} />
@@ -151,7 +151,7 @@ export function FriendlyToggle({ name, friendly, iconOnly = false, onChange }: {
 /** The Friendly mark (ADR-0027) on a monster's Combat Tracker row: shown only while friendly. Its Group header has the FriendlyToggle instead. */
 export function FriendlyMark() {
   return (
-    <span className="friendly-mark" role="img" aria-label="Friendly" title="Friendly: players see a green band on its Turn Order Strip card">
+    <span className="friendly-mark" role="img" aria-label="Friendly" title="Friendly: its card is green on the Turn Order Strip">
       <HandshakeIcon size={12} />
     </span>
   )

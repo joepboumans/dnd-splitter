@@ -4,6 +4,10 @@ _Amends ADR-0014 ("A card shows the name, Health Description and Condition icons
 by prototype in [#165](https://github.com/joepboumans/dnd-splitter/issues/165) (variant D), scoped in
 [#145](https://github.com/joepboumans/dnd-splitter/issues/145), built in [#136](https://github.com/joepboumans/dnd-splitter/issues/136)._
 
+_Amended by ADR-0039: a card is filled with its side's colour, without a band, and a monster's health fills the rest
+below the name. The cream cards, the dark outline of the active card and the Group's dark card are gone; the side, health
+and flash colours stay._
+
 Dark cards with gold text disappeared into dark Maps. Players could not tell PCs from enemies or from friendly NPCs at a
 glance, had to read each monster's Health Description, and could not tell from a 5e icon how long a Condition lasts or
 see a Custom Condition next to it. Colour fixes the first two; written-out lines fix the third.

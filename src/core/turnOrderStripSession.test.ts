@@ -208,6 +208,20 @@ describe('the Turn Order Strip in the Table View window model', () => {
     expect(names(session)).toEqual(['O1'])
   })
 
+  it('does not give away that a monster with a hidden Health Description is Dead', () => {
+    const session = arena([10, 3])
+    const g1 = place(session, goblin, 150)
+    place(session, ogre, 450)
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'startCombat' })
+    session.dispatch({ type: 'setHealthHidden', tokenId: g1, hidden: true })
+    session.dispatch({ type: 'changeHp', tokenId: g1, delta: -10 })
+    expect(strip(session)!.combatants[0]).toMatchObject({ health: null, dead: false })
+
+    session.dispatch({ type: 'setHealthHidden', tokenId: g1, hidden: false })
+    expect(strip(session)!.combatants[0]).toMatchObject({ health: 'Dead', dead: true })
+  })
+
   it('moves the active turn at once on Next turn, and back at once on Undo', () => {
     const session = arena([10, 3])
     place(session, goblin, 150)

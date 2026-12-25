@@ -7,6 +7,8 @@ Player Screen part, resizable panels and the Place button still hold._
 
 _ADR-0027 gives the cards colour: a side band, health fills and Condition lines in place of "no image or colour disc"._
 
+_ADR-0039 fills each card with its side's colour, and lets turned cards show 1.15 in instead of 0.75._
+
 The first tracker kept the whole turn order in the DM Screen's right panel, and selecting a Token expanded its row to a
 full Stat Block. In play that panel was too cluttered to read at a glance. On the Player Screen the cards were too big,
 it was hard to find how to pick the strip's edge, and players on the other side of the table could not read it.

@@ -831,18 +831,19 @@ export interface StripCombatantView {
   health: HealthDescription | null
   /** In the turn being taken. */
   active: boolean
-  /** A Dead monster, greyed until the DM removes it. */
+  /** A Dead monster, greyed until the DM removes it; false while its Health Description is hidden. */
   dead: boolean
   /**
-   * The 5e conditions and the Custom Conditions players see (ADR-0025), each one line: its Condition Icon, name and
-   * turns left (ADR-0032); never free-text tags.
+   * The 5e conditions and the Custom Conditions players see (ADR-0025), with their Condition Icon, name and turns left:
+   * written out on the card taking its turn, and when waiting one written and more as icons, or only icons on a turned
+   * card (ADR-0039); never free-text tags.
    */
   conditions: StripConditionView[]
   /** Set while it is Concentrating: a symbol only, never the spell or its duration. */
   concentrating?: true
   /** The Group (ADR-0015) it is in, one of `TurnOrderStripView.groups`; null outside any. */
   groupId: string | null
-  /** A Friendly monster (ADR-0027): its card shows the friendly side colour. False for PCs and the Lair. */
+  /** A Friendly monster (ADR-0039): its card is the friendly side colour. False for PCs and the Lair. */
   friendly: boolean
   /** A PC's colour (`#rrggbb`), its own or the default PC colour; unset for monsters and the Lair. */
   colour?: string
