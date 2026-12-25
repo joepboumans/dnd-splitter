@@ -3,7 +3,7 @@ import { copyFileSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
+import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { hex, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -63,9 +63,11 @@ test('a Token and an Effect Marker follow the Theme until the DM picks a colour,
     }, [...solidPng(700, 700, [60, 90, 60])])
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
+    const sentArrived = await followSends(app, player)
     const send = () => dm.getByRole('button', { name: /^Send/ }).click()
     await send()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(2)
+    await sentArrived()
     await mapFollowed(dm)
 
     const at = { Ogre: { x: 105, y: 137 }, Goblin: { x: 385, y: 137 }, Haze: { x: 140, y: 350 }, Blaze: { x: 420, y: 350 } }
@@ -223,8 +225,10 @@ test('a Project saved by v1.3.0 opens with its old default colours following the
     await expect(duplicates).toHaveCount(0)
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
+    const sentArrived = await followSends(app, player)
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(5)
+    await sentArrived()
     await mapFollowed(dm)
 
     // On each Token's band, and each Effect Marker's Origin dot, in the order they were made.

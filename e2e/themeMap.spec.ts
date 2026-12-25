@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { DARK, MAP_ROLES, type Theme } from '../src/shared/theme'
-import { mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, pickTheme, showTableViewWindow, tableViewSettings, unsent, windowFor, withApp } from './electronApp'
+import { followSends, mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, pickTheme, showTableViewWindow, tableViewSettings, unsent, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 import { coloursIn, hex, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -45,8 +45,10 @@ test('the Theme colours the Map on both screens at once, without Send, an Unsent
     }, [...solidPng(700, 700, [60, 90, 60])])
     await showTableViewWindow(dm)
     let player = await windowFor(app, 'player.html')
+    const sentArrived = await followSends(app, player)
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(2)
+    await sentArrived()
     await dm.evaluate(async () => {
       const api = window.dndSplitter
       const { combatantId, mapId } = await new Promise<{ combatantId: string; mapId: string }>((done) => {
@@ -142,6 +144,7 @@ test('lines, the selection, the placer, a Ping and the Table View rectangle take
       }, [...solidPng(700, 700, [60, 90, 60])])
       await showTableViewWindow(dm)
       const player = await windowFor(app, 'player.html')
+      const sentArrived = await followSends(app, player)
       await mapFollowed(dm)
 
       /** The colours drawn between two Map points. */
@@ -190,6 +193,7 @@ test('lines, the selection, the placer, a Ping and the Table View rectangle take
       await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'fitTableViewRectToMap' }))
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
+      await sentArrived()
       await expectDrawn({ vault: '#ffd34d', tableView: '#ffb347' })
       await shoot('lines-dark')
       await pickTheme(dm, 'Default')
@@ -245,8 +249,10 @@ test('while the DM drags a Map colour only the DM View follows; the table gets t
     }, [...solidPng(1400, 700, [60, 90, 60])])
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
+    const sentArrived = await followSends(app, player)
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
+    await sentArrived()
     await mapFollowed(dm)
 
     const places = { 'Default Token': { x: 105, y: 347 }, 'Default Effect Marker': { x: 140, y: 560 } }

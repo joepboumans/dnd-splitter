@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Point } from '../src/core/types'
-import { mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { followSends, mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dark, dispatch, is, onScreen, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -279,8 +279,10 @@ test('the Path ends in an arrowhead along its last stretch, on the DM View only 
     const up = await dispatch(dm, { type: 'addToken', statBlock: { ...goblin, id: 'boss' }, at: { x: 875, y: 175 } })
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
+    const sentArrived = await followSends(app, player)
     await dispatch(dm, { type: 'send' })
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(2)
+    await sentArrived()
     // Down, then right; and right, then up.
     await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: across, waypoints: [{ x: 175, y: 455 }, { x: 595, y: 455 }] })
     await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: up, waypoints: [{ x: 1225, y: 595 }, { x: 1225, y: 175 }] })
@@ -409,8 +411,10 @@ test('the placer and a Ping have a dark edge on both screens (#428)', () =>
     await dispatch(dm, { type: 'setRevealed', areaIds: [all], revealed: true })
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
+    const sentArrived = await followSends(app, player)
     await dispatch(dm, { type: 'send' })
     await expect.poll(() => player.evaluate(() => window.__playerModel?.areas[0]?.fogged)).toBe(false)
+    await sentArrived()
     await mapFollowed(dm)
 
     await pickEffectMarkerTool(dm, 'Cube')

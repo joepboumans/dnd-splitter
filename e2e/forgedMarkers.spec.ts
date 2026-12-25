@@ -2,7 +2,7 @@
 // Texture, and an edge line in the selection colour with a dark edge once selected. On a light Map, where lines are hard to see.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { EffectMarkerInput, Point } from '../src/core/types'
-import { mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dark, dispatch, is, onScreen, pictureRound, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -26,11 +26,14 @@ async function arena(app: ElectronApplication, dm: Page, revealedTo = 1120) {
   await dispatch(dm, { type: 'fitTableViewRectToMap' })
   await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
+  const sentArrived = await followSends(app, player)
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width), { timeout: 20_000 }).toBe(1120)
+  await sentArrived()
   await mapFollowed(dm)
   return {
     player,
+    sentArrived,
     screens: [['DM View', dm], ['table', player]] as const,
     place: (marker: EffectMarkerInput) => dispatch(dm, { type: 'addEffectMarker', marker }),
     /** What a screen shows at Map points. */
@@ -139,13 +142,14 @@ test('a selected Effect Marker has its edge line in the selection colour with a 
 
 test('a Token in an Effect Marker looks just as it does without one, on both screens, and the name is white with a black edge straight on the marker (#429)', () =>
   withApp(async (app, dm) => {
-    const { player, screens, place, at, shoot } = await arena(app, dm)
+    const { player, sentArrived, screens, place, at, shoot } = await arena(app, dm)
     const goblin = { id: 'goblin', name: 'Goblin', size: 'medium', ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
     // One at the marker's strong edge, one in its clear middle.
     const tokens = [{ x: 385, y: 455 }, { x: 525, y: 455 }]
     for (const p of tokens) await dispatch(dm, { type: 'addToken', statBlock: goblin, at: p })
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(2)
+    await sentArrived()
     await dm.keyboard.press('Escape')
     await dm.mouse.move(0, 0)
     await mapFollowed(dm)
@@ -200,7 +204,7 @@ test('the HP ring of a Token in an Effect Marker looks just as it does without o
   }))
 
 /** Large Tokens in Combat, each Concentrating and with four Conditions; it is the first one's turn. Their Concentration rings stand still, to compare. */
-async function fight(dm: Page, player: Page, tokens: { at: Point; hidden?: boolean }[]) {
+async function fight(dm: Page, player: Page, sentArrived: () => Promise<void>, tokens: { at: Point; hidden?: boolean }[]) {
   for (const page of [dm, player]) await page.evaluate(() => void (window.__tokenLayer!.tick = () => {}))
   const ids: string[] = []
   for (const { at, hidden } of tokens) {
@@ -230,6 +234,7 @@ async function fight(dm: Page, player: Page, tokens: { at: Point; hidden?: boole
   await expect.poll(() => marked(dm)).toEqual([tokens.length, tokens.length])
   const shown = tokens.filter((t) => !t.hidden && t.at.x < 750).length
   await expect.poll(() => marked(player)).toEqual([shown, shown])
+  await sentArrived()
 }
 
 /** A screen's pixels within `reach` Map pixels of a point, read by Map pixels from it. */
@@ -254,13 +259,13 @@ const inMarks = ({ at, points }: Awaited<ReturnType<typeof near>>) =>
 
 test('the turn ring, Concentration ring and Condition Icons of a Token in an Effect Marker look just as they do without one, on both screens, and the marker goes on round them (#429)', () =>
   withApp(async (app, dm) => {
-    const { player, screens, place, at, shoot } = await arena(app, dm)
+    const { player, sentArrived, screens, place, at, shoot } = await arena(app, dm)
     // Turned a quarter, so the icons stand elsewhere round the Token on the table than on the DM View.
     await dispatch(dm, { type: 'rotateTableViewRect', rotation: 90 })
     await dispatch(dm, { type: 'fitTableViewRectToMap' })
     // One in the marker's clear middle, one across its strong edge.
     const tokens = [{ x: 420, y: 350 }, { x: 700, y: 350 }]
-    await fight(dm, player, tokens.map((at) => ({ at })))
+    await fight(dm, player, sentArrived, tokens.map((at) => ({ at })))
     // The cosine: the sine is this close to 1 while the table still has a third of a pixel to turn.
     await expect.poll(() => player.evaluate(() => Math.cos(window.__tokenLayer!.view.parent!.rotation))).toBeCloseTo(0, 5)
     const bare = new Map<Page, Awaited<ReturnType<typeof near>>[]>()
@@ -293,7 +298,7 @@ test('the turn ring, Concentration ring and Condition Icons of a Token in an Eff
 
 test('an Effect Marker gives away no marks of a Token that is hidden or under Fog, nor of the part of one under Fog (#429)', () =>
   withApp(async (app, dm) => {
-    const { player, place, at, shoot } = await arena(app, dm, 700)
+    const { player, sentArrived, place, at, shoot } = await arena(app, dm, 700)
     const [fogged, across, hidden] = [{ x: 950, y: 400 }, { x: 700, y: 490 }, { x: 500, y: 250 }]
     // It covers all three. Fog is a bluish grey, so red over it is the marker's.
     const RED = '#ff2020'
@@ -301,7 +306,7 @@ test('an Effect Marker gives away no marks of a Token that is hidden or under Fo
     const marker = await place({ kind: 'sphere', origin: middle, sizeFt: 30, colour: RED, label: '' })
     await expect.poll(async () => is((await at(player, [{ x: 700 - 420, y: 315 }]))[0], RED, 60)).toBe(true)
     const before = await near(player, dm, hidden, 130)
-    await fight(dm, player, [{ at: fogged }, { at: across }, { at: hidden, hidden: true }])
+    await fight(dm, player, sentArrived, [{ at: fogged }, { at: across }, { at: hidden, hidden: true }])
     await shoot('marks-under-fog')
 
     const after = await near(player, dm, hidden, 130)

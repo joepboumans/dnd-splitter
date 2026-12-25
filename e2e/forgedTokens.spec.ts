@@ -1,7 +1,7 @@
 // The Forged look of Tokens (#426): a dark disc with its colour in a band, a pointed turn ring and selection brackets.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Point } from '../src/core/types'
-import { mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dark, dispatch, hex, is as isNear, onScreen, pictureRound, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -60,10 +60,12 @@ async function scene(app: ElectronApplication, dm: Page, width: number, height: 
   )
   await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
+  const sentArrived = await followSends(app, player)
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(tokens.length)
+  await sentArrived()
   await mapFollowed(dm)
-  return { player, ids }
+  return { player, ids, sentArrived }
 }
 
 /** A Token as a screen draws it now: colours by Map pixels from its centre. */
@@ -320,7 +322,7 @@ test('Tiny to Gargantuan Tokens read well with and without an image, wounded, Co
     const sizes = [['tiny', 50, 17.5], ['medium', 150, 35], ['large', 296, 70], ['huge', 540, 105], ['gargantuan', 950, 140]] as const
     const colours = [undefined, '#5b8c3a', PICKED, '#3a6ea5', undefined]
     const tokens = [250, 670].flatMap((y, row) => sizes.map(([size, x], i): Placed => ({ size, at: { x, y }, image: row === 1, colour: colours[(i + row) % 5] })))
-    const { player, ids } = await scene(app, dm, 1200, 840, tokens)
+    const { player, ids, sentArrived } = await scene(app, dm, 1200, 840, tokens)
     const fighters = await combatantIds(dm)
     const [PLAIN, PICTURED] = [0, 5]
     const [TINY, MEDIUM, LARGE, HUGE, GARGANTUAN] = [0, 1, 2, 3, 4]
@@ -392,11 +394,7 @@ test('Tiny to Gargantuan Tokens read well with and without an image, wounded, Co
     await dispatch(dm, { type: 'fitTableViewRectToMap' })
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__tokenLayer!.view.parent!.rotation % (2 * Math.PI))).not.toBeCloseTo(0)
-    await expect(async () => {
-      const [a] = await onScreen(player, [tokens[0].at])
-      await player.waitForTimeout(100)
-      expect((await onScreen(player, [tokens[0].at]))[0]).toEqual(a)
-    }).toPass()
+    await sentArrived()
     await shoot(player, 'all-sizes-table-turned')
     await readsWell(player, 'turned table')
     expect(pointsOf(await tokenOn(player, dm, tokens[PLAIN + GARGANTUAN].at, 280)).length).toBeGreaterThan(60)
