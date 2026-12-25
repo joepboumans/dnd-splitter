@@ -177,3 +177,33 @@ test('a Token in an Effect Marker looks just as it does without one, on both scr
     }
     await shoot('over-token')
   }))
+
+test('the HP ring of a Token in an Effect Marker looks just as it does without one, full or hurt, and the marker goes on round it (#429)', () =>
+  withApp(async (app, dm) => {
+    const { place, at, shoot } = await arena(app, dm)
+    const ogre = { id: 'ogre', name: 'Ogre', size: 'large', ac: 11, hp: 50, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } } as const
+    // One across the marker's strong edge, one in its clear middle, which has lost most of its HP.
+    const tokens = [{ x: 350, y: 350 }, { x: 560, y: 350 }]
+    const ids: string[] = []
+    for (const p of tokens) ids.push(await dispatch(dm, { type: 'addToken', statBlock: ogre, at: p }))
+    await dispatch(dm, { type: 'setHp', tokenId: ids[1], hp: { current: 14 } })
+    await dm.keyboard.press('Escape')
+    await dm.mouse.move(0, 0)
+    await mapFollowed(dm)
+    const round = ({ x, y }: Point, r: number) => Array.from({ length: 72 }, (_, i) => ({ x: x + r * Math.cos((i * Math.PI) / 36), y: y + r * Math.sin((i * Math.PI) / 36) }))
+    // A Large Token is 70 Map pixels from its middle to its edge; its HP ring is some 8 wide, 8.4 further out.
+    const rings = tokens.map((t) => round(t, 78.4))
+    const bare = [await at(dm, rings[0]), await at(dm, rings[1])]
+    expect(bare[0].filter((p) => is(p, '#3ccf5a', 6)).length, 'a full green ring').toBeGreaterThan(68)
+    expect(bare[1].filter((p) => is(p, '#f0a020', 6)).length, 'an amber part').toBeGreaterThan(15)
+    await place({ kind: 'sphere', origin: tokens[1], sizeFt: 15, colour: BLUE, label: '' })
+    await expect.poll(async () => is((await at(dm, [{ x: 770, y: 350 }]))[0], BLUE, 40)).toBe(true)
+    await shoot('hp-ring')
+    for (const [i, ring] of rings.entries()) {
+      // The same but for rounding.
+      const apart = (await at(dm, ring)).map((p, j) => Math.max(...p.map((v, c) => Math.abs(v - bare[i][j][c]))))
+      expect.soft(Math.max(...apart), `the HP ring of Token ${i + 1}`).toBeLessThan(6)
+    }
+    // Only the ring is clear of the marker: right outside it the marker still tints the Map.
+    for (const p of await at(dm, round(tokens[1], 90))) expect(strength(p, BLUE)).toBeGreaterThan(0.15)
+  }))

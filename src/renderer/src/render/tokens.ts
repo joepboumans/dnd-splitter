@@ -37,7 +37,7 @@ const MAX_WOUNDS_PX = 256
  */
 export class TokenLayer {
   readonly view = new Container()
-  /** Each Token's circle, filled white: where the Tokens are, for `FogLayer.clearOf`. */
+  /** Each Token's circle and its HP ring, in white: what Effect Markers leave out, for `FogLayer.clearOf`. Health looks the same inside a marker (#429). */
   readonly discs = new Graphics()
   /** The turns left on the selected Token's Condition Icons: the DM View draws its brackets over the Token, and these over the brackets. */
   readonly selectedTurnsLeft = new Container()
@@ -62,9 +62,7 @@ export class TokenLayer {
     this.iconScale = this.viewScale()
     for (const child of [...this.view.removeChildren(), ...this.selectedTurnsLeft.removeChildren()]) child.destroy({ children: true })
     for (const token of tokens) this.view.addChild(this.drawToken(token, labelRotation))
-    this.discs.clear()
-    for (const token of tokens) this.discs.circle(token.centre.x, token.centre.y, token.diameterPx / 2)
-    if (tokens.length > 0) this.discs.fill(0xffffff)
+    this.drawDiscs()
     const icons = tokens.flatMap((t) => (t.marks?.conditions ?? []).flatMap((c) => (c.icon ? [c.icon] : [])))
     this.freeUnused(new Set([...tokens.flatMap((t) => (t.imageId ? [t.imageId] : [])), ...icons]))
     this.freeWounds(new Set(tokens.flatMap((t) => (t.marks?.health ? [t.id] : []))))
@@ -106,9 +104,17 @@ export class TokenLayer {
   moveTo(centres: Map<string, Point>) {
     this.last.tokens = this.last.tokens.map((t) => ({ ...t, centre: centres.get(t.id) ?? t.centre }))
     this.last.tokens.forEach((t, i) => this.view.children[i]?.position.set(t.centre.x, t.centre.y))
+    this.drawDiscs()
+  }
+
+  private drawDiscs() {
     this.discs.clear()
-    for (const t of this.last.tokens) this.discs.circle(t.centre.x, t.centre.y, t.diameterPx / 2)
-    if (this.last.tokens.length > 0) this.discs.fill(0xffffff)
+    for (const { centre, diameterPx, marks } of this.last.tokens) {
+      const r = diameterPx / 2
+      this.discs.circle(centre.x, centre.y, r).fill(0xffffff)
+      const { hp } = markRings(r, { hpRing: !!marks && 'hp' in marks, concentrating: false })
+      if (hp) this.discs.circle(centre.x, centre.y, hp.at).stroke({ color: 0xffffff, width: hp.width })
+    }
   }
 
   /**

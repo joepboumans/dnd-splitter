@@ -38,7 +38,8 @@ Origin dot, with mist from a shader shared by every placer, fixed to the Map and
   `showInProgressEffectMarker` (`undo: 'none'`; main sends only the player model for it).
 - Looks (#429): `drawMarkers` fills it strongest at its edge, fading over 0.6 Square inward (`inwardFade`, one mesh per
   marker), under a plain edge line or its Marker Texture. The selected one's edge line, on the DM View only, is in the
-  Theme's selection colour with a dark edge, over the texture. Tokens are drawn above markers, on both screens.
+  Theme's selection colour with a dark edge, over the texture. Tokens are drawn above markers, on both screens, and
+  so are their HP rings, on the DM View; the other rings and marks past a Token's edge are under them.
 - Origins snap to half Squares (`snapToHalfSquare`); outline from `effectOutline`.
 - Players: `markersPlayersSee`, less hidden ones; a deleted Shown Map's markers stay until the next Send.
 - Expired markers move to `MapState.endedMarkers` so Previous turn can bring them back.
