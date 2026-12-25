@@ -156,8 +156,8 @@ export function tokenConditions(ctx: SessionContext, iconOf: IconOf, combatantId
 
 /**
  * A Sent Token as players see it, with its marks. While it is a Combatant they are live, since the tracker is
- * (ADR-0013); otherwise its Wounds are as Sent (`sentHp`, #269). Only Tokens players can see get here, so a mark never
- * gives away a hidden or Fogged one.
+ * (ADR-0013); otherwise its Wounds are as Sent (`sentHp`, #269). Only Tokens players can see get here, at rest or
+ * passing on their Path (#245), drawn with their marks under the Fog, so a mark never gives away a hidden or Fogged one.
  */
 export function playerTokenWithMarks(ctx: SessionContext, iconOf: IconOf, t: Token, calibration: Calibration, sentHp: Record<string, Hp>): PlayerTokenView {
   const view = sentTokenView(ctx, t, calibration)

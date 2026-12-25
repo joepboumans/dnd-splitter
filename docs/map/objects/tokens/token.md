@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-21 2a4e3f7
+status: verified: 2026-12-25 a206df1
 title: Token
 entity: src/core/session/tokens.ts
 description: "A monster or NPC on the Map, with Label, Image and Path (ADR-0010, 0026)."
@@ -17,27 +17,35 @@ A monster or NPC on a Map (`Token`), placed from a Library Stat Block. PCs are n
 A Token carries its own copy of the Stat Block it was placed with (`statBlockCopyId`), so later Library edits never
 change a monster already on the Map. Stat Block copies and Token Images live on Session outside `PrepState`, so undo
 never copies image bytes or loses a copy. Tokens change for players only on Send (ADR-0010). A Path is an Unsent
-Change: on Send, players see the Token travel it once, then it is cleared (ADR-0026).
+Change: on Send, players see the Token travel it once, then it is cleared, from undo and redo too (ADR-0026). Fog covers
+the hidden part of the way (#245).
 
 ## Shape
 
 - `Token`: `statBlockId`, `statBlockCopyId`, `number` (Goblin 1, 2), `name`, `label` (initials + number, `tokenLabel`),
-  `colour` (only one the DM picked), `size`, `centre` (Map pixels), `imageId`, `hiddenFromPlayers`, `healthHidden`, `path`.
+  `colour` (only one the DM picked), `size`, `centre` (Map pixels), `imageId`, `hiddenFromPlayers`, `healthHidden`,
+  `path` (`TokenPath`: its waypoints, and an id of its own, so the same ones drawn again are another Path).
 - Commands in `applyTokens`: `addToken` (joins a running Combat at once, marked new, ADR-0015), `moveToken` (drops
   the Path), `moveTokenAlongPath`, `nudge`, `updateToken`, `removeToken` (drops its Combatant and HP).
 - Its colour in both views is `tokenColour`: the picked one, else its Stat Block copy's, else null, the Theme's (ADR-0037).
   `TokenView.colourPicked` shows "Use the default colour", which is `updateToken` with `colour: null`.
 - Size and snapping: `tokenSquares`, `snapTokenCentre`, `isOnGrid`; movement in feet with the 5-10-5 rule
   (`src/core/movement.ts`).
-- Visible to players when part of its circle is clear of Fog (`tokenClearOfFog`, ADR-0016); touching an edge is not.
+- Visible to players at rest when part of its circle is clear of Fog (`circleClearOfFog`, ADR-0016, ADR-0030); touching an
+  edge is not.
+- Its Sent Path (`sentPath`) starts where players saw it at rest after the Send before, else as the DM drew it. A later
+  Send that leaves the Token there keeps it, so a glide can finish; `TokenGlides` tells by `pathId` that it is no new one.
+  It is dropped for a Token new or hidden from players in either Send, or under Fog all the way (`pathClearOfFog`). One that ends under Fog is in `passingTokens`, not `tokens`: the Table
+  View window draws it only while it glides (`TokenGlides`), and it has no Strip card or Ping.
+- Past the Map edge where there is no Fog (`bareOfFogPastMapEdge`), a Token not clear of Fog is left out (`TokenLayer.concealed`).
 - Token Image: at most 512 px WebP, one per Stat Block however many Tokens share it (ADR-0012).
 - Looks (#426): `TokenLayer` draws a dark disc or the Token Image in a band of its colour; on its turn a ring with four points
   outward. The DM View puts corner brackets round the selected one, outside all its rings. The turn ring, the brackets and the Path have a
   dark edge (`strokeEdged`, #428). The Path, DM View only, is dashed with an arrowhead.
 
-Citations: `src/core/session/state.ts:50`, `:332`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
-`:196`, `:208`; `src/core/tokens.ts:10`, `:18`, `:32`, `:49`; `src/core/movement.ts:1`; `src/core/session/index.ts:297`,
-`:1149`; `src/renderer/src/render/tokens.ts:38`, `:442`; `src/renderer/src/render/edgedLine.ts:15`; `src/renderer/src/dm/MapView.ts:91`, `:755`.
+Citations: `src/core/session/state.ts:50`, `:78`, `:338`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
+`:196`, `:208`; `src/core/tokens.ts:11`, `:19`, `:33`, `:57`, `:70`, `:85`; `src/core/movement.ts:1`; `src/core/session/index.ts:296`,
+`:1233`, `:1819`, `:1835`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:38`, `:55`, `:367`; `src/renderer/src/render/edgedLine.ts:15`; `src/renderer/src/dm/MapView.ts:91`, `:755`.
 
 ## Connected to
 
@@ -61,7 +69,7 @@ Citations: `src/core/session/state.ts:50`, `:332`; `src/core/session/tokens.ts:2
 | Surface | Role |
 |---|---|
 | DM View | places, drags, nudges, plans Paths; Stack picker on overlaps |
-| Table View window | sees Tokens as last Sent, travelling their Path |
+| Table View window | sees Tokens as last Sent, travelling their Path, also into, out of and across Fog |
 
 ## See
 

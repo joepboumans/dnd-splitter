@@ -1,5 +1,5 @@
 // Plain plane geometry on Map pixels, shared by the Session and the renderers.
-import type { Point } from './types'
+import type { Point, Rect } from './types'
 
 /** Whether a point lies inside a polygon (even-odd rule). */
 export function pointInPolygon(p: Point, polygon: Point[]): boolean {
@@ -24,6 +24,25 @@ export function distanceToSegment(p: Point, a: Point, b: Point): number {
 /** Whether a circle and a polygon share some area: its centre is inside, or an edge passes closer than its radius. Touching is not overlapping. */
 export function circleOverlapsPolygon(centre: Point, radius: number, polygon: Point[]): boolean {
   return pointInPolygon(centre, polygon) || edgesOf(polygon).some(([a, b]) => distanceToSegment(centre, a, b) < radius)
+}
+
+/** Whether a rectangle and a polygon share some area: an edge runs through its inside, or all of it is inside. Touching is not overlapping. */
+export function rectOverlapsPolygon({ x, y, width, height }: Rect, polygon: Point[]): boolean {
+  const runsThrough = ([a, b]: [Point, Point]) => {
+    // The part of the edge, from 0 to 1, that is between the rectangle's sides, first left and right, then top and bottom.
+    let [from, to] = [0, 1]
+    for (const [at, d, low, high] of [[a.x, b.x - a.x, x, x + width], [a.y, b.y - a.y, y, y + height]]) {
+      if (d === 0) {
+        if (at <= low || at >= high) return false
+        continue
+      }
+      const [t, u] = [(low - at) / d, (high - at) / d]
+      from = Math.max(from, Math.min(t, u))
+      to = Math.min(to, Math.max(t, u))
+    }
+    return from < to
+  }
+  return pointInPolygon({ x: x + width / 2, y: y + height / 2 }, polygon) || edgesOf(polygon).some(runsThrough)
 }
 
 /**

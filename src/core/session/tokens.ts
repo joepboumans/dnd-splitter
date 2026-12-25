@@ -129,7 +129,7 @@ function moveAlongPath(ctx: SessionContext, token: Token, waypoints: Point[]) {
   }
   if (path.length < 2) throw new Error('A Path needs a waypoint away from the Token')
   token.centre = path[path.length - 1]
-  token.path = path
+  token.path = { id: ctx.newId('path'), points: path }
   countMove(ctx, token, path)
 }
 
@@ -206,5 +206,5 @@ export function playerTokenView(ctx: SessionContext, t: Token, calibration: Cali
 
 /** A Sent Token as players see it, with the Path that Send moved it along (ADR-0026). */
 export function sentTokenView(ctx: SessionContext, t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
-  return { ...playerTokenView(ctx, t, calibration), ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}) }
+  return { ...playerTokenView(ctx, t, calibration), ...(t.path ? { path: t.path.points.map((p) => ({ ...p })), pathId: t.path.id } : {}) }
 }

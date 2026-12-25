@@ -7,5 +7,5 @@
 - [Library import](library-import.md) - Stat Blocks and Spells into the Library: from files, from Open5e, and from an opened Project. (verified: 2026-12-21 adeeda0)
 - [Notes watch and move](notes-watch-and-move.md) - Open Notes follow edits on disk; moving a Note rewrites links and moves its pins. (verified: 2026-12-23 8df2b76)
 - [Save and Load](save-and-load.md) - Autosave, Save as, opening a Project and reopening the last one at start. (verified: 2026-12-21 adeeda0)
-- [Send and Revert](send-and-revert.md) - The DM pushes the Open Map to players, or throws away what was not sent. (verified: 2026-12-22 3b2d4e4)
+- [Send and Revert](send-and-revert.md) - The DM pushes the Open Map to players, or throws away what was not sent. (verified: 2026-12-25 a206df1)
 - [Table Display placement](table-display-placement.md) - Where the Table View window opens, and keeping Table Scale in step with the display. (verified: 2026-12-21 adeeda0)
