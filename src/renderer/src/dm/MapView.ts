@@ -9,7 +9,7 @@ import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { INK, strokeEdged, type Line } from '../render/edgedLine'
 import { paceFrames } from '../render/frames'
-import { arrowhead, dashSegments, edgeSteps, segmentsIn, ticksFrom } from '../render/geometry'
+import { arrowhead, dashSegments, edgeSteps, segmentsIn, tickedDashes, ticksFrom } from '../render/geometry'
 import { mapColour, setMapColours } from '../render/mapColours'
 import { MAP_FONT, mapFontsReady } from '../render/mapFonts'
 import { drawGrid } from '../render/grid'
@@ -56,9 +56,24 @@ const DOUBLE_CLICK_MS = 550
 const contains = (outer: Rect, inner: Rect) =>
   inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height
 
-/** Puts separate segments on a Graphics, to stroke after. */
+/** Puts segments on a Graphics, to stroke after. One that goes on where the last ended is joined to it: a dash round a corner. */
 function segments(g: Graphics, all: [Point, Point][]) {
-  for (const [a, b] of all) g.moveTo(a.x, a.y).lineTo(b.x, b.y)
+  let end: Point | null = null
+  for (const [a, b] of all) {
+    if (!end || Math.abs(a.x - end.x) + Math.abs(a.y - end.y) > 1e-6) g.moveTo(a.x, a.y)
+    g.lineTo(b.x, b.y)
+    end = b
+  }
+}
+
+/** Draws a Path: dashes `width` thick and an arrowhead whose tip is `short` of its end, with a dark edge. Returns its line, up to the arrowhead. */
+function drawPath(g: Graphics, path: Point[], short: number, colour: string | number, width: number, edge: number, px: number): Point[] {
+  const arrow = arrowhead(path, short, 16 * px)
+  if (!arrow) return []
+  const dashes = dashSegments(arrow.line, 10 * px, 6 * px, false)
+  strokeEdged(g, edge, { draw: () => segments(g, dashes), color: colour, width })
+  g.poly(arrow.corners.flatMap((p) => [p.x, p.y])).fill(colour).stroke({ color: INK, width: 1.5 * px, join: 'round' })
+  return arrow.line
 }
 
 /** Panning the DM's own view: a right-drag anywhere, or a left-drag the active Tool declined. */
@@ -657,11 +672,12 @@ export class MapView {
       const look = selected ? 'selected' : area.revealed ? 'revealed' : 'hidden'
       const outlines = area.shapes.map((s) => s.points).filter((points) => points.length >= 2)
       for (const points of outlines) {
-        // Dashed, so the DM can tell the Shapes are what an Inverse Area leaves out.
-        const dashes = area.inverse ? segmentsIn(dashSegments(points, 10 * px, 6 * px), within) : null
+        // Dashed, so the DM can tell the Shapes are what an Inverse Area leaves out; long, so each carries several ticks.
+        const dashed = area.inverse ? tickedDashes(points, 36 * px, 10 * px, 12 * px) : null
+        const dashes = dashed && segmentsIn(dashed.dashes, within)
         looks[look].push(dashes ? () => segments(g, dashes) : () => g.poly(points.flatMap((p) => [p.x, p.y])))
         if (area.revealed) continue
-        const steps = dashes ?? segmentsIn(edgeSteps(points, 14 * px), within)
+        const steps = segmentsIn(dashed?.steps ?? edgeSteps(points, 14 * px), within)
         const others = area.inverse ? outlines.filter((o) => o !== points) : undefined
         ticks[selected ? 'selected' : 'hidden'].push(...ticksFrom(steps, points, 7 * px, 3 * px, others))
       }
@@ -696,13 +712,10 @@ export class MapView {
 
     // Each unsent Path (ADR-0026): a dashed line with a dot at each waypoint, and an arrowhead where the Token will stop.
     for (const t of this.model.tokens) {
-      const arrow = t.path && arrowhead(t.path, t.diameterPx / 2 + 4 * px, 16 * px)
-      if (!arrow) continue
+      if (!t.path) continue
       const colour = mapColour('map-path')
-      const dashes = dashSegments(arrow.line, 10 * px, 6 * px, false)
-      strokeEdged(g, 1.5 * px, { draw: () => segments(g, dashes), color: colour, width: 3 * px })
-      for (const p of arrow.line.slice(1, -1)) g.circle(p.x, p.y, 4 * px).fill(colour).stroke({ color: INK, width: 1.5 * px, alignment: 0 })
-      g.poly(arrow.corners.flatMap((p) => [p.x, p.y])).fill(colour).stroke({ color: INK, width: 1.5 * px, join: 'round' })
+      const line = drawPath(g, t.path, t.diameterPx / 2 + 4 * px, colour, 3 * px, 1.5 * px, px)
+      for (const p of line.slice(1, -1)) g.circle(p.x, p.y, 4 * px).fill(colour).stroke({ color: INK, width: 1.5 * px, alignment: 0 })
     }
 
     // The Table View rectangle, with the edge that is the top of the glass drawn thicker and heavy corners, as a camera
@@ -802,9 +815,13 @@ export class MapView {
     for (const line of preview.lines) {
       const [first, ...rest] = line.points
       if (!first) continue
+      if (line.path) {
+        // Its tip is on the end itself: the Token is not there yet.
+        drawPath(d, line.points, 0, colour, 2 * px, 1.25 * px, px)
+        continue
+      }
       const draw = () => {
         if (line.radius !== undefined) d.circle(first.x, first.y, line.radius)
-        else if (line.dashed) segments(d, dashSegments(line.points, 10 * px, 6 * px, false))
         else if (line.closed) d.poly(line.points.flatMap((p) => [p.x, p.y]))
         else {
           d.moveTo(first.x, first.y)

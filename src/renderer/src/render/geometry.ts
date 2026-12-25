@@ -59,7 +59,37 @@ export function edgeSteps(polygon: Point[], every: number): [Point, Point][] {
 }
 
 /**
- * Ticks square on a polygon's outline, one from the middle of each of `steps` (its `edgeSteps` or `dashSegments`). They
+ * A closed polygon's outline in dashes of about `dash` and `gap`, fitted so a whole number goes round, and never fewer
+ * than four, so a very small one still looks dashed. `steps` are for `ticksFrom`: several to a dash, about `every`
+ * apart, and none in the gaps.
+ */
+export function tickedDashes(polygon: Point[], dash: number, gap: number, every: number): { dashes: [Point, Point][]; steps: [Point, Point][] } {
+  const edges = polygon.map((a, i): [Point, Point] => [a, polygon[(i + 1) % polygon.length]])
+  const lengths = edges.map(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y))
+  const round = lengths.reduce((sum, l) => sum + l, 0)
+  if (!(round > 0)) return { dashes: [], steps: [] }
+  const count = Math.max(4, Math.round(round / (dash + gap)))
+  const period = round / count
+  const long = (period * dash) / (dash + gap)
+  const ticks = Math.max(1, Math.round(long / every))
+  const steps: [Point, Point][] = []
+  let edge = 0
+  let before = 0
+  for (let k = 0; k < count * ticks; k++) {
+    const at = Math.floor(k / ticks) * period + (((k % ticks) + 0.5) * long) / ticks
+    while (edge < edges.length - 1 && before + lengths[edge] < at) before += lengths[edge++]
+    const [a, b] = edges[edge]
+    const length = lengths[edge]
+    // Clear of the edge's ends: from a corner itself, a tick would lie along the next edge.
+    const clear = Math.min(every / 4, length / 2)
+    const middle = Math.min(length - clear, Math.max(clear, at - before))
+    if (length > 0) steps.push([lerp(a, b, (middle - every / 2) / length), lerp(a, b, (middle + every / 2) / length)])
+  }
+  return { dashes: dashSegments(polygon, long, period - long), steps }
+}
+
+/**
+ * Ticks square on a polygon's outline, one from the middle of each of `steps` (of `edgeSteps` or `tickedDashes`). They
  * point inside; or, given the `others` of an Inverse Area's Shapes, outside, and not into one of those. Each is
  * `length` long, or reaches halfway to the outline's other side where that is nearer; one shorter than `shortest` is
  * left out.

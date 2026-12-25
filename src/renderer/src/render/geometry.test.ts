@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pointInPolygon } from '../../../core/geometry'
 import type { Point } from '../../../core/types'
-import { arrowhead, dashSegments, edgeSteps, segmentsIn, ticksFrom } from './geometry'
+import { arrowhead, dashSegments, edgeSteps, segmentsIn, tickedDashes, ticksFrom } from './geometry'
 
 describe('dashSegments', () => {
   it('dashes each edge of a closed polygon, closing edge included', () => {
@@ -108,11 +108,45 @@ describe('ticksFrom a closed outline', () => {
 })
 
 describe('ticksFrom the dashes of an Inverse Area', () => {
-  it('starts each in the middle of a dash and points out, but never into another Shape', () => {
+  /** An Inverse Area's: dashes of 36 with gaps of 10, and a tick about every 12 along a dash. */
+  const outside = (outline: Point[], others: Point[][] = []) => ticksFrom(tickedDashes(outline, 36, 10, 12).steps, outline, 7, 3, others)
+
+  it('puts three on each long dash and none in the gaps', () => {
+    // 460 round: ten dashes.
+    const wide = polygon([0, 0], [138, 0], [138, 92], [0, 92])
+    expect(tickedDashes(wide, 36, 10, 12).dashes[0]).toEqual([{ x: 0, y: 0 }, { x: 36, y: 0 }])
+    const ticks = outside(wide)
+    expect(ticks).toHaveLength(30)
+    const top = ticks.slice(0, 9).map(([foot, tip]) => [foot.x, foot.y, tip.y].map((v) => Math.round(v * 1000) / 1000))
+    expect(top).toEqual([6, 18, 30, 52, 64, 76, 98, 110, 122].map((x) => [x, 0, -7]))
+  })
+
+  it('keeps every tick outside: at sharp corners, in a notch, round a circle and on a very small Area', () => {
+    const outlines = {
+      needle: polygon([0, 0], [400, 20], [0, 40]),
+      notched: polygon([0, 0], [100, 0], [100, 100], [52, 100], [50, 4], [48, 100], [0, 100]),
+      small: polygon([0, 0], [9, 0], [9, 9], [0, 9]),
+      circle: Array.from({ length: 100 }, (_, i) => ({ x: 70 * Math.cos((i * Math.PI) / 50), y: 70 * Math.sin((i * Math.PI) / 50) })),
+    }
+    for (const [name, outline] of Object.entries(outlines)) {
+      const ticks = outside(outline)
+      expect(ticks.length, name).toBeGreaterThan(3)
+      for (const [a, b] of ticks) {
+        for (const t of [0.05, 0.5, 1]) expect(pointInPolygon({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, outline), `${name} at ${t}`).toBe(false)
+      }
+    }
+    expect(outside(outlines.circle)).toHaveLength(30)
+  })
+
+  it('still dashes a very small outline, and draws nothing for one without a length', () => {
+    expect(outside(polygon([0, 0], [9, 0], [9, 9], [0, 9]))).toHaveLength(4)
+    expect(tickedDashes(polygon([5, 5], [5, 5]), 36, 10, 12)).toEqual({ dashes: [], steps: [] })
+  })
+
+  it('leaves out one that would reach into another Shape', () => {
     const beside = polygon([75, 0], [145, 0], [145, 70], [75, 70])
-    const ticks = ticksFrom(dashSegments(SQUARE, 10, 6), SQUARE, 7, 3, [beside])
+    const ticks = outside(SQUARE, [beside])
     expect(ticks.length).toBeGreaterThan(8)
-    expect(ticks[0]).toEqual([{ x: 5, y: 0 }, { x: 5, y: -7 }])
     for (const [, tip] of ticks) for (const shape of [SQUARE, beside]) expect(pointInPolygon(tip, shape)).toBe(false)
     expect(ticks.some(([, tip]) => tip.x > 70)).toBe(false)
     expect(ticks.some(([, tip]) => tip.x < 0)).toBe(true)

@@ -843,13 +843,14 @@ describe('Path', () => {
     expect(tool.undoDraft!()).toBe(false)
   })
 
-  it('previews the Path as a dashed line to the mouse, and says which Token is moving where', () => {
+  it('previews the Path to the mouse, with a dot at each waypoint before its end, and says which Token is moving where', () => {
     const { tool } = setUp('path', { model: withGoblin(), selection: selected })
     tool.press(at(230, 110))
     tool.move(at(240, 260))
 
     const points = [{ x: 125, y: 125 }, { x: 225, y: 125 }, { x: 225, y: 275 }]
-    expect(tool.preview().lines).toEqual([{ points, closed: false, dashed: true }])
+    expect(tool.preview().lines).toEqual([{ points, closed: false, path: true }])
+    expect(tool.preview().dots).toEqual([{ at: points[1], radius: 4, style: 'solid' }])
     expect(tool.movingToken!()).toEqual({ tokenId: 'token-1', points })
   })
 

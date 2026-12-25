@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, Point } from '../src/core/types'
-import { mapFollowed, pickEffectMarkerTool, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -48,12 +48,40 @@ function lineIn(row: number[][], hex: string) {
   return first < 0 ? { px: 0, edged: false } : { px: last - first + 1, edged: edge(first - 1, first - 2) && edge(last + 1, last + 2) }
 }
 
-/** How often a colour shows along a line `inward` screen pixels in from the page segment a-b (clockwise outline), clear of its ends. */
-async function along(dm: Page, a: Point, b: Point, inward: number, hex: string) {
+/** The pixels along a line `inward` screen pixels in from the page segment a-b (clockwise outline), clear of its ends. */
+async function rowAlong(dm: Page, a: Point, b: Point, inward: number) {
   const length = Math.hypot(b.x - a.x, b.y - a.y)
   const u = { x: (b.x - a.x) / length, y: (b.y - a.y) / length }
   const row = Array.from({ length: Math.floor(length) - 24 }, (_, i) => ({ x: a.x + u.x * (i + 12) - u.y * inward, y: a.y + u.y * (i + 12) + u.x * inward }))
-  return bits(await pixelsAt(dm, dm, row), hex)
+  return pixelsAt(dm, dm, row)
+}
+
+/** How often a colour shows along that line. */
+const along = async (dm: Page, a: Point, b: Point, inward: number, hex: string) => bits(await rowAlong(dm, a, b, inward), hex)
+
+/** The whole dashes of a colour in a row of pixels, each from its first pixel to its last. */
+function dashesIn(row: number[][], hex: string) {
+  const own = row.map((p) => tinted(p, hex))
+  const starts = own.flatMap((is, i) => (is && i > 0 && !own[i - 1] ? [i] : []))
+  return starts.map((from) => [from, own.indexOf(false, from) - 1]).filter(([, to]) => to >= 0)
+}
+
+/** How many pixels wide a colour is across a Path's last stretch, at each pixel back along `back` from `skip` Map pixels before its `end`. */
+async function pathWidths(page: Page, dm: Page, end: Point, back: Point, skip: number, hex: string) {
+  const [at, from] = await onScreen(page, [end, { x: end.x + back.x * skip, y: end.y + back.y * skip }])
+  const start = Math.hypot(from.x - at.x, from.y - at.y)
+  const steps = Array.from({ length: 30 }, (_, i) => start + i)
+  const rows = steps.flatMap((d) => Array.from({ length: 31 }, (_, k) => ({ x: at.x + back.x * d + back.y * (k - 15), y: at.y + back.y * d + back.x * (k - 15) })))
+  const pixels = await pixelsAt(page, dm, rows)
+  return steps.map((_, i) => pixels.slice(i * 31, (i + 1) * 31).filter((p) => is(p, hex)).length)
+}
+
+/** Those widths are an arrowhead's: it widens from its tip to its back, then only the dashed line goes on. */
+function expectArrowhead(wide: number[]) {
+  const widest = wide.indexOf(Math.max(...wide))
+  expect(widest).toBeGreaterThan(10)
+  expect(wide[widest - 10]).toBeLessThan(wide[widest] / 2)
+  expect(Math.max(...wide.slice(widest + 3))).toBeLessThanOrEqual(5)
 }
 
 const dispatch = (dm: Page, command: Command) =>
@@ -107,6 +135,8 @@ test('a hidden Area has ticks inside its outline, an Inverse Area outside; a rev
     const needle = await area('Needle', [{ x: 70, y: 300 }, { x: 490, y: 325 }, { x: 70, y: 350 }])
     const closet = await area('Closet', rectangle(560, 300, 584, 324))
     const clearing = await area('Clearing', rectangle(70, 455, 350, 595), { revealed: true, inverse: true })
+    const spit = await area('Spit', [{ x: 840, y: 90 }, { x: 1260, y: 115 }, { x: 840, y: 140 }], { inverse: true })
+    const well = await area('Well', rectangle(910, 300, 934, 324), { inverse: true })
     const ticks = async (outline: Point[], inward: number, colour: string) => {
       const [a, b] = await edge(outline)
       return along(dm, a, b, inward, colour)
@@ -123,29 +153,44 @@ test('a hidden Area has ticks inside its outline, an Inverse Area outside; a rev
     expect(await ticks(hall, 0, C.revealed)).toBe(1)
     expect(await ticks(vault, 0, C.hidden)).toBe(1)
 
-    // An Inverse Area's outline is dashed, with the ticks on the side it hides.
-    expect(await ticks(cellar, 0, C.hidden)).toBeGreaterThan(8)
-    expect(await ticks(cellar, -5, C.hidden)).toBeGreaterThan(8)
+    // An Inverse Area's outline is a line of long dashes, each with several ticks on the side it hides and none in the gaps.
+    const [cellarTop, clearingTop] = [await edge(cellar), await edge(clearing)]
+    const dashes = dashesIn(await rowAlong(dm, ...cellarTop, 0), C.hidden)
+    const above = await rowAlong(dm, ...cellarTop, -5)
+    expect(dashes.length).toBeGreaterThan(1)
+    for (const [from, to] of dashes) {
+      expect(to - from).toBeGreaterThan(24)
+      expect(bits(above.slice(from, to + 1), C.hidden)).toBeGreaterThanOrEqual(3)
+    }
+    dashes.slice(1).forEach(([from], i) => {
+      const gap = [dashes[i][1] + 1, from]
+      expect(gap[1] - gap[0]).toBeGreaterThan(4)
+      expect(bits(above.slice(...gap), C.hidden)).toBe(0)
+    })
     expect(await ticks(cellar, 5, C.hidden)).toBe(0)
-    expect(await ticks(clearing, 0, C.revealed)).toBeGreaterThan(8)
+    // Revealed, it is the same dashed line without ticks.
+    const plain = dashesIn(await rowAlong(dm, ...clearingTop, 0), C.revealed)
+    expect(plain).toHaveLength(dashes.length)
+    plain.forEach(([from, to], i) => expect(Math.abs(to - from - (dashes[i][1] - dashes[i][0]))).toBeLessThanOrEqual(2))
     for (const side of [5, -5]) expect(await ticks(clearing, side, C.revealed)).toBe(0)
 
-    // Nothing sticks out of a sharp corner or a very small Area: its colour is nowhere past the outline's own line.
-    for (const outline of [needle, closet]) {
+    // Nothing sticks out of the hidden side at a sharp corner or of a very small Area: its colour is nowhere past the
+    // outline's own line. The hidden side of an Inverse Area is outside.
+    for (const [outline, side] of [[needle, 1], [closet, 1], [spit, -1], [well, -1]] as const) {
       const page = await onScreen(dm, outline)
       const [xs, ys] = [page.map((p) => p.x), page.map((p) => p.y)]
       const grid: Point[] = []
       for (let x = Math.min(...xs) - 12; x <= Math.max(...xs) + 12; x++) for (let y = Math.min(...ys) - 12; y <= Math.max(...ys) + 12; y++) grid.push({ x, y })
       const pixels = await pixelsAt(dm, dm, grid)
       const beyond = (p: Point) =>
-        Math.max(...page.map((a, i) => {
+        side * Math.max(...page.map((a, i) => {
           const b = page[(i + 1) % page.length]
           return ((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / Math.hypot(b.x - a.x, b.y - a.y)
         }))
       const drawn = grid.filter((_, i) => tinted(pixels[i], C.hidden))
       // Pointed corners reach a little further than the line is wide.
       expect(drawn.filter((p) => beyond(p) > 2.5)).toEqual([])
-      // Its ticks are there: the colour also shows clear of the outline, inside.
+      // Its ticks are there: the colour also shows clear of the outline, on the hidden side.
       expect(drawn.filter((p) => beyond(p) < -3).length).toBeGreaterThan(3)
     }
 
@@ -202,23 +247,11 @@ test('the Path ends in an arrowhead along its last stretch, on the DM View only 
     await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: up!, waypoints: [{ x: 1225, y: 595 }, { x: 1225, y: 175 }] })
     await mapFollowed(dm)
 
-    /** How wide the Path is drawn across its last stretch, from the Token's edge at `end` back along `back`. */
-    const widths = async (page: Page, end: Point, back: Point) => {
-      const [at, square] = await onScreen(page, [end, { x: end.x + 70, y: end.y }])
-      const radius = (square.x - at.x) / 2
-      const steps = Array.from({ length: 30 }, (_, i) => radius + i)
-      const rows = steps.flatMap((d) => Array.from({ length: 31 }, (_, k) => ({ x: at.x + back.x * d + back.y * (k - 15), y: at.y + back.y * d + back.x * (k - 15) })))
-      const pixels = await pixelsAt(page, dm, rows)
-      return steps.map((_, i) => pixels.slice(i * 31, (i + 1) * 31).filter((p) => is(p, C.path)).length)
-    }
+    // From the Token's edge.
+    const widths = (page: Page, end: Point, back: Point) => pathWidths(page, dm, end, back, 35, C.path)
     for (const [end, back] of [[{ x: 595, y: 455 }, { x: -1, y: 0 }], [{ x: 1225, y: 175 }, { x: 0, y: 1 }]] as const) {
       await expect.poll(async () => Math.max(...(await widths(dm, end, back)))).toBeGreaterThan(11)
-      const wide = await widths(dm, end, back)
-      const widest = wide.indexOf(Math.max(...wide))
-      // It widens from its tip by the Token to its back, then only the dashed line goes on.
-      expect(widest).toBeGreaterThan(12)
-      expect(wide[widest - 10]).toBeLessThan(wide[widest] / 2)
-      expect(Math.max(...wide.slice(widest + 3))).toBeLessThanOrEqual(5)
+      expectArrowhead(await widths(dm, end, back))
       // Players never see a Path (ADR-0026).
       expect(Math.max(...(await widths(player, end, back)))).toBe(0)
     }
@@ -235,6 +268,53 @@ test('the Path ends in an arrowhead along its last stretch, on the DM View only 
     const edge = (...rows: number[]) => Math.max(...rows.map((y) => rowIs(y, dark)))
     expect(edge(first - 1, first - 2)).toBeGreaterThan(10)
     expect(edge(last + 1, last + 2)).toBeGreaterThan(10)
+  }))
+
+test('a Path being drawn has its arrowhead too, along the stretch to the mouse (#428)', () =>
+  withApp(async (app, dm) => {
+    await paleMap(app, dm)
+    // The first Token opens the Combat Tracker, which moves the Map.
+    await openNarrowCombatTracker(dm)
+    const all = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1400, y: 700 } }] })
+    await dispatch(dm, { type: 'setRevealed', areaIds: [all!], revealed: true })
+    await dispatch(dm, { type: 'addToken', statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#5b8c3a' }, at: { x: 175, y: 175 } })
+    await mapFollowed(dm)
+    const hover = async (at: Point) => {
+      await mapFollowed(dm)
+      const [page] = await onScreen(dm, [at])
+      await dm.mouse.move(page.x, page.y)
+    }
+    const click = async (at: Point) => {
+      await hover(at)
+      await dm.mouse.down()
+      await dm.mouse.up()
+    }
+    await click({ x: 175, y: 175 })
+    await expect(dm.getByRole('region', { name: 'Detail window' })).toContainText('Goblin 1')
+    await dm.keyboard.press('w')
+    await expect(dm.getByRole('button', { name: 'Path' })).toHaveAttribute('aria-pressed', 'true')
+
+    const [right, down] = [{ x: 1, y: 0 }, { x: 0, y: 1 }]
+    const back = (p: Point) => ({ x: -p.x, y: -p.y })
+    const arrowAt = async (end: Point, along: Point) => {
+      const widths = () => pathWidths(dm, dm, end, back(along), 0, C.selection)
+      await expect.poll(async () => Math.max(...(await widths())), { message: `the arrowhead at ${end.x}, ${end.y}` }).toBeGreaterThan(11)
+      expectArrowhead(await widths())
+    }
+    // Before the first click it already points to the mouse.
+    await hover({ x: 175, y: 455 })
+    await arrowAt({ x: 175, y: 455 }, down)
+    // On a waypoint just clicked its tip is not under a dot.
+    await click({ x: 175, y: 455 })
+    await arrowAt({ x: 175, y: 455 }, down)
+    // Moving on, it turns with the last stretch; only a dot stays at the waypoint.
+    await hover({ x: 595, y: 455 })
+    await arrowAt({ x: 595, y: 455 }, right)
+    expect(Math.max(...(await pathWidths(dm, dm, { x: 175, y: 455 }, back(down), 0, C.selection)).slice(6))).toBeLessThanOrEqual(5)
+    await shoot(dm, 'path-drawing')
+    await dm.keyboard.press('Escape')
+    await hover({ x: 175, y: 175 })
+    await expect.poll(async () => Math.max(...(await pathWidths(dm, dm, { x: 595, y: 455 }, back(right), 0, C.selection)))).toBe(0)
   }))
 
 test('the Table View rectangle has heavy corners, a thick top and its text in a tab, zoomed or not (#428)', () =>

@@ -100,8 +100,10 @@ export function pathTool(ctx: ToolContext): MapTool {
       const preview = emptyPreview()
       const r = route()
       if (!r || r.points.length < 2) return preview
-      preview.lines.push({ points: r.points, closed: false, dashed: true })
-      for (const at of waypoints) preview.dots.push({ at, radius: 4, style: 'solid' })
+      preview.lines.push({ points: r.points, closed: false, path: true })
+      // At its end is the arrowhead, not a dot.
+      const end = r.points[r.points.length - 1]
+      for (const at of waypoints) if (!samePoint(at, end)) preview.dots.push({ at, radius: 4, style: 'solid' })
       return preview
     },
     movingToken() {
