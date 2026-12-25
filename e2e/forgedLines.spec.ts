@@ -230,6 +230,66 @@ test('a hidden Area has ticks inside its outline, an Inverse Area outside; a rev
     await shoot(dm, 'areas-zoomed')
   }))
 
+/** Turns the wheel to and fro over a page point, a step every 30 ms, until the returned function is called: the DM goes on zooming. */
+async function keepZooming(dm: Page, at: Point) {
+  await dm.evaluate(({ x, y }) => {
+    let by = 1
+    const step = () => document.querySelector('.map-host canvas')!.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: (by = -by), bubbles: true, cancelable: true }))
+    Object.assign(window, { zooming: setInterval(step, 30) })
+    step()
+  }, at)
+  return () => dm.evaluate(() => clearInterval((window as unknown as { zooming: number }).zooming))
+}
+
+test('while the DM zooms a Map with very many hidden Areas their ticks wait and their outlines stay; a few Areas keep their ticks (#364)', () =>
+  withApp(async (app, dm) => {
+    await paleMap(app, dm)
+    /** Hides cells of 20 to a row, by number. */
+    const hide = (from: number, to: number) =>
+      dm.evaluate(
+        async ([from, to]) => {
+          for (let i = from; i < to; i++) {
+            const [x, y] = [70 * (i % 20), 70 * Math.floor(i / 20)]
+            const points = [[7, 7], [63, 7], [63, 63], [7, 63]].map(([dx, dy]) => ({ x: x + dx, y: y + dy, offGrid: true }))
+            const r = await window.dndSplitter.dispatch({ type: 'addArea', name: `Cell ${i}`, shapes: [{ kind: 'polygon', points }] })
+            if (!r.ok) throw new Error(r.error)
+          }
+        },
+        [from, to],
+      )
+    /** The ticks under the top of cell 110, in the middle, and how many pixels thick that top is. */
+    const cell = async () => {
+      const [a, b] = await onScreen(dm, [{ x: 707, y: 357 }, { x: 763, y: 357 }])
+      const row = await pixelsAt(dm, dm, Array.from({ length: Math.floor(b.x - a.x) - 12 }, (_, i) => ({ x: a.x + 6 + i, y: a.y + 5 })))
+      // Clear of the ticks, which are below it.
+      const line = await across(dm, dm, { x: (a.x + b.x) / 2, y: a.y - 2 }, { x: 0, y: 1 }, 3)
+      return { ticks: bits(row, C.hidden), outline: line.filter((p) => tinted(p, C.hidden)).length }
+    }
+    const [at] = await onScreen(dm, [{ x: 700, y: 350 }])
+
+    await hide(100, 140)
+    await dm.mouse.move(0, 0)
+    await expect.poll(async () => (await cell()).ticks).toBeGreaterThan(1)
+    const { outline } = await cell()
+    expect(outline).toBeGreaterThanOrEqual(2)
+    let stop = await keepZooming(dm, at)
+    for (let i = 0; i < 4; i++) expect((await cell()).ticks).toBeGreaterThan(1)
+    if (shots) await shoot(dm, 'some-areas-zooming')
+    await stop()
+
+    await hide(0, 100)
+    await hide(140, 200)
+    await expect.poll(async () => (await cell()).ticks).toBeGreaterThan(1)
+    stop = await keepZooming(dm, at)
+    await expect.poll(async () => (await cell()).ticks).toBe(0)
+    if (shots) await shoot(dm, 'many-areas-zooming')
+    expect(await cell()).toEqual({ ticks: 0, outline })
+    await stop()
+    // They are back by themselves.
+    await expect.poll(async () => (await cell()).ticks, { timeout: 2000 }).toBeGreaterThan(1)
+    if (shots) await shoot(dm, 'many-areas-zoomed')
+  }))
+
 test('the Path ends in an arrowhead along its last stretch, on the DM View only (#428)', () =>
   withApp(async (app, dm) => {
     await paleMap(app, dm)

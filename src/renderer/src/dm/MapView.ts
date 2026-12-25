@@ -53,6 +53,11 @@ const MAX_HIGHLIGHT_SIZE = 2048
  */
 const DOUBLE_CLICK_MS = 550
 
+/** Hidden Areas with more ticks in sight than this are drawn without them while the DM zooms: every step draws them all again. */
+const MAX_ZOOMING_TICKS = 2000
+/** How long after the last zoom step the ticks are back. */
+const ZOOMED_MS = 100
+
 const contains = (outer: Rect, inner: Rect) =>
   inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height
 
@@ -101,6 +106,8 @@ export class MapView {
   private areaLines = new Graphics()
   /** The zoom and the part of the Map `areaLines` is drawn for; null: draw it again. */
   private areaLinesFor: { px: number; within: Rect } | null = null
+  /** Runs while the DM zooms, until `ZOOMED_MS` after the last step. */
+  private zoomTimer: ReturnType<typeof setTimeout> | null = null
   private outlines = new Graphics()
   /** The fill over the outside of each selected Inverse Area, which is what it covers. */
   private inverseHighlights = new Container()
@@ -280,6 +287,7 @@ export class MapView {
     this.resizeObserver?.disconnect()
     this.listeners.abort()
     this.stopSettleTimer()
+    if (this.zoomTimer !== null) clearTimeout(this.zoomTimer)
     delete window.__dmMapSettled
     delete window.__mapDrawn
     this.readout.remove()
@@ -654,19 +662,22 @@ export class MapView {
 
   /**
    * The Areas' outlines, a hidden one's with ticks on its hidden side. They are drawn for a wide margin round what the
-   * DM sees, and kept while the DM pans within it: many Areas have thousands of ticks (#428).
+   * DM sees, and kept while the DM pans within it: many Areas have thousands of ticks (#428). While the DM zooms, each
+   * step draws them again, so only for what is seen, and without any ticks when those would be very many (#364).
    */
   private drawAreaLines(px: number) {
     const seen = this.seen()
     const last = this.areaLinesFor
     if (last?.px === px && contains(last.within, seen)) return
-    const within = { x: seen.x - seen.width / 2, y: seen.y - seen.height / 2, width: seen.width * 2, height: seen.height * 2 }
+    const zooming = this.zoomTimer !== null
+    const within = zooming ? seen : { x: seen.x - seen.width / 2, y: seen.y - seen.height / 2, width: seen.width * 2, height: seen.height * 2 }
     this.areaLinesFor = { px, within }
 
     const g = this.areaLines.clear()
     // The selected Areas' lines are on top.
     const looks = { revealed: [] as (() => void)[], hidden: [] as (() => void)[], selected: [] as (() => void)[] }
-    const ticks = { hidden: [] as [Point, Point][], selected: [] as [Point, Point][] }
+    const ticked: { look: 'hidden' | 'selected'; steps: [Point, Point][]; points: Point[]; others?: Point[][] }[] = []
+    let count = 0
     for (const area of this.model!.areas) {
       const selected = this.selection.areaIds.includes(area.id)
       const look = selected ? 'selected' : area.revealed ? 'revealed' : 'hidden'
@@ -676,11 +687,16 @@ export class MapView {
         const dashed = area.inverse ? tickedDashes(points, 36 * px, 10 * px, 12 * px) : null
         const dashes = dashed && segmentsIn(dashed.dashes, within)
         looks[look].push(dashes ? () => segments(g, dashes) : () => g.poly(points.flatMap((p) => [p.x, p.y])))
-        if (area.revealed) continue
+        if (area.revealed || (zooming && count > MAX_ZOOMING_TICKS)) continue
         const steps = segmentsIn(dashed?.steps ?? edgeSteps(points, 14 * px), within)
         const others = area.inverse ? outlines.filter((o) => o !== points) : undefined
-        ticks[selected ? 'selected' : 'hidden'].push(...ticksFrom(steps, points, 7 * px, 3 * px, others))
+        ticked.push({ look: selected ? 'selected' : 'hidden', steps, points, others })
+        count += steps.length
       }
+    }
+    const ticks = { hidden: [] as [Point, Point][], selected: [] as [Point, Point][] }
+    if (!zooming || count <= MAX_ZOOMING_TICKS) {
+      for (const { look, steps, points, others } of ticked) ticks[look].push(...ticksFrom(steps, points, 7 * px, 3 * px, others))
     }
     const colours = { revealed: mapColour('map-area-revealed'), hidden: mapColour('map-area-hidden'), selected: mapColour('map-selection') }
     const lines: Line[] = []
@@ -691,6 +707,17 @@ export class MapView {
       if (looks[look].length) lines.push({ draw: () => looks[look].forEach((draw) => draw()), color: colours[look], width: (look === 'selected' ? 3 : 2) * px })
     }
     strokeEdged(g, 1.25 * px, ...lines)
+  }
+
+  /** The DM zoomed a step: until they stop, the Areas' lines are drawn just for that step. */
+  private zoomStepped() {
+    if (this.zoomTimer !== null) clearTimeout(this.zoomTimer)
+    this.zoomTimer = setTimeout(() => {
+      this.zoomTimer = null
+      if (!this.model) return
+      this.areaLinesFor = null
+      this.drawAreaLines(1 / this.world.scale.x)
+    }, ZOOMED_MS)
   }
 
   /** Lines whose width stays constant on screen, so they are redrawn when zooming. */
@@ -972,6 +999,7 @@ export class MapView {
     this.world.scale.set(zoom)
     this.world.position.set(screen.x - before.x * zoom, screen.y - before.y * zoom)
     this.tokens.zoomed()
+    this.zoomStepped()
     this.drawOverlays()
     this.viewChanged()
   }
