@@ -7,6 +7,9 @@ in [#144](https://github.com/joepboumans/dnd-splitter/issues/144); built in
 _Amended by ADR-0033: the Turn banner is now the Turn box, floating in the Map's top-right corner with its sections
 stacked, one line each; it no longer sits in the layout flow above the Map._
 
+_Amended by ADR-0038, from v1.5: the Turn box moves under the Combat Tracker, with a tab beside it for the selected
+Token or Combatant. A turn change still doesn't change the selection._
+
 _Amended by [#277](https://github.com/joepboumans/dnd-splitter/issues/277): on the turn of a PC with a Character Sheet, the
 Turn box also shows that PC's Combat options, so it no longer shows only Legendary and Lair then._
 

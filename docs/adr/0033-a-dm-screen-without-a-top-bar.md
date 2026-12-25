@@ -10,6 +10,9 @@ _Amended by [#345](https://github.com/joepboumans/dnd-splitter/issues/345): the 
 during play. Map Pieces and Calibrate moved to the ▾ menu on each Map's tab, and the bottom group follows the Effect
 Markers button._
 
+_Amended by ADR-0038, from v1.5: the Map fills the window. The Tool Rail becomes the Hotbar and the Dock, the right
+panel goes, the Turn box moves under the Combat Tracker, and Undo and Redo leave the Send box._
+
 _Amended by [#439](https://github.com/joepboumans/dnd-splitter/issues/439): outside Combat the Combat Tracker's header has
 one more icon, Rest all PCs, when a PC has a Character Sheet. It is still one row at 280 px._
 
