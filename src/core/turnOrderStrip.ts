@@ -21,7 +21,7 @@ export type StripCard =
       dead: boolean
       /** Marked Friendly as a whole (ADR-0027). */
       friendly: boolean
-      /** One line each, in turn order. */
+      /** Those players have seen, in turn order. */
       members: StripCombatantView[]
     }
 

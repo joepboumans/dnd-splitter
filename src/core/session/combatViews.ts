@@ -203,10 +203,12 @@ export function stripView(ctx: SessionContext, iconOf: IconOf, display: DisplayS
     const concentrating = concentrationOf(ctx.prep().combat, c.id) ? { concentrating: true as const } : {}
     // With the icon each is drawn with, as on its Token (ADR-0032); when and on whose turn it ends stay the DM's.
     const conditions: StripConditionView[] = tokenConditions(ctx, iconOf, c.id)
-    const base = { id: c.id, kind: c.kind, name: names.get(c.id)!, active: c === active, conditions, ...concentrating, dead: facts.dead, groupId }
+    const healthHidden = facts.token?.healthHidden === true
+    // Dead is a Health Description too, so a hidden one keeps it from players.
+    const base = { id: c.id, kind: c.kind, name: names.get(c.id)!, active: c === active, conditions, ...concentrating, dead: facts.dead && !healthHidden, groupId }
     if (c.kind === 'pc') return { ...base, health: null, friendly: false, colour: pcById(ctx, c.pcId).colour ?? DEFAULT_PC_COLOUR }
     if (c.kind === 'lair') return { ...base, health: null, friendly: false }
-    return { ...base, health: facts.token?.healthHidden ? null : facts.health, friendly: !!c.friendly }
+    return { ...base, health: healthHidden ? null : facts.health, friendly: !!c.friendly }
   })
   const groups = (combat.groups ?? []).flatMap((g): StripGroupView[] => {
     const seen = groupMembers(combat.combatants, g.id).filter((m) => shown.has(m.id))

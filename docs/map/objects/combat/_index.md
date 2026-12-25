@@ -9,4 +9,4 @@
 - [Group](group.md) - Monster Combatants joined by hand to share one initiative roll (ADR-0015). (verified: 2026-12-21 5c58031)
 - [Health and Wounds](health-and-wounds.md) - Monster HP, the Health Description players see, and Wounds drawn on a Token. (verified: 2026-12-21 5c58031)
 - [Lair Actions](lair-actions.md) - What the Lair can do on its turn: from Stat Blocks, Library lists and the Project (ADR-0031). (verified: 2026-12-21 5c58031)
-- [Combat Tracker and Turn Order Strip](tracker-views.md) - The views built from combat state for each screen (ADR-0014, 0015, 0027). (verified: 2026-12-24 46850c7)
+- [Combat Tracker and Turn Order Strip](tracker-views.md) - The views built from combat state for each screen (ADR-0014, 0015, 0027, 0039). (verified: 2026-12-25 2052499)

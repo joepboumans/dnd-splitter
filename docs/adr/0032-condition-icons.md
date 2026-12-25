@@ -28,6 +28,9 @@ Token. The icons are above the turn ring's points
 ([#426](https://github.com/joepboumans/dnd-splitter/issues/426)), so players can always read every Condition; only the
 DM View's selection brackets and the turns left are above them._
 
+_Amended by ADR-0039: on the Turn Order Strip a waiting card with two or more Conditions, and every turned card, shows them
+as square Condition Icons with their turns left instead of lines. The card taking its turn still writes them all out._
+
 ## Marker Textures follow it (amended in #447)
 
 An Effect Marker's texture, chosen for a damage type or a Library Spell (#286, #451), is kept the same way: in the Library, with a
