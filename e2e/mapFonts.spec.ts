@@ -158,7 +158,8 @@ test('Token Labels, names, distances and turns left are in the app’s fonts on 
 
       // Once it has grown to its full size.
       await expect(async () => expect(await read('Grease', [110, 430], [240, 480], { weight: 600 }), `Effect Marker name on ${url}`).toMatchObject({ font: 'Space Grotesk' })).toPass({ timeout: 5_000 })
-      expect(await read('20 ft', [440, 597], [610, 640], { weight: 600 }), `Ruler distance on ${url}`).toMatchObject({ font: 'Space Grotesk' })
+      // From below the turn ring of the Token above it, which has the turn when it rolls the higher initiative.
+      expect(await read('20 ft', [440, 602], [610, 640], { weight: 600 }), `Ruler distance on ${url}`).toMatchObject({ font: 'Space Grotesk' })
 
       // The widest label still stands inside its Token's edge.
       const wide = await read('WMWMWM', [360, 435], [550, 475])
