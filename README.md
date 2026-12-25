@@ -6,8 +6,10 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 
 ## Using it
 
-The Map fills the DM View's window, and three parts lie over it; opening one never moves the Map. The tool rail on the
-left holds the tools, Combat Tracker, Library, Notes, Table View settings, File and Help. The Send box at the bottom
+The Map fills the DM View's window, and four parts lie over it; opening one never moves the Map. The tool rail on the
+left holds the tools, Combat Tracker, Library, Notes, Table View settings, File and Help. The Combat column beside it
+holds the Combat Tracker, with the Details of the selected Token or PC under it, or during Combat whose turn it is. The Map
+tabs are right of it. The Send box at the bottom
 right holds undo and redo, Revert and Send. The right panel shows the selection if there is one, otherwise the active
 tool's options, otherwise the lists of Areas and Effect Markers. Hover a rail icon to see its name, shortcut and how to
 use it. The **Help** button (? icon) at the bottom of the rail, or the `?` key, lists every shortcut and mouse control;
@@ -104,15 +106,15 @@ Esc, `?` again or a click outside closes it.
    [docs/library-schema.md](docs/library-schema.md)), then press **Reload**. An image given as a web URL is
    downloaded, shrunk to 512 px and stored as WebP in the folder's `images/`, so the Library works offline.
 10. During Combat, put a Condition on a Combatant with the **+** on its Combat Tracker row, or **+ Condition…** in its
-    detail window. The Conditions box lists Concentrating, the 15 5e conditions, your Custom Conditions and the
+    Details. The Conditions box lists Concentrating, the 15 5e conditions, your Custom Conditions and the
     Combatant's Tags; type to filter it. Text that matches none is offered as a Tag (DM only) first, then as a new
     Custom Condition, which the Library keeps with its optional description. Pick how long it lasts, then press
     **Put on** or Enter. Choosing one already on takes it off; choosing Concentrating again replaces its mark.
 11. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
-    sheet…** in its detail window, or press **PC from sheet…** under Add PC to make a PC from the PDF; during Combat that
-    PC joins it, with the cursor in its initiative box. Players never see any of it. The detail window then shows the PC's
-    Combat options first, in and out of Combat, and the rest of the Character Sheet below them. On the PC's turn, the Turn
-    box in the Map's top-right corner shows the same Combat options, above any Legendary and Lair actions.
+    sheet…** in its Details, or press **PC from sheet…** under Add PC to make a PC from the PDF; during Combat that
+    PC joins it, with the cursor in its initiative box. Players never see any of it. The Details then show the PC's
+    Combat options first, in and out of Combat, and the rest of the Character Sheet below them. On the PC's turn, with
+    nothing selected, the Turn box under the Combat Tracker shows the same Combat options, above any Legendary and Lair actions.
     - **Charges.** The Combat options are the PC's spell slots, actions, bonus actions, reactions and other limited-use
       features, each with its Charges and when they come back. Up to 6 Charges are round pips: click one to spend, click the
       last filled one to restore it. More than 6 are a number of what is left, with − and + and a box to type in. Spent
@@ -134,8 +136,8 @@ Esc, `?` again or a click outside closes it.
       Place button, such as Bless, has **Concentrate** among its details, which does the same. The mark replaces the one
       before, and ends by itself after a duration in rounds or minutes. The Combat Tracker then offers to remove the Effect
       Markers the PC placed for it.
-    - **Re-import.** The Project keeps a copy of the sheet, so it works without the PDF. When the PDF changed since, the window
-      says so; **Re-import** reads it again. A PDF on another computer is not checked for changes: the window says that too,
+    - **Re-import.** The Project keeps a copy of the sheet, so it works without the PDF. When the PDF changed since, the Details
+      say so; **Re-import** reads it again. A PDF on another computer is not checked for changes: the Details say that too,
       and Re-import asks for the file. A sheet imported before the app read all of this says that a Re-import fills in the
       rest.
 

@@ -40,7 +40,7 @@ export interface DrawTargetInfo {
 /**
  * The DM View's right panel: the selected Areas, else the active tool's options, else the Areas and
  * Effect Markers lists. A selected Effect Marker is edited in its Map box; Tokens and PCs are in the Combat Tracker
- * and its detail window (ADR-0015).
+ * and its Details (ADR-0038).
  */
 export function ContextPanel(props: ContextPanelProps) {
   const { model, dispatch, tool, selection, setSelection } = props

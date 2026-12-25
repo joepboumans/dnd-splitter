@@ -30,7 +30,7 @@ async function pastRight(inner: Locator, outer: Locator): Promise<number> {
 
 const tops = async (all: Locator) => new Set(await all.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))).size
 
-/** The two highest scores have the longest text a score can have; the notes make a Detail window scroll, which costs it room. */
+/** The two highest scores have the longest text a score can have; the notes make the Details scroll, which costs it room. */
 const TITAN: StatBlock = {
   id: 'titan', name: 'Titan', size: 'gargantuan', ac: 25, hp: 600, speed: '50 ft.',
   abilities: { str: 30, dex: 30, con: 11, int: 9, wis: 8, cha: 27 },
@@ -125,7 +125,7 @@ test('ability modifiers stand all beside or all under their scores, inside their
   }
 })
 
-test('the narrowest Detail window shows its whole HP row: HP, Max and Temp together, under the ±HP box (#420)', () =>
+test('the narrowest Details show their whole HP row: HP, Max and Temp together, under the ±HP box (#420)', () =>
   withApp(async (app, dm) => {
     await titanOnAMap(dm)
     await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name: 'Titan 1', exact: true }).click()

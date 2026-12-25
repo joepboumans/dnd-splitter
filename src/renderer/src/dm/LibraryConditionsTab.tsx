@@ -34,7 +34,7 @@ export function LibraryConditionsTab({
     if (r?.ok) onChanged(r.library)
     else if (r) onError(r.error)
   }
-  // Custom Conditions are saved from the Conditions box (the Detail window's or a tracker row's), so read them again whenever the tab opens.
+  // Custom Conditions are saved from the Conditions box (the Details' or a tracker row's), so read them again whenever the tab opens.
   useEffect(() => {
     void api.loadLibrary().then((r) => r.ok && onChanged(r.library))
   }, [])

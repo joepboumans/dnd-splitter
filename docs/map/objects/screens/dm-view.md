@@ -24,8 +24,8 @@ bar (ADR-0033): tools sit on the rail.
 
 - `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
 - What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
-  opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Detail window is
-  open while the selection has something to show in it (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
+  opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Details are
+  open, in the Turn box's place, while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
 - Keyboard handler in `App.tsx`, with the help overlay's list above it (`HELP_SECTIONS`); the tool rows in that list come
   from the rail (`toolHelp` in `src/renderer/src/dm/help.ts`).
 - Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`. Map Pieces and Calibrate

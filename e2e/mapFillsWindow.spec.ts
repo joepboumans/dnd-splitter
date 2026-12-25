@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { closeLibrary, closeNotes, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, rightPanel, selectedDetails, selectedDetailsBox, setDetailsWidth, toolRail } from './dmPanels'
+import { closeLibrary, closeNotes, combatColumn, combatColumnResizer, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, rightPanel, selectedDetails, selectedDetailsBox, setDetailsWidth, toolRail, turnBox } from './dmPanels'
 import { mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -17,7 +17,6 @@ type Box = { x: number; y: number; width: number; height: number }
 const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
 const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
 const tabs = (dm: Page) => dm.locator('.map-tabs')
-const turnBox = (dm: Page) => dm.locator('.turn-box')
 const row = (dm: Page, name: string) => tracker(dm).getByRole('listitem').filter({ hasText: name })
 
 const importMap = (dm: Page, name = 'Demo') =>
@@ -125,21 +124,21 @@ for (const size of SIZES)
         const id = await addGoblin(dm, 625, 375)
         await expect(tracker(dm)).toBeVisible()
         await stays('Combat Tracker open')
-        await dragBy(dm, resizer('Combat Tracker'), -100)
+        await dragBy(dm, combatColumnResizer(dm), -100)
         await expect.poll(async () => (await box(tracker(dm))).width).toBeCloseTo(340, 0)
-        await stays('Combat Tracker narrower')
+        await stays('Combat column narrower')
 
         const [token] = await onScreen(dm, [{ x: 625, y: 375 }])
         await dm.mouse.click(token.x, token.y)
         await expect(selectedDetails(dm)).toContainText('Goblin 1')
-        await stays('Detail window open')
+        await stays('Details open')
         if (shots) await dm.screenshot({ path: `${shots}/details-${view}-${size[0]}.png` })
-        await dragBy(dm, resizer('detail window'), -60)
-        await expect.poll(async () => (await box(selectedDetailsBox(dm))).width).toBeCloseTo(340, 0)
-        await stays('Detail window narrower')
+        await dragBy(dm, combatColumnResizer(dm), -40)
+        await expect.poll(async () => (await box(selectedDetailsBox(dm))).width).toBeCloseTo(300, 0)
+        await stays('Combat column narrower with Details')
         await dm.keyboard.press('Escape')
         await expect(selectedDetails(dm)).toHaveCount(0)
-        await stays('Detail window closed')
+        await stays('Details closed')
 
         await startCombat(dm)
         await expect(turnBox(dm)).toBeVisible()
@@ -172,13 +171,13 @@ for (const size of SIZES)
       expect(await mapNow(dm)).toEqual(before)
       await resizeDm(app, dm, size[0] - 20, size[1] - 40)
       await expect.poll(async () => (await mapNow(dm)).map).not.toEqual(before.map)
-      await expectFitted(dm, await uncovered(dm, { left: tracker(dm), right: libraryDrawer(dm) }))
+      await expectFitted(dm, await uncovered(dm, { left: combatColumn(dm), right: libraryDrawer(dm) }))
       if (shots) await dm.screenshot({ path: `${shots}/fitted-panels-${size[0]}.png` })
 
       // Another Map opens beside the panels that are open.
       await importMap(dm, 'Cellar')
       await expect(tabs(dm)).toContainText('Cellar')
-      await expectFitted(dm, await uncovered(dm, { left: tracker(dm), right: libraryDrawer(dm) }))
+      await expectFitted(dm, await uncovered(dm, { left: combatColumn(dm), right: libraryDrawer(dm) }))
 
       // Zoomed by the DM, the Map keeps its place as the window changes size.
       const { map } = await mapNow(dm)
@@ -218,7 +217,7 @@ for (const size of SIZES)
         for (const [name, [x, y]] of Object.entries(places)) {
           await row(dm, name).click()
           await expect(selectedDetails(dm)).toContainText(name)
-          const area = await uncovered(dm, { left: selectedDetailsBox(dm), right: drawer ? libraryDrawer(dm) : rightPanel(dm) })
+          const area = await uncovered(dm, { left: combatColumn(dm), right: drawer ? libraryDrawer(dm) : rightPanel(dm) })
           await expect.poll(async () => {
             const t = await tokenBox(dm, x, y)
             // One wider than the room there is stands in its middle.
@@ -252,8 +251,8 @@ test('a click on the row of a Token on another Map opens that Map with the Token
     await expect(selectedDetails(dm)).toContainText('Goblin 1')
     await expect.poll(async () => {
       const t = await tokenBox(dm, 25, 125)
-      const details = await box(selectedDetailsBox(dm))
-      return t.x + t.width / 2 > details.x + details.width
+      const column = await box(combatColumn(dm))
+      return t.x + t.width / 2 > column.x + column.width
     }).toBe(true)
   }))
 
@@ -289,13 +288,13 @@ test('clicks, wheels and drags between the panels reach the Map; those on a pane
 
     // Nor between two that touch.
     const [left, details] = [await box(tracker(dm)), await box(selectedDetailsBox(dm))]
-    expect(details.x).toBe(left.x + left.width)
+    expect(details.y).toBeCloseTo(left.y + left.height, 1)
 
     // Between them, up to the resize edge of a panel and down to the window's foot: the Map.
-    const gap = await uncovered(dm, { left: selectedDetailsBox(dm), right: rightPanel(dm) })
+    const gap = await uncovered(dm, { left: combatColumn(dm), right: rightPanel(dm) })
     const spots = [{ x: gap.x + 8, y: gap.y + 4 }, { x: gap.x + 8, y: gap.y + gap.height - 3 }, { x: gap.x + gap.width - 8, y: gap.y + gap.height / 2 }, { x: gap.x + gap.width - 8, y: gap.y + 4 }]
     for (const at of spots) expect(await topAt(dm, at), JSON.stringify(at)).toBe('CANVAS')
-    // Past the shadow of the Detail window, which floats at this width.
+    // Past the shadow of the Combat column.
     const colours = await pixelsAt(dm, dm, [{ x: gap.x + 60, y: spots[1].y }, spots[2]])
     for (const c of colours) c.forEach((v, i) => expect(Math.abs(v - MAP.colour[i]), JSON.stringify(colours)).toBeLessThan(6))
 
@@ -313,7 +312,7 @@ test('clicks, wheels and drags between the panels reach the Map; those on a pane
     await expect(selectedDetails(dm)).toHaveCount(0)
   }))
 
-test('a Token pressed where its Detail window opens stays under the pointer, and lands where it is let go', () =>
+test('a Token pressed where its Details open stays under the pointer, and lands where it is let go', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1600, 1000])
     await addGoblin(dm, 325, 225)
@@ -324,7 +323,7 @@ test('a Token pressed where its Detail window opens stays under the pointer, and
     const [from, over, to] = await onScreen(dm, [{ x: 325, y: 225 }, { x: 225, y: 225 }, { x: 725, y: 425 }])
     await dm.mouse.move(from.x, from.y)
     await dm.mouse.down()
-    // The press opens the Detail window, under the pointer.
+    // The press opens the Details, under the pointer.
     await expect(selectedDetails(dm)).toContainText('Goblin 1')
     expect(await topAt(dm, over)).not.toBe('CANVAS')
     await toggleTrackerMidDrag(dm)
@@ -340,13 +339,13 @@ test('a Token pressed where its Detail window opens stays under the pointer, and
     if (shots) await dm.screenshot({ path: `${shots}/dragged-from-under-details.png` })
 
     // Let go over a panel, it lands on the Map under it.
-    const [back, under] = await onScreen(dm, [{ x: 725, y: 425 }, { x: 175, y: 425 }])
+    const [back, under] = await onScreen(dm, [{ x: 725, y: 425 }, { x: 175, y: 225 }])
     await dm.mouse.move(back.x, back.y)
     await dm.mouse.down()
     await dm.mouse.move(under.x, under.y, { steps: 6 })
     expect(await topAt(dm, under)).not.toBe('CANVAS')
     await dm.mouse.up()
-    await expect.poll(where).toEqual({ x: 175, y: 425 })
+    await expect.poll(where).toEqual({ x: 175, y: 225 })
     expect((await mapNow(dm)).map).toEqual(before.map)
   }))
 

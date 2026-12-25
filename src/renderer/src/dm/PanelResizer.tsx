@@ -5,8 +5,7 @@ const LABELS: Record<ResizablePanel, string> = {
   rightPanel: 'Resize the right panel',
   libraryDrawer: 'Resize the Library',
   notesDrawer: 'Resize the Notes',
-  combatTracker: 'Resize the Combat Tracker',
-  detailWindow: 'Resize the detail window',
+  combatTracker: 'Resize the Combat column',
 }
 /** Arrow keys move the edge this far. */
 const KEY_STEP = 20

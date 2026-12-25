@@ -98,7 +98,7 @@ test('a Token placed from a new Stat Block keeps its copy when the Stat Block is
     await dm.keyboard.press('Escape')
     await expect(row('Cave Troll 2')).toBeVisible()
 
-    // A row, or the Token on the Map, opens the detail window with the Token's own copy of the Stat Block.
+    // A row, or the Token on the Map, opens the Details with the Token's own copy of the Stat Block.
     const selected = selectedDetails(dm)
     await row('Cave Troll 1').locator('.row-name').click()
     await expect(selected).toContainText('Hit Points84')

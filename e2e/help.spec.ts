@@ -70,7 +70,7 @@ test('a dialog draws above the Combat Tracker header, the Map tabs, the Library 
     await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeVisible()
     await openLibrary(dm)
     await expect(libraryDrawer(dm)).toBeVisible()
-    // The Library takes the right panel's place, so the Map and its Turn box make room instead of covering it.
+    // The Library takes the right panel's place, clear of the Turn box.
     const drawerLeft = (await libraryDrawer(dm).boundingBox())!.x
     const turnBox = (await dm.locator('.turn-box').boundingBox())!
     expect(turnBox.x + turnBox.width).toBeLessThanOrEqual(drawerLeft)

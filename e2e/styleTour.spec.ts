@@ -186,10 +186,10 @@ part('B', 'tools and the right panel', async ({ onPage, dm, stop, dialog }) => {
   await stop('fog-edge-and-backdrop', dialog('Fog Edge and Backdrop'), async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click())
 })
 
-part('C', 'Map boxes, menus and the Detail window', async ({ onPage, dm, stop, detail, row }) => {
+part('C', 'Map boxes, menus and the Details', async ({ onPage, dm, stop, detail, row }) => {
   await stop('map-box-effect-marker', dm.getByRole('region', { name: 'Selected Effect Marker' }), () => selectFirstEffectMarker(dm, 'Fireball'))
-  await stop('menu-token', dm.getByRole('menu', { name: 'Goblin 1 menu' }), async () => {
-    const p = await onPage(540, 220)
+  await stop('menu-token', dm.getByRole('menu', { name: 'Ancient Red Dragon 1 menu' }), async () => {
+    const p = await onPage(720, 400)
     await dm.mouse.click(p.x, p.y, { button: 'right' })
   })
   await stop('detail-window-goblin', detail, () => row('Goblin 1').click(), stay)

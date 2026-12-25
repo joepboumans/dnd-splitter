@@ -34,12 +34,12 @@ import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, toolBeforeP
 import { ContextPanel } from './panels/ContextPanel'
 import { CombatTracker } from './CombatTracker'
 import { FocusInitiativeContext } from './combatControls'
-import { DetailWindow } from './DetailWindow'
+import { Details } from './Details'
 import { FogEdgeMenu } from './FogEdgeMenu'
 import { freeAreaNow } from './freeArea'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { detailView, groupableCombatants } from './combatTrackerRules'
-import { closeTracker, detailFloats, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleTracker, trackerAfterModel, type Drawer } from './panelArrangement'
+import { closeTracker, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleTracker, trackerAfterModel, type Drawer } from './panelArrangement'
 import { usePanelArrangement } from './usePanelArrangement'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
@@ -82,7 +82,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (closing the detail window). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
       { keys: 'J', action: 'Open or close the Notes drawer (also its button on the Tool Rail)' },
@@ -154,7 +154,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: '+ (after the tabs), or Import Map', action: 'Add a Map to this Project from an image or .dd2vtt; it opens' },
       { keys: 'Send on another Map', action: 'The Send box says players switch to <Map>; Send shows players the open Map' },
       { keys: 'Click a Combat Tracker row on another Map', action: 'Open the Map its Token is on' },
-      { keys: 'Right-click a Token (Select), or Move to Map… in its detail window', action: 'Move to Map: the Token goes to the middle of that Map\'s Table View rectangle, keeping its HP, Conditions and place in Combat; players see it after Send' },
+      { keys: 'Right-click a Token (Select), or Move to Map… in its Details', action: 'Move to Map: the Token goes to the middle of that Map\'s Table View rectangle, keeping its HP, Conditions and place in Combat; players see it after Send' },
     ],
   },
   {
@@ -253,30 +253,30 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Enter (Add PC, in Combat)', action: 'In the PC name: move to its initiative box. In the initiative box: add the PC (blank joins last, marked missing)' },
       { keys: 'Add to combat (a PC)', action: 'Put the PC in the turn order and the cursor in its initiative box' },
-      { keys: 'PC from sheet… (Add PC)', action: 'Make a PC from a More Purple More Better character sheet (PDF), named after its character; its detail window shows its Combat options (spell slots, actions, bonus actions and reactions with the spells for each, and limited-use features, with their Charges) above the Character Sheet. Tick a spell under Can prepare there to add it to the Combat options. Import sheet… there gives one to a PC you have, and Re-import reads the PDF again after a level up. Players never see it' },
-      { keys: 'Click a spell (Combat options)', action: 'Show its casting time, range, save, duration and description under its line, in the detail window or the Turn box; click it again, or press Esc, to close it. A turn change closes it in the Turn box' },
+      { keys: 'PC from sheet… (Add PC)', action: 'Make a PC from a More Purple More Better character sheet (PDF), named after its character; its Details show its Combat options (spell slots, actions, bonus actions and reactions with the spells for each, and limited-use features, with their Charges) above the Character Sheet. Tick a spell under Can prepare there to add it to the Combat options. Import sheet… there gives one to a PC you have, and Re-import reads the PDF again after a level up. Players never see it' },
+      { keys: 'Click a spell (Combat options)', action: 'Show its casting time, range, save, duration and description under its line, in the Details or the Turn box; click it again, or press Esc, to close it. A turn change closes it in the Turn box' },
       { keys: 'Place on a spell (Combat options)', action: 'Put that spell’s area on the Map: it follows the mouse until you click, whichever Token is selected, and Esc goes back to the tool used before. Turn a cone or line afterwards by the handle at its end. Only on spells that are built in or in your Library; it spends no spell slot' },
       { keys: 'Concentrate on a spell (Combat options)', action: 'During Combat, mark the PC as Concentrating on that spell, for its duration when that is in rounds or minutes. It is in the details of a concentration spell without Place; placing a concentration Spell does the same. It replaces the mark before, and on the same spell starts its duration again; end it on the Combat Tracker row, which also offers to remove the Effect Markers placed for it' },
       { keys: 'Click a Charge (Combat options)', action: 'Spend spell slots or a feature\'s Charges up to that pip; click the last filled pip to restore it. More than 6 are a number of what is left: − spends one, + restores one, or type it and press Enter' },
-      { keys: 'Short rest / Long rest (a PC)', action: 'In the detail window of a PC with a Character Sheet, below its Combat options: a short rest restores the Charges the sheet says come back then, and a warlock\'s spell slots when no other class gives slots; a long rest restores those, the long rest features and every spell slot. Anything else, such as dawn, you restore by hand. Prepared spells stay ticked. A greyed-out rest has nothing to restore' },
+      { keys: 'Short rest / Long rest (a PC)', action: 'In the Details of a PC with a Character Sheet, below its Combat options: a short rest restores the Charges the sheet says come back then, and a warlock\'s spell slots when no other class gives slots; a long rest restores those, the long rest features and every spell slot. Anything else, such as dawn, you restore by hand. Prepared spells stay ticked. A greyed-out rest has nothing to restore' },
       { keys: 'Rest all PCs (the tent in the Combat Tracker\'s header)', action: 'Outside Combat, with a PC that has a Character Sheet: a short or long rest for all of them, as one Undo step' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
-      { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box in the Map\'s top-right corner shows the new turn, with the Combat options of a PC that has a Character Sheet; the selection stays' },
+      { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box under the Combat Tracker shows the new turn, with the Combat options of a PC that has a Character Sheet; with something selected its Details stay there instead' },
       { keys: 'Shift+N', action: 'Previous turn, as ‹ beside the Next turn button does' },
       { keys: 'Move a monster in its turn', action: 'Paths, drags and arrow-key steps add up in the readout above its Token ("Moved 35 ft"), counting every second diagonal as 10 ft; it starts at 0 as its turn (or its Group\'s) starts, and Previous turn or Ctrl+Z bring the count back. A move in another Combatant\'s turn does not count, so the readout shows it apart ("not its turn: 20 ft"). Players never see it' },
       { keys: 'Click a line in the Turn box', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
-      { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters. A Token under a panel or out of the window comes into the middle of the Map you can see' },
-      { keys: 'Click a Token (Select)', action: 'Open its detail window too' },
-      { keys: 'Click a PC\'s mark (on its row or in its detail window)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row' },
-      { keys: '+ on a Combat Tracker row, or + Condition… in the detail window', action: 'Open the Conditions box for that Combatant: type to filter Concentrating, the 5e conditions, your Custom Conditions and its Tags; typed text that matches none is offered as a Tag (DM only) first, then as a new Custom Condition' },
+      { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and show its Details under the Combat Tracker, in the Turn box\'s place: its Stat Block, initiative, Conditions and counters. A Token under a panel or out of the window comes into the middle of the Map you can see' },
+      { keys: 'Click a Token (Select)', action: 'Show its Details there too, also with the Combat Tracker closed' },
+      { keys: 'Click a PC\'s mark (on its row or in its Details)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row' },
+      { keys: '+ on a Combat Tracker row, or + Condition… in the Details', action: 'Open the Conditions box for that Combatant: type to filter Concentrating, the 5e conditions, your Custom Conditions and its Tags; typed text that matches none is offered as a Tag (DM only) first, then as a new Custom Condition' },
       { keys: '↑/↓ and Enter (Conditions box)', action: 'Highlight an entry and choose it, then pick how long and press Enter to put it on. Choosing one already on (ticked) takes it off, and Ctrl+Z puts it back; choosing Concentrating while it is on asks for the spell and how long again and replaces the mark' },
       { keys: 'Esc (Conditions box)', action: 'Close it, or from how long back to the list; with the Fog Edge and Backdrop menu open it closes only the box. A click outside closes it too' },
       { keys: 'Drag a row\'s grip (⋮⋮)', action: 'On the Start combat screen and in the Combat Tracker during Combat: the row follows the pointer and the others slide aside to show where it lands; its initiative stays (typing a new one later moves it by initiative again). A monster whose gap is inside a Group (indented, under its header or between or just under its members) joins it; anywhere else it is out of every Group, so a member dragged out leaves it right there. PCs and the Lair skip over Groups. Esc, or letting go outside the list, cancels. Near the top or bottom edge the list scrolls. Begin keeps the order of the Start combat screen' },
       { keys: 'Drag a Group header\'s grip (⋮⋮)', action: 'Moves the whole Group as one block (it shows as its header with +N members while dragged); members keep their order and shared initiative. Groups are never merged by dragging: use Group (G)' },
-      { keys: 'Ctrl-click / Shift-click a row', action: 'Select several monster rows (Shift: every row between); the detail window shows the one clicked' },
+      { keys: 'Ctrl-click / Shift-click a row', action: 'Select several monster rows (Shift: every row between); the Details show the one clicked' },
       { keys: 'G', action: 'Group: join the selected monsters into a Group, which rolls initiative once (d20 + their average modifier). Each member still takes its own turn; Ungroup on its header splits it. Groups end with Combat' },
-      { keys: 'Esc / click empty Map', action: 'Close the detail window' },
-      { keys: '5 / +5 in the HP box, Enter', action: 'Damage (5 or -5; temp HP soaks it first) or heal (+5) a monster, on its row or in its detail window; in or out of Combat' },
+      { keys: 'Esc / click empty Map', action: 'Deselect: the Details close, and during Combat the Turn box is back in their place' },
+      { keys: '5 / +5 in the HP box, Enter', action: 'Damage (5 or -5; temp HP soaks it first) or heal (+5) a monster, on its row or in its Details; in or out of Combat' },
     ],
     notes: ['Tracker changes never wait for Send, and Ctrl+Z undoes them like any other edit.'],
   },
@@ -285,7 +285,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Wheel', action: 'Zoom your own view (unless the Table View tool is over the Table View rectangle)' },
       { keys: 'Drag empty space / right-drag', action: 'Pan your view. Until you pan or zoom, the whole Map is fitted between the panels when it opens and when the app window changes size' },
-      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat Tracker, detail window, right panel or Library wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
+      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat column, right panel or Library wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
     ],
   },
   {
@@ -334,7 +334,7 @@ export function App() {
   /** The drawer's tab and the Spells filters, kept like the Library filters until the app restarts (ADR-0031). */
   const [libraryTab, setLibraryTab] = useState<LibraryTab>('statBlocks')
   const [spellFilters, setSpellFilters] = useState<SpellFilters>(NO_SPELL_FILTERS)
-  /** The width between the panels, to tell whether the detail window leaves room beside it, and the Map box. */
+  /** The width between the panels, to tell whether the Map box has room to float. */
   const [mapAreaWidth, setMapAreaWidth] = useState(0)
   const mapAreaRef = useRef<HTMLDivElement>(null)
   /** The window's width, which the docked Notes drawer takes about half of. */
@@ -346,7 +346,7 @@ export function App() {
   }, [])
   /** The Token a click on its Combat Tracker row brings into sight; a new object for each click. */
   const [shownToken, setShownToken] = useState<{ tokenId: string } | null>(null)
-  /** The Map's right-hand column's width: its widest box (Turn box, Send box or Fog Edge and Backdrop menu). */
+  /** The Map's right-hand column's width: its widest box (Send box or Fog Edge and Backdrop menu). */
   const [cornerWidth, setCornerWidth] = useState(0)
   const cornerRef = useRef<HTMLDivElement>(null)
   /** The files last dropped or pasted into a Note, for the Notes tree's Undo (#326). */
@@ -515,7 +515,7 @@ export function App() {
     return response
   }, [])
   /**
-   * Runs a Character Sheet import (#277); a PC made from the sheet is selected, so its Detail window shows it. During
+   * Runs a Character Sheet import (#277); a PC made from the sheet is selected, so its Details show it. During
    * Combat that PC joins, and its initiative box takes the cursor (#271).
    */
   const importSheet = useCallback(
@@ -634,7 +634,7 @@ export function App() {
     setCalibrationPoints([])
   }, [tool])
   useEffect(() => viewRef.current?.setSelection(selection), [selection])
-  // Once the Detail window the click opens is drawn, so the Token comes clear of it.
+  // Once the click's change to the Combat column is drawn, so the Token comes clear of it.
   useEffect(() => {
     if (shownToken) viewRef.current?.showToken(shownToken.tokenId)
   }, [shownToken])
@@ -779,8 +779,8 @@ export function App() {
   }, [dispatch, ask])
 
   /**
-   * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn box shows the new turn, and the Detail
-   * window opens only on a click (ADR-0024).
+   * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn box shows the new turn, or the Details
+   * stay on what the DM selected (ADR-0024).
    */
   const turn = useCallback((step: 1 | -1) => void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }), [dispatch])
 
@@ -955,7 +955,7 @@ export function App() {
     if (saveError) setError(saveError)
   }, [saveError])
 
-  // Follow the width between the panels, which a docked detail window shares, and the right-hand column's (a pill is narrower).
+  // Follow the width between the panels and the right-hand column's (a pill is narrower).
   useEffect(() => {
     const area = mapAreaRef.current
     const corner = cornerRef.current
@@ -1054,54 +1054,48 @@ export function App() {
             {saveError && <span className="warning-dot" aria-hidden />}
           </button>
         </ToolRail>
-        {panels.tracker.open && model && (
-          <>
-            <CombatTracker
-              model={model}
-              dispatch={dispatch}
-              selection={selection}
-              setSelection={setSelection}
-              onShowToken={(tokenId) => setShownToken({ tokenId })}
-              onTurn={turn}
-              onStartCombat={startCombat}
-              onPcFromSheet={() => importSheet(() => api.importCharacterSheet(null))}
-              onGroup={groupSelected}
-              canGroup={groupableCombatants(model, selection).length >= 2}
-              onClose={() => arrange(closeTracker)}
-              width={widths.combatTracker}
-            />
+        {model && (panels.tracker.open || detail || model.combat) && (
+          <section className="combat-column" aria-label="Combat column">
+            <div className="combat-column-card" style={{ width: widths.combatTracker }}>
+              {panels.tracker.open && <CombatTracker
+                model={model}
+                dispatch={dispatch}
+                selection={selection}
+                setSelection={setSelection}
+                onShowToken={(tokenId) => setShownToken({ tokenId })}
+                onTurn={turn}
+                onStartCombat={startCombat}
+                onPcFromSheet={() => importSheet(() => api.importCharacterSheet(null))}
+                onGroup={groupSelected}
+                canGroup={groupableCombatants(model, selection).length >= 2}
+                onClose={() => arrange(closeTracker)}
+              />}
+              {/* Under the tracker: the Details of what is selected, else whose turn it is. */}
+              <PlaceEffectContext.Provider value={placeEffect}>
+                {detail ? (
+                  <div className="details">
+                    <Details
+                      key={detail.kind === 'token' ? detail.token.id : detail.kind === 'pc' ? detail.pc.id : detail.combatant.id}
+                      model={model}
+                      view={detail}
+                      dispatch={dispatch}
+                      importSheet={importSheet}
+                      onClose={() => setSelection(emptySelection)}
+                    />
+                  </div>
+                ) : (
+                  <TurnBox model={model} dispatch={dispatch} />
+                )}
+              </PlaceEffectContext.Provider>
+            </div>
             {resizer('combatTracker')}
-          </>
+          </section>
         )}
         <div className="map-area" ref={mapAreaRef}>
           <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} onSetUp={(mapId, tool) => void setUpMap(mapId, tool)} />
-          {/* The Detail window and the room beside it; without enough of it, the Detail window floats over this row. */}
-          <div className="map-row">
-          {detail && model && (
-            <div className={`detail-dock${detailFloats(panels, mapAreaWidth) ? ' floating' : ''}`}>
-              <div className="detail-window" style={{ width: widths.detailWindow }}>
-                <PlaceEffectContext.Provider value={placeEffect}>
-                  <DetailWindow
-                    key={detail.kind === 'token' ? detail.token.id : detail.kind === 'pc' ? detail.pc.id : detail.combatant.id}
-                    model={model}
-                    view={detail}
-                    dispatch={dispatch}
-                    importSheet={importSheet}
-                    onClose={() => setSelection(emptySelection)}
-                  />
-                </PlaceEffectContext.Provider>
-              </div>
-              {resizer('detailWindow')}
-            </div>
-          )}
           <div className="map-gap">
             <div className="map-corner" ref={cornerRef}>
               {panels.fogEdge && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => arrange((now) => setFogEdge(now, false))} />}
-              {model?.combat && (
-                <PlaceEffectContext.Provider value={placeEffect}>
-                  <TurnBox model={model} dispatch={dispatch} />
-                </PlaceEffectContext.Provider>
-              )}
               <div className="send-box-slot">
                 {model && (
                   <SendBox
@@ -1127,7 +1121,6 @@ export function App() {
                 <button onClick={() => switchProject(api.openProject).then(report)}>Open a Project</button>
               </div>
             )}
-          </div>
           </div>
           {selectedMarker && model && (
             <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, cornerWidth, selectedMarker.colourPicked)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />

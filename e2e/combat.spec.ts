@@ -1,10 +1,10 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { areasList, openEffectMarkers, rightPanel, selectedDetails } from './dmPanels'
+import { areasList, combatColumnResizer, openEffectMarkers, rightPanel, selectedDetails } from './dmPanels'
 import { openConditionsBox, showTableViewWindow, startCombat, windowFor, withApp, tick } from './electronApp'
 import { drawingIn, phosphor } from './icons'
 import { solidPng } from './pngFixture'
 
-test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the detail window, damage, Undo, Esc', () =>
+test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the Details, damage, Undo, Esc', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -39,22 +39,23 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
     await expect(turnOrder.getByRole('listitem')).toHaveCount(3)
     await expect(sidebar.getByRole('list', { name: 'Turn order' })).toHaveCount(0)
 
-    // A row opens its detail window, where the initiative is typed.
+    // A row opens its Details, where the initiative is typed.
     await pick('Aria')
     await panel.getByRole('spinbutton', { name: 'Initiative of Aria' }).fill('30')
     await panel.getByRole('spinbutton', { name: 'Initiative of Aria' }).press('Enter')
     await expect(turnOrder.getByRole('listitem').first()).toHaveAccessibleName('Aria')
 
     // Aria now goes first, but the turn stays with whoever had it. N moves it on: the Turn box shows the new active
-    // Combatant, and the detail window keeps showing what was selected.
+    // Combatant once nothing is selected, and until then the Details keep showing what was.
     const activeName = () => turnOrder.locator('[aria-current="step"]').getAttribute('aria-label')
     const first = await activeName()
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect.poll(activeName).not.toBe(first)
     const who = dm.getByRole('region', { name: 'Turn box' }).getByRole('region', { name: 'Whose turn' })
-    await expect(who).toContainText((await activeName())!)
     await expect(panel.getByRole('heading', { level: 2 })).toContainText('Aria')
+    await dm.keyboard.press('Escape')
+    await expect(who).toContainText((await activeName())!)
 
     // -5 in the HP box damages, and the row shows it; Ctrl+Z undoes it.
     const goblin1 = turnOrder.getByRole('listitem', { name: 'Goblin 1', exact: true })
@@ -67,14 +68,14 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
     await dm.keyboard.press('Control+z')
     await expect(goblin1.getByText('7/7')).toBeVisible()
 
-    // The row has the AC and the saves; the detail window has them and the Stat Block below the controls.
+    // The row has the AC and the saves; the Details have them and the Stat Block below the controls.
     await expect(goblin1.getByText('AC 15')).toBeVisible()
     await expect(goblin1.getByLabel('Saving throws')).toHaveText('Str −1 · Dex +4 · Con +0 · Int +0 · Wis −1 · Cha −1')
     await expect(panel.getByLabel('Saving throws')).toHaveText('Str −1 · Dex +4 · Con +0 · Int +0 · Wis −1 · Cha −1')
     await expect(panel.getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
     if (process.env.COMBAT_SCREENSHOT) await dm.screenshot({ path: process.env.COMBAT_SCREENSHOT })
 
-    // Esc closes the detail window.
+    // Esc closes the Details.
     await dm.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
     await expect(areasList(dm)).toBeVisible()
@@ -154,22 +155,26 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
 
     await expect(activeRow.getByRole('list', { name: `Conditions on ${active}` }).getByRole('listitem')).toHaveText(['Hexed', 'Stunned (1)'])
     const turnBox = dm.getByRole('region', { name: 'Turn box' })
+    await dm.keyboard.press('Escape')
     await expect(turnBox.getByRole('list', { name: 'Conditions this turn' }).getByRole('listitem')).toHaveText(['Hexed', 'Stunned (1)'])
 
-    // Next moves the turn to the other Goblin, shown in the Turn box while the detail window stays on the one
-    // selected; the notice sits under the Combat Tracker's header.
+    // Next moves the turn to the other Goblin while the Details stay on the one selected; deselected, the Turn box shows the
+    // turn. The notice sits under the Combat Tracker's header.
     const who = turnBox.getByRole('region', { name: 'Whose turn' })
     await expect(who).toContainText(active)
+    await activeRow.locator('.row-name').click()
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('n')
     await expect(tracker.getByRole('status')).toHaveText(`Ended: Stunned on ${active}`)
-    await expect(who).toContainText(other)
     await expect(row.getByRole('heading', { level: 2 })).toContainText(active)
+    await dm.keyboard.press('Escape')
+    await expect(who).toContainText(other)
     await expect(activeRow.getByRole('list', { name: `Conditions on ${active}` }).getByRole('listitem')).toHaveText([/^Hexed/])
 
     // Previous moves the turn back, with the Condition restored.
     await dm.keyboard.press('Shift+N')
     await expect(who).toContainText(active)
+    await activeRow.locator('.row-name').click()
     await expect(chips.getByRole('listitem')).toHaveText(['Hexed', 'Stunned (1)'])
     await expect(tracker.getByRole('status')).toHaveCount(0)
   }))
@@ -200,7 +205,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     const panel = selectedDetails(dm)
     const pick = (name: string) => turnOrder.getByRole('listitem', { name, exact: true }).locator('.row-name').click()
 
-    // One Lair lists both NPCs' lair actions, each under its name, in its detail window.
+    // One Lair lists both NPCs' lair actions, each under its name, in its Details.
     await expect(turnOrder.getByRole('listitem', { name: 'Lair', exact: true })).toHaveCount(1)
     await pick('Lair')
     await expect(panel.getByText('Magma Eruption.')).toBeVisible()
@@ -220,7 +225,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await pick('Lich 1')
     await expect(panel.getByRole('heading', { level: 2 })).toContainText('Lich 1')
     await expect(panel.getByRole('button', { name: 'Reaction used: Lich 1' })).toHaveAttribute('aria-pressed', 'false')
-    // So does a PC, on its row; the Detail window shows the same tick.
+    // So does a PC, on its row; the Details show the same tick.
     const ariaTick = turnOrder.getByRole('listitem', { name: 'Aria', exact: true }).getByRole('button', { name: 'Reaction used: Aria' })
     await ariaTick.click()
     await expect(ariaTick).toHaveAttribute('aria-pressed', 'true')
@@ -236,6 +241,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
         }
         await expect(who.locator('.turn-name')).toHaveText(name, { timeout: 500 })
       }).toPass()
+    await dm.keyboard.press('Escape')
     await turnTo('Aria')
     // The Who's icon follows the Combatant, as in the Combat Tracker: a person for a PC (#227).
     expect(await drawingIn(who.locator('.turn-name'))).toBe(await phosphor('user'))
@@ -270,6 +276,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await expect(turnOrder.getByRole('listitem', { name: 'Lair', exact: true }).locator('.row-name')).toHaveCSS('color', heading)
     // In the Turn box, a monster's Who, Actions and Traits read as one card: no line cuts it. Legendary and Lair
     // headings are bars in their colour with their icon, after a plain divider.
+    await dm.keyboard.press('Escape')
     await turnTo('Dragon 1')
     expect(await drawingIn(who.locator('.turn-name'))).toBe(await phosphor('sword'))
     await expect(who).toHaveCSS('border-bottom-style', 'none')
@@ -327,7 +334,7 @@ test('Concentrating: damage reminds the DM of the save; Lost ends it and offers 
     const goblin1 = turnOrder.getByRole('listitem', { name: 'Goblin 1', exact: true })
     await goblin1.locator('.row-name').click()
 
-    // The Conditions box marks Goblin 1 Concentrating on Hold Person; its row and Detail window show the mark.
+    // The Conditions box marks Goblin 1 Concentrating on Hold Person; its row and Details show the mark.
     const box = await openConditionsBox(dm, 'Goblin 1')
     await box.getByRole('combobox', { name: 'Find a Condition for Goblin 1' }).fill('conc')
     await box.getByRole('combobox', { name: 'Find a Condition for Goblin 1' }).press('Enter')
@@ -451,7 +458,7 @@ test('the header stays one row at 440 and 280 px, its menus drop inside the trac
     await check()
 
     // At its narrowest, still one row.
-    await dm.getByRole('separator', { name: 'Resize the Combat Tracker' }).focus()
+    await combatColumnResizer(dm).focus()
     await expect(async () => {
       await dm.keyboard.press('ArrowLeft')
       expect(await tracker.evaluate((el) => el.getBoundingClientRect().width)).toBe(280)

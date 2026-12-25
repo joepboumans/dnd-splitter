@@ -52,7 +52,7 @@ Citations: `src/core/library.ts:26`, `:36`, `:52`, `:383`, `:560`, `:612`, `:687
 
 | Surface | Role |
 |---|---|
-| DM View | Library drawer, Detail window, editor |
+| DM View | Library drawer, Details, editor |
 
 ## See
 

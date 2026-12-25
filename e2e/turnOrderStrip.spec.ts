@@ -1247,7 +1247,7 @@ test('a Goblin marked Friendly gets a green card on the Table View window, and i
     await expect(card).toHaveCSS('background-color', css(SIDE.npc))
     await expect(health).toHaveCSS('background-color', css(HEALTH.Healthy))
 
-    // Marked Friendly in its detail window: a green card, live, without Send; its tracker row shows the green mark.
+    // Marked Friendly in its Details: a green card, live, without Send; its tracker row shows the green mark.
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
     const row = tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Goblin 1', exact: true })
     await expect(row.getByRole('img', { name: 'Friendly' })).toHaveCount(0)

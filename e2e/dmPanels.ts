@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { ResizablePanel } from '../src/shared/panelWidths'
 
-// Where things are on the DM View: the one file that names the Tool Rail, the right panel, the drawers and the Detail
-// window, so a layout change moves them here and not in every spec (#377, #382). A spec about one of those panels itself
+// Where things are on the DM View: the one file that names the Tool Rail, the right panel, the drawers and the Combat
+// column, so a layout change moves them here and not in every spec (#377, #382). A spec about one of those panels itself
 // may still name it.
 //
 // `open…` does nothing when it is open already, and waits until it shows; after closing it another way, assert that it is
@@ -108,16 +108,24 @@ export async function selectFirstEffectMarker(dm: Page, label: string): Promise<
   await (await openEffectMarkers(dm)).getByText(label).first().click()
 }
 
-// ---- The Details of what is selected
+// ---- The Combat column
 
-/** The Details of the selected Token, PC or Lair (the Detail window); open while there is one. */
-export const selectedDetails = (dm: Page): Locator => dm.getByRole('region', { name: 'Detail window' })
+/** The panel on the left: the Combat Tracker, and under it the Turn box or the Details. */
+export const combatColumn = (dm: Page): Locator => dm.getByRole('region', { name: 'Combat column', exact: true })
+/** Its right edge, which the DM drags. */
+export const combatColumnResizer = (dm: Page): Locator => dm.getByRole('separator', { name: 'Resize the Combat column' })
+
+/** The Turn box: there during Combat while nothing with Details is selected. */
+export const turnBox = (dm: Page): Locator => dm.getByRole('region', { name: 'Turn box', exact: true })
+
+/** The Details of the selected Token, PC or Lair; open while there is one. */
+export const selectedDetails = (dm: Page): Locator => dm.getByRole('region', { name: 'Details', exact: true })
 
 /** The box the Details are in, which has their width and scrolls. */
-export const selectedDetailsBox = (dm: Page): Locator => dm.locator('.detail-window')
+export const selectedDetailsBox = (dm: Page): Locator => dm.locator('.details')
 
-/** Makes the Details `width` px wide, open or not, as dragging their edge does. */
-export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'detailWindow', width)
+/** Makes the Details `width` px wide, open or not, as dragging the Combat column's edge does. */
+export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'combatTracker', width)
 
 // ----
 

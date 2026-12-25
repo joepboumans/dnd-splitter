@@ -58,7 +58,7 @@ describe('what the right panel shows', () => {
     expect(panelView(model, selectMarker('fireball'), 'sphere')).toEqual({ kind: 'tool', tool: 'sphere' })
   })
 
-  it('the lists for a selected Token, whose details are in the detail window beside the Combat Tracker', () => {
+  it('the lists for a selected Token, whose details are under the Combat Tracker', () => {
     expect(panelView(model, selectToken('boss'), 'select')).toEqual({ kind: 'lists' })
   })
 
@@ -122,7 +122,7 @@ describe('what the right panel shows during Combat', () => {
     expect(panelView(fighting, emptySelection, 'select')).toEqual({ kind: 'lists' })
   })
 
-  it('the lists for a selected Token, PC or the Lair: they open the detail window instead', () => {
+  it('the lists for a selected Token, PC or the Lair: they open the Details instead', () => {
     for (const selection of [selectToken('boss'), selectToken('minion'), selectCombatant(mira), selectCombatant(lair)]) {
       expect(panelView(fighting, selection, 'select')).toEqual({ kind: 'lists' })
     }

@@ -113,7 +113,7 @@ export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<vo
 }
 
 /**
- * Opens the Combat Tracker (ADR-0015), with it and the detail window at their narrowest, before a Map arrives: the Map is
+ * Opens the Combat Tracker (ADR-0015), with it and the Details at their narrowest, before a Map arrives: the Map is
  * then fitted beside the tracker, which would otherwise open over it with the first Token.
  */
 export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
@@ -270,7 +270,7 @@ export async function settled(page: Page): Promise<void> {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
 }
 
-/** Opens the Conditions box for `name` from its Detail window's + Condition…, or from `opener`, and returns the box. */
+/** Opens the Conditions box for `name` from its Details' + Condition…, or from `opener`, and returns the box. */
 export async function openConditionsBox(dm: Page, name: string, opener?: Locator): Promise<Locator> {
   await (opener ?? selectedDetails(dm).getByRole('button', { name: '+ Condition…' })).click()
   const box = dm.getByRole('dialog', { name: `Add a Condition to ${name}` })
@@ -278,7 +278,7 @@ export async function openConditionsBox(dm: Page, name: string, opener?: Locator
   return box
 }
 
-/** Puts the Conditions box's entry `entry` on `name` until taken off, through its Detail window. */
+/** Puts the Conditions box's entry `entry` on `name` until taken off, through its Details. */
 export async function putCondition(dm: Page, name: string, entry: string): Promise<void> {
   const box = await openConditionsBox(dm, name)
   await box.getByRole('listbox', { name: 'Conditions to choose from' }).getByRole('option', { name: entry, exact: true }).click()

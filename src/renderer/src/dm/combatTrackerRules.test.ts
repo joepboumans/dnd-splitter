@@ -158,19 +158,19 @@ describe('selecting a row', () => {
     expect(isRowSelected(selectRow(lair), mira)).toBe(false)
   })
 
-  it('opens the detail window on the selected row, with its Combatant during Combat', () => {
+  it('opens the Details on the selected row, with its Combatant during Combat', () => {
     expect(detailView(model, selectToken('g1'))).toEqual({ kind: 'token', token: model.tokens[0], combatant: model.combat.combatants[2] })
     expect(detailView(model, selectPc('pc-mira'))).toEqual({ kind: 'pc', pc: model.pcs[0], combatant: model.combat.combatants[0] })
     expect(detailView(model, selectRow(lair))).toEqual({ kind: 'lair', combatant: model.combat.combatants[1] })
   })
 
-  it('opens the detail window on a Token or PC outside Combat too', () => {
+  it('opens the Details on a Token or PC outside Combat too', () => {
     const outside = { tokens: [token('g1')], pcs: [{ id: 'pc-mira', name: 'Mira', colour: null, inCombat: false, sheet: null }], combat: null }
     expect(detailView(outside, selectToken('g1'))).toEqual({ kind: 'token', token: outside.tokens[0], combatant: null })
     expect(detailView(outside, selectPc('pc-mira'))).toEqual({ kind: 'pc', pc: outside.pcs[0], combatant: null })
   })
 
-  it('keeps the detail window closed with no Token, PC or Lair selected', () => {
+  it('keeps the Details closed with no Token, PC or Lair selected', () => {
     expect(detailView(model, emptySelection)).toBeNull()
     expect(detailView(model, selectAreas(['hall']))).toBeNull()
     expect(detailView(model, selectToken('gone'))).toBeNull()

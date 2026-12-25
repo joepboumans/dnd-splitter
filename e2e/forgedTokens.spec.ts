@@ -143,7 +143,7 @@ const select = async (dm: Page, centre: Point) => {
   const [at] = await onScreen(dm, [centre])
   await dm.mouse.click(at.x, at.y)
   await expect(selectedDetails(dm)).toContainText('Ogre 1')
-  // The Detail window opened over the Map (#383). Here the Turn box and the Detail window, which have a Token's colours, are out of
+  // The Details opened over the Map (#383). Here the Turn box and the Details, which have a Token's colours, are out of
   // every picture of the Token.
   await panClear(dm, centre.x, centre.y, { x: 960, y: 565 })
   // Off the Map, so nothing is under the mouse.

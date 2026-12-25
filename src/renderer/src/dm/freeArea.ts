@@ -19,9 +19,7 @@ const FIXED_PANELS: { at: string; edge: Cover['edge'] }[] = [
   { at: '.rail', edge: 'left' },
   { at: '.map-tabs', edge: 'top' },
   { at: '.right-side', edge: 'right' },
-  { at: '.combat-tracker', edge: 'left' },
-  { at: '.detail-dock', edge: 'left' },
-  { at: '.turn-box', edge: 'right' },
+  { at: '.combat-column', edge: 'left' },
   { at: '.fog-edge-menu', edge: 'right' },
 ]
 /** Small boxes in a corner, which take no room but can still lie over a Token. */

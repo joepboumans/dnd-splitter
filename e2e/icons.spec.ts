@@ -91,7 +91,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
         },
         { png, notes },
       )
-      // The Combat Tracker, the Detail window, and an Effect Marker's box with hide and delete.
+      // The Combat Tracker, the Details, and an Effect Marker's box with hide and delete.
       const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
       await expect(tracker).toBeVisible()
       await icon(tracker.getByRole('button', { name: 'Start combat' }), 'sword')
@@ -153,6 +153,8 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('start-combat')
       await icon(start.getByRole('button', { name: 'Group (G)' }), 'link-simple')
       await start.getByRole('button', { name: /^Begin/ }).click()
+      // Whatever is still selected keeps its Details in the Turn box's place.
+      if (await selectedDetails(dm).isVisible()) await dm.keyboard.press('Escape')
       await expect(dm.getByRole('region', { name: 'Turn box' })).toBeVisible()
       await icon(tracker.getByRole('button', { name: 'Group', exact: true }), 'link-simple')
       await clean('combat')

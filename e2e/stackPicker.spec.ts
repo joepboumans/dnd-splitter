@@ -11,7 +11,7 @@ const isBlue = (rgb: number[]) => rgb.every((v, i) => Math.abs(v - BLUE[i]) <= 3
  * A 700 x 700 Map of 70 px Squares, revealed where `revealed` says, with a 20 ft Fireball centred on the first Goblin
  * (or (350, 350) with none) and
  * Large blue Goblins placed Off-Grid at `goblins`, in that order (so the last is top-most). Returns where a
- * Map point is on the page now: the Map is fitted again as the Combat Tracker or the detail window opens beside it.
+ * Map point is on the page now: the Map is fitted again as the Combat Tracker or the Details opens beside it.
  */
 async function crowd(app: Parameters<Parameters<typeof withApp>[0]>[0], dm: Page, goblins: { x: number; y: number }[], revealed = { from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }) {
   const dmWindow = await browserWindowShowing(app, 'dm.html')
@@ -42,7 +42,7 @@ async function crowd(app: Parameters<Parameters<typeof withApp>[0]>[0], dm: Page
 
 test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt+click reaches the Effect Marker; Tokens are drawn above it', () =>
   withApp(async (app, dm) => {
-    // Right of the middle: on a 1920 x 1080 screen the Detail window covers the Map's left part.
+    // Right of the middle: on a 1920 x 1080 screen the Details cover the Map's left part.
     const onPage = await crowd(app, dm, [{ x: 520, y: 350 }, { x: 540, y: 350 }])
     const detail = selectedDetails(dm)
     const picker = dm.getByRole('listbox', { name: 'Stack picker' })
