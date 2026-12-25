@@ -26,7 +26,7 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 ## Steps
 
 1. Files: `LibraryStore.importFiles(converter, files)` → `importConverted` → `importStatBlocks` / `importSpells`
-   (`src/main/libraryStore.ts:572`, `:595`; `src/core/library.ts:711`, `:1065`).
+   (`src/main/libraryStore.ts:573`, `:596`; `src/core/library.ts:711`, `:1065`).
 2. Open5e: `listOpen5eDocuments`, `downloadOpen5eCreatures` / `Spells` with main's `net.fetch`, then as files
    (`src/core/open5eWeb.ts:150`, `:167`).
 3. Project intake: `takeInLibrary(opened)` → `Session.libraryItems()` → `LibraryStore.takeInProject` → `projectIntake`;

@@ -32,7 +32,7 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
    of `prep` before, restored on a throw (`src/core/session/index.ts:400`, `:417`, `:125`, `:430`, `:438`).
 4. `apply` switches on the type, handing area Commands to `src/core/session/combat.ts`, `markers.ts`, `tokens.ts`, `areas.ts`,
-   `handouts.ts` (`src/core/session/index.ts:857`).
+   `handouts.ts` (`src/core/session/index.ts:852`).
 5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:408`–`:412`).
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
    `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:386`–`:388`, `:117`, `:167`).

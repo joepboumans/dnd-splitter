@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-24 0c07564
+status: verified: 2026-12-24 9305810
 title: Spell
 entity: src/core/spells.ts
 description: "A Spell in the Library: search, custom, import and export (ADR-0022, 0028)."
@@ -22,13 +22,13 @@ converters (ADR-0028); one whose fields and text give no area is skipped (`NO_AR
 
 - `Spell` (extends `FeatureEffect`): `id`, `name`, `text`, `source`, `concentration`, `texture` (its own [Marker Texture](../effects/marker-texture.md); the
   built-in Darkness and Fog Cloud have one too: `SPELL_DEFAULTS`, `src/core/areaEffects.ts:186`, through `defaultSpellTexture`, `:192`).
-  In the file it may also be a default put back, which `Spell` leaves out.
+  In the file it may also be a default put back, which `Spell` leaves out; `updateSpell` writes that only when the edit says so.
 - Library: `validateSpell`, `addSpell`, `updateSpell`, `importSpells`, `sameSpell`, `deleteSpell`.
 - Search: `searchSpells` (fuzzy, Recent Spells first), `SpellFilters`, `spellTitle`; `spellKey`; Recent Spells
   (`withRecentSpell`, `MAX_RECENT_SPELLS`).
 - Built-ins: `SRD_SPELLS` and `spellCatalogue` in `src/core/areaEffects.ts`.
 
-Citations: `src/core/library.ts:89`, `:958`, `:994`, `:1055`, `:1065`; `src/core/spells.ts:8`, `:13`, `:19`, `:74`, `:93`;
+Citations: `src/core/library.ts:89`, `:958`, `:994`, `:1010`, `:1055`, `:1065`; `src/core/spells.ts:8`, `:13`, `:19`, `:74`, `:93`;
 `src/core/areaEffects.ts:197`, `:219`; `src/core/converters/converter.ts:32`; `src/core/sheetSpellMatch.ts:11`.
 
 ## Connected to

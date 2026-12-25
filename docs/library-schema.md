@@ -213,14 +213,14 @@ the open Project's texture is drawn.
 
 A damage type's built-in texture or default may have an `upload` (#447): the image the DM uploaded for it before, written like any upload,
 which the Textures tab offers as "Your upload". Choosing it puts it in the entry's place, a new upload replaces it, and
-Back to default takes it off. A Spell keeps none. A wrong `upload`, or one whose image is missing, is not offered; the entry still counts.
+Back to default takes it off. A Spell keeps none. A wrong `upload`, or one whose image is missing, is not offered; the entry still counts. Uploading the same image again mends a missing or damaged file.
 
 The app keeps an uploaded PNG as it is. It refuses any other kind of file, one over 25 MB, wider or higher than 8192 px
 or over 16 megapixels. An entry that is not as above, or whose image is missing or does not divide evenly, is ignored.
 The app deletes an image it wrote to `marker-textures/` once no damage type or Spell names it, a kept `upload` included. Exports leave textures
 out and say so. A Project carries those its Effect Markers use, uploads with a copy of their image, but no kept ones; opening one never adds them to the Library,
 and the Library's own win on this computer. When the DM chooses a built-in texture in place of an upload only the Project has, the
-Library keeps that upload. These were added without a schema version change; an app
+Library keeps that upload, unless it has one of its own, even with its image missing. These were added without a schema version change; an app
 from before built-in entries ignores them, draws the defaults, and deletes a kept upload's image when it next cleans up.
 
 ## Editing in the app

@@ -212,7 +212,7 @@ export class LibraryStore {
    * Makes one Library edit from the DM View (see `LibraryCommand`), written at once. Returns the id of the Stat
    * Block, Spell or Lair Actions it made or changed, else null. Throws, writing nothing, on an edit it refuses.
    */
-  apply(command: LibraryCommand, shownUpload?: MarkerTextureUpload | null): string | null {
+  apply(command: LibraryCommand): string | null {
     // `?.`: the DM View is a renderer, so its message is checked here, not trusted.
     switch (command?.type) {
       case 'createStatBlock': {
@@ -263,7 +263,7 @@ export class LibraryStore {
         this.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
         return null
       case 'setMarkerTexture':
-        this.setMarkerTexture(command.damageType, command.texture, shownUpload)
+        this.setMarkerTexture(command.damageType, command.texture)
         return null
       case 'chooseKeptUpload':
         this.chooseKeptUpload(command.damageType)
@@ -491,13 +491,14 @@ export class LibraryStore {
   /**
    * Sets a damage type's Marker Texture, a built-in one (#451) or an upload (#286), or puts its default back. Its upload is
    * kept, for `chooseKeptUpload`, until another takes its place or null, Back to default, clears it all (#447).
-   * `shown` is the upload drawn until now, which may be only the open Project's.
+   * `shown` is the upload drawn until now, which may be only the open Project's: kept when the Library has none of its own.
    */
   setMarkerTexture(damageType: DamageType, texture: NewMarkerTexture | PutBackToDefault | null, shown?: MarkerTextureUpload | null) {
     const stored = isPutBack(texture) ? PUT_BACK : texture && storedMarkerTexture(texture)
-    const json = setDamageTypeTexture(this.readJson(), damageType, stored, shown && checkMarkerTexture(shown))
+    const drawn = shown && checkMarkerTexture(shown)
+    const json = setDamageTypeTexture(this.readJson(), damageType, stored, drawn)
     if (isUpload(texture)) this.writeMarkerTexture(texture)
-    else if (texture && shown) this.writeMarkerTexture(shown)
+    else if (shown && libraryKeptUploads(json)[damageType]?.image === drawn?.image) this.writeMarkerTexture(shown)
     this.writeJson(json)
     this.dropUnusedMarkerTextures()
   }
@@ -550,10 +551,10 @@ export class LibraryStore {
     this.dropUnusedUploads(MARKER_TEXTURES_DIR, /^marker-texture-.*\.png$/, new Set(used.map(({ image }) => `${image}.png`)))
   }
 
-  /** Writes an uploaded image, whose name is made from its content, unless it is there already. */
+  /** Writes an uploaded image, whose name is made from its content, unless it is there already; a damaged one is mended. */
   private writeUpload(path: string, bytes: Uint8Array) {
     mkdirSync(dirname(path), { recursive: true })
-    if (!existsSync(path)) writeFileAtomic(path, bytes)
+    if (!existsSync(path) || !readFileSync(path).equals(bytes)) writeFileAtomic(path, bytes)
   }
 
   /** Deletes a folder's files that are `uploads` by name and not `used`. */
@@ -651,21 +652,29 @@ export class LibraryStore {
 
 /** Makes one Library edit, which the open Project follows where it changes a Condition Icon or a Marker Texture. Returns what `apply` does. */
 export function editLibrary(store: LibraryStore, session: Session, command: LibraryCommand): string | null {
+  let id: string | null = null
   // A built-in choice keeps the upload it replaces, even one only the Project has.
-  const id = store.apply(command, command?.type === 'setMarkerTexture' ? session.markerTextureUpload({ damageType: command.damageType }) : null)
+  if (command?.type === 'setMarkerTexture') store.setMarkerTexture(command.damageType, command.texture, drawnUpload(session, command.damageType))
+  else id = store.apply(command)
   if (command.type === 'deleteCustomCondition') session.forgetCustomCondition(String(command.name))
   if (command.type === 'setConditionIcon') session.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
   if (command.type === 'deleteSpell') session.forgetSpell(String(command.spellId))
-  if (command.type === 'createSpell' || command.type === 'updateSpell') {
-    const target = { spellId: id! }
-    const texture = store.markerTexture(target)
-    // Without a choice in the Library, the Project's own stays.
-    if (texture) session.setMarkerTexture(target, isPutBack(texture) ? null : texture)
-  }
-  // Always the DM's own choice: Back to default is offered for a texture only the Project has as well.
-  if (command.type === 'setMarkerTexture') session.setMarkerTexture({ damageType: command.damageType }, isPutBack(command.texture) ? null : command.texture)
-  if (command.type === 'chooseKeptUpload') session.setMarkerTexture({ damageType: command.damageType }, store.markerTexture({ damageType: command.damageType }) as MarkerTextureUpload)
+  if (command.type === 'createSpell' || command.type === 'updateSpell') followMarkerTexture(store, session, { spellId: id! })
+  if (command.type === 'setMarkerTexture' || command.type === 'chooseKeptUpload') followMarkerTexture(store, session, { damageType: command.damageType })
   return id
+}
+
+/** The upload a damage type is drawn with in the open Project, the Library's or the Project's own; null without one. */
+function drawnUpload(session: Session, damageType: DamageType): MarkerTextureUpload | null {
+  const drawn = session.dmModel().markerTextures.damageTypes[damageType]
+  const png = isUpload(drawn) && session.markerTextureBytes(drawn.image)
+  return png ? { png, frames: drawn.frames, layout: drawn.layout } : null
+}
+
+/** Has the open Project draw what the Library now has for a target; without a choice there, the Project's own stays. */
+function followMarkerTexture(store: LibraryStore, session: Session, target: MarkerTextureTarget) {
+  const texture = store.markerTexture(target)
+  if (texture) session.setMarkerTexture(target, isPutBack(texture) ? null : texture)
 }
 
 /** Name order as a file dialog shows it: ignoring case, and numbers by value ("part 2" before "part 10"). */

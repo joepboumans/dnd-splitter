@@ -1,8 +1,8 @@
 import { createContext, useContext, useState } from 'react'
 import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
-import { defaultTexture, isBuiltIn, isUpload, PUT_BACK, uploadFromDraft, type BuiltInMarkerTexture, type ChosenMarkerTextures, type SheetDraft } from '../../../core/markerTexture'
-import { blankSpellDraft, draftFromSpell, spellFromDraft, type EditedSpellFields, type SpellDraft } from '../../../core/spellDraft'
+import { defaultTexture, isBuiltIn, isUpload, uploadFromDraft, type BuiltInMarkerTexture, type ChosenMarkerTextures, type SheetDraft } from '../../../core/markerTexture'
+import { blankSpellDraft, draftFromSpell, editedSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { BuiltInTextureFields } from './BuiltInTextureFields'
@@ -48,9 +48,12 @@ export function SpellEditor({
   onDirtyChange?: (dirty: boolean) => void
 }) {
   const drawn = useContext(SpellTexturesContext)
-  /** Its texture when only the open Project has one: shown, so the DM can take it off, but saved only when they change it. */
-  const [projectTexture] = useState(() => (spell && !builtIn && !spell.texture && Object.hasOwn(drawn, spell.id) ? drawn[spell.id] : null))
-  const [draft, setDraft] = useState<SpellDraft>(() => (spell ? { ...draftFromSpell(spell), ...(builtIn ? { source: '' } : {}), ...(projectTexture ? { texture: projectTexture } : {}) } : blankSpellDraft()))
+  const [draft, setDraft] = useState<SpellDraft>(() => {
+    if (!spell) return blankSpellDraft()
+    if (builtIn) return { ...draftFromSpell(spell), source: '' }
+    // One only the open Project has is shown too, so the DM can take it off (`editedSpell`).
+    return { ...draftFromSpell(spell), texture: spell.texture ?? (Object.hasOwn(drawn, spell.id) ? drawn[spell.id] : null) }
+  })
   const [started] = useState(draft)
   /** The upload it was saved with, which Own uses until `sheet` holds a new one (#286). */
   const savedUpload = isUpload(started.texture) ? started.texture : null
@@ -80,10 +83,7 @@ export function SpellEditor({
   const save = async () => {
     if (!result.ok || !textureReady) return
     const texture = upload?.ok ? { texture: upload.upload } : {}
-    const { texture: chosenTexture, ...fields } = result.spell
-    const untouched = projectTexture && JSON.stringify(chosenTexture) === JSON.stringify(projectTexture)
-    // One it had and has no more is put back to From damage type for good; one the Project still gives is no choice.
-    const edited: EditedSpellFields = { ...fields, ...(chosenTexture && !untouched ? { texture: chosenTexture } : !chosenTexture && started.texture ? { texture: PUT_BACK } : {}) }
+    const edited = editedSpell(result.spell, started.texture, !spell || builtIn)
     setBusy(true)
     setSaveError(null)
     try {

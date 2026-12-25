@@ -1004,8 +1004,8 @@ export function addSpell(json: string, fields: unknown): { json: string; id: str
 
 /**
  * Replaces a Spell with what the editor holds. Its id stays, a schema field the edit leaves out is removed, and
- * fields outside the schema are kept. A `texture` taken off, or put back by the edit, stays put back to From damage
- * type (#447). Throws, writing nothing, when the edit is invalid or its name is taken.
+ * fields outside the schema are kept. Only `PUT_BACK` takes its `texture` off, for good (#447): an edit that leaves it
+ * out does not change it. Throws, writing nothing, when the edit is invalid or its name is taken.
  */
 export function updateSpell(json: string, id: string, edited: unknown): string {
   const root = editableRoot(json)
@@ -1013,9 +1013,9 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
   const index = indexOfSpell(spells, id)
   if (!isRecord(edited)) throw new Error('Must be an object')
   const checked = checkedSpell(spells, { ...edited, id }, id)
-  const old = (spells[index] as { texture?: unknown }).texture
-  const putBack = !checked.texture && (isPutBack(edited.texture) || isPutBack(old) || !!readMarkerTexture(old))
-  spells[index] = { ...checked, ...(putBack ? { texture: PUT_BACK } : {}), ...unknownSpellFields(spells[index]) }
+  const { texture: old } = spells[index] as { texture?: unknown }
+  const texture = isPutBack(edited.texture) ? PUT_BACK : edited.texture === undefined ? old : checked.texture
+  spells[index] = { ...checked, ...(texture ? { texture } : {}), ...unknownSpellFields(spells[index]) }
   return serialise(root)
 }
 

@@ -102,6 +102,15 @@ describe('editing Library Spells', () => {
     expect(() => updateSpell(json, 'nope', mist)).toThrow(/nope/)
   })
 
+  it('leaves its texture alone when the edit does not name one, as from an editor opened before the texture was chosen (#447)', () => {
+    for (const texture of [{ builtIn: 'smoke' }, { image: 'marker-texture-1f-33', frames: 3, layout: 'row' }, { default: true }]) {
+      const json = library({ spells: [{ ...mist, texture }] })
+      expect(spellsOf(updateSpell(json, 'mist', { ...mist, size: 30 }))).toEqual([{ ...mist, size: 30, texture }])
+      expect(spellsOf(updateSpell(json, 'mist', { ...mist, texture: { default: true } }))).toEqual([{ ...mist, texture: { default: true } }])
+    }
+    expect(spellsOf(updateSpell(library({ spells: [mist] }), 'mist', mist))).toEqual([mist])
+  })
+
   it('deletes a Spell', () => {
     const json = library({ spells: [mist, { id: 'other', name: 'Other', shape: 'cone', size: 15 }] })
     expect(spellsOf(deleteSpell(json, 'mist')).map((s) => s.id)).toEqual(['other'])

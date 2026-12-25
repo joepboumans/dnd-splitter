@@ -29,7 +29,7 @@ An Inverse Area covers the Map outside its Shapes; where it reaches past the Map
 - A Token is visible to players when it is clear of Fog in a revealed Area or a Clearing (`tokenVisibleToPlayers`).
 
 Citations: `src/core/session/state.ts:12`, `:19`, `:218`; `src/core/session/areas.ts:28`, `:39`, `:61`;
-`src/core/session/index.ts:158`, `:1161`, `:1802`; `src/core/tokens.ts:51`.
+`src/core/session/index.ts:158`, `:1156`, `:1797`; `src/core/tokens.ts:51`.
 
 ## Connected to
 
