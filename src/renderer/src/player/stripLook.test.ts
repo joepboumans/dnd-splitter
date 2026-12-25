@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { stripCards } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripGroupView, TurnOrderStripView } from '../../../core/types'
 import { BUILT_IN_ICONS } from '../render/conditionIcons'
-import { conditionLine, conditionsShown, healthFill, healthFlashes, iconsSize, nameColour, nameSize, sideColour } from './stripLook'
+import { chipLabels, chipsSize, conditionLine, conditionsShown, healthFill, healthFlashes, iconsSize, nameColour, nameSize, sideColour } from './stripLook'
 
 const combatant = (id: string, changes: Partial<StripCombatantView> = {}): StripCombatantView => ({
   id,
@@ -161,5 +161,49 @@ describe('the size of the name on a card, against a waiting card’s', () => {
     expect(nameSize('Bartholomewsson', { raised: true, alone: false })).toBe(1)
     // Several short words go on several lines, at full size.
     expect(nameSize('Old Tom Reed', { raised: true, alone: true })).toBe(1.9)
+  })
+
+  it('is not larger for a long Group’s name, as the rows of its members need the height', () => {
+    expect(nameSize('Goblins and Wolves', { raised: true, alone: false, group: true })).toBe(1.35)
+    expect(nameSize('Raiders of the Red Hand', { raised: true, alone: false, group: true })).toBe(1)
+  })
+})
+
+describe('what a Group’s chips say', () => {
+  it('is just the number when only the number tells the Token Labels apart, else the whole Token Label', () => {
+    expect(chipLabels(['G1', 'G2', 'G10'])).toEqual(['1', '2', '10'])
+    expect(chipLabels(['G1', 'W1', 'W2'])).toEqual(['G1', 'W1', 'W2'])
+    expect(chipLabels(['G1', 'Boss'])).toEqual(['G1', 'Boss'])
+    expect(chipLabels(['7', '8'])).toEqual(['7', '8'])
+  })
+})
+
+describe('the size of the chips on a waiting Group’s card (ADR-0039)', () => {
+  const numbers = (count: number) => Array.from({ length: count }, (_, i) => ({ label: String(i + 1) }))
+  const room = { width: 6, height: 2.9 }
+
+  it('is full for four on a line, and for more as long as two lines hold them', () => {
+    expect(chipsSize(numbers(4), room)).toBe(1)
+    expect(chipsSize(numbers(8), room)).toBe(1)
+  })
+
+  it('shrinks for more than two lines hold, for longer labels and for Concentrating marks', () => {
+    const twelve = chipsSize(numbers(12), room)
+    expect(twelve).toBeLessThan(0.9)
+    expect(twelve).toBeGreaterThan(0.6)
+    expect(chipsSize(numbers(12).map((c) => ({ label: `G${c.label}` })), room)).toBeLessThan(twelve)
+    expect(chipsSize(numbers(12).map((c) => ({ ...c, concentrating: true as const })), room)).toBeLessThan(twelve)
+  })
+
+  it('is a little smaller rather than on a second line for four', () => {
+    const [first, ...others] = numbers(4)
+    const size = chipsSize([{ ...first, concentrating: true }, ...others], room)
+    expect(size).toBeLessThan(1)
+    expect(size).toBeGreaterThan(0.85)
+  })
+
+  it('is smaller in less height, where one line may hold more than two', () => {
+    expect(chipsSize(numbers(8), { width: 6, height: 1.4 })).toBeLessThan(0.7)
+    expect(chipsSize(numbers(4), { width: 6, height: 1.4 })).toBe(1)
   })
 })

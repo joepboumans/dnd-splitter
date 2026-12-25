@@ -205,7 +205,7 @@ for (const [map, ground] of [['light', [238, 232, 214]], ['dark', [24, 22, 28]]]
     }))
 }
 
-test('a Group’s card is its side’s colour with a row per member in its health colour, Conditions sit below a card’s name, and flipped every card reads from the other side', () =>
+test('a waiting Group’s card is its side’s colour with a chip per member in its health colour, Conditions sit below a card’s name, and flipped every card reads from the other side', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await everyKind(dm, [60, 90, 60])
@@ -224,12 +224,14 @@ test('a Group’s card is its side’s colour with a row per member in its healt
     const raiders = card('Raiders')
     await expect(raiders).toHaveCSS('background-color', css(SIDE.npc))
     await expect(raiders.locator(':scope .name').first()).toHaveCSS('color', css(WHITE))
-    const members = raiders.locator('.member')
-    await expect(members).toHaveText(['Goblin Looking Rough', 'Guard Healthy', 'Spy'])
+    const chips = raiders.locator('.chip')
+    await expect(chips).toHaveText(['Goblin', 'Guard', 'Spy'])
+    // The Spy's Health Description is hidden: its chip has the card's own colours.
     const filled = [HEALTH['Looking Rough'], HEALTH.Healthy, null]
     for (const [i, fill] of filled.entries()) {
-      await expect(members.nth(i)).toHaveCSS('background-color', fill ? css(fill) : 'rgba(0, 0, 0, 0)')
-      await expect(members.nth(i)).toHaveCSS('color', css(fill ? NEAR_BLACK : WHITE))
+      await expect(chips.nth(i)).toHaveCSS('background-color', fill ? css(fill) : 'rgba(0, 0, 0, 0)')
+      await expect(chips.nth(i)).toHaveCSS('color', css(fill ? NEAR_BLACK : WHITE))
+      expect(await chips.nth(i).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     }
     // On its own turn's card every Condition is inside it, below the name; a PC's are in its name's colour.
     const [ogreBox, lastLine] = [await box(card('Ogre')), await box(card('Ogre').locator('.line').last())]
@@ -253,11 +255,213 @@ test('a Group’s card is its side’s colour with a row per member in its healt
       expect(bottom.y + bottom.height - (written.y + written.height), name).toBeGreaterThan(-1)
       expect(below.y + below.height, name).toBeLessThanOrEqual(written.y + 1)
     }
+
+    // On the Group's turn, long Token Labels, a long name and many Conditions stay inside the card too.
+    await dispatch(dm, { type: 'renameGroup', groupId: await player.evaluate(() => window.__playerModel!.combat!.groups[0].id), name: 'Raiders of the Red Hand' })
+    for (const condition of ['prone', 'blinded', 'charmed', 'deafened', 'frightened', 'grappled'] as const)
+      await dispatch(dm, { type: 'addCondition', combatantId: goblin, condition, ends: { combatantId: goblin, at: 'end', rounds: 10 } })
+    const long = card('Raiders of the Red Hand')
+    for (let i = 0; i < 9 && (await long.getAttribute('aria-current')) !== 'step'; i++) await dispatch(dm, { type: 'nextTurn' })
+    await expect(long).toHaveAttribute('aria-current', 'step')
+    await expect(long.locator('.condition')).toHaveCount(6)
+    await settled(player)
+    if (shots) await player.screenshot({ path: `${shots}/strip-group-long.png` })
+    expect(await long.locator('.name-row .name').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+    const whole = await box(long)
+    const name = await box(long.locator('.name-row .name'))
+    for (const row of await long.locator('.member').all()) {
+      const b = await box(row)
+      expect(within(b, whole)).toBe(true)
+      // The Token Label leaves room for the rest, which stays large enough to read.
+      expect((await box(row.locator('.chip'))).width).toBeLessThan(b.width * 0.5)
+      for (const word of await row.locator('.member-health').all()) expect(await word.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(b.height * 0.2)
+      expect(apart(b, name)).toBeGreaterThan(-1)
+      const parts = await Promise.all((await row.locator('.chip, .member-health, .condition').all()).map(box))
+      for (const [i, part] of parts.entries()) {
+        expect(within(part, b)).toBe(true)
+        for (const other of parts.slice(i + 1)) expect(apart(part, other)).toBeGreaterThan(-0.5)
+      }
+      const label = row.locator('.label')
+      expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), (await label.textContent())!).toBe(true)
+    }
   }))
 
 /** How far apart two boxes are, on the side where they are furthest apart; below 0 they overlap. */
 const apart = (a: Box, b: Box) => Math.max(a.x - (b.x + b.width), b.x - (a.x + a.width), a.y - (b.y + b.height), b.y - (a.y + a.height))
 type Box = { x: number; y: number; width: number; height: number }
+
+/**
+ * Aria, taking her turn, then a Group of `count` Goblins and one more in Fog, then a Guard, with the Strip on the bottom
+ * edge at Strip size 3, everything Sent. The Goblins are G1, G2… in turn order: G1 Hurt, G2 Dead, G3 Looking Rough and G4 Dead, both with
+ * a hidden Health Description, and the others Healthy. Gives the seen Goblins' Combatant ids.
+ */
+async function groupFight(app: ElectronApplication, dm: Page, count: number) {
+  await expect(dm.locator('.map-host canvas')).toBeVisible()
+  await dm.evaluate(
+    async ({ bytes, count }) => {
+      const run = async (command: Parameters<typeof window.dndSplitter.dispatch>[0]) => {
+        const r = await window.dndSplitter.dispatch(command)
+        if (!r.ok) throw new Error(`${command.type}: ${r.error}`)
+        return r.result.createdId!
+      }
+      const stats = { id: 'goblin', name: 'Goblin', size: 'medium', ac: 12, hp: 20, speed: '30 ft.', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } } as const
+      await run({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+      await run({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      const seen = await run({ type: 'addArea', name: 'Seen', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 490 } }] })
+      await run({ type: 'setRevealed', areaIds: [seen], revealed: true })
+      await run({ type: 'fitTableViewRectToMap' })
+      await run({ type: 'setDisplay', stripEdge: 'bottom', stripSize: 3 })
+      const goblins: string[] = []
+      for (let i = 0; i <= count; i++) {
+        const inFog = i === count
+        const id = await run({ type: 'addToken', statBlock: stats, at: inFog ? { x: 35, y: 665 } : { x: 35 + 70 * (i % 10), y: 35 + 70 * Math.floor(i / 10) } })
+        await run({ type: 'updateToken', tokenId: id, changes: { label: `G${i + 1}` } })
+        goblins.push(id)
+      }
+      const guard = await run({ type: 'addToken', statBlock: { ...stats, id: 'guard', name: 'Guard' }, at: { x: 35, y: 455 } })
+      await run({ type: 'updateToken', tokenId: guard, changes: { label: 'Guard' } })
+      const aria = await run({ type: 'addPc', name: 'Aria' })
+      await run({ type: 'startCombat', groups: [{ tokenIds: goblins, initiative: 20 }], initiatives: { [guard]: 1, [aria]: 30 } })
+      for (const [i, delta] of [-8, -20, -17, -20].entries()) await run({ type: 'changeHp', tokenId: goblins[i], delta })
+      for (const i of [2, 3]) await run({ type: 'setHealthHidden', tokenId: goblins[i], hidden: true })
+    },
+    { bytes: [...solidPng(700, 700, [60, 90, 60])], count },
+  )
+  await showTableViewWindow(dm)
+  const player = await windowFor(app, 'player.html')
+  await dm.getByRole('button', { name: /^Send/ }).click()
+  const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+  await expect(strip.getByRole('listitem')).toHaveCount(3)
+  const ids = await player.evaluate(() => window.__playerModel!.combat!.combatants.filter((c) => c.groupId).map((c) => c.id))
+  return { player, ids, group: strip.getByRole('listitem', { name: 'Goblins', exact: true }), guard: strip.getByRole('listitem', { name: 'Guard', exact: true }) }
+}
+
+/** Whether `inner` lies within `outer`, give or take a pixel. */
+const within = (inner: Box, outer: Box) =>
+  inner.x >= outer.x - 1 && inner.y >= outer.y - 1 && inner.x + inner.width <= outer.x + outer.width + 1 && inner.y + inner.height <= outer.y + outer.height + 1
+
+/** What of a card is on the screen and not under the next card, its outline left out. */
+const seenOf = async (player: Page, card: Locator): Promise<Box> => {
+  const b = await box(card)
+  const covered = await card.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--covered')))
+  return { ...b, width: b.width - covered, height: Math.min(b.height, (await player.evaluate(() => innerHeight)) - b.y) }
+}
+
+for (const count of [4, 8, 12]) {
+  test(`a waiting Group of ${count} shows a health-coloured chip per member players have seen, all inside its card`, () =>
+    withApp(async (app, dm) => {
+      const { player, ids, group } = await groupFight(app, dm, count)
+      await dispatch(dm, { type: 'addCondition', combatantId: ids[0], condition: 'poisoned' })
+      await dispatch(dm, { type: 'setConcentration', combatantId: ids[0] })
+      await expect(group.locator('.chip').getByRole('img', { name: 'Concentrating' })).toBeVisible()
+      await settled(player)
+      if (shots) await player.screenshot({ path: `${shots}/strip-group-${count}-waiting.png` })
+
+      await expect(group).toHaveCSS('background-color', css(SIDE.npc))
+      const chips = group.locator('.chip')
+      await expect(chips.locator('.label')).toHaveText(Array.from({ length: count }, (_, i) => `${i + 1}`))
+      await expect(group.locator('.member, .line, .condition')).toHaveCount(0)
+
+      // Healthy, or as hurt as it is; a hidden Health Description, also Dead, leaves the card's own colours.
+      const fills = [HEALTH.Hurt, HEALTH.Dead, null, null, ...Array.from({ length: count - 4 }, () => HEALTH.Healthy)]
+      for (const [i, fill] of fills.entries()) {
+        await expect(chips.nth(i)).toHaveCSS('background-color', fill ? css(fill) : 'rgba(0, 0, 0, 0)')
+        await expect(chips.nth(i)).toHaveCSS('color', css(fill ? NEAR_BLACK : WHITE))
+        await expect(chips.nth(i)).toHaveCSS('text-decoration-line', i === 1 ? 'line-through' : 'none')
+      }
+      expect(await chips.nth(3).evaluate((el) => el.className)).toBe(await chips.nth(2).evaluate((el) => el.className))
+
+      // Below the whole name and inside what shows of the card, none over another: four on one line, more on two.
+      const name = group.locator('.name-row .name')
+      expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const [seen, written] = [await seenOf(player, group), await box(name)]
+      const boxes = await Promise.all((await chips.all()).map(box))
+      for (const [i, b] of boxes.entries()) {
+        expect(within(b, seen), `chip ${i + 1}`).toBe(true)
+        expect(b.y).toBeGreaterThanOrEqual(written.y + written.height - 1)
+        for (const other of boxes.slice(i + 1)) expect(apart(b, other)).toBeGreaterThan(0)
+      }
+      expect(new Set(boxes.map((b) => Math.round(b.y))).size).toBe(count === 4 ? 1 : 2)
+      const em = await group.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+      expect(boxes[0].height).toBeGreaterThan(em * (count === 12 ? 0.75 : 1))
+      await expect(chips.first()).toHaveCSS('font-family', /^"?Space Mono/)
+    }))
+
+  test(`a Group of ${count} taking its turn lists each member with its chip, Health Description and Condition Icons inside its card, and the highlight moves with their turns`, () =>
+    withApp(async (app, dm) => {
+      const { player, ids, group, guard } = await groupFight(app, dm, count)
+      for (const combatantId of [ids[0], ids[2]]) {
+        await dispatch(dm, { type: 'addCondition', combatantId, condition: 'poisoned', ends: { combatantId, at: 'end', rounds: 10 } })
+        await dispatch(dm, { type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
+        await dispatch(dm, { type: 'addCondition', combatantId, condition: 'prone' })
+      }
+      await dispatch(dm, { type: 'nextTurn' })
+      await expect(group).toHaveAttribute('aria-current', 'step')
+      await expect(group.locator('.condition')).toHaveCount(6)
+      await settled(player)
+      if (shots) await player.screenshot({ path: `${shots}/strip-group-${count}-turn.png` })
+
+      const rows = group.locator('.member')
+      const health = ['Hurt', 'Dead', '', '', ...Array.from({ length: count - 4 }, () => 'Healthy')]
+      await expect(rows.locator('.label')).toHaveText(Array.from({ length: count }, (_, i) => `${i + 1}`))
+      expect(await rows.evaluateAll((els) => els.map((el) => el.querySelector('.member-health')?.textContent ?? ''))).toEqual(health)
+      await expect(rows.nth(0).locator('.chip')).toHaveCSS('background-color', css(HEALTH.Hurt))
+      await expect(rows.nth(1).locator('.chip')).toHaveCSS('background-color', css(HEALTH.Dead))
+      await expect(rows.nth(1).locator('.member-health')).toHaveCSS('text-decoration-line', 'line-through')
+      // The one that is Dead with a hidden Health Description looks as any other with one.
+      await expect(rows.nth(3)).toHaveClass('member')
+      await expect(rows.nth(3).locator('.chip')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      await expect(rows.nth(3).locator('.chip')).toHaveCSS('text-decoration-line', 'none')
+      await expect(rows.nth(2).locator('.condition').first()).toHaveAttribute('aria-label', 'Poisoned, 10 turns left')
+
+      // Inside the card, below its larger name, in turn order, and each row's parts beside or below one another in it.
+      const em = await group.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+      const [whole, written] = [await box(group), await box(group.locator('.name-row .name'))]
+      expect(written.height).toBeGreaterThan(em * 1.2)
+      let after = written.y + written.height
+      for (const [i, row] of (await rows.all()).entries()) {
+        const b = await box(row)
+        expect(within(b, whole), `row ${i + 1}`).toBe(true)
+        expect(b.y, `row ${i + 1}`).toBeGreaterThan(after - 1)
+        after = b.y + b.height
+        const parts = await Promise.all((await row.locator('.chip, .member-health, .condition').all()).map(box))
+        for (const [j, part] of parts.entries()) {
+          expect(within(part, b), `part ${j + 1} of row ${i + 1}`).toBe(true)
+          for (const other of parts.slice(j + 1)) expect(apart(part, other), `part ${j + 1} of row ${i + 1}`).toBeGreaterThan(-0.5)
+        }
+        // As large as fits: the rows share the height below the name.
+        expect(parts[0].height).toBeGreaterThan(b.height * 0.7)
+      }
+      expect(after).toBeGreaterThan(whole.y + whole.height - em * (count === 4 ? 1.5 : 0.8))
+      expect(after).toBeLessThan(whole.y + whole.height - em * 0.15)
+      // A Health Description next to no Conditions is written in full.
+      for (const row of [rows.nth(1), rows.last()]) {
+        const word = row.locator('.member-health')
+        if (await word.count()) expect(await word.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      }
+
+      // The member taking its turn stands out in the turn ring's colour, and only that one.
+      const turnOf = async (index: number) => {
+        await expect(group.locator('.member.active')).toHaveCount(1)
+        await expect(group.locator('.member.active')).toHaveAttribute('data-combatant-id', ids[index])
+        await expect(rows.nth(index)).toHaveCSS('background-color', css('#f9e2af'))
+        await expect(rows.nth(index)).toHaveCSS('color', css(NEAR_BLACK))
+      }
+      await turnOf(0)
+      await expect(rows.nth(2)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      // G2 is Dead and has no turn.
+      await dispatch(dm, { type: 'nextTurn' })
+      await turnOf(2)
+      await expect(rows.nth(0)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      if (shots) await player.screenshot({ path: `${shots}/strip-group-${count}-next.png` })
+
+      // After the last member the card slides back and shows chips again.
+      for (let i = 0; i < count && (await guard.getAttribute('aria-current')) !== 'step'; i++) await dispatch(dm, { type: 'nextTurn' })
+      await expect(guard).toHaveAttribute('aria-current', 'step')
+      await expect(group.locator('.member')).toHaveCount(0)
+      await expect(group.locator('.chip')).toHaveCount(count)
+    }))
+}
 
 test('the card taking its turn covers no other, the next one starts where it ends, and the cards slide as the turn changes', () =>
   withApp(async (app, dm) => {
@@ -646,7 +850,7 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     await expect(activeCard).toHaveAttribute('aria-label', first!)
   }))
 
-test('a Group has one card with a line per member, and a card once shown stays when its Token goes under Fog', () =>
+test('a Group has one card with a row per member on its turn, and a card once shown stays when its Token goes under Fog', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const areaId = await arenaWithGoblins(dm, 3)
@@ -657,28 +861,26 @@ test('a Group has one card with a line per member, and a card once shown stays w
     const strip = player.getByRole('list', { name: 'Turn Order Strip' })
     await expect(strip.getByRole('listitem')).toHaveCount(3)
 
-    // Group the first two in the turn order: one card, a line per member, Token Label and Health Description.
+    // Group the first two in the turn order: one card.
     const combat = () => player.evaluate(() => window.__playerModel!.combat!)
     const ids = (await combat()).combatants.map((c) => c.id)
     await dm.evaluate((combatantIds) => window.dndSplitter.dispatch({ type: 'groupCombatants', combatantIds }), ids.slice(0, 2))
     await expect(strip.getByRole('listitem')).toHaveCount(2)
     const group = strip.getByRole('listitem', { name: 'Goblins' })
-    const lines = group.locator('.member')
-    await expect(lines).toHaveCount(2)
-    await expect(lines.first()).toHaveText(/^G\d Healthy$/)
 
-    // The member taking its turn has its line highlighted, and the Group's card slides out.
+    // The member taking its turn has its row highlighted, and the Group's card slides out.
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     while (!(await combat()).combatants.find((c) => c.active)?.groupId) await dm.keyboard.press('n')
     const active = (await combat()).combatants.find((c) => c.active)!
     await expect(group).toHaveAttribute('aria-current', 'step')
+    await expect(group.locator('.member')).toHaveText([/^\dHealthy$/, /^\dHealthy$/])
     await expect(group.locator('.member.active')).toHaveAttribute('data-combatant-id', active.id)
 
     // A Dead member stays, crossed out.
     const member = (await combat()).combatants.find((c) => c.id === ids[1])!
     const tokenId = await player.evaluate((label) => window.__playerModel!.tokens.find((t) => t.label === label)!.id, member.name)
     await dm.evaluate((tokenId) => window.dndSplitter.dispatch({ type: 'changeHp', tokenId, delta: -20 }), tokenId)
-    await expect(group.locator('.member s')).toHaveText(`${member.name} Dead`)
+    await expect(group.locator('.member.dead')).toHaveText(`${member.name.replace(/\D/g, '')}Dead`)
 
     // Fog everything and Send: no Tokens on the Map, but the cards stay.
     await dm.evaluate((areaId) => window.dndSplitter.dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: false }), areaId)

@@ -12,7 +12,7 @@ import { INK } from '../render/edgedLine'
 import { mapColour } from '../render/mapColours'
 import { MAP_FONT, MAP_NUMBER_FONT } from '../render/mapFonts'
 import { conditionIconBlob, ImageUrls } from '../render/tokenImage'
-import { conditionLine, conditionsShown, healthFill, iconsSize, nameColour, nameSize, sideColour, type StripConditionIcon } from './stripLook'
+import { type Chip, chipLabels, chipsSize, chipWidth, conditionLine, conditionsShown, healthFill, iconsSize, iconsWidth, nameColour, nameSize, sideColour, type StripConditionIcon } from './stripLook'
 
 /** A rectangle on the page, in CSS pixels. */
 export interface Box {
@@ -26,6 +26,8 @@ export interface Box {
 const TEXT_IN = 0.17
 /** What a card keeps free at both sides of the text below its name, in heights of its text. */
 const SIDE_PADDING = 0.6
+/** The height of a waiting card's name, with what is kept free above and below it and above the card's edge, in heights of its text. */
+const NAME_HEIGHT = 1.9
 
 /**
  * CSS transform (origin top left) taking the strip, laid out as if on the bottom edge (`length` long, `thickness`
@@ -48,7 +50,7 @@ export function edgeTransform(edge: StripEdge, width: number, height: number, th
 /** The light edge of a card, inside a dark one, so it stands out on any Map. */
 const LIGHT = '#f4f1ea'
 
-// Set on the strip as it is drawn: --turn, --condition and --custom-condition, the Theme's colours of the turn ring and of
+// Set on the strip as it is drawn: --turn, --turn-ink (text on it), --condition and --custom-condition, the Theme's colours of the turn ring and of
 // the ground of a Condition Icon. On a card, --ink is its name's colour, --name-size the size of its name, --width
 // its size along the strip, and --covered how much of its end the next card lies over. The strip is cut off at the edge of the Table Display, but toward
 // the Map the raised card's point and a card's glow reach past it. A card's face is behind its outline (z-index -1).
@@ -107,13 +109,32 @@ const STYLE = `
 .turn-order-strip .condition img.icon { object-fit: cover; }
 .turn-order-strip .condition .letters { font-size: 0.8em; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
 .turn-order-strip .condition .turns { font-size: 0.95em; font-weight: 700; line-height: 1; letter-spacing: -0.05em; padding: 0 0.2em 0 0.1em; }
-.turn-order-strip .members { display: flex; flex-direction: column; gap: 0.1em; font-size: 0.74em; line-height: 1.15; }
-.turn-order-strip .member { padding: 0 0.25em; border: 0.08em solid transparent; border-radius: 0.2em; overflow: hidden; }
-.turn-order-strip .member-head { display: flex; justify-content: space-between; gap: 0.2em; white-space: nowrap; }
-.turn-order-strip .member .name-row { padding: 0; }
-.turn-order-strip .member-health { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.turn-order-strip .member.active { border-color: ${INK}; box-shadow: 0 0 0 0.12em var(--turn); font-weight: 700; }
-.turn-order-strip .member s { opacity: 0.6; }
+/* A Group's members: chips while it waits, and a row each on its turn. */
+.turn-order-strip .chips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0.22em; padding-top: 0.12em; }
+.turn-order-strip .chip { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 0.2em; height: 1.3em; max-width: 100%; padding: 0 0.25em;
+  border-radius: 0.25em; box-shadow: 0 0 0 0.07em ${INK}; font-family: ${MAP_NUMBER_FONT}; font-weight: 700; line-height: 1; white-space: nowrap; }
+.turn-order-strip .chip .label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; text-decoration: inherit; }
+.turn-order-strip .chip .concentrating { width: 1em; height: 1em; font-family: ${MAP_FONT}; }
+.turn-order-strip .chip.dead, .turn-order-strip .member.dead .member-health { text-decoration: line-through; text-decoration-thickness: 0.12em; }
+/* The rows share the height below the name (cqh), up to a size, and all they hold is sized by theirs: --chip and --icons
+   are how wide the widest chip and a row's icons are, in heights of their own text. */
+.turn-order-strip .members { flex: 1 1 0; min-height: 0; margin-bottom: 0.3em; padding-right: 0.35em; padding-left: 0.35em; padding-top: 0; container-type: size; }
+.turn-order-strip .member { --row: min(2em, 100cqh / var(--count)); --chip-text: min(var(--row) * 0.66, 42cqw / var(--chip)); --beside: calc(100cqw - var(--chip) * var(--chip-text) - 0.5em);
+  box-sizing: border-box; display: flex; align-items: center; gap: 0.2em; height: var(--row); padding: 0 0.1em; border-radius: 0.25em; }
+.turn-order-strip .member .chip { min-width: calc(var(--chip) * 1em); font-size: var(--chip-text); }
+.turn-order-strip .member-about { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 0.25em; }
+.turn-order-strip .member-health { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; line-height: 1.2;
+  font-size: min(var(--row) * 0.7, var(--beside) / 7.4); }
+.turn-order-strip .member .conditions { flex: none; flex-wrap: nowrap; padding: 0; margin-left: auto; font-size: min(var(--row) * 0.6, var(--beside) * 0.6 / var(--icons)); }
+.turn-order-strip .members.tall .member-about { flex-direction: column; align-items: flex-start; gap: 0.06em; }
+.turn-order-strip .members.tall .member-health { flex: none; max-width: 100%; font-size: min(var(--row) * 0.4, var(--beside) / 7.4); line-height: 1.1; }
+.turn-order-strip .members.tall .conditions { margin-left: 0.07em; font-size: min(var(--row) * 0.34, var(--beside) / var(--icons)); }
+/* Four or more on two lines, so that they can be larger. */
+.turn-order-strip .members.tall .many .member-health { font-size: min(var(--row) * 0.34, var(--beside) / 7.4); }
+.turn-order-strip .members.tall .many .conditions { flex-wrap: wrap; font-size: min(var(--row) * 0.2, var(--beside) * 1.6 / var(--icons)); }
+/* No border: the browser draws one at least a pixel wide, which many small icons have no room for. */
+.turn-order-strip .member .condition { border: 0; padding: 0.07em; box-shadow: inset 0 0 0 0.07em #fff, 0 0 0 0.07em ${INK}; }
+.turn-order-strip .member.active { background: var(--turn); color: var(--turn-ink); }
 @keyframes strip-flash-worse { 0%, 100% { box-shadow: var(--dark), 0 0 0 0 transparent; } 20%, 60% { box-shadow: var(--dark), 0 0 0.6em 0.45em #ff3b30; } }
 @keyframes strip-flash-better { 0%, 100% { box-shadow: var(--dark), 0 0 0 0 transparent; } 20%, 60% { box-shadow: var(--dark), 0 0 0.6em 0.45em #34c759; } }
 /* While it glows, a card lies on top but is only as wide as what showed of it, so that the glow goes all around that. */
@@ -186,6 +207,7 @@ export class TurnOrderStrip {
       transform: `translate(${box.left}px, ${box.top}px) ${edgeTransform(strip.edge, box.width, box.height, depth * scale)}`,
     })
     this.root.style.setProperty('--turn', mapColour('map-turn'))
+    this.root.style.setProperty('--turn-ink', nameColour(mapColour('map-turn')))
     this.root.style.setProperty('--condition', mapColour('map-condition'))
     this.root.style.setProperty('--custom-condition', mapColour('map-custom-condition'))
     // Laid out as if on the bottom edge: a card's lower half is past the strip's bottom, off the screen, unless raised. Its
@@ -206,7 +228,7 @@ export class TurnOrderStrip {
       const kept = this.cards.get(c.id) ?? { card: document.createElement('li'), cardFace: face() }
       cards.set(c.id, kept)
       const { start, width, covered, raised, z } = hand.cards[i]
-      fill(kept, c, (width - covered) / textPx - SIDE_PADDING, (id) => this.icons.get(id))
+      fill(kept, c, { width: (width - covered) / textPx - SIDE_PADDING, height: shown / textPx - NAME_HEIGHT }, (id) => this.icons.get(id))
       kept.card.style.setProperty('--covered', px(covered))
       // A card that lies all under others stays there while it glows.
       kept.card.style.setProperty('--glow-z', String(covered < width ? stripCardList.length + 2 : z))
@@ -228,22 +250,29 @@ interface Card {
   cardFace: HTMLElement
 }
 
+/** What a waiting card has free below its name for its text, in heights of that text: along its lines, and across them. */
+interface Room {
+  width: number
+  height: number
+}
+
 /** An uploaded Condition Icon's URL, or null while it loads. */
 type IconUrl = (iconId: string) => string | null
 
 /**
  * Writes a card (ADR-0039) in its side's colour: its name at the start (◎ while Concentrating), and below it either a
  * monster's health part or, without one, straight on the side's colour, its Conditions. The name is larger on the card
- * taking its turn, and in the middle of it when nothing is below. `room` is how wide the text can be, in heights of it. No image (ADR-0014).
+ * taking its turn, and in the middle of it when nothing is below. No image (ADR-0014).
  */
-function fill({ card, cardFace }: Card, c: StripCard, room: number, iconUrl: IconUrl) {
+function fill({ card, cardFace }: Card, c: StripCard, room: Room, iconUrl: IconUrl) {
   const dead = c.kind === 'group' ? c.dead : c.combatant.dead
   const name = c.kind === 'group' ? c.name : c.combatant.name
   const alone = c.kind === 'combatant' && !c.combatant.health && !c.combatant.conditions.length
   card.className = ['card', c.kind === 'group' ? 'group' : c.combatant.kind, dead && 'dead', alone && 'alone'].filter(Boolean).join(' ')
-  // Many Conditions leave less room for a raised card's name.
-  card.style.setProperty('--name-lines', alone ? '4' : c.kind === 'combatant' && c.combatant.conditions.length <= 3 ? '3' : '2')
-  card.style.setProperty('--name-size', String(nameSize(name, { raised: c.active, alone })))
+  // Many Conditions or members leave less room for a raised card's name.
+  const roomy = c.kind === 'group' ? c.members.length <= 4 : c.combatant.conditions.length <= 3
+  card.style.setProperty('--name-lines', alone ? '4' : roomy ? '3' : '2')
+  card.style.setProperty('--name-size', String(nameSize(name, { raised: c.active, alone, group: c.kind === 'group' })))
   card.setAttribute('aria-label', name)
   if (c.active) card.setAttribute('aria-current', 'step')
   else card.removeAttribute('aria-current')
@@ -251,19 +280,24 @@ function fill({ card, cardFace }: Card, c: StripCard, room: number, iconUrl: Ico
   card.style.setProperty('--ink', nameColour(side))
   card.style.background = side
   cardFace.style.background = side
-  cardFace.replaceChildren(...(c.kind === 'group' ? [nameRow(name), membersOf(c.members, iconUrl)] : [nameRow(name, c.combatant.concentrating), ...(alone ? [] : [belowName(c.combatant, room, iconUrl)])]))
+  cardFace.replaceChildren(...(c.kind === 'group' ? [nameRow(name), c.active ? memberRows(c.members, iconUrl) : memberChips(c.members, room)] : [nameRow(name, c.combatant.concentrating), ...(alone ? [] : [belowName(c.combatant, room, iconUrl)])]))
   if (cardFace.parentNode !== card) card.append(cardFace)
 }
 
 /** The rest of a Combatant's card: its health part, filled with its Health Description's colour, or just its Conditions. */
-function belowName(c: StripCombatantView, room: number, iconUrl: IconUrl): HTMLElement {
+function belowName(c: StripCombatantView, room: Room, iconUrl: IconUrl): HTMLElement {
   const fill = healthFill(c)
   const below = div(fill ? 'below health-part' : 'below')
   if (fill) below.style.background = fill
   if (c.health) below.append(span('health', c.health))
   if (c.conditions.length) {
     const shown = conditionsShown(c.conditions.length, { raised: c.active })
-    below.append(shown === 'icons' ? conditionIcons(c.conditions, room, iconUrl) : conditionLines(c.conditions, iconUrl))
+    if (shown === 'icons') {
+      const icons = conditionIcons(c.conditions, iconUrl)
+      // Many are smaller, so that they fit.
+      icons.style.fontSize = `${iconsSize(turnsOf(c.conditions), room.width)}em`
+      below.append(icons)
+    } else below.append(conditionLines(c.conditions, iconUrl))
   }
   return below
 }
@@ -275,37 +309,73 @@ function belowName(c: StripCombatantView, room: number, iconUrl: IconUrl): HTMLE
 function nameRow(name: string, concentrating = false): HTMLElement {
   const row = div('name-row')
   row.append(span('name', name))
-  if (concentrating) {
-    const mark = span('concentrating', '◎')
-    mark.setAttribute('role', 'img')
-    mark.setAttribute('aria-label', 'Concentrating')
-    row.append(mark)
-  }
+  if (concentrating) row.append(concentratingMark())
   return row
 }
 
+/** ◎ on a blue disc with a white edge. */
+function concentratingMark(): HTMLElement {
+  const mark = span('concentrating', '◎')
+  mark.setAttribute('role', 'img')
+  mark.setAttribute('aria-label', 'Concentrating')
+  return mark
+}
+
 /**
- * A Group's members (ADR-0015) below its name: a row each, filled with its Health Description's colour, with its Token
- * Label, its Health Description and its Conditions. The member taking its turn is outlined; a Dead one is crossed out.
+ * A chip per member of a Group (ADR-0039), filled with its Health Description's colour, with its label and ◎ while
+ * Concentrating, struck through when Dead. One with a hidden Health Description has the colours of what it is on.
  */
-function membersOf(members: StripCombatantView[], iconUrl: IconUrl): HTMLElement {
-  const rows = div('below members')
+function chipsOf(members: StripCombatantView[]): HTMLElement[] {
+  const held = chipsHold(members)
+  return members.map((m, i) => {
+    const chip = div(m.dead ? 'chip dead' : 'chip')
+    const fill = healthFill(m)
+    if (fill) Object.assign(chip.style, { background: fill, color: INK })
+    chip.append(span('label', held[i].label))
+    if (m.concentrating) chip.append(concentratingMark())
+    return chip
+  })
+}
+
+/** What each member's chip holds. */
+const chipsHold = (members: StripCombatantView[]): Chip[] => {
+  const labels = chipLabels(members.map((m) => m.name))
+  return members.map((m, i) => ({ label: labels[i], concentrating: m.concentrating }))
+}
+
+/** A waiting Group's members: a chip each, on up to two lines, smaller when there are many. Their Conditions show on its turn. */
+function memberChips(members: StripCombatantView[], room: Room): HTMLElement {
+  const below = div('below')
+  const chips = div('chips')
+  chips.style.fontSize = `${chipsSize(chipsHold(members), room)}em`
+  chips.append(...chipsOf(members))
+  below.append(chips)
+  return below
+}
+
+/**
+ * A row per member on the card of a Group taking its turn: its chip, its Health Description and its Condition Icons, with
+ * the member taking its turn on the turn ring's colour. Rows get smaller with their number, so that all fit. Up to four
+ * are tall enough to have the icons below the Health Description, where both can be larger; more have them beside it.
+ */
+function memberRows(members: StripCombatantView[], iconUrl: IconUrl): HTMLElement {
+  const tall = members.length <= 4 && members.some((m) => m.conditions.length)
+  const rows = div(tall ? 'below members tall' : 'below members')
+  rows.style.setProperty('--count', String(members.length))
+  rows.style.setProperty('--chip', String(Math.max(...chipsHold(members).map(chipWidth))))
+  const chips = chipsOf(members)
   rows.append(
-    ...members.map((m) => {
-      const row = div(m.active ? 'member active' : 'member')
+    ...members.map((m, i) => {
+      const row = div(['member', m.active && 'active', m.dead && 'dead'].filter(Boolean).join(' '))
       row.dataset.combatantId = m.id
-      const fill = healthFill(m)
-      if (fill) Object.assign(row.style, { background: fill, color: INK })
-      const head = div('member-head')
-      const parts: (HTMLElement | string)[] = [nameRow(m.name, m.concentrating)]
-      if (m.health) parts.push(' ', span('member-health', m.health))
-      if (m.dead) {
-        const struck = document.createElement('s')
-        struck.append(...parts)
-        head.append(struck)
-      } else head.append(...parts)
-      row.append(head)
-      if (m.conditions.length) row.append(conditionLines(m.conditions, iconUrl))
+      const about = div(m.conditions.length > 3 ? 'member-about many' : 'member-about')
+      if (m.health) about.append(span('member-health', m.health))
+      if (m.conditions.length) {
+        const icons = conditionIcons(m.conditions, iconUrl)
+        icons.style.setProperty('--icons', String(iconsWidth(turnsOf(m.conditions))))
+        about.append(icons)
+      }
+      row.append(chips[i], about)
       return row
     }),
   )
@@ -338,12 +408,10 @@ function conditionLines(conditions: StripConditionView[], iconUrl: IconUrl): HTM
 
 /**
  * Two or more Conditions as square Condition Icons (ADR-0039), each on the ground it has on a Token, with its turns left
- * beside the picture, large enough to read from across the table; many are
- * smaller, so that they fit in the `room` (in heights of the card's text).
+ * beside the picture, large enough to read from across the table.
  */
-function conditionIcons(conditions: StripConditionView[], room: number, iconUrl: IconUrl): HTMLElement {
+function conditionIcons(conditions: StripConditionView[], iconUrl: IconUrl): HTMLElement {
   const icons = div('conditions')
-  icons.style.fontSize = `${iconsSize(conditions.map((c) => conditionLine(c).turns), room)}em`
   icons.append(
     ...conditions.map((c) => {
       const { icon, name, turns } = conditionLine(c)
@@ -357,6 +425,9 @@ function conditionIcons(conditions: StripConditionView[], room: number, iconUrl:
   )
   return icons
 }
+
+/** Each Condition's turns left as its icon shows them, for how wide the icons are. */
+const turnsOf = (conditions: StripConditionView[]) => conditions.map((c) => conditionLine(c).turns)
 
 const SVG = 'http://www.w3.org/2000/svg'
 

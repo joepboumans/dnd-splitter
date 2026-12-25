@@ -350,7 +350,8 @@ _Avoid_: Concentration condition
 The hand of cards on one physical edge of the Table Display, picked by the DM, that shows the turn order, Health
 Descriptions and the Conditions players see while Combat is active. Each card is its side's colour, which tells PCs (each in its PC
 colour, which the DM picks, else blue), enemies and Friendly monsters apart; below the name a monster's Health Description
-fills the rest of its card in its own colour (ADR-0039). Cards sit half off the screen and the active one slides out,
+fills the rest of its card in its own colour (ADR-0039). A Group's card has a chip in that colour per member players have
+seen, and on its turn a row for each. Cards sit half off the screen and the active one slides out,
 with its full width to itself, outlined in the Theme's turn ring colour with a point toward the Map; its text can
 be flipped to face the other side of the table, and its Strip size draws it up to 3× bigger on top of Table Scale. It
 stays on that edge when the Table View rotates.

@@ -28,6 +28,14 @@ to be read, and in a full hand the cards and Conditions covered the names, which
 - **Conditions**: the card taking its turn writes them all out. A waiting card writes one, and shows two or more as square
   Condition Icons with their turns left, so they never push the name away. Turned cards always use icons.
 - **Groups** have their side's colour too: a health-coloured chip per member while waiting, a row per member on its turn.
+  - A chip says the Token Label's number when only that tells the members apart ("1" for G1), so that it can be large, and
+    else the whole Token Label. Dead ones are struck through, Concentrating ones have ◎. One with a hidden Health
+    Description has no colour of its own, also when it is Dead.
+  - Many chips go on to a second line, then get smaller. A waiting member's Conditions do not show.
+  - A row has the chip, the Health Description and the Condition Icons; rows share the height below the name, so many are
+    small. Up to four rows with Conditions have the icons below the Health Description, more have them beside it.
+  - The member taking its turn has its row filled with the Theme's turn ring colour. An outline, as before, was
+    too thin between small rows.
 - **Room**: the card taking its turn has its full width to itself: the card before it ends where it starts, the next one
   starts where it ends, and the others share the rest. On an edge too short for a whole card at each side, the card
   before it gets narrower first, as players want to read who is next. Its name is larger, and larger still in the middle

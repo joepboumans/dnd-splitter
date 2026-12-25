@@ -102,17 +102,66 @@ export function conditionsShown(count: number, { raised }: { raised: boolean }):
   return raised || count < 2 ? 'lines' : 'icons'
 }
 
+/** How wide a row of square Condition Icons is, in heights of their text, given each one's turns left as text. */
+export function iconsWidth(turns: string[]): number {
+  // As drawn by the Strip's styles: a square, its digits beside the picture, and the gap to the next.
+  return turns.reduce((sum, t) => sum + 1.57 + (t ? 0.3 + 0.57 * t.length : 0), 0)
+}
+
 /**
  * How large the square icons of a waiting card's Conditions are drawn, as a share of full size, so that all fit in a
  * `room` that wide (in heights of the card's text), given each one's turns left as text: on one row, or when that would
  * make them too small, on two.
  */
 export function iconsSize(turns: string[], room: number): number {
-  // As drawn by the Strip's styles: a square, its digits beside the picture, and the gap to the next.
-  const wide = turns.reduce((sum, t) => sum + 1.57 + (t ? 0.3 + 0.57 * t.length : 0), 0)
+  const wide = iconsWidth(turns)
   const oneRow = Math.min(1, room / wide)
   // Rows do not break evenly, so two hold less than twice as much.
   return oneRow >= 0.6 ? oneRow : Math.max(0.4, Math.min(0.55, (1.6 * room) / wide))
+}
+
+/** What a member's chip on a Group's card holds: its label, and ◎ while Concentrating. */
+export interface Chip {
+  label: string
+  concentrating?: true
+}
+
+/**
+ * What the chips of a Group's members say, from their Token Labels: "1", "2" when only the number tells G1 and G2
+ * apart, so that it can be large, and else the whole Token Label.
+ */
+export function chipLabels(names: string[]): string[] {
+  const parts = names.map((name) => /^(\D*)(\d+)$/.exec(name))
+  const same = parts.every((p) => p && p[1] === parts[0]![1])
+  return same ? parts.map((p) => p![2]) : names
+}
+
+/** A chip as the Strip's styles draw it, in heights of its text: its height, and the gap to the next one. */
+const [CHIP_HEIGHT, CHIP_GAP] = [1.3, 0.22]
+
+/** How wide a chip is, in heights of its text: digits and letters in Space Mono, ◎ beside them, and its padding. */
+export const chipWidth = ({ label, concentrating }: Chip): number => 0.62 * label.length + (concentrating ? 1.2 : 0) + 0.5
+
+/**
+ * How large a waiting Group's chips are drawn, as a share of full size, so that all fit in a `room` that wide and high
+ * (in heights of the card's text): on one line, or when that would make them clearly smaller, on two.
+ */
+export function chipsSize(chips: Chip[], room: { width: number; height: number }): number {
+  const fits = (size: number, most: number) => {
+    let [lines, at] = [1, 0]
+    for (const width of chips.map(chipWidth)) {
+      if (at > 0 && at + width > room.width / size) [lines, at] = [lines + 1, 0]
+      if (width > room.width / size) return false
+      at += width + CHIP_GAP
+    }
+    return lines <= most && (lines * (CHIP_HEIGHT + CHIP_GAP) - CHIP_GAP) * size <= room.height
+  }
+  const largest = (most: number) => {
+    for (let percent = 100; percent > 40; percent -= 2) if (fits(percent / 100, most)) return percent / 100
+    return 0.4
+  }
+  const oneLine = largest(1)
+  return oneLine >= 0.85 ? oneLine : Math.max(oneLine, largest(2))
 }
 
 /** The room for a name across a card and the width of one bold letter, both in heights of a waiting card's text. */
@@ -121,10 +170,11 @@ const [NAME_ROOM, LETTER_WIDTH] = [6.3, 0.62]
 /**
  * How large the name on a card is, against one on a waiting card: larger on the card taking its turn, and larger still
  * when it is `alone`, with nothing below it. A raised card's name goes on to a second line between words, so it is only
- * smaller for a word that would not fit on a line.
+ * smaller for a word that would not fit on a line. A `group`'s rows need the height, so a long name
+ * of one is no larger.
  */
-export function nameSize(name: string, { raised, alone }: { raised: boolean; alone: boolean }): number {
-  if (!raised) return 1
+export function nameSize(name: string, { raised, alone, group = false }: { raised: boolean; alone: boolean; group?: boolean }): number {
+  if (!raised || (group && name.length > 18)) return 1
   const longest = Math.max(1, ...name.split(/\s+/).map((word) => word.length))
   return Math.max(1, Math.min(alone ? 1.9 : 1.35, NAME_ROOM / (longest * LETTER_WIDTH)))
 }
