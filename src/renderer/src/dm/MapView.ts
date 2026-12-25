@@ -7,8 +7,9 @@ import type { DmViewModel, FogEdge, Point, Rect, SquarePosition } from '../../..
 import { api } from '../api'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
+import { INK, strokeEdged, type Line } from '../render/edgedLine'
 import { paceFrames } from '../render/frames'
-import { dashSegments } from '../render/geometry'
+import { arrowhead, dashSegments, edgeSteps, segmentsIn, ticksFrom } from '../render/geometry'
 import { mapColour, setMapColours } from '../render/mapColours'
 import { MAP_FONT, mapFontsReady } from '../render/mapFonts'
 import { drawGrid } from '../render/grid'
@@ -52,6 +53,14 @@ const MAX_HIGHLIGHT_SIZE = 2048
  */
 const DOUBLE_CLICK_MS = 550
 
+const contains = (outer: Rect, inner: Rect) =>
+  inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height
+
+/** Puts separate segments on a Graphics, to stroke after. */
+function segments(g: Graphics, all: [Point, Point][]) {
+  for (const [a, b] of all) g.moveTo(a.x, a.y).lineTo(b.x, b.y)
+}
+
 /** Panning the DM's own view: a right-drag anywhere, or a left-drag the active Tool declined. */
 interface Pan {
   startScreen: Point
@@ -73,6 +82,10 @@ export class MapView {
   private pieces = new MapPieceLayer()
   private grid = new Graphics()
   private fog!: FogLayer
+  /** The outlines of the Areas; see `drawAreaLines`. */
+  private areaLines = new Graphics()
+  /** The zoom and the part of the Map `areaLines` is drawn for; null: draw it again. */
+  private areaLinesFor: { px: number; within: Rect } | null = null
   private outlines = new Graphics()
   /** The fill over the outside of each selected Inverse Area, which is what it covers. */
   private inverseHighlights = new Container()
@@ -82,7 +95,7 @@ export class MapView {
   private ruler = new RulerLayer()
   private pings = new PingLayer()
   private tableViewRectG = new Graphics()
-  private tableViewRectLabel = new Text({ text: 'Table View', style: { fontSize: 14, fontFamily: MAP_FONT, fontWeight: '600' } })
+  private tableViewRectLabel = new Text({ text: 'Table View', style: { fill: INK, fontSize: 14, fontFamily: MAP_FONT, fontWeight: '600' } })
   private draft = new Graphics()
   /** Size label next to the cursor while dragging out an Effect Marker or a Rectangle. */
   private dragLabel = new Text({
@@ -210,7 +223,7 @@ export class MapView {
     // clear of Fog, so those Tokens show above the markers; then the Ruler, Pings, and the DM's outlines and previews on top.
     const tokensClearOfFog = this.fog.clearOf(this.tokens.discs)
     this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.outlines, this.tableViewRectG, this.tableViewRectLabel, this.draft, this.dragLabel)
+    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.areaLines, this.outlines, this.tableViewRectG, this.tableViewRectLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -544,6 +557,7 @@ export class MapView {
         this.fitMap()
       }
     }
+    this.areaLinesFor = null
     this.drawInverseHighlights()
     // Tokens players cannot see (hidden from them, or under Fog) are faded.
     this.tokens.draw(map ? this.model.tokens.map((t) => ({ ...t, faded: !t.visibleToPlayers })) : [], 0, {
@@ -593,24 +607,25 @@ export class MapView {
     this.markersUnsettled = drawMarkers(this.markers, markersAsDragged(this.model.effectMarkers, dragged, pps), pps, { animations: this.animations, selectedId: this.selection.markerId, dm: true })
   }
 
+  /** The part of the Map (and beyond) the DM can see now. */
+  private seen(): Rect {
+    const { width, height } = this.app.screen
+    return { ...this.toMap({ x: 0, y: 0 }), width: width / this.world.scale.x, height: height / this.world.scale.y }
+  }
+
   /** Takes in what the DM can see now and the Table View rectangle, so the Backdrop reaches as far as the eye. */
   private growExtent() {
     const map = this.model?.map
     if (!map) return
-    const a = this.world.toLocal({ x: 0, y: 0 })
-    const b = this.world.toLocal({ x: this.app.screen.width, y: this.app.screen.height })
+    const seen = this.seen()
     const r = this.model!.tableViewRect.mapRect
-    const want = {
-      x: Math.min(a.x, r.x),
-      y: Math.min(a.y, r.y),
-      width: Math.max(b.x, r.x + r.width) - Math.min(a.x, r.x),
-      height: Math.max(b.y, r.y + r.height) - Math.min(a.y, r.y),
-    }
+    const x = Math.min(seen.x, r.x)
+    const y = Math.min(seen.y, r.y)
+    const want = { x, y, width: Math.max(seen.x + seen.width, r.x + r.width) - x, height: Math.max(seen.y + seen.height, r.y + r.height) - y }
     this.extent = grownExtent(this.extent, map, want)
     this.fog.setExtent(this.extent)
   }
 
-  /** Lines whose width stays constant on screen, so they are redrawn when zooming. */
   /** The open Map's Clearings, with the Fog tool's stroke being drawn as if let go now (ADR-0030). */
   private drawClearings() {
     const clearings = this.model?.clearings ?? []
@@ -622,62 +637,104 @@ export class MapView {
     this.fog.setClearings(draft ? [...clearings, draft] : clearings)
   }
 
+  /**
+   * The Areas' outlines, a hidden one's with ticks on its hidden side. They are drawn for a wide margin round what the
+   * DM sees, and kept while the DM pans within it: many Areas have thousands of ticks (#428).
+   */
+  private drawAreaLines(px: number) {
+    const seen = this.seen()
+    const last = this.areaLinesFor
+    if (last?.px === px && contains(last.within, seen)) return
+    const within = { x: seen.x - seen.width / 2, y: seen.y - seen.height / 2, width: seen.width * 2, height: seen.height * 2 }
+    this.areaLinesFor = { px, within }
+
+    const g = this.areaLines.clear()
+    // The selected Areas' lines are on top.
+    const looks = { revealed: [] as (() => void)[], hidden: [] as (() => void)[], selected: [] as (() => void)[] }
+    const ticks = { hidden: [] as [Point, Point][], selected: [] as [Point, Point][] }
+    for (const area of this.model!.areas) {
+      const selected = this.selection.areaIds.includes(area.id)
+      const look = selected ? 'selected' : area.revealed ? 'revealed' : 'hidden'
+      const outlines = area.shapes.map((s) => s.points).filter((points) => points.length >= 2)
+      for (const points of outlines) {
+        // Dashed, so the DM can tell the Shapes are what an Inverse Area leaves out.
+        const dashes = area.inverse ? segmentsIn(dashSegments(points, 10 * px, 6 * px), within) : null
+        looks[look].push(dashes ? () => segments(g, dashes) : () => g.poly(points.flatMap((p) => [p.x, p.y])))
+        if (area.revealed) continue
+        const steps = dashes ?? segmentsIn(edgeSteps(points, 14 * px), within)
+        const others = area.inverse ? outlines.filter((o) => o !== points) : undefined
+        ticks[selected ? 'selected' : 'hidden'].push(...ticksFrom(steps, points, 7 * px, 3 * px, others))
+      }
+    }
+    const colours = { revealed: mapColour('map-area-revealed'), hidden: mapColour('map-area-hidden'), selected: mapColour('map-selection') }
+    const lines: Line[] = []
+    for (const look of ['hidden', 'selected'] as const) {
+      if (ticks[look].length) lines.push({ draw: () => segments(g, ticks[look]), color: colours[look], width: 1.5 * px })
+    }
+    for (const look of ['revealed', 'hidden', 'selected'] as const) {
+      if (looks[look].length) lines.push({ draw: () => looks[look].forEach((draw) => draw()), color: colours[look], width: (look === 'selected' ? 3 : 2) * px })
+    }
+    strokeEdged(g, 1.25 * px, ...lines)
+  }
+
+  /** Lines whose width stays constant on screen, so they are redrawn when zooming. */
   private drawOverlays() {
     if (!this.ready || !this.model) return
     this.growExtent()
     this.drawClearings()
     const px = 1 / this.world.scale.x
-    const { areas, tableViewRect } = this.model
-
-    this.outlines.clear()
-    for (const area of areas) {
-      const selected = this.selection.areaIds.includes(area.id)
-      const stroke = { color: mapColour(selected ? 'map-selection' : area.revealed ? 'map-area-revealed' : 'map-area-hidden'), width: (selected ? 3 : 1.5) * px }
-      for (const shape of area.shapes) {
-        if (shape.points.length < 2) continue
-        if (area.inverse) {
-          // Dashed, so the DM can tell the Shapes are what an Inverse Area leaves out.
-          for (const [a, b] of dashSegments(shape.points, 10 * px, 6 * px)) this.outlines.moveTo(a.x, a.y).lineTo(b.x, b.y)
-        } else this.outlines.poly(shape.points.flatMap((p) => [p.x, p.y]))
-        this.outlines.stroke(stroke)
-      }
-    }
+    const { tableViewRect } = this.model
+    this.drawAreaLines(px)
+    const g = this.outlines.clear()
 
     // The selected Map Piece, while a tool that acts on Map Pieces is active (ADR-0017).
     const piece = this.toolId === 'pieces' || this.toolId === 'calibrate' ? this.model.map?.pieces.find((p) => p.id === this.selection.mapPieceId) : undefined
-    if (piece) this.outlines.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height).stroke({ color: mapColour('map-selection'), width: 3 * px })
+    if (piece) strokeEdged(g, 1.25 * px, { draw: () => g.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height), color: mapColour('map-selection'), width: 3 * px })
 
     const token = this.selection.tokenId ? this.model.tokens.find((t) => t.id === this.selection.tokenId) : undefined
-    if (token) this.outlines.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: mapColour('map-selection'), width: 3 * px })
+    if (token) g.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: mapColour('map-selection'), width: 3 * px })
 
-    // Each unsent Path (ADR-0026): a dashed line with a dot at each waypoint.
+    // Each unsent Path (ADR-0026): a dashed line with a dot at each waypoint, and an arrowhead where the Token will stop.
     for (const t of this.model.tokens) {
-      if (!t.path) continue
-      for (const [a, b] of dashSegments(t.path, 10 * px, 6 * px, false)) this.outlines.moveTo(a.x, a.y).lineTo(b.x, b.y)
-      this.outlines.stroke({ color: mapColour('map-path'), width: 2 * px })
-      for (const p of t.path.slice(1)) this.outlines.circle(p.x, p.y, 4 * px)
-      this.outlines.fill(mapColour('map-path'))
+      const arrow = t.path && arrowhead(t.path, t.diameterPx / 2 + 4 * px, 16 * px)
+      if (!arrow) continue
+      const colour = mapColour('map-path')
+      const dashes = dashSegments(arrow.line, 10 * px, 6 * px, false)
+      strokeEdged(g, 1.5 * px, { draw: () => segments(g, dashes), color: colour, width: 3 * px })
+      for (const p of arrow.line.slice(1, -1)) g.circle(p.x, p.y, 4 * px).fill(colour).stroke({ color: INK, width: 1.5 * px, alignment: 0 })
+      g.poly(arrow.corners.flatMap((p) => [p.x, p.y])).fill(colour).stroke({ color: INK, width: 1.5 * px, join: 'round' })
     }
 
-    // The Table View rectangle, with the edge that is the top of the glass drawn thicker; in another colour when not at Table Scale.
+    // The Table View rectangle, with the edge that is the top of the glass drawn thicker and heavy corners, as a camera
+    // frame has, so it is not taken for an Area; in another colour when not at Table Scale.
     const r = tableViewRect.mapRect
     const zoomed = !isTableScale(tableViewRect.zoom)
     const colour = mapColour(zoomed ? 'map-table-view-zoomed' : 'map-table-view')
-    this.tableViewRectG.clear()
-    this.tableViewRectG.rect(r.x, r.y, r.width, r.height).stroke({ color: colour, width: 2 * px })
+    const frame = this.tableViewRectG.clear()
     const top: [number, number, number, number] = {
       0: [r.x, r.y, r.x + r.width, r.y],
       90: [r.x, r.y + r.height, r.x, r.y],
       180: [r.x + r.width, r.y + r.height, r.x, r.y + r.height],
       270: [r.x + r.width, r.y, r.x + r.width, r.y + r.height],
     }[tableViewRect.rotation] as [number, number, number, number]
-    this.tableViewRectG.moveTo(top[0], top[1]).lineTo(top[2], top[3]).stroke({ color: colour, width: 6 * px })
+    const arm = Math.min(28 * px, r.width / 4, r.height / 4)
+    const heavy = () => {
+      frame.moveTo(top[0], top[1]).lineTo(top[2], top[3])
+      for (const [x, dx] of [[r.x, arm], [r.x + r.width, -arm]]) for (const [y, dy] of [[r.y, arm], [r.y + r.height, -arm]]) frame.moveTo(x + dx, y).lineTo(x, y).lineTo(x, y + dy)
+    }
+    strokeEdged(
+      frame,
+      1.5 * px,
+      { draw: () => frame.rect(r.x, r.y, r.width, r.height), color: colour, width: 2 * px },
+      { draw: heavy, color: colour, width: 6 * px, cap: 'round', join: 'round' },
+    )
+    // Its text, in a tab on the frame.
     this.tableViewRectLabel.scale.set(px)
-    this.tableViewRectLabel.position.set(r.x + 4 * px, r.y - 6 * px)
-    this.tableViewRectLabel.style.fill = colour
+    this.tableViewRectLabel.position.set(r.x + 8 * px, r.y - 6 * px)
     this.tableViewRectLabel.text = zoomed
       ? `Table View · ${zoomLabel(tableViewRect.zoom)}, not Table Scale · top of glass = thick edge`
       : `Table View · top of glass = thick edge`
+    frame.roundRect(r.x - 3 * px, r.y - 27 * px, this.tableViewRectLabel.width + 22 * px, 24 * px, 4 * px).fill(colour).stroke({ color: INK, width: 1.5 * px })
 
     this.drawRuler()
     this.drawPreview(px)
@@ -745,14 +802,16 @@ export class MapView {
     for (const line of preview.lines) {
       const [first, ...rest] = line.points
       if (!first) continue
-      if (line.radius !== undefined) d.circle(first.x, first.y, line.radius)
-      else if (line.dashed) for (const [a, b] of dashSegments(line.points, 10 * px, 6 * px, false)) d.moveTo(a.x, a.y).lineTo(b.x, b.y)
-      else if (line.closed) d.poly(line.points.flatMap((p) => [p.x, p.y]))
-      else {
-        d.moveTo(first.x, first.y)
-        for (const p of rest) d.lineTo(p.x, p.y)
+      const draw = () => {
+        if (line.radius !== undefined) d.circle(first.x, first.y, line.radius)
+        else if (line.dashed) segments(d, dashSegments(line.points, 10 * px, 6 * px, false))
+        else if (line.closed) d.poly(line.points.flatMap((p) => [p.x, p.y]))
+        else {
+          d.moveTo(first.x, first.y)
+          for (const p of rest) d.lineTo(p.x, p.y)
+        }
       }
-      d.stroke({ color: colour, width: 2 * px })
+      strokeEdged(d, 1.25 * px, { draw, color: colour, width: 2 * px })
     }
     for (const { at, radius, style } of preview.dots) {
       d.circle(at.x, at.y, radius * px)

@@ -784,10 +784,11 @@ own, one tile for every marker and preview that shows the texture in the same co
 what stands still in one, Cold's crystals (#450), only once for all colours; an uploaded one loads over IPC and is cut
 into frames there. What the Theme colours on the Map is asked for by role as it is drawn, with `mapColour` (`mapColours.ts`, #422); each window sets them with `setMapColours` and draws again.
 Text on the Map takes `MAP_FONT`, or `MAP_NUMBER_FONT` for a number by itself (`mapFonts.ts`, #425); each window waits for
-`mapFontsReady` before it draws anything.
+`mapFontsReady` before it draws anything. A line or ring that needs a dark edge, to show on a light Map, is stroked with
+`strokeEdged` (`edgedLine.ts`, #428).
 
 - **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
-  `InverseRegion`, `grownExtent`, `mapColour`, `mapFontsReady`.
+  `InverseRegion`, `grownExtent`, `mapColour`, `mapFontsReady`, `strokeEdged`.
 - **Imports:** core, shared (types, `theme.ts`), `renderer/src/api.ts` (image bytes). **Imported by:** renderer-dm,
   renderer-player.
 

@@ -34,8 +34,8 @@ as Session so they match what is stored. No top bar (ADR-0033): tools sit on the
   the Map holds it still until the drag ends, or after a click until `DOUBLE_CLICK_MS` has passed (`settleView`, #216).
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:304`, `:308`, `:413`, `:610`, `:739`, `:939`;
-`src/renderer/src/dm/MapView.ts:54`, `:408`, `:438`, `:453`, `:496`; `src/renderer/src/dm/stableView.ts:16`, `:24`,
+Citations: `src/renderer/src/dm/App.tsx:292`, `:295`, `:400`, `:597`, `:726`, `:926`;
+`src/renderer/src/dm/MapView.ts:53`, `:428`, `:458`, `:473`, `:506`; `src/renderer/src/dm/stableView.ts:16`, `:24`,
 `:32`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`;
 `src/core/types.ts:965`.
 

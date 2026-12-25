@@ -1,5 +1,6 @@
 import { Color, Graphics, Mesh, MeshGeometry, Shader, UniformGroup, type Container } from 'pixi.js'
 import type { EffectMarkerView, Point } from '../../../core/types'
+import { strokeEdged } from './edgedLine'
 import { mapColour } from './mapColours'
 import { noiseGlsl } from './noise'
 
@@ -76,7 +77,7 @@ function mist(outline: Point[], pixelsPerSquare: number, animations: boolean): M
 
 /**
  * Draws a placer (ADR-0008) in the Theme's colour for it: mist in the shape of the marker that will land, a soft glow,
- * and a solid line on its exact edge.
+ * and a solid line on its exact edge, with a dark edge of its own.
  */
 export function drawPlacer(layer: Container, { kind, origin, outline: corners, radiusPx = 0 }: EffectMarkerView, pixelsPerSquare: number, animations: boolean) {
   const outline =
@@ -86,10 +87,10 @@ export function drawPlacer(layer: Container, { kind, origin, outline: corners, r
   const width = Math.max(3, pixelsPerSquare * 0.05)
   const colour = mapColour('map-placer')
   const g = new Graphics()
-  const line = () => g.beginPath().poly(outline.flatMap((p) => [p.x, p.y]))
+  const line = () => g.poly(outline.flatMap((p) => [p.x, p.y]))
   // The glow: strokes on top of each other, so it is strongest at the edge.
   for (let i = 8; i > 0; i--) line().stroke({ color: colour, width: width * (1.6 + i * 0.9), alpha: 0.07, join: 'round' })
-  line().stroke({ color: colour, width, join: 'round' })
+  strokeEdged(g, width * 0.4, { draw: line, color: colour, width, join: 'round' })
   g.beginPath().circle(origin.x, origin.y, pixelsPerSquare * 0.12).fill({ color: colour })
   layer.addChild(mist(outline, pixelsPerSquare, animations), g)
 }
