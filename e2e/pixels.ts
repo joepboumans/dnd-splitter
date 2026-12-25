@@ -8,6 +8,23 @@ export const is = (pixel: number[], hex: string, by = 24) => rgb(hex).every((v, 
 /** Mostly the dark edge of a line, next to a light Map or a light line. */
 export const dark = (pixel: number[]) => Math.max(...pixel) < 130
 
+/** A colour as the browser writes it, "rgb(…)" or "rgba(…)", as its channels and its alpha. */
+export const rgba = (css: string) => {
+  const [r, g, b, a = 1] = css.match(/[\d.]+/g)!.map(Number)
+  return [r, g, b, a]
+}
+
+/** WCAG relative luminance of a colour. */
+const luminance = (colour: number[]) => {
+  const [r, g, b] = colour.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+/** The WCAG contrast of two solid colours, from 1 to 21. */
+export const contrast = (a: number[], b: number[]) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
 /** Gives the Session a Command from the DM View; returns the id of what it created, if anything. */
 export const dispatch = (dm: Page, command: Command) =>
   dm.evaluate(async (command) => {

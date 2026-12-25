@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { contrast, rgb } from '../../e2e/pixels'
 import { currentTheme, DARK, DEFAULT, MAP_ROLES, mapColours, movedFromDark, READY_MADE_THEMES, readThemeFile, themeFile, uniqueThemeName, usableAppearance } from './theme'
 
 describe('reading a Theme file', () => {
@@ -111,16 +112,6 @@ describe('the Map colours (#422)', () => {
   })
 })
 
-/** WCAG relative luminance of a #rrggbb colour. */
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-const contrast = (a: string, b: string) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (hi + 0.05) / (lo + 0.05)
-}
-
 describe('ready-made Themes', () => {
   it('are Default, Dark, Light, Parchment and High contrast, each of Default and Dark in its own colours', () => {
     expect(READY_MADE_THEMES.map((t) => t.name)).toEqual(['Default', 'Dark', 'Light', 'Parchment', 'High contrast'])
@@ -137,7 +128,7 @@ describe('ready-made Themes', () => {
   ] as const
   for (const theme of READY_MADE_THEMES)
     it(`${theme.name} keeps text readable`, () => {
-      for (const [text, on] of pairs) expect({ text, on, readable: contrast(theme.colours[text], theme.colours[on]) >= 4.5 }).toEqual({ text, on, readable: true })
+      for (const [text, on] of pairs) expect({ text, on, readable: contrast(rgb(theme.colours[text]), rgb(theme.colours[on])) >= 4.5 }).toEqual({ text, on, readable: true })
     })
 
   it('Default keeps text readable on the rest of the backgrounds the DM View draws it on too (#417)', () => {
@@ -146,7 +137,7 @@ describe('ready-made Themes', () => {
       ['text', 'chip'], ['heading', 'panel-2'], ['heading', 'chip'], ['heading', 'accent-soft'], ['accent-ink', 'heading'], ['accent', 'panel-2'],
       ['accent', 'accent-soft'], ['accent', 'notice-bg'], ['danger', 'panel-2'], ['danger', 'accent-soft'], ['danger-text', 'panel'], ['amber', 'panel-2'],
     ] as const
-    const tooFaint = more.filter(([text, on]) => contrast(DEFAULT.colours[text], DEFAULT.colours[on]) < 4.5)
+    const tooFaint = more.filter(([text, on]) => contrast(rgb(DEFAULT.colours[text]), rgb(DEFAULT.colours[on])) < 4.5)
     expect(tooFaint).toEqual([])
   })
 })
