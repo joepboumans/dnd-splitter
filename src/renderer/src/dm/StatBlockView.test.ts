@@ -5,7 +5,7 @@ import type { StatBlock, StatBlockFeature } from '../../../core/library'
 import { Features, StatBlockView } from './StatBlockView'
 import { PlaceEffectContext } from './placeEffect'
 
-/** The Stat Block's feature lines as the DM Screen renders them, with Place buttons on. */
+/** The Stat Block's feature lines as the DM View renders them, with Place buttons on. */
 function render(features: StatBlockFeature[]): string {
   return renderToStaticMarkup(
     createElement(PlaceEffectContext.Provider, { value: () => {} }, createElement(Features, { features, section: 'actions', casterTokenId: 'tok-1' })),

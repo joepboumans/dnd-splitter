@@ -1,5 +1,6 @@
-import { isTableScale, MAX_PLAYER_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../../core/playerZoom'
-import type { DmScreenModel, Rotation } from '../../../../core/types'
+import { MinusIcon, PlusIcon } from '@phosphor-icons/react'
+import { isTableScale, MAX_TABLE_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../../core/tableZoom'
+import type { DmViewModel, Rotation } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { Panel } from '../Panel'
 import { SIZE_NAMES } from '../StatBlockView'
@@ -44,8 +45,8 @@ export function ToolPanel({
         <p className="muted small">{info.hint}</p>
       )}
       <DrawTarget target={drawTarget} />
-      {tool === 'viewport' && <ViewportRotation model={model} dispatch={dispatch} />}
-      {tool === 'viewport' && <PlayerZoomOptions model={model} dispatch={dispatch} />}
+      {tool === 'tableViewRect' && <TableViewRectRotation model={model} dispatch={dispatch} />}
+      {tool === 'tableViewRect' && <TableZoomOptions model={model} dispatch={dispatch} />}
       {tool === 'pieces' && <MapPiecesOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} onAddMapPiece={onAddMapPiece} />}
       {tool === 'calibrate' && (
         <CalibrationOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} points={calibrationPoints} onDone={onCalibrated} />
@@ -85,12 +86,12 @@ function FogOptions({
       </div>
       <div className="field">
         <span>Brush</span>
-        <button aria-label="Smaller brush" disabled={brushFt <= FOG_BRUSH_FT.min} onClick={() => setBrushFt(steppedFogBrush(brushFt, -1))} title="Smaller brush ([)">
-          −
+        <button className="icon" aria-label="Smaller brush" disabled={brushFt <= FOG_BRUSH_FT.min} onClick={() => setBrushFt(steppedFogBrush(brushFt, -1))} title="Smaller brush ([)">
+          <MinusIcon size={14} />
         </button>
         <span aria-label="Brush radius">radius {brushFt} ft</span>
-        <button aria-label="Larger brush" disabled={brushFt >= FOG_BRUSH_FT.max} onClick={() => setBrushFt(steppedFogBrush(brushFt, 1))} title="Larger brush (])">
-          +
+        <button className="icon" aria-label="Larger brush" disabled={brushFt >= FOG_BRUSH_FT.max} onClick={() => setBrushFt(steppedFogBrush(brushFt, 1))} title="Larger brush (])">
+          <PlusIcon size={14} />
         </button>
       </div>
       <div className="field">
@@ -106,13 +107,13 @@ function FogOptions({
   )
 }
 
-function ViewportRotation({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
+function TableViewRectRotation({ model, dispatch }: { model: DmViewModel; dispatch: Dispatch }) {
   return (
-    <div className="field">
+    <div className="field turns">
       <span>Rotation</span>
       <div className="segmented">
         {([0, 90, 180, 270] as Rotation[]).map((rotation) => (
-          <button key={rotation} className={model.viewport.rotation === rotation ? 'active' : ''} onClick={() => dispatch({ type: 'rotatePlayerViewport', rotation })}>
+          <button key={rotation} className={model.tableViewRect.rotation === rotation ? 'active' : ''} onClick={() => dispatch({ type: 'rotateTableViewRect', rotation })}>
             {rotation}°
           </button>
         ))}
@@ -122,31 +123,31 @@ function ViewportRotation({ model, dispatch }: { model: DmScreenModel; dispatch:
 }
 
 /**
- * The Player Zoom: a slider on a log scale with a tick at each notch, which it snaps to, plus Table Scale and Fit Map
+ * The Table Zoom: a slider on a log scale with a tick at each notch, which it snaps to, plus Table Scale and Fit Map
  * (ADR 0009).
  */
-function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch: Dispatch }) {
-  const { zoom } = model.viewport
-  const { min, fit } = model.playerZoom
+function TableZoomOptions({ model, dispatch }: { model: DmViewModel; dispatch: Dispatch }) {
+  const { zoom } = model.tableViewRect
+  const { min, fit } = model.tableZoom
   const zoomed = !isTableScale(zoom)
   return (
     <>
       <div className="field">
-        <span>Player Zoom</span>
+        <span>Table Zoom</span>
         <input
           type="range"
-          aria-label="Player Zoom"
+          aria-label="Table Zoom"
           min={Math.log2(min)}
-          max={Math.log2(MAX_PLAYER_ZOOM)}
+          max={Math.log2(MAX_TABLE_ZOOM)}
           step="any"
-          list="player-zoom-notches"
+          list="table-zoom-notches"
           value={Math.log2(zoom)}
           onChange={(e) => {
             const next = snapZoom(2 ** Number(e.target.value))
-            if (next !== zoom) dispatch({ type: 'zoomPlayerViewport', zoom: next })
+            if (next !== zoom) dispatch({ type: 'zoomTableViewRect', zoom: next })
           }}
         />
-        <datalist id="player-zoom-notches">
+        <datalist id="table-zoom-notches">
           {ZOOM_NOTCHES.filter((n) => n >= min).map((n) => (
             <option key={n} value={Math.log2(n)} />
           ))}
@@ -155,10 +156,10 @@ function PlayerZoomOptions({ model, dispatch }: { model: DmScreenModel; dispatch
       </div>
       <div className="field">
         <span />
-        <button disabled={!zoomed} onClick={() => dispatch({ type: 'zoomPlayerViewport', zoom: 1 })} title="Back to one Square per inch, for combat (0)">
+        <button disabled={!zoomed} onClick={() => dispatch({ type: 'zoomTableViewRect', zoom: 1 })} title="Back to one Square per inch, for combat (0)">
           Table Scale
         </button>
-        <button disabled={fit === null} onClick={() => dispatch({ type: 'fitPlayerViewportToMap' })} title="Show the whole Map on the Player Display">
+        <button disabled={fit === null} onClick={() => dispatch({ type: 'fitTableViewRectToMap' })} title="Show the whole Map on the Table Display">
           Fit Map
         </button>
       </div>

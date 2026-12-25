@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-22 2394e88
+status: verified: 2026-12-24 9305810
 title: Library
 entity: src/main/libraryStore.ts
 description: "The DM's app-wide store of Stat Blocks, Spells, Lair Actions and more (ADR-0011)."
@@ -32,13 +32,13 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
 - Import cycle: `library.ts` ↔ `libraryLairActions.ts`.
 - Filters and search: `searchStatBlocks`, `filterStatBlocks`, `LibraryFilters` (ADR-0023).
 
-Citations: `src/core/library.ts:13`, `:14`, `:108`, `:129`, `:482`, `:528`, `:786`; `src/main/libraryStore.ts:81`, `:88`,
-`:102`, `:212`, `:383`, `:421`, `:539`; `src/main/index.ts:616`, `:619`, `:651`, `:871`.
+Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:483`, `:529`, `:787`; `src/main/libraryStore.ts:83`, `:90`,
+`:104`, `:215`, `:389`, `:427`, `:573`; `src/main/index.ts:624`, `:627`, `:659`, `:930`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
 
 ## Connected to
 
 - **owns:** [Stat Block](stat-block.md)s, [Spell](spell.md)s, [Feature Template](feature-template.md)s, Lair Actions lists,
-  [Custom Condition](../combat/custom-condition.md)s, [Condition Icon](condition-icon.md)s, [Marker Texture](../effects/marker-texture.md) uploads.
+  [Custom Condition](../combat/custom-condition.md)s, [Condition Icon](condition-icon.md)s, [Marker Texture](../effects/marker-texture.md)s: chosen built-in ones, uploads, kept uploads and defaults put back.
 - **owned-by:** the DM's computer (settings), not a Project.
 - **joins:** [Converter](converter.md) (imports, exports), [Project](../project/project.md) (intake on open, copies on place).
 - **looks-like-but-is-not:** a [Project file](../project/project-file.md).
@@ -49,13 +49,13 @@ Citations: `src/core/library.ts:13`, `:14`, `:108`, `:129`, `:482`, `:528`, `:78
   `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryDrawer.tsx`, `src/core/library.test.ts`,
   `src/main/libraryStore.test.ts`.
 - **Does not hit:** placed Tokens, which keep their own Stat Block copies. It does reach open Projects through
-  Condition Icons and Marker Textures: the Library's win over the Project's (`useLibraryArt`, `src/main/index.ts:670`).
+  Condition Icons and Marker Textures: the Library's win over the Project's (`useLibraryArt`, `src/main/index.ts:678`).
 
 ## Surfaces
 
 | Surface | Role |
 |---|---|
-| DM Screen | Library drawer, imports, exports |
+| DM View | Library drawer, imports, exports |
 | the Library folder | read and written by main; the DM may edit it by hand |
 | outside: hand edits | unknown fields are kept; a newer `schemaVersion` refuses the file |
 

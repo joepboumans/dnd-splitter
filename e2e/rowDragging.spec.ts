@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp, settled } from './electronApp'
+import { showTableViewWindow, windowFor, withApp, settled } from './electronApp'
 import { solidPng } from './pngFixture'
 
 // Dragging rows and whole Groups by their Grip (ADR-0018): the row follows the pointer and the list opens a gap where
@@ -14,6 +14,8 @@ const box = async (l: Locator) => (await l.boundingBox())!
 async function lift(dm: Page, grip: Locator) {
   // Rows slide after a drop or Escape; press the grip where it ends up, not where it is mid-slide.
   await settled(dm)
+  // The list takes no new drag until the last one is over, a moment after its rows stop sliding.
+  await expect(dm.locator('.drag-sliding, .drag-dropped')).toHaveCount(0)
   const g = await box(grip)
   const x = g.x + g.width / 2
   const y = g.y + g.height / 2
@@ -123,7 +125,7 @@ test('on the Start combat screen a dragged row joins or leaves a Group by its ga
 test('in the Combat Tracker rows and Groups drag the same way, and players see only the drop', () =>
   withApp(async (app, dm) => {
     const { goblins, aria } = await arena(dm)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     // Aria, Goblin 2, then the Group of Goblins 1 and 3 at 20.

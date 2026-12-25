@@ -5,8 +5,8 @@ import { emptySelection, selectAreas, selectMarker, selectToken, type Selection 
 const twoTokens: Selection = { areaIds: [], markerId: null, tokenId: 'a', tokenIds: ['a', 'b'] }
 
 describe('which thing an arrow key moves', () => {
-  it('in the Player Viewport tool nudges the Player Viewport, even with something selected', () => {
-    expect(arrowMove('ArrowRight', 'viewport', selectToken('t1'))).toEqual({ kind: 'playerViewport', by: { col: 1, row: 0 } })
+  it('in the Table View tool nudges the Table View rectangle, even with something selected', () => {
+    expect(arrowMove('ArrowRight', 'tableViewRect', selectToken('t1'))).toEqual({ kind: 'tableViewRect', by: { col: 1, row: 0 } })
   })
 
   it('else moves the selected Token one Square', () => {
@@ -30,7 +30,7 @@ describe('which thing an arrow key moves', () => {
     })
   })
 
-  it('with no Token or Effect Marker selected pans the DM Screen view', () => {
+  it('with no Token or Effect Marker selected pans the DM View', () => {
     expect(arrowMove('ArrowRight', 'select', emptySelection)).toEqual({ kind: 'pan', by: { col: 1, row: 0 } })
     expect(arrowMove('ArrowUp', 'select', selectAreas(['area-1']))).toEqual({ kind: 'pan', by: { col: 0, row: -1 } })
   })

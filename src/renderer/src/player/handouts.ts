@@ -1,4 +1,4 @@
-// The Handouts on the Player Screen (#319): HTML cards over everything, so over Fog too, upright like the Token Labels.
+// The Handouts on the Table View window (#319): HTML cards over everything, so over Fog too, upright like the Token Labels.
 import type { Container } from 'pixi.js'
 import type { HandoutView } from '../../../core/types'
 import { api } from '../api'
@@ -45,7 +45,7 @@ export function handoutLayer() {
         }),
       )
     },
-    /** Places the cards on the Map as `world` draws it, inside the Player Display's `box` on the window. */
+    /** Places the cards on the Map as `world` draws it, inside the Table Display's `box` on the window. */
     layout(world: Container, box: { left: number; top: number; width: number; height: number }) {
       Object.assign(root.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
       shown.forEach((h, i) => {

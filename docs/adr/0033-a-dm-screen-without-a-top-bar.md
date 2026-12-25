@@ -13,6 +13,9 @@ Markers button._
 _Amended by ADR-0038, from v1.5: the Map fills the window. The Tool Rail becomes the Hotbar and the Dock, the right
 panel goes, the Turn box moves under the Combat Tracker, and Undo and Redo leave the Send box._
 
+_Amended by [#439](https://github.com/joepboumans/dnd-splitter/issues/439): outside Combat the Combat Tracker's header has
+one more icon, Rest all PCs, when a PC has a Character Sheet. It is still one row at 280 px._
+
 The top bar held a handful of icons on the right and Send, and was otherwise empty, yet it pushed the Map down by a full
 row; during Combat the Turn banner pushed it down by about another 100 px, and the Combat Tracker's header wrapped onto
 four rows. The Map is what the DM looks at, so the DM Screen gives it back its height: the top bar goes, the Map tabs row

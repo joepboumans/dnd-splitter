@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderOpen, FolderPlus, Image as ImageIcon, PanelLeftClose, PanelLeftOpen, Search, Undo2 } from 'lucide-react'
+import { ArrowUUpLeftIcon, CaretDoubleLeftIcon, CaretDoubleRightIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react'
 import { linkSafeName } from '../../../core/linkSafeName'
 import { isImagePath } from '../../../core/noteLinks'
@@ -14,13 +14,14 @@ const depthOf = (path: string) => path.split('/').length - 1
 type Naming = { kind: 'note' | 'folder'; parent: string } | { kind: 'rename'; path: string } | null
 
 /** The tree's right-click menu, at the pointer. `path` null: the empty part of the tree, the Notes folder itself. */
-function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onFixName, onMove, onDelete, onClose }: {
+function TreeMenu({ at, path, where, onNew, onAddFiles, onImportNotion, onRename, onFixName, onMove, onDelete, onClose }: {
   at: { x: number; y: number }
   path: string | null
   /** The folder New Note here makes the Note in, for the hint. */
   where: string
   onNew: (kind: 'note' | 'folder') => void
   onAddFiles: () => void
+  onImportNotion: () => void
   onRename: () => void
   /** Rename to fix links (#333), for a name with `[ ] # ^ |` in it. */
   onFixName: () => void
@@ -41,6 +42,7 @@ function TreeMenu({ at, path, where, onNew, onAddFiles, onRename, onFixName, onM
       {item('New Note here', () => onNew('note'), false, `In ${where || 'the Notes folder'}`)}
       {item('New folder here', () => onNew('folder'), false, `In ${where || 'the Notes folder'}`)}
       {item('Add files here…', onAddFiles, false, `Pick files on the computer to copy into ${where || 'the Notes folder'}`)}
+      {item('Import from Notion…', onImportNotion, false, 'Copy the pages of a Notion export into a folder in the Notes folder, or update them')}
       {path && (
         <>
           <hr />
@@ -81,7 +83,7 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
       <ul className="list" role="listbox" aria-label="Folders">
         {choices.map((f, i) => (
           <li key={f || '/'} role="option" aria-selected={i === picked} aria-disabled={f === here} className={`${i === picked ? 'selected' : ''} ${f === here ? 'muted' : ''}`} onMouseEnter={() => setAt(i)} onClick={() => pick(f)}>
-            <Folder size={14} /> {f ? f.split('/').join(' / ') : 'Notes folder (top level)'}
+            <FolderIcon size={14} /> {f ? f.split('/').join(' / ') : 'Notes folder (top level)'}
             {f === here && <span className="muted small"> · here now</span>}
           </li>
         ))}
@@ -96,7 +98,7 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
  * named in place, drag and drop onto folders (files from the computer too, #326), Move to…, F2 and Del, and Undo (Ctrl+Z in the tree) for create, rename,
  * move and delete. Delete moves to `.trash` in the Notes folder, after asking.
  */
-export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onSearch, onChooseFolder, ask, onError, refresh, filesAdded, beforeMove, afterMove }: {
+export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onSearch, onChooseFolder, onImportNotion, ask, onError, refresh, filesAdded, beforeMove, afterMove }: {
   /** The Project's Notes folder, for its name. */
   folder: string | null
   entries: NoteEntry[] | null
@@ -109,6 +111,8 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   onOpen: (path: string) => Promise<boolean>
   onSearch: () => void
   onChooseFolder: () => void
+  /** Opens the import box of Import from Notion…. */
+  onImportNotion: () => void
   ask: Ask
   onError: (message: string) => void
   /** Lists the Notes folder again. */
@@ -307,13 +311,13 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     return (
       <div className="notes-tree-bar" onClick={(e) => e.target === e.currentTarget && onShow(true)} title="Show the Notes tree">
         <button className="icon" aria-label="Show the Notes tree" title="Show the Notes tree" onClick={() => onShow(true)}>
-          <PanelLeftOpen size={16} />
+          <CaretDoubleRightIcon size={16} />
         </button>
         <button className="icon" aria-label="New Note" title={`New Note\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('note', folderFor(target))}>
-          <FilePlus size={16} />
+          <FilePlusIcon size={16} />
         </button>
         <button className="icon" aria-label="Search all" title="Search all (Ctrl+Space)" onClick={onSearch}>
-          <Search size={16} />
+          <MagnifyingGlassIcon size={16} />
         </button>
       </div>
     )
@@ -375,7 +379,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
             setCollapsed(next)
           }}
         >
-          {e.folder ? collapsed.has(e.path) ? <ChevronRight size={14} /> : <ChevronDown size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileText size={14} className="muted" />}
+          {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
           {e.folder || !/\.md$/i.test(e.path) ? nameOf(e.path) : shownName(e.path)}
         </button>
       </li>,
@@ -398,22 +402,22 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     >
       <div className="row notes-tree-head">
         <button className="icon" aria-label="Fold the Notes tree" title="Fold the tree to a bar" onClick={() => onShow(false)}>
-          <PanelLeftClose size={16} />
+          <CaretDoubleLeftIcon size={16} />
         </button>
         <span className="muted small library-folder" title={folder ?? undefined}>
           {folder ? nameOf(folder.replace(/[\\/]+$/, '').replace(/\\/g, '/')) : 'Loading…'}
         </span>
         <button className="icon" aria-label="New Note" title={`New Note\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('note', folderFor(target))}>
-          <FilePlus size={16} />
+          <FilePlusIcon size={16} />
         </button>
         <button className="icon" aria-label="New folder" title={`New folder\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('folder', folderFor(target))}>
-          <FolderPlus size={16} />
+          <FolderPlusIcon size={16} />
         </button>
         <button className="icon" aria-label="Search all" title="Search all (Ctrl+Space)" onClick={onSearch}>
-          <Search size={16} />
+          <MagnifyingGlassIcon size={16} />
         </button>
         <button className="icon" aria-label="Choose Notes folder" title="Choose another Notes folder" onClick={onChooseFolder}>
-          <FolderOpen size={16} />
+          <FolderOpenIcon size={16} />
         </button>
       </div>
       <ul
@@ -434,7 +438,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
         <div className="notes-undo small">
           <span className="muted">{lastUndo.label}</span>
           <button className="small" title="Undo (Ctrl+Z in the tree)" onClick={() => void undo()}>
-            <Undo2 size={14} /> Undo
+            <ArrowUUpLeftIcon size={14} /> Undo
           </button>
         </div>
       )}
@@ -446,6 +450,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           onClose={() => setMenu(null)}
           onNew={(kind) => startNew(kind, folderFor(menu.path))}
           onAddFiles={() => void pickInto(folderFor(menu.path))}
+          onImportNotion={onImportNotion}
           onRename={() => menu.path && setNaming({ kind: 'rename', path: menu.path })}
           onFixName={() => {
             if (!menu.path) return

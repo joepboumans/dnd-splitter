@@ -19,7 +19,7 @@ export class LiveMarkerDrag {
   /**
    * Call on every pointer move with the in-progress Effect Marker, or null when the drag would change nothing (such
    * as a move back to where it started). Sends only when it differs from what players see. Effect Markers hidden
-   * from players are never sent. `markers` are the DM Screen's current Effect Markers.
+   * from players are never sent. `markers` are the DM View's current Effect Markers.
    */
   show(inProgress: InProgressEffectMarker | null, markers: EffectMarkerView[]) {
     const visible = inProgress && shownToPlayers(inProgress, markers) ? inProgress : null

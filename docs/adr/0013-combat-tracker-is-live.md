@@ -16,6 +16,8 @@ _Amended by [#269](https://github.com/joepboumans/dnd-splitter/issues/269): a mo
 
 _Amended by [#192](https://github.com/joepboumans/dnd-splitter/issues/192): a Concentrating Combatant's Token shows the Concentration ring on both screens ("Token marks" below)._
 
+_Amended by [#277](https://github.com/joepboumans/dnd-splitter/issues/277): a PC is a name and, if the DM imports one, a Character Sheet that only the DM sees; players still track their own HP ("Combatants" below)._
+
 The combat tracker lives in the DM Screen's right panel while combat is active, and every tracker change reaches the
 Player Screen at once, without Send: the Turn Order Strip, whose turn it is, Health Descriptions, Conditions and Effect
 Markers placed from a Stat Block. Combat moves fast and players watch the strip to know when they're up, so a Send after
@@ -45,7 +47,8 @@ still be set up in secret. A Combatant whose Token has not been Sent yet doesn't
   whose Stat Block has the optional `lairActions` field, headed by the NPC's name, plus standalone lair actions the DM
   types. One "used this round" tick.
 - **Area effects**: an action, trait or spell with an area gets a "place" button that makes a labelled Effect Marker,
-  coloured by damage type. Cones and lines start at the caster's Token; spheres and cubes follow the mouse. Areas come
+  coloured by damage type. Cones and lines start at the caster's Token; spheres and cubes follow the mouse (_amended by #441 and #442_: a PC has
+  no Token, so all it casts from its Character Sheet follows the mouse, with the PC as the caster). Areas come
   from an optional schema field, else the action text, else a built-in SRD 5.1 spell table copied at build time from
   5e-bits/5e-database (MIT, SRD content under the OGL 1.0a); cylinders draw as circles. Instantaneous effects clear when
   the turn moves on; others can expire like Conditions, with a notice. The DM can always delete one early.

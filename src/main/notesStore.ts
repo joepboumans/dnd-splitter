@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { open, readFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { linkSafeName } from '../core/linkSafeName'
 import { rewriteLinks } from '../core/noteLinks'
 import type { NoteEntry } from '../shared/api'
+import { relinked } from './notionImport/stamp'
 import { writeFileAtomic } from './projectStore'
 
 /** What a Note link may open in the computer's default app: documents and media only, so a link can never run a program. */
@@ -18,7 +19,7 @@ const OPENABLE = new Set(
 export class NotesStore {
   constructor(readonly folder: string) {}
 
-  // A lexical check; `real` also follows symlinks, for paths that leave the app (adding a file, opening one).
+  // A lexical check; `real` also follows symlinks, for what writes a file or opens one outside the app.
   private inside(path: string): string {
     const absolute = resolve(this.folder, path)
     if (!within(this.folder, absolute)) throw new Error(`${path || 'That'} is outside the Notes folder`)
@@ -33,6 +34,13 @@ export class NotesStore {
     const real = resolve(realpathSync(existing), relative(existing, absolute))
     if (!within(realpathSync(this.folder), real)) throw new Error(`${path} is outside the Notes folder`)
     return real
+  }
+
+  /** Where a save writes `path`: its real folder, but its own name, as a save puts a file in place of a symlink there. */
+  private savePath(path: string): string {
+    const absolute = this.inside(path)
+    const folder = relative(this.folder, dirname(absolute))
+    return folder ? resolve(this.real(folder), basename(absolute)) : absolute
   }
 
   /** Every file and folder, depth first, each folder's entries sorted by name; hidden ones (`.obsidian`, `.trash`) are left out. */
@@ -61,18 +69,32 @@ export class NotesStore {
     return new Uint8Array(readFileSync(this.inside(path)))
   }
 
-  write(path: string, text: string) {
-    writeFileAtomic(this.inside(path), new TextEncoder().encode(text))
+  write(path: string, content: string | Uint8Array) {
+    writeFileAtomic(this.savePath(path), typeof content === 'string' ? new TextEncoder().encode(content) : content)
   }
 
-  createNote(path: string, text = '') {
-    const absolute = this.inside(path)
+  createNote(path: string, content: string | Uint8Array = '') {
+    const absolute = this.savePath(path)
     mkdirSync(dirname(absolute), { recursive: true })
     try {
-      writeFileSync(absolute, text, { flag: 'wx' })
+      writeFileSync(absolute, content, { flag: 'wx' })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new Error(`${path} already exists`, { cause: error })
       throw error
+    }
+  }
+
+  /**
+   * `createNote` with the bytes of the file at `source`, a piece at a time, so its size doesn't matter. An error or
+   * `signal` leaves the start of it at `path`.
+   */
+  async createCopy(path: string, source: string, signal?: AbortSignal) {
+    this.createNote(path)
+    const copy = await open(this.savePath(path), 'a')
+    try {
+      for await (const piece of createReadStream(source, { signal })) await copy.appendFile(piece as Buffer)
+    } finally {
+      await copy.close()
     }
   }
 
@@ -152,7 +174,7 @@ export class NotesStore {
       const now = moves.get(path) ?? path
       const text = this.read(now)
       const rewritten = rewriteLinks(text, path, before, moves)
-      if (rewritten !== text) this.write(now, rewritten)
+      if (rewritten !== text) this.write(now, relinked(Buffer.from(text), Buffer.from(rewritten)))
     }
   }
 

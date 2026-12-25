@@ -1,6 +1,6 @@
-// The Turn Order Strip (ADR-0013, ADR-0014): an HTML overlay above the Map, on one physical edge of the Player Display,
-// drawn as a hand of cards sized at Table Scale. It sits outside the pixi world, so it does not turn with the Player
-// Viewport, and keeps Table Scale whatever the Player Zoom. Cards show their side and health in colour (ADR-0027).
+// The Turn Order Strip (ADR-0013, ADR-0014): an HTML overlay above the Map, on one physical edge of the Table Display,
+// drawn as a hand of cards sized at Table Scale. It sits outside the pixi world, so it does not turn with the Table
+// View rectangle, and keeps Table Scale whatever the Table Zoom. Cards show their side and health in colour (ADR-0027).
 import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, StripEdge, TurnOrderStripView } from '../../../core/types'
 import { handLayout } from './stripLayout'
@@ -82,7 +82,7 @@ const STYLE = `
 .turn-order-strip .flash-better { animation: strip-flash-better ${FLASH_MS}ms ease-out; }
 `
 
-/** Draws the Turn Order Strip into the page; `draw` again on every Player Screen model or layout change. */
+/** Draws the Turn Order Strip into the page; `draw` again on every Table View window model or layout change. */
 export class TurnOrderStrip {
   private readonly root = document.createElement('div')
   private readonly round = document.createElement('div')
@@ -109,8 +109,8 @@ export class TurnOrderStrip {
   }
 
   /**
-   * Shows `strip` (or nothing while there is no Combat) on its edge of `box`, the Player Display's rectangle in CSS
-   * pixels; `scale` is CSS pixels per Player Display pixel, and `inchPx` Player Display pixels per inch (Table Scale).
+   * Shows `strip` (or nothing while there is no Combat) on its edge of `box`, the Table Display's rectangle in CSS
+   * pixels; `scale` is CSS pixels per Table Display pixel, and `inchPx` Table Display pixels per inch (Table Scale).
    */
   draw(strip: TurnOrderStripView | null, box: Box, scale: number, inchPx: number) {
     this.last = [strip, box, scale, inchPx]

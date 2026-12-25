@@ -58,7 +58,7 @@ export function fakeDd2vtt(opts: {
 
 /**
  * A Project saved now, unzipped and laid out as format 17 stored it, before a Project held several Maps (ADR-0029):
- * the one Map's parts in `prep` beside the shared ones, its Reveal State, Player Viewport and last Send at the top
+ * the one Map's parts in `prep` beside the shared ones, its Reveal State, Table View rectangle and last Send at the top
  * level, and the Map's id as `mapId`. Only for a Project of one Map. Change the state and `formatVersion` further for
  * older formats.
  */

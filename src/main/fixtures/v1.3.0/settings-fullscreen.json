@@ -1,0 +1,29 @@
+{
+  "lastProjectPath": "C:/Games/Crypt.dndsplit",
+  "playerDisplayId": 2779098405,
+  "resolutionOverride": {
+    "widthPx": 3840,
+    "heightPx": 2160
+  },
+  "diagonalUnit": "cm",
+  "libraryFolder": null,
+  "panelWidths": {
+    "rightPanel": 330,
+    "libraryDrawer": 380,
+    "notesDrawer": 0,
+    "combatTracker": 440,
+    "detailWindow": 400
+  },
+  "appearance": {
+    "themeName": "Dark",
+    "custom": []
+  },
+  "checkForUpdates": true,
+  "tourSeen": true,
+  "lastNotesFolder": null,
+  "notesPane": {
+    "floating": false,
+    "float": null
+  },
+  "animations": true
+}

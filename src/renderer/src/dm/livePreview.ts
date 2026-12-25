@@ -1,7 +1,10 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { syntaxTree } from '@codemirror/language'
 import { EditorState, type ChangeSpec, type Extension, type Range, type SelectionRange } from '@codemirror/state'
+import { CheckIcon } from '@phosphor-icons/react'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { LibraryEntry } from '../../../core/libraryRefs'
 import { isImagePath, parseLinks, type NoteLink } from '../../../core/noteLinks'
 import { embedsNote } from './noteRender'
@@ -30,7 +33,7 @@ export interface LivePreviewHost {
 export const livePreviewLanguage = markdown({ base: markdownLanguage })
 
 const CALLOUT = /^(\s*>\s*)\[!(\w+)\]([+-]?)\s*/
-const CHECK = '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+const CHECK = renderToStaticMarkup(createElement(CheckIcon, { size: '100%', 'aria-hidden': true }))
 
 /** Ticks or unticks the task whose `[ ]` / `[x]` has its middle character at `at`: that one character only. */
 export const tickChange = (ticked: boolean, at: number): ChangeSpec => ({ from: at, to: at + 1, insert: ticked ? ' ' : 'x' })
@@ -270,32 +273,61 @@ export function previewDecorations(
       const l = doc.lineAt(pos)
       for (const link of parseLinks(l.text)) {
         if (link.kind === 'markdown') continue
-        const entry = link.kind === 'library' ? (host.library?.(link) ?? null) : null
         const start = l.from + link.start
         const end = start + link.text.length
-        if (link.embed) {
+        const embedded = link.embed ? host.resolve(link) : null
+        // `![[rules.pdf]]`, a file the app can't show in place, reads as a link that opens it (#369).
+        const opensFile = link.kind === 'wiki' && !!embedded && !isImagePath(embedded) && !embedsNote(link, embedded)
+        if (link.embed && !opensFile) {
           // An Embed of a Note is drawn by noteEmbeds (#312).
-          if (embedsNote(link, host.resolve(link))) continue
+          if (embedsNote(link, embedded)) continue
           if (near(start, end)) mark(start, end, 'cm-lp-mark')
           else image(link, link.alias ?? link.target, start, end)
           continue
         }
-        const cls = (link.kind === 'library' ? entry : host.resolve(link)) !== null ? 'cm-lp-link cm-lp-wikilink' : 'cm-lp-link cm-lp-missing'
+        const { text, cls, missing } = shownLink(host, link)
         if (near(start, end)) {
           // `[[`, `]]` and an alias's `target|` go faint; the shown name keeps its link look.
-          const shownFrom = link.alias !== undefined ? end - 2 - link.alias.length : start + 2
+          const shownFrom = link.alias !== undefined ? end - 2 - link.alias.length : start + (link.embed ? 3 : 2)
           mark(start, shownFrom, 'cm-lp-mark')
           mark(shownFrom, end - 2, cls)
           mark(end - 2, end, 'cm-lp-mark')
         } else {
-          const shown = link.alias ?? entry?.name ?? (link.target ? link.target + (link.heading ? ` › ${link.heading}` : '') : (link.heading ?? ''))
-          widget(start, end, new TextWidget(shown, cls, cls.includes('missing') ? undefined : link.text))
+          widget(start, end, new TextWidget(text, cls, missing ? undefined : link.text))
         }
       }
       pos = l.to + 1
     }
   }
   return out
+}
+
+/** What a rendered wikilink or Library reference shows, and its classes; `missing` when it leads nowhere. */
+export function shownLink(host: Pick<LivePreviewHost, 'resolve' | 'library'>, link: NoteLink): { text: string; cls: string; missing: boolean } {
+  const entry = link.kind === 'library' ? (host.library?.(link) ?? null) : null
+  const missing = (link.kind === 'library' ? entry : host.resolve(link)) === null
+  return {
+    text: link.alias ?? entry?.name ?? (link.target ? link.target + (link.heading ? ` › ${link.heading}` : '') : (link.heading ?? '')),
+    cls: missing ? 'cm-lp-link cm-lp-missing' : 'cm-lp-link cm-lp-wikilink',
+    missing,
+  }
+}
+
+/** Follows a rendered link the DM pressed on, with Ctrl anew; false when it leads nowhere or Ctrl+click is for editing it. */
+export function followLink(host: LivePreviewHost, link: NoteLink, e: MouseEvent): boolean {
+  const mod = e.ctrlKey || e.metaKey
+  if (mod && !host.openNew) return false
+  const entry = link.kind === 'library' && host.library?.(link)
+  if (entry && host.openLibrary) {
+    e.preventDefault()
+    host.openLibrary(entry)
+    return true
+  }
+  const path = host.resolve(link)
+  if (!path) return false
+  e.preventDefault()
+  ;(mod ? host.openNew! : host.open)(link, path)
+  return true
 }
 
 /** The live preview: Markdown, the decorations, and link clicks. */
@@ -320,20 +352,8 @@ export function livePreview(host: LivePreviewHost): Extension {
           mousedown(e) {
             const a = (e.target as HTMLElement).closest('[data-lp-href]') as HTMLElement | null
             // A plain click follows a rendered link; Ctrl+click opens it anew, or puts the cursor in it to edit. A link holding the cursor carries no href.
-            const mod = e.ctrlKey || e.metaKey
-            if (!a || (mod && !host.openNew)) return false
-            const link = parseLinks(a.dataset.lpHref!)[0]
-            const entry = link?.kind === 'library' && host.library?.(link)
-            if (entry && host.openLibrary) {
-              e.preventDefault()
-              host.openLibrary(entry)
-              return true
-            }
-            const path = link && host.resolve(link)
-            if (!path) return false
-            e.preventDefault()
-            ;(mod ? host.openNew! : host.open)(link, path)
-            return true
+            const link = a && parseLinks(a.dataset.lpHref!)[0]
+            return !!link && followLink(host, link, e)
           },
         },
       },

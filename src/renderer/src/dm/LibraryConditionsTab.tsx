@@ -1,7 +1,7 @@
-import { RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowCounterClockwiseIcon, TrashIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { FIVE_E_CONDITIONS, fiveELabel, type ConditionIconTarget, type CustomCondition } from '../../../core/conditions'
-import type { DmScreenModel } from '../../../core/types'
+import type { DmViewModel } from '../../../core/types'
 import type { LibraryResponse, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { IconPreview } from './ConditionIconPreview'
@@ -25,7 +25,7 @@ export function LibraryConditionsTab({
   /** The Condition a Library reference opened (#327), selected and scrolled to; a new object each time. */
   reveal?: { id: string } | null
   /** The 5e conditions' replaced icons, by the Library or the open Project. */
-  fiveEIcons: DmScreenModel['fiveEIcons']
+  fiveEIcons: DmViewModel['fiveEIcons']
   onChanged: (library: LibraryView) => void
   onError: (error: string) => void
 }) {
@@ -64,7 +64,7 @@ export function LibraryConditionsTab({
                 </td>
                 <td className="reset">
                   <button className="icon small" aria-label={`Back to built-in for ${fiveELabel(id)}`} title="Back to the built-in icon" disabled={!fiveEIcons[id]} onClick={() => void api.library({ type: 'setConditionIcon', target, webp: null }).then(show)}>
-                    <RotateCcw size={12} />
+                    <ArrowCounterClockwiseIcon size={12} />
                   </button>
                 </td>
               </tr>
@@ -95,12 +95,12 @@ export function LibraryConditionsTab({
                 </td>
                 <td className="reset">
                   <button className="icon small" aria-label={`Remove the icon of ${s.name}`} title="Show its two letters again" disabled={!s.icon} onClick={() => void api.library({ type: 'setConditionIcon', target, webp: null }).then(show)}>
-                    <RotateCcw size={12} />
+                    <ArrowCounterClockwiseIcon size={12} />
                   </button>
                 </td>
                 <td>
                   <button className="small danger" aria-label={`Delete ${s.name}`} title="Take it off the Library's list; chips already placed stay" onClick={() => void remove(s.name)}>
-                    <Trash2 size={12} /> Delete
+                    <TrashIcon size={12} /> Delete
                   </button>
                 </td>
               </tr>

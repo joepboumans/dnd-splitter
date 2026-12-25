@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -43,6 +43,15 @@ describe('the Notes folder', () => {
     store.write('Loot.md', 'gold, a +1 dagger')
 
     expect(text('Loot.md')).toBe('gold, a +1 dagger')
+  })
+
+  it('leaves no temporary file behind when a Note cannot be written', () => {
+    // Nothing can be renamed over a folder; on Windows a read-only Note fails the same way.
+    store.createFolder('Loot.md')
+
+    expect(() => store.write('Loot.md', 'gold')).toThrow()
+
+    expect(readdirSync(folder)).toEqual(['Loot.md'])
   })
 
   it('creates a Note and a folder, refusing ones that already exist', () => {
@@ -252,7 +261,7 @@ describe('adding a dropped or pasted file (#326)', () => {
     }
   })
 
-  it('refuses a symlink in the folder that points outside it, for opening and adding', () => {
+  it('refuses a symlink in the folder that points outside it, for opening, adding and writing', () => {
     const outside = mkdtempSync(join(tmpdir(), 'dnd-splitter-outside-'))
     try {
       writeFileSync(join(outside, 'secret.pdf'), 'x')
@@ -260,7 +269,10 @@ describe('adding a dropped or pasted file (#326)', () => {
       symlinkSync(outside, join(folder, 'link'), 'junction')
       expect(() => store.openablePath('link/secret.pdf')).toThrow(/outside/)
       expect(() => store.addFile('link', 'x.pdf', bytes('x'))).toThrow(/outside/)
-      expect(existsSync(join(outside, 'x.pdf'))).toBe(false)
+      expect(() => store.createNote('link/New/Note.md', 'x')).toThrow(/outside/)
+      expect(() => store.write('link/secret.pdf', 'y')).toThrow(/outside/)
+      expect(readdirSync(outside)).toEqual(['secret.pdf'])
+      expect(readFileSync(join(outside, 'secret.pdf'), 'utf8')).toBe('x')
     } finally {
       rmSync(outside, { recursive: true, force: true })
     }

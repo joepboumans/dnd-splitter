@@ -166,7 +166,7 @@ describe('Library and Project icons stay apart', () => {
     expect(icons(session)).toEqual([undefined, undefined, conditionIconId(HEX)])
   })
 
-  it('tells the DM Screen which 5e icons are replaced now, by the Library or the Project', () => {
+  it('tells the DM View which 5e icons are replaced now, by the Library or the Project', () => {
     const { session } = opened()
     expect(session.dmModel().fiveEIcons).toEqual({ prone: conditionIconId(PRONE) })
     session.useLibraryConditionIcons([{ target: { kind: '5e', condition: 'blinded' }, image: MINE }])

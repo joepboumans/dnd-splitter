@@ -28,8 +28,8 @@ Open5e can also be read straight from the web (ADR-0021).
 - Web: `listOpen5eDocuments`, `downloadOpen5eCreatures`, `downloadOpen5eSpells` (`src/core/open5eWeb.ts`).
 - In main: `LibraryStore.importFiles`, `importConverted`, `exportFile`.
 
-Citations: `src/core/converters/converter.ts:1`, `:9`, `:33`, `:42`, `:59`; `src/core/converters/index.ts:9`, `:11`;
-`src/core/open5eWeb.ts:150`, `:167`; `src/main/libraryStore.ts:482`, `:505`, `:545`.
+Citations: `src/core/converters/converter.ts:1`, `:10`, `:32`, `:41`, `:54`; `src/core/converters/index.ts:9`, `:11`;
+`src/core/open5eWeb.ts:150`, `:167`; `src/main/libraryStore.ts:573`, `:596`, `:636`.
 
 ## Connected to
 
@@ -48,7 +48,7 @@ Citations: `src/core/converters/converter.ts:1`, `:9`, `:33`, `:42`, `:59`; `src
 
 | Surface | Role |
 |---|---|
-| DM Screen | Import and Export, Open5e dialog |
+| DM View | Import and Export, Open5e dialog |
 | the web | Open5e API, read only |
 
 ## See

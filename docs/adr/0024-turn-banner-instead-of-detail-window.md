@@ -10,6 +10,9 @@ stacked, one line each; it no longer sits in the layout flow above the Map._
 _Amended by ADR-0038, from v1.5: the Turn box moves under the Combat Tracker, with a tab beside it for the selected
 Token or Combatant. A turn change still doesn't change the selection._
 
+_Amended by [#277](https://github.com/joepboumans/dnd-splitter/issues/277): on the turn of a PC with a Character Sheet, the
+Turn box also shows that PC's Combat options, so it no longer shows only Legendary and Lair then._
+
 On every Next and Previous the DM Screen selected the new active Combatant and opened its Detail window, as ADR-0014
 and ADR-0015 decided. The window is large and covered the Map just as a monster acted, and for a PC it opened with
 nothing useful in it. What the DM needs on a turn is the active Combatant's options, plus every legendary and lair

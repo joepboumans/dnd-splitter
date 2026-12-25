@@ -1,7 +1,7 @@
-import type { Command, DmScreenModel, MapTabView } from '../../../core/types'
+import type { Command, DmViewModel, MapTabView } from '../../../core/types'
 
 /** The open Map's name when players see another Map, so Send switches them to it; null otherwise. */
-export function switchTo(model: Pick<DmScreenModel, 'maps' | 'openMapId' | 'shownMapId'>): string | null {
+export function switchTo(model: Pick<DmViewModel, 'maps' | 'openMapId' | 'shownMapId'>): string | null {
   if (!model.shownMapId || model.shownMapId === model.openMapId) return null
   return model.maps.find((m) => m.id === model.openMapId)?.name ?? null
 }
@@ -32,6 +32,6 @@ export interface MoveToMapChoice {
 }
 
 /** What Move to Map offers for a Token on the open Map: every other Map, in tab order; none in a Project of one Map. */
-export function moveToMapChoices(model: Pick<DmScreenModel, 'maps' | 'openMapId'>, tokenId: string): MoveToMapChoice[] {
+export function moveToMapChoices(model: Pick<DmViewModel, 'maps' | 'openMapId'>, tokenId: string): MoveToMapChoice[] {
   return model.maps.filter((m) => m.id !== model.openMapId).map((m) => ({ name: m.name, command: { type: 'moveTokenToMap', tokenId, mapId: m.id } }))
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DARK, READY_MADE_THEMES, readThemeFile, themeFile, uniqueThemeName, usableAppearance } from './theme'
+import { currentTheme, DARK, DEFAULT, movedFromDark, READY_MADE_THEMES, readThemeFile, themeFile, uniqueThemeName, usableAppearance } from './theme'
 
 describe('reading a Theme file', () => {
   it('loads an exported Theme as it was', () => {
@@ -35,16 +35,35 @@ describe('naming an imported or copied Theme', () => {
 })
 
 describe('the Appearance kept in settings', () => {
-  it('is Dark with no custom Themes when nothing was saved', () => {
-    expect(usableAppearance(undefined)).toEqual({ themeName: 'Dark', custom: [] })
+  it('is Default with no custom Themes when nothing was saved', () => {
+    expect(usableAppearance(undefined)).toEqual({ themeName: 'Default', custom: [] })
   })
 
-  it('falls back to Dark when the chosen Theme is gone, and drops unusable custom Themes', () => {
+  it('falls back to Default when the chosen Theme is gone, and drops unusable custom Themes', () => {
     const good = { name: 'Mine', mode: 'dark', colours: { ...DARK.colours, bg: '#010203' } }
     const saved = { themeName: 'Deleted', custom: [good, { name: 'Bad', mode: 'dark', colours: { bg: 'url(x)' } }, 'junk'] }
-    expect(usableAppearance(saved)).toEqual({ themeName: 'Dark', custom: [good] })
+    expect(usableAppearance(saved)).toEqual({ themeName: 'Default', custom: [good] })
+    expect(currentTheme({ themeName: 'Deleted', custom: [] }).name).toBe('Default')
     expect(usableAppearance({ ...saved, themeName: 'Mine' }).themeName).toBe('Mine')
     expect(usableAppearance({ themeName: 'Light', custom: [] }).themeName).toBe('Light')
+  })
+
+  it('keeps an own Theme named Default from before the ready-made one as "Default (2)", still chosen if it was (#417)', () => {
+    const own = (name: string, bg: string) => ({ name, mode: 'dark' as const, colours: { ...DARK.colours, bg } })
+    const saved = { themeName: 'Default', custom: [own('Default', '#010203')] }
+    expect(usableAppearance(saved)).toEqual({ themeName: 'Default (2)', custom: [own('Default (2)', '#010203')] })
+    expect(usableAppearance({ ...saved, themeName: 'Light' })).toEqual({ themeName: 'Light', custom: [own('Default (2)', '#010203')] })
+    // The next free name when "Default (2)" is an own Theme too, wherever it is in the list.
+    expect(usableAppearance({ themeName: 'Default (2)', custom: [own('Default', '#010203'), own('Default (2)', '#040506')] })).toEqual({
+      themeName: 'Default (2)',
+      custom: [own('Default (3)', '#010203'), own('Default (2)', '#040506')],
+    })
+  })
+
+  it('moves from Dark to Default and leaves every other Theme chosen (#417)', () => {
+    const mine = { name: 'Mine', mode: 'dark' as const, colours: DARK.colours }
+    expect(movedFromDark({ themeName: 'Dark', custom: [mine] })).toEqual({ themeName: 'Default', custom: [mine] })
+    for (const themeName of ['Light', 'Parchment', 'High contrast', 'Mine']) expect(movedFromDark({ themeName, custom: [mine] }).themeName).toBe(themeName)
   })
 })
 
@@ -59,8 +78,9 @@ const contrast = (a: string, b: string) => {
 }
 
 describe('ready-made Themes', () => {
-  it('are Dark, Light, Parchment and High contrast, Dark being today’s colours', () => {
-    expect(READY_MADE_THEMES.map((t) => t.name)).toEqual(['Dark', 'Light', 'Parchment', 'High contrast'])
+  it('are Default, Dark, Light, Parchment and High contrast, each of Default and Dark in its own colours', () => {
+    expect(READY_MADE_THEMES.map((t) => t.name)).toEqual(['Default', 'Dark', 'Light', 'Parchment', 'High contrast'])
+    expect(DEFAULT.colours).toMatchObject({ bg: '#11111b', panel: '#181825', text: '#cdd6f4', accent: '#cba6f7', heading: '#f9e2af' })
     expect(DARK.colours).toMatchObject({ bg: '#15171c', panel: '#1d2027', text: '#e6e8ee', accent: '#5ee0ff', 'input-bg': '#111318' })
   })
 
@@ -75,4 +95,14 @@ describe('ready-made Themes', () => {
     it(`${theme.name} keeps text readable`, () => {
       for (const [text, on] of pairs) expect({ text, on, readable: contrast(theme.colours[text], theme.colours[on]) >= 4.5 }).toEqual({ text, on, readable: true })
     })
+
+  it('Default keeps text readable on the rest of the backgrounds the DM View draws it on too (#417)', () => {
+    const more = [
+      ['muted', 'input-bg'], ['muted', 'banner'], ['muted', 'accent-soft'], ['muted', 'selected-bg'], ['muted', 'notice-bg'], ['muted', 'chip'],
+      ['text', 'chip'], ['heading', 'panel-2'], ['heading', 'chip'], ['heading', 'accent-soft'], ['accent-ink', 'heading'], ['accent', 'panel-2'],
+      ['accent', 'accent-soft'], ['accent', 'notice-bg'], ['danger', 'panel-2'], ['danger', 'accent-soft'], ['danger-text', 'panel'], ['amber', 'panel-2'],
+    ] as const
+    const tooFaint = more.filter(([text, on]) => contrast(DEFAULT.colours[text], DEFAULT.colours[on]) < 4.5)
+    expect(tooFaint).toEqual([])
+  })
 })

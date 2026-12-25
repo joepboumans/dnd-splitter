@@ -1,5 +1,5 @@
-import { Fragment, useContext } from 'react'
-import { Crosshair } from 'lucide-react'
+import { Fragment, useContext, type MouseEvent } from 'react'
+import { CrosshairSimpleIcon } from '@phosphor-icons/react'
 import { areaEffectsOf, type AreaEffect } from '../../../core/areaEffects'
 import { LibrarySpellsContext, PlaceEffectContext } from './placeEffect'
 import { ABILITIES, abilityModifier, formatBonus, type FeatureSection, type StatBlock, type StatBlockFeature } from '../../../core/library'
@@ -71,24 +71,26 @@ export function StatBlockView({ statBlock, imageUrl, casterTokenId }: { statBloc
       {s.abilities && (
         <>
           <hr />
-          <table className="sb-abilities" aria-label="Ability scores">
-            <thead>
-              <tr>
-                {ABILITIES.map((a) => (
-                  <th key={a}>{ABILITY_NAMES[a]}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                {ABILITIES.map((a) => (
-                  <td key={a}>
-                    {s.abilities![a]} <span className="sb-mod">({formatBonus(abilityModifier(s.abilities![a]))})</span>
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
+          <div className="sb-abilities-box">
+            <table className="sb-abilities" aria-label="Ability scores">
+              <thead>
+                <tr>
+                  {ABILITIES.map((a) => (
+                    <th key={a}>{ABILITY_NAMES[a]}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  {ABILITIES.map((a) => (
+                    <td key={a}>
+                      {s.abilities![a]} <span className="sb-mod">({formatBonus(abilityModifier(s.abilities![a]))})</span>
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </>
       )}
       {shownDetails.length > 0 && (
@@ -138,21 +140,33 @@ export function PlaceButtons({ feature, onPlace }: { feature: StatBlockFeature; 
   return (
     <span className="sb-place">
       {effects.map((effect) => (
-        <button
+        <PlaceButton
           key={effect.label}
-          type="button"
-          className="small"
-          aria-label={`Place ${effect.label}`}
-          title={`Place ${effect.label}: a ${effect.sizeFt} ft ${effect.kind}${effect.damageType ? ` (${effect.damageType})` : ''}. Cones and lines start at this Token and point at the mouse; others follow the mouse. Click to drop, Esc to cancel.`}
-          onClick={(e) => {
+          effect={effect}
+          how="Cones and lines start at this Token and point at the mouse; others follow the mouse."
+          onPlace={(e) => {
             e.stopPropagation()
             onPlace(effect)
           }}
-        >
-          <Crosshair size={12} style={{ color: effect.colour }} /> {/spellcasting/i.test(feature.name) ? effect.label : 'Place'}
-        </button>
+          text={/spellcasting/i.test(feature.name) ? effect.label : 'Place'}
+        />
       ))}
     </span>
+  )
+}
+
+/** Starts placing `effect`; `how` says where it goes. Without `text` it is the icon alone. */
+export function PlaceButton({ effect, how, onPlace, text }: { effect: AreaEffect; how: string; onPlace: (e: MouseEvent) => void; text?: string }) {
+  return (
+    <button
+      type="button"
+      className="small place-button"
+      aria-label={`Place ${effect.label}`}
+      title={`Place ${effect.label}: a ${effect.sizeFt} ft ${effect.kind}${effect.damageType ? ` (${effect.damageType})` : ''}. ${how} Click to drop, Esc to cancel.`}
+      onClick={onPlace}
+    >
+      <CrosshairSimpleIcon aria-hidden size={12} style={{ color: effect.colour }} />{text && <> {text}</>}
+    </button>
   )
 }
 

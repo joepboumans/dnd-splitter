@@ -77,7 +77,7 @@ describe('the Spell and damage type of an Effect Marker', () => {
 })
 
 describe('the placer players see in place of a new Effect Marker being aimed (ADR-0008)', () => {
-  it('is told apart from the marker that lands, whose id it has, and is never on the DM Screen model or saved', () => {
+  it('is told apart from the marker that lands, whose id it has, and is never on the DM View model or saved', () => {
     const { session } = arena()
     session.dispatch({ type: 'showInProgressEffectMarker', inProgress: { marker: fireball } })
     expect(seen(session)).toMatchObject([{ placer: true }])
@@ -158,6 +158,38 @@ describe('uploaded Marker Textures (#286)', () => {
     expect(session.playerModel()!.markerTextures).toEqual(none)
   })
 
+  it('may be a built-in one in a colour: told to both screens at once, and carried by a Project that uses it (#451)', () => {
+    const { session } = arena()
+    const green = { builtIn: 'fire' as const, colour: '#35c94a' }
+    session.setMarkerTexture(fire, green)
+    session.setMarkerTexture(mine, { builtIn: 'smoke' })
+    session.setMarkerTexture({ damageType: 'acid' }, { builtIn: 'darkness' })
+    place(session, fireball)
+    place(session, breath)
+    expect(session.dmModel().markerTextures).toEqual({ spells: { 'my-fireball': { builtIn: 'smoke' } }, damageTypes: { fire: green, acid: { builtIn: 'darkness' } } })
+    expect(session.playerModel()!.markerTextures).toEqual(session.dmModel().markerTextures)
+    expect(session.dmModel().unsent.count).toBe(0)
+
+    const saved = session.save()
+    expect(textureFiles(saved)).toEqual([])
+    const opened = Session.load(saved)
+    opened.useLibraryMarkerTextures([])
+    const carried = { spells: { 'my-fireball': { builtIn: 'smoke' } }, damageTypes: { fire: green } }
+    expect(opened.dmModel().markerTextures).toEqual(carried)
+    expect(opened.playerModel()!.markerTextures).toEqual(carried)
+
+    opened.useLibraryMarkerTextures([{ target: fire, builtIn: 'cold' }])
+    expect(opened.dmModel().markerTextures.damageTypes).toEqual({ fire: { builtIn: 'cold' } })
+    opened.setMarkerTexture(fire, null)
+    expect(opened.dmModel().markerTextures.damageTypes).toEqual({})
+  })
+
+  it('refuses a built-in one that does not exist', () => {
+    const { session } = arena()
+    expect(() => session.setMarkerTexture(fire, { builtIn: 'sparkles' as 'fire' })).toThrow(/sparkles/)
+    expect(session.dmModel().markerTextures).toEqual(none)
+  })
+
   it('refuses what is no sprite sheet', () => {
     const { session } = arena()
     expect(() => session.setMarkerTexture(fire, { ...FIRE, frames: 5 })).toThrow(/evenly/)
@@ -180,6 +212,17 @@ describe('uploaded Marker Textures (#286)', () => {
     expect(opened.dmModel().markerTextures).toEqual({ spells: { 'my-fireball': checkMarkerTexture(OWN) }, damageTypes: { fire: checkMarkerTexture(FIRE) } })
     expect(opened.playerModel()!.markerTextures).toEqual(opened.dmModel().markerTextures)
     expect(opened.markerTextureBytes(checkMarkerTexture(FIRE).image)).toEqual(FIRE.png)
+  })
+
+  it("stay behind when the marker's Spell has a texture as it comes, which is drawn instead", () => {
+    const { session } = arena()
+    session.setMarkerTexture(fire, FIRE)
+    place(session, { ...breath, spellId: 'srd:darkness' })
+    const saved = session.save()
+    expect(textureFiles(saved)).toEqual([])
+    const opened = Session.load(saved)
+    opened.useLibraryMarkerTextures([])
+    expect(opened.dmModel().markerTextures).toEqual(none)
   })
 
   it('go with the markers players still see of a deleted Map', () => {
@@ -234,6 +277,32 @@ describe('uploaded Marker Textures (#286)', () => {
     // Back to default takes the Project's own off too.
     opened.setMarkerTexture(fire, null)
     expect(opened.dmModel().markerTextures).toEqual(none)
+  })
+
+  it('stay away when the DM put the default back in the Library, also with an older Project that carries them', () => {
+    const { session } = arena()
+    session.setMarkerTexture(mine, OWN)
+    session.setMarkerTexture(fire, { builtIn: 'smoke', colour: '#35c94a' })
+    place(session, fireball)
+    place(session, breath)
+    const older = session.save()
+
+    const putBack = [{ target: mine, default: true as const }, { target: fire, default: true as const }]
+    const opened = Session.load(older)
+    opened.useLibraryMarkerTextures(putBack)
+    expect(opened.dmModel().markerTextures).toEqual(none)
+    expect(opened.playerModel()!.markerTextures).toEqual(none)
+    // Saved again, it carries them no more.
+    expect(Session.load(opened.save()).dmModel().markerTextures).toEqual(none)
+    // Deleting the Spell does not bring its old one back on the markers it left.
+    opened.forgetSpell('my-fireball')
+    expect(opened.dmModel().markerTextures).toEqual(none)
+
+    // A Library that never had a choice still gets the Project's.
+    const elsewhere = Session.load(older)
+    elsewhere.useLibraryMarkerTextures(putBack)
+    elsewhere.useLibraryMarkerTextures([])
+    expect(elsewhere.dmModel().markerTextures).toEqual({ spells: { 'my-fireball': checkMarkerTexture(OWN) }, damageTypes: { fire: { builtIn: 'smoke', colour: '#35c94a' } } })
   })
 
   it('stay on the markers of a Spell deleted from the Library', () => {

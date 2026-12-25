@@ -35,7 +35,7 @@ export function markerDragLabel(kind: EffectKind, marker: DraggedMarker): string
 export type HandledMarker = Pick<EffectMarkerView, 'kind' | 'origin' | 'sizeFt' | 'rotation' | 'widthFt'>
 
 /**
- * The handles a selected Effect Marker shows on the DM Screen. `size` sits at the far end (a cone's base, a line's
+ * The handles a selected Effect Marker shows on the DM View. `size` sits at the far end (a cone's base, a line's
  * end, a cube's far face; a sphere's edge) and sets size and direction from the fixed Origin. `width`, on a Line
  * only, sits at the middle of one long side and sets how wide it is, about its centre line.
  */
@@ -97,7 +97,7 @@ export function dragMarkerHandle(
 }
 
 /**
- * How the DM Screen draws an Effect Marker mid-drag: the marker with the drag's changes applied, so a moved or
+ * How the DM View draws an Effect Marker mid-drag: the marker with the drag's changes applied, so a moved or
  * resized marker looks like itself rather than a placeholder. The Session works out the real one on commit.
  */
 export function draggedMarkerView(marker: EffectMarkerView, changes: EffectMarkerChanges, pixelsPerSquare: number): EffectMarkerView {

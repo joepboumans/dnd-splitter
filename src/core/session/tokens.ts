@@ -1,4 +1,5 @@
 // Tokens (ADR-0010, ADR-0034): Session hands these Commands here, with its context.
+import { isHexColour } from '../colour'
 import { contentId } from '../contentId'
 import { finitePoint } from '../geometry'
 import { snapToHalfSquare, type SquarePosition } from '../grid'
@@ -171,7 +172,7 @@ function applyTokenChanges(token: Token, changes: TokenChanges) {
     token.label = changes.label.trim()
   }
   if (changes.colour !== undefined) {
-    if (!/^#[0-9a-f]{6}$/i.test(changes.colour)) throw new Error('Token colour must look like #rrggbb')
+    if (!isHexColour(changes.colour)) throw new Error('Token colour must look like #rrggbb')
     token.colour = changes.colour.toLowerCase()
   }
   if (changes.hiddenFromPlayers !== undefined) token.hiddenFromPlayers = changes.hiddenFromPlayers

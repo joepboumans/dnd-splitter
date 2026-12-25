@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-21 5c58031
+status: verified: 2026-12-24 46850c7
 title: Combat Tracker and Turn Order Strip
 entity: src/core/session/combatViews.ts
 description: "The views built from combat state for each screen (ADR-0014, 0015, 0027)."
@@ -22,10 +22,13 @@ never gives away where it went. It never shows initiative; sides and Health are 
 ## Shape
 
 - `combatView`, `combatConditions`, `tokenConditions`, `playerTokenWithMarks`, `stripView`, `healthMark`.
-- DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `DetailWindow.tsx`, `StartCombatDialog.tsx`.
+- DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `DetailWindow.tsx`, `StartCombatDialog.tsx`. The Turn box
+  (`src/core/turnBox.ts`) shows a PC's Combat options from its [Character Sheet](character-sheet.md) on its turn.
+  Outside Combat the tracker's header can rest all PCs (`restAllPcs`).
 - Players: `src/renderer/src/player/strip.ts`, `stripLayout.ts`, `stripLook.ts`, `cardFlashes.ts`.
 
-Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:189`, `:240`; `src/core/combat.ts:218`.
+Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:189`, `:240`; `src/core/combat.ts:218`;
+`src/core/turnBox.ts:47`; `src/core/session/combat.ts:301`.
 
 ## Connected to
 
@@ -45,8 +48,8 @@ Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:
 
 | Surface | Role |
 |---|---|
-| DM Screen | Combat Tracker, Turn box, Detail window |
-| Player Screen | Turn Order Strip |
+| DM View | Combat Tracker, Turn box, Detail window |
+| Table View window | Turn Order Strip |
 
 ## See
 

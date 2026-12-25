@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-21 fe485e2
+status: verified: 2026-12-23 bcde957
 title: Stat Block
 entity: src/core/library.ts
 description: "A creature's numbers and Features; Tokens are placed from one."
@@ -31,8 +31,8 @@ missing `source` (ADR-0020, ADR-0023).
 - Image: downloaded, shrunk to 512 px WebP into `images/` (ADR-0012).
 - Editor draft: `src/core/statBlockDraft.ts`.
 
-Citations: `src/core/library.ts:24`, `:34`, `:50`, `:377`, `:554`, `:606`, `:681`, `:686`, `:705`, `:914`;
-`src/core/session/state.ts:67`; `src/main/libraryStore.ts:142`, `:160`.
+Citations: `src/core/library.ts:26`, `:36`, `:52`, `:383`, `:560`, `:612`, `:687`, `:692`, `:711`, `:920`;
+`src/core/session/state.ts:76`; `src/main/libraryStore.ts:155`, `:173`.
 
 ## Connected to
 
@@ -40,7 +40,7 @@ Citations: `src/core/library.ts:24`, `:34`, `:50`, `:377`, `:554`, `:606`, `:681
 - **owned-by:** [Library](library.md).
 - **joins:** [Token](../tokens/token.md) (copy on place), [Converter](converter.md), [Feature Template](feature-template.md),
   [Lair Actions](../combat/lair-actions.md), [Health and Wounds](../combat/health-and-wounds.md) (max HP).
-- **looks-like-but-is-not:** `ProjectStatBlock`, the frozen copy in a Project; a PC's Character Sheet (ghost).
+- **looks-like-but-is-not:** `ProjectStatBlock`, the frozen copy in a Project; a PC's [Character Sheet](../combat/character-sheet.md).
 
 ## If you change this
 
@@ -52,7 +52,7 @@ Citations: `src/core/library.ts:24`, `:34`, `:50`, `:377`, `:554`, `:606`, `:681
 
 | Surface | Role |
 |---|---|
-| DM Screen | Library drawer, Detail window, editor |
+| DM View | Library drawer, Detail window, editor |
 
 ## See
 

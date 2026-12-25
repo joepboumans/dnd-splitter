@@ -2,23 +2,53 @@ import type { DiagonalUnit, Resolution } from '../core/tableScale'
 import type { NotesPane } from './notesPane'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { Appearance, Theme } from './theme'
+import type { SheetChange } from '../core/characterSheet'
 import type { ClashChoice, LibraryClash, LibraryEntryError, Spell, StatBlock } from '../core/library'
 import type { FeatureTemplate, LibraryFeatureTemplate } from '../core/libraryFeatureTemplates'
 import type { DamageType } from '../core/areaEffects'
-import type { MarkerTextureUpload } from '../core/markerTexture'
+import type { MarkerTextureUpload, NewMarkerTexture, PutBackToDefault, UploadedMarkerTexture } from '../core/markerTexture'
 import type { ConditionIconTarget, CustomCondition, FiveECondition } from '../core/conditions'
 import type { LairActions } from '../core/libraryLairActions'
 import type { StatBlockFields } from '../core/statBlockDraft'
-import type { SpellFields } from '../core/spellDraft'
+import type { EditedSpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
-import type { Command, CommandResult, DmScreenModel, PlayerScreenModel } from '../core/types'
+import type { Command, CommandResult, DmViewModel, TableViewWindowModel } from '../core/types'
 
 /** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
 export interface NoteEntry {
   path: string
   folder: boolean
 }
+
+/** What a Notion import (#289) did. */
+export interface NotionImportSummary {
+  /** The folder of the Notes folder it wrote to. */
+  folder: string
+  /** How many Notes are new. */
+  added: number
+  /** How many Notes took a change made only in Notion. */
+  updated: number
+  /** How many Notes changed on both sides, settled as the DM chose. */
+  conflicts: number
+  /** The Notes whose page is no longer in Notion, by path; they are kept. */
+  gone: string[]
+}
+
+/** A Note changed both by the DM and in Notion since the last Notion import. */
+export interface NotionConflict {
+  /** Its Notion page's id. */
+  id: string
+  path: string
+  /** The DM changed it while the list was open, so a choice made before does not count. */
+  editedSince: boolean
+}
+
+/** What to do with a Note changed on both sides: Keep mine, Take Notion's, or Keep both. */
+export type NotionChoice = 'mine' | 'notion' | 'both'
+
+/** A Notion import that is done, or that waits for the DM's choices with nothing written yet. */
+export type NotionImportResult = { summary: NotionImportSummary } | { conflicts: NotionConflict[] }
 
 /** A Notes call's answer: its value, or why it failed. */
 export type NotesResponse<T = null> = { ok: true; value: T } | { ok: false; error: string }
@@ -39,8 +69,8 @@ export interface DisplayChoice {
   /** Real panel pixels, not the OS's scaled ones (see physicalResolution). */
   width: number
   height: number
-  /** True for the monitor the DM Screen is on. */
-  dmScreen: boolean
+  /** True for the monitor the DM View is on. */
+  dmView: boolean
 }
 
 /** What Check now found (#281): up to date at `version`, downloading `version`, the check failed, or a development run has no updates. */
@@ -53,23 +83,23 @@ export interface AppStatus {
   dirty: boolean
   lastError: string | null
   displays: DisplayChoice[]
-  /** The display the Player Screen is on, or null when it runs as a normal window. */
-  playerDisplayId: number | null
+  /** The display the Table View window is on, or null when it runs as a normal window. */
+  tableDisplayId: number | null
   /** Set when there are several extra displays and the DM has not picked one yet. */
   needsDisplayPick: boolean
-  /** False while the Player Screen is Hidden: at startup, and after the DM hides or closes it. */
-  playerScreenShown: boolean
-  /** The Player Display's real panel resolution, or null when Windowed. */
+  /** False while the Table View window is Hidden: at startup, and after the DM hides or closes it. */
+  tableViewWindowShown: boolean
+  /** The Table Display's real panel resolution, or null when Windowed. */
   detectedResolution: Resolution | null
   /** The resolution the DM typed, which Table Scale uses over the detected one; null to use the detected one. */
   resolutionOverride: Resolution | null
-  /** The unit the DM types the Player Display's diagonal in. */
+  /** The unit the DM types the Table Display's diagonal in. */
   diagonalUnit: DiagonalUnit
   /** How wide the DM dragged the right panel and the Library drawer; the same for every Project. */
   panelWidths: PanelWidths
   /** Whether the Notes drawer is docked or floating, and where it floats (#299); the same for every Project. */
   notesPane: NotesPane
-  /** The DM Screen's Theme and the DM's own Themes (#177); the same for every Project. */
+  /** The DM View's Theme and the DM's own Themes (#177); the same for every Project. */
   appearance: Appearance
   /** False until the guided tour (#282) ends or is skipped; only a first start has it false. */
   tourSeen: boolean
@@ -96,7 +126,7 @@ export interface LibraryStatBlockView extends StatBlock {
   imageState: LibraryImageState
 }
 
-/** The Library as the DM Screen shows it. */
+/** The Library as the DM View shows it. */
 export interface LibraryView {
   folder: string
   /** Set when the whole `library.json` is unusable; the list is then empty. */
@@ -116,6 +146,8 @@ export interface LibraryView {
   customConditions: CustomCondition[]
   /** The DM's uploaded icons replacing built-in 5e Condition Icons, by condition (ADR-0032). */
   fiveEIcons: Partial<Record<FiveECondition, string>>
+  /** The uploaded Marker Textures kept for damage types that now have a built-in one or their default (#447). */
+  keptUploads: Partial<Record<DamageType, UploadedMarkerTexture>>
   /** The Library's own Lair Actions (ADR-0031), for the Lair of any Project. */
   lairActions: LairActions[]
   /** Lair Actions that were skipped, and why; `index` is the position in `lairActions` in library.json. */
@@ -160,9 +192,9 @@ export type LibraryCommand =
   | { type: 'duplicateStatBlock'; statBlockId: string }
   | { type: 'deleteStatBlock'; statBlockId: string }
   /** Adds one of the DM's own Spells (its fields, no id) to the Library (ADR-0022); a taken name is refused. `texture` is a new upload for its own Marker Texture (#286). */
-  | { type: 'createSpell'; spell: SpellFields; texture?: MarkerTextureUpload }
-  /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. */
-  | { type: 'updateSpell'; spellId: string; spell: SpellFields; texture?: MarkerTextureUpload }
+  | { type: 'createSpell'; spell: EditedSpellFields; texture?: MarkerTextureUpload }
+  /** Replaces a Spell's fields with edited ones, keeping its id and any unknown fields. Leaving out a `texture` the Library had puts it back to From damage type. */
+  | { type: 'updateSpell'; spellId: string; spell: EditedSpellFields; texture?: MarkerTextureUpload }
   | { type: 'deleteSpell'; spellId: string }
   /** Adds Lair Actions (their name and actions, no id) to the Library (ADR-0031). */
   | { type: 'createLairActions'; lairActions: Omit<LairActions, 'id'> }
@@ -184,10 +216,13 @@ export type LibraryCommand =
    */
   | { type: 'setConditionIcon'; target: ConditionIconTarget; webp: Uint8Array | null }
   /**
-   * Stores a sprite sheet in the Library as a damage type's Marker Texture (#286), and draws it on both screens at once;
-   * null takes it off ("Back to default").
+   * Sets a damage type's Marker Texture in the Library, a built-in one (#451) or a sprite sheet to store (#286), and draws
+   * it on both screens at once. A built-in one, or its default put back, keeps its upload; null, "Back to default", clears
+   * that too. Either default holds against the choice a Project carries (#447).
    */
-  | { type: 'setMarkerTexture'; damageType: DamageType; upload: MarkerTextureUpload | null }
+  | { type: 'setMarkerTexture'; damageType: DamageType; texture: NewMarkerTexture | PutBackToDefault | null }
+  /** Goes back to the upload the Library keeps for a damage type (`LibraryView.keptUploads`, #447), on both screens at once. */
+  | { type: 'chooseKeptUpload'; damageType: DamageType }
 
 /** The Library edits that answer with the id of the Stat Block, Spell or Lair Actions they made or changed. */
 export type LibraryEditWithId = 'createStatBlock' | 'updateStatBlock' | 'duplicateStatBlock' | 'createSpell' | 'updateSpell' | 'createLairActions' | 'updateLairActions'
@@ -199,28 +234,28 @@ export type Dispatch = (command: Command) => Promise<DispatchResponse>
 
 /** What the preload script exposes as `window.dndSplitter`. */
 export interface DndSplitterApi {
-  // DM Screen
+  // DM View
   dispatch(command: Command): Promise<DispatchResponse>
   /** Lets the DM pick an image or `.dd2vtt`: a new Project from it, or with a Map open, one more Map (its id is `createdId`). */
   importMap(): Promise<DispatchResponse>
   /** Lets the DM pick an image or `.dd2vtt` and adds it to the Map as a Map Piece (ADR-0017); its id is `createdId`. */
   addMapPiece(): Promise<DispatchResponse>
   openProject(): Promise<DispatchResponse>
-  /** Saves the open Project, then starts an empty one that keeps the Player Display settings. */
+  /** Saves the open Project, then starts an empty one that keeps the Table Display settings. */
   newProject(): Promise<DispatchResponse>
   /** Saves the open Project, then opens the sample Project (#282) as a new, unsaved one. */
   openSample(): Promise<DispatchResponse>
   /** Remembers that the guided tour ended or was skipped, so it never starts by itself again. */
   markTourSeen(): Promise<void>
   saveProjectAs(): Promise<DispatchResponse>
-  choosePlayerDisplay(displayId: number | null): Promise<void>
-  /** Opens the Player Screen if it is not up yet. */
-  showPlayerScreen(): Promise<void>
-  /** Closes the Player Screen (Hidden) if it is up. */
-  hidePlayerScreen(): Promise<void>
+  chooseTableDisplay(displayId: number | null): Promise<void>
+  /** Opens the Table View window if it is not up yet. */
+  showTableViewWindow(): Promise<void>
+  /** Closes the Table View window (Hidden) if it is up. */
+  hideTableViewWindow(): Promise<void>
   /** Briefly shows each monitor's number on that monitor. */
   identifyDisplays(): Promise<void>
-  /** Types the Player Display's resolution for Table Scale; null goes back to the detected one. */
+  /** Types the Table Display's resolution for Table Scale; null goes back to the detected one. */
   setResolutionOverride(resolution: Resolution | null): Promise<void>
   setDiagonalUnit(unit: DiagonalUnit): Promise<void>
   /** Turns the Effect Markers' animations on or off, on both screens at once, on this computer. */
@@ -229,7 +264,7 @@ export interface DndSplitterApi {
   setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
   /** Remembers whether the Notes drawer is docked or floating, and where it floats, for every Project. */
   setNotesPane(pane: NotesPane): Promise<void>
-  /** The Appearance at startup, read before the first paint so the DM Screen never flashes another Theme. */
+  /** The Appearance at startup, read before the first paint so the DM View never flashes another Theme. */
   initialAppearance: Appearance
   /** Saves the chosen Theme and the custom Themes on this computer. */
   setAppearance(appearance: Appearance): Promise<void>
@@ -251,7 +286,7 @@ export interface DndSplitterApi {
   libraryImageSource(statBlockId: string): Promise<BytesResponse>
   /** Stores a prepared (shrunk, WebP) Token Image and points its Stat Block at it. */
   storeLibraryImage(statBlockId: string, webp: Uint8Array): Promise<LibraryResponse>
-  /** A ready Token Image, to show on the DM Screen. */
+  /** A ready Token Image, to show on the DM View. */
   libraryImage(statBlockId: string): Promise<BytesResponse>
   /**
    * Makes one Library edit (see `LibraryCommand`) and answers with the Library after it; edits that make or change a
@@ -283,8 +318,19 @@ export interface DndSplitterApi {
   /** Cancels the Open5e download under way, if any. */
   cancelOpen5eImport(): Promise<void>
   onOpen5eProgress(listener: (progress: Open5eProgressEvent) => void): () => void
-  onDmModel(listener: (model: DmScreenModel) => void): () => void
-  // Notes (#272): paths are inside the Project's Notes folder (`DmScreenModel.notesFolder`), with `/`; others are refused.
+  // Character Sheets (#277). Main reads only a PDF the DM picks in its dialog or the one a PC's stored sheet names; a
+  // window never gives it a path. A failed import answers a message for the DM and changes nothing.
+  /**
+   * Lets the DM pick a More Purple More Better PDF and gives it to a PC, replacing the sheet it had; with null, makes a PC
+   * named after the sheet's character, whose id is `createdId`.
+   */
+  importCharacterSheet(pcId: string | null): Promise<DispatchResponse>
+  /** Reads a PC's sheet again from the PDF it came from, or, when that has moved, from the one the DM then picks. */
+  reimportCharacterSheet(pcId: string): Promise<DispatchResponse>
+  /** Whether the PDF of a PC's sheet was modified after the import, or that main does not follow its path. */
+  characterSheetChanged(pcId: string): Promise<SheetChange>
+  onDmModel(listener: (model: DmViewModel) => void): () => void
+  // Notes (#272): paths are inside the Project's Notes folder (`DmViewModel.notesFolder`), with `/`; others are refused.
   /** Lets the DM pick the Project's Notes folder, which new Projects then start with. The path, or null when cancelled. */
   chooseNotesFolder(): Promise<NotesResponse<string | null>>
   /** Every file and folder in the Notes folder, depth first and sorted; hidden ones (`.obsidian`, `.trash`) are left out. */
@@ -304,6 +350,19 @@ export interface DndSplitterApi {
    * the paths added (none when cancelled) and a message for each file it could not copy.
    */
   pickNoteFiles(folder: string): Promise<NotesResponse<{ added: string[]; failed: string[] }>>
+  /**
+   * Import from Notion… (#289): main asks for the zip of a "Markdown & CSV" export and copies its pages into a folder of
+   * the Notes folder, as Notes; Notes from an earlier import are updated. Null when the DM cancels; writes nothing when
+   * it fails, or while Notes changed on both sides wait for `resolveNotionImport`.
+   */
+  importNotion(): Promise<NotesResponse<NotionImportResult | null>>
+  /**
+   * Finishes the waiting Notion import with the DM's choices by page id, or drops it with null (then the answer is null).
+   * Answers conflicts again, writing nothing, when one has no choice or its Note was edited since.
+   */
+  resolveNotionImport(choices: Record<string, NotionChoice> | null): Promise<NotesResponse<NotionImportResult | null>>
+  /** How far the running Notion import is, from 0 to 1; the first comes once the DM has picked the zip (#372). */
+  onNotionProgress(listener: (fraction: number) => void): () => void
   /** Opens a file in the Notes folder in the computer's default app, for a link to something neither a Note nor an image (#326). */
   openNoteFile(path: string): Promise<NotesResponse>
   /** Renames or moves a Note, file or folder, and rewrites the links to it in every Note. */
@@ -332,11 +391,11 @@ export interface DndSplitterApi {
   conditionIcon(iconId: string): Promise<BytesResponse>
   /** An uploaded Marker Texture's sprite sheet (PNG), by the `image` id either screen's model names (#286). */
   markerTexture(imageId: string): Promise<BytesResponse>
-  /** An image of a Handout players see (#319), by the id the Player Screen model names. */
+  /** An image of a Handout players see (#319), by the id the Table View window model names. */
   handoutImage(imageId: string): Promise<BytesResponse>
-  // Player Screen
+  // Table View window
   /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). */
-  onPlayerModel(listener: (model: PlayerScreenModel | null, animations: boolean) => void): () => void
+  onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean) => void): () => void
   /** Asks the main process to send the current models again. */
   ready(): void
 }
@@ -350,9 +409,9 @@ export const IPC = {
   openSample: 'dm:open-sample',
   tourSeen: 'dm:tour-seen',
   saveProjectAs: 'dm:save-project-as',
-  choosePlayerDisplay: 'dm:choose-player-display',
-  showPlayerScreen: 'dm:show-player-screen',
-  hidePlayerScreen: 'dm:hide-player-screen',
+  chooseTableDisplay: 'dm:choose-table-display',
+  showTableViewWindow: 'dm:show-table-view-window',
+  hideTableViewWindow: 'dm:hide-table-view-window',
   identifyDisplays: 'dm:identify-displays',
   setResolutionOverride: 'dm:set-resolution-override',
   setDiagonalUnit: 'dm:set-diagonal-unit',
@@ -383,6 +442,9 @@ export const IPC = {
   importOpen5eDocument: 'library:open5e-import',
   cancelOpen5eImport: 'library:open5e-cancel',
   open5eProgress: 'library:open5e-progress',
+  importCharacterSheet: 'sheet:import',
+  reimportCharacterSheet: 'sheet:reimport',
+  characterSheetChanged: 'sheet:changed',
   chooseNotesFolder: 'notes:choose-folder',
   listNotes: 'notes:list',
   readNote: 'notes:read',
@@ -392,6 +454,9 @@ export const IPC = {
   createNoteFolder: 'notes:create-folder',
   addNoteFile: 'notes:add-file',
   pickNoteFiles: 'notes:pick-files',
+  importNotion: 'notes:import-notion',
+  resolveNotionImport: 'notes:resolve-notion-import',
+  notionProgress: 'notes:notion-progress',
   openNoteFile: 'notes:open-file',
   moveNote: 'notes:move',
   trashNote: 'notes:trash',

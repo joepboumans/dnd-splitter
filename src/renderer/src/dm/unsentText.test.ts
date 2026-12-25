@@ -14,7 +14,7 @@ const none: UnsentChanges = {
   fogEdge: false,
   calibration: false,
   mapPieces: false,
-  playerViewport: false,
+  tableViewRect: false,
   gridOverlay: false,
   backdrop: false,
   handouts: false,
@@ -41,8 +41,8 @@ describe('the Send button’s description of Unsent Changes', () => {
     expect(describeUnsent({ ...none, count: 2, otherMapShown: true, tokenIds: ['t'] }, 'Cave')).toBe('Unsent: players switch to Cave, 1 Token.')
   })
 
-  it('says players switch to a Map never Sent, rather than that the Player Screen is black', () => {
+  it('says players switch to a Map never Sent, rather than that the Table View window is black', () => {
     expect(describeUnsent({ ...none, count: 1, nothingSent: true }, 'Cave')).toBe('Cave was never Sent: players switch to it.')
-    expect(describeUnsent({ ...none, count: 1, nothingSent: true })).toBe('Nothing has been Sent yet: the Player Screen is black.')
+    expect(describeUnsent({ ...none, count: 1, nothingSent: true })).toBe('Nothing has been Sent yet: the Table View window is black.')
   })
 })

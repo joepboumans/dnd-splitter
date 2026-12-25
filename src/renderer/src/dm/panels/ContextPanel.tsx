@@ -1,4 +1,4 @@
-import type { DmScreenModel, Point } from '../../../../core/types'
+import type { DmViewModel, Point } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { drawsNewArea, drawTarget, panelView } from '../contextPanel'
 import { emptySelection, type Selection } from '../selectTool'
@@ -9,7 +9,7 @@ import { ToolPanel } from './ToolPanel'
 import { AreasListPanel, EffectMarkersListPanel } from './ListPanels'
 
 export interface ContextPanelProps {
-  model: DmScreenModel
+  model: DmViewModel
   dispatch: Dispatch
   tool: Tool
   selection: Selection
@@ -38,7 +38,7 @@ export interface DrawTargetInfo {
 }
 
 /**
- * The DM Screen's right panel: the selected Areas, else the active tool's options, else the Areas and
+ * The DM View's right panel: the selected Areas, else the active tool's options, else the Areas and
  * Effect Markers lists. A selected Effect Marker is edited in its Map box; Tokens and PCs are in the Combat Tracker
  * and its detail window (ADR-0015).
  */

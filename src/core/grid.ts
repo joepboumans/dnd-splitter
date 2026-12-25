@@ -1,4 +1,4 @@
-// The Grid: every conversion between Map pixels, Squares and feet for a Calibration. The Session and the DM Screen's
+// The Grid: every conversion between Map pixels, Squares and feet for a Calibration. The Session and the DM View's
 // previews both use these, so what the DM sees mid-drag is what the Session stores.
 import type { Calibration, Point, SquarePosition } from './types'
 

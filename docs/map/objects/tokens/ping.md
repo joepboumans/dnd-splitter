@@ -26,8 +26,8 @@ Pings are dropped whenever the list is read, so no timer runs. Players see one o
   (`pingsPlayersSee`, `pointClearOfFog`).
 - Session takes a `now` clock so tests can drive time.
 
-Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:148`; `src/core/session/index.ts:163`, `:236`, `:1026`,
-`:1278`; `src/main/index.ts:381`; `src/renderer/src/player/main.ts:149`.
+Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:154`; `src/core/session/index.ts:166`, `:244`, `:1050`,
+`:1302`; `src/main/index.ts:387`; `src/renderer/src/player/main.ts:149`.
 
 ## Connected to
 
@@ -46,8 +46,8 @@ Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:148`; `src/cor
 
 | Surface | Role |
 |---|---|
-| DM Screen | sets off Pings |
-| Player Screen | draws those it may see |
+| DM View | sets off Pings |
+| Table View window | draws those it may see |
 
 ## See
 

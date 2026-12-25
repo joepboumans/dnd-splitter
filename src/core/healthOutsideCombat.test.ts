@@ -26,7 +26,7 @@ const playerMarks = (session: Session, tokenId: string) => session.playerModel()
 const dmMarks = (session: Session, tokenId: string) => session.dmModel().tokens.find((t) => t.id === tokenId)?.marks
 
 describe('End combat keeps the health marks', () => {
-  it('on the DM Screen and the Player Screen, for a damaged and a Dead Token, with no Unsent Change', () => {
+  it('on the DM View and the Table View window, for a damaged and a Dead Token, with no Unsent Change', () => {
     const { session, hurt, dead } = fight()
     session.dispatch({ type: 'changeHp', tokenId: hurt, delta: -30 })
     session.dispatch({ type: 'changeHp', tokenId: dead, delta: -50 })
@@ -54,7 +54,7 @@ describe('End combat keeps the health marks', () => {
 })
 
 describe('health outside Combat', () => {
-  it('a Healthy Token has its HP ring on the DM Screen and no marks for players', () => {
+  it('a Healthy Token has its HP ring on the DM View and no marks for players', () => {
     const { session, hurt } = fight()
     session.dispatch({ type: 'endCombat' })
     expect(dmMarks(session, hurt)).toEqual({ active: false, health: null, hp: { current: 50, max: 50, temp: 0 }, conditions: [] })

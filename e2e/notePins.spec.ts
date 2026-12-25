@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { mapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the DM pins Notes from the tree on the Map, moves and unpins one, and finds the pins again on reopening; players never see them (#317)', async () => {
@@ -55,9 +55,9 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
       await dm.getByRole('button', { name: 'Note Pin Cave' }).nth(1).click({ button: 'right' })
       await expect(labels).toHaveText(['Cave', 'Bob'])
 
-      // The Player Screen opens only now: its window could cover the Map, and a drag from the Notes tree goes to the
+      // The Table View window opens only now: its window could cover the Map, and a drag from the Notes tree goes to the
       // window under the pointer on screen.
-      await showPlayerScreen(dm)
+      await showTableViewWindow(dm)
       const player = await windowFor(app, 'player.html')
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect.poll(() => player.evaluate(() => !!window.__playerModel)).toBe(true)

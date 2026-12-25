@@ -9,7 +9,7 @@ import { StatBlockView } from './StatBlockView'
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /**
- * `full` on the DM Screen; `players` for a Handout, `players+stats` for one with Show HP and AC. Spells and Conditions
+ * `full` on the DM View; `players` for a Handout, `players+stats` for one with Show HP and AC. Spells and Conditions
  * show in full either way.
  */
 export type CardFor = 'full' | 'players' | 'players+stats'

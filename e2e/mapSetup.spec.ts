@@ -2,22 +2,22 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import type { DmScreenModel } from '../src/core/types'
+import type { DmViewModel } from '../src/core/types'
 import { mapFit, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
 
-/** Keeps the DM Screen's latest model on the page and returns a reader for it. */
+/** Keeps the DM View's latest model on the page and returns a reader for it. */
 async function watchModel(dm: Page) {
   await dm.evaluate(() => {
-    const w = window as unknown as { __model?: DmScreenModel }
+    const w = window as unknown as { __model?: DmViewModel }
     window.dndSplitter.onDmModel((m) => (w.__model = m))
   })
   return {
-    pieces: () => dm.evaluate(() => ((window as unknown as { __model?: DmScreenModel }).__model?.map?.pieces ?? []).map(({ name, col, row, rotation }) => ({ name, col, row, rotation }))),
-    markerRotations: () => dm.evaluate(() => ((window as unknown as { __model?: DmScreenModel }).__model?.effectMarkers ?? []).map((m) => m.rotation)),
+    pieces: () => dm.evaluate(() => ((window as unknown as { __model?: DmViewModel }).__model?.map?.pieces ?? []).map(({ name, col, row, rotation }) => ({ name, col, row, rotation }))),
+    markerRotations: () => dm.evaluate(() => ((window as unknown as { __model?: DmViewModel }).__model?.effectMarkers ?? []).map((m) => m.rotation)),
   }
 }
 

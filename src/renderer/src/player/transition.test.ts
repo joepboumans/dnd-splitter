@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_FOG_EDGE } from '../../../core/fogEdge'
-import type { EffectMarkerView, PlayerScreenModel, PlayerTokenView, Point } from '../../../core/types'
-import { MarkerFades, snapsOnReceive, TokenGlides, ViewportTransition } from './transition'
+import type { EffectMarkerView, TableViewWindowModel, PlayerTokenView, Point } from '../../../core/types'
+import { MarkerFades, snapsOnReceive, TokenGlides, TableViewRectTransition } from './transition'
 
 function marker(id: string, label = ''): EffectMarkerView {
   return { id, kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 20, widthFt: 5, rotation: 0, colour: '#ff0000', label, hiddenFromPlayers: false, radiusPx: 100, outline: [] }
@@ -9,15 +9,15 @@ function marker(id: string, label = ''): EffectMarkerView {
 
 const shown = (f: MarkerFades) => f.shown().map((s) => ({ id: s.marker.id, label: s.marker.label, alpha: s.alpha }))
 
-describe('Player Viewport transition after a Send', () => {
+describe('Table View rectangle transition after a Send', () => {
   it('snaps on the first Send after the screen was black', () => {
-    const t = new ViewportTransition()
+    const t = new TableViewRectTransition()
     t.send({ centre: { x: 100, y: 200 }, rotation: 90, zoom: 1 }, { snap: true })
     expect(t.pose()).toEqual({ centre: { x: 100, y: 200 }, rotation: 90, zoom: 1 })
   })
 
   it('eases position to the new place over about 600 ms', () => {
-    const t = new ViewportTransition()
+    const t = new TableViewRectTransition()
     t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: true })
     t.send({ centre: { x: 1000, y: 500 }, rotation: 0, zoom: 1 }, { snap: false })
     expect(t.pose().centre).toEqual({ x: 0, y: 0 })
@@ -34,7 +34,7 @@ describe('Player Viewport transition after a Send', () => {
   })
 
   it('turns the shorter way round: 270° to 0° turns 90° forward, not 270° back', () => {
-    const t = new ViewportTransition()
+    const t = new TableViewRectTransition()
     t.send({ centre: { x: 0, y: 0 }, rotation: 270, zoom: 1 }, { snap: true })
     t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: false })
     t.tick(300)
@@ -45,7 +45,7 @@ describe('Player Viewport transition after a Send', () => {
   })
 
   it('turns 0° to 270° the short way, backwards by 90°', () => {
-    const t = new ViewportTransition()
+    const t = new TableViewRectTransition()
     t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: true })
     t.send({ centre: { x: 0, y: 0 }, rotation: 270, zoom: 1 }, { snap: false })
     t.tick(300)
@@ -53,7 +53,7 @@ describe('Player Viewport transition after a Send', () => {
   })
 
   it('starts a Send during a running transition from the current animated state, without a jump', () => {
-    const t = new ViewportTransition()
+    const t = new TableViewRectTransition()
     t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: true })
     t.send({ centre: { x: 1000, y: 0 }, rotation: 90, zoom: 1 }, { snap: false })
     t.tick(300)
@@ -64,8 +64,8 @@ describe('Player Viewport transition after a Send', () => {
     expect(t.pose()).toEqual({ centre: { x: 0, y: 1000 }, rotation: 0, zoom: 1 })
   })
 
-  it('eases the Player Zoom evenly on a log scale: halfway from ¼× to 1× is ½×', () => {
-    const t = new ViewportTransition()
+  it('eases the Table Zoom evenly on a log scale: halfway from ¼× to 1× is ½×', () => {
+    const t = new TableViewRectTransition()
     t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 / 4 }, { snap: true })
     t.send({ centre: { x: 0, y: 0 }, rotation: 0, zoom: 1 }, { snap: false })
     expect(t.running).toBe(true)
@@ -76,9 +76,9 @@ describe('Player Viewport transition after a Send', () => {
   })
 })
 
-describe('Player Viewport transition when the same state arrives again', () => {
+describe('Table View rectangle transition when the same state arrives again', () => {
   it('keeps a running transition on course when the unchanged target arrives again', () => {
-    const t = new ViewportTransition()
+    const t = new TableViewRectTransition()
     t.send({ centre: { x: 0, y: 0 }, rotation: 270, zoom: 1 }, { snap: true })
     t.send({ centre: { x: 1000, y: 0 }, rotation: 0, zoom: 1 }, { snap: false })
     t.tick(300)
@@ -89,7 +89,7 @@ describe('Player Viewport transition when the same state arrives again', () => {
   })
 })
 
-describe('Effect Markers fading on the Player Screen', () => {
+describe('Effect Markers fading on the Table View window', () => {
   it('shows markers at once with the first Map shown after the screen was black', () => {
     const f = new MarkerFades()
     f.update([marker('a')], { snap: true })
@@ -153,12 +153,12 @@ describe('Effect Markers fading on the Player Screen', () => {
   })
 })
 
-function model(imageId: string, display: Partial<PlayerScreenModel['display']> = {}): PlayerScreenModel {
+function model(imageId: string, display: Partial<TableViewWindowModel['display']> = {}): TableViewWindowModel {
   return {
     handouts: [],
     map: { id: imageId, x: 0, y: 0, width: 1000, height: 800, pieces: [] },
     calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 },
-    viewport: { mapRect: { x: 0, y: 0, width: 500, height: 300 }, rotation: 0, square: { col: 0, row: 0 }, squaresAcross: 10, squaresDown: 6, zoom: 1 },
+    tableViewRect: { mapRect: { x: 0, y: 0, width: 500, height: 300 }, rotation: 0, square: { col: 0, row: 0 }, squaresAcross: 10, squaresDown: 6, zoom: 1 },
     display: { diagonalCm: 58, widthPx: 1920, heightPx: 1080, squarePx: 40, scale: 0.5, ...display },
     areas: [],
     clearings: [],
@@ -175,8 +175,8 @@ function model(imageId: string, display: Partial<PlayerScreenModel['display']> =
   }
 }
 
-describe('snap or ease when a Player Screen model arrives', () => {
-  it('eases a later Send of the same Map with the same Player Display', () => {
+describe('snap or ease when a Table View window model arrives', () => {
+  it('eases a later Send of the same Map with the same Table Display', () => {
     expect(snapsOnReceive(model('a'), model('a'))).toBe(false)
   })
 
@@ -185,7 +185,7 @@ describe('snap or ease when a Player Screen model arrives', () => {
   })
 
   it('snaps on the first Send after opening a Project that uses the same Map image', () => {
-    // Opening a Project blacks the Player Screen out first, so the next Send arrives on a black screen.
+    // Opening a Project blacks the Table View window out first, so the next Send arrives on a black screen.
     const beforeOpen = model('a')
     const blackedOut = null
     expect(snapsOnReceive(beforeOpen, blackedOut)).toBe(true)
@@ -196,7 +196,7 @@ describe('snap or ease when a Player Screen model arrives', () => {
     expect(snapsOnReceive(model('a'), model('b'))).toBe(true)
   })
 
-  it('snaps when any Player Display setting changes, as those apply at once', () => {
+  it('snaps when any Table Display setting changes, as those apply at once', () => {
     for (const change of [{ diagonalCm: 60 }, { widthPx: 2560 }, { heightPx: 1440 }, { squarePx: 41 }, { scale: 0.6 }]) {
       expect(snapsOnReceive(model('a'), model('a', change))).toBe(true)
     }

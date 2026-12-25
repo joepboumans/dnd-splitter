@@ -202,8 +202,8 @@ describe('one undo history for the Project', () => {
   })
 })
 
-describe('Send and the Player Screen with several Maps', () => {
-  it('Send sends the open Map: players switch to it, with its own Reveal State and Player Viewport', () => {
+describe('Send and the Table View window with several Maps', () => {
+  it('Send sends the open Map: players switch to it, with its own Reveal State and Table View rectangle', () => {
     const session = tavernAndCave()
     session.dispatch({ type: 'openMap', mapId: mapId(session, 'Tavern') })
     session.dispatch({ type: 'send' })
@@ -212,7 +212,7 @@ describe('Send and the Player Screen with several Maps', () => {
     session.dispatch({ type: 'openMap', mapId: mapId(session, 'Cave') })
     const cave = session.dispatch({ type: 'addArea', name: 'Mouth', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 200, y: 200 } }] }).createdId!
     session.dispatch({ type: 'setRevealed', areaIds: [cave], revealed: true })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 100, y: 0 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 100, y: 0 } })
     expect(session.playerModel()!.map).toMatchObject({ width: 1000, height: 1000 })
 
     session.dispatch({ type: 'send' })
@@ -220,7 +220,7 @@ describe('Send and the Player Screen with several Maps', () => {
     expect(session.dmModel().shownMapId).toBe(mapId(session, 'Cave'))
     expect(player.map).toMatchObject({ id: mapId(session, 'Cave'), width: 600, height: 400 })
     expect(player.areas).toMatchObject([{ id: cave, fogged: false }])
-    expect(player.viewport.square).toEqual({ col: 1, row: 0 })
+    expect(player.tableViewRect.square).toEqual({ col: 1, row: 0 })
   })
 
   it('counts Unsent Changes per Map, plus one while players see another Map', () => {
@@ -275,7 +275,7 @@ describe('Send and the Player Screen with several Maps', () => {
     session.dispatch({ type: 'openMap', mapId: mapId(session, 'Tavern') })
     session.dispatch({ type: 'send' })
 
-    session.dispatch({ type: 'blackOutPlayerScreen' })
+    session.dispatch({ type: 'blackOutTableViewWindow' })
     expect(session.playerModel()).toBeNull()
     expect(session.dmModel().shownMapId).toBeNull()
     session.dispatch({ type: 'openMap', mapId: mapId(session, 'Cave') })
@@ -369,10 +369,10 @@ describe('Combat across Maps', () => {
 })
 
 describe('Move to Map', () => {
-  /** Goblin 1 in the Tavern, in Combat, hurt and Prone; the Cave's Player Viewport moved off its corner; the Tavern open. */
+  /** Goblin 1 in the Tavern, in Combat, hurt and Prone; the Cave's Table View rectangle moved off its corner; the Tavern open. */
   function goblinToMove() {
     const session = tavernAndCave()
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 100, y: 0 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 100, y: 0 } })
     session.dispatch({ type: 'openMap', mapId: mapId(session, 'Tavern') })
     const g1 = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 150, y: 150 } }).createdId!
     session.dispatch({ type: 'startCombat' })
@@ -382,14 +382,14 @@ describe('Move to Map', () => {
     return { session, g1, combatant }
   }
 
-  it("moves a Token to the centre of the other Map's Player Viewport, snapped to its Grid", () => {
+  it("moves a Token to the centre of the other Map's Table View rectangle, snapped to its Grid", () => {
     const { session, g1 } = goblinToMove()
     session.dispatch({ type: 'moveTokenToMap', tokenId: g1, mapId: mapId(session, 'Cave') })
 
     expect(session.dmModel().tokens).toEqual([])
     expect(openName(session)).toBe('Tavern')
     session.dispatch({ type: 'openMap', mapId: mapId(session, 'Cave') })
-    const { mapRect } = session.dmModel().viewport
+    const { mapRect } = session.dmModel().tableViewRect
     const [token] = session.dmModel().tokens
     expect(token.id).toBe(g1)
     expect(token.centre.x % 100).toBe(50)
@@ -448,14 +448,14 @@ describe('saving several Maps', () => {
     session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 150, y: 150 } })
     session.dispatch({ type: 'send' })
     session.dispatch({ type: 'openMap', mapId: mapId(session, 'Tavern') })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 300, y: 0 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 300, y: 0 } })
 
     const loaded = Session.load(session.save())
 
     expect(maps(loaded)).toEqual(['Tavern', 'Cave'])
     expect(openName(loaded)).toBe('Tavern')
     expect(loaded.dmModel().shownMapId).toBe(mapId(session, 'Cave'))
-    expect(loaded.dmModel().viewport.square).toEqual({ col: 3, row: 0 })
+    expect(loaded.dmModel().tableViewRect.square).toEqual({ col: 3, row: 0 })
     expect(loaded.playerModel()).toEqual(session.playerModel())
     expect(loaded.dmModel().unsent).toEqual(session.dmModel().unsent)
   })
@@ -477,7 +477,7 @@ describe('opening a Project saved before it could hold several Maps', () => {
     session.dispatch({ type: 'setRevealed', areaIds: [bar], revealed: true })
     session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 150, y: 150 } })
     session.dispatch({ type: 'send' })
-    session.dispatch({ type: 'movePlayerViewport', topLeft: { x: 200, y: 0 } })
+    session.dispatch({ type: 'moveTableViewRect', topLeft: { x: 200, y: 0 } })
     const files = format17Files(session.save())
 
     const loaded = Session.load(zipSync(files))
@@ -486,7 +486,7 @@ describe('opening a Project saved before it could hold several Maps', () => {
     expect(loaded.dmModel().openMapId).toBe(loaded.dmModel().shownMapId)
     expect(loaded.dmModel().tokens.map((t) => t.name)).toEqual(['Goblin 1'])
     expect(loaded.dmModel().areas).toMatchObject([{ name: 'Bar', revealed: true }])
-    expect(loaded.dmModel().unsent).toMatchObject({ count: 1, playerViewport: true })
+    expect(loaded.dmModel().unsent).toMatchObject({ count: 1, tableViewRect: true })
     expect(loaded.playerModel()!.tokens.map((t) => t.label)).toEqual(['G1'])
   })
 

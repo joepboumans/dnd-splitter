@@ -15,7 +15,7 @@ export function isWsl({ platform, env, procVersion = '' }) {
 
 /**
  * - WSL stays on Wayland: WSLg's X11 path kills Electron's GPU process ("X connection error received").
- * - Native Linux on a Wayland desktop runs through XWayland, where the Player Screen can go Fullscreen on the
+ * - Native Linux on a Wayland desktop runs through XWayland, where the Table View window can go Fullscreen on the
  *   monitor the DM picked. Only when XWayland is there (`DISPLAY` is set); otherwise Electron is left alone.
  * - Everything else (Windows, macOS, X11 desktops) needs nothing.
  *

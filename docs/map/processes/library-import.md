@@ -26,12 +26,12 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 ## Steps
 
 1. Files: `LibraryStore.importFiles(converter, files)` → `importConverted` → `importStatBlocks` / `importSpells`
-   (`src/main/libraryStore.ts:482`, `:505`; `src/core/library.ts:705`, `:1056`).
+   (`src/main/libraryStore.ts:573`, `:596`; `src/core/library.ts:711`, `:1065`).
 2. Open5e: `listOpen5eDocuments`, `downloadOpen5eCreatures` / `Spells` with main's `net.fetch`, then as files
    (`src/core/open5eWeb.ts:150`, `:167`).
 3. Project intake: `takeInLibrary(opened)` → `Session.libraryItems()` → `LibraryStore.takeInProject` → `projectIntake`;
-   clashes wait for `resolveClashes` (`src/main/index.ts:640`; `src/main/libraryStore.ts:365`, `:403`; `src/core/library.ts:781`).
-4. The DM Screen gets `library:intake` and shows Resolve duplicates (`src/main/index.ts:654`).
+   clashes wait for `resolveClashes` (`src/main/index.ts:659`; `src/main/libraryStore.ts:389`, `:427`; `src/core/library.ts:787`).
+4. The DM View gets `library:intake` and shows Resolve duplicates (`src/main/index.ts:673`).
 
 ## If you change this
 
@@ -43,7 +43,7 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 
 | Surface | Role |
 |---|---|
-| DM Screen | Import, Open5e dialog, Resolve duplicates |
+| DM View | Import, Open5e dialog, Resolve duplicates |
 | the web | Open5e API |
 
 ## See

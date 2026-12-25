@@ -22,19 +22,19 @@ builds a new Session that replaces the old.
 
 No Save button to forget: every saved change is written 800 ms later, and pending saves flush before quit and before
 switching Projects. A temp file and rename mean a crash never leaves half a Project. An unsaved Project still has a
-file, so nothing is lost. Opening another Project blacks out the Player Screen (ADR-0006).
+file, so nothing is lost. Opening another Project blacks out the Table View window (ADR-0006).
 
 ## Steps
 
-1. `changed()` → `autosaver.schedule()`; `Autosaver` debounces by `AUTOSAVE_DELAY_MS` = 800 (`src/main/index.ts:59`, `:93`;
-   `src/main/projectStore.ts:19`).
+1. `changed()` → `autosaver.schedule()`; `Autosaver` debounces by `AUTOSAVE_DELAY_MS` = 800 (`src/main/index.ts:64`, `:98`;
+   `src/main/projectStore.ts:24`).
 2. `saveNow` → `writeFileAtomic(savePath(), session.save())`; `savePath` makes a recovery file when there is no path
-   (`src/main/index.ts:79`, `:95`; `src/main/projectStore.ts:8`).
-3. `Session.save` keeps only images still in use → `writeProjectFile` (`src/core/session/index.ts:494`).
-4. Open: dialog → `Session.load` → `blackOutPlayerScreen` → [Library intake](library-import.md) → `replaceSession`
-   (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:448`, `:166`).
-5. `readProjectFile` refuses newer formats and runs `MIGRATIONS` (`src/core/projectFile.ts:268`).
-6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:953`); quit: `autosaver.flush()` (`:994`).
+   (`src/main/index.ts:84`, `:100`; `src/main/projectStore.ts:8`).
+3. `Session.save` keeps only images still in use → `writeProjectFile` (`src/core/session/index.ts:520`).
+4. Open: dialog → `Session.load` → `blackOutTableViewWindow` → [Library intake](library-import.md) → `replaceSession`
+   (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:455`, `:172`).
+5. `readProjectFile` refuses newer formats and runs `MIGRATIONS` (`src/core/projectFile.ts:286`).
+6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:1085`); quit: `autosaver.flush()` (`:1127`).
 
 ## If you change this
 
@@ -48,7 +48,7 @@ file, so nothing is lost. Opening another Project blacks out the Player Screen (
 |---|---|
 | DM | Open, New, sample, Save as |
 | disk | the `.dndsplit` file, `userData/unsaved/`, `settings.json` |
-| outside: `settings.json` | holds `lastProjectPath`, `libraryFolder`, `lastNotesFolder`, `playerDisplayId`, `appearance`, `checkForUpdates`, `animations` |
+| outside: `settings.json` | holds `lastProjectPath`, `libraryFolder`, `lastNotesFolder`, `playerDisplayId`, `appearance`, `movedToDefaultTheme`, `checkForUpdates`, `animations` |
 | outside: `userData/unsaved/` | recovery files; reopened at start |
 
 ## See

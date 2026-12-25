@@ -1,14 +1,14 @@
 import { Container, Graphics, Text } from 'pixi.js'
 import { growthOf, grownMarker } from '../../../core/effectMarkers'
 import type { EffectMarkerView } from '../../../core/types'
-import { markerTextureBand } from './markerTextures'
+import { markerColour, markerTextureBand } from './markerTextures'
 import { drawPlacer } from './placer'
 
 /**
  * Draws Effect Markers in Map pixels: translucent fill, solid edge, a clear Origin dot and an optional label. With
  * `animations`, one just placed is drawn as far as it has grown, and its Marker Texture, if any, replaces the edge
- * (#285). A placer has none of that, only its own look (ADR-0008). Returns whether any is still growing, or its upload
- * being read (#286), and so has to be drawn again next frame.
+ * (#285). A placer has none of that, only its own look (ADR-0008). Returns whether any is still growing, or its texture
+ * not ready to be drawn (#286), and so has to be drawn again next frame. One nobody coloured is in its texture's picked colour (#453).
  */
 export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixelsPerSquare: number, opts: { animations: boolean; selectedId?: string | null; dm?: boolean }): boolean {
   for (const child of layer.removeChildren()) child.destroy({ children: true })
@@ -22,7 +22,7 @@ export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixel
     const growth = opts.animations ? growthOf(full, Date.now()) : 1
     if (growth < 1) again = true
     const marker = growth < 1 ? grownMarker(full, growth) : full
-    const colour = marker.colour
+    const colour = markerColour(marker)
     const faded = opts.dm && marker.hiddenFromPlayers
     const selected = marker.id === opts.selectedId
     const outlined = () => {
@@ -30,7 +30,7 @@ export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixel
       return marker.kind === 'sphere' ? g.circle(marker.origin.x, marker.origin.y, marker.radiusPx ?? 0) : g.poly(marker.outline.flatMap((p) => [p.x, p.y]))
     }
     const texture = opts.animations ? markerTextureBand(marker, pixelsPerSquare) : null
-    // A plain line until an upload is read.
+    // A plain line until an upload is read, or a built-in one's shaders are compiled.
     if (texture === 'loading') again = true
     const band = texture === 'loading' ? null : texture
     let g = outlined().fill({ color: colour, alpha: faded ? 0.12 : 0.3 })

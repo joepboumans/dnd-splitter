@@ -10,28 +10,28 @@ description: "What the DM changed but has not sent; Send and Revert (ADR-0006)."
 
 # Unsent Changes
 
-What differs between the Open Map now and its last Send (`UnsentChanges`); the Send button shows its count.
+What differs between the Open Map now and its last Send (`UnsentChanges`); the Send box shows its count.
 
 ## Why this shape
 
-The Player Screen changes only on Send (ADR-0006), so the DM can prepare in view of the table. Each Map keeps its
+The Table View window changes only on Send (ADR-0006), so the DM can prepare in view of the table. Each Map keeps its
 own last Send (`MapLive.sent`) and counts against it. Area names and Note Pins never reach players and do not count;
 Effect Markers and combat are live and never unsent.
 
 ## Shape
 
 - `UnsentChanges`: `count`, `nothingSent`, `otherMapShown`, `areaIds`, `removed`, `tokenIds`, `removedTokens`, and
-  flags for Clearings, Fog Edge, Calibration, Map Pieces, Player Viewport, grid overlay, Backdrop and Handouts.
+  flags for Clearings, Fog Edge, Calibration, Map Pieces, Table View rectangle, grid overlay, Backdrop and Handouts.
 - What Send and Revert do step by step: [Send and Revert](../../processes/send-and-revert.md).
 
-Citations: `src/core/types.ts:993`; `src/core/session/index.ts:469`, `:1120`, `:1188`, `:1349`;
-`src/core/session/state.ts:210`, `:223`; `src/main/index.ts:376`.
+Citations: `src/core/types.ts:1022`; `src/core/session/index.ts:477`, `:1144`, `:1212`, `:1373`;
+`src/core/session/state.ts:218`, `:231`; `src/main/index.ts:382`.
 
 ## Connected to
 
 - **owns:** nothing; it is computed.
 - **owned-by:** [Session](../project/session.md).
-- **joins:** `SentState`, [Player Screen](player-screen.md).
+- **joins:** `SentState`, [Table View window](table-view-window.md).
 - **looks-like-but-is-not:** unsaved changes (autosave), which is about the file.
 
 ## If you change this
@@ -44,8 +44,8 @@ Citations: `src/core/types.ts:993`; `src/core/session/index.ts:469`, `:1120`, `:
 
 | Surface | Role |
 |---|---|
-| DM Screen | Send box and button, Revert |
-| Player Screen | changes only on Send |
+| DM View | Send box and button, Revert |
+| Table View window | changes only on Send |
 
 ## See
 

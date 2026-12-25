@@ -49,8 +49,8 @@ const SEAL = { width: 0.1, color: 0xffffff, join: 'bevel' } as const
 const PAD_SQUARES = 2
 
 /**
- * Fog over everything that is not a revealed Area or a Clearing (`setClearings`). On the Player Screen it is opaque
- * animated mist that fades out over about a second on reveal; on the DM Screen it is a still, translucent tint.
+ * Fog over everything that is not a revealed Area or a Clearing (`setClearings`). On the Table View window it is opaque
+ * animated mist that fades out over about a second on reveal; on the DM View it is a still, translucent tint.
  *
  * Past the Map edge nothing is drawn, except where an Inverse Area reaches: there the Backdrop (`backdrop`, which goes
  * under the Map) shows its colour and the Grid, under Fog while that Area is hidden. That part is drawn over an extent
@@ -107,7 +107,7 @@ export class FogLayer {
   private outsideDirty = true
   private readonly mist: MistFilter | null
   private elapsed = 0
-  /** The moving Fog Edges' own time, which their speed stretches; it stands still on the DM Screen. */
+  /** The moving Fog Edges' own time, which their speed stretches; it stands still on the DM View. */
   private edgeTime = 0
   /** The Map edge, in Map pixels: the bounding rectangle of the Map Pieces (ADR-0017). */
   private mapRect: Rect = { x: 0, y: 0, width: 0, height: 0 }

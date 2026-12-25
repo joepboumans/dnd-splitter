@@ -1,0 +1,65 @@
+---
+type: object
+cluster: screens
+universe: live
+status: verified: 2026-12-23 d59f1e8
+title: DM View
+entity: src/renderer/src/dm/App.tsx
+description: "The DM window: full Map and all controls."
+---
+
+# DM View
+
+The DM's window: the whole Open Map, the tool rail, panels and drawers (`App` in `src/renderer/src/dm/App.tsx`,
+loaded from `dm.html`).
+
+## Why this shape
+
+It holds no Project state of its own. It sends Commands over IPC and draws the `DmViewModel` that main broadcasts
+after each one, so a crash or reload loses nothing. Only drag previews are local, and they use the same `grid.ts`
+as Session so they match what is stored. No top bar (ADR-0033): tools sit on the rail.
+
+## Shape
+
+- `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
+- Keyboard handler in `App.tsx`; its help overlay list is `src/renderer/src/dm/help.ts`.
+- Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`. Map Pieces and Calibrate
+  (`MAP_SETUP_TOOLS`) are off the rail, in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
+- Those two are only used with their options in view: a drawer opening in the right panel's place goes back to Select,
+  and picking them asks first when the drawer it closes has unsaved edits (`showRightPanel`).
+- Esc closes an open menu or pop-over and nothing else (`useEscape`); then `src/renderer/src/dm/escape.ts` says what it does,
+  and with focus in a drawer it closes the drawer. Every way to leave a drawer asks through `leaveDrawer`.
+- When a panel or a resize of the window changes the Map's column, `MapView` (`onHostResize`) fits the Map again until
+  the DM pans or zooms; then the view keeps its place in the column (`src/renderer/src/dm/stableView.ts`). A press on
+  the Map holds it still until the drag ends, or after a click until `DOUBLE_CLICK_MS` has passed (`settleView`, #216).
+- Theme applied from settings (`applyTheme`).
+
+Citations: `src/renderer/src/dm/App.tsx:304`, `:308`, `:413`, `:610`, `:739`, `:939`;
+`src/renderer/src/dm/MapView.ts:54`, `:408`, `:438`, `:453`, `:496`; `src/renderer/src/dm/stableView.ts:16`, `:24`,
+`:32`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`;
+`src/core/types.ts:965`.
+
+## Connected to
+
+- **owns:** panels, drawers, tools, local drag previews.
+- **owned-by:** main (the DM window).
+- **joins:** [Session](../project/session.md) through `api.dispatch` (`src/shared/api.ts:238`); [Theme](theme.md).
+- **looks-like-but-is-not:** the [Table View window](table-view-window.md), which draws from a different model.
+
+## If you change this
+
+- **Hits:** `help.ts` when a shortcut or mouse control changes (rule in `docs/agents/conventions.md`), e2e specs
+  for the screen touched, `docs/architecture/README.md` if a new IPC channel is added.
+- **Does not hit:** Session or the saved file, unless a new Command is added.
+
+## Surfaces
+
+| Surface | Role |
+|---|---|
+| DM | uses it |
+| e2e (`e2e/*.spec.ts`) | drives it |
+
+## See
+
+- Source: [`src/renderer/src/dm/App.tsx`](../../../../src/renderer/src/dm/App.tsx)
+- As built: [ADR-0033](../../../adr/0033-a-dm-screen-without-a-top-bar.md)

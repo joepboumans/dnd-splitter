@@ -26,8 +26,8 @@ shows as missing.
 - `inTrash`, `pinMissing`, `noteName`, `pinLabel` (`src/core/notePins.ts`).
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.
 
-Citations: `src/core/types.ts:885`; `src/core/session/state.ts:155`, `:157`; `src/core/session/index.ts:120`, `:468`, `:805`,
-`:811`, `:818`, `:823`; `src/core/notePins.ts:2`, `:5`, `:11`.
+Citations: `src/core/types.ts:955`; `src/core/session/state.ts:168`, `:170`; `src/core/session/index.ts:131`, `:494`, `:870`,
+`:876`, `:883`, `:888`; `src/core/notePins.ts:2`, `:5`, `:11`.
 
 ## Connected to
 
@@ -46,7 +46,7 @@ Citations: `src/core/types.ts:885`; `src/core/session/state.ts:155`, `:157`; `sr
 
 | Surface | Role |
 |---|---|
-| DM Screen | drops Notes on the Map, opens them from pins |
+| DM View | drops Notes on the Map, opens them from pins |
 
 ## See
 

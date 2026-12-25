@@ -11,7 +11,7 @@ export const HANDOUT_SQUARES = 6
 export type StoredHandoutContent = { html: string | null; images: string[] } | null
 
 /**
- * Handout state outside PrepState: the content the DM Screen last read for each Note Pin, and the image bytes of that
+ * Handout state outside PrepState: the content the DM View last read for each Note Pin, and the image bytes of that
  * content and of every Sent Handout, by content id.
  */
 export interface Handouts {
@@ -75,7 +75,7 @@ export function pinById(map: MapState, id: string): NotePin {
 
 /**
  * The Handouts players would get if Sent now: each shown Note Pin whose Note is still there. A pin whose content the DM
- * Screen has not read yet (just after opening the Project) keeps what it was last Sent with.
+ * View has not read yet (just after opening the Project) keeps what it was last Sent with.
  */
 export function liveHandouts(map: MapState, handouts: Handouts, sent: readonly SentHandout[]): SentHandout[] {
   return (map.pins ?? []).flatMap((pin) => {

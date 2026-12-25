@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openNarrowCombatTracker, putCondition, showPlayerScreen, startCombat, windowFor, withApp } from './electronApp'
+import { openNarrowCombatTracker, putCondition, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** The Concentration rings a screen draws, how often it has drawn its Tokens, and any marks labelled on them. */
@@ -19,7 +19,7 @@ test('Concentration ring: a Concentrating Combatant gets a turning ring with CON
       if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 315, y: 315 } })
     }, png)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)

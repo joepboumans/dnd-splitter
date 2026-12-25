@@ -6,15 +6,23 @@ So every UI test asserts the **looks** of what it changes, as well as its behavi
 
 ## Running
 
-- `npm run test:e2e:hidden -- e2e/<name>.spec.ts` runs the named specs on a hidden 1920×1080 X screen, so the DM's
-  own windows keep their focus. Write tests that fit that screen: a DM's laptop is no bigger.
+- `npm run test:e2e:hidden -- e2e/<name>.spec.ts` runs the named specs on a hidden screen, so the DM's own windows
+  keep their focus. It works on Linux (a 1920×1080 Xvfb screen; needs `xvfb` and `openbox`) and on Windows (a separate
+  desktop as big as the real one; needs nothing extra). Write tests that fit 1920×1080: a DM's laptop is no bigger.
 - `npm run test:e2e:parallel` runs the whole suite as 6 shards at once, each on its own hidden screen (about 2½
-  minutes; `E2E_SHARDS=<n>` to change the count). Run it after merging into an integration branch and before marking
-  a PR ready. While working, run the specs you touched and the ones covering the same screens with `test:e2e:hidden`.
+  minutes; `E2E_SHARDS=<n>` to change the count). Each shard's own output is in
+  `test-results/shard-<n>.log`. Run it after merging into an integration branch and before marking a PR ready. While
+  working, run the specs you touched and the ones covering the same screens with `test:e2e:hidden`.
 - Within one screen, specs run one at a time (`workers: 1`): each launches the app, and two apps on one screen take
   each other's focus.
 - `E2E_SHOTS=<folder>` makes specs that support it save screenshots there:
   ``if (shots) await locator.screenshot({ path: `${shots}/<name>.png` })`` with ``const shots = process.env.E2E_SHOTS``.
+- **The style tour** saves pictures of every screen, menu, dialog and window, for the DM to judge the style by eye:
+  `E2E_SHOTS=<empty folder> npm run test:e2e:hidden -- e2e/styleTour.spec.ts` (3 to 4 minutes; add `-g 1280x800` for one
+  size). The pictures land in `<folder>/1280x800` and `<folder>/1920x1080`, named by the size of the DM View's window,
+  frame included; the second needs a screen at least that big. It judges nothing itself, and fails only when it can't
+  reach a screen: that picture is called `…-FAILED-…`. Without `E2E_SHOTS` it is skipped. When you add a screen, menu or
+  dialog, add a stop for it.
 
 ## Writing a UI test
 
@@ -26,9 +34,9 @@ So every UI test asserts the **looks** of what it changes, as well as its behavi
      not the browser's default white.
    - **Place**: inside the window; after, below or beside what it should follow; in the right order.
    - **Overlap**: neighbouring boxes are disjoint, and each row is at least as tall as its text, so nothing is clipped.
-   - **Every host**: a thing shown in two places (Notes drawer and Note window, DM Screen and Player Screen) is checked
-     in both.
-   - **Canvas**: the Map and Player Screen are drawn on a canvas; read their pixels with `e2e/pixels.ts`.
+   - **Every host**: a thing shown in two places (Notes drawer and Note window, DM View and Table View window) is
+     checked in both.
+   - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`.
 4. **Screenshot.** Save one with `E2E_SHOTS` and open the PNG yourself.
 
 Done when every visible change has a looks assertion that goes red when it breaks, and you have looked at its
@@ -44,8 +52,15 @@ images.
 These fail now and then with no change behind it. When one fails, run that spec alone: a pass there means the flake.
 Any other failure is real.
 
-- `playerScreen.spec.ts`: "the DM can show and hide the Player Screen…"
+- `tableView.spec.ts`: "the DM can show and hide the Table View window…"
+- `tableView.spec.ts`: "Enter Sends…", under the load of a parallel run on Windows: 5 s was too short for the Table
+  View's first model, once (8 of 8 alone)
 - `notePins.spec.ts`: dragging tree items onto the Map, about 1 run in 5
 - `fogEdge.spec.ts`: one failure seen at line 193
+- `fogEdge.spec.ts`: "Curling mist moves on the Table View window…", one failure in 240 runs on Windows: the Map on
+  the DM View seems to have shifted between two screenshots, cause unknown
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", under the load of a parallel run
-- `arrowKeys.spec.ts`: "in the Player Viewport tool the arrow keys nudge…", under the load of a parallel run
+- `arrowKeys.spec.ts`: "in the Table View tool the arrow keys nudge…", under the load of a parallel run
+- `markerTextures.spec.ts`: "a Spell is aimed as a blue placer…", under the load of a parallel run: the Map's canvas, which waits
+  for the graphics to start, was not there within 5 s
+- `ruler.spec.ts`: "reads on a light Map…" runs past its 60 s under the load of a parallel run on Windows (13 s alone)

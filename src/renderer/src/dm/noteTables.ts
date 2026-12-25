@@ -2,12 +2,15 @@ import { acceptCompletion, closeCompletion, completionStatus, moveCompletionSele
 import { isolateHistory, redo, undo } from '@codemirror/commands'
 import { StateField, type EditorState, type Extension } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, runScopeHandlers, type Command } from '@codemirror/view'
+import { parseLinks } from '../../../core/noteLinks'
+import { followLink, shownLink, type LivePreviewHost } from './livePreview'
 import { editTable, findTables, readTable, setCell, type NoteTable, type TableChange, type TableEdit } from '../../../core/noteTables'
 
 /**
  * Tables in the Note view (#311), always drawn as tables and edited in their cells: each cell is a text field, and typing
  * in it changes only that cell's text in the file (core/noteTables). The editor's selection follows the caret in the
  * cell, so undo, the formatting bar, Ctrl+K and the `[[` and `/` lists work on the cell's text as they do elsewhere.
+ * A cell with links shows them as links that open (#370) until the DM edits it.
  */
 
 /** The caret in a cell's text as an offset into its Markdown, where `|` is written `\|`, and back. */
@@ -39,8 +42,35 @@ function cellOf(view: EditorView, field: HTMLInputElement) {
 /** Set when a redrawn table took the focused field away, so follow() puts the focus back. */
 let lostFocus = false
 
+/** Shows a cell's text with its links as links, over its field; CSS shows the field instead while it has the focus. */
+function drawLinks(field: HTMLInputElement, text: string, host: LivePreviewHost) {
+  const old = field.previousElementSibling as HTMLElement | null
+  if (old?.dataset.source === text) return
+  old?.remove()
+  const links = parseLinks(text)
+  if (!links.length) return
+  const shown = document.createElement('span')
+  shown.className = 'cm-note-cell-text'
+  shown.dataset.source = text
+  let at = 0
+  for (const link of links) {
+    const { text: name, cls, missing } = shownLink(host, link)
+    shown.append(text.slice(at, link.start))
+    const a = shown.appendChild(document.createElement('span'))
+    a.className = cls
+    a.textContent = name
+    if (!missing) {
+      a.dataset.lpHref = link.text
+      a.setAttribute('role', 'link')
+    }
+    at = link.start + link.text.length
+  }
+  shown.append(text.slice(at))
+  field.before(shown)
+}
+
 /** Draws the table's cells into `dom`, keeping the fields (and so the caret) when the rows and columns are the same. */
-function draw(dom: HTMLElement, text: string) {
+function draw(dom: HTMLElement, text: string, host: LivePreviewHost) {
   const t = readTable(text, 0)!
   const values = t.rows.map((r) => t.align.map((_, c) => r[c]?.text ?? ''))
   let table = dom.querySelector('table')
@@ -69,6 +99,7 @@ function draw(dom: HTMLElement, text: string) {
       const field = fieldAt(dom, r, c)!
       // Spaces at a cell's ends are not its text, so a space just typed stays in the field.
       if (field.value.trim() !== v) field.value = v
+      drawLinks(field, v, host)
     }),
   )
 }
@@ -162,7 +193,7 @@ function openMenu(view: EditorView, field: HTMLInputElement, x: number, y: numbe
   }
   menu.onkeydown = (e) => {
     if (e.key !== 'Escape') return
-    // Not on to the DM Screen's own shortcuts.
+    // Not on to the DM View's own shortcuts.
     e.stopPropagation()
     close()
     field.focus()
@@ -223,7 +254,7 @@ function onKey(view: EditorView, field: HTMLInputElement, e: KeyboardEvent) {
 }
 
 /** Wires a table's events once; they find the table's place in the file when they happen. */
-function wire(dom: HTMLElement, view: EditorView) {
+function wire(dom: HTMLElement, view: EditorView, host: LivePreviewHost) {
   const field = (e: Event) => (e.target instanceof HTMLInputElement ? e.target : null)
   dom.addEventListener('input', (e) => {
     const f = field(e)
@@ -251,8 +282,10 @@ function wire(dom: HTMLElement, view: EditorView) {
     e.preventDefault()
     openMenu(view, f, e.clientX, e.clientY)
   })
-  // A press on a cell's padding puts the caret in its field.
+  // A press on a link opens it; one elsewhere on a cell puts the caret in its field.
   dom.addEventListener('mousedown', (e) => {
+    const source = e.button === 0 && (e.target as HTMLElement).closest<HTMLElement>('[data-lp-href]')?.dataset.lpHref
+    if (source && followLink(host, parseLinks(source)[0], e)) return
     const f = !field(e) && e.button === 0 ? (e.target as HTMLElement).closest('th, td')?.querySelector('input') : null
     if (!f) return
     e.preventDefault()
@@ -261,7 +294,10 @@ function wire(dom: HTMLElement, view: EditorView) {
 }
 
 class TableWidget extends WidgetType {
-  constructor(readonly text: string) {
+  constructor(
+    readonly text: string,
+    readonly host: LivePreviewHost,
+  ) {
     super()
   }
   eq(o: TableWidget) {
@@ -270,12 +306,12 @@ class TableWidget extends WidgetType {
   toDOM(view: EditorView) {
     const dom = document.createElement('div')
     dom.className = 'cm-note-table'
-    wire(dom, view)
-    draw(dom, this.text)
+    wire(dom, view, this.host)
+    draw(dom, this.text, this.host)
     return dom
   }
   updateDOM(dom: HTMLElement) {
-    draw(dom, this.text)
+    draw(dom, this.text, this.host)
     return true
   }
   destroy(dom: HTMLElement) {
@@ -286,14 +322,14 @@ class TableWidget extends WidgetType {
   }
 }
 
-const build = (state: EditorState) => {
+const build = (state: EditorState, host: LivePreviewHost) => {
   const doc = state.sliceDoc()
-  return Decoration.set(findTables(doc).map((t) => Decoration.replace({ widget: new TableWidget(doc.slice(t.from, t.to)), block: true }).range(t.from, t.to)))
+  return Decoration.set(findTables(doc).map((t) => Decoration.replace({ widget: new TableWidget(doc.slice(t.from, t.to), host), block: true }).range(t.from, t.to)))
 }
 
-export function noteTables(): Extension {
+export function noteTables(host: LivePreviewHost): Extension {
   return [
-    StateField.define({ create: build, update: (d, tr) => (tr.docChanged ? build(tr.state) : d), provide: (f) => EditorView.decorations.from(f) }),
+    StateField.define({ create: (state) => build(state, host), update: (d, tr) => (tr.docChanged ? build(tr.state, host) : d), provide: (f) => EditorView.decorations.from(f) }),
     ViewPlugin.define((view) => ({
       update(u) {
         // After the update: moving the focus sets off focus handlers that may dispatch.

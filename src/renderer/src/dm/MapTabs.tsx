@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { ChevronDown, Eye, Plus } from 'lucide-react'
-import type { DmScreenModel, MapTabView } from '../../../core/types'
+import { CaretDownIcon, EyeIcon, PlusIcon } from '@phosphor-icons/react'
+import type { DmViewModel, MapTabView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { useAsk, useEscape } from './dialogs'
 import { deleteMapQuestion, moveMapCommand } from './mapTabRules'
@@ -11,7 +11,7 @@ import { MAP_SETUP_TOOLS, type MapSetupTool } from './tools/rail'
  * A click opens a Map, a double-click renames it, and its menu (▾ or right-click) sets it up (Map Pieces, Calibrate),
  * moves or deletes it. + adds a Map from an image file. The row is always there, so the Map below never changes height when the first Map arrives.
  */
-export function MapTabs({ model, dispatch, onAddMap, onSetUp }: { model: DmScreenModel | null; dispatch: Dispatch; onAddMap: () => void; onSetUp: (mapId: string, tool: MapSetupTool) => void }) {
+export function MapTabs({ model, dispatch, onAddMap, onSetUp }: { model: DmViewModel | null; dispatch: Dispatch; onAddMap: () => void; onSetUp: (mapId: string, tool: MapSetupTool) => void }) {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const maps = model?.maps ?? []
@@ -46,7 +46,7 @@ export function MapTabs({ model, dispatch, onAddMap, onSetUp }: { model: DmScree
       ))}
       {maps.length > 0 && (
         <button className="icon map-tab-add" aria-label="Add Map" onClick={onAddMap} title={`Add Map\nAdd a Map to this Project from an image or .dd2vtt; it opens. Players keep seeing their Map until you Send.`}>
-          <Plus size={16} />
+          <PlusIcon size={16} />
         </button>
       )}
     </div>
@@ -106,12 +106,12 @@ function MapTab({
           }}
           title={`${tab.name}${shown ? '\nPlayers see this Map.' : ''}\nClick to open, double-click to rename, right-click for its menu`}
         >
-          {shown && <Eye size={14} aria-hidden />}
+          {shown && <EyeIcon size={14} aria-hidden />}
           {tab.name}
         </button>
       )}
       <button className="icon map-tab-menu-button" aria-label={`${tab.name} menu`} aria-expanded={menuOpen} onClick={() => onMenu(!menuOpen)}>
-        <ChevronDown size={14} />
+        <CaretDownIcon size={14} />
       </button>
       {menuOpen && menu}
     </div>

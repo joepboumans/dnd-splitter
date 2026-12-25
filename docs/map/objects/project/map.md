@@ -26,7 +26,7 @@ Each Map's id is a content hash of its first image, made unique within the Proje
 - Session: `openMapId` and `shownMapId`; a deleted Shown Map stays visible to players until the next Send.
 - Importing into a Project that has Maps becomes `addMap`.
 
-Citations: `src/core/session/state.ts:130`, `:297`; `src/core/session/index.ts:259`, `:261`, `:396`, `:1398`;
+Citations: `src/core/session/state.ts:143`, `:313`; `src/core/session/index.ts:277`, `:279`, `:422`, `:1489`;
 `src/core/contentId.ts:12`.
 
 ## Connected to
@@ -35,22 +35,22 @@ Citations: `src/core/session/state.ts:130`, `:297`; `src/core/session/index.ts:2
   [Fog Edge](../visibility/fog-and-fog-edge.md), [Effect Marker](../effects/effect-marker.md)s, [Token](../tokens/token.md)s,
   [Note Pin](../notes/note-pin.md)s, [Backdrop](../visibility/backdrop.md).
 - **owned-by:** [Project](project.md).
-- **joins:** `MapLive` (Reveal State, Player Viewport, last Send), by Map id.
+- **joins:** `MapLive` (Reveal State, Table View rectangle, last Send), by Map id.
 - **looks-like-but-is-not:** `MapImage` / `StoredMapImage` (one image's bytes); a [Map Piece](map-piece.md).
 
 ## If you change this
 
-- **Hits:** every area file in `src/core/session/`, `SentState` if players see it, Revert (`src/core/session/index.ts:451`),
+- **Hits:** every area file in `src/core/session/`, `SentState` if players see it, Revert (`src/core/session/index.ts:477`),
   [Project file](project-file.md), the Map tabs (`src/renderer/src/dm/MapTabs.tsx`).
 - **Does not hit:** Combat's own rules, which are Project-wide. Removing a Map does drop the Combatants of its Tokens
-  (`dropCombatantsWithoutTokens`, `src/core/session/index.ts:857`).
+  (`dropCombatantsWithoutTokens`, `src/core/session/index.ts:922`).
 
 ## Surfaces
 
 | Surface | Role |
 |---|---|
-| DM Screen | edits the Open Map, switches tabs |
-| Player Screen | draws the Shown Map as last Sent |
+| DM View | edits the Open Map, switches tabs |
+| Table View window | draws the Shown Map as last Sent |
 
 ## See
 

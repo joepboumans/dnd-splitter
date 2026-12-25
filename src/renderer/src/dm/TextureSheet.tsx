@@ -1,28 +1,35 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { damageColour, type DamageType } from '../../../core/areaEffects'
-import { MAX_FRAMES, uploadFromDraft, type MarkerTexture, type MarkerTextureUpload, type SheetDraft } from '../../../core/markerTexture'
+import { defaultTexture, isBuiltIn, MAX_FRAMES, uploadFromDraft, type BuiltInMarkerTexture, type MarkerTexture, type MarkerTextureUpload, type SheetDraft } from '../../../core/markerTexture'
 import { api } from '../api'
-import { builtInFrames, cutFrames, frameNow, uploadedFrames } from '../render/markerTextures'
+import { liveState, liveStrip } from '../render/liveTextures'
+import { cutFrames, frameNow, uploadedFrames } from '../render/markerTextures'
+import { AnimationsContext } from './animations'
 
-/** A Marker Texture to preview: a damage type's built-in one, an uploaded one, or one picked but not saved yet. */
+/** A Marker Texture to preview: a damage type's default, one the DM chose, or an upload picked but not saved yet. */
 type Source = DamageType | MarkerTexture | MarkerTextureUpload
 
-async function framesOf(source: Source): Promise<HTMLCanvasElement[]> {
-  if (typeof source === 'string') return builtInFrames(source) ?? []
-  return 'png' in source ? cutFrames(source) : uploadedFrames(source)
+/** What a preview draws: a built-in one, an upload's frames, or null for a plain line. */
+async function loadPreview(source: Source): Promise<BuiltInMarkerTexture | HTMLCanvasElement[] | null> {
+  const texture = typeof source === 'string' ? defaultTexture(source) : source
+  if (!texture) return null
+  if (isBuiltIn(texture)) return texture
+  return 'png' in texture ? cutFrames(texture) : uploadedFrames(texture)
 }
 
-/** A piece of outline with its Marker Texture, its frames cycling as on the Map; a plain line for a type without one. */
+/** A piece of outline with its Marker Texture, animating as on the Map, or still with Animations off; a plain line for a damage type whose default that is. */
 export function MarkerTexturePreview({ label, source }: { label: string; source: Source }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [frames, setFrames] = useState<HTMLCanvasElement[] | null>(null)
-  // Every model brings new objects for the same uploads; one just picked keeps its own.
+  const animations = useContext(AnimationsContext)
+  /** Null for a plain line, undefined for nothing: still being read, or unreadable. */
+  const [texture, setTexture] = useState<BuiltInMarkerTexture | HTMLCanvasElement[] | null | undefined>(undefined)
+  // Every model brings new objects for the same textures; one just picked keeps its own.
   const key = typeof source === 'object' && 'png' in source ? source : JSON.stringify(source)
   useEffect(() => {
     let cancelled = false
-    framesOf(source).then(
-      (cut) => !cancelled && setFrames(cut),
-      () => !cancelled && setFrames(null),
+    loadPreview(source).then(
+      (read) => !cancelled && setTexture(read),
+      () => !cancelled && setTexture(undefined),
     )
     return () => void (cancelled = true)
   }, [key])
@@ -31,22 +38,32 @@ export function MarkerTexturePreview({ label, source }: { label: string; source:
     const context = canvas.current!.getContext('2d')!
     const draw = () => {
       context.clearRect(0, 0, width, height)
-      if (!frames) return
-      if (!frames.length) {
+      if (texture === undefined) return
+      if (texture === null) {
         context.fillStyle = damageColour(source as DamageType)
         context.fillRect(0, height / 2 - 2, width, 4)
         return
       }
-      const frame = frames[frameNow(frames.length)]
+      const frame = Array.isArray(texture) ? texture[animations ? frameNow(texture.length) : 0] : liveStrip(texture, height, !animations).canvas
       const tile = Math.max(1, (frame.width / frame.height) * height)
       for (let x = 0; x < width; x += tile) context.drawImage(frame, x, 0, tile, height)
     }
     draw()
-    if (!frames || frames.length < 2) return
-    const timer = setInterval(draw, 50)
-    return () => clearInterval(timer)
-  }, [frames])
-  return <canvas ref={canvas} className="texture-preview" width={192} height={32} role="img" aria-label={label} />
+    if (!texture) return
+    /** Whether the next picture can differ from this one: a still one only waits until it can be drawn. */
+    const goesOn = () => (Array.isArray(texture) ? animations && texture.length > 1 : animations || liveState(texture) === 'loading')
+    // Stops while the window is hidden.
+    let next = 0
+    const again = () => {
+      const more = goesOn()
+      draw()
+      if (more) next = requestAnimationFrame(again)
+    }
+    if (goesOn()) next = requestAnimationFrame(again)
+    return () => cancelAnimationFrame(next)
+  }, [texture, animations])
+  const upload = typeof source === 'object' && !isBuiltIn(source)
+  return <canvas ref={canvas} className={`texture-preview${upload ? ' upload' : ''}`} width={192} height={32} role="img" aria-label={label} />
 }
 
 /** Lets the DM pick a PNG sprite sheet; null when cancelled. Throws when it is not one the app can read. */

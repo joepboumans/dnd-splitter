@@ -92,7 +92,7 @@ export function nameDisplays(displays: PositionedDisplay[]): NamedDisplay[] {
   return named.map((d) => (count.get(d.name)! > 1 ? { ...d, name: `${d.name} ${d.number}` } : d))
 }
 
-/** How a monitor appears in the picker and the Player Display dropdown, e.g. "2 · Right · 1920×1080 · DM Screen". */
-export function displayLabel(d: { number: number; name: string; width: number; height: number; dmScreen: boolean }): string {
-  return `${d.number} · ${d.name} · ${d.width}×${d.height}${d.dmScreen ? ' · DM Screen' : ''}`
+/** How a monitor appears in the picker and the Table Display dropdown, e.g. "2 · Right · 1920×1080 · DM View". */
+export function displayLabel(d: { number: number; name: string; width: number; height: number; dmView: boolean }): string {
+  return `${d.number} · ${d.name} · ${d.width}×${d.height}${d.dmView ? ' · DM View' : ''}`
 }

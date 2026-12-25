@@ -47,7 +47,7 @@ The box that floats in the Map's bottom-right corner on the DM View: how many Un
 _Avoid_: Send bar, top bar, toolbar, status box
 
 **Theme**:
-The colours of the app: the DM View's panels, text, buttons and accents, and what either screen draws on the Map, such as Area outlines, the Path, the turn ring, Condition Icons, and Tokens and Effect Markers whose colour nobody picked. A picked colour always wins, a Stat Block's included. It never colours the Fog, the Backdrop, the Grid, or colours that carry meaning, such as health, damage types, PC colours and Concentration, and fonts and shapes are the same in every Theme. Each computer keeps its own Theme, and a change shows on both screens at once, without Send. The DM picks a ready-made Theme (Default, Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
+The colours of the app: the DM View's panels, text, buttons and accents, and what either screen draws on the Map, such as Area outlines, the Path, the turn ring, Condition Icons, and Tokens and Effect Markers whose colour nobody picked. A picked colour always wins, a Stat Block's included; for an Effect Marker that is first the marker's own, then its Marker Texture's, and only then the default of its damage type or the Theme. It never colours the Fog, the Backdrop, the Grid, or colours that carry meaning, such as health, damage types, PC colours and Concentration, and fonts and shapes are the same in every Theme. Each computer keeps its own Theme, and a change shows on both screens at once, without Send. The DM picks a ready-made Theme (Default, Dark, Light, Parchment, High contrast) or a custom Theme copied from one and edited, and can export a Theme to a file and import it on another computer.
 _Avoid_: Skin, colour scheme, style, background
 
 **Table Display**:
@@ -238,8 +238,12 @@ _Avoid_: Preview, ghost, template
 
 **Marker Texture**:
 The animated texture drawn as an Effect Marker's outline, on both screens, while Animations are on: the one its Spell
-has, else the one for its damage type, else none (a plain line). The DM sets one per damage type in the Library and can
-give a Spell its own. When placed, the marker grows from its Origin to full size.
+has, else the one for its damage type, else none (a plain line). There are ten built-in ones: Fire, Cold, Lightning,
+Acid, Necrotic, Radiant, Poison, Psychic, Darkness and Smoke. In the Library the DM chooses any of them for a damage type or for one Spell,
+in its original colour or one of their own, or uploads one. A damage type's upload is kept while a built-in one is chosen, to choose again. A default the DM puts back is a choice as well: an
+older Project does not change it. The built-in Spells Darkness and Fog Cloud have Darkness and Smoke of their own. A built-in one reaches from the edge of the marker's area outward; an uploaded one lies over that
+edge. An Effect Marker nobody coloured (one in exactly its default colour) is filled with its built-in texture's picked
+colour; a colour picked for the marker wins. When placed, the marker grows from its Origin to full size.
 _Avoid_: Spell effect, animation, skin
 
 **Origin**:
@@ -263,14 +267,26 @@ _Avoid_: Encounter, fight mode
 
 **Combatant**:
 A monster, PC or Lair in the turn order. A monster Combatant links to its Token and may belong to a Group. A PC
-Combatant is a name only, kept in the Project between fights.
+Combatant is a name and, if the DM imported one, a Character Sheet, kept in the Project between fights.
 _Avoid_: Creature, entity, unit
 
 **Character Sheet**:
 A copy of what a player's More Purple More Better sheet holds (stats, saves, skills, attacks, features and spells),
 attached to a PC so the DM can read it in its Detail window. The DM imports it from the sheet's PDF and imports it again
-when the player levels up. Players never see it here; they keep their own sheets. It has no HP to track.
+when the player levels up; the Charges spent and the spells the DM ticked as prepared stay. Players never see it here;
+they keep their own sheets. It has no HP to track.
 _Avoid_: Stat Block (which is a monster's), character, PC sheet
+
+**Charge**:
+One use of a limited-use feature or one spell slot on a Character Sheet, either left or spent. The DM spends and restores
+Charges by hand, and a short or long rest restores those the sheet says come back then.
+_Avoid_: Use, resource, spell point
+
+**Combat options**:
+What a PC can do in a fight, taken from its Character Sheet: its spell slots, actions, bonus actions and reactions, the
+spells it can cast as one of those, and its other limited-use features. A spell the PC only could prepare is not among
+them until the DM ticks it as prepared.
+_Avoid_: Actions (which are only one part), abilities, moves
 
 **Lair**:
 The one Combatant at initiative 20 that lists the lair actions of every NPC in the fight that has them, plus any the DM
@@ -325,6 +341,7 @@ _Avoid_: Note, label, Custom Condition
 The mark on a Combatant that is holding a concentration spell, at most one at a time, optionally naming the spell and
 ending like a Condition. Players see only that it is there. Damage to a Concentrating monster reminds the DM of the
 Concentration save it calls for. Placing a concentration Spell from a caster during Combat sets it, naming the Spell.
+A PC's Character Sheet sets it likewise, also for a concentration spell with nothing to place.
 Its Token shows it as a ring around the Token on both screens.
 _Avoid_: Concentration condition
 
@@ -354,7 +371,7 @@ _Avoid_: Combatant panel, expanded row
 
 **Turn box**:
 The box that floats in the Map's top-right corner on the DM View during Combat and shows what the DM can do this turn:
-the active Combatant, its Actions and Traits, and every Legendary and Lair action, one line each. A turn change shows it
+the active Combatant, its Actions and Traits, one line each, or for a PC its Combat options, and every Legendary and Lair action, one line each. A turn change shows it
 instead of opening the Detail window (ADR-0024, ADR-0033).
 _Avoid_: Turn banner, turn card, action bar
 

@@ -1,4 +1,4 @@
-// A Handout's card (#319), drawn the same on the Player Screen and, as its outline, on the DM Map.
+// A Handout's card (#319), drawn the same on the Table View window and, as its outline, on the DM Map.
 import { sanitizeHandoutHtml } from './handoutHtml'
 
 /** The CSS width a card is laid out at before it is scaled to its width on the Map, so its text scales with it. */

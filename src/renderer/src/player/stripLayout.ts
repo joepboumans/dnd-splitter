@@ -1,6 +1,6 @@
 import type { StripSize } from '../../../core/types'
 
-/** The Turn Order Strip's cards as a hand (ADR-0014), in Player Display pixels along the strip. */
+/** The Turn Order Strip's cards as a hand (ADR-0014), in Table Display pixels along the strip. */
 export interface HandLayout {
   /** Every card's size: `depth` across the strip, of which `shown` is on the screen unless the card is raised. */
   card: { width: number; depth: number; shown: number }
@@ -28,7 +28,7 @@ const OVERLAP = 0.1
 const MIN_STEP_IN = 0.25
 
 /**
- * Lays out the Turn Order Strip as a hand of cards (ADR-0014), sized at Table Scale (`inchPx` Player Display pixels per
+ * Lays out the Turn Order Strip as a hand of cards (ADR-0014), sized at Table Scale (`inchPx` Table Display pixels per
  * inch). The Round card comes first, then the Combatants in turn order, each overlapping the one before by 10%, or by
  * more when that would run past the edge's `lengthPx`, but always leaving a quarter-inch sliver of a card showing. The
  * active card slides out and lies on top. `flipped` means the text faces the far side of the table, so the hand runs

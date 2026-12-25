@@ -3,6 +3,7 @@ import type { AppStatus } from '../../../shared/api'
 import {
   allThemes,
   currentTheme,
+  DEFAULT,
   isThemeColour,
   MAIN_ROLES,
   READY_MADE_THEMES,
@@ -13,10 +14,11 @@ import {
   type ThemeRole,
 } from '../../../shared/theme'
 import { api } from '../api'
+import { isHexColour } from '../../../core/colour'
 import { Dialog, useAsk } from './dialogs'
 import { ColourField, TextField } from './fields'
 
-/** Puts a Theme on the DM Screen: its colour roles as CSS variables on <html>, and light or dark native controls. */
+/** Puts a Theme on the DM View: its colour roles as CSS variables on <html>, and light or dark native controls. */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement
   for (const role of THEME_ROLES) root.style.setProperty(`--${role}`, theme.colours[role])
@@ -45,7 +47,7 @@ export function AppearanceDialog({ appearance, onClose }: { appearance: Appearan
   }
   const remove = async () => {
     if (!(await ask(`Delete the Theme “${theme.name}”?`, 'Delete'))) return
-    save({ themeName: 'Dark', custom: appearance.custom.filter((t) => t.name !== theme.name) })
+    save({ themeName: DEFAULT.name, custom: appearance.custom.filter((t) => t.name !== theme.name) })
   }
   const exportTheme = async () => {
     const r = await api.exportTheme(theme)
@@ -66,7 +68,7 @@ export function AppearanceDialog({ appearance, onClose }: { appearance: Appearan
     return (
       <label key={role} className="field">
         <span>{label}</span>
-        {/^#[0-9a-f]{6}$/i.test(value) ? (
+        {isHexColour(value) ? (
           <ColourField
             aria-label={label}
             value={value}

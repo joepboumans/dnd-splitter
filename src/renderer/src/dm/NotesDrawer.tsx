@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ExternalLink, GripHorizontal, PanelRight, PictureInPicture2, Save, X } from 'lucide-react'
+import { ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, DotsSixIcon, FloppyDiskIcon, PictureInPictureIcon, SidebarSimpleIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { NotesPane } from '../../../shared/notesPane'
 import { isImagePath } from '../../../core/noteLinks'
@@ -26,7 +26,7 @@ export interface NoteNavigation {
 }
 
 /**
- * The Notes drawer's open Note and back/forward list, held by the DM Screen so they outlive the drawer and anything
+ * The Notes drawer's open Note and back/forward list, held by the DM View so they outlive the drawer and anything
  * can open a Note. The one place the open Note is kept.
  */
 export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Promise<boolean> } {
@@ -53,7 +53,7 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
  * to a thin bar; the open Note is one live view (#298; links open in the drawer, with back and forward), with Open in
  * Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, filesAdded, onFilesAdded, width, pane, onPane, onSearch, scrollTo }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, onImportNotion, filesAdded, onFilesAdded, width, pane, onPane, onSearch, scrollTo }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
@@ -64,6 +64,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   onMoved: (from: string, to: string) => void
   /** Picks another Notes folder, asking first about unsaved edits. */
   onChooseFolder: () => void
+  /** Opens the import box, which the DM View holds: an import outlives the drawer. */
+  onImportNotion: () => void
   /** The files last dropped or pasted into a Note, here or in a Note window, for the tree's Undo. */
   filesAdded: { paths: string[] } | null
   onFilesAdded: (paths: string[]) => void
@@ -105,6 +107,8 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
     setVault(v.ok && v.value)
   }, [])
   useEffect(() => void refresh(), [refresh, folder])
+  // A Notion import ends whenever it ends, with the drawer open or not.
+  useEffect(() => api.onNotesListChanged(() => void refresh()), [refresh])
 
   const paths = useMemo(() => (entries ?? []).filter((e) => !e.folder).map((e) => e.path), [entries])
   /** Opens a Note, asking first about unsaved edits; false when the DM keeps the open one. */
@@ -130,20 +134,20 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
         {...historyInput}
       >
         <div className="notes-header" title={floating ? 'Drag to move. Drop on the right edge to dock' : 'Drag out over the Map to pop out'} {...header}>
-          <GripHorizontal size={16} className="muted" />
+          <DotsSixIcon size={16} className="muted" />
           <strong>Notes</strong>
           <span className="notes-header-fill" />
           {floating ? (
             <button className="small" title={'Dock to the right side\nOr drag this bar to the right edge'} onClick={dock}>
-              <PanelRight size={14} /> Dock
+              <SidebarSimpleIcon mirrored size={14} /> Dock
             </button>
           ) : (
             <button className="small" title={'Pop out over the Map\nOr drag this bar out over the Map'} onClick={popOut}>
-              <PictureInPicture2 size={14} /> Pop out
+              <PictureInPictureIcon size={14} /> Pop out
             </button>
           )}
           <button className="icon" onClick={onClose} title="Close the Notes" aria-label="Close Notes">
-            <X size={16} />
+            <XIcon size={16} />
           </button>
         </div>
         {!listError && (
@@ -158,6 +162,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
             onOpen={open}
             onSearch={onSearch}
             onChooseFolder={onChooseFolder}
+            onImportNotion={onImportNotion}
             ask={ask}
             onError={onError}
             refresh={refresh}
@@ -174,10 +179,10 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
         <div className="notes-main">
           <div className="notes-toolbar">
             <button className="icon" aria-label="Back" disabled={history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
-              <ArrowLeft size={16} />
+              <ArrowLeftIcon size={16} />
             </button>
             <button className="icon" aria-label="Forward" disabled={history.at >= history.paths.length - 1} title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
-              <ArrowRight size={16} />
+              <ArrowRightIcon size={16} />
             </button>
             <span className="notes-crumb" title={current ?? undefined}>
               {current && current.replace(/\.md$/i, '').split('/').join(' / ')}
@@ -187,12 +192,12 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
               <>
                 {vault && (
                   <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then(check)}>
-                    <ExternalLink size={16} />
+                    <ArrowSquareOutIcon size={16} />
                   </button>
                 )}
                 {!isImagePath(current) && (
                   <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
-                    <Save size={14} /> Save
+                    <FloppyDiskIcon size={14} /> Save
                   </button>
                 )}
               </>

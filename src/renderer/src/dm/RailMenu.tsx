@@ -54,7 +54,7 @@ export function RailMenu({
   )
 }
 
-/** The open menu; Esc closes it without also reaching the DM Screen's own shortcuts. */
+/** The open menu; Esc closes it without also reaching the DM View's own shortcuts. */
 function Menu({ label, at, close, children }: { label: string; at: CSSProperties; close: () => void; children: (close: () => void) => ReactNode }) {
   useEscape(close)
   return (

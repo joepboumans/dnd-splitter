@@ -1,8 +1,8 @@
 // The Stack picker (GLOSSARY): which of the Tokens and Effect Markers under a click the DM means. What it lists, and in
 // what order, is `pickAt` in tools/stackPick.ts; this only draws the list and takes the choice.
-import { EyeOff } from 'lucide-react'
+import { EyeSlashIcon } from '@phosphor-icons/react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { DmScreenModel, EffectMarkerView, Point, TokenView } from '../../../core/types'
+import type { DmViewModel, EffectMarkerView, Point, TokenView } from '../../../core/types'
 import { matchPicked, stackPickerKey, type Picked } from './tools/stackPick'
 import { MARKER_ICONS, MARKER_NAMES } from './tools/rail'
 import { useTokenImageUrl } from './useTokenImageUrl'
@@ -18,7 +18,7 @@ export interface StackPickerState {
  * it; Esc, or a press or the wheel anywhere else, closes it. While it is open it keeps the arrow keys, Enter and Esc
  * to itself (see `stackPickerKey`).
  */
-export function StackPicker({ state, model, onPick, onClose }: { state: StackPickerState; model: DmScreenModel; onPick: (item: Picked) => void; onClose: () => void }) {
+export function StackPicker({ state, model, onPick, onClose }: { state: StackPickerState; model: DmViewModel; onPick: (item: Picked) => void; onClose: () => void }) {
   const [active, setActive] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
   const rows = state.items.flatMap((item): Row[] => {
@@ -43,7 +43,7 @@ export function StackPicker({ state, model, onPick, onClose }: { state: StackPic
       const { rows, active, onPick, onClose } = latest.current
       const does = stackPickerKey(e.key, active, rows.length)
       if (!does) return
-      // Before the DM Screen's own shortcuts, so the arrows do not move the selection or the view and Enter does not Send.
+      // Before the DM View's own shortcuts, so the arrows do not move the selection or the view and Enter does not Send.
       e.preventDefault()
       e.stopPropagation()
       if (does === 'close') onClose()
@@ -110,7 +110,7 @@ function MarkerRow({ marker }: { marker: EffectMarkerView }) {
 function Hidden() {
   return (
     <span className="muted small" title="Hidden from players">
-      <EyeOff size={12} />
+      <EyeSlashIcon size={12} />
     </span>
   )
 }

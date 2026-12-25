@@ -1,8 +1,8 @@
 import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS } from '../../../core/ping'
-import { isTableScale, zoomLabel } from '../../../core/playerZoom'
-import type { DmScreenModel, FogEdge, Point, Rect, SquarePosition } from '../../../core/types'
+import { isTableScale, zoomLabel } from '../../../core/tableZoom'
+import type { DmViewModel, FogEdge, Point, Rect, SquarePosition } from '../../../core/types'
 import { api } from '../api'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
@@ -12,7 +12,7 @@ import { InverseRegion } from '../render/inverseRegion'
 import { readMapPixels } from '../render/mapImage'
 import { fetchMapImage, MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
-import { setUploadedTextures } from '../render/markerTextures'
+import { setMarkerTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
 import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
@@ -29,7 +29,7 @@ export type { MapViewCallbacks }
 
 declare global {
   interface Window {
-    /** The Pings drawn in the DM Screen's last frame, and whether each is the grey one players cannot see; for end-to-end tests. */
+    /** The Pings drawn in the DM View's last frame, and whether each is the grey one players cannot see; for end-to-end tests. */
     __dmPingsDrawn?: { id: string; hidden: boolean }[]
     /** Whether the Map on the DM View has taken up its column's place and size, with no change held back; for end-to-end tests. */
     __dmMapSettled?: () => boolean
@@ -65,7 +65,7 @@ interface Pan {
 }
 
 /**
- * The DM Screen's Map: draws the DM Screen model with pixi, moves the DM's own view (pan, zoom) and hands pointer
+ * The DM View's Map: draws the DM View model with pixi, moves the DM's own view (pan, zoom) and hands pointer
  * input to the active Tool (see tools/), which decides what it means.
  */
 export class MapView {
@@ -82,8 +82,8 @@ export class MapView {
   private tokens = new TokenLayer()
   private ruler = new RulerLayer()
   private pings = new PingLayer()
-  private viewportG = new Graphics()
-  private viewportLabel = new Text({ text: 'Player Viewport', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
+  private tableViewRectG = new Graphics()
+  private tableViewRectLabel = new Text({ text: 'Table View', style: { fill: 0x5ee0ff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600' } })
   private draft = new Graphics()
   /** Size label next to the cursor while dragging out an Effect Marker or a Rectangle. */
   private dragLabel = new Text({
@@ -91,7 +91,7 @@ export class MapView {
     style: { fill: 0xffffff, fontSize: 14, fontFamily: 'system-ui, sans-serif', fontWeight: '600', stroke: { color: 0x000000, width: 3 } },
   })
 
-  private model: DmScreenModel | null = null
+  private model: DmViewModel | null = null
   /** How far past the Map edge the Backdrop is drawn; grows as the DM pans and zooms out (see grownExtent). */
   private extent: Rect | null = null
   /** The Map Piece images whose pixels the Session asked for and is being sent (see provideMapPixels). */
@@ -108,7 +108,7 @@ export class MapView {
   /** The last pointer move over the Map, so Shift pressed or let go without a move still reaches the Tool. */
   private lastInput: ReturnType<MapView['input']> | null = null
   /** What `drawClearings` last gave the Fog. */
-  private drawnClearings: DmScreenModel['clearings'] | null = null
+  private drawnClearings: DmViewModel['clearings'] | null = null
   private drewDraft = false
   private toolId: Tool = 'select'
   private tool: MapTool
@@ -203,12 +203,12 @@ export class MapView {
     this.resizeObserver = new ResizeObserver(() => this.onHostResize())
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
-    this.viewportLabel.anchor.set(0, 1)
+    this.tableViewRectLabel.anchor.set(0, 1)
     // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
     // clear of Fog, so those Tokens show above the markers; then the Ruler, Pings, and the DM's outlines and previews on top.
     const tokensClearOfFog = this.fog.clearOf(this.tokens.discs)
     this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.outlines, this.viewportG, this.viewportLabel, this.draft, this.dragLabel)
+    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.outlines, this.tableViewRectG, this.tableViewRectLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -220,7 +220,7 @@ export class MapView {
     this.app.canvas.addEventListener('wheel', (e) => this.onWheel(e), { passive: false })
     this.app.canvas.addEventListener('contextmenu', (e) => e.preventDefault())
     this.app.canvas.addEventListener('dblclick', (e) => this.onDoubleClick(e))
-    // Once the DM Screen loses focus (Alt+Tab, another window raised, the window hidden), the release may never
+    // Once the DM View loses focus (Alt+Tab, another window raised, the window hidden), the release may never
     // arrive, so the drag ends there: a dragged Effect Marker goes back to how players saw it, as with Esc.
     const signal = this.listeners.signal
     window.addEventListener('blur', () => this.pointerLost(), { signal })
@@ -262,7 +262,7 @@ export class MapView {
 
   // ------------------------------------------------------------ inputs from React
 
-  setModel(model: DmScreenModel) {
+  setModel(model: DmViewModel) {
     this.model = model
     this.tool.modelChanged?.()
     this.redraw()
@@ -571,7 +571,7 @@ export class MapView {
     }
   }
 
-  /** The DM Screen's Effect Markers, with the one being moved, resized or newly placed drawn as it would be if released now. */
+  /** The DM View's Effect Markers, with the one being moved, resized or newly placed drawn as it would be if released now. */
   private drawMarkerLayer(force = false) {
     if (!this.ready || !this.model) return
     const dragged = this.model.map ? (this.tool.draggedMarker?.() ?? null) : null
@@ -579,17 +579,17 @@ export class MapView {
     if (!force && key === this.drawnMarkersKey) return
     this.drawnMarkersKey = key
     const pps = this.model.calibration.pixelsPerSquare
-    setUploadedTextures(this.model.markerTextures)
+    setMarkerTextures(this.model.markerTextures)
     this.markersUnsettled = drawMarkers(this.markers, markersAsDragged(this.model.effectMarkers, dragged, pps), pps, { animations: this.animations, selectedId: this.selection.markerId, dm: true })
   }
 
-  /** Takes in what the DM can see now and the Player Viewport, so the Backdrop reaches as far as the eye. */
+  /** Takes in what the DM can see now and the Table View rectangle, so the Backdrop reaches as far as the eye. */
   private growExtent() {
     const map = this.model?.map
     if (!map) return
     const a = this.world.toLocal({ x: 0, y: 0 })
     const b = this.world.toLocal({ x: this.app.screen.width, y: this.app.screen.height })
-    const r = this.model!.viewport.mapRect
+    const r = this.model!.tableViewRect.mapRect
     const want = {
       x: Math.min(a.x, r.x),
       y: Math.min(a.y, r.y),
@@ -617,7 +617,7 @@ export class MapView {
     this.growExtent()
     this.drawClearings()
     const px = 1 / this.world.scale.x
-    const { areas, viewport } = this.model
+    const { areas, tableViewRect } = this.model
 
     this.outlines.clear()
     for (const area of areas) {
@@ -649,25 +649,25 @@ export class MapView {
       this.outlines.fill(PATH_COLOUR)
     }
 
-    // The Player Viewport, with the edge that is the top of the glass drawn thicker; amber when not at Table Scale.
-    const r = viewport.mapRect
-    const zoomed = !isTableScale(viewport.zoom)
+    // The Table View rectangle, with the edge that is the top of the glass drawn thicker; amber when not at Table Scale.
+    const r = tableViewRect.mapRect
+    const zoomed = !isTableScale(tableViewRect.zoom)
     const colour = zoomed ? 0xffb347 : 0x5ee0ff
-    this.viewportG.clear()
-    this.viewportG.rect(r.x, r.y, r.width, r.height).stroke({ color: colour, width: 2 * px })
+    this.tableViewRectG.clear()
+    this.tableViewRectG.rect(r.x, r.y, r.width, r.height).stroke({ color: colour, width: 2 * px })
     const top: [number, number, number, number] = {
       0: [r.x, r.y, r.x + r.width, r.y],
       90: [r.x, r.y + r.height, r.x, r.y],
       180: [r.x + r.width, r.y + r.height, r.x, r.y + r.height],
       270: [r.x + r.width, r.y, r.x + r.width, r.y + r.height],
-    }[viewport.rotation] as [number, number, number, number]
-    this.viewportG.moveTo(top[0], top[1]).lineTo(top[2], top[3]).stroke({ color: colour, width: 6 * px })
-    this.viewportLabel.scale.set(px)
-    this.viewportLabel.position.set(r.x + 4 * px, r.y - 6 * px)
-    this.viewportLabel.style.fill = colour
-    this.viewportLabel.text = zoomed
-      ? `Player Viewport · ${zoomLabel(viewport.zoom)}, not Table Scale · top of glass = thick edge`
-      : `Player Viewport · top of glass = thick edge`
+    }[tableViewRect.rotation] as [number, number, number, number]
+    this.tableViewRectG.moveTo(top[0], top[1]).lineTo(top[2], top[3]).stroke({ color: colour, width: 6 * px })
+    this.tableViewRectLabel.scale.set(px)
+    this.tableViewRectLabel.position.set(r.x + 4 * px, r.y - 6 * px)
+    this.tableViewRectLabel.style.fill = colour
+    this.tableViewRectLabel.text = zoomed
+      ? `Table View · ${zoomLabel(tableViewRect.zoom)}, not Table Scale · top of glass = thick edge`
+      : `Table View · top of glass = thick edge`
 
     this.drawRuler()
     this.drawPreview(px)
@@ -855,7 +855,7 @@ export class MapView {
     this.drawOverlays()
   }
 
-  /** The wheel zooms the DM's own view, unless the active Tool uses it (the Player Viewport's Player Zoom). */
+  /** The wheel zooms the DM's own view, unless the active Tool uses it (the Table View rectangle's Table Zoom). */
   private onWheel(e: WheelEvent) {
     e.preventDefault()
     this.settleView()

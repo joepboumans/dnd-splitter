@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { browserWindowShowing, mapPoint, showPlayerScreen, windowFor, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
+import { browserWindowShowing, mapPoint, showTableViewWindow, windowFor, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
 import { dmPixel, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -123,12 +123,12 @@ test('drawing a Sphere returns to Select with it selected; with Alt held at rele
     await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Sphere · /)
   }))
 
-test('on the Player Screen a Token is drawn above an Effect Marker, the Fog still hides its fogged part, and the marker shows there', () =>
+test('on the Table View window a Token is drawn above an Effect Marker, the Fog still hides its fogged part, and the marker shows there', () =>
   withApp(async (app, dm) => {
     // The left half of the Map is revealed; the Goblin straddles its edge, under the Fireball.
     await crowd(app, dm, [{ x: 350, y: 350 }], { from: { x: 0, y: 0 }, to: { x: 350, y: 700 } })
-    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'centrePlayerViewport', centre: { x: 350, y: 350 } }))
-    await showPlayerScreen(dm)
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'centreTableViewRect', centre: { x: 350, y: 350 } }))
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length ?? 0)).toBe(1)

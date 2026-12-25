@@ -30,9 +30,9 @@ Change: on Send, players see the Token travel it once, then it is cleared (ADR-0
 - Visible to players when part of its circle is clear of Fog (`tokenClearOfFog`, ADR-0016); touching an edge is not.
 - Token Image: at most 512 px WebP, one per Stat Block however many Tokens share it (ADR-0012).
 
-Citations: `src/core/session/state.ts:40`, `:314`; `src/core/session/tokens.ts:28`, `:41`, `:59`, `:76`, `:122`,
-`:192`, `:204`; `src/core/tokens.ts:12`, `:20`, `:34`, `:51`; `src/core/movement.ts:1`; `src/core/session/index.ts:280`,
-`:1069`.
+Citations: `src/core/session/state.ts:49`, `:330`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:123`,
+`:193`, `:205`; `src/core/tokens.ts:12`, `:20`, `:34`, `:51`; `src/core/movement.ts:1`; `src/core/session/index.ts:298`,
+`:1150`.
 
 ## Connected to
 
@@ -40,7 +40,8 @@ Citations: `src/core/session/state.ts:40`, `:314`; `src/core/session/tokens.ts:2
 - **owned-by:** [Map](../project/map.md) (`tokens`; HP in `tokenHp`).
 - **joins:** a [Stat Block](../library/stat-block.md) copy; a monster [Combatant](../combat/combat-and-combatant.md);
   [Health and Wounds](../combat/health-and-wounds.md).
-- **looks-like-but-is-not:** a PC (`Pc`, a name and colour only); an [Effect Marker](../effects/effect-marker.md).
+- **looks-like-but-is-not:** a PC (`Pc`: a name, a colour and a Character Sheet); an
+  [Effect Marker](../effects/effect-marker.md).
 
 ## If you change this
 
@@ -54,8 +55,8 @@ Citations: `src/core/session/state.ts:40`, `:314`; `src/core/session/tokens.ts:2
 
 | Surface | Role |
 |---|---|
-| DM Screen | places, drags, nudges, plans Paths; Stack picker on overlaps |
-| Player Screen | sees Tokens as last Sent, travelling their Path |
+| DM View | places, drags, nudges, plans Paths; Stack picker on overlaps |
+| Table View window | sees Tokens as last Sent, travelling their Path |
 
 ## See
 

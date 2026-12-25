@@ -1,6 +1,6 @@
-// Place Area: an Effect Marker picked from a Stat Block action or spell (ADR-0013). Cones and lines start at the
-// caster's Token and point at the mouse; spheres and cubes follow the mouse. Players watch its placer live (ADR-0008)
-// until a click drops it.
+// Place Area: an Effect Marker picked from a Stat Block action, a Spell or a PC's Combat options (ADR-0013). Cones and
+// lines start at the caster's Token and point at the mouse; all else, and everything without such a Token, follows the
+// mouse. Players watch its placer live (ADR-0008) until a click drops it.
 import { markerFromAreaEffect, placeAreaEffect } from '../../../../core/areaEffects'
 import type { EffectMarkerInput } from '../../../../core/types'
 import { emptyPreview, type MapTool, type PointerInput, type ToolContext } from './context'
@@ -9,7 +9,7 @@ import { LiveMarkerDrag } from './liveMarkerDrag'
 export function placeAreaTool(ctx: ToolContext): MapTool {
   const live = new LiveMarkerDrag(ctx.dispatch, (message) => ctx.callbacks.onError(message))
   let pointer: PointerInput | null = null
-  /** Clicked: until the DM Screen leaves this Tool, the mouse must not show a second placer or place again. */
+  /** Clicked: until the DM View leaves this Tool, the mouse must not show a second placer or place again. */
   let dropped = false
 
   /** The Effect Marker a click at `input` would place, or null when nothing is picked. */
@@ -19,7 +19,7 @@ export function placeAreaTool(ctx: ToolContext): MapTool {
     const { tokens, calibration } = ctx.model()
     const caster = tokens.find((t) => t.id === placing.casterTokenId) ?? null
     const placement = placeAreaEffect(placing.effect, input.map, caster, calibration, input.shift)
-    return markerFromAreaEffect(placing.effect, placement, caster?.id)
+    return markerFromAreaEffect(placing.effect, placement, caster ? { tokenId: caster.id } : placing.casterPcId ? { pcId: placing.casterPcId } : undefined)
   }
 
   /** Shows players where it would land; its duration and its caster's Concentrating only matter once it is placed. */

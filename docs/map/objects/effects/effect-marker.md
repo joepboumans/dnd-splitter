@@ -2,10 +2,10 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-22 71ad749
+status: verified: 2026-12-24 0c07564
 title: Effect Marker
 entity: src/core/session/markers.ts
-description: "A spell or effect shape on the Map, live on the Player Screen (ADR-0008)."
+description: "A spell or effect shape on the Map, live on the Table View window (ADR-0008)."
 ---
 
 # Effect Marker
@@ -15,29 +15,31 @@ A sphere, cone, line or cube drawn on a Map for a spell or effect (`EffectMarker
 ## Why this shape
 
 Effect Markers are live (ADR-0008): players see a change at once, without Send, because a fireball placed mid-turn
-must show now. So they are never Unsent Changes, Revert keeps them, and the Player Screen reads the Shown Map's
+must show now. So they are never Unsent Changes, Revert keeps them, and the Table View window reads the Shown Map's
 current markers, not `SentState`. While the DM drags one on the Shown Map, players see the drag (`MarkerDrag`), kept
 outside `PrepState` and the saved file; it reserves the id the placed marker then gets, so it does not flicker.
 A new one being aimed is a placer (`EffectMarkerView.placer`, never on a placed marker): `drawMarkers` has
-`drawPlacer` draw it on both screens (`markersAsDragged` on the DM Screen): one blue, a solid line and
+`drawPlacer` draw it on both screens (`markersAsDragged` on the DM View): one blue, a solid line and
 Origin dot, with mist from a shader shared by every placer, fixed to the Map and still while Animations are off.
 `MarkerFades` never fades it.
 
 ## Shape
 
 - `EffectMarker`: `kind` (`sphere`, `cone`, `line`, `cube`), `origin`, `sizeFt`, `widthFt`, `rotation`, `colour`, `label`,
-  `hiddenFromPlayers`, `expiry` (ends at a turn in Combat, ADR-0013), `casterTokenId` (for Concentration),
+  `hiddenFromPlayers`, `expiry` (ends at a turn in Combat, ADR-0013), `casterTokenId` or `casterPcId` (for Concentration;
+  `Session.load` drops a PC that is no id, and players never get either),
   `spellId` and `damageType` (for its [Marker Texture](marker-texture.md); `Session.load` drops a `damageType` that
-  is none).
+  is none). While `colour` is exactly the default, the texture's picked colour shows in its place (`shownColour`,
+  `src/core/markerTexture.ts:104`; `markerColour`, `src/renderer/src/render/markerTextures.ts:63`).
 - Commands in `applyMarkers`: `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` (on any Map),
   `showInProgressEffectMarker` (`undo: 'none'`; main sends only the player model for it).
 - Origins snap to half Squares (`snapToHalfSquare`); outline from `effectOutline`.
 - Players: `markersPlayersSee`, less hidden ones; a deleted Shown Map's markers stay until the next Send.
 - Expired markers move to `MapState.endedMarkers` so Previous turn can bring them back.
 
-Citations: `src/core/session/state.ts:25`, `:158`, `:331`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
-`src/core/effectMarkers.ts:9`, `:68`; `src/core/types.ts:71`, `:109`; `src/core/session/index.ts:155`, `:380`, `:578`,
-`:1249`, `:1570`; `src/main/index.ts:380`; `src/renderer/src/render/markers.ts:13`;
+Citations: `src/core/session/state.ts:27`, `:166`, `:340`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
+`src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:115`; `src/core/session/index.ts:162`, `:396`, `:597`,
+`:1292`, `:1611`; `src/main/index.ts:386`; `src/renderer/src/render/markers.ts:13`;
 `src/renderer/src/render/placer.ts:81`;
 `src/renderer/src/dm/tools/markerDrag.ts:26`; `src/renderer/src/player/transition.ts:76`.
 
@@ -60,8 +62,8 @@ Citations: `src/core/session/state.ts:25`, `:158`, `:331`; `src/core/session/mar
 
 | Surface | Role |
 |---|---|
-| DM Screen | places, drags, edits, hides markers |
-| Player Screen | sees them live |
+| DM View | places, drags, edits, hides markers |
+| Table View window | sees them live |
 
 ## See
 

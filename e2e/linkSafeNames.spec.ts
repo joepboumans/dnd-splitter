@@ -3,10 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { withApp } from './electronApp'
+import { drawingIn, phosphor } from './icons'
 import { solidPng } from './pngFixture'
 
-/** The width of the image icon in a tree row: 0 when it is missing or squeezed out. */
-const imageIconWidth = (row: Locator) => row.locator('svg.lucide-image').evaluate((svg) => svg.getBoundingClientRect().width)
+/** The width of the image icon in a tree row, checked to be that icon: 0 when it is squeezed out. */
+async function imageIconWidth(row: Locator) {
+  expect(await drawingIn(row)).toBe(await phosphor('image'))
+  return row.locator('svg').evaluate((svg) => svg.getBoundingClientRect().width)
+}
 
 test('names that break links are fixed on Add file… and by Rename to fix links, and every image shows the image icon in the tree (#333)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))

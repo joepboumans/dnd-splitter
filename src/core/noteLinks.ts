@@ -51,7 +51,8 @@ export function parseLinks(markdown: string): NoteLink[] {
     if (m[2] !== undefined) {
       const bar = m[2].indexOf('|')
       const alias = bar < 0 ? {} : { alias: m[2].slice(bar + 1) }
-      const written = bar < 0 ? m[2] : m[2].slice(0, bar)
+      // In a table the bar is written `\|`.
+      const written = bar < 0 ? m[2] : m[2].slice(0, bar).replace(/\\$/, '')
       if (written.startsWith('@')) {
         links.push({ kind: 'library', embed: m[1] === '!', target: written.slice(1), ...alias, ...base })
         continue
@@ -142,7 +143,8 @@ export function rewriteLinks(markdown: string, fromPath: string, paths: readonly
       const written = link.target.toLowerCase().endsWith('.md') ? moved : moved.replace(/\.md$/i, '')
       const byName = nameOf(written)
       const target = !link.target.includes('/') && resolveLink({ kind: 'wiki', target: byName }, newFrom, after) === moved ? byName : written
-      replacement = `${bang}[[${target}${heading}${link.alias !== undefined ? `|${link.alias}` : ''}]]`
+      const bar = /\\?\|/.exec(link.text)?.[0]
+      replacement = `${bang}[[${target}${heading}${link.alias !== undefined ? `${bar}${link.alias}` : ''}]]`
     } else {
       const relative = joinPath(folderOf(fromPath), link.target) === old
       const target = relative ? relativePath(folderOf(newFrom), moved) : moved

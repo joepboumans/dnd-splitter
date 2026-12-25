@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-21 2ef0fcd
+status: verified: 2026-12-23 8df2b76
 title: Embed and Link
 entity: src/core/noteLinks.ts
 description: "Wikilinks, Markdown links, embeds, Link previews and Library references in a Note."
@@ -18,6 +18,7 @@ matter (`src/core/noteEmbeds.ts`, #312), and Library references (`src/core/libra
 Obsidian's syntax, so the same folder works in both apps. Links resolve against every path in the Notes folder;
 moving a file rewrites links to it (`rewriteLinks`). Embeds nest at most `EMBED_DEPTH` (3) deep and stop on a loop.
 A link to a Library name (Stat Block, Spell, Lair Actions, Condition) opens that entry.
+In a table a link's `|` is written `\|`; its cell shows the link until the DM edits it (`src/renderer/src/dm/noteTables.ts`).
 
 ## Shape
 
@@ -26,7 +27,7 @@ A link to a Library name (Stat Block, Spell, Lair Actions, Condition) opens that
 - `LIBRARY_KINDS`, `libraryEntries`, `resolveLibraryRef`, `libraryRefName`.
 - Safe names for links: `src/core/linkSafeName.ts`.
 
-Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:99`, `:128`; `src/core/noteEmbeds.ts:13`, `:24`, `:30`, `:59`;
+Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:100`, `:129`; `src/core/noteEmbeds.ts:13`, `:24`, `:30`, `:59`;
 `src/core/libraryRefs.ts:10`, `:21`, `:34`.
 
 ## Connected to
@@ -34,7 +35,7 @@ Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:99`, `:128`; `src/core/not
 - **owns:** nothing.
 - **owned-by:** [Note](note.md) text.
 - **joins:** [Library](../library/library.md) entries, other Notes, [Note and Notes folder](note.md) moves.
-- **looks-like-but-is-not:** [Notion import](notion-import.md), which is done outside the app.
+- **looks-like-but-is-not:** [Notion import](notion-import.md), which makes Notes from an export.
 
 ## If you change this
 
@@ -46,7 +47,7 @@ Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:99`, `:128`; `src/core/not
 
 | Surface | Role |
 |---|---|
-| DM Screen | Note view, Link previews, completion |
+| DM View | Note view, Link previews, completion |
 | Obsidian | the same syntax |
 
 ## See

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, FileText, Image as ImageIcon, PanelRight, PictureInPicture2 } from 'lucide-react'
+import { EyeIcon, EyeSlashIcon, FileTextIcon, ImageIcon, PictureInPictureIcon, SidebarSimpleIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { isImagePath } from '../../../core/noteLinks'
 import { pinLabel, pinMissing } from '../../../core/notePins'
@@ -8,7 +8,7 @@ import { HandoutOutline, useHandoutContent } from './HandoutOutline'
 import type { MapView } from './MapView'
 
 /**
- * The open Map's Note Pins (#317), drawn in HTML over the DM Map; never on the Player Screen. Dropping a Note or image
+ * The open Map's Note Pins (#317), drawn in HTML over the DM Map; never on the Table View window. Dropping a Note or image
  * from the Notes tree on the Map pins it there; dragging a pin moves it, right-clicking unpins it. A click without a
  * drag calls `onOpen` (a Note window, #318); hovering shows a split button of icons: Open here (`onOpen`), Show to
  * players / Hide, and Open in drawer. A shown pin's Handout (#319) is drawn as its card's outline, at its own spot
@@ -19,7 +19,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
   pins: NotePin[]
-  /** The Player Viewport's rotation: a Handout reads upright on the Player Display, so its outline here is turned back. */
+  /** The Table View rectangle's rotation: a Handout reads upright on the Table Display, so its outline here is turned back. */
   rotation: number
   /** Map pixels per Square: a Handout is at least 2 Squares wide. */
   squarePx: number
@@ -28,7 +28,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   onOpenInDrawer: (pin: NotePin) => void
   /** The eye showed the pin's Note to players. */
   onShow: (pin: NotePin) => void
-  /** Every file the shown Handouts read, for the DM Screen to watch for changes on disk. */
+  /** Every file the shown Handouts read, for the DM View to watch for changes on disk. */
   onWatch: (files: string[]) => void
 }) {
   const layer = useRef<HTMLDivElement>(null)
@@ -152,7 +152,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
           const s = view.toScreen(dragging?.id === pin.id && !dragging.card ? dragging.at : pin)
           const label = pinLabel(pin.path, paths)
           const missing = pinMissing(pin.path, paths)
-          const Icon = isImagePath(pin.path) ? ImageIcon : FileText
+          const Icon = isImagePath(pin.path) ? ImageIcon : FileTextIcon
           return (
             <div
               key={pin.id}
@@ -172,28 +172,28 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
                 <Icon size={15} />
               </span>
               <span className="pin-label">
-                {pin.handout && <Eye size={11} aria-hidden />}
+                {pin.handout && <EyeIcon size={11} aria-hidden />}
                 {label}
               </span>
               {!missing && (
                 <span className="pin-split" role="group" aria-label="Open">
                   <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in a Note window over the Map" onClick={() => onOpen(pin)}>
-                    <PictureInPicture2 size={14} />
+                    <PictureInPictureIcon size={14} />
                   </button>
                   {pin.handout ? (
-                    <button className="pin-split-eye" aria-label={`Hide ${label}`} title="Hide: take its card off the Player Screen on the next Send" onClick={() => dispatch({ type: 'hideHandout', pinId: pin.id })}>
-                      <EyeOff size={14} />
+                    <button className="pin-split-eye" aria-label={`Hide ${label}`} title="Hide: take its card out of the Table View window on the next Send" onClick={() => dispatch({ type: 'hideHandout', pinId: pin.id })}>
+                      <EyeSlashIcon size={14} />
                     </button>
                   ) : (
-                    <button className="pin-split-eye" aria-label={`Show ${label} to players`} title="Show to players: a card of this on the Player Screen, after Send" onClick={() => {
+                    <button className="pin-split-eye" aria-label={`Show ${label} to players`} title="Show to players: a card of this in the Table View window, after Send" onClick={() => {
                         void dispatch({ type: 'showHandout', pinId: pin.id })
                         onShow(pin)
                       }}>
-                      <Eye size={14} />
+                      <EyeIcon size={14} />
                     </button>
                   )}
                   <button className="pin-split-side" aria-label={`Open ${label} in the Notes drawer`} title="Open in drawer" onClick={() => onOpenInDrawer(pin)}>
-                    <PanelRight size={14} />
+                    <SidebarSimpleIcon mirrored size={14} />
                   </button>
                 </span>
               )}
@@ -203,7 +203,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
       {ghost && (
         <div className="note-pin ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden>
           <span className="pin-dot">
-            <FileText size={15} />
+            <FileTextIcon size={15} />
           </span>
           <span className="pin-label">Drop to pin here</span>
         </div>

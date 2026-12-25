@@ -8,7 +8,7 @@ import { solidPng } from './pngFixture'
 
 const load = (path: string) => Session.load(new Uint8Array(readFileSync(path))).dmModel()
 
-test('File → New Project asks for a never-saved Project with content (Cancel, Save as…), not for an empty or saved one, and keeps the Player Display settings', () =>
+test('File → New Project asks for a never-saved Project with content (Cancel, Save as…), not for an empty or saved one, and keeps the Table Display settings', () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Crypt' }), png)

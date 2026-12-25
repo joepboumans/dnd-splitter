@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** How far an element is turned on the screen, in degrees: its own CSS turn plus every parent's. */
@@ -41,17 +41,17 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
           const area = await api.dispatch({ type: 'addArea', name: 'Corner', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 350, y: 700 } }] })
           if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
           await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
-          await api.dispatch({ type: 'rotatePlayerViewport', rotation: 90 })
+          await api.dispatch({ type: 'rotateTableViewRect', rotation: 90 })
           const letter = await api.dispatch({ type: 'addNotePin', path: 'Letter.md', x: 175, y: 400 })
           await api.dispatch({ type: 'addNotePin', path: 'Portrait.png', x: 525, y: 400 })
           return letter.ok ? letter.result.createdId! : ''
         },
         { bytes: png, path: folder },
       )
-      await showPlayerScreen(dm)
+      await showTableViewWindow(dm)
       const player = await windowFor(app, 'player.html')
       await dm.getByRole('button', { name: /^Send/ }).click()
-      await expect.poll(() => player.evaluate(() => window.__playerModel?.viewport.rotation)).toBe(90)
+      await expect.poll(() => player.evaluate(() => window.__playerModel?.tableViewRect.rotation)).toBe(90)
 
       // Show to players from each pin's Note window: an outline on the DM Map, nothing for players until Send.
       for (const name of ['Letter', 'Portrait.png']) {
@@ -78,11 +78,11 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       await expect.poll(() => portrait.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(200)
       await expect(portrait).toBeVisible()
 
-      // No file path or data URL reaches the Player Screen.
+      // No file path or data URL reaches the Table View window.
       expect(await player.evaluate(() => JSON.stringify(window.__playerModel))).not.toMatch(/Portrait|Letter\.md|data:/)
 
       // Upright like the Token Labels, though the Map is turned 90°; the Portrait, 350 px right of the Letter on the
-      // Map, is below it on the turned Player Screen.
+      // Map, is below it on the turned Table View window.
       const labelTurns = await player.evaluate(() => window.__tokenLayer!.inspect().labelTurns.map((t) => ((t % 360) + 360) % 360))
       expect(labelTurns).toEqual([0])
       expect(await screenTurn(letter.locator('img').first())).toBe(labelTurns[0])
@@ -119,7 +119,7 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       await expect(unsent(dm)).toHaveText(/1 Unsent Change/)
       const letterBefore = await centreOf(letter)
       await dm.getByRole('button', { name: /^Send/ }).click()
-      // The Player Screen is turned 90°: right on the Map is down there, down is left.
+      // The Table View window is turned 90°: right on the Map is down there, down is left.
       await expect.poll(async () => {
         const now = await centreOf(letter)
         return [Math.sign(Math.round(now.x - letterBefore.x)), Math.sign(Math.round(now.y - letterBefore.y))]
@@ -139,7 +139,7 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect(letter).toContainText('Meet me at noon.')
 
-      // Even HTML handed straight to the Session is cut down to plain formatting on the Player Screen.
+      // Even HTML handed straight to the Session is cut down to plain formatting on the Table View window.
       await dm.evaluate(
         (pinId) =>
           window.dndSplitter.dispatch({

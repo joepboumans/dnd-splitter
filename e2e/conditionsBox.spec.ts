@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openConditionsBox, playerScreenSettings, putCondition, withApp } from './electronApp'
+import { openConditionsBox, tableViewSettings, putCondition, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** Screenshots for review go here when CONDITIONS_BOX_SCREENSHOTS names a folder. */
@@ -76,7 +76,7 @@ test('the Conditions box opens beside a Combat Tracker row’s + or the Detail w
     await shot(dm, 'detail-window')
 
     // With the Fog Edge and Backdrop menu open, Esc closes only the box: from step 2 back to step 1, then the box.
-    await (await playerScreenSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     const fogMenu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
     await expect(fogMenu).toBeVisible()
     box = await openConditionsBox(dm, 'Goblin 1')

@@ -1,9 +1,14 @@
 // The detail window (ADR-0015): docked right of the Combat Tracker, it shows the selected Token, PC or Lair in full.
 // Which one, and whether it floats over the Map, is decided in combatTracker.ts; this only draws it.
-import { Eye, EyeOff, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowsClockwiseIcon, EyeIcon, EyeSlashIcon, FileArrowUpIcon, XIcon } from '@phosphor-icons/react'
+import { pdfName, type SheetChange } from '../../../core/characterSheet'
 import { sixSaves } from '../../../core/combat'
-import type { CombatantView, CombatView, DmScreenModel, PcView, TokenChanges, TokenView } from '../../../core/types'
-import type { Dispatch } from '../../../shared/api'
+import type { CombatantView, CombatView, DmViewModel, PcView, TokenChanges, TokenView } from '../../../core/types'
+import type { Dispatch, DispatchResponse } from '../../../shared/api'
+import { api } from '../api'
+import { CharacterSheetView } from './CharacterSheetView'
+import { CombatOptionsView } from './CombatOptionsView'
 import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList, LegendaryCounter, PcColourMark, PcName, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
 import type { DetailView } from './combatTrackerRules'
 import { ConditionChips } from './ConditionsEditor'
@@ -11,18 +16,22 @@ import { ConditionsBoxButton } from './ConditionsBox'
 import { ColourField, TextField } from './fields'
 import { MoveToMapButton } from './MoveToMap'
 import { Panel } from './Panel'
+import { RestButtons } from './RestButtons'
 import { StatBlockView } from './StatBlockView'
+import { useBusy } from './useBusy'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
 export interface DetailWindowProps {
-  model: DmScreenModel
+  model: DmViewModel
   view: DetailView
   dispatch: Dispatch
+  /** Runs an import of a PC's Character Sheet (#277) and shows the DM why one failed. */
+  importSheet: (run: () => Promise<DispatchResponse>) => Promise<void>
   onClose: () => void
 }
 
-/** The selected Token, PC or Lair: the controls a Combat Tracker row has no room for, then a monster's Stat Block. */
-export function DetailWindow({ model, view, dispatch, onClose }: DetailWindowProps) {
+/** The selected Token, PC or Lair: a PC's Combat options, the controls a Combat Tracker row has no room for, then a monster's Stat Block. */
+export function DetailWindow({ model, view, dispatch, importSheet, onClose }: DetailWindowProps) {
   const combatant = view.combatant
   const name = view.kind === 'token' ? view.token.name : view.kind === 'pc' ? view.pc.name : view.combatant.name
   const kind = { token: '', pc: 'PC', lair: 'Lair' }[view.kind]
@@ -41,16 +50,23 @@ export function DetailWindow({ model, view, dispatch, onClose }: DetailWindowPro
       label="Detail window"
       onClose={onClose}
     >
+      {view.kind === 'pc' && <CombatOptionsView pc={view.pc} combatant={combatant} dispatch={dispatch} />}
+      {view.kind === 'pc' && view.pc.sheet && <RestButtons pcs={[view.pc]} onRest={(rest) => dispatch({ type: 'restPc', pcId: view.pc.id, rest })} />}
       {combatant && model.combat && <CombatantControls combat={model.combat} combatant={combatant} fiveEIcons={model.fiveEIcons} dispatch={dispatch} />}
       {view.kind === 'token' && <TokenDetails model={model} token={view.token} inCombat={!!combatant} dispatch={dispatch} />}
-      {view.kind === 'pc' && <PcDetails model={model} pc={view.pc} inCombat={!!combatant} dispatch={dispatch} />}
+      {view.kind === 'pc' && (
+        <>
+          <PcDetails model={model} pc={view.pc} inCombat={!!combatant} dispatch={dispatch} />
+          <PcCharacterSheet pc={view.pc} dispatch={dispatch} importSheet={importSheet} />
+        </>
+      )}
       {view.kind === 'lair' && view.combatant.lair && <LairList lair={view.combatant.lair} />}
     </Panel>
   )
 }
 
 /** During Combat: initiative, health toggle, counters, Conditions (put on through the Conditions box) and "take out of combat". */
-function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { combat: CombatView; combatant: CombatantView; fiveEIcons: DmScreenModel['fiveEIcons']; dispatch: Dispatch }) {
+function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { combat: CombatView; combatant: CombatantView; fiveEIcons: DmViewModel['fiveEIcons']; dispatch: Dispatch }) {
   return (
     <div className="combatant-controls">
       <div className="row wrap">
@@ -73,7 +89,7 @@ function CombatantControls({ combat, combatant: c, fiveEIcons, dispatch }: { com
           </button>
         )}
         <button className="small" aria-label={`Take ${c.name} out of combat`} title="Take out of combat" onClick={() => dispatch({ type: 'removeCombatant', combatantId: c.id })}>
-          <X size={12} /> Out of combat
+          <XIcon size={12} /> Out of combat
         </button>
       </div>
       <div className="row wrap">
@@ -94,18 +110,20 @@ function tokenHiddenReason(token: TokenView): string | null {
 }
 
 /** A Token: HP (editable in and out of Combat), name, Token Label, colour and visibility, then its Stat Block. */
-function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenModel; token: TokenView; inCombat: boolean; dispatch: Dispatch }) {
+function TokenDetails({ model, token, inCombat, dispatch }: { model: DmViewModel; token: TokenView; inCombat: boolean; dispatch: Dispatch }) {
   const update = (changes: TokenChanges) => dispatch({ type: 'updateToken', tokenId: token.id, changes })
   const imageUrl = useTokenImageUrl(token.imageId)
   const reason = tokenHiddenReason(token)
   return (
     <>
-      <div className="row hp-fields">
+      <div className="row wrap hp-fields">
         <HpBox tokenId={token.id} name={token.name} dispatch={dispatch} />
         {!inCombat && <HealthToggle tokenId={token.id} name={token.name} health={token.health} hidden={token.healthHidden} dispatch={dispatch} />}
-        {(['current', 'max', 'temp'] as const).map((field) => (
-          <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
-        ))}
+        <div className="row hp-fields">
+          {(['current', 'max', 'temp'] as const).map((field) => (
+            <HpField key={field} label={{ current: 'HP', max: 'Max', temp: 'Temp' }[field]} value={token.hp[field]} onCommit={(v) => dispatch({ type: 'setHp', tokenId: token.id, hp: { [field]: v } })} />
+          ))}
+        </div>
       </div>
       <div className="token-fields">
         <label className="field">
@@ -132,7 +150,7 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
       </div>
       <div className="row">
         <button className="toggle" aria-pressed={token.hiddenFromPlayers} onClick={() => update({ hiddenFromPlayers: !token.hiddenFromPlayers })}>
-          {token.hiddenFromPlayers ? <EyeOff size={14} /> : <Eye size={14} />}
+          {token.hiddenFromPlayers ? <EyeSlashIcon size={14} /> : <EyeIcon size={14} />}
           Hidden from players
         </button>
       </div>
@@ -156,12 +174,79 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmScreenMod
   )
 }
 
+/** Whether the PDF of a PC's Character Sheet changed since the import; looked up when its Detail window opens and after each import. */
+function useSheetChange({ id, sheet }: PcView): SheetChange {
+  const [change, setChange] = useState<SheetChange>('no-change-seen')
+  const from = sheet && `${sheet.importedAt} ${sheet.pdfPath}`
+  useEffect(() => {
+    let current = true
+    setChange('no-change-seen')
+    if (from !== null) void api.characterSheetChanged(id).then((answer) => current && setChange(answer))
+    return () => {
+      current = false
+    }
+  }, [id, from])
+  return change
+}
+
+/** A PC's Character Sheet (#277), with the buttons that import it and ticks for its prepared spells; players never see it. */
+function PcCharacterSheet({ pc, dispatch, importSheet }: { pc: PcView } & Pick<DetailWindowProps, 'dispatch' | 'importSheet'>) {
+  const { sheet } = pc
+  const change = useSheetChange(pc)
+  const changed = change === 'changed'
+  const [busy, run] = useBusy()
+  const pick = () => run(() => importSheet(() => api.importCharacterSheet(pc.id)))
+  if (!sheet) {
+    return (
+      <div className="pc-character-sheet">
+        <button className="sheet-button" disabled={busy} onClick={pick} title="Read this PC's More Purple More Better character sheet (PDF) into its Character Sheet; players never see it">
+          <FileArrowUpIcon size={14} /> {busy ? 'Reading the sheet…' : 'Import sheet…'}
+        </button>
+      </div>
+    )
+  }
+  const file = pdfName(sheet)
+  return (
+    <div className="pc-character-sheet">
+      {changed && (
+        <p className="ended-notice" role="status">
+          {file} changed since this import. Re-import to read it again.
+        </p>
+      )}
+      <div className="row wrap">
+        <button className={`sheet-button${changed ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => importSheet(() => api.reimportCharacterSheet(pc.id)))} title="Read the PDF again, after a level up; it replaces this Character Sheet">
+          <ArrowsClockwiseIcon size={14} /> {busy ? 'Reading the sheet…' : 'Re-import'}
+        </button>
+        <button disabled={busy} onClick={pick} title="Import another PDF for this PC, such as a new copy from the player; it replaces this Character Sheet">
+          Other PDF…
+        </button>
+      </div>
+      <p className="muted small sheet-source" title={sheet.pdfPath}>
+        {file}
+        {sheet.importedAt > 0 && `, imported ${new Date(sheet.importedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}`}
+        {sheet.sheetVersion && ` (sheet version ${sheet.sheetVersion})`}
+      </p>
+      {change === 'not-followed' && (
+        <p className="muted small sheet-source" role="status">
+          Changes to {file || 'this PDF'} can’t be checked: the app only looks at PDFs on this computer by itself. Re-import asks for the file.
+        </p>
+      )}
+      <CharacterSheetView
+        pcName={pc.name}
+        sheet={sheet}
+        prepared={pc.tracking?.prepared ?? []}
+        onPrepare={(spell, prepared) => void dispatch({ type: 'setSpellPrepared', pcId: pc.id, spell, prepared })}
+      />
+    </div>
+  )
+}
+
 /** A PC: a name and its Turn Order Strip colour, kept in the Project between Combats. */
-function PcDetails({ model, pc, inCombat, dispatch }: { model: DmScreenModel; pc: PcView; inCombat: boolean; dispatch: Dispatch }) {
+function PcDetails({ model, pc, inCombat, dispatch }: { model: DmViewModel; pc: PcView; inCombat: boolean; dispatch: Dispatch }) {
   const addPcToCombat = useAddPcToCombat(dispatch)
   return (
     <>
-      <div className="row">
+      <div className="row pc-details">
         <PcColourMark pc={pc} dispatch={dispatch} />
         <label className="field">
           <span>Name</span>

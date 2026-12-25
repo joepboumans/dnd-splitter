@@ -22,13 +22,14 @@ function bubbleAt(rect: DOMRect | null): CSSProperties {
 }
 
 /**
- * The guided tour (#282): dims the DM Screen and walks a spotlight over the real controls, one bubble per step,
+ * The guided tour (#282): dims the DM View and walks a spotlight over the real controls, one bubble per step,
  * passing over steps whose control is not on screen. The first step offers the sample Project or the DM's own Map.
  */
 export function Tour({ onSample, onImportMap, onEnd }: { onSample: () => Promise<boolean>; onImportMap: () => Promise<boolean>; onEnd: () => void }) {
   const [i, setI] = useState(() => stepFrom(-1, 1, onScreen) ?? 0)
-  const [rect, setRect] = useState<DOMRect | null>(null)
   const step = TOUR[i]
+  // Measured before the first paint, so the bubble opens in its place instead of gliding there.
+  const [rect, setRect] = useState(() => document.querySelector(step.at)?.getBoundingClientRect() ?? null)
   // The app's own confirm dialog (Open sample asking first) sits above the tour and takes Esc for itself.
   useEscape(() => !document.querySelector('[role="alertdialog"]') && onEnd())
   // Measured every frame: the window, panels and the Map's arrival all move the control while the tour is open.

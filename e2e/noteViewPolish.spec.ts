@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { showPlayerScreen, windowFor, withApp } from './electronApp'
+import { showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -27,7 +27,7 @@ async function hoverGoblin(dm: Page, editor: Locator): Promise<Locator> {
   return card
 }
 
-test('the Library hover card looks the same in the docked Notes drawer as in a Note window: bounded, dark and on screen (#334)', async () => {
+test('the Library hover card looks the same in the docked Notes drawer as in a Note window: bounded, in the Theme’s colour and on screen (#334)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-polish-e2e-'))
   writeFileSync(join(folder, 'Plans.md'), '# Plans\n\nBeware [[@Goblin]].\n')
   try {
@@ -42,7 +42,7 @@ test('the Library hover card looks the same in the docked Notes drawer as in a N
         },
         { path: folder, bytes: png },
       )
-      const dark = 'rgb(29, 32, 39)'
+      const panel = 'rgb(24, 24, 37)'
 
       await dm.getByRole('button', { name: 'Notes', exact: true }).click()
       const drawer = dm.getByRole('complementary', { name: 'Notes' })
@@ -51,7 +51,7 @@ test('the Library hover card looks the same in the docked Notes drawer as in a N
       const inDrawer = await cardLook(await hoverGoblin(dm, drawer.getByRole('textbox', { name: 'Note text' })))
       if (shots) await dm.screenshot({ path: join(shots, 'drawer-hover-card.png') })
       expect(inDrawer.width).toBeLessThanOrEqual(400)
-      expect(inDrawer.background).toBe(dark)
+      expect(inDrawer.background).toBe(panel)
       expect(inDrawer.inside).toBe(true)
       await dm.getByRole('button', { name: 'Notes', exact: true }).click()
 
@@ -59,7 +59,7 @@ test('the Library hover card looks the same in the docked Notes drawer as in a N
       const win = dm.getByRole('dialog', { name: 'Note window Plans' })
       const inWindow = await cardLook(await hoverGoblin(dm, win.getByRole('textbox', { name: 'Note text' })))
       expect(inWindow.width).toBeLessThanOrEqual(400)
-      expect(inWindow.background).toBe(dark)
+      expect(inWindow.background).toBe(panel)
       expect(inWindow.inside).toBe(true)
     })
   } finally {
@@ -195,7 +195,7 @@ test('a Handout shows each embedded Note framed under its name, with its images,
         },
         { path: folder, bytes: png },
       )
-      await showPlayerScreen(dm)
+      await showTableViewWindow(dm)
       const player = await windowFor(app, 'player.html')
       await dm.getByRole('button', { name: 'Note Pin Aaa' }).click()
       const win = dm.getByRole('dialog', { name: 'Note window Aaa' })

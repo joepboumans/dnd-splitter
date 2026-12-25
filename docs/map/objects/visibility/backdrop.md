@@ -17,29 +17,29 @@ gaps no Map Piece covers (`Backdrop`).
 
 Past the edge there is no image to draw. By default the colour is the average of the Map's outermost ring of
 Squares (a sliver of a Square cut off by the edge is sampled with its neighbour); the DM can pick one (`custom`). Sampling needs the image
-pixels, which only the DM Screen has decoded, so it hands them in with `provideMapPixels` and the Backdrop stays
+pixels, which only the DM View has decoded, so it hands them in with `provideMapPixels` and the Backdrop stays
 unset until then. With several Map Pieces, their edge rings average into one colour.
 
 ## Shape
 
 - `Backdrop`: `colour` (`#rrggbb`), `custom?: true`.
-- `edgeColour`, `addEdgeSums` / `sumsColour` (several pieces), `isBackdropColour`.
+- `edgeColour`, `addEdgeSums` / `sumsColour` (several pieces); a colour is checked with `isHexColour`.
 - Commands: `setBackdropColour`, `resetBackdropColour` (throws while the image is still loading), `provideMapPixels`
   (in `UNSAVED_COMMANDS`: not saved, no undo).
 
-Citations: `src/core/session/state.ts:84`, `:145`; `src/core/backdrop.ts:4`, `:13`, `:35`, `:65`; `src/core/types.ts:143`,
-`:312`, `:321`; `src/core/session/index.ts:1047`, `:1051`, `:1057`.
+Citations: `src/core/session/state.ts:93`, `:158`; `src/core/colour.ts:2`; `src/core/backdrop.ts:8`, `:30`, `:60`; `src/core/types.ts:154`,
+`:340`, `:349`; `src/core/session/index.ts:1128`, `:1132`, `:1138`.
 
 ## Connected to
 
 - **owns:** nothing.
 - **owned-by:** [Map](../project/map.md) (`backdrop`).
 - **joins:** [Area](area.md) (Inverse Areas), [Map Piece](../project/map-piece.md) (sampled images).
-- **looks-like-but-is-not:** the `backdrop` [Theme](../screens/theme.md) role, which is a DM Screen control colour.
+- **looks-like-but-is-not:** the `backdrop` [Theme](../screens/theme.md) role, which is a DM View control colour.
 
 ## If you change this
 
-- **Hits:** `SentState.backdrop` and the `backdrop` flag in [Unsent Changes](../screens/unsent-changes.md), the DM Screen
+- **Hits:** `SentState.backdrop` and the `backdrop` flag in [Unsent Changes](../screens/unsent-changes.md), the DM View
   code that sends `provideMapPixels`, `src/core/backdrop.test.ts`, `e2e/backdrop.spec.ts`.
 - **Does not hit:** the Fog Edge.
 
@@ -47,8 +47,8 @@ Citations: `src/core/session/state.ts:84`, `:145`; `src/core/backdrop.ts:4`, `:1
 
 | Surface | Role |
 |---|---|
-| DM Screen | picks or resets the colour; provides Map pixels |
-| Player Screen | draws it past the Map edge |
+| DM View | picks or resets the colour; provides Map pixels |
+| Table View window | draws it past the Map edge |
 
 ## See
 

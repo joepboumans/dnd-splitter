@@ -2,7 +2,7 @@
 // it. The components in CombatTracker.tsx and DetailWindow.tsx only draw what these say.
 import { sixSaves, type Hp, type Save } from '../../../core/combat'
 import type { Dragged, DragRow, Drop } from '../../../core/dragOrder'
-import type { CombatantView, Command, DmScreenModel, GroupView, PcView, TokenView } from '../../../core/types'
+import type { CombatantView, Command, DmViewModel, GroupView, PcView, TokenView } from '../../../core/types'
 import { clickToSelect, type ClickModifiers } from './multiSelect'
 import { isCombatantSelected, selectCombatant, selectedTokenIds, selectToken, type Selection } from './selectTool'
 
@@ -12,7 +12,7 @@ export interface TrackerVisibility {
   closedByDm: boolean
 }
 
-/** What the open/close rules look at in a DM Screen model. */
+/** What the open/close rules look at in a DM View model. */
 export interface TrackerModelFacts {
   tokenCount: number
 }
@@ -69,8 +69,8 @@ export interface TrackerRow {
   pc: PcView | null
 }
 
-/** What the Combat Tracker lists from a DM Screen model. */
-export type TrackerModel = Pick<DmScreenModel, 'tokens' | 'pcs' | 'combat'>
+/** What the Combat Tracker lists from a DM View model. */
+export type TrackerModel = Pick<DmViewModel, 'tokens' | 'pcs' | 'combat'>
 
 /** Where a row stands in the Groups: its Group, whether it opens it, and whether its turn (or its Group's) is on. */
 function groupFacts(combatant: CombatantView | null, groups: GroupView[]): Pick<TrackerRow, 'group' | 'firstInGroup' | 'inActiveTurn'> {

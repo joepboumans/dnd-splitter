@@ -1,7 +1,7 @@
 // The Turn box floating on the Map during Combat: what the DM can do this turn (ADR-0024, ADR-0033). Pure: the DM
-// Screen draws it.
+// View draws it.
 import type { StatBlock, StatBlockFeature } from './library'
-import type { CombatantView, ConditionView, DmScreenModel } from './types'
+import type { CombatantView, ConditionView, DmViewModel, PcView } from './types'
 
 /** One one-line row of a Turn box section. */
 export type TurnBoxRow =
@@ -30,6 +30,8 @@ export interface TurnBox {
   active: CombatantView
   /** A monster's Stat Block, for its AC and speed; null for a PC or the Lair. */
   statBlock: Omit<StatBlock, 'image'> | null
+  /** The active PC, for the Combat options of its Character Sheet; null for a monster or the Lair. */
+  pc: PcView | null
   /**
    * Its Conditions, then other Combatants' that end at the start or end of this turn: those to deal with now, marked
    * `endsThisTurn`.
@@ -42,12 +44,13 @@ export interface TurnBox {
 }
 
 /** The Turn box for the turn being taken, or null outside Combat or with nobody active. */
-export function turnBox(model: DmScreenModel): TurnBox | null {
+export function turnBox(model: DmViewModel): TurnBox | null {
   const combat = model.combat
   const active = combat?.combatants.find((c) => c.active)
   if (!combat || !active) return null
   // From the Combatant, not the open Map's Tokens: its Token may be on another Map (ADR-0029).
   const statBlock = active.statBlock
+  const pc = model.pcs.find((p) => p.id === active.pcId) ?? null
   const features = (list: StatBlockFeature[] | undefined, casterTokenId: string | null, dimmed = false): TurnBoxRow[] =>
     (list ?? []).map((feature) => ({ kind: 'feature', feature, summary: featureOneLiner(feature.text), casterTokenId, dimmed }))
   const headed = (label: string, rows: TurnBoxRow[]): TurnBoxRow[] => (rows.length ? [{ kind: 'heading', label }, ...rows] : [])
@@ -87,7 +90,7 @@ export function turnBox(model: DmScreenModel): TurnBox | null {
       .flatMap((bearer) => bearer.conditions.filter(endsThisTurn).map((condition) => ({ condition, bearer, endsThisTurn: true }))),
   ]
   const lair = combat.combatants.find((c) => c.kind === 'lair') ?? null
-  return { round: combat.round, active, statBlock, conditions, lair, sections: sections.filter((s) => s.rows.length) }
+  return { round: combat.round, active, statBlock, pc, conditions, lair, sections: sections.filter((s) => s.rows.length) }
 }
 
 const MAX_FALLBACK = 80

@@ -1,4 +1,4 @@
-// The movement readout above a Token on the DM Screen (ADR-0026): its speeds, and how far it moves.
+// The movement readout above a Token on the DM View (ADR-0026): its speeds, and how far it moves.
 import { parseSpeeds, pathDistance } from '../../../core/movement'
 import { isOnGrid } from '../../../core/tokens'
 import type { Calibration, Point, TokenView } from '../../../core/types'

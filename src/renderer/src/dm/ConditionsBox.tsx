@@ -1,11 +1,11 @@
 // The Conditions box: one floating box, opened from the Detail window's + Condition… or a Combat Tracker row's +, that
 // puts Conditions and Concentrating on a Combatant. Step 1 picks from one searchable list (see conditionsBoxList.ts);
 // step 2 asks how long, and for Concentrating the spell. What a Condition does is unchanged; only the controls moved.
-import { Brain } from 'lucide-react'
+import { BrainIcon, CheckIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { CustomCondition } from '../../../core/conditions'
-import type { CombatantView, CombatView, DmScreenModel, TurnDuration } from '../../../core/types'
+import type { CombatantView, CombatView, DmViewModel, TurnDuration } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { api } from '../api'
 import { IconPreview } from './ConditionIconPreview'
@@ -17,7 +17,7 @@ import { roundsUntil, TurnDurationFields, wholeRounds } from './TurnDurationFiel
 interface BoxProps {
   combatant: CombatantView
   combat: CombatView
-  fiveEIcons: DmScreenModel['fiveEIcons']
+  fiveEIcons: DmViewModel['fiveEIcons']
   dispatch: Dispatch
 }
 
@@ -66,7 +66,7 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
       current = false
     }
   }, [])
-  // Esc goes back from step 2, else closes; it never reaches the DM Screen's shortcuts or the Fog Edge menu.
+  // Esc goes back from step 2, else closes; it never reaches the DM View's shortcuts or the Fog Edge menu.
   useEscape(() => (step ? setStep(null) : onClose()))
   // A click outside closes it; the button that opened it toggles it instead. It is placed once, beside that button, so
   // it closes too when whatever holds the button scrolls (the Combat Tracker, the Detail window) and the button moves.
@@ -132,8 +132,8 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
     >
       <header className="row">
         <strong>Conditions on {c.name}</strong>
-        <button className="small" aria-label="Close" title="Close (Esc)" onClick={onClose}>
-          ×
+        <button className="icon small" aria-label="Close" title="Close (Esc)" onClick={onClose}>
+          <XIcon size={14} />
         </button>
       </header>
       <ConditionChips combatant={c} dispatch={dispatch} onSetConcentrationDuration={() => setStep({ concentrationDuration: true })} />
@@ -186,7 +186,7 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
                 >
                   <EntryIcon entry={e} fiveEIcons={fiveEIcons} />
                   {entryLabel(e)}
-                  {on && <span aria-hidden> ✓</span>}
+                  {on && <CheckIcon size={14} />}
                 </li>
               )
             })}
@@ -200,8 +200,8 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
 }
 
 /** An entry's icon as on its chip: the 5e or Custom Condition's Condition Icon, or the Concentrating brain. */
-function EntryIcon({ entry: e, fiveEIcons }: { entry: BoxEntry; fiveEIcons: DmScreenModel['fiveEIcons'] }) {
-  if (e.kind === 'concentrating') return <Brain className="condition-icon-preview" aria-hidden />
+function EntryIcon({ entry: e, fiveEIcons }: { entry: BoxEntry; fiveEIcons: DmViewModel['fiveEIcons'] }) {
+  if (e.kind === 'concentrating') return <BrainIcon className="condition-icon-preview" aria-hidden />
   if (e.kind === '5e') return <IconPreview target={{ kind: '5e', condition: e.condition }} icon={fiveEIcons[e.condition]} />
   if (e.kind === 'custom') return <IconPreview target={{ kind: 'custom', name: e.custom.name }} icon={e.custom.icon} />
   return <span className="condition-icon-preview blank" aria-hidden />

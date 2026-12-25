@@ -42,7 +42,7 @@ export function identifyDisplays(displays: { number: number; name: string; bound
       maximizable: false,
       fullscreenable: false,
       skipTaskbar: true,
-      // Keeps the DM's keyboard focus on the DM Screen.
+      // Keeps the DM's keyboard focus on the DM View.
       focusable: false,
       alwaysOnTop: true,
       show: false,
@@ -50,7 +50,7 @@ export function identifyDisplays(displays: { number: number; name: string; bound
       title: `Monitor ${number}`,
       webPreferences: { sandbox: true, contextIsolation: true, javascript: false },
     })
-    // Above a fullscreen Player Screen too.
+    // Above a fullscreen Table View window too.
     win.setAlwaysOnTop(true, 'screen-saver')
     win.once('ready-to-show', () => win.showInactive())
     win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page(number, name))}`)

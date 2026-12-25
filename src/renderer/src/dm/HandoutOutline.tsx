@@ -1,5 +1,5 @@
 // A shown Note Pin's Handout on the DM Map (#319): its card's outline, where and how big players will see it after Send.
-import { Eye, EyeOff, Shield } from 'lucide-react'
+import { EyeIcon, EyeSlashIcon, ShieldIcon } from '@phosphor-icons/react'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { noteName } from '../../../core/notePins'
 import type { Command, HandoutContent, NotePin } from '../../../core/types'
@@ -12,7 +12,7 @@ import { LibraryRefsContext } from './placeEffect'
 /**
  * Reads each shown pin's Note or image whenever the pins, the Notes folder's `paths` or a file it read changes on disk,
  * and hands the Session what changed: players get it on the next Send. Tells `onFiles` every file it read, for the DM
- * Screen to watch (`api.watchNotes`), and `onStatBlocks` the Notes that embed a Stat Block (for Show HP and AC, #327).
+ * View to watch (`api.watchNotes`), and `onStatBlocks` the Notes that embed a Stat Block (for Show HP and AC, #327).
  * Returns the content read, by pin id, for the outlines.
  */
 export function useHandoutContent(
@@ -57,7 +57,7 @@ export function useHandoutContent(
 }
 
 /**
- * The card's outline, turned against the Player Viewport's rotation as players will read it, with a resize corner, Hide
+ * The card's outline, turned against the Table View rectangle's rotation as players will read it, with a resize corner, Hide
  * and, when its Note embeds a Stat Block, Show HP and AC (#327); dragging it moves the card, not its pin.
  */
 export function HandoutOutline({ view, pin, at, content, statBlock, rotation, squarePx, dispatch, onDrag }: {
@@ -138,11 +138,11 @@ export function HandoutOutline({ view, pin, at, content, statBlock, rotation, sq
               onClick={() => void dispatch({ type: 'setHandoutStats', pinIds: [pin.id], on: !pin.handout.stats })}
               title={'Show HP and AC\nPlayers see the Armor Class and Hit Points of the Stat Blocks in this Note, after Send'}
             >
-              <Shield size={12} /> Show HP and AC
+              <ShieldIcon size={12} /> Show HP and AC
             </button>
           )}
-          <button className="small" onClick={() => void dispatch({ type: 'hideHandout', pinId: pin.id })} title="Take the card off the Player Screen on the next Send">
-            <EyeOff size={12} /> Hide
+          <button className="small" onClick={() => void dispatch({ type: 'hideHandout', pinId: pin.id })} title="Take the card out of the Table View window on the next Send">
+            <EyeSlashIcon size={12} /> Hide
           </button>
         </div>
         <span className="handout-outline-resize" style={{ transform: `scale(${1 / scale})` }} onPointerDown={resize} role="separator" aria-label="Resize the Handout" title="Drag to resize the card players see" />
@@ -167,12 +167,12 @@ export function HandoutToggle({ path, pins, dispatch, onShow }: { path: string; 
     if (!shown) onShow(path)
   }
   return shown ? (
-    <button className="small" onClick={toggle} title="Take its card off the Player Screen on the next Send">
-      <EyeOff size={14} /> Hide
+    <button className="small" onClick={toggle} title="Take its card out of the Table View window on the next Send">
+      <EyeSlashIcon size={14} /> Hide
     </button>
   ) : (
-    <button className="small" onClick={toggle} title={'Show to players\nA card of this on the Player Screen, after Send'}>
-      <Eye size={14} /> Show to players
+    <button className="small" onClick={toggle} title={'Show to players\nA card of this in the Table View window, after Send'}>
+      <EyeIcon size={14} /> Show to players
     </button>
   )
 }

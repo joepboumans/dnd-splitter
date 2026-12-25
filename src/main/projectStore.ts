@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { usableAppearance, type Appearance } from '../shared/theme'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { movedFromDark, usableAppearance, type Appearance } from '../shared/theme'
 import { DEFAULT_NOTES_PANE, usableNotesPane, type NotesPane } from '../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, usablePanelWidths, type PanelWidths } from '../shared/panelWidths'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../core/tableScale'
@@ -7,8 +7,13 @@ import { usableResolution, type DiagonalUnit, type Resolution } from '../core/ta
 /** Writes via a temp file and rename, so a crash mid-save never leaves a half-written Project. */
 export function writeFileAtomic(path: string, bytes: Uint8Array) {
   const temp = `${path}.saving`
-  writeFileSync(temp, bytes)
-  renameSync(temp, path)
+  try {
+    writeFileSync(temp, bytes)
+    renameSync(temp, path)
+  } catch (error) {
+    rmSync(temp, { force: true })
+    throw error
+  }
 }
 
 export function readFileIfExists(path: string): Uint8Array | null {
@@ -49,20 +54,23 @@ export class Autosaver {
   }
 }
 
-// App-wide, not per Project: these describe the physical Player Display, like which monitor it is.
+// App-wide, not per Project: these describe the physical Table Display, like which monitor it is.
 export interface Settings {
   lastProjectPath: string | null
+  /** The Table Display the DM picked, or null for Windowed, under the old key the settings file keeps (#362). */
   playerDisplayId: number | null
-  /** The resolution the DM typed for the Player Display, or null to use the detected one. */
+  /** The resolution the DM typed for the Table Display, or null to use the detected one. */
   resolutionOverride: Resolution | null
-  /** The unit the DM types the Player Display's diagonal in. */
+  /** The unit the DM types the Table Display's diagonal in. */
   diagonalUnit: DiagonalUnit
   /** The Library folder (ADR-0011), or null before the first use sets up the sample Library. */
   libraryFolder: string | null
   /** How wide the DM dragged the right panel and the Library drawer (ADR-0014). */
   panelWidths: PanelWidths
-  /** The DM Screen's Theme and the DM's own Themes (#177): this computer's, not the Project's. */
+  /** The DM View's Theme and the DM's own Themes (#177): this computer's, not the Project's. */
   appearance: Appearance
+  /** True once Dark was moved to the Default Theme (#417); a file without it is from before that Theme. */
+  movedToDefaultTheme: boolean
   /** False until the guided tour (#282) ends or is skipped; only a first start, with no settings file yet, has it false. */
   tourSeen: boolean
   /** Whether the app checks GitHub Releases for a newer version at start (#281). */
@@ -76,7 +84,7 @@ export interface Settings {
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: DEFAULT_NOTES_PANE, animations: true }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), movedToDefaultTheme: true, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: DEFAULT_NOTES_PANE, animations: true }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -84,6 +92,7 @@ export function readSettings(path: string): Settings {
     // No settings file yet: this computer's first start, so the guided tour starts by itself.
     return { ...defaults, tourSeen: false }
   }
+  const appearance = usableAppearance(saved.appearance)
   // Older settings files lack the newer fields; a hand-edited one may hold values that can't be used.
   return {
     ...defaults,
@@ -92,7 +101,8 @@ export function readSettings(path: string): Settings {
     diagonalUnit: saved.diagonalUnit === 'cm' ? 'cm' : 'in',
     libraryFolder: typeof saved.libraryFolder === 'string' && saved.libraryFolder ? saved.libraryFolder : null,
     panelWidths: usablePanelWidths(saved.panelWidths),
-    appearance: usableAppearance(saved.appearance),
+    appearance: saved.movedToDefaultTheme === true ? appearance : movedFromDark(appearance),
+    movedToDefaultTheme: true,
     tourSeen: saved.tourSeen !== false,
     checkForUpdates: saved.checkForUpdates !== false,
     lastNotesFolder: typeof saved.lastNotesFolder === 'string' && saved.lastNotesFolder ? saved.lastNotesFolder : null,

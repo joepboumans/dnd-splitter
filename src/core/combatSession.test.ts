@@ -187,7 +187,7 @@ describe('changing the turn order', () => {
     session.dispatch({ type: 'setInitiative', combatantId: combatant(session, 'Aria').id, initiative: 12 })
 
     expect(order(session)).toEqual(['Aria', 'Goblin 1', 'Ogre 1'])
-    expect(session.dmModel().pcs).toEqual([{ id: aria, name: 'Aria', colour: null, inCombat: true }])
+    expect(session.dmModel().pcs).toEqual([{ id: aria, name: 'Aria', colour: null, inCombat: true, sheet: null }])
   })
 
   it('dragging moves a Combatant and keeps its initiative', () => {

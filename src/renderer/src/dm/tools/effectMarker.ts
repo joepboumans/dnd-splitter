@@ -4,7 +4,7 @@ import { MarkerDrag } from './markerDrag'
 
 /**
  * Sphere, Cone, Line and Cube: drag out from the Origin (length sets the size, direction the rotation), or click for
- * the kind's default size. The DM Screen then goes back to Select with the marker just placed selected, so its
+ * the kind's default size. The DM View then goes back to Select with the marker just placed selected, so its
  * handles can resize and turn it at once; Alt held at release keeps the tool to place another.
  */
 export function effectMarkerTool(kind: EffectKind, ctx: ToolContext): MapTool {

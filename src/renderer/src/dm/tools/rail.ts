@@ -1,8 +1,9 @@
-import { Box, Circle, Cone, Minus, type LucideIcon } from 'lucide-react'
+import { CircleIcon, CubeIcon, MinusIcon } from '@phosphor-icons/react'
 import type { EffectKind } from '../../../../core/types'
+import { ConeIcon, type InterfaceIcon } from '../keptLucideIcons'
 
-/** A tool in the DM Screen's tool rail. Each Effect Marker kind is its own tool. */
-export type Tool = 'select' | 'viewport' | 'path' | 'ping' | 'ruler' | 'polygon' | 'rectangle' | 'corners' | FogTool | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
+/** A tool in the DM View's tool rail. Each Effect Marker kind is its own tool. */
+export type Tool = 'select' | 'tableViewRect' | 'path' | 'ping' | 'ruler' | 'polygon' | 'rectangle' | 'corners' | FogTool | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
 
 /** The Fog tool's two modes (ADR-0030): one rail button and key F, which switches between them. */
 export type FogTool = 'fogRectangle' | 'fogBrush'
@@ -21,7 +22,7 @@ export const MARKER_TOOLS: readonly EffectKind[] = ['sphere', 'cone', 'line', 'c
 export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone: 'Cone', line: 'Line', cube: 'Cube' }
 
 /** The icon for each kind of Effect Marker, on the rail and wherever a marker is listed. */
-export const MARKER_ICONS: Record<EffectKind, LucideIcon> = { sphere: Circle, cone: Cone, line: Minus, cube: Box }
+export const MARKER_ICONS: Record<EffectKind, InterfaceIcon> = { sphere: CircleIcon, cone: ConeIcon, line: MinusIcon, cube: CubeIcon }
 
 const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Then it is back to Select with the new marker selected; hold Alt as you let go to keep the tool. To place a Spell, find it in the Spells tab of the Library (L). Esc returns to Select.'
 
@@ -37,7 +38,7 @@ const FOG_INFO: ToolInfo = {
 export const RAIL_GROUPS: ToolInfo[][] = [
   [
     { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area, Token or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag a Token or Effect Marker to move it (Shift: Off-Grid). A click on several Tokens or Effect Markers opens the Stack picker; Alt+click picks the Effect Marker under a Token.' },
-    { tool: 'viewport', name: 'Player Viewport', key: 'v', hint: 'Drag the Player Viewport rectangle; at Table Scale it snaps to whole Squares. Arrow keys nudge it one Square. Scroll over it to zoom (Shift: no snapping); + and - step the zoom, 0 goes back to Table Scale.' },
+    { tool: 'tableViewRect', name: 'Table View', key: 'v', hint: 'Drag the Table View rectangle; at Table Scale it snaps to whole Squares. Arrow keys nudge it one Square. Scroll over it to zoom (Shift: no snapping); + and - step the zoom, 0 goes back to Table Scale.' },
     {
       tool: 'path',
       name: 'Path',
@@ -76,7 +77,7 @@ const PLACE_AREA: ToolInfo = {
   tool: 'area',
   name: 'Place Area',
   key: '',
-  hint: 'Cones and lines start at the Token and point at the mouse; spheres and cubes follow the mouse (Shift: Off-Grid). Click to drop it; Esc cancels, back to the tool you were using when it started from the Spell search.',
+  hint: 'Cones and lines start at the Token that casts them and point at the mouse; everything else, and all from a PC’s Combat options, follows the mouse (Shift: Off-Grid). Click to drop it, then turn a cone or line by the handle at its end. Esc cancels, back to the tool you were using when you placed a Spell.',
 }
 
 /** Setting up a Map is not on the rail: both start from the ▾ menu on its Map tab, and Esc ends them (#345). */
@@ -126,7 +127,7 @@ export function drawsShape(tool: Tool): boolean {
 
 /** Whether the right panel shows the tool's own options even with a selection, because the tool never acts on it. */
 export function keepsOwnPanel(tool: Tool): boolean {
-  return tool === 'calibrate' || tool === 'pieces' || tool === 'viewport' || tool === 'token' || tool === 'area' || isFogTool(tool)
+  return tool === 'calibrate' || tool === 'pieces' || tool === 'tableViewRect' || tool === 'token' || tool === 'area' || isFogTool(tool)
 }
 
 /** The tool a shortcut key switches to, or null if the key is not a tool shortcut. */

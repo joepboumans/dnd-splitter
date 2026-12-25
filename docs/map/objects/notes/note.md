@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-21 2ef0fcd
+status: verified: 2026-12-23 8df2b76
 title: Note and Notes folder
 entity: src/main/notesStore.ts
 description: "Markdown files in the DM's Notes folder, read and watched on disk."
@@ -19,18 +19,20 @@ Plain files, Obsidian's conventions: the DM can edit the same folder in Obsidian
 open Notes for changes on disk. Every path is relative to the folder and is refused if it resolves outside it,
 symlinks included, so a Note link can never reach other files. A link may open only documents and media in the
 default app (`OPENABLE`), never a program. Deleting moves to `.trash` (Obsidian's convention), so moving back undoes it.
-Moving a file rewrites the links to it in every Note.
+Moving a file rewrites the links to it in every Note; an imported Note the DM did not edit still counts as such
+([Notion import](notion-import.md)).
 
 ## Shape
 
-- `NotesStore`: `list`, `read`, `write`, `createNote`, `addFile`, `createFolder`, `move`, `trash`, `watch`,
-  `openablePath`, `isObsidianVault`, `obsidianUri`; guarded by `inside` and `real`.
+- `NotesStore`: `list`, `read`, `write`, `createNote`, `createCopy`, `addFile`, `createFolder`, `move`, `trash`, `watch`,
+  `openablePath`, `isObsidianVault`, `obsidianUri`; guarded by `inside`, and by `real` and `savePath`, which follow
+  symlinks, wherever a file is written with content or opened in another app.
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
-- Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM Screen.
+- Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
 - Tables: `src/core/noteTables.ts`; panes: `src/shared/notesPane.ts`.
 
-Citations: `src/main/notesStore.ts:2`, `:18`, `:22`, `:29`, `:137`, `:163`, `:186`; `src/core/session/state.ts:269`;
-`src/core/session/index.ts:1009`; `src/main/index.ts:411`, `:679`, `:690`, `:701`.
+Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:283`;
+`src/core/session/index.ts:1091`; `src/main/index.ts:418`, `:711`, `:722`, `:769`.
 
 ## Connected to
 
@@ -50,7 +52,7 @@ Citations: `src/main/notesStore.ts:2`, `:18`, `:22`, `:29`, `:137`, `:163`, `:18
 
 | Surface | Role |
 |---|---|
-| DM Screen | Notes drawer, Note windows, editor |
+| DM View | Notes drawer, Note windows, editor |
 | the Notes folder | also edited by Obsidian or any editor |
 
 ## See

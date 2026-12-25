@@ -16,7 +16,7 @@ function areaLessMap() {
 const gap: ClearingStroke = { op: 'clear', kind: 'rectangle', x: 200, y: 200, width: 300, height: 200 }
 
 describe('Clearings (ADR-0030)', () => {
-  it('waits for Send: the DM Screen has the Clearing at once, players only after Send', () => {
+  it('waits for Send: the DM View has the Clearing at once, players only after Send', () => {
     const session = areaLessMap()
     session.dispatch({ type: 'addClearingStroke', stroke: gap })
 

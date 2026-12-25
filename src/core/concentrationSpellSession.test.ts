@@ -29,7 +29,7 @@ function place(session: Session, spell: Spell, casterTokenId: string | null) {
   const area = areaEffectOfSpell(spell)
   const caster = session.dmModel().tokens.find((t) => t.id === casterTokenId) ?? null
   const placement = placeAreaEffect(area, { x: 600, y: 600 }, caster, session.dmModel().calibration)
-  return session.dispatch({ type: 'addEffectMarker', marker: markerFromAreaEffect(area, placement, caster?.id) }).createdId!
+  return session.dispatch({ type: 'addEffectMarker', marker: markerFromAreaEffect(area, placement, caster ? { tokenId: caster.id } : undefined) }).createdId!
 }
 
 const concentrating = (session: Session, name: string) => {
@@ -62,7 +62,7 @@ describe('placing a concentration Spell', () => {
     const area = areaEffectsOf(spellcasting, [stinkingMist])[0]
     const caster = session.dmModel().tokens.find((t) => t.id === goblin2)!
     const placement = placeAreaEffect(area, { x: 600, y: 600 }, caster, session.dmModel().calibration)
-    session.dispatch({ type: 'addEffectMarker', marker: markerFromAreaEffect(area, placement, goblin2) })
+    session.dispatch({ type: 'addEffectMarker', marker: markerFromAreaEffect(area, placement, { tokenId: goblin2 }) })
     expect(concentrating(session, 'Goblin 2')).toEqual({ spell: 'Stinking Mist', turnsLeft: 3 })
   })
 

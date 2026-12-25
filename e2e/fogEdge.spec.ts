@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, FogEdge, Point } from '../src/core/types'
-import { mapFit, playerScreenSettings, showPlayerScreen, unsent, windowFor, withApp } from './electronApp'
+import { mapFit, settledMapFit, tableViewSettings, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { pixelsAt, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -11,27 +11,27 @@ const PALE: [number, number, number] = [230, 230, 230]
 const FOG_AT_MOST = 80
 /** Darker than any Map pixel. */
 const MAP_AT_LEAST = 215
-/** The revealed Area, 4 Squares wide, centred in the Player Viewport. */
+/** The revealed Area, 4 Squares wide, centred in the Table View rectangle. */
 const AREA = { from: { x: 1050, y: 560 }, to: { x: 1330, y: 840 } }
 const AREA_SQUARES = 4
 
-/** The green channel of every pixel along a row of the Player Screen, at a fraction of its height. */
+/** The green channel of every pixel along a row of the Table View window, at a fraction of its height. */
 async function playerGreens(player: Page, dm: Page, fy: number): Promise<number[]> {
   return (await playerRow(player, dm, fy)).map((rgb) => rgb[1])
 }
 
-/** Where Map points are on the Player Screen, in the pixels of its screenshot. */
+/** Where Map points are on the Table View window, in the pixels of its screenshot. */
 async function playerSpot(player: Page): Promise<(p: Point) => Point> {
-  const { screen, viewport, display } = await player.evaluate(() => ({
+  const { screen, tableViewRect, display } = await player.evaluate(() => ({
     screen: { width: innerWidth, height: innerHeight },
-    viewport: window.__playerModel!.viewport.mapRect,
+    tableViewRect: window.__playerModel!.tableViewRect.mapRect,
     display: window.__playerModel!.display,
   }))
   const fit = Math.min(screen.width / display.widthPx, screen.height / display.heightPx)
-  const perMapPx = (display.widthPx * fit) / viewport.width
+  const perMapPx = (display.widthPx * fit) / tableViewRect.width
   return (p) => ({
-    x: screen.width / 2 + (p.x - viewport.x - viewport.width / 2) * perMapPx,
-    y: screen.height / 2 + (p.y - viewport.y - viewport.height / 2) * perMapPx,
+    x: screen.width / 2 + (p.x - tableViewRect.x - tableViewRect.width / 2) * perMapPx,
+    y: screen.height / 2 + (p.y - tableViewRect.y - tableViewRect.height / 2) * perMapPx,
   })
 }
 
@@ -55,7 +55,7 @@ function rampFrom(row: number[], start: number, step: 1 | -1): Ramp {
   return { width: Math.abs(firstFog - lastMap) - 1, centre: (firstFog + lastMap) / 2, fog: firstFog }
 }
 
-test('a revealed Area has a Fog Edge on the Player Screen: at softness 0.2 a short ramp from Fog to Map inside its outline, narrower than half a Square', () =>
+test('a revealed Area has a Fog Edge on the Table View window: at softness 0.2 a short ramp from Fog to Map inside its outline, narrower than half a Square', () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(MAP.width, MAP.height, PALE)]
     await dm.evaluate(
@@ -65,16 +65,16 @@ test('a revealed Area has a Fog Edge on the Player Screen: at softness 0.2 a sho
         await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
         await api.dispatch({ type: 'setFogEdge', changes: { softness: 0.2 } })
         await api.dispatch({ type: 'addArea', name: 'Room', shapes: [{ kind: 'rectangle', ...area }] })
-        await api.dispatch({ type: 'centrePlayerViewport', centre: { x: (area.from.x + area.to.x) / 2, y: (area.from.y + area.to.y) / 2 } })
+        await api.dispatch({ type: 'centreTableViewRect', centre: { x: (area.from.x + area.to.x) / 2, y: (area.from.y + area.to.y) / 2 } })
       },
       { bytes: png, area: AREA },
     )
     await dm.locator('.sidebar').getByRole('region', { name: 'Areas', exact: true }).getByRole('button', { name: 'Reveal Room' }).click()
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
 
-    // Once the reveal has faded in, the Area's middle shows the Map and the Player Screen's left edge shows Fog.
+    // Once the reveal has faded in, the Area's middle shows the Map and the Table View window's left edge shows Fog.
     await expect
       .poll(
         async () => {
@@ -106,7 +106,7 @@ test('a revealed Area has a Fog Edge on the Player Screen: at softness 0.2 a sho
     }
   }))
 
-/** Imports the pale Map with its Player Viewport on the whole Map, and shows the Player Screen. */
+/** Imports the pale Map with its Table View rectangle on the whole Map, and shows the Table View window. */
 async function paleMap(app: ElectronApplication, dm: Page, { width, height } = MAP): Promise<{ player: Page; dispatch: (command: Command) => Promise<string | undefined>; send: () => Promise<void> }> {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   const dispatch = (command: Command) =>
@@ -118,8 +118,8 @@ async function paleMap(app: ElectronApplication, dm: Page, { width, height } = M
   const png = [...solidPng(width, height, PALE)]
   await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Fog Edge' }), png)
   await dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-  await dispatch({ type: 'fitPlayerViewportToMap' })
-  await showPlayerScreen(dm)
+  await dispatch({ type: 'fitTableViewRectToMap' })
+  await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dispatch({ type: 'send' })
   await expect.poll(() => player.evaluate(() => !!window.__playerModel)).toBe(true)
@@ -202,7 +202,7 @@ test('on a large Map a wall a few Map pixels thin stays under Fog, and where Sha
     const rooms1 = (await dispatch({ type: 'addArea', name: 'Rooms', shapes: rooms }))!
     for (const [i, shape] of joined.entries()) await dispatch({ type: 'setRevealed', areaIds: [(await dispatch({ type: 'addArea', name: `Part ${i}`, shapes: [shape] }))!], revealed: true })
     const inverse = (await dispatch({ type: 'addArea', name: 'Outside', inverse: true, shapes: [box(4099, 1800, 4102, 2200), at([4300, 1800], [4302.5, 1800], [4309.5, 2200], [4307, 2200])] }))!
-    await dispatch({ type: 'centrePlayerViewport', centre: { x: 4150, y: 2200 } })
+    await dispatch({ type: 'centreTableViewRect', centre: { x: 4150, y: 2200 } })
     const colours = async (points: Point[]) => {
       const spot = await playerSpot(player)
       return (await pixelsAt(player, dm, points.map(spot))).map((rgb) => rgb[1])
@@ -214,8 +214,8 @@ test('on a large Map a wall a few Map pixels thin stays under Fog, and where Sha
       await dispatch({ type: 'setRevealed', areaIds: [areaId], revealed: true })
       await dispatch({ type: 'setFogEdge', changes: { softness: 0 } })
       // As close as a whole Map pixel needs.
-      await dispatch({ type: 'zoomPlayerViewport', zoom: 2 })
-      await dispatch({ type: 'centrePlayerViewport', centre: { x: 4200, y: 2000 } })
+      await dispatch({ type: 'zoomTableViewRect', zoom: 2 })
+      await dispatch({ type: 'centreTableViewRect', centre: { x: 4200, y: 2000 } })
       await send()
       const spot = await playerSpot(player)
       expect(spot({ x: 1, y: 0 }).x - spot({ x: 0, y: 0 }).x).toBeGreaterThan(1)
@@ -230,7 +230,7 @@ test('on a large Map a wall a few Map pixels thin stays under Fog, and where Sha
     }
 
     await dispatch({ type: 'setRevealed', areaIds: [inverse], revealed: false })
-    await dispatch({ type: 'centrePlayerViewport', centre: { x: 4150, y: 2430 } })
+    await dispatch({ type: 'centreTableViewRect', centre: { x: 4150, y: 2430 } })
     await dispatch({ type: 'setFogEdge', changes: { style: 'curling' } })
     await dispatch({ type: 'setFogEdge', changes: { softness: 0.5, reach: 0.5 } })
     await send()
@@ -253,7 +253,7 @@ test('the Map edge has no Fog Edge, also where a room meets it inside the Shape 
     await dispatch({ type: 'setBackdropColour', colour: '#e6e6e6' })
     await dispatch({ type: 'setRevealed', areaIds: [id, room], revealed: true })
     await dispatch({ type: 'setFogEdge', changes: { softness: 0.5 } })
-    await dispatch({ type: 'centrePlayerViewport', centre: { x: 0, y: 700 } })
+    await dispatch({ type: 'centreTableViewRect', centre: { x: 0, y: 700 } })
     const greens = async (points: Point[]) => {
       const spot = await playerSpot(player)
       return (await pixelsAt(player, dm, points.map(spot))).map((rgb) => rgb[1])
@@ -273,7 +273,7 @@ test('the Map edge has no Fog Edge, also where a room meets it inside the Shape 
     expect(Math.max(...(await greens(edge(-4, 440, 960)))), 'past the Map edge').toBeLessThanOrEqual(FOG_AT_MOST)
   }))
 
-test('Curling mist moves on the Player Screen unless its speed is 0, and never on the DM Screen', () =>
+test('Curling mist moves on the Table View window unless its speed is 0, and never on the DM View', () =>
   withApp(async (app, dm) => {
     const { player, dispatch, send } = await paleMap(app, dm)
     const room = square(560, 280, 840)
@@ -282,29 +282,40 @@ test('Curling mist moves on the Player Screen unless its speed is 0, and never o
     await dispatch({ type: 'setFogEdge', changes: { style: 'curling' } })
     await dispatch({ type: 'setFogEdge', changes: { softness: 0, reach: 0.5, speed: 3 } })
     await send()
-    const spot = await playerSpot(player)
-    const points = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].flatMap((squares) => along(room.map(spot), squares * (spot({ x: 70, y: 0 }).x - spot({ x: 0, y: 0 }).x)))
-    // The mist's own movement never comes close to the step from Fog to this pale Map.
-    const changed = async () => {
-      const before = await pixelsAt(player, dm, points)
-      await player.waitForTimeout(2000)
-      const after = await pixelsAt(player, dm, points)
-      return before.filter((rgb, i) => Math.abs(rgb[1] - after[i][1]) > 100).length
+    /** Points on a screen just inside the Area's outline, where the mist reaches; `on` says where a Map point is there. */
+    const mistPoints = (on: (p: Point) => Point) =>
+      [0.05, 0.1, 0.15, 0.2, 0.25, 0.3].flatMap((squares) => along(room.map(on), squares * (on({ x: 70, y: 0 }).x - on({ x: 0, y: 0 }).x)))
+    /** The green of each point on `screen`, and again two seconds later. */
+    const beforeAndAfter = async (screen: Page, points: Point[]) => {
+      const before = await pixelsAt(screen, dm, points)
+      await screen.waitForTimeout(2000)
+      const after = await pixelsAt(screen, dm, points)
+      return before.map((rgb, i) => [rgb[1], after[i][1]])
     }
+    const spot = await playerSpot(player)
+    const points = mistPoints(spot)
+    // The mist's own movement never comes close to the step from Fog to this pale Map.
+    const changed = async () => (await beforeAndAfter(player, points)).filter(([before, after]) => Math.abs(before - after) > 100).length
     expect(await changed()).toBeGreaterThan(20)
-    const canvas = dm.locator('.map-host canvas')
-    const still = await canvas.screenshot()
-    await dm.waitForTimeout(1000)
-    expect(still.equals(await canvas.screenshot())).toBe(true)
+
+    // On the DM View the Fog is a tint: about 113 to the Map's 230, so 170 tells them apart. Pixels on lines there
+    // differ by up to 16 from one frame to the next with nothing going on, so two whole screenshots are not always the
+    // same (#444).
+    const { onPage } = await settledMapFit(dm, MAP.width, MAP.height)
+    const onDm = await beforeAndAfter(dm, mistPoints((p) => onPage(p.x, p.y)))
+    const tinted = onDm.filter(([before]) => before < 170).length
+    expect(tinted, 'the points take in Fog').toBeGreaterThan(20)
+    expect(onDm.length - tinted, 'and Map').toBeGreaterThan(20)
+    expect(onDm.filter(([before, after]) => Math.abs(before - after) > 50).length, 'points that changed between Fog and Map').toBe(0)
 
     await dispatch({ type: 'setFogEdge', changes: { speed: 0 } })
     await send()
     expect(await changed()).toBe(0)
   }))
 
-test('the Fog Edge and Backdrop menu opens from the Player Screen dialog, previews a drag, and players see it after Send', () =>
+test('the Fog Edge and Backdrop menu opens from the Table View settings dialog, previews a drag, and players see it after Send', () =>
   withApp(async (app, dm) => {
-    const settings = await playerScreenSettings(dm)
+    const settings = await tableViewSettings(dm)
     await expect(settings.getByRole('button', { name: 'Fog Edge and Backdrop…' })).toBeDisabled()
     await dm.keyboard.press('Escape')
 
@@ -314,7 +325,7 @@ test('the Fog Edge and Backdrop menu opens from the Player Screen dialog, previe
     await dispatch({ type: 'setRevealed', areaIds: [id], revealed: true })
     await send()
 
-    await (await playerScreenSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     await expect(settings).toBeHidden()
     const menu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
     const panel = menu.getByRole('region', { name: 'Fog Edge', exact: true })
@@ -322,7 +333,7 @@ test('the Fog Edge and Backdrop menu opens from the Player Screen dialog, previe
     await expect(panel.getByRole('slider')).toHaveCount(1)
 
     // 0.3 Square inside the outline is clear at the default softness, and half under Fog at the widest. A drag shows
-    // that on the DM Screen before it is let go.
+    // that on the DM View before it is let go.
     const inside = { x: 560 + 21, y: 700 }
     const { onPage } = await mapFit(dm, MAP.width, MAP.height)
     const green = async () => (await pixelsAt(dm, dm, [onPage(inside.x, inside.y)]))[0][1]
@@ -366,7 +377,7 @@ test('a Fog Edge slider dragged back to where it was changes nothing, and what w
     await send()
     await dispatch({ type: 'setFogEdge', changes: { softness: 0.4 } })
     await dispatch({ type: 'undo' })
-    await (await playerScreenSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     const panel = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' }).getByRole('region', { name: 'Fog Edge', exact: true })
     const slider = panel.getByRole('slider', { name: 'Softness' })
     await expect(slider).toHaveValue('0.25')
@@ -392,7 +403,7 @@ test('a Fog Edge slider dragged back to where it was changes nothing, and what w
 test('Esc goes to a dialog over the Fog Edge and Backdrop menu or the text field in use before it closes the menu', () =>
   withApp(async (app, dm) => {
     const { dispatch } = await paleMap(app, dm)
-    await (await playerScreenSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     const menu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
     await expect(menu).toBeVisible()
 
@@ -449,7 +460,7 @@ test('during Combat the Fog Edge and Backdrop menu sits above the Turn box, and 
     const turnBox = dm.getByRole('region', { name: 'Turn box' })
     await expect(turnBox).toBeVisible()
 
-    await (await playerScreenSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     const menu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
     await menu.getByRole('slider', { name: 'Softness' }).press('End')
     const sendBox = dm.getByRole('region', { name: 'Send box' })

@@ -23,10 +23,10 @@ and moving a piece never resamples it.
 - `MapPiece`: `id`, `name`, `imageId`, `calibration`, `col`, `row`, `rotation` (0/90/180/270).
 - Image bytes live in Session's `mapImages` by content hash, outside undo; saving drops unused ones.
 - Geometry: `pieceScale`, `pieceToMap` / `mapToPiece`, `pieceBounds`, `frontPieceAt`; `turnedInPlace` turns it about its
-  middle (`pieceCentre`), for Session and the DM Screen's drag alike. `moveMapPiece` can move and turn it as one step.
+  middle (`pieceCentre`), for Session and the DM View's drag alike. `moveMapPiece` can move and turn it as one step.
 
-Citations: `src/core/session/state.ts:98`; `src/core/mapPieces.ts:22`, `:46`, `:59`, `:67`, `:107`;
-`src/core/session/index.ts:1486`.
+Citations: `src/core/session/state.ts:102`; `src/core/mapPieces.ts:22`, `:46`, `:59`, `:67`, `:107`;
+`src/core/session/index.ts:1510`.
 
 ## Connected to
 
@@ -45,8 +45,8 @@ Citations: `src/core/session/state.ts:98`; `src/core/mapPieces.ts:22`, `:46`, `:
 
 | Surface | Role |
 |---|---|
-| DM Screen | adds, moves, turns, reorders pieces, with Map Pieces… in the Map tab's menu |
-| Player Screen | draws them |
+| DM View | adds, moves, turns, reorders pieces, with Map Pieces… in the Map tab's menu |
+| Table View window | draws them |
 
 ## See
 

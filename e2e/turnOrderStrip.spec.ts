@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { playerScreenSettings, showPlayerScreen, startCombat, windowFor, withApp, settled } from './electronApp'
+import { tableViewSettings, showTableViewWindow, startCombat, windowFor, withApp, settled } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map revealed all over, with `count` Goblin Tokens on it; returns the Area's id. */
@@ -32,7 +32,7 @@ test('a Strip card reads each Condition as "icon Name · N", with the bare Condi
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await arenaWithGoblins(dm, 1)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await startCombat(dm)
@@ -67,11 +67,11 @@ test('a Strip card reads each Condition as "icon Name · N", with the bare Condi
     await expect(strip.getByText('✦')).toHaveCount(0)
   }))
 
-test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays there when the Player Viewport turns', () =>
+test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays there when the Table View rectangle turns', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await arenaWithGoblins(dm, 3)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
 
@@ -101,20 +101,20 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     await dm.evaluate((conditionId) => window.dndSplitter.dispatch({ type: 'removeCondition', conditionId: conditionId! }), blessed)
     await expect(strip.getByText('Blessed')).toHaveCount(0)
 
-    // Default: the left (short) edge of a landscape Player Display, reading upright for players on that side.
+    // Default: the left (short) edge of a landscape Table Display, reading upright for players on that side.
     const onLeft = await box(strip)
     const screen = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     expect(onLeft.x).toBeLessThan(screen.width / 4)
     expect(onLeft.height).toBeGreaterThan(onLeft.width)
 
-    // Rotating the Player Viewport leaves it on the same edge.
-    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'rotatePlayerViewport', rotation: 90 }))
+    // Rotating the Table View rectangle leaves it on the same edge.
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'rotateTableViewRect', rotation: 90 }))
     await dm.getByRole('button', { name: /^Send/ }).click()
-    await expect.poll(() => player.evaluate(() => window.__playerModel?.viewport.rotation)).toBe(90)
+    await expect.poll(() => player.evaluate(() => window.__playerModel?.tableViewRect.rotation)).toBe(90)
     expect(await box(strip)).toEqual(onLeft)
 
-    // The DM picks another edge in the Player Screen settings.
-    const settings = await playerScreenSettings(dm)
+    // The DM picks another edge in the Table View settings.
+    const settings = await tableViewSettings(dm)
     await settings.getByRole('group', { name: 'Turn Order Strip edge' }).getByRole('button', { name: 'Bottom' }).click()
     await expect.poll(async () => (await box(strip)).y).toBeGreaterThan(screen.height / 2)
     const onBottom = await box(strip)
@@ -142,7 +142,7 @@ test('a Group has one card with a line per member, and a card once shown stays w
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const areaId = await arenaWithGoblins(dm, 3)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await startCombat(dm)
@@ -183,7 +183,7 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await arenaWithGoblins(dm, 24)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await startCombat(dm)
@@ -201,6 +201,14 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     if (process.env.STRIP_SCREENSHOT) await player.screenshot({ path: process.env.STRIP_SCREENSHOT })
     const screen = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     const boxes = await Promise.all((await cards.all()).map(box))
+    // Windowed, the Table Display is centred in the window, so its left edge is the window's only when their shapes
+    // match (a Windows title bar takes some of the height). What is past that edge is cut off.
+    const edge = await player.evaluate(() => {
+      const { widthPx, heightPx } = window.__playerModel!.display
+      return (innerWidth - widthPx * Math.min(innerWidth / widthPx, innerHeight / heightPx)) / 2
+    })
+    await expect(player.locator('.turn-order-strip')).toHaveCSS('overflow', 'hidden')
+    expect((await box(player.locator('.turn-order-strip'))).x).toBeCloseTo(edge, 0)
     // Every card is the same size. On the left edge a card's depth runs across the screen, its width along the edge.
     for (const b of boxes) {
       expect(b.width).toBeCloseTo(boxes[0].width, 0)
@@ -210,10 +218,10 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     // The active card shows in full; every other card sits half off the screen.
     boxes.forEach((b, i) => {
       if (i === 8) {
-        expect(b.x).toBeGreaterThanOrEqual(-1)
-        expect(b.x + b.width).toBeCloseTo(depth, 0)
+        expect(b.x).toBeGreaterThanOrEqual(edge - 1)
+        expect(b.x + b.width).toBeCloseTo(edge + depth, 0)
       } else {
-        expect(b.x).toBeCloseTo(-depth / 2, 0)
+        expect(b.x).toBeCloseTo(edge - depth / 2, 0)
       }
     })
     // In turn order along the edge, overlapping by more than the usual 10% so the whole hand stays on the screen.
@@ -230,11 +238,11 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     expect(z.filter((v) => v === z[8])).toHaveLength(1)
   }))
 
-test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Player Screen, live', () =>
+test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Table View window, live', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await arenaWithGoblins(dm, 2)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await startCombat(dm)
@@ -244,7 +252,7 @@ test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Player
     const before = await box(card)
     const textBefore = await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
 
-    const settings = await playerScreenSettings(dm)
+    const settings = await tableViewSettings(dm)
     const size = settings.getByRole('group', { name: 'Strip size' })
     await expect(size.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true')
     await size.getByRole('button', { name: '2×' }).click()
@@ -256,11 +264,11 @@ test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Player
     await expect(size.getByRole('button', { name: '2×' })).toHaveAttribute('aria-pressed', 'true')
   }))
 
-test('a Goblin marked Friendly gets a green band on the Player Screen, and its card turns from green to yellow when hurt', () =>
+test('a Goblin marked Friendly gets a green band on the Table View window, and its card turns from green to yellow when hurt', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await arenaWithGoblins(dm, 2)
-    await showPlayerScreen(dm)
+    await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await startCombat(dm)

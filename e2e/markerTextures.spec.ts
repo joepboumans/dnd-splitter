@@ -1,10 +1,10 @@
 // Animated Effect Markers (#285): the Marker Texture along the outline, growing in, and the Animations switch; and the
-// DM's own textures (#286), per damage type and per Spell.
-import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
+// textures the DM chooses, built-in ones (#451) and uploads (#286), per damage type and per Spell.
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { mapPoint, pickEffectMarkerTool, playerScreenSettings, settledMapFit, showPlayerScreen, windowFor, withApp } from './electronApp'
+import { mapPoint, pickEffectMarkerTool, tableViewSettings, settledMapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 import type { EffectMarkerInput, Point } from '../src/core/types'
@@ -12,10 +12,10 @@ import type { EffectMarkerInput, Point } from '../src/core/types'
 const shots = process.env.E2E_SHOTS
 
 const MAP = [60, 90, 60]
-/** Map pixels per Square; the band is 0.3 Square wide, so it reaches 10 px to each side of the outline. */
+/** Map pixels per Square. An upload's band is 0.3 Square wide, so it reaches 10 px to each side of the outline. */
 const SQUARE = 70
 
-/** A Map of 1120 x 630 px (16 x 9 Squares), all revealed and Sent, that fills the 16:9 Player Screen. */
+/** A Map of 1120 x 630 px (16 x 9 Squares), all revealed and Sent, that fills the 16:9 Table View window. */
 async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   await dm.evaluate(
@@ -29,18 +29,18 @@ async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
       for (const screen of ['dm', 'player'] as const) await api.dispatch({ type: 'setGridOverlay', screen, visible: false })
       const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1120, y: 630 } }] })
       if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
-      await api.dispatch({ type: 'movePlayerViewport', topLeft: { x: 0, y: 0 } })
+      await api.dispatch({ type: 'moveTableViewRect', topLeft: { x: 0, y: 0 } })
     },
     { bytes: [...solidPng(1120, 630, map as [number, number, number])], square: SQUARE },
   )
-  await showPlayerScreen(dm)
+  await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(1120)
   /** Where a Map point is in the DM View now: a drawer, or the Map box of a selected Effect Marker, changes how the Map is fitted. */
   const onPage = (x: number, y: number) => mapPoint(dm, x, y, 1120, 630)
   const onPlayer = await player.evaluate(() => {
-    const { mapRect } = window.__playerModel!.viewport
+    const { mapRect } = window.__playerModel!.tableViewRect
     const fit = Math.min(innerWidth / mapRect.width, innerHeight / mapRect.height)
     return { x: mapRect.x, y: mapRect.y, fit, left: (innerWidth - mapRect.width * fit) / 2, top: (innerHeight - mapRect.height * fit) / 2 }
   })
@@ -119,19 +119,19 @@ test('a Marker Texture flickers along the outline on both screens; the Animation
       for (const [r, , b] of on[screen].filter((p) => apart(p, MAP) > 25)) expect(r).toBeGreaterThan(b + 40)
     }
     // Nothing past the band, and it moves in place.
-    expect(drawn((await onBoth(ring(centre, RADIUS + 16))).player)).toBe(0)
+    expect(drawn((await onBoth(ring(centre, RADIUS + 0.8 * SQUARE + 4))).player)).toBe(0)
     await expect.poll(async () => (await onBoth(besideSphere)).player.filter((p, i) => apart(p, on.player[i]) > 10).length).toBeGreaterThan(4)
     if (shots) {
       await player.screenshot({ path: `${shots}/marker-textures-on-player.png` })
       await dm.screenshot({ path: `${shots}/marker-textures-on-dm.png` })
     }
 
-    const settings = await playerScreenSettings(dm)
+    const settings = await tableViewSettings(dm)
     const animations = settings.getByRole('button', { name: 'Animations' })
     await expect(animations).toHaveAttribute('aria-pressed', 'true')
     // Its row sits between its neighbours in the settings, and looks like the other pressed toggles.
     const box = (await animations.boundingBox())!
-    const gridBox = (await settings.getByRole('button', { name: 'Grid on DM Screen' }).boundingBox())!
+    const gridBox = (await settings.getByRole('button', { name: 'Grid in the DM View' }).boundingBox())!
     const around = (await settings.boundingBox())!
     expect(box.width).toBeGreaterThan(60)
     expect(box.height).toBeCloseTo(gridBox.height, 0)
@@ -151,7 +151,7 @@ test('a Marker Texture flickers along the outline on both screens; the Animation
 
     await animations.click()
     await expect(animations).toHaveAttribute('aria-pressed', 'false')
-    const off = await settings.getByRole('button', { name: 'Grid on DM Screen' }).evaluate((e) => getComputedStyle(e).backgroundColor)
+    const off = await settings.getByRole('button', { name: 'Grid in the DM View' }).evaluate((e) => getComputedStyle(e).backgroundColor)
     await expect(animations).toHaveCSS('background-color', off)
     // Off: today's plain line, in the marker's colour, and nothing beside it.
     await expect.poll(async () => drawn((await onBoth(besideSphere)).player)).toBe(0)
@@ -262,7 +262,7 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
       const beside = ring(aimed, 4 * SQUARE + 8)
       // Below the Origin, clear of its dot and both labels.
       const mist = grid(400, 380, 180, 120)
-      // Not where the DM Screen puts the placed marker's handle.
+      // Not where the DM View puts the placed marker's handle.
       const everywhere = [...outline, ...beside, ...mist].filter((p) => Math.abs(p.y - aimed.y) > 20)
       // Across the line and the Origin's dot, whose radius is 8.4 px, and just past them.
       const across = [-4, -3, -2, 2, 3, 4].flatMap((off) => ring(aimed, 4 * SQUARE + off, 90))
@@ -420,7 +420,7 @@ test("a Cone's mist stays put on the Map as the placer grows, and is clipped to 
     for (const screen of screens) expect(touched(released[screen], map), `nothing blue left, ${screen}`).toBe(false)
   }))
 
-test('on the DM Screen a selected textured marker has a white line over its band, and one hidden from players a paler band', () =>
+test('on the DM View a selected textured marker has a white line over its band, and one hidden from players a paler band', () =>
   withApp(async (app, dm) => {
     const { place, onBoth, onPage } = await arena(app, dm)
     const hiddenCentre = { x: 840, y: 315 }
@@ -452,6 +452,368 @@ test('on the DM Screen a selected textured marker has a white line over its band
     if (shots) await dm.screenshot({ path: `${shots}/marker-textures-selected-hidden-dm.png` })
   }))
 
+/** How wide a live Marker Texture's band is at 10 ft across and up, from the boundary outward (#449). */
+const LIVE_BAND = 0.8 * SQUARE
+
+/** Each built-in texture's own hue, wherever it shows. */
+const HUES = {
+  fire: ([r, , b]: number[]) => r > b + 40,
+  cold: ([r, , b]: number[]) => b > r + 5,
+  lightning: ([r, , b]: number[]) => b > r + 15,
+  acid: ([r, g, b]: number[]) => g > r + 20 && g > b + 40,
+  necrotic: ([, g, b]: number[]) => b > g + 5,
+  radiant: ([r, , b]: number[]) => r > b + 30,
+  poison: ([r, g, b]: number[]) => g > r + 10 && g > b + 20,
+  psychic: ([, g, b]: number[]) => b > g + 30,
+} as const
+
+test('the eight built-in Marker Textures each move in their own colour from the true boundary outward, on both screens, and loop without a jump', () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const types = Object.keys(HUES) as (keyof typeof HUES)[]
+    // Origins snap to half Squares.
+    const spot = (i: number) => ({ x: 140 + (i % 4) * 280, y: 175 + Math.floor(i / 4) * 280 })
+    for (const [i, damageType] of types.entries()) await place({ kind: 'sphere', origin: spot(i), sizeFt: 5, colour: '#9aa0a6', damageType, label: '' })
+    // Thunder has none: a plain line, to compare with, in the gap between four of them.
+    await place({ kind: 'cube', origin: { x: 245, y: 315 }, sizeFt: 5, colour: '#9aa0a6', damageType: 'thunder', label: '' })
+    await dm.waitForTimeout(1200)
+    const at = async (ms: number, points: Point[]) => {
+      await textureClock([dm, player], ms)
+      await dm.waitForTimeout(150)
+      return onBoth(points)
+    }
+
+    const band = types.map((_, i) => [0.15, 0.3, 0.45, 0.6].flatMap((d) => ring(spot(i), SQUARE + d * SQUARE, 48)))
+    const inside = types.map((_, i) => ring(spot(i), SQUARE - 5))
+    const past = types.map((_, i) => ring(spot(i), SQUARE + LIVE_BAND + 4))
+    const plain = ring({ x: 280, y: 315 }, 20)
+    const parts = [...band, ...inside, ...past, plain]
+    const first = await at(1000, parts.flat())
+    if (shots) {
+      await player.screenshot({ path: `${shots}/live-textures-player.png` })
+      await dm.screenshot({ path: `${shots}/live-textures-dm.png` })
+    }
+    for (const screen of screens) {
+      const all = split(first[screen], parts)
+      types.forEach((type, i) => {
+        const shown = all[i].filter((p) => apart(p, MAP) > 25)
+        expect(shown.length / all[i].length, `${type} fills its band, ${screen}`).toBeGreaterThan(0.35)
+        expect(shown.filter(HUES[type]).length / shown.length, `${type} in its own colour, ${screen}`).toBeGreaterThan(0.85)
+        // The area itself keeps its fill right up to the boundary, as without a texture.
+        expect(changed(all[types.length + i], all.at(-1)!), `${type} stays outside the boundary, ${screen}`).toBeLessThan(6)
+        expect(drawn(all[2 * types.length + i]), `nothing past the ${type} band, ${screen}`).toBe(0)
+      })
+    }
+
+    // They move, and the last frame of their 6 s goes on into the first as any other does into the next.
+    const moment = async (ms: number) => split((await at(ms, band.flat())).player, band)
+    const [a, b, last, again, second] = [await moment(3000), await moment(3034), await moment(5967), await moment(6000), await moment(6034)]
+    const later = await moment(3500)
+    types.forEach((type, i) => {
+      // Cold's crystals stand still under what moves.
+      expect(changed(a[i], later[i]), `${type} moves`).toBeGreaterThan(type === 'cold' ? 2 : 8)
+      if (type === 'lightning') return
+      const step = Math.max(changed(a[i], b[i]), changed(again[i], second[i]))
+      expect(step, `${type} flows`).toBeGreaterThan(0)
+      expect(changed(last[i], again[i]), `${type} loops without a jump`).toBeLessThan(step * 2 + 1)
+    })
+  }))
+
+test("a live Marker Texture follows all four shapes from their true boundary, round corners and a cone's tip, on both screens", () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const as = { colour: '#e8452c', damageType: 'fire' as const, label: '' }
+    await place({ ...as, kind: 'sphere', origin: { x: 175, y: 175 }, sizeFt: 5 })
+    await place({ ...as, kind: 'cube', origin: { x: 420, y: 175 }, sizeFt: 10 })
+    await place({ ...as, kind: 'cone', origin: { x: 735, y: 175 }, sizeFt: 15 })
+    await place({ ...as, kind: 'line', origin: { x: 105, y: 490 }, sizeFt: 40, widthFt: 10 })
+    await place({ ...as, kind: 'cone', origin: { x: 875, y: 490 }, sizeFt: 10, damageType: 'radiant' })
+    await dm.waitForTimeout(1200)
+    if (shots) {
+      await player.screenshot({ path: `${shots}/live-shapes-player.png` })
+      await dm.screenshot({ path: `${shots}/live-shapes-dm.png` })
+    }
+    // Outward from a side's middle, or from a corner, `d` px away.
+    const out = (d: number): Point[] => [
+      ...ring({ x: 175, y: 175 }, SQUARE + d, 12),
+      // The cube covers (420, 105) to (560, 245): its corners, along their diagonals, and its sides.
+      ...([[420, 105, -1, -1], [560, 105, 1, -1], [560, 245, 1, 1], [420, 245, -1, 1]] as const).map(([x, y, dx, dy]) => ({ x: x + dx * d * Math.SQRT1_2, y: y + dy * d * Math.SQRT1_2 })),
+      { x: 420 - d, y: 200 }, { x: 560 + d, y: 175 }, { x: 490, y: 105 - d }, { x: 490, y: 245 + d },
+      // Behind the cone's tip, and past its far side.
+      { x: 735 - d, y: 175 }, { x: 735 - d * 0.8, y: 175 - d * 0.6 }, { x: 735 - d * 0.8, y: 175 + d * 0.6 }, { x: 945 + d, y: 175 },
+      // The line covers (105, 420) to (665, 560).
+      ...[200, 350, 500, 600].flatMap((x) => [{ x, y: 420 - d }, { x, y: 560 + d }]),
+      { x: 105 - d, y: 470 }, { x: 665 + d, y: 490 },
+    ]
+    const [near, past] = [await onBoth([...out(10), ...out(14)]), await onBoth(out(LIVE_BAND + 5))]
+    for (const screen of screens) {
+      expect(drawn(near[screen]), `flames right from the boundary, corners included, ${screen}`).toBeGreaterThan(0.9)
+      expect(drawn(past[screen]), `none past the band, nor in a spike at a corner, ${screen}`).toBe(0)
+    }
+  }))
+
+test('Cold is still crystals, light blue to white with navy between them, under moving light, on all four shapes and both screens', () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const as = { colour: '#78c8ff', damageType: 'cold' as const, label: '' }
+    await place({ ...as, kind: 'sphere', origin: { x: 210, y: 175 }, sizeFt: 5 })
+    await place({ ...as, kind: 'cube', origin: { x: 420, y: 175 }, sizeFt: 10 })
+    await place({ ...as, kind: 'cone', origin: { x: 735, y: 175 }, sizeFt: 15 })
+    await place({ ...as, kind: 'line', origin: { x: 105, y: 490 }, sizeFt: 40, widthFt: 10 })
+    await dm.waitForTimeout(1200)
+    /** Points `d` px outside each shape, along its whole boundary but for the corners. */
+    const along = (count: number, at: (i: number) => Point) => Array.from({ length: count }, (_, i) => at(i))
+    const outside = (d: number) => [
+      ring({ x: 210, y: 175 }, SQUARE + d, 90),
+      [...along(30, (i) => ({ x: 422 + i * 4.6, y: 105 - d })), ...along(30, (i) => ({ x: 560 + d, y: 107 + i * 4.6 })), ...along(30, (i) => ({ x: 422 + i * 4.6, y: 245 + d }))],
+      along(60, (i) => ({ x: 945 + d, y: 75 + i * 3.4 })),
+      [...along(100, (i) => ({ x: 110 + i * 5.5, y: 420 - d })), ...along(100, (i) => ({ x: 110 + i * 5.5, y: 560 + d }))],
+    ]
+    const depths = [2, 10, 18, 26, 34, 47]
+    const parts = [...depths.map((d) => outside(d)), outside(LIVE_BAND - 1), outside(LIVE_BAND + 4)]
+    const at = async (ms: number) => {
+      await textureClock([dm, player], ms)
+      await dm.waitForTimeout(150)
+      const seen = await onBoth(parts.flat(2))
+      return { dm: split(seen.dm, parts.flat()), player: split(seen.player, parts.flat()) }
+    }
+    const [now, later] = [await at(1000), await at(3000)]
+    if (shots) {
+      await player.screenshot({ path: `${shots}/cold-player.png` })
+      await dm.screenshot({ path: `${shots}/cold-dm.png` })
+    }
+    const share = (pixels: number[][], is: (p: number[]) => boolean) => pixels.filter(is).length / pixels.length
+    for (const screen of screens) {
+      ;['sphere', 'cube', 'cone', 'line'].forEach((shape, i) => {
+        const of = (seen: number[][][], d: number) => seen[d * 4 + i]
+        const crystals = [1, 2, 3].flatMap((d) => of(now[screen], d))
+        const what = `${shape}, ${screen}`
+        expect(drawn(of(now[screen], 0)), `solid right from the boundary, ${what}`).toBeGreaterThan(0.95)
+        expect(drawn(crystals), `crystals stand close together, ${what}`).toBeGreaterThan(0.9)
+        expect(share(crystals, ([r, g, b]) => b > r + 5 || Math.min(r, g, b) > 200), `blue to white, ${what}`).toBeGreaterThan(0.95)
+        expect(share(crystals, ([, g, b]) => b > 150 && g > 110), `mostly light, ${what}`).toBeGreaterThan(0.35)
+        expect(share(crystals, ([r, g, b]) => Math.min(r, g, b) > 185), `some of it white, ${what}`).toBeGreaterThan(0.03)
+        expect(share(crystals, ([r, g, b]) => r < 45 && g < 90 && b < 140), `some navy, ${what}`).toBeGreaterThan(0.03)
+        // The tips end on their own, at all heights, rather than at the edge of the band.
+        expect(drawn(of(now[screen], 5)), `tips of all heights, ${what}`).toBeLessThan(0.7)
+        expect(drawn(of(now[screen], 5)), `tips of all heights, ${what}`).toBeGreaterThan(0.05)
+        expect(drawn(of(now[screen], 6)), `no tip cut off at the edge of the band, ${what}`).toBeLessThan(0.03)
+        expect(drawn(of(now[screen], 7)), `nothing past the band, ${what}`).toBe(0)
+        // Light moves over the crystals, which stay: most points hardly change, though something does.
+        const apartBy = crystals.map((p, j) => apart(p, [1, 2, 3].flatMap((d) => of(later[screen], d))[j]))
+        expect(apartBy.filter((d) => d < 45).length / apartBy.length, `the crystals stand still, ${what}`).toBeGreaterThan(0.8)
+        expect(apartBy.filter((d) => d > 6).length / apartBy.length, `light moves over them, ${what}`).toBeGreaterThan(0.2)
+      })
+    }
+  }))
+
+test('on a 5 ft line and other small markers a live Marker Texture is narrower, so the Squares beside them can still be seen', () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const as = { colour: '#e8452c', damageType: 'acid' as const, label: '' }
+    await place({ ...as, kind: 'line', origin: { x: 70, y: 105 }, sizeFt: 60, widthFt: 5 })
+    await place({ ...as, kind: 'line', origin: { x: 70, y: 315 }, sizeFt: 60, widthFt: 10 })
+    await place({ ...as, kind: 'cube', origin: { x: 140, y: 525 }, sizeFt: 5 })
+    await place({ ...as, kind: 'cone', origin: { x: 420, y: 525 }, sizeFt: 5 })
+    await place({ ...as, kind: 'sphere', origin: { x: 735, y: 525 }, sizeFt: 5 })
+    await dm.waitForTimeout(1200)
+    if (shots) {
+      await player.screenshot({ path: `${shots}/live-small-player.png` })
+      await dm.screenshot({ path: `${shots}/live-small-dm.png` })
+    }
+    const xs = Array.from({ length: 60 }, (_, i) => 100 + i * 13)
+    const narrow = [xs.map((x) => ({ x, y: 70 - 12 })), xs.map((x) => ({ x, y: 70 - 32 }))]
+    const wide = [xs.map((x) => ({ x, y: 245 - 24 })), xs.map((x) => ({ x, y: 245 - 32 }))]
+    const cube = [490, 510, 530, 550].map((y) => ({ x: 140 + SQUARE + 32, y }))
+    const seen = await onBoth([...narrow, ...wide, cube].flat())
+    for (const screen of screens) {
+      const [beside, farther, wideNear, wideFarther, pastCube] = split(seen[screen], [...narrow, ...wide, cube])
+      expect(drawn(beside), `slime beside the 5 ft line, ${screen}`).toBeGreaterThan(0.8)
+      expect(drawn(farther), `more than half of the Square beside it is bare, ${screen}`).toBe(0)
+      expect(drawn(wideNear), `full width on a 10 ft line, ${screen}`).toBeGreaterThan(0.8)
+      expect(drawn(wideFarther), `full width on a 10 ft line, ${screen}`).toBeGreaterThan(0.5)
+      expect(drawn(pastCube), `the Square beside a 5 ft cube, ${screen}`).toBe(0)
+    }
+  }))
+
+test('every built-in Marker Texture has a solid edge on the true boundary, all along it and all the time, and the bolt of Lightning is never cut off there', () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const spots = { lightning: { x: 280, y: 315 }, poison: { x: 840, y: 315 } }
+    for (const [damageType, origin] of Object.entries(spots)) await place({ ...fireball, origin, damageType: damageType as 'poison', colour: '#9aa0a6', label: '' })
+    const library = await openLibrary(dm, 'Textures')
+    // Darkness and Smoke on two that have none of their own.
+    await library.getByRole('combobox', { name: 'Texture for Thunder' }).selectOption('Darkness')
+    await library.getByRole('combobox', { name: 'Texture for Force' }).selectOption('Smoke')
+    const previews = TEN.map((name) => library.getByRole('img', { name: `${name === 'Darkness' ? 'Thunder' : name === 'Smoke' ? 'Force' : name} texture` }))
+    for (const preview of previews) await expect.poll(() => previewShare(preview, () => true)).toBeGreaterThan(0.1)
+    await dm.waitForTimeout(1200)
+
+    /** How opaque a preview is, 0 to 1, along the boundary: its last row but one, as the last is half a pixel of edge. */
+    const edge = (preview: Locator) => preview.evaluate((c: HTMLCanvasElement) => [...c.getContext('2d')!.getImageData(0, c.height - 2, c.width, 1).data].filter((_, i) => i % 4 === 3).map((a) => a / 255))
+    const edges: number[][] = previews.map(() => [])
+    const along = Object.values(spots).map((at) => ring(at, RADIUS + 2, 120))
+    // From the boundary most of the way out, at each of 60 angles round Lightning.
+    const rays = Array.from({ length: 24 }, (_, i) => ring(spots.lightning, RADIUS + 1 + i * 1.8, 60))
+    const bare = { dm: [0, 0], player: [0, 0] }
+    /** At the worst moment, round how much of the marker there is no bolt. */
+    const cut = { dm: 0, player: 0 }
+    // At the last three the bolt would dip furthest past the boundary, were it not held back.
+    const moments = [300, 1100, 1900, 2700, 3683, 4833, 5917]
+    for (const ms of moments) {
+      await textureClock([dm, player], ms)
+      await dm.waitForTimeout(150)
+      for (const [i, preview] of previews.entries()) edges[i].push(...(await edge(preview)))
+      const seen = await onBoth([...along, ...rays].flat())
+      for (const screen of screens) {
+        const [ofLightning, ofPoison, ...out] = split(seen[screen], [...along, ...rays])
+        for (const [i, pixels] of [ofLightning, ofPoison].entries()) bare[screen][i] += 1 - drawn(pixels)
+        cut[screen] = Math.max(cut[screen], along[0].slice(0, 60).filter((_, a) => !out.some((r) => Math.min(...r[a]) > 150)).length / 60)
+      }
+      if (shots) await player.screenshot({ path: `${shots}/solid-edge-${ms}-player.png` })
+    }
+    TEN.forEach((name, i) => {
+      expect(edges[i].reduce((sum, a) => sum + a, 0) / edges[i].length, `${name} is solid along the boundary`).toBeGreaterThan(0.72)
+      expect(edges[i].filter((a) => a < 0.3).length / edges[i].length, `and nowhere faint: ${name}`).toBeLessThan(0.06)
+    })
+    for (const screen of screens) {
+      expect(bare[screen][0] / moments.length, `Lightning's edge shows, ${screen}`).toBeLessThan(0.02)
+      expect(bare[screen][1] / moments.length, `Poison's edge shows, ${screen}`).toBeLessThan(0.05)
+      expect(cut[screen], `the bolt goes all the way round, ${screen}`).toBeLessThan(0.05)
+    }
+  }))
+
+test('with Animations off the previews are still pictures too, built-in ones and uploads, in the drawer and in a Note window', () =>
+  withApp(async (app, dm) => {
+    await arena(app, dm)
+    await dm.evaluate(
+      async (png) => {
+        const r = await window.dndSplitter.library({ type: 'setMarkerTexture', damageType: 'thunder', texture: { png: new Uint8Array(png), frames: 2, layout: 'row' } })
+        if (!r.ok) throw new Error(r.error)
+      },
+      [...solidPng(512, 16, MAGENTA, (x) => (x >= 256 ? GREEN : undefined))],
+    )
+    const library = await openLibrary(dm, 'Textures')
+    const fire = library.getByRole('img', { name: 'Fire texture' })
+    const upload = library.getByRole('img', { name: 'Thunder texture' })
+    /** How many different pictures a preview shows in 0.9 s: more than one whole turn of the upload's two frames. */
+    const pictures = (preview: Locator) =>
+      preview.evaluate(async (c: HTMLCanvasElement) => {
+        const seen = new Set<string>()
+        for (let i = 0; i < 12; i++) {
+          seen.add(c.toDataURL())
+          await new Promise((done) => setTimeout(done, 75))
+        }
+        return seen.size
+      })
+    await expect.poll(() => previewShare(fire, isRed)).toBeGreaterThan(0.3)
+    expect(await pictures(fire)).toBeGreaterThan(3)
+    expect(await pictures(upload)).toBe(2)
+
+    await dm.evaluate(() => window.dndSplitter.setAnimations(false))
+    await dm.waitForTimeout(300)
+    expect(await pictures(fire), 'the built-in one stands still').toBe(1)
+    expect(await previewShare(fire, isRed), 'and is still there').toBeGreaterThan(0.3)
+    expect(await pictures(upload), 'the upload stands still').toBe(1)
+    expect(await previewColour(upload)).toEqual(MAGENTA)
+    // A choice still shows, also of one nothing has drawn before.
+    const colour = library.getByLabel('Colour of the texture for Fire')
+    await tryColour(colour, '#35c94a')
+    await expect.poll(() => previewShare(fire, isGreen)).toBeGreaterThan(0.3)
+    await library.getByRole('combobox', { name: 'Texture for Force' }).selectOption('Smoke')
+    await expect.poll(() => previewShare(library.getByRole('img', { name: 'Force texture' }), (p) => Math.max(...p.slice(0, 3)) > 90)).toBeGreaterThan(0.3)
+    if (shots) await library.screenshot({ path: `${shots}/previews-still.png` })
+
+    await dm.keyboard.press('Control+Space')
+    await dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('combobox').fill('Darkness')
+    await expect(dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('option').first()).toContainText('Darkness')
+    await dm.keyboard.press('Enter')
+    const win = dm.getByRole('dialog', { name: 'Note window Darkness' })
+    await win.getByRole('button', { name: 'Edit Darkness' }).click()
+    const { preview } = spellTexture(win)
+    await expect.poll(() => previewShare(preview, (p) => Math.max(...p.slice(0, 3)) < 40)).toBeGreaterThan(0.3)
+    expect(await pictures(preview), 'it stands still in a Note window').toBe(1)
+    await dm.evaluate(() => window.dndSplitter.setAnimations(true))
+    await expect.poll(() => pictures(preview)).toBeGreaterThan(3)
+  }))
+
+for (const [name, breakIt] of [
+  ['its shaders are still compiling', 'compiling'],
+  ['its shaders do not compile', 'failing'],
+  ['there is no WebGL 2 left for it', 'missing'],
+] as const) {
+  test(`a marker has its plain line while its texture cannot be drawn, on both screens: ${name}`, () =>
+    withApp(async (app, dm) => {
+      const { player, place, onBoth } = await arena(app, dm)
+      for (const w of [dm, player]) {
+        await w.evaluate((how) => {
+          // Pixi has its own context by now, and never asks for COMPLETION_STATUS_KHR.
+          const [gl, canvas] = [WebGL2RenderingContext.prototype, HTMLCanvasElement.prototype]
+          const { getProgramParameter } = gl
+          const { getContext } = canvas
+          if (how === 'missing') canvas.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) { return args[0] === 'webgl2' ? null : (getContext as (...a: unknown[]) => unknown).apply(this, args) } as typeof getContext
+          else gl.getProgramParameter = function (program, name) {
+            if (name === 0x91b1) return how === 'failing'
+            if (how === 'failing' && name === gl.LINK_STATUS && this.canvas instanceof HTMLCanvasElement && !this.canvas.isConnected) return false
+            return getProgramParameter.call(this, program, name)
+          }
+          Object.assign(window, { mend: () => (gl.getProgramParameter = getProgramParameter) })
+        }, breakIt)
+      }
+      await place(fireball)
+      await dm.waitForTimeout(1200)
+      const [on, beside] = [ring(centre, RADIUS), ring(centre, RADIUS + 8)]
+      const lined = async (when: string) => {
+        const seen = await onBoth([...on, ...beside])
+        for (const screen of screens) {
+          const [line, out] = split(seen[screen], [on, beside])
+          expect(line.filter((p) => apart(p, [0xe8, 0x45, 0x2c]) < 40).length / line.length, `a line in its colour, ${when}, ${screen}`).toBeGreaterThan(0.9)
+          expect(drawn(out), `nothing beside it, ${when}, ${screen}`).toBe(0)
+        }
+      }
+      await lined('at first')
+      if (shots) await player.screenshot({ path: `${shots}/plain-line-${breakIt}-player.png` })
+      if (breakIt !== 'compiling') {
+        await dm.waitForTimeout(1500)
+        return lined('for good')
+      }
+      for (const w of [dm, player]) await w.evaluate(() => (window as unknown as { mend: () => void }).mend())
+      for (const screen of screens) await expect.poll(async () => drawn((await onBoth(beside))[screen]), `the texture once it can, ${screen}`).toBeGreaterThan(0.7)
+    }))
+}
+
+test('Lightning holds a shape and snaps to another at irregular moments, and never goes dark', () =>
+  withApp(async (app, dm) => {
+    const { player, place } = await arena(app, dm)
+    await place({ ...fireball, damageType: 'lightning', label: '' })
+    await dm.waitForTimeout(1200)
+    await textureClock([dm, player], 0)
+    const library = await openLibrary(dm, 'Textures')
+    const preview = library.getByRole('img', { name: 'Lightning texture' })
+    /** Which pixels of the preview are the white-hot bolt. */
+    const bolt = () =>
+      preview.evaluate((c: HTMLCanvasElement) => {
+        const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height)
+        return Array.from({ length: c.width * c.height }, (_, i) => (Math.min(data[i * 4], data[i * 4 + 1]) > 150 && data[i * 4 + 3] > 150 ? 1 : 0))
+      })
+    // Two seconds, a tick of 1/25 s at a time.
+    const seen: number[][] = []
+    for (let tick = 0; tick < 50; tick++) {
+      await textureClock([dm], (tick + 0.9) * 40)
+      await dm.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+      seen.push(await bolt())
+    }
+    const lit = seen.map((s) => s.reduce((sum, p) => sum + p, 0))
+    expect(Math.min(...lit), 'always a bolt').toBeGreaterThan(Math.max(...lit) * 0.2)
+    // How much of the bolt is still where it was a tick earlier: most of it while it holds, little after a snap.
+    const kept = seen.slice(1).map((now, i) => now.reduce((sum, p, j) => sum + (p && seen[i][j] ? 1 : 0), 0) / Math.min(lit[i], lit[i + 1]))
+    const snaps = kept.flatMap((k, i) => (k < 0.45 ? [i] : []))
+    expect(snaps.length).toBeGreaterThan(8)
+    const holds = new Set(snaps.slice(1).map((s, i) => s - snaps[i]))
+    expect(holds.size, 'for a while that is not always as long').toBeGreaterThan(1)
+    expect(Math.max(...holds)).toBeLessThanOrEqual(4)
+  }))
+
 /** Makes the next file pick answer `path`, as if the DM chose it. */
 const pickFile = (app: ElectronApplication, path: string) =>
   app.evaluate(({ dialog }, path) => {
@@ -472,6 +834,56 @@ async function previewColours(preview: Locator) {
   }
   return [...seen].sort()
 }
+/** How much of a texture's preview is as `is` says. */
+const previewShare = (preview: Locator, is: (p: number[]) => boolean) =>
+  preview
+    .evaluate((c: HTMLCanvasElement) => {
+      const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height)
+      return Array.from({ length: c.width * c.height }, (_, i) => [...data.slice(i * 4, i * 4 + 4)])
+    })
+    .then((pixels) => pixels.filter((p) => p[3] > 100 && is(p)).length / pixels.length)
+
+/** The Theme's background for inputs, as computed inside `host`. */
+const inputBackground = (host: Locator) =>
+  host.evaluate((e) => {
+    const probe = e.appendChild(document.createElement('i'))
+    probe.style.backgroundColor = 'var(--input-bg)'
+    const colour = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return colour
+  })
+
+/** Uses another Library folder: an empty new one, as on another computer, unless `folder` says which. */
+async function useLibrary(app: ElectronApplication, dm: Page, folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-library-'))) {
+  await pickFile(app, folder)
+  await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
+}
+
+/**
+ * Saves the Project and opens it with an empty Library, as on another computer, and Sends it, as players see black after
+ * opening one. `before` runs in between: the old Project, without the Library. Gives the Library's own folder.
+ */
+async function toAnotherComputer(app: ElectronApplication, dm: Page, before: () => Promise<void>): Promise<string> {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-texture-'))
+  const project = join(folder, 'fight.dndsplit')
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+  }, project)
+  await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+  const copy = join(folder, 'copy.dndsplit') // the open Project autosaves over the first
+  copyFileSync(project, copy)
+  const ownLibrary = await dm.evaluate(async () => {
+    const r = await window.dndSplitter.loadLibrary()
+    return r.ok ? r.library.folder : r.error
+  })
+  await useLibrary(app, dm)
+  await before()
+  await pickFile(app, copy)
+  await dm.evaluate(() => window.dndSplitter.openProject())
+  await dm.getByRole('button', { name: /^Send/ }).click()
+  return ownLibrary
+}
+
 const disjoint = (a: { x: number; y: number; width: number; height: number }, b: typeof a) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
 
 test("the DM uploads a sprite sheet for a damage type: it previews, then flickers along the outline on both screens, and goes back to the default", () =>
@@ -490,9 +902,7 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     await dm.waitForTimeout(1100)
     for (const pixels of await outline()) expect(drawn(pixels), 'thunder has no built-in texture').toBe(0)
 
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
-    await library.getByRole('tab', { name: 'Textures' }).click()
+    const library = await openLibrary(dm, 'Textures')
     const table = library.getByRole('table', { name: 'Marker Textures' })
     await expect(table.getByRole('row')).toHaveCount(13)
 
@@ -509,7 +919,7 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     if (shots) await library.screenshot({ path: `${shots}/textures-tab.png` })
     expect(await fits()).toBe(true)
     for (const row of await table.getByRole('row').all()) {
-      const boxes = await Promise.all([row.locator('canvas'), row.locator('td.name'), row.getByRole('button', { name: 'texture for' }), row.locator('td.reset button')].map(async (l) => (await l.boundingBox())!))
+      const boxes = await Promise.all([row.locator('canvas'), row.locator('.name'), row.getByRole('button', { name: 'texture for' }), row.getByRole('combobox'), row.getByRole('button', { name: 'Back to default' })].map(async (l) => (await l.boundingBox())!))
       expect(boxes[0].width).toBeGreaterThan(80)
       expect(boxes[0].height).toBeGreaterThan(15)
       boxes.forEach((box, i) => {
@@ -573,6 +983,12 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     await save.click()
     await expect(box).toBeHidden()
     await expect(table.getByRole('button', { name: 'Replace the texture for Thunder' })).toBeVisible()
+    // An upload looks as it did before there were live textures: 16 px high, and whole.
+    await expect(thunder).toHaveCSS('height', '16px')
+    await expect(thunder).toHaveCSS('object-fit', 'fill')
+    expect((await thunder.boundingBox())!.height).toBeCloseTo(16, 0)
+    await expect(table.getByRole('img', { name: 'Fire texture' })).toHaveCSS('height', '32px')
+    if (shots) await library.screenshot({ path: `${shots}/textures-tab-upload.png` })
     await showsInTurn(thunder, [MAGENTA, GREEN])
     // Without Send, both frames show in turn along the outline of the marker already placed, on each screen.
     for (const [at, colour] of [[0, MAGENTA], [250, GREEN]] as const) {
@@ -604,9 +1020,7 @@ test("a Spell's own texture beats its damage type's, goes with the Project to a 
       for (const screen of ['dm', 'player'] as const) await expect.poll(() => green(screen)).toBe(beside.length)
     }
 
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
-    await library.getByRole('tab', { name: 'Spells' }).click()
+    const library = await openLibrary(dm, 'Spells')
     await library.getByRole('button', { name: 'New Spell' }).click()
     const editor = library.getByRole('form', { name: 'New Spell' })
     await editor.getByRole('textbox', { name: 'Name' }).fill('Green Flames')
@@ -640,39 +1054,896 @@ test("a Spell's own texture beats its damage type's, goes with the Project to a 
       await dm.screenshot({ path: `${shots}/textures-spell-dm.png` })
     }
 
-    // Saved, and opened with an empty Library, as on another computer.
-    const project = join(folder, 'fight.dndsplit')
-    await app.evaluate(({ dialog }, filePath) => {
-      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
-    }, project)
-    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
-    const copy = join(folder, 'copy.dndsplit') // the open Project autosaves over the first
-    copyFileSync(project, copy)
-    const ownLibrary = await dm.evaluate(async () => {
-      const r = await window.dndSplitter.loadLibrary()
-      return r.ok ? r.library.folder : r.error
-    })
-    await pickFile(app, mkdtempSync(join(tmpdir(), 'dnd-splitter-library-')))
-    await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
+    // Saved, and opened on another computer.
     const fire = async () => (await onBoth(beside)).player.filter(([r, g, b]) => r > g && r > b + 40).length
-    await expect.poll(fire).toBeGreaterThan(beside.length * 0.7)
-    await pickFile(app, copy)
-    await dm.evaluate(() => window.dndSplitter.openProject())
-    // Players see black after opening another Project, until a Send.
-    await dm.getByRole('button', { name: /^Send/ }).click()
+    const ownLibrary = await toAnotherComputer(app, dm, () => expect.poll(fire).toBeGreaterThan(beside.length * 0.7))
     await onlyGreen()
 
     // Back in the Library that has it: From damage type gives the marker fire's again.
-    await pickFile(app, ownLibrary)
-    await dm.evaluate(() => window.dndSplitter.chooseLibraryFolder())
+    await useLibrary(app, dm, ownLibrary)
     await library.getByRole('button', { name: 'Reload Library' }).click()
     await library.getByRole('button', { name: 'Edit Green Flames' }).click()
     const edit = library.getByRole('form', { name: 'Edit Green Flames' })
     await expect(edit.getByRole('button', { name: 'Own' })).toHaveAttribute('aria-pressed', 'true')
-    await expect.poll(() => previewColour(edit.getByRole('img', { name: 'Its own texture' }))).toEqual(GREEN)
+    const ownPreview = edit.getByRole('img', { name: 'Its own texture' })
+    await expect.poll(() => previewColour(ownPreview)).toEqual(GREEN)
+    await expect(ownPreview).toHaveCSS('width', '96px')
+    await expect(ownPreview).toHaveCSS('height', '16px')
     if (shots) await library.screenshot({ path: `${shots}/textures-spell-edit.png` })
     await edit.getByRole('button', { name: 'From damage type' }).click()
     await edit.getByRole('button', { name: 'Save' }).click()
     await expect.poll(fire).toBeGreaterThan(beside.length * 0.7)
     await expect.poll(() => green('dm')).toBe(0)
+  }))
+
+const TEN = ['Fire', 'Cold', 'Lightning', 'Acid', 'Necrotic', 'Radiant', 'Poison', 'Psychic', 'Darkness', 'Smoke']
+/** Moves a colour input's picker to `colour` without closing it: the input event comes with each move, change only at the end. */
+const tryColour = (input: Locator, colour: string) =>
+  input.evaluate((e: HTMLInputElement, colour) => {
+    // Past React's own setter, which would hide the change from it.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(e, colour)
+    e.dispatchEvent(new Event('input', { bubbles: true }))
+  }, colour)
+const closePicker = (input: Locator) => input.evaluate((e) => void e.dispatchEvent(new Event('change', { bubbles: true })))
+const isRed = ([r, g, b]: number[]) => r > g + 20 && r > b + 40
+const isGreen = ([r, g, b]: number[]) => g > r + 30 && g > b + 30
+
+test('the DM chooses a built-in Marker Texture and a colour for a damage type, sees it live, and brings both back; markers follow on both screens without Send', () =>
+  withApp(async (app, dm) => {
+    const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-texture-'))
+    const still = join(folder, 'still.png')
+    writeFileSync(still, solidPng(64, 16, MAGENTA))
+    const { player, place, onBoth } = await arena(app, dm)
+    const others = { x: 840, y: 315 }
+    // Thunder has a plain line until the DM chooses; fire has flames.
+    await place({ ...fireball, damageType: 'thunder', label: '' })
+    await place({ ...fireball, origin: others, label: '' })
+    await dm.waitForTimeout(1200)
+    const around = { thunder: [6, 12, 18].flatMap((d) => ring(centre, RADIUS + d)), fire: [6, 12, 18].flatMap((d) => ring(others, RADIUS + d)) }
+    /** Waits until most of what is beside a marker is as `is` says, on both screens. */
+    const looks = async (marker: keyof typeof around, is: (p: number[]) => boolean, what: string) => {
+      for (const screen of screens) await expect.poll(async () => (await onBoth(around[marker]))[screen].filter(is).length / around[marker].length, `${marker} is ${what}, ${screen}`).toBeGreaterThan(0.6)
+    }
+    const plain = async () => {
+      for (const screen of screens) await expect.poll(async () => drawn((await onBoth(around.thunder))[screen]), `thunder is a plain line, ${screen}`).toBe(0)
+    }
+    await plain()
+    await looks('fire', isRed, 'red')
+
+    const library = await openLibrary(dm, 'Textures')
+    const texture = (type: string) => library.getByRole('combobox', { name: `Texture for ${type}` })
+    const colour = (type: string) => library.getByLabel(`Colour of the texture for ${type}`)
+    const original = (type: string) => library.getByRole('button', { name: `Original colour for ${type}` })
+    const back = (type: string) => library.getByRole('button', { name: `Back to default for ${type}` })
+    const preview = (type: string) => library.getByRole('img', { name: `${type} texture` })
+
+    // Every damage type offers all ten, and shows its default; only those with a plain line can choose that.
+    await expect(texture('Fire').locator('option')).toHaveText(TEN)
+    await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN])
+    await expect(library.getByRole('combobox')).toHaveCount(13)
+    await expect(texture('Fire').locator('option:checked')).toHaveText('Fire')
+    await expect(texture('Thunder').locator('option:checked')).toHaveText('Plain line')
+    await expect(colour('Fire')).toBeVisible()
+    await expect(colour('Thunder')).toHaveCount(0)
+    await expect(back('Fire')).toBeDisabled()
+
+    await texture('Thunder').selectOption('Fire')
+    await looks('thunder', isRed, 'in flames')
+    await expect(back('Thunder')).toBeEnabled()
+    await expect(original('Thunder')).toBeDisabled()
+
+    // While the picker is open only the preview follows it; the markers do once it closes.
+    await tryColour(colour('Thunder'), '#35c94a')
+    await expect.poll(() => previewShare(preview('Thunder'), isGreen)).toBeGreaterThan(0.3)
+    await looks('thunder', isRed, 'red still')
+    await closePicker(colour('Thunder'))
+    await looks('thunder', isGreen, 'green')
+    await looks('fire', isRed, 'red still')
+    await expect(original('Thunder')).toBeEnabled()
+    if (shots) {
+      await library.screenshot({ path: `${shots}/built-in-choice-tab.png` })
+      await player.screenshot({ path: `${shots}/built-in-choice-player.png` })
+      await dm.screenshot({ path: `${shots}/built-in-choice-dm.png` })
+    }
+
+    // The controls are under the name, in the Theme's colours, beside nothing they overlap, also in a narrow drawer.
+    await expect(texture('Thunder')).toHaveCSS('background-color', await inputBackground(library))
+    const width = (await library.boundingBox())!.width
+    for (const w of [280, width]) {
+      await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), w)
+      await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
+      if (shots) await library.screenshot({ path: `${shots}/built-in-choice-tab-${w}.png` })
+      expect(await library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+      const row = library.getByRole('row').filter({ has: dm.getByRole('combobox', { name: 'Texture for Thunder' }) })
+      const boxes = await Promise.all([preview('Thunder'), texture('Thunder'), colour('Thunder'), original('Thunder'), row.getByRole('button', { name: 'Upload the texture' }), back('Thunder')].map(async (l) => (await l.boundingBox())!))
+      const [outer, name] = [(await library.boundingBox())!, (await row.locator('.name').boundingBox())!]
+      boxes.forEach((box, i) => {
+        expect(box.width).toBeGreaterThan(18)
+        expect(box.height).toBeGreaterThan(15)
+        expect(box.x).toBeGreaterThanOrEqual(outer.x)
+        expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width)
+        for (const other of boxes.slice(i + 1)) expect(disjoint(box, other)).toBe(true)
+      })
+      for (const box of boxes.slice(1, 4)) {
+        expect(box.y).toBeGreaterThanOrEqual(name.y + name.height)
+        // On one line at the usual width; the narrowest drawer wraps them.
+        if (w === width) expect(Math.abs(box.y + box.height / 2 - boxes[1].y - boxes[1].height / 2)).toBeLessThan(2)
+      }
+    }
+
+    // Another texture keeps the colour, and Original takes only that off.
+    await texture('Thunder').selectOption('Poison')
+    await original('Thunder').click()
+    await texture('Thunder').selectOption('Fire')
+    await looks('thunder', isRed, 'in its original colour')
+
+    // A damage type with a texture of its own: recoloured, then its original colour, which is its default again.
+    await colour('Fire').fill('#35c94a')
+    await looks('fire', isGreen, 'green')
+    await original('Fire').click()
+    await looks('fire', isRed, 'red again')
+    await expect(back('Fire')).toBeDisabled()
+    await texture('Fire').selectOption('Acid')
+    await looks('fire', isGreen, 'slime')
+    await back('Fire').click()
+    await looks('fire', isRed, 'red again')
+    await expect(texture('Fire').locator('option:checked')).toHaveText('Fire')
+
+    // An upload takes its place, in no colour but its own; a built-in one can take it back.
+    await pickFile(app, still)
+    await library.getByRole('button', { name: 'Upload the texture for Thunder' }).click()
+    await library.getByRole('group', { name: 'New texture for Thunder' }).getByRole('button', { name: 'Save' }).click()
+    await expect(texture('Thunder').locator('option:checked')).toHaveText('Your upload')
+    await expect(colour('Thunder')).toHaveCount(0)
+    await expect(original('Thunder')).toHaveCount(0)
+    for (const screen of screens) await expect.poll(async () => (await onBoth(ring(centre, RADIUS + 6)))[screen].filter((p) => near(p, MAGENTA)).length).toBeGreaterThan(20)
+    if (shots) await library.screenshot({ path: `${shots}/built-in-choice-upload.png` })
+    await texture('Thunder').selectOption('Fire')
+    await looks('thunder', isRed, 'in flames')
+    await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN, 'Your upload'])
+    await back('Thunder').click()
+    await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN])
+    await plain()
+    await expect(texture('Thunder').locator('option:checked')).toHaveText('Plain line')
+  }))
+
+/** The Library drawer, opened on one of its tabs. */
+async function openLibrary(dm: Page, tab: 'Spells' | 'Textures') {
+  await dm.getByRole('button', { name: 'Library', exact: true }).click()
+  const library = dm.getByRole('complementary', { name: 'Library' })
+  await library.getByRole('tab', { name: tab }).click()
+  return library
+}
+
+/** The Spell editor's texture controls. */
+const spellTexture = (editor: Locator) => ({
+  choice: (name: 'From damage type' | 'Built-in' | 'Own') => editor.getByRole('group', { name: 'Texture' }).getByRole('button', { name, exact: true }),
+  texture: editor.getByRole('combobox', { name: 'Texture for this Spell' }),
+  colour: editor.getByLabel('Colour of the texture for this Spell'),
+  original: editor.getByRole('button', { name: 'Original colour for this Spell' }),
+  preview: editor.getByRole('img', { name: 'Its own texture' }),
+  save: editor.getByRole('button', { name: 'Save' }),
+})
+
+test("a Spell's built-in Marker Texture and colour beat its damage type's on every marker of it, on both screens, go with the Project, and come off again", () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    const others = { x: 840, y: 315 }
+    const library = await openLibrary(dm, 'Spells')
+    const width = (await library.boundingBox())!.width
+    await library.getByRole('button', { name: 'New Spell' }).click()
+    const editor = library.getByRole('form', { name: 'New Spell' })
+    await editor.getByRole('textbox', { name: 'Name' }).fill('Green Boom')
+    await editor.getByRole('textbox', { name: 'Size in feet' }).fill('15')
+    await editor.getByRole('combobox', { name: 'Damage type' }).selectOption('thunder')
+    const { choice, texture, colour, original, preview, save } = spellTexture(editor)
+    await expect(editor.getByRole('group', { name: 'Texture' }).getByRole('button')).toHaveText(['From damage type', 'Built-in', 'Own'])
+    await expect(choice('From damage type')).toHaveAttribute('aria-pressed', 'true')
+    await expect(texture).toHaveCount(0)
+
+    await choice('Built-in').click()
+    await expect(choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
+    await expect(choice('From damage type')).toHaveAttribute('aria-pressed', 'false')
+    await expect(texture.locator('option')).toHaveText(TEN)
+    await expect(save).toBeEnabled()
+    await texture.selectOption('Fire')
+    await expect.poll(() => previewShare(preview, isRed)).toBeGreaterThan(0.3)
+    await expect(original).toBeDisabled()
+    // The preview animates, and follows the colour while the picker is still open.
+    const looks = new Set<number>()
+    await expect.poll(async () => looks.add(await previewShare(preview, isRed)).size).toBeGreaterThan(2)
+    await tryColour(colour, '#35c94a')
+    await expect.poll(() => previewShare(preview, isGreen)).toBeGreaterThan(0.3)
+    await expect(original).toBeDisabled()
+    await closePicker(colour)
+    await expect(original).toBeEnabled()
+
+    // The controls and the preview, between the choice and Duration, at the usual width and the narrowest.
+    for (const w of [280, width]) {
+      await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), w)
+      await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
+      await choice('Built-in').scrollIntoViewIfNeeded()
+      if (shots) await library.screenshot({ path: `${shots}/spell-built-in-editor-${w}.png` })
+      expect(await library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+      const box = async (l: Locator) => (await l.boundingBox())!
+      const [outer, group, duration] = await Promise.all([box(library), box(editor.getByRole('group', { name: 'Texture' })), box(editor.getByRole('textbox', { name: 'Duration' }))])
+      const choices = await Promise.all((['From damage type', 'Built-in', 'Own'] as const).map((name) => box(choice(name))))
+      const controls = await Promise.all([preview, texture, colour, original].map(box))
+      for (const boxes of [choices, controls]) {
+        boxes.forEach((b, i) => {
+          expect(b.width).toBeGreaterThan(20)
+          expect(b.height).toBeGreaterThan(15)
+          expect(b.x).toBeGreaterThanOrEqual(outer.x)
+          expect(b.x + b.width).toBeLessThanOrEqual(outer.x + outer.width)
+          for (const other of boxes.slice(i + 1)) expect(disjoint(b, other)).toBe(true)
+        })
+      }
+      for (const b of controls) {
+        expect(b.y).toBeGreaterThanOrEqual(group.y + group.height)
+        expect(b.y + b.height).toBeLessThanOrEqual(duration.y)
+      }
+      // Not squeezed: every choice's words are on one line, and at the usual width so are the choices.
+      for (const b of choices) expect(b.height).toBeLessThan(32)
+      if (w === width) for (const b of choices) expect(b.y).toBe(choices[0].y)
+    }
+    await expect(texture).toHaveCSS('background-color', await inputBackground(library))
+    const background = (l: Locator) => l.evaluate((e) => getComputedStyle(e).backgroundColor)
+    expect(await background(choice('Built-in'))).not.toBe(await background(choice('Own')))
+
+    // Own needs an upload; back at Built-in the choice made there still stands.
+    await choice('Own').click()
+    await expect(texture).toHaveCount(0)
+    await expect(save).toBeDisabled()
+    await choice('Built-in').click()
+    await expect(texture.locator('option:checked')).toHaveText('Fire')
+    await expect(colour).toHaveValue('#35c94a')
+    await save.click()
+    await expect(editor).toBeHidden()
+
+    // Two markers of the Spell, and one that only shares its damage type.
+    await place({ ...fireball, damageType: 'thunder', spellId: 'green-boom', label: '' })
+    await place({ ...fireball, origin: others, sizeFt: 10, damageType: 'thunder', spellId: 'green-boom', label: '' })
+    await place({ kind: 'sphere', origin: { x: 595, y: 105 }, sizeFt: 5, colour: '#9aa0a6', damageType: 'thunder', label: '' })
+    const beside = [...[6, 12, 18].flatMap((d) => ring(centre, RADIUS + d)), ...[6, 12, 18].flatMap((d) => ring(others, 2 * SQUARE + d))]
+    const besidePlain = ring({ x: 595, y: 105 }, SQUARE + 8)
+    const green = async () => {
+      for (const screen of screens) await expect.poll(async () => (await onBoth(beside))[screen].filter(isGreen).length / beside.length, `green flames, ${screen}`).toBeGreaterThan(0.6)
+    }
+    const plain = async (points: Point[]) => {
+      for (const screen of screens) await expect.poll(async () => drawn((await onBoth(points))[screen]), `a plain line, ${screen}`).toBe(0)
+    }
+    await green()
+    await plain(besidePlain)
+    if (shots) {
+      await player.screenshot({ path: `${shots}/spell-built-in-player.png` })
+      await dm.screenshot({ path: `${shots}/spell-built-in-dm.png` })
+    }
+
+    // To a computer without the Spell, and back.
+    const ownLibrary = await toAnotherComputer(app, dm, () => plain(beside))
+    await green()
+    await useLibrary(app, dm, ownLibrary)
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+
+    // Opened again it shows what was chosen, and From damage type takes that off.
+    await library.getByRole('button', { name: 'Edit Green Boom' }).click()
+    const edit = library.getByRole('form', { name: 'Edit Green Boom' })
+    const saved = spellTexture(edit)
+    await expect(saved.choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
+    await expect(saved.texture.locator('option:checked')).toHaveText('Fire')
+    await expect(saved.colour).toHaveValue('#35c94a')
+    await saved.choice('From damage type').click()
+    await expect(saved.texture).toHaveCount(0)
+    await saved.save.click()
+    await expect(edit).toBeHidden()
+    await plain(beside)
+  }))
+
+test('Darkness and Fog Cloud have their own textures as they come, and a Library copy of one starts with it, on both screens', () =>
+  withApp(async (app, dm) => {
+    const { player, moveTo, onBoth } = await arena(app, dm)
+    const library = await openLibrary(dm, 'Spells')
+    const at = { x: 560, y: 315 }
+    const placeSpell = async (name: string) => {
+      await library.getByRole('searchbox', { name: 'Spell search' }).fill(name)
+      await library.getByRole('button', { name: `Place ${name}`, exact: true }).click()
+      await moveTo(at.x, at.y, 3)
+      await dm.mouse.down()
+      await dm.mouse.up()
+      await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers.map((m) => [m.label, m.placedAt !== undefined]))).toEqual([[name, true]])
+    }
+    /** Waits until most of what is beside the marker is as `is` says, on both screens. */
+    const looks = async (radius: number, is: (p: number[]) => boolean, what: string) => {
+      const beside = [6, 12, 18, 24].flatMap((d) => ring(at, radius + d, 48))
+      for (const screen of screens) await expect.poll(async () => (await onBoth(beside))[screen].filter(is).length / beside.length, `${what}, ${screen}`).toBeGreaterThan(0.5)
+      if (!shots) return
+      await player.screenshot({ path: `${shots}/spell-default-${what}-player.png` })
+      await dm.screenshot({ path: `${shots}/spell-default-${what}-dm.png` })
+    }
+    await placeSpell('Darkness')
+    await looks(3 * SQUARE, (p) => Math.max(...p) < 40, 'darkness')
+    await dm.keyboard.press('Control+z')
+    await placeSpell('Fog Cloud')
+    await looks(4 * SQUARE, (p) => apart(p, MAP) > 25 && Math.max(...p) - Math.min(...p) < 30 && Math.max(...p) > 90, 'smoke')
+    await dm.keyboard.press('Control+z')
+
+    // In a Note window the editor shows the same: Darkness, animating, in controls that stay inside the window.
+    await dm.keyboard.press('Control+Space')
+    await dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('combobox').fill('Darkness')
+    await expect(dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('option').first()).toContainText('Darkness')
+    await dm.keyboard.press('Enter')
+    const win = dm.getByRole('dialog', { name: 'Note window Darkness' })
+    await win.getByRole('button', { name: 'Edit Darkness' }).click()
+    const inWindow = spellTexture(win)
+    await expect(inWindow.choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
+    await expect(inWindow.texture.locator('option:checked')).toHaveText('Darkness')
+    await expect.poll(() => previewShare(inWindow.preview, (p) => Math.max(...p.slice(0, 3)) < 40)).toBeGreaterThan(0.3)
+    if (shots) await win.screenshot({ path: `${shots}/spell-built-in-note-window.png` })
+    const around = (await win.boundingBox())!
+    for (const l of [inWindow.choice('From damage type'), inWindow.choice('Built-in'), inWindow.choice('Own'), inWindow.preview, inWindow.texture, inWindow.colour, inWindow.original]) {
+      const b = (await l.boundingBox())!
+      expect(b.width).toBeGreaterThan(20)
+      expect(b.height).toBeLessThan(40)
+      expect(b.x).toBeGreaterThanOrEqual(around.x)
+      expect(b.x + b.width).toBeLessThanOrEqual(around.x + around.width)
+    }
+    await win.getByRole('button', { name: 'Cancel' }).click()
+    await win.getByRole('button', { name: 'Close' }).click()
+    await expect(win).toBeHidden()
+
+    // Editing the built-in Spell makes a copy, which has its texture until the DM changes it.
+    await library.getByRole('list', { name: 'Spells' }).getByText('Fog Cloud', { exact: true }).click()
+    await library.getByRole('button', { name: 'Edit Fog Cloud' }).click()
+    const editor = library.getByRole('form', { name: 'Edit Fog Cloud' })
+    const { choice, texture, colour, original, save } = spellTexture(editor)
+    await expect(choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
+    await expect(texture.locator('option:checked')).toHaveText('Smoke')
+    await expect(original).toBeDisabled()
+    await colour.fill('#c92a2a')
+    if (shots) await library.screenshot({ path: `${shots}/spell-default-copy.png` })
+    await save.click()
+    await expect(editor).toBeHidden()
+    await placeSpell('Fog Cloud')
+    await looks(4 * SQUARE, ([r, g, b]) => r > g + 40 && r > b + 40, 'red smoke')
+  }))
+
+const BLUE = '#2f7dff'
+
+test('all ten built-in Marker Textures work for a damage type, in their own colours and repainted in one, on both screens', () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    // One damage type per texture, those with a plain line today included.
+    const types = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic'] as const
+    const names = TEN.map((n) => n.toLowerCase() as 'fire')
+    // Five in a row, 3 Squares apart.
+    const spot = (i: number) => ({ x: 140 + (i % 5) * 210, y: 175 + Math.floor(i / 5) * 280 })
+    for (const [i, damageType] of types.entries()) await place({ kind: 'sphere', origin: spot(i), sizeFt: 5, colour: '#9aa0a6', damageType, label: '' })
+    const choose = (colour?: string) =>
+      dm.evaluate(
+        async ({ types, names, colour }) => {
+          for (const [i, damageType] of types.entries()) {
+            const r = await window.dndSplitter.library({ type: 'setMarkerTexture', damageType, texture: { builtIn: names[i], ...(colour ? { colour } : {}) } })
+            if (!r.ok) throw new Error(r.error)
+          }
+        },
+        { types, names, colour },
+      )
+    const bands = types.map((_, i) => [0.1, 0.25, 0.4, 0.55].flatMap((d) => ring(spot(i), SQUARE + d * SQUARE, 48)))
+    const read = async (what: string) => {
+      await dm.waitForTimeout(400)
+      const seen = await onBoth(bands.flat())
+      if (shots) {
+        await player.screenshot({ path: `${shots}/ten-textures-${what}-player.png` })
+        await dm.screenshot({ path: `${shots}/ten-textures-${what}-dm.png` })
+      }
+      return { dm: split(seen.dm, bands), player: split(seen.player, bands) }
+    }
+    const lightness = (pixels: number[][]) => pixels.reduce((sum, p) => sum + Math.max(...p), 0) / pixels.length
+
+    await choose()
+    await dm.waitForTimeout(1200)
+    await textureClock([dm, player], 1000)
+    const first = await read('original')
+    await choose(BLUE)
+    const blue = await read('blue')
+    for (const screen of screens) {
+      names.forEach((name, i) => {
+        const [before, after] = [first[screen][i], blue[screen][i]]
+        const shown = after.filter((p) => apart(p, MAP) > 25)
+        expect(drawn(before), `${name} is drawn, ${screen}`).toBeGreaterThan(0.2)
+        expect(changed(before, after), `${name} is repainted, ${screen}`).toBeGreaterThan(name === ('darkness' as string) ? 1 : 5)
+        // Whatever shows is blue or white, darkness's black aside; never its old hue.
+        expect(shown.filter(([r, , b]) => b >= r - 5).length / shown.length, `${name} in blue, ${screen}`).toBeGreaterThan(0.8)
+        // Dark parts stay dark: as light as before, more or less.
+        expect(Math.abs(lightness(after) - lightness(before)), `${name} as light as before, ${screen}`).toBeLessThan(70)
+      })
+      const [darkness, smoke] = [first[screen][8], first[screen][9]]
+      const black = (pixels: number[][]) => pixels.filter((p) => Math.max(...p) < 40).length / pixels.length
+      expect(black(darkness), `Darkness is black, ${screen}`).toBeGreaterThan(0.4)
+      // Its two rings next to the boundary are its core; past those are the wisps.
+      const core = (pixels: number[][]) => lightness(pixels.slice(0, 96))
+      expect(core(blue[screen][8]), `its core stays as black in a colour, ${screen}`).toBeLessThan(core(darkness) + 8)
+      expect(blue[screen][8].slice(96).filter(([r, , b]) => b > r + 25).length / 96, `its wisps take the colour, ${screen}`).toBeGreaterThan(0.25)
+      expect(lightness(blue[screen][8]), `darker than Necrotic in the same colour, ${screen}`).toBeLessThan(lightness(blue[screen][4]) * 0.8)
+      const grey = smoke.filter((p) => apart(p, MAP) > 25)
+      expect(grey.filter((p) => Math.max(...p) - Math.min(...p) < 30).length / grey.length, `Smoke is grey, ${screen}`).toBeGreaterThan(0.7)
+      expect(lightness(grey), `and light, ${screen}`).toBeGreaterThan(100)
+      // The brightest parts still go to white.
+      expect(Math.max(...blue[screen][2].map((p) => Math.min(...p))), `Lightning's bolt is still white-hot, ${screen}`).toBeGreaterThan(170)
+    }
+  }))
+
+test("a colour repaints all of Cold, its still crystals too, and Cold in several colours at once keeps them apart, on both screens", () =>
+  withApp(async (app, dm) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    // Three of one size, so all share the crystals that are drawn once: the default Cold, and two damage types that use it.
+    const types = ['cold', 'thunder', 'force'] as const
+    const spot = (i: number) => ({ x: 210 + i * 350, y: 315 })
+    for (const [i, damageType] of types.entries()) await place({ kind: 'sphere', origin: spot(i), sizeFt: 10, colour: '#9aa0a6', damageType, label: '' })
+    const choose = (damageType: (typeof types)[number], colour?: string) =>
+      dm.evaluate(
+        async ({ damageType, colour }) => {
+          const r = await window.dndSplitter.library({ type: 'setMarkerTexture', damageType, texture: { builtIn: 'cold', ...(colour ? { colour } : {}) } })
+          if (!r.ok) throw new Error(r.error)
+        },
+        { damageType, colour },
+      )
+    // Where the crystals stand close together.
+    const bands = types.map((_, i) => [10, 18, 26].flatMap((d) => ring(spot(i), 2 * SQUARE + d, 90)))
+    const share = (pixels: number[][], is: (p: number[]) => boolean) => pixels.filter(is).length / pixels.length
+    const HUE = {
+      original: ([r, g, b]: number[]) => b > g && g > r,
+      red: ([r, g, b]: number[]) => r > g + 5 && r > b + 5,
+      green: ([r, g, b]: number[]) => g > r + 5 && g > b + 5,
+    }
+    const RED = '#e02a1a'
+    const GREEN = '#22b83a'
+    const expectColours = async (what: string, hues: (keyof typeof HUE)[]) => {
+      for (const screen of screens) {
+        // Navy, light and rime alike: only the whitest parts have no hue left.
+        for (const [i, hue] of hues.entries())
+          await expect
+            .poll(async () => share((await onBoth(bands[i]))[screen], (p) => HUE[hue](p) || Math.min(...p) > 200), `${types[i]} is all ${hue}, ${what}, ${screen}`)
+            .toBeGreaterThan(0.93)
+      }
+      if (shots) {
+        await player.screenshot({ path: `${shots}/cold-colours-${what}-player.png` })
+        await dm.screenshot({ path: `${shots}/cold-colours-${what}-dm.png` })
+      }
+      const seen = await onBoth(bands.flat())
+      for (const screen of screens) {
+        split(seen[screen], bands).forEach((band, i) => {
+          expect(share(band, (p) => Math.max(...p) > 150), `${types[i]}'s crystals are light, ${what}, ${screen}`).toBeGreaterThan(0.35)
+          expect(share(band, (p) => Math.min(...p) > 150), `some of it still white, ${what}, ${screen}`).toBeGreaterThan(0.02)
+          expect(share(band, (p) => Math.max(...p) < 110), `the gaps still dark, ${what}, ${screen}`).toBeGreaterThan(0.03)
+        })
+      }
+    }
+
+    await choose('thunder', RED)
+    await choose('force', GREEN)
+    await expectColours('chosen', ['original', 'red', 'green'])
+    // Changed while the others show: none keeps, or takes over, another's crystals.
+    await choose('cold', GREEN)
+    await choose('thunder')
+    await choose('force', RED)
+    await expectColours('changed', ['green', 'original', 'red'])
+  }))
+
+test('a Project shows its built-in choice on a computer whose Library lacks it', () =>
+  withApp(async (app, dm) => {
+    const { place, onBoth } = await arena(app, dm)
+    await place({ ...fireball, damageType: 'thunder', label: '' })
+    await dm.evaluate(() => window.dndSplitter.library({ type: 'setMarkerTexture', damageType: 'thunder', texture: { builtIn: 'fire', colour: '#35c94a' } }))
+    const beside = [6, 12, 18].flatMap((d) => ring(centre, RADIUS + d))
+    const green = async () => {
+      for (const screen of screens) await expect.poll(async () => (await onBoth(beside))[screen].filter(isGreen).length / beside.length, `green flames, ${screen}`).toBeGreaterThan(0.6)
+    }
+    await green()
+
+    await toAnotherComputer(app, dm, async () => {
+      for (const screen of screens) await expect.poll(async () => drawn((await onBoth(beside))[screen]), `a plain line without it, ${screen}`).toBe(0)
+    })
+    await green()
+  }))
+
+test('an upload is kept while a built-in texture is chosen, also after a restart, and chosen again without uploading it anew, on both screens; Back to default clears it', async () => {
+  const [userData, folder, libraryFolder] = ['user-data', 'texture', 'library'].map((name) => mkdtempSync(join(tmpdir(), `dnd-splitter-${name}-`)))
+  const sheet = join(folder, 'still.png')
+  writeFileSync(sheet, solidPng(64, 16, MAGENTA))
+  const uploads = () => readdirSync(join(libraryFolder, 'marker-textures'))
+  const tab = (library: Locator) => ({
+    texture: library.getByRole('combobox', { name: 'Texture for Thunder' }),
+    colour: library.getByLabel('Colour of the texture for Thunder'),
+    back: library.getByRole('button', { name: 'Back to default for Thunder' }),
+    preview: library.getByRole('img', { name: 'Thunder texture' }),
+    replace: library.getByRole('button', { name: 'Replace the texture for Thunder' }),
+  })
+  const start = async (app: ElectronApplication, dm: Page) => {
+    const { player, place, onBoth } = await arena(app, dm)
+    await place({ ...fireball, damageType: 'thunder', label: '' })
+    const magenta = async (is: boolean) => {
+      for (const screen of screens) await expect.poll(async () => (await onBoth(ring(centre, RADIUS + 6)))[screen].filter((p) => near(p, MAGENTA)).length > 20, `the upload is drawn, ${screen}`).toBe(is)
+    }
+    const red = async () => {
+      const beside = [6, 12, 18].flatMap((d) => ring(centre, RADIUS + d))
+      for (const screen of screens) await expect.poll(async () => (await onBoth(beside))[screen].filter(isRed).length / beside.length, `flames, ${screen}`).toBeGreaterThan(0.6)
+    }
+    return { player, magenta, red }
+  }
+  try {
+    await withApp(async (app, dm) => {
+      await useLibrary(app, dm, libraryFolder)
+      const { magenta, red } = await start(app, dm)
+      const library = await openLibrary(dm, 'Textures')
+      const { texture, back, replace } = tab(library)
+      await pickFile(app, sheet)
+      await library.getByRole('button', { name: 'Upload the texture for Thunder' }).click()
+      await library.getByRole('group', { name: 'New texture for Thunder' }).getByRole('button', { name: 'Save' }).click()
+      await magenta(true)
+
+      await texture.selectOption('Fire')
+      await red()
+      await expect(texture.locator('option:checked')).toHaveText('Fire')
+      await expect(texture.locator('option')).toHaveText(['Plain line', ...TEN, 'Your upload'])
+      await expect(replace).toBeVisible()
+      // A plain line is a default as well, but one the upload outlives.
+      await texture.selectOption('Plain line')
+      await expect(texture.locator('option:checked')).toHaveText('Plain line')
+      await expect(texture.locator('option')).toHaveText(['Plain line', ...TEN, 'Your upload'])
+      await expect(back).toBeEnabled()
+      await magenta(false)
+      await texture.selectOption('Fire')
+      await tab(library).colour.fill('#35c94a')
+      await expect(library.getByRole('button', { name: 'Original colour for Thunder' })).toBeEnabled()
+      expect(uploads()).toHaveLength(1)
+    }, userData)
+
+    await withApp(async (app, dm) => {
+      const { player, magenta } = await start(app, dm)
+      const library = await openLibrary(dm, 'Textures')
+      const { texture, colour, back, preview, replace } = tab(library)
+      await expect(texture.locator('option:checked')).toHaveText('Fire')
+      await expect(colour).toHaveValue('#35c94a')
+      const kept = texture.locator('option', { hasText: 'Your upload' })
+      await expect(kept).toBeEnabled()
+      await expect.poll(() => previewShare(preview, isGreen)).toBeGreaterThan(0.3)
+
+      // The row with a kept upload has the controls of any other, in the Theme's colours, side by side, also in a narrow drawer.
+      await expect(texture).toHaveCSS('background-color', await inputBackground(library))
+      const width = (await library.boundingBox())!.width
+      for (const w of [280, width]) {
+        await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), w)
+        await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
+        await texture.scrollIntoViewIfNeeded()
+        if (shots) await library.screenshot({ path: `${shots}/kept-upload-${w}.png` })
+        expect(await library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+        const outer = (await library.boundingBox())!
+        const boxes = await Promise.all([preview, texture, colour, replace, back].map(async (l) => (await l.boundingBox())!))
+        boxes.forEach((box, i) => {
+          expect(box.width).toBeGreaterThan(18)
+          expect(box.height).toBeGreaterThan(15)
+          expect(box.x).toBeGreaterThanOrEqual(outer.x)
+          expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width)
+          for (const other of boxes.slice(i + 1)) expect(disjoint(box, other)).toBe(true)
+        })
+      }
+
+      await texture.selectOption('Your upload')
+      await magenta(true)
+      await expect(texture.locator('option:checked')).toHaveText('Your upload')
+      await expect(colour).toHaveCount(0)
+      await expect.poll(() => previewColour(preview)).toEqual(MAGENTA)
+      if (shots) {
+        await library.screenshot({ path: `${shots}/kept-upload-chosen.png` })
+        await player.screenshot({ path: `${shots}/kept-upload-player.png` })
+        await dm.screenshot({ path: `${shots}/kept-upload-dm.png` })
+      }
+
+      await texture.selectOption('Fire')
+      await back.click()
+      await expect(texture.locator('option')).toHaveText(['Plain line', ...TEN])
+      await expect(back).toBeDisabled()
+      await expect(library.getByRole('button', { name: 'Upload the texture for Thunder' })).toBeVisible()
+      await magenta(false)
+      expect(uploads()).toEqual([])
+    }, userData)
+  } finally {
+    for (const dir of [userData, folder, libraryFolder]) rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a default put back stays when the DM opens an older Project with another choice, for damage types and a Spell, on both screens; a Library that never chose gets the Project\'s', () =>
+  withApp(async (app, dm) => {
+    const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-texture-'))
+    const sheet = join(folder, 'still.png')
+    writeFileSync(sheet, solidPng(64, 16, MAGENTA))
+    const { place, onBoth } = await arena(app, dm)
+    const others = { x: 840, y: 315 }
+    const spell = { name: 'Boom', shape: 'sphere' as const, size: 15, damageType: 'force' as const }
+    await dm.evaluate(
+      async ({ spell, png }) => {
+        const api = window.dndSplitter
+        await api.library({ type: 'setMarkerTexture', damageType: 'thunder', texture: { builtIn: 'fire', colour: '#35c94a' } })
+        await api.library({ type: 'createSpell', spell, texture: { png: new Uint8Array(png), frames: 1, layout: 'row' } })
+      },
+      { spell, png: [...solidPng(64, 16, MAGENTA)] },
+    )
+    await place({ ...fireball, damageType: 'thunder', label: '' })
+    await place({ ...fireball, origin: others, damageType: 'force', spellId: 'boom', label: '' })
+
+    /** What is beside the two markers, on both screens: thunder's green flames and the Spell's magenta, or plain lines. */
+    const shows = async (thunder: 'green' | 'plain', boom: 'magenta' | 'plain') => {
+      for (const screen of screens) {
+        const of = async (at: Point, is: (p: number[]) => boolean) => (await onBoth(ring(at, RADIUS + 6)))[screen].filter(is).length / 24
+        const map = (p: number[]) => apart(p, MAP) <= 25
+        await expect.poll(() => of(centre, thunder === 'green' ? isGreen : map), `thunder is ${thunder}, ${screen}`).toBeGreaterThan(thunder === 'green' ? 0.6 : 0.99)
+        await expect.poll(() => of(others, boom === 'magenta' ? (p) => near(p, MAGENTA) : map), `the Spell is ${boom}, ${screen}`).toBeGreaterThan(boom === 'magenta' ? 0.6 : 0.99)
+      }
+    }
+    await shows('green', 'magenta')
+
+    const project = join(folder, 'fight.dndsplit')
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+    }, project)
+    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+    const older = join(folder, 'older.dndsplit')
+    copyFileSync(project, older)
+    let opened = 0
+    /** Opens the Project as it was then, from a copy, as an open one autosaves. */
+    const openOlder = async () => {
+      const copy = join(folder, `copy-${++opened}.dndsplit`)
+      copyFileSync(older, copy)
+      await pickFile(app, copy)
+      await dm.evaluate(() => window.dndSplitter.openProject())
+      await dm.getByRole('button', { name: /^Send/ }).click()
+    }
+
+    const library = await openLibrary(dm, 'Textures')
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+    const back = library.getByRole('button', { name: 'Back to default for Thunder' })
+    const edit = library.getByRole('form', { name: 'Edit Boom' })
+    const { choice, preview, save } = spellTexture(edit)
+    const editSpell = async () => {
+      // By way of another tab, so no Spell is selected yet.
+      await library.getByRole('tab', { name: 'Textures' }).click()
+      await library.getByRole('tab', { name: 'Spells' }).click()
+      await library.getByRole('list', { name: 'Spells' }).getByText('Boom', { exact: true }).click()
+      await library.getByRole('button', { name: 'Edit Boom' }).click()
+    }
+    /** Puts both back in the drawer, which shows what is drawn now, whoever chose it. */
+    const putBack = async () => {
+      await library.getByRole('tab', { name: 'Textures' }).click()
+      await back.click()
+      await expect(back).toBeDisabled()
+      await editSpell()
+      await expect(choice('Own')).toHaveAttribute('aria-pressed', 'true')
+      await choice('From damage type').click()
+      await save.click()
+      await expect(edit).toBeHidden()
+      await shows('plain', 'plain')
+    }
+    await putBack()
+    await openOlder()
+    await shows('plain', 'plain')
+
+    // A Library with the Spell, but which never had a choice.
+    await useLibrary(app, dm)
+    await dm.evaluate((spell) => window.dndSplitter.library({ type: 'createSpell', spell }), spell)
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+    await openOlder()
+    await shows('green', 'magenta')
+
+    // The Spell editor shows the Project's own, and an edit of something else leaves it so.
+    await editSpell()
+    await expect(choice('Own')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => previewColour(preview)).toEqual(MAGENTA)
+    if (shots) await library.screenshot({ path: `${shots}/project-only-spell.png` })
+    await edit.getByRole('textbox', { name: 'Duration' }).fill('1 minute')
+    await save.click()
+    await expect(edit).toBeHidden()
+    await shows('green', 'magenta')
+
+    // Put back there too, it sticks.
+    await putBack()
+    await openOlder()
+    await shows('plain', 'plain')
+
+    // The Spell editor in a Note window does the same, with another Library that never had a choice.
+    await useLibrary(app, dm)
+    await dm.evaluate((spell) => window.dndSplitter.library({ type: 'createSpell', spell }), spell)
+    await library.getByRole('button', { name: 'Reload Library' }).click()
+    await openOlder()
+    await shows('green', 'magenta')
+    await dm.keyboard.press('Control+Space')
+    const search = dm.getByRole('dialog', { name: 'Search all', exact: true })
+    await search.getByRole('combobox').fill('Boom')
+    await expect(search.getByRole('option', { selected: true })).toContainText('Boom')
+    await dm.keyboard.press('Enter')
+    const win = dm.getByRole('dialog', { name: 'Note window Boom' })
+    const form = win.getByRole('form', { name: 'Edit Boom' })
+    const inWindow = spellTexture(form)
+    await win.getByRole('button', { name: 'Edit Boom' }).click()
+    await expect(inWindow.choice('Own')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => previewColour(inWindow.preview)).toEqual(MAGENTA)
+    const around = (await win.boundingBox())!
+    const picture = (await inWindow.preview.boundingBox())!
+    expect(picture.width).toBeGreaterThan(20)
+    expect(picture.height).toBeGreaterThan(5)
+    expect(picture.x).toBeGreaterThanOrEqual(around.x)
+    expect(picture.x + picture.width).toBeLessThanOrEqual(around.x + around.width)
+    if (shots) await win.screenshot({ path: `${shots}/project-only-spell-note-window.png` })
+    await form.getByRole('textbox', { name: 'Duration' }).fill('1 minute')
+    await inWindow.save.click()
+    await expect(form).toBeHidden()
+    await expect(win.getByLabel('Boom Spell')).toContainText('1 minute')
+
+    // Still the Project's after that edit, and taken off here it stays off.
+    await win.getByRole('button', { name: 'Edit Boom' }).click()
+    await expect(inWindow.choice('Own')).toHaveAttribute('aria-pressed', 'true')
+    await inWindow.choice('From damage type').click()
+    await inWindow.save.click()
+    await expect(form).toBeHidden()
+    await win.getByRole('button', { name: 'Close' }).click()
+    await expect(win).toBeHidden()
+    await shows('green', 'plain')
+    await openOlder()
+    await shows('green', 'plain')
+  }))
+
+test("an Effect Marker nobody coloured fills with its texture's picked colour, also as a plain line; a picked one keeps its own, on both screens", () =>
+  withApp(async (app, dm) => {
+    const { player, onPage, place, onBoth } = await arena(app, dm)
+    const PINK = '#e040d0'
+    const other = { x: 840, y: 315 }
+    // The first two are in fire's default colour, as a fire Spell places them; the pink one has a colour of its own.
+    await place({ ...fireball, label: '' })
+    await place({ kind: 'cube', origin: { x: 490, y: 105 }, sizeFt: 10, colour: fireball.colour, damageType: 'fire', label: '' })
+    await place({ ...fireball, origin: other, colour: PINK, label: '' })
+    const insides = {
+      sphere: [40, 100, 160].flatMap((r) => ring(centre, r)),
+      cube: [[520, 60], [560, 60], [600, 60], [520, 150], [560, 150], [600, 150]].map(([x, y]) => ({ x, y })),
+      pink: [40, 100, 160].flatMap((r) => ring(other, r)),
+    }
+    /** The 30% fill over the Map (60, 90, 60). */
+    const FILL = { red: [112, 84, 55], blue: [56, 101, 119], green: [58, 123, 64], pink: [109, 82, 104] }
+    const filled = async (marker: keyof typeof insides, colour: keyof typeof FILL, when: string) => {
+      const points = insides[marker]
+      for (const screen of screens)
+        await expect
+          .poll(async () => (await onBoth(points))[screen].filter((p) => apart(p, FILL[colour]) <= 4).length / points.length, `the ${marker} is filled ${colour}, ${when}, ${screen}`)
+          .toBe(1)
+    }
+    const fire = (colour?: string) =>
+      dm.evaluate(async (colour) => {
+        const r = await window.dndSplitter.library({ type: 'setMarkerTexture', damageType: 'fire', texture: colour ? { builtIn: 'fire', colour } : null })
+        if (!r.ok) throw new Error(r.error)
+      }, colour)
+    const shoot = async (name: string) => {
+      if (!shots) return
+      await player.screenshot({ path: `${shots}/fill-${name}-player.png` })
+      await dm.screenshot({ path: `${shots}/fill-${name}-dm.png` })
+    }
+
+    await filled('sphere', 'red', 'in the original colour')
+    await filled('pink', 'pink', 'in the original colour')
+
+    await fire(BLUE)
+    for (const marker of ['sphere', 'cube'] as const) await filled(marker, 'blue', 'with blue fire')
+    await filled('pink', 'pink', 'with blue fire')
+    await shoot('blue')
+
+    // The plain line is in the colour of the fill, and both still follow.
+    const setAnimations = async () => {
+      const settings = await tableViewSettings(dm)
+      await settings.getByRole('button', { name: 'Animations' }).click()
+      await dm.keyboard.press('Escape')
+      await expect(settings).toBeHidden()
+    }
+    const lined = async (at: Point, is: (p: number[]) => boolean, what: string) => {
+      const points = ring(at, RADIUS)
+      for (const screen of screens) await expect.poll(async () => (await onBoth(points))[screen].filter(is).length / points.length, `a ${what} line, ${screen}`).toBeGreaterThan(0.9)
+    }
+    await setAnimations()
+    await lined(centre, ([r, g, b]) => b > 170 && b > r + 80 && b > g + 50, 'blue')
+    await lined(other, ([r, g, b]) => r > 150 && b > 140 && r > g + 70, 'pink')
+    await filled('sphere', 'blue', 'with Animations off')
+    await shoot('plain')
+    await fire('#35c94a')
+    await lined(centre, ([r, g, b]) => g > 150 && g > r + 70 && g > b + 60, 'green')
+    await filled('sphere', 'green', 'with Animations off')
+    await setAnimations()
+    await filled('sphere', 'green', 'with green fire')
+
+    // The marker's own colour is as it was; one the DM picks for it wins.
+    const at = await onPage(centre.x + 100, centre.y)
+    await dm.mouse.click(at.x, at.y)
+    const box = dm.getByRole('region', { name: 'Selected Effect Marker' })
+    const own = box.locator('input[type=color]')
+    await expect(own).toHaveValue(fireball.colour!)
+    await own.fill(PINK)
+    await filled('sphere', 'pink', 'once picked')
+    await filled('cube', 'green', 'while another is picked')
+
+    // Back in the original colours the stored colour shows again.
+    await fire()
+    await filled('cube', 'red', 'in the original colour again')
+    await shoot('original')
+  }))
+
+test("a Spell's own picked colour fills its markers nobody coloured, over its damage type's, also as a plain line; one the DM coloured keeps its own, on both screens", () =>
+  withApp(async (app, dm) => {
+    const { player, onPage, moveTo, place, onBoth } = await arena(app, dm)
+    const PINK = '#e040d0'
+    const THUNDER = '#7d6bf0'
+    const at = { spell: { x: 245, y: 315 }, coloured: { x: 560, y: 315 }, other: { x: 875, y: 315 } }
+    await dm.evaluate(async (colour) => {
+      const api = window.dndSplitter
+      const type = await api.library({ type: 'setMarkerTexture', damageType: 'thunder', texture: { builtIn: 'fire', colour } })
+      if (!type.ok) throw new Error(type.error)
+      const spell = await api.library({ type: 'createSpell', spell: { name: 'Green Boom', shape: 'sphere', size: 10, damageType: 'thunder', texture: { builtIn: 'smoke', colour: '#35c94a' } } })
+      if (!spell.ok) throw new Error(spell.error)
+    }, BLUE)
+
+    // Two of the Spell, placed as the DM does, and one that only shares its damage type.
+    const library = await openLibrary(dm, 'Spells')
+    for (const [i, p] of [at.spell, at.coloured].entries()) {
+      await library.getByRole('searchbox', { name: 'Spell search' }).fill('Green Boom')
+      await library.getByRole('button', { name: 'Place Green Boom', exact: true }).click()
+      await moveTo(p.x, p.y, 3)
+      await dm.mouse.down()
+      await dm.mouse.up()
+      await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers.filter((m) => m.placedAt !== undefined).length)).toBe(i + 1)
+    }
+    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    await expect(library).toBeHidden()
+    await place({ kind: 'sphere', origin: at.other, sizeFt: 10, colour: THUNDER, damageType: 'thunder', label: '' })
+
+    /** The 30% fill over the Map (60, 90, 60). */
+    const FILL = { green: [58, 123, 64], blue: [56, 101, 119], pink: [109, 82, 104] }
+    // Clear of the Origin dot and the label.
+    const inside = (p: Point) => [30, 115].flatMap((r) => ring(p, r))
+    const looks = async (marker: keyof typeof at, colour: keyof typeof FILL, when: string) => {
+      const points = inside(at[marker])
+      for (const screen of screens) {
+        await expect
+          .poll(async () => (await onBoth(points))[screen].filter((p) => apart(p, FILL[colour]) <= 4).length / points.length, `${marker} is filled ${colour}, ${when}, ${screen}`)
+          .toBe(1)
+        const own = { green: [53, 201, 74], blue: [47, 125, 255], pink: [224, 64, 208] }[colour]
+        expect(apart((await onBoth([at[marker]]))[screen][0], own), `the Origin dot of ${marker} is ${colour}, ${when}, ${screen}`).toBeLessThan(12)
+      }
+    }
+    await looks('spell', 'green', 'as placed')
+    await looks('other', 'blue', 'as placed')
+
+    // The DM colours one of the two.
+    const click = await onPage(at.coloured.x + 80, at.coloured.y)
+    await dm.mouse.click(click.x, click.y)
+    const own = dm.getByRole('region', { name: 'Selected Effect Marker' }).locator('input[type=color]')
+    await expect(own).toHaveValue(THUNDER)
+    await own.fill(PINK)
+    await looks('coloured', 'pink', 'once picked')
+    await looks('spell', 'green', 'while another is picked')
+    // A click beside the markers deselects.
+    const beside = await onPage(400, 80)
+    await dm.mouse.click(beside.x, beside.y)
+    await expect(own).toBeHidden()
+    if (shots) {
+      await player.screenshot({ path: `${shots}/fill-spell-player.png` })
+      await dm.screenshot({ path: `${shots}/fill-spell-dm.png` })
+    }
+
+    // The plain line is in the fill's colour.
+    const settings = await tableViewSettings(dm)
+    await settings.getByRole('button', { name: 'Animations' }).click()
+    await dm.keyboard.press('Escape')
+    await expect(settings).toBeHidden()
+    const lines = { spell: ([r, g, b]: number[]) => g > 150 && g > r + 70 && g > b + 60, coloured: ([r, g, b]: number[]) => r > 150 && b > 140 && r > g + 70 }
+    for (const marker of ['spell', 'coloured'] as const) {
+      const points = ring(at[marker], 2 * SQUARE)
+      for (const screen of screens) await expect.poll(async () => (await onBoth(points))[screen].filter(lines[marker]).length / points.length, `the plain line of ${marker}, ${screen}`).toBeGreaterThan(0.9)
+    }
+    await looks('spell', 'green', 'with Animations off')
+    await looks('coloured', 'pink', 'with Animations off')
   }))
