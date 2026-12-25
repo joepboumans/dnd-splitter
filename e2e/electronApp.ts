@@ -68,7 +68,7 @@ export async function windowFor(app: ElectronApplication, page: string): Promise
 /**
  * The main-process window showing `page`, or a handle to null while there is none. Looked up in the main process,
  * so a window being destroyed (the Table View window switching Mode) never leaves a stale handle. Its page goes a
- * moment before the window itself does.
+ * moment before the window itself does, and asking that page for its URL throws, so it counts as gone.
  */
 export function browserWindowShowing(app: ElectronApplication, page: string): Promise<JSHandle<BrowserWindow | null>> {
   return app.evaluateHandle(
@@ -79,11 +79,10 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
 
 /** The DM View at `width`×`height`, whatever the screen it runs on. */
 export async function resizeDm(app: ElectronApplication, dm: Page, width: number, height: number): Promise<void> {
-  await app.evaluate(({ BrowserWindow }, [width, height]) => {
-    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
-    win.unmaximize()
-    win.setFullScreen(false)
-    win.setSize(width, height)
+  await (await browserWindowShowing(app, 'dm.html')).evaluate((win, [width, height]) => {
+    win!.unmaximize()
+    win!.setFullScreen(false)
+    win!.setSize(width, height)
   }, [width, height])
   await expect.poll(() => dm.evaluate(() => [window.outerWidth, window.outerHeight])).toEqual([width, height])
 }
