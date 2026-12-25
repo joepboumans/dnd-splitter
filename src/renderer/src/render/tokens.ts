@@ -1,10 +1,10 @@
-import { CanvasTextMetrics, Container, Graphics, GraphicsContext, Sprite, Text, TextStyle, Texture } from 'pixi.js'
+import { CanvasTextMetrics, Container, Graphics, GraphicsContext, Sprite, Text, TextStyle, Texture, type FillStyle } from 'pixi.js'
 import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenConditionMark, TokenMarks } from '../../../core/types'
 import { conditionIconBlob, tokenImageBlob } from './tokenImage'
 import { INK, INK_ALPHA, strokeEdged } from './edgedLine'
 import { mapColour } from './mapColours'
 import { MAP_FONT, MAP_NUMBER_FONT } from './mapFonts'
-import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords, turnEdge, type RingAt } from './concentrationRing'
+import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords, turnEdge, type MarkRings, type RingAt } from './concentrationRing'
 import { loadWoundArt } from './woundArt'
 import { bakeWounds, type WoundArt } from './wounds'
 import { conditionIconLayout, ICON_SHARE, MIN_ICON_SCREEN_PX, type IconRound } from './conditionIconLayout'
@@ -37,8 +37,8 @@ const MAX_WOUNDS_PX = 256
  */
 export class TokenLayer {
   readonly view = new Container()
-  /** Each Token's circle and its HP ring, in white: what Effect Markers leave out, for `FogLayer.clearOf`. Health looks the same inside a marker (#429). */
-  readonly discs = new Graphics()
+  /** The shapes of each Token and its marks, in white: what Effect Markers leave out, for `FogLayer.clearOf`, so no marker tints them (#429). */
+  readonly shapes = new Container()
   /** The turns left on the selected Token's Condition Icons: the DM View draws its brackets over the Token, and these over the brackets. */
   readonly selectedTurnsLeft = new Container()
   private readonly textures = new Map<string, Texture | 'loading' | 'failed'>()
@@ -60,9 +60,11 @@ export class TokenLayer {
     this.draws++
     this.rings = []
     this.iconScale = this.viewScale()
-    for (const child of [...this.view.removeChildren(), ...this.selectedTurnsLeft.removeChildren()]) child.destroy({ children: true })
-    for (const token of tokens) this.view.addChild(this.drawToken(token, labelRotation))
-    this.drawDiscs()
+    for (const child of [...this.view.removeChildren(), ...this.selectedTurnsLeft.removeChildren(), ...this.shapes.removeChildren()]) child.destroy({ children: true })
+    for (const token of tokens) {
+      this.view.addChild(this.drawToken(token, labelRotation))
+      this.shapes.addChild(tokenShape(token, labelRotation, this.iconRoom()))
+    }
     const icons = tokens.flatMap((t) => (t.marks?.conditions ?? []).flatMap((c) => (c.icon ? [c.icon] : [])))
     this.freeUnused(new Set([...tokens.flatMap((t) => (t.imageId ? [t.imageId] : [])), ...icons]))
     this.freeWounds(new Set(tokens.flatMap((t) => (t.marks?.health ? [t.id] : []))))
@@ -103,18 +105,12 @@ export class TokenLayer {
   /** Moves Tokens already drawn to new centres, by id, as they travel their Path on Send (ADR-0026). */
   moveTo(centres: Map<string, Point>) {
     this.last.tokens = this.last.tokens.map((t) => ({ ...t, centre: centres.get(t.id) ?? t.centre }))
-    this.last.tokens.forEach((t, i) => this.view.children[i]?.position.set(t.centre.x, t.centre.y))
-    this.drawDiscs()
+    for (const { children } of [this.view, this.shapes]) this.last.tokens.forEach((t, i) => children[i]?.position.set(t.centre.x, t.centre.y))
   }
 
-  private drawDiscs() {
-    this.discs.clear()
-    for (const { centre, diameterPx, marks } of this.last.tokens) {
-      const r = diameterPx / 2
-      this.discs.circle(centre.x, centre.y, r).fill(0xffffff)
-      const { hp } = markRings(r, { hpRing: !!marks && 'hp' in marks, concentrating: false })
-      if (hp) this.discs.circle(centre.x, centre.y, hp.at).stroke({ color: 0xffffff, width: hp.width })
-    }
+  /** What the size of Condition Icons depends on besides their Token. */
+  private iconRoom(): IconRoom {
+    return { viewScale: this.iconScale, ...this.last.iconSize }
   }
 
   /**
@@ -177,7 +173,7 @@ export class TokenLayer {
   /** Sets just the label rotation, as the Table View rectangle eases round. */
   turnLabels(labelRotation: number) {
     this.last.labelRotation = labelRotation
-    for (const child of this.view.children) {
+    for (const child of [...this.view.children, ...this.shapes.children]) {
       for (const name of ['label', 'marks', 'conditionTurns']) {
         const turned = child.getChildByLabel(name)
         if (turned) turned.rotation = labelRotation
@@ -270,8 +266,7 @@ export class TokenLayer {
     group.addChild(new Graphics().circle(0, 0, r - band / 2).stroke({ color: token.colour ?? mapColour('map-token'), width: band }))
     if (token.marks) {
       const { concentration, turnsLeft } = drawMarks(group, token.marks, r, labelRotation, {
-        viewScale: this.iconScale,
-        ...this.last.iconSize,
+        ...this.iconRoom(),
         upload: (id) => this.texture(id, conditionIconBlob),
       })
       if (concentration) {
@@ -333,7 +328,7 @@ export class TokenLayer {
  */
 function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, labelRotation: number, icons: IconSource): { concentration: Container | null; turnsLeft: Container | null } {
   const dead = marks.health === 'Dead'
-  const rings = markRings(r, { hpRing: 'hp' in marks, concentrating: !!marks.concentrating })
+  const rings = ringsOf(marks, r)
   if ('hp' in marks && rings.hp) {
     const { at, width } = rings.hp
     const share = marks.hp.max > 0 ? Math.max(0, Math.min(1, marks.hp.current / marks.hp.max)) : 0
@@ -354,7 +349,9 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
     const { at, width } = rings.halo
     const turn = new Graphics({ label: 'turn' })
     strokeEdged(turn, turnEdge(rings.halo), { draw: () => turn.circle(0, 0, at), color: mapColour('map-turn'), width })
-    group.addChild(turn, turnPoints(r, rings.halo))
+    const points = new Graphics({ label: 'turnPoints' })
+    drawTurnPoints(points, r, rings.halo, { color: mapColour('map-turn') }, { color: INK, alpha: INK_ALPHA })
+    group.addChild(turn, points)
   }
   const turned = new Container({ label: 'marks' })
   turned.rotation = labelRotation
@@ -372,24 +369,21 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
     )
   }
   let turnsLeft: Container | null = null
-  const conditions = marks.conditions ?? []
-  if (conditions.length) {
-    const edge = rings.hp ? rings.hp.at + rings.hp.width / 2 : r + edgeWidth(r) / 2
-    const { diameter, places } = conditionIconLayout(conditions.length, { r, edge, ringAt: rings.concentration?.at, viewScale: icons.viewScale, square: icons.square, size: icons.size })
+  const placed = placedIcons(marks, r, rings, icons)
+  if (placed.length) {
     const row = new Container({ label: 'conditionIcons' })
     // Squares side by side overlap a little: the turns left go above them all, so no icon covers a number.
     const badges = new Container({ label: 'conditionTurns' })
     badges.rotation = labelRotation
-    conditions.forEach((c, i) => {
-      const look = conditionIconLook(c, diameter)
-      const icon = conditionIcon(c, look, icons)
-      icon.position.copyFrom(places[i])
+    for (const { condition, look, at } of placed) {
+      const icon = conditionIcon(condition, look, icons)
+      icon.position.copyFrom(at)
       row.addChild(icon)
-      if (!look.badge) return
+      if (!look.badge) continue
       const badge = turnsLeftBadge(look.badge)
-      badge.position.copyFrom(places[i])
+      badge.position.copyFrom(at)
       badges.addChild(badge)
-    })
+    }
     turned.addChild(row)
     turnsLeft = badges
   }
@@ -397,10 +391,54 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
   return { concentration, turnsLeft }
 }
 
+/** The rings round a Token of radius `r` with these marks. */
+const ringsOf = (marks: TokenMarks | DmTokenMarks, r: number) => markRings(r, { hpRing: 'hp' in marks, concentrating: !!marks.concentrating })
+
+/** Each Condition Icon a Token of radius `r` has: how it looks, and its middle from the Token's, before the icons are turned. */
+function placedIcons(marks: TokenMarks | DmTokenMarks, r: number, rings: MarkRings, room: IconRoom): { condition: TokenConditionMark; look: ConditionIconLook; at: Point }[] {
+  const conditions = marks.conditions ?? []
+  if (!conditions.length) return []
+  const edge = rings.hp ? rings.hp.at + rings.hp.width / 2 : r + edgeWidth(r) / 2
+  const { diameter, places } = conditionIconLayout(conditions.length, { r, edge, ringAt: rings.concentration?.at, viewScale: room.viewScale, square: room.square, size: room.size })
+  return conditions.map((condition, i) => ({ condition, look: conditionIconLook(condition, diameter), at: places[i] }))
+}
+
+/**
+ * What a Token covers of the Map, in white: its disc, its rings with the turn ring's points, and its Condition Icons with
+ * their turns left. No more than those shapes, so an Effect Marker that leaves them out still shows in between.
+ */
+function tokenShape({ centre, diameterPx, marks }: DrawnToken, labelRotation: number, room: IconRoom): Container {
+  const white = { color: 0xffffff }
+  const r = diameterPx / 2
+  const shape = new Container()
+  shape.position.set(centre.x, centre.y)
+  const round = new Graphics().circle(0, 0, r).fill(white)
+  shape.addChild(round)
+  if (!marks) return shape
+  const rings = ringsOf(marks, r)
+  const ring = (at: number, width: number) => round.beginPath().circle(0, 0, at).stroke({ ...white, width })
+  if (rings.hp) ring(rings.hp.at, rings.hp.width)
+  if (rings.concentration) ring(rings.concentration.at, rings.concentration.outline)
+  if (marks.active) {
+    ring(rings.halo.at, rings.halo.width + 2 * turnEdge(rings.halo))
+    drawTurnPoints(round, r, rings.halo, white, white)
+  }
+  const placed = placedIcons(marks, r, rings, room)
+  if (placed.length) {
+    const icons = new Graphics({ label: 'marks' })
+    icons.rotation = labelRotation
+    for (const { look, at } of placed) {
+      const side = look.edge.side + look.edge.width
+      icons.roundRect(at.x - side / 2, at.y - side / 2, side, side, look.edge.radius + look.edge.width / 2).fill(white)
+      if (look.badge) icons.circle(at.x + look.badge.x, at.y + look.badge.y, look.badge.radius + look.badge.outlineWidth / 2).fill(white)
+    }
+    shape.addChild(icons)
+  }
+  return shape
+}
+
 /** The four points outward on the turn ring's diagonals, with its dark edge: the turn reads by shape, not only by colour. */
-function turnPoints(r: number, ring: RingAt): Graphics {
-  const points = new Graphics({ label: 'turnPoints' })
-  const colour = mapColour('map-turn')
+function drawTurnPoints(points: Graphics, r: number, ring: RingAt, fill: FillStyle, dark: FillStyle) {
   const edge = turnEdge(ring)
   const rim = ring.at + ring.width / 2
   const tip = rim + r * 0.3
@@ -413,19 +451,20 @@ function turnPoints(r: number, ring: RingAt): Graphics {
       .moveTo(...on(rim + edge * 0.4, a - half))
       .lineTo(...on(tip, a))
       .lineTo(...on(rim + edge * 0.4, a + half))
-      .stroke({ color: INK, alpha: INK_ALPHA, width: 2 * edge, join: 'round' })
+      .stroke({ ...dark, width: 2 * edge, join: 'round' })
       .poly([...on(ring.at, a - half), ...on(rim, a - half), ...on(tip, a), ...on(rim, a + half), ...on(ring.at, a + half)])
-      .fill(colour)
+      .fill(fill)
   }
-  return points
 }
 
 /** The Square in Map px, and the Condition Icon size as a share of it (#206). */
 type IconSize = Pick<IconRound, 'square' | 'size'>
 
-/** Where Condition Icons come from as a Token is drawn: the view scale, and uploaded images (null while loading). */
-interface IconSource extends IconSize {
-  viewScale: number
+/** What the size of Condition Icons depends on besides their Token: the Square, the least size and the view scale. */
+type IconRoom = IconSize & Pick<IconRound, 'viewScale'>
+
+/** Where Condition Icons come from as a Token is drawn: uploaded images are null while loading. */
+interface IconSource extends IconRoom {
   upload: (iconId: string) => Texture | null
 }
 

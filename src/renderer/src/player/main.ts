@@ -67,7 +67,7 @@ async function start() {
   // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
   // clear of Fog. So the Fog hides Tokens, markers show over it as ever, and a Token players see is above a marker.
   // The Ruler and Pings go on top: the Ruler shows over Fog, and players only get the Pings on what they can see.
-  const tokensClearOfFog = fog.clearOf(tokens.discs)
+  const tokensClearOfFog = fog.clearOf(tokens.shapes)
   markers.setMask({ mask: tokensClearOfFog, inverse: true })
   world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, tokensClearOfFog, ruler.view, pings.view)
   world.mask = clip

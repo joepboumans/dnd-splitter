@@ -236,7 +236,7 @@ export class MapView {
     this.tableViewRectLabel.anchor.set(0, 1)
     // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
     // clear of Fog, so those Tokens show above the markers; then the Ruler, Pings, and the DM's outlines and previews on top.
-    const tokensClearOfFog = this.fog.clearOf(this.tokens.discs)
+    const tokensClearOfFog = this.fog.clearOf(this.tokens.shapes)
     this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
     this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.areaLines, this.outlines, this.tokens.selectedTurnsLeft, this.tableViewRectG, this.tableViewRectLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)

@@ -3,7 +3,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, EffectMarkerInput, Point } from '../src/core/types'
 import { mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
-import { onScreen, pixelsAt } from './pixels'
+import { onScreen, pictureRound, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -23,21 +23,21 @@ const dispatch = (dm: Page, command: Command) =>
     return r.result.createdId!
   }, command)
 
-/** A Map of 16 x 9 Squares, all revealed and Sent, on both screens. */
-async function arena(app: ElectronApplication, dm: Page, map = PALE) {
+/** A Map of 16 x 9 Squares, revealed as far as x = `revealedTo` and Sent, on both screens. */
+async function arena(app: ElectronApplication, dm: Page, revealedTo = 1120) {
   await resizeDm(app, dm, 1500, 900)
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   await openNarrowCombatTracker(dm)
-  await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' }), [...solidPng(1120, 630, map)])
+  await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' }), [...solidPng(1120, 630, PALE)])
   await dispatch(dm, { type: 'setCalibration', calibration: { pixelsPerSquare: SQUARE, offsetX: 0, offsetY: 0 } })
   for (const screen of ['dm', 'player'] as const) await dispatch(dm, { type: 'setGridOverlay', screen, visible: false })
-  const area = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1120, y: 630 } }] })
+  const area = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: revealedTo, y: 630 } }] })
   await dispatch(dm, { type: 'setRevealed', areaIds: [area], revealed: true })
   await dispatch(dm, { type: 'fitTableViewRectToMap' })
   await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
-  await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(1120)
+  await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width), { timeout: 20_000 }).toBe(1120)
   await mapFollowed(dm)
   return {
     player,
@@ -178,10 +178,11 @@ test('a Token in an Effect Marker looks just as it does without one, on both scr
     await shoot('over-token')
   }))
 
+const ogre = { id: 'ogre', name: 'Ogre', size: 'large', ac: 11, hp: 50, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } } as const
+
 test('the HP ring of a Token in an Effect Marker looks just as it does without one, full or hurt, and the marker goes on round it (#429)', () =>
   withApp(async (app, dm) => {
     const { place, at, shoot } = await arena(app, dm)
-    const ogre = { id: 'ogre', name: 'Ogre', size: 'large', ac: 11, hp: 50, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } } as const
     // One across the marker's strong edge, one in its clear middle, which has lost most of its HP.
     const tokens = [{ x: 350, y: 350 }, { x: 560, y: 350 }]
     const ids: string[] = []
@@ -206,4 +207,131 @@ test('the HP ring of a Token in an Effect Marker looks just as it does without o
     }
     // Only the ring is clear of the marker: right outside it the marker still tints the Map.
     for (const p of await at(dm, round(tokens[1], 90))) expect(strength(p, BLUE)).toBeGreaterThan(0.15)
+  }))
+
+/** Large Tokens in Combat, each Concentrating and with four Conditions; it is the first one's turn. Their Concentration rings stand still, to compare. */
+async function fight(dm: Page, player: Page, tokens: { at: Point; hidden?: boolean }[]) {
+  for (const page of [dm, player]) await page.evaluate(() => void (window.__tokenLayer!.tick = () => {}))
+  const ids: string[] = []
+  for (const { at, hidden } of tokens) {
+    const tokenId = await dispatch(dm, { type: 'addToken', statBlock: ogre, at, offGrid: true })
+    ids.push(tokenId)
+    if (hidden) await dispatch(dm, { type: 'updateToken', tokenId, changes: { hiddenFromPlayers: true } })
+  }
+  await dispatch(dm, { type: 'startCombat', tokenIds: ids, initiatives: Object.fromEntries(ids.map((id, i) => [id, 20 - i])) })
+  const fighters = await dm.evaluate(
+    (ids) =>
+      new Promise<string[]>((done) => {
+        const stop = window.dndSplitter.onDmModel((m) => (stop(), done(ids.map((id) => m.combat!.combatants.find((c) => c.tokenId === id)!.id))))
+        window.dndSplitter.ready()
+      }),
+    ids,
+  )
+  for (const combatantId of fighters) {
+    await dispatch(dm, { type: 'setConcentration', combatantId })
+    for (const condition of ['restrained', 'prone', 'poisoned'] as const) await dispatch(dm, { type: 'addCondition', combatantId, condition, ends: { combatantId, at: 'end', rounds: 8 } })
+    await dispatch(dm, { type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
+  }
+  await dm.getByRole('button', { name: /^Send/ }).click()
+  await dm.keyboard.press('Escape')
+  await dm.mouse.move(0, 0)
+  await mapFollowed(dm)
+  const marked = (page: Page) => page.evaluate(() => window.__tokenLayer!.inspect()).then(({ icons, rings }) => [icons.filter((i) => i.length === 4).length, rings.length])
+  await expect.poll(() => marked(dm)).toEqual([tokens.length, tokens.length])
+  const shown = tokens.filter((t) => !t.hidden && t.at.x < 750).length
+  await expect.poll(() => marked(player)).toEqual([shown, shown])
+}
+
+/** A screen's pixels within `reach` Map pixels of a point, read by Map pixels from it. */
+async function near(page: Page, dm: Page, centre: Point, reach: number) {
+  const [c, right, down] = await onScreen(page, [centre, { x: centre.x + 100, y: centre.y }, { x: centre.x, y: centre.y + 100 }])
+  const [ux, uy] = [{ x: (right.x - c.x) / 100, y: (right.y - c.y) / 100 }, { x: (down.x - c.x) / 100, y: (down.y - c.y) / 100 }]
+  const px = Math.hypot(ux.x, ux.y)
+  const { at, where } = await pictureRound(page, dm, c, reach * px)
+  /** Where a page pixel is, in Map pixels. */
+  const onMap = (x: number, y: number): Point => {
+    const [dx, dy] = [x + 0.5 - c.x, y + 0.5 - c.y]
+    return { x: centre.x + (dx * ux.x + dy * ux.y) / px ** 2, y: centre.y + (dx * uy.x + dy * uy.y) / px ** 2 }
+  }
+  const points = where((_, x, y) => Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) < (reach - 3) * px)
+  return { at: ({ x, y }: Point) => at(x, y), points, onMap }
+}
+const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
+const isMap = (pixel: number[]) => apart(pixel, PALE) <= 2
+/** The pixels well inside one colour of what is drawn on the Map: there an edge's smoothing plays no part. */
+const inMarks = ({ at, points }: Awaited<ReturnType<typeof near>>) =>
+  points.filter((p) => !isMap(at(p)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => apart(at(p), at({ x: p.x + dx, y: p.y + dy })) <= 2))
+
+test('the turn ring, Concentration ring and Condition Icons of a Token in an Effect Marker look just as they do without one, on both screens, and the marker goes on round them (#429)', () =>
+  withApp(async (app, dm) => {
+    const { player, screens, place, at, shoot } = await arena(app, dm)
+    // Turned a quarter, so the icons stand elsewhere round the Token on the table than on the DM View.
+    await dispatch(dm, { type: 'rotateTableViewRect', rotation: 90 })
+    await dispatch(dm, { type: 'fitTableViewRectToMap' })
+    // One in the marker's clear middle, one across its strong edge.
+    const tokens = [{ x: 420, y: 350 }, { x: 700, y: 350 }]
+    await fight(dm, player, tokens.map((at) => ({ at })))
+    await expect.poll(() => player.evaluate(() => Math.abs(Math.sin(window.__tokenLayer!.view.parent!.rotation)))).toBeCloseTo(1, 5)
+    const bare = new Map<Page, Awaited<ReturnType<typeof near>>[]>()
+    for (const [screen, page] of screens) {
+      const seen = [await near(page, dm, tokens[0], 145), await near(page, dm, tokens[1], 145)]
+      bare.set(page, seen)
+      const all = inMarks(seen[0]).map(seen[0].at)
+      // The turn ring, the Concentration ring, an icon's border and ground, a Custom Condition's ground and a badge.
+      for (const colour of ['#f9e2af', '#24489a', '#ffffff', '#1e1e2e', '#574a78', '#f4f1ea']) expect(all.filter((p) => is(p, colour, 3)).length, `${colour} on the ${screen}`).toBeGreaterThan(8)
+    }
+    await place({ kind: 'sphere', origin: tokens[0], sizeFt: 20, colour: BLUE, label: '' })
+    for (const [screen, page] of screens) {
+      await expect.poll(async () => is((await at(page, [{ x: 420 - 280, y: 350 }]))[0], BLUE, 60), screen).toBe(true)
+      for (const [i, was] of bare.get(page)!.entries()) {
+        const now = await near(page, dm, tokens[i], 145)
+        const tinted = inMarks(was).filter((p) => apart(now.at(p), was.at(p)) > 6)
+        expect.soft(tinted.length, `tinted marks of Token ${i + 1} on the ${screen}`).toBe(0)
+        // Only the marks are clear of it: the Map a few pixels from them is still tinted.
+        const around = [-3, 0, 3].flatMap((dx) => [-3, 0, 3].map((dy) => [dx, dy]))
+        const open = was.points.filter((p) => {
+          const { x, y } = was.onMap(p.x, p.y)
+          return Math.hypot(x - tokens[0].x, y - tokens[0].y) < 274 && around.every(([dx, dy]) => isMap(was.at({ x: p.x + dx, y: p.y + dy })))
+        })
+        expect(open.length).toBeGreaterThan(500)
+        expect(open.filter((p) => strength(now.at(p), BLUE) < 0.15).length, `the Map without the marker round Token ${i + 1} on the ${screen}`).toBe(0)
+      }
+    }
+    await shoot('marks-in-marker')
+  }))
+
+test('an Effect Marker gives away no marks of a Token that is hidden or under Fog, nor of the part of one under Fog (#429)', () =>
+  withApp(async (app, dm) => {
+    const { player, place, at, shoot } = await arena(app, dm, 700)
+    const [fogged, across, hidden] = [{ x: 950, y: 400 }, { x: 700, y: 490 }, { x: 500, y: 250 }]
+    // It covers all three. Fog is a bluish grey, so red over it is the marker's.
+    const RED = '#ff2020'
+    const middle = { x: 700, y: 315 }
+    const marker = await place({ kind: 'sphere', origin: middle, sizeFt: 30, colour: RED, label: '' })
+    await expect.poll(async () => is((await at(player, [{ x: 700 - 420, y: 315 }]))[0], RED, 60)).toBe(true)
+    const before = await near(player, dm, hidden, 130)
+    await fight(dm, player, [{ at: fogged }, { at: across }, { at: hidden, hidden: true }])
+    await shoot('marks-under-fog')
+
+    const after = await near(player, dm, hidden, 130)
+    expect(after.points.filter((p) => apart(after.at(p), before.at(p)) > 3).length, 'signs of the hidden Token').toBe(0)
+    // The one players see a part of has its marks there, and none past the edge of the Fog.
+    const part = await near(player, dm, across, 145)
+    expect(inMarks(part).filter((p) => is(part.at(p), '#24489a', 6)).length, 'its Concentration ring').toBeGreaterThan(50)
+    for (const [name, seen] of [['fogged', await near(player, dm, fogged, 145)], ['partly fogged', part]] as const) {
+      const under = seen.points.filter((p) => {
+        const { x, y } = seen.onMap(p.x, p.y)
+        return x > 708 && y < 625 && Math.hypot(x - middle.x, y - middle.y) < 410
+      })
+      expect(under.length).toBeGreaterThan(5000)
+      expect(under.filter((p) => seen.at(p)[0] - seen.at(p)[1] < 25).length, `Fog without the marker over the ${name} Token`).toBe(0)
+    }
+
+    // On the DM View too it lies over a Token under Fog, marks and all, but not over the marks of the hidden one in the open.
+    const [overFogged, overHidden] = [await near(dm, dm, fogged, 140), await near(dm, dm, hidden, 130)]
+    await dispatch(dm, { type: 'removeEffectMarker', markerId: marker })
+    await expect.poll(async () => isMap((await at(dm, [{ x: 420, y: 400 }]))[0])).toBe(true)
+    const [bareFogged, bareHidden] = [await near(dm, dm, fogged, 140), await near(dm, dm, hidden, 130)]
+    expect(bareFogged.points.filter((p) => apart(bareFogged.at(p), overFogged.at(p)) < 6).length, 'the fogged Token without the marker on the DM View').toBe(0)
+    expect(inMarks(bareHidden).filter((p) => apart(bareHidden.at(p), overHidden.at(p)) > 6).length, 'tinted marks of the hidden Token on the DM View').toBe(0)
   }))
