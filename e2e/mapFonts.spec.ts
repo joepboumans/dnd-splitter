@@ -21,7 +21,7 @@ async function painted(app: ElectronApplication, page: 'dm.html' | 'player.html'
 /**
  * Compares the letters in `clip` of a screenshot with `text` drawn in each font at the same height: how much of the
  * ink differs, by font, with the letters' own box, in page pixels like `clip`. `light` letters are white, others the badge's near-black;
- * `round` reads only the disc that fills `clip`.
+ * `round` reads only the disc or pill that fills `clip`.
  */
 async function ink(decoder: Page, shot: string, clip: Clip, text: string, { light = true, weight = 700, round = false } = {}) {
   return decoder.evaluate(
@@ -53,7 +53,7 @@ async function ink(decoder: Page, shot: string, clip: Clip, text: string, { ligh
       part.fillStyle = light ? '#000' : '#fff'
       part.fillRect(0, 0, width, height)
       if (round) {
-        part.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, 2 * Math.PI)
+        part.roundRect(0, 0, width, height, height / 2)
         part.clip()
       }
       part.drawImage(image, -x0, -y0)
@@ -171,9 +171,9 @@ test('Token Labels, names, distances and turns left are in the app’s fonts on 
       for (const [i, turns] of ['27', '274'].entries()) {
         const inside = await page.evaluate((i) => {
           const { left, top } = document.querySelector('canvas')!.getBoundingClientRect()
-          const disc = window.__tokenLayer!.view.children[i].getChildByLabel('turnsLeft', true)!.children[0].getBounds()
-          const size = disc.width * 0.84
-          return { x: left + disc.x + disc.width * 0.08, y: top + disc.y + disc.height * 0.08, width: size, height: size }
+          const badge = window.__tokenLayer!.view.children[i].getChildByLabel('turnsLeft', true)!.children[0].getBounds()
+          const line = badge.height * 0.08
+          return { x: left + badge.x + line, y: top + badge.y + line, width: badge.width - 2 * line, height: badge.height - 2 * line }
         }, i)
         const number = await ink(dm, await painted(app, url), inside, turns, { light: false, round: true })
         expect(number, `turns left on ${url}`).toMatchObject({ font: 'Space Mono' })
