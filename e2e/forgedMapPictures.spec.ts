@@ -496,6 +496,8 @@ test('Forged Map pictures: contact sheets', async () => {
       const sheet = await dm.evaluate(
         async ({ title, width, cells }) => {
           const [gap, line] = [16, 44]
+          // A canvas does not wait for its font: the first sheet's title and captions would be in another one.
+          await Promise.all([700, 500].map((weight) => document.fonts.load(`${weight} 22px "Space Grotesk"`)))
           const loaded = await Promise.all(
             cells.map((row) =>
               Promise.all(
