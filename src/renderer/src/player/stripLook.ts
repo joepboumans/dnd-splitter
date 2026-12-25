@@ -96,10 +96,11 @@ export function conditionLine(c: StripConditionView): ConditionLine {
 
 /**
  * How a card shows its `count` Conditions (ADR-0039): the one taking its turn writes them all out, so players learn what
- * the icons mean; a waiting one writes one and shows more as square icons, so that they fit below its name.
+ * the icons mean; a waiting one writes one and shows more as square icons, so that they fit below its name. With its text
+ * `turned` a waiting card has icons only.
  */
-export function conditionsShown(count: number, { raised }: { raised: boolean }): 'lines' | 'icons' {
-  return raised || count < 2 ? 'lines' : 'icons'
+export function conditionsShown(count: number, { raised, turned }: { raised: boolean; turned: boolean }): 'lines' | 'icons' {
+  return raised || (count < 2 && !turned) ? 'lines' : 'icons'
 }
 
 /** How wide a row of square Condition Icons is, in heights of their text, given each one's turns left as text. */
@@ -108,16 +109,21 @@ export function iconsWidth(turns: string[]): number {
   return turns.reduce((sum, t) => sum + 1.57 + (t ? 0.3 + 0.57 * t.length : 0), 0)
 }
 
+/** The height of one row of icons and of two, their edges and what is kept free above them included, in heights of their text. */
+const [ICON_ROW, ICON_ROWS] = [1.46, 3.05]
+
 /**
  * How large the square icons of a waiting card's Conditions are drawn, as a share of full size, so that all fit in a
  * `room` that wide (in heights of the card's text), given each one's turns left as text: on one row, or when that would
- * make them too small, on two.
+ * make them too small, on two. A turned card has only so much `height` for the rows.
  */
-export function iconsSize(turns: string[], room: number): number {
+export function iconsSize(turns: string[], room: number, height = Infinity): number {
   const wide = iconsWidth(turns)
   const oneRow = Math.min(1, room / wide)
+  if (oneRow >= 0.6) return Math.min(oneRow, height / ICON_ROW)
   // Rows do not break evenly, so two hold less than twice as much.
-  return oneRow >= 0.6 ? oneRow : Math.max(0.4, Math.min(0.55, (1.6 * room) / wide))
+  const twoRows = Math.max(0.4, Math.min(0.55, (1.6 * room) / wide))
+  return Math.max(Math.min(oneRow, height / ICON_ROW), Math.min(twoRows, height / ICON_ROWS))
 }
 
 /** What a member's chip on a Group's card holds: its label, and ◎ while Concentrating. */
@@ -157,8 +163,8 @@ export function chipsSize(chips: Chip[], room: { width: number; height: number }
     return lines <= most && (lines * (CHIP_HEIGHT + CHIP_GAP) - CHIP_GAP) * size <= room.height
   }
   const largest = (most: number) => {
-    for (let percent = 100; percent > 40; percent -= 2) if (fits(percent / 100, most)) return percent / 100
-    return 0.4
+    for (let percent = 100; percent > 20; percent -= 2) if (fits(percent / 100, most)) return percent / 100
+    return 0.2
   }
   const oneLine = largest(1)
   return oneLine >= 0.85 ? oneLine : Math.max(oneLine, largest(2))

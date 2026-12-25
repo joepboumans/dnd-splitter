@@ -124,11 +124,15 @@ describe('a Condition line: "icon Name · N" (ADR-0032)', () => {
 
 describe('how a card shows its Conditions (ADR-0039)', () => {
   it('writes one out on a waiting card, and shows two or more as icons', () => {
-    expect([1, 2, 3, 8].map((count) => conditionsShown(count, { raised: false }))).toEqual(['lines', 'icons', 'icons', 'icons'])
+    expect([1, 2, 3, 8].map((count) => conditionsShown(count, { raised: false, turned: false }))).toEqual(['lines', 'icons', 'icons', 'icons'])
   })
 
   it('writes them all out on the card taking its turn', () => {
-    expect([1, 2, 3, 8].map((count) => conditionsShown(count, { raised: true }))).toEqual(['lines', 'lines', 'lines', 'lines'])
+    for (const turned of [false, true]) expect([1, 2, 3, 8].map((count) => conditionsShown(count, { raised: true, turned }))).toEqual(['lines', 'lines', 'lines', 'lines'])
+  })
+
+  it('always shows icons on a turned card', () => {
+    expect([1, 2, 8].map((count) => conditionsShown(count, { raised: false, turned: true }))).toEqual(['icons', 'icons', 'icons'])
   })
 })
 
@@ -144,6 +148,15 @@ describe('the size of the Condition Icons on a waiting card (ADR-0039)', () => {
 
   it('is smaller in less room', () => {
     expect(iconsSize(['2', '3', '4'], 4.5)).toBeLessThan(iconsSize(['2', '3', '4'], 6))
+  })
+
+  it('on a turned card, fits across the lines too', () => {
+    expect(iconsSize(['2'], 6, 3)).toBe(1)
+    // An icon is 1.35 high: about half size in 0.75.
+    expect(iconsSize(['2'], 6, 0.75)).toBeLessThan(0.56)
+    expect(iconsSize(['2'], 6, 0.75)).toBeGreaterThan(0.45)
+    const many = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+    expect(iconsSize(many, 6, 1.5) * 1.35 * 2).toBeLessThan(1.5)
   })
 })
 
@@ -205,5 +218,9 @@ describe('the size of the chips on a waiting Group’s card (ADR-0039)', () => {
   it('is smaller in less height, where one line may hold more than two', () => {
     expect(chipsSize(numbers(8), { width: 6, height: 1.4 })).toBeLessThan(0.7)
     expect(chipsSize(numbers(4), { width: 6, height: 1.4 })).toBe(1)
+    // Twelve on the narrowest turned card: one line of 9 x 1.12, 3 x 1.74 and 11 gaps of 0.22.
+    const narrowest = chipsSize(numbers(12), { width: 6, height: 0.8 })
+    expect(narrowest * 17.72).toBeLessThanOrEqual(6)
+    expect(narrowest).toBeGreaterThan(0.3)
   })
 })

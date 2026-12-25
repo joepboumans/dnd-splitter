@@ -4,7 +4,7 @@
 // health filling the rest of it (ADR-0039).
 import { stripCards, type StripCard } from '../../../core/turnOrderStrip'
 import type { StripCombatantView, StripConditionView, StripEdge, TurnOrderStripView } from '../../../core/types'
-import { handLayout, } from './stripLayout'
+import { handLayout } from './stripLayout'
 import { CardFlashes, FLASH_MS } from './cardFlashes'
 import { CONCENTRATION_BLUE_CSS } from '../render/concentrationRing'
 import { BUILT_IN_ICON_BOX, conditionIconLook } from '../render/conditionIcons'
@@ -28,6 +28,9 @@ const TEXT_IN = 0.17
 const SIDE_PADDING = 0.6
 /** The height of a waiting card's name, with what is kept free above and below it and above the card's edge, in heights of its text. */
 const NAME_HEIGHT = 1.9
+/** The same across a turned card, whose name row is lower, and what a health word takes there. */
+const TURNED_NAME_HEIGHT = 1.6
+const HEALTH_WORD_HEIGHT = 0.96
 
 /**
  * CSS transform (origin top left) taking the strip, laid out as if on the bottom edge (`length` long, `thickness`
@@ -59,7 +62,7 @@ const STYLE = `
   font-family: ${MAP_FONT}; z-index: 1; }
 .turn-order-strip[hidden] { display: none; }
 .turn-order-strip ol { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.turn-order-strip .card { --edge: 0.09em; --dark: 0 0 0 0.09em ${INK}; position: absolute; width: var(--width); z-index: var(--z);
+.turn-order-strip .card { --edge: 0.09em; --glow: 0.6em 0.45em; --dark: 0 0 0 0.09em ${INK}; position: absolute; width: var(--width); z-index: var(--z);
   color: var(--ink); border-radius: 0.35em;
   outline: var(--edge) solid ${LIGHT}; outline-offset: calc(-1 * var(--edge)); box-shadow: var(--dark); transition: top 0.25s ease-out, left 0.25s ease-out; }
 .turn-order-strip .face { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; overflow: hidden;
@@ -118,6 +121,14 @@ const STYLE = `
 .turn-order-strip .chip.dead, .turn-order-strip .member.dead .member-health { text-decoration: line-through; text-decoration-thickness: 0.12em; }
 /* The rows share the height below the name (cqh), up to a size, and all they hold is sized by theirs: --chip and --icons
    are how wide the widest chip and a row's icons are, in heights of their own text. */
+/* A full Strip's waiting cards: their text runs from the edge toward the Map, across a card as narrow as it needs to be. */
+.turn-order-strip .turned { --covered: 0px; right: auto; border-radius: 0 0.35em 0.35em 0; transform-origin: 0 0; transition: none; }
+.turn-order-strip.flipped .turned { border-radius: 0.35em 0 0 0.35em; }
+/* The next card's name is near its edge, so a glow reaches less far over it. */
+.turn-order-strip .card:has(> .turned) { --glow: 0.5em 0.3em; }
+.turn-order-strip .turned .name-row { padding-top: 0.1em; padding-bottom: 0.04em; }
+.turn-order-strip .turned .below { padding-top: 0.03em; }
+.turn-order-strip .turned .conditions, .turn-order-strip .turned .chips { padding-top: 0.04em; }
 .turn-order-strip .members { flex: 1 1 0; min-height: 0; margin-bottom: 0.3em; padding-right: 0.35em; padding-left: 0.35em; padding-top: 0; container-type: size; }
 .turn-order-strip .member { --row: min(2em, 100cqh / var(--count)); --chip-text: min(var(--row) * 0.66, 42cqw / var(--chip)); --beside: calc(100cqw - var(--chip) * var(--chip-text) - 0.5em);
   box-sizing: border-box; display: flex; align-items: center; gap: 0.2em; height: var(--row); padding: 0 0.1em; border-radius: 0.25em; }
@@ -135,8 +146,8 @@ const STYLE = `
 /* No border: the browser draws one at least a pixel wide, which many small icons have no room for. */
 .turn-order-strip .member .condition { border: 0; padding: 0.07em; box-shadow: inset 0 0 0 0.07em #fff, 0 0 0 0.07em ${INK}; }
 .turn-order-strip .member.active { background: var(--turn); color: var(--turn-ink); }
-@keyframes strip-flash-worse { 0%, 100% { box-shadow: var(--dark), 0 0 0 0 transparent; } 20%, 60% { box-shadow: var(--dark), 0 0 0.6em 0.45em #ff3b30; } }
-@keyframes strip-flash-better { 0%, 100% { box-shadow: var(--dark), 0 0 0 0 transparent; } 20%, 60% { box-shadow: var(--dark), 0 0 0.6em 0.45em #34c759; } }
+@keyframes strip-flash-worse { 0%, 100% { box-shadow: var(--dark), 0 0 0 0 transparent; } 20%, 60% { box-shadow: var(--dark), 0 0 var(--glow) #ff3b30; } }
+@keyframes strip-flash-better { 0%, 100% { box-shadow: var(--dark), 0 0 0 0 transparent; } 20%, 60% { box-shadow: var(--dark), 0 0 var(--glow) #34c759; } }
 /* While it glows, a card lies on top but is only as wide as what showed of it, so that the glow goes all around that. */
 .turn-order-strip .flash-worse, .turn-order-strip .flash-better { width: calc(var(--width) - var(--covered)); z-index: var(--glow-z); }
 .turn-order-strip.flipped .flash-worse, .turn-order-strip.flipped .flash-better { margin-left: var(--covered); }
@@ -199,6 +210,7 @@ export class TurnOrderStrip {
     this.root.classList.toggle('flipped', strip.flipped)
     const px = (v: number) => `${v * scale}px`
     const { depth, shown } = hand.card
+    const { turned } = hand
     const textPx = TEXT_IN * inchPx * strip.size
     Object.assign(this.root.style, {
       width: px(length),
@@ -210,15 +222,18 @@ export class TurnOrderStrip {
     this.root.style.setProperty('--turn-ink', nameColour(mapColour('map-turn')))
     this.root.style.setProperty('--condition', mapColour('map-condition'))
     this.root.style.setProperty('--custom-condition', mapColour('map-custom-condition'))
-    // Laid out as if on the bottom edge: a card's lower half is past the strip's bottom, off the screen, unless raised. Its
+    // Laid out as if on the bottom edge: the rest of a card than `out` is past the strip's bottom, off the screen. Its
     // face is the part on the screen, so flipped text too stays clear of the edge.
-    const place = (card: HTMLElement, cardFace: HTMLElement, start: number, cardWidth: number, raised: boolean, z: number) => {
-      Object.assign(card.style, { left: px(start), height: px(depth), top: px(raised ? 0 : depth - shown) })
-      card.style.setProperty('--width', px(cardWidth))
+    const place = (card: HTMLElement, cardFace: HTMLElement, { start, width, out, z, turned = false }: { start: number; width: number; out: number; z: number; turned?: boolean }) => {
+      Object.assign(card.style, { left: px(start), height: px(depth), top: px(depth - out) })
+      card.style.setProperty('--width', px(width))
       card.style.setProperty('--z', String(z))
-      Object.assign(cardFace.style, { height: px(raised ? depth : shown), transform: strip.flipped ? 'rotate(180deg)' : '' })
+      cardFace.classList.toggle('turned', turned)
+      // Turned, the face is as wide as the card stands out and as high as the card is wide, a quarter turn about its corner.
+      const turn = strip.flipped ? `translateX(${px(width)}) rotate(90deg)` : `translateY(${px(out)}) rotate(-90deg)`
+      Object.assign(cardFace.style, turned ? { width: px(out), height: px(width), transform: turn } : { width: '', height: px(out), transform: strip.flipped ? 'rotate(180deg)' : '' })
     }
-    place(this.round, this.roundFace, hand.round.start, hand.round.width, false, 0)
+    place(this.round, this.roundFace, { ...hand.round, out: hand.round.shown, z: 0 })
     this.roundFace.replaceChildren('Round ', span('round-number', String(strip.round)))
 
     // Each Combatant, and each Group, keeps its card element from draw to draw, so a turn moves the cards (and the
@@ -228,19 +243,22 @@ export class TurnOrderStrip {
       const kept = this.cards.get(c.id) ?? { card: document.createElement('li'), cardFace: face() }
       cards.set(c.id, kept)
       const { start, width, covered, raised, z } = hand.cards[i]
-      fill(kept, c, { width: (width - covered) / textPx - SIDE_PADDING, height: shown / textPx - NAME_HEIGHT }, (id) => this.icons.get(id))
+      const room = turned
+        ? { width: shown / textPx - SIDE_PADDING, height: width / textPx - TURNED_NAME_HEIGHT }
+        : { width: (width - covered) / textPx - SIDE_PADDING, height: shown / textPx - NAME_HEIGHT }
+      fill(kept, c, { room, turned: turned && !raised, healthWord: hand.healthWords || raised }, (id) => this.icons.get(id))
       kept.card.style.setProperty('--covered', px(covered))
       // A card that lies all under others stays there while it glows.
       kept.card.style.setProperty('--glow-z', String(covered < width ? stripCardList.length + 2 : z))
-      place(kept.card, kept.cardFace, start, width, raised, z)
+      place(kept.card, kept.cardFace, { start, width, out: raised ? depth : shown, z, turned: turned && !raised })
       return kept.card
     })
     this.cards = cards
     // Health flashes come from comparing with the Strip last drawn, so nothing flashes as Combat starts.
     this.flashes.draw(strip, (id) => cards.get(id)?.card)
-    // Only reorder the list when the turn order changed: moving an element would cut its slide short.
-    const inOrder = ordered.length === this.list.children.length && ordered.every((card, i) => this.list.children[i] === card)
-    if (!inOrder) this.list.replaceChildren(...ordered)
+    // Move only the elements that are out of order, as Combatants come and go: moving one cuts its slide short.
+    for (const card of [...this.list.children]) if (!(ordered as Element[]).includes(card)) card.remove()
+    ordered.forEach((card, i) => this.list.children[i] !== card && this.list.insertBefore(card, this.list.children[i] ?? null))
   }
 }
 
@@ -256,6 +274,13 @@ interface Room {
   height: number
 }
 
+/** How a card is written: with what `room` below its name, its text `turned` or upright, and with its health word or only its colour. */
+interface Writing {
+  room: Room
+  turned: boolean
+  healthWord: boolean
+}
+
 /** An uploaded Condition Icon's URL, or null while it loads. */
 type IconUrl = (iconId: string) => string | null
 
@@ -264,7 +289,7 @@ type IconUrl = (iconId: string) => string | null
  * monster's health part or, without one, straight on the side's colour, its Conditions. The name is larger on the card
  * taking its turn, and in the middle of it when nothing is below. No image (ADR-0014).
  */
-function fill({ card, cardFace }: Card, c: StripCard, room: Room, iconUrl: IconUrl) {
+function fill({ card, cardFace }: Card, c: StripCard, writing: Writing, iconUrl: IconUrl) {
   const dead = c.kind === 'group' ? c.dead : c.combatant.dead
   const name = c.kind === 'group' ? c.name : c.combatant.name
   const alone = c.kind === 'combatant' && !c.combatant.health && !c.combatant.conditions.length
@@ -280,22 +305,24 @@ function fill({ card, cardFace }: Card, c: StripCard, room: Room, iconUrl: IconU
   card.style.setProperty('--ink', nameColour(side))
   card.style.background = side
   cardFace.style.background = side
-  cardFace.replaceChildren(...(c.kind === 'group' ? [nameRow(name), c.active ? memberRows(c.members, iconUrl) : memberChips(c.members, room)] : [nameRow(name, c.combatant.concentrating), ...(alone ? [] : [belowName(c.combatant, room, iconUrl)])]))
+  cardFace.replaceChildren(...(c.kind === 'group' ? [nameRow(name), c.active ? memberRows(c.members, iconUrl) : memberChips(c.members, writing.room)] : [nameRow(name, c.combatant.concentrating), ...(alone ? [] : [belowName(c.combatant, writing, iconUrl)])]))
   if (cardFace.parentNode !== card) card.append(cardFace)
 }
 
 /** The rest of a Combatant's card: its health part, filled with its Health Description's colour, or just its Conditions. */
-function belowName(c: StripCombatantView, room: Room, iconUrl: IconUrl): HTMLElement {
+function belowName(c: StripCombatantView, { room, turned, healthWord }: Writing, iconUrl: IconUrl): HTMLElement {
   const fill = healthFill(c)
   const below = div(fill ? 'below health-part' : 'below')
   if (fill) below.style.background = fill
-  if (c.health) below.append(span('health', c.health))
+  const word = healthWord ? c.health : null
+  if (word) below.append(span('health', word))
   if (c.conditions.length) {
-    const shown = conditionsShown(c.conditions.length, { raised: c.active })
+    const shown = conditionsShown(c.conditions.length, { raised: c.active, turned })
     if (shown === 'icons') {
       const icons = conditionIcons(c.conditions, iconUrl)
       // Many are smaller, so that they fit.
-      icons.style.fontSize = `${iconsSize(turnsOf(c.conditions), room.width)}em`
+      const height = turned ? room.height - (word ? HEALTH_WORD_HEIGHT : 0) : undefined
+      icons.style.fontSize = `${iconsSize(turnsOf(c.conditions), room.width, height)}em`
       below.append(icons)
     } else below.append(conditionLines(c.conditions, iconUrl))
   }

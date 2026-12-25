@@ -698,28 +698,35 @@ test('a card glows around itself for 1.4 s, green as its health gets better and 
     }
   }))
 
-test('a waiting card’s glow goes all around what shows of it, over the next card’s edge but not its name, also flipped', () =>
+test('a waiting card’s glow goes all around what shows of it, over the next card’s edge but not its name, also flipped and turned', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const tokens = await everyKind(dm, [60, 90, 60])
-    const { player, card } = await sentStrip(app, dm)
-    await dispatch(dm, { type: 'setDisplay', stripSize: 2 })
-    for (const [flipped, delta] of [[false, 10], [true, 5]] as const) {
-      await dispatch(dm, { type: 'setDisplay', stripFlipped: flipped })
+    const { player, card, combatantId } = await sentStrip(app, dm)
+    // One less, so that at Strip size 2 the others are still upright.
+    await dispatch(dm, { type: 'removeCombatant', combatantId: await combatantId('Zombie') })
+    for (const [flipped, delta, stripSize] of [[false, 6, 2], [true, 5, 2], [false, 6, 3], [true, -16, 3]] as const) {
+      const turned = stripSize === 3
+      await dispatch(dm, { type: 'setDisplay', stripFlipped: flipped, stripSize })
       await expect.poll(async () => (await box(card('Goblin'))).x > (await box(card('Guard'))).x).toBe(flipped)
+      expect(await runs(card('Goblin').locator('.name'))).toBe(turned ? (flipped ? 'down' : 'up') : flipped ? 'left' : 'right')
       await settled(player)
       const [text, guard] = [await box(card('Goblin').locator('.name')), await box(card('Guard'))]
       // The Goblin gets better, so its glow is green, over the red of the cards at both sides.
-      await dispatch(dm, { type: 'changeHp', tokenId: tokens.Goblin, delta })
+      if (delta < 0) {
+        await dispatch(dm, { type: 'changeHp', tokenId: tokens.Goblin, delta })
+        await expect(card('Goblin')).toHaveClass(/flash-worse/)
+      }
+      await dispatch(dm, { type: 'changeHp', tokenId: tokens.Goblin, delta: Math.abs(delta) })
       await expect(card('Goblin')).toHaveClass(/flash-better/)
       await card('Goblin').evaluate((el) => {
         const glow = el.getAnimations().find((a) => a instanceof CSSAnimation)!
         glow.pause()
         glow.currentTime = 500
       })
-      if (shots) await player.screenshot({ path: `${shots}/strip-flash-waiting${flipped ? '-flipped' : ''}.png` })
+      if (shots) await player.screenshot({ path: `${shots}/strip-flash-waiting${turned ? '-turned' : ''}${flipped ? '-flipped' : ''}.png` })
       const b = await box(card('Goblin'))
-      const y = text.y + text.height / 2
+      const y = turned ? b.y + b.height * 0.3 : text.y + text.height / 2
       const seen = await pixelsAt(player, dm, [{ x: b.x - 4, y }, { x: b.x + b.width + 4, y }, { x: b.x + b.width / 2, y: b.y - 4 }])
       for (const p of seen) expect(p[1] - p[0], seen.map(hex).join()).toBeGreaterThan(70)
       // It ends where the next card starts to show, clear of that card's name; its own name stays where it was.
@@ -727,11 +734,248 @@ test('a waiting card’s glow goes all around what shows of it, over the next ca
       const em = await card('Goblin').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
       if (flipped) expect(b.x).toBeCloseTo(guard.x + guard.width, 0)
       else expect(b.x + b.width).toBeCloseTo(guard.x, 0)
-      expect(apart(b, next)).toBeGreaterThan(em * 0.4)
+      if (turned) {
+        // A turned card's name starts closer to its edge: there the glow has faded before the middle of the letters.
+        const [ground] = await pixelsAt(player, dm, [{ x: next.x + next.width / 2, y: flipped ? b.y + b.height * 0.7 : b.y + em }])
+        expect(is(ground, SIDE.npc, 30), hex(ground)).toBe(true)
+      } else expect(apart(b, next)).toBeGreaterThan(em * 0.4)
       expect((await box(card('Goblin').locator('.name'))).x).toBeCloseTo(text.x, 0)
       await card('Goblin').evaluate((el) => el.getAnimations().forEach((a) => a.play()))
       await expect(card('Goblin')).not.toHaveClass(/flash-better/)
     }
+  }))
+
+/**
+ * Six cards: the Ogre taking its turn, Aria, a Group of four Goblins, a Shaman, a Bandit Captain with a long name and three
+ * Conditions, and Tom with one, everything Sent. `crowd` adds PCs after them live, `thin` takes those out again.
+ */
+async function growingFight(app: ElectronApplication, dm: Page) {
+  await expect(dm.locator('.map-host canvas')).toBeVisible()
+  await dm.evaluate(async (bytes) => {
+    const run = async (command: Parameters<typeof window.dndSplitter.dispatch>[0]) => {
+      const r = await window.dndSplitter.dispatch(command)
+      if (!r.ok) throw new Error(`${command.type}: ${r.error}`)
+      return r.result.createdId!
+    }
+    const stats = { id: 'goblin', name: 'Goblin', size: 'medium', ac: 12, hp: 20, speed: '30 ft.', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } } as const
+    await run({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+    await run({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+    const area = await run({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
+    await run({ type: 'setRevealed', areaIds: [area], revealed: true })
+    await run({ type: 'fitTableViewRectToMap' })
+    await run({ type: 'setDisplay', stripEdge: 'bottom', stripSize: 2 })
+    const token = async (label: string, i: number) => {
+      const id = await run({ type: 'addToken', statBlock: stats, at: { x: 35 + 70 * i, y: 35 } })
+      await run({ type: 'updateToken', tokenId: id, changes: { label } })
+      return id
+    }
+    const [ogre, shaman, captain] = [await token('Ogre', 0), await token('Shaman', 1), await token('Bandit Captain of the Marsh', 2)]
+    const goblins: string[] = []
+    for (let i = 1; i <= 4; i++) goblins.push(await token(`G${i}`, 2 + i))
+    const [aria, tom] = [await run({ type: 'addPc', name: 'Aria' }), await run({ type: 'addPc', name: 'Tom' })]
+    await run({ type: 'startCombat', groups: [{ tokenIds: goblins, initiative: 25 }], initiatives: { [ogre]: 30, [aria]: 28, [shaman]: 22, [captain]: 20, [tom]: 18 } })
+    for (const [tokenId, delta] of [[shaman, -17], [captain, -4], [goblins[1], -4], [goblins[3], -20]] as const) await run({ type: 'changeHp', tokenId, delta })
+  }, [...solidPng(700, 700, [217, 206, 176])])
+  await showTableViewWindow(dm)
+  const player = await windowFor(app, 'player.html')
+  await dm.getByRole('button', { name: /^Send/ }).click()
+  const strip = player.getByRole('list', { name: 'Turn Order Strip' })
+  const cards = strip.getByRole('listitem')
+  await expect(cards).toHaveCount(6)
+  const card = (name: string) => strip.getByRole('listitem', { name, exact: true })
+  const combatantId = (name: string) => player.evaluate((name) => window.__playerModel!.combat!.combatants.find((c) => c.name === name)!.id, name)
+  const [captain, tom, goblin] = [await combatantId('Bandit Captain of the Marsh'), await combatantId('Tom'), await combatantId('G1')]
+  await dispatch(dm, { type: 'addCondition', combatantId: tom, condition: 'restrained', ends: { combatantId: tom, at: 'end', rounds: 2 } })
+  await dispatch(dm, { type: 'addCondition', combatantId: captain, condition: 'poisoned', ends: { combatantId: captain, at: 'end', rounds: 10 } })
+  await dispatch(dm, { type: 'addCondition', combatantId: captain, condition: 'prone' })
+  await dispatch(dm, { type: 'addCondition', combatantId: captain, custom: { name: 'Hexed' } })
+  await dispatch(dm, { type: 'setConcentration', combatantId: goblin })
+  await expect(card('Goblins').getByRole('img', { name: 'Concentrating' })).toBeVisible()
+  let added = 0
+  const crowd = async (count: number) => {
+    for (; added < count; added++) await dispatch(dm, { type: 'addPc', name: `Hero ${String.fromCharCode(65 + added)}`, initiative: 15 - added })
+    await expect(cards).toHaveCount(6 + added)
+  }
+  const thin = async () => {
+    for (; added > 0; added--) await dispatch(dm, { type: 'removeCombatant', combatantId: await combatantId(`Hero ${String.fromCharCode(64 + added)}`) })
+    await expect(cards).toHaveCount(6)
+  }
+  return { player, strip, cards, card, crowd, thin }
+}
+
+/** Which way the text of `written` runs on the screen, from its first letter to its last. */
+const runs = (written: Locator): Promise<'right' | 'left' | 'up' | 'down'> =>
+  written.evaluate((el) => {
+    const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!
+    const middle = (at: number) => {
+      const range = document.createRange()
+      range.setStart(text, at)
+      range.setEnd(text, at + 1)
+      const r = range.getBoundingClientRect()
+      return [r.x + r.width / 2, r.y + r.height / 2]
+    }
+    const [from, to] = [middle(0), middle(2)]
+    const [x, y] = [to[0] - from[0], to[1] - from[1]]
+    return Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up'
+  })
+
+/** The edges a Strip is looked at on: which way its text runs on an upright card, and on a turned one, away from that edge. */
+const FACINGS = [
+  { edge: 'bottom', flipped: false, upright: 'right', turned: 'up' },
+  { edge: 'bottom', flipped: true, upright: 'left', turned: 'down' },
+  { edge: 'left', flipped: false, upright: 'down', turned: 'right' },
+  { edge: 'right', flipped: true, upright: 'down', turned: 'right' },
+] as const
+
+/** What of `b` is inside the Table Display's part of the window. */
+const onScreen = (player: Page, b: Box): Promise<Box> =>
+  player.evaluate((b) => {
+    const { widthPx, heightPx } = window.__playerModel!.display
+    const fit = Math.min(innerWidth / widthPx, innerHeight / heightPx)
+    const [left, top] = [(innerWidth - widthPx * fit) / 2, (innerHeight - heightPx * fit) / 2]
+    const [x, y] = [Math.max(b.x, left), Math.max(b.y, top)]
+    return { x, y, width: Math.min(b.x + b.width, innerWidth - left) - x, height: Math.min(b.y + b.height, innerHeight - top) - y }
+  }, b)
+
+for (const { edge, flipped, upright, turned } of FACINGS) {
+  const at = `${edge}${flipped ? '-flipped' : ''}`
+  test(`a small fight stays upright; as Combatants join, every waiting card turns its text and none covers another, and they turn back as they leave (${at})`, () =>
+    withApp(async (app, dm) => {
+      const { player, strip, cards, card, crowd, thin } = await growingFight(app, dm)
+      const vertical = edge !== 'bottom'
+      // A short edge holds fewer cards: at Strip size 1 it is as crowded as a long one is at 2.
+      await dispatch(dm, { type: 'setDisplay', stripEdge: edge, stripFlipped: flipped, stripSize: vertical ? 1 : 2 })
+      await settled(player)
+      const names = async () => cards.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')!))
+      const [along, across] = vertical ? (['height', 'width'] as const) : (['width', 'height'] as const)
+      const whole = await box(card('Ogre'))
+      /** How far a card stands out from the edge, as a share of its depth of 1.5 in. */
+      const out = async (name: string) => (await onScreen(player, await box(card(name))))[across] / whole[across]
+
+      const isUpright = async () => {
+        await settled(player)
+        for (const name of await names()) {
+          expect(await runs(card(name).locator('.name').first()), name).toBe(upright)
+          if (name !== 'Ogre') expect(await out(name), name).toBeCloseTo(0.5, 1)
+        }
+        await expect(card('Tom').locator('.line')).toHaveText('Restrained · 2')
+      }
+      await isUpright()
+      if (shots) await player.screenshot({ path: `${shots}/strip-turned-${at}-before.png` })
+
+      const slides = await strip.evaluateHandle((list) => {
+        const seen: string[] = []
+        list.addEventListener('transitionrun', (e) => seen.push(`${(e.target as HTMLElement).getAttribute('aria-label')} ${(e as TransitionEvent).propertyName}`))
+        return seen
+      })
+      await crowd(5)
+      await expect.poll(() => slides.jsonValue()).toEqual(expect.arrayContaining(['Shaman top', 'Shaman left', 'Tom top', 'Tom left']))
+      await settled(player)
+      if (shots) await player.screenshot({ path: `${shots}/strip-turned-${at}.png` })
+
+      const waiting = (await names()).filter((n) => n !== 'Ogre')
+      const boxes = new Map<string, Box>()
+      for (const name of [...waiting, 'Ogre']) boxes.set(name, await box(card(name)))
+      for (const name of waiting) {
+        expect(await runs(card(name).locator('.name').first()), name).toBe(turned)
+        // 1.15 of 1.5 in, instead of 0.75.
+        expect(await out(name), name).toBeCloseTo(1.15 / 1.5, 1)
+        expect(await out(name), name).toBeGreaterThan(0.72)
+        for (const [other, b] of boxes) if (other !== name) expect(apart(boxes.get(name)!, b), `${name} and ${other}`).toBeGreaterThan(-0.5)
+        expect(boxes.get(name)![along], name).toBeCloseTo(boxes.get(waiting[0])![along], 0)
+        // All that is written is on what shows of its card.
+        const seen = await onScreen(player, boxes.get(name)!)
+        for (const part of await card(name).locator('.name, .health, .condition, .chip, .health-part').all()) expect(within(await box(part), seen), `${name}: ${await part.getAttribute('class')}`).toBe(true)
+      }
+      // The card taking its turn is upright, whole and as wide as before; the Round card is as it was.
+      expect(await runs(card('Ogre').locator('.name'))).toBe(upright)
+      expect(boxes.get('Ogre')![along]).toBeCloseTo(whole[along], 0)
+      expect(await out('Ogre')).toBeCloseTo(1, 1)
+      expect(await runs(player.locator('.turn-order-strip .round .face'))).toBe(upright)
+
+      // Beside one another, in the way the hand runs: the name, the health word on its colour, and the icons.
+      const captain = card('Bandit Captain of the Marsh')
+      await expect(captain.locator('.health-part')).toHaveCSS('background-color', css(HEALTH.Hurt))
+      const name = captain.locator('.name')
+      await expect(name).toHaveCSS('text-overflow', 'ellipsis')
+      expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+      const icons = captain.locator('.condition')
+      await expect(icons).toHaveCount(3)
+      await expect(captain.locator('.line')).toHaveCount(0)
+      const middle = (b: Box) => (vertical ? b.y + b.height / 2 : b.x + b.width / 2) * (upright === 'left' ? -1 : 1)
+      const [title, word, icon] = [await box(name), await box(captain.locator('.health')), await box(icons.first())]
+      expect(middle(title)).toBeLessThan(middle(word))
+      expect(middle(word)).toBeLessThan(middle(icon))
+      const parts = [title, word, ...(await Promise.all((await icons.all()).map(box)))]
+      parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => expect(apart(a, b)).toBeGreaterThan(-1)))
+      const em = await captain.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+      expect(icon[along]).toBeGreaterThan(em * 0.9)
+      // One Condition is an icon too.
+      await expect(card('Tom').locator('.condition')).toHaveAttribute('aria-label', 'Restrained, 2 turns left')
+      await expect(card('Tom').locator('.line')).toHaveCount(0)
+      expect(await card('Shaman').locator('.health').evaluate((el) => el.scrollWidth <= el.parentElement!.clientWidth)).toBe(true)
+
+      // The Group's chips in their health colours, none over another or over its name.
+      const chips = card('Goblins').locator('.chip')
+      await expect(chips.locator('.label')).toHaveText(['1', '2', '3', '4'])
+      for (const [i, fill] of [HEALTH.Healthy, HEALTH.Hurt, HEALTH.Healthy, HEALTH.Dead].entries()) await expect(chips.nth(i)).toHaveCSS('background-color', css(fill))
+      const chipBoxes = [await box(card('Goblins').locator('.name')), ...(await Promise.all((await chips.all()).map(box)))]
+      chipBoxes.forEach((a, i) => chipBoxes.slice(i + 1).forEach((b) => expect(apart(a, b)).toBeGreaterThan(-0.5)))
+      expect(chipBoxes[1][along]).toBeGreaterThan(em)
+
+      // The next turn: the Ogre's card turns, and Aria's comes out upright, with the same cards in the same order.
+      await dispatch(dm, { type: 'nextTurn' })
+      await expect(card('Aria')).toHaveAttribute('aria-current', 'step')
+      await settled(player)
+      expect(await runs(card('Aria').locator('.name'))).toBe(upright)
+      expect(await runs(card('Ogre').locator('.name'))).toBe(turned)
+      if (shots) await player.screenshot({ path: `${shots}/strip-turned-${at}-next.png` })
+      await dispatch(dm, { type: 'previousTurn' })
+      await expect(card('Ogre')).toHaveAttribute('aria-current', 'step')
+
+      await thin()
+      await isUpright()
+    }))
+}
+
+test('on a fuller Strip the health word goes and its colour stays, and on the fullest the cards furthest from the turn pile up', () =>
+  withApp(async (app, dm) => {
+    const { player, cards, card, crowd } = await growingFight(app, dm)
+    await crowd(10)
+    await settled(player)
+    if (shots) await player.screenshot({ path: `${shots}/strip-turned-colours.png` })
+    await expect(cards.locator('.health')).toHaveCount(1)
+    await expect(card('Ogre').locator('.health')).toHaveText('Healthy')
+    const fills = [['Shaman', HEALTH['Looking Rough']], ['Bandit Captain of the Marsh', HEALTH.Hurt]] as const
+    const inside = async (name: string) => {
+      const seen = await onScreen(player, await box(card(name)))
+      for (const part of await card(name).locator('.name, .condition, .chip').all()) expect(within(await box(part), seen), `${name}: ${await part.getAttribute('class')}`).toBe(true)
+    }
+    for (const [name, fill] of fills) {
+      const part = card(name).locator('.health-part')
+      await expect(part).toHaveCSS('background-color', css(fill))
+      const [b, em] = [await box(part), await card(name).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))]
+      expect(b.width).toBeGreaterThan(em * 0.7)
+      expect(b.height).toBeGreaterThan(em * 6)
+      expect(apart(b, await box(card(name).locator('.name')))).toBeGreaterThan(-1)
+    }
+    const boxes = await Promise.all((await cards.all()).map(box))
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(apart(a, b)).toBeGreaterThan(-0.5)))
+    for (const name of ['Bandit Captain of the Marsh', 'Tom', 'Goblins']) await inside(name)
+
+    // At Strip size 3 the same cards no longer get 0.4 in each: the last ones lie on one another at the end of the edge.
+    await dispatch(dm, { type: 'setDisplay', stripSize: 3 })
+    await expect.poll(async () => (await box(cards.nth(15))).x - (await box(cards.nth(14))).x).toBeCloseTo(0, 0)
+    await settled(player)
+    if (shots) await player.screenshot({ path: `${shots}/strip-turned-pile.png` })
+    const piled = await Promise.all((await cards.all()).map(box))
+    const last = piled.findIndex((b) => Math.abs(b.x - piled[15].x) < 1)
+    expect(last).toBeGreaterThan(3)
+    for (let i = 1; i <= last; i++) expect(apart(piled[i], piled[i - 1])).toBeGreaterThan(-0.5)
+    // On top of the pile lies the one that is next in the order.
+    const z = await cards.evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).zIndex)))
+    expect(Math.max(...z.slice(last))).toBe(z[last])
+    for (const name of ['Bandit Captain of the Marsh', 'Goblins']) await inside(name)
   }))
 
 const box = async (l: Locator) => (await l.boundingBox())!
@@ -889,10 +1133,10 @@ test('a Group has one card with a row per member on its turn, and a card once sh
     await expect(strip.getByRole('listitem')).toHaveCount(2)
   }))
 
-test('with more Combatants than fit, the hand overlaps more, the active card slides out in full beside them and the rest sit half off the screen', () =>
+test('with 22 Combatants, the whole hand stays on the edge in turn order: narrow turned cards that stand 1.15 in out, and the active card slid out in full between them', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await arenaWithGoblins(dm, 24)
+    await arenaWithGoblins(dm, 22)
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
@@ -900,7 +1144,7 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
 
     const strip = player.getByRole('list', { name: 'Turn Order Strip' })
     const cards = strip.getByRole('listitem')
-    await expect(cards).toHaveCount(24)
+    await expect(cards).toHaveCount(22)
     // Move the turn into the middle of the order.
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     for (let i = 0; i < 8; i++) await dm.keyboard.press('n')
@@ -919,34 +1163,29 @@ test('with more Combatants than fit, the hand overlaps more, the active card sli
     })
     await expect(player.locator('.turn-order-strip')).toHaveCSS('clip-path', /^inset\(-[\d.]+px 0px 0px\)$/)
     expect((await box(player.locator('.turn-order-strip'))).x).toBeCloseTo(edge, 0)
-    // Every card is the same size. On the left edge a card's depth runs across the screen, its width along the edge.
-    for (const b of boxes) {
-      expect(b.width).toBeCloseTo(boxes[0].width, 0)
-      expect(b.height).toBeCloseTo(boxes[0].height, 0)
+    // On the left edge a card's depth runs across the screen, its width along the edge. The active card is a whole one,
+    // 1.25 by 1.5 in; the others share what it leaves.
+    const { width: depth, height: width } = boxes[8]
+    expect(width / depth).toBeCloseTo(1.25 / 1.5, 1)
+    const share = boxes[0].height
+    expect(share).toBeLessThan(width / 2)
+    for (const [i, b] of boxes.entries()) {
+      expect(b.width).toBeCloseTo(depth, 0)
+      if (i !== 8) expect(b.height).toBeCloseTo(share, 0)
     }
-    const { width: depth, height: width } = boxes[0]
-    // The active card shows in full; every other card sits half off the screen.
+    // The active card shows in full; of every other card 1.15 of 1.5 in does.
     boxes.forEach((b, i) => {
       if (i === 8) {
         expect(b.x).toBeGreaterThanOrEqual(edge - 1)
         expect(b.x + b.width).toBeCloseTo(edge + depth, 0)
       } else {
-        expect(b.x).toBeCloseTo(edge - depth / 2, 0)
+        expect(b.x).toBeCloseTo(edge - (depth * 0.35) / 1.5, 0)
       }
     })
-    // In turn order along the edge. The active card has its full width to itself; the others overlap by more than the
-    // usual 10%, so the whole hand stays on the screen.
-    for (let i = 1; i < boxes.length; i++) {
-      const step = boxes[i].y - boxes[i - 1].y
-      if (i === 8 || i === 9) {
-        expect(step).toBeCloseTo(width, 0)
-        continue
-      }
-      expect(step).toBeGreaterThan(0)
-      expect(step).toBeLessThan(width * 0.9)
-    }
+    // In turn order along the edge, each where the one before it ends.
+    for (let i = 1; i < boxes.length; i++) expect(Math.abs(boxes[i].y - boxes[i - 1].y - boxes[i - 1].height), `card ${i + 1}`).toBeLessThan(1)
     expect(boxes[0].y).toBeGreaterThanOrEqual(-1)
-    expect(boxes[23].y + width).toBeLessThanOrEqual(screen.height + 1)
+    expect(boxes[21].y + share).toBeLessThanOrEqual(screen.height + 1)
     // The active card is drawn on top of every other.
     const z = await cards.evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).zIndex)))
     expect(Math.max(...z)).toBe(z[8])

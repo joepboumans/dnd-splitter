@@ -37,13 +37,17 @@ to be read, and in a full hand the cards and Conditions covered the names, which
   - The member taking its turn has its row filled with the Theme's turn ring colour. An outline, as before, was
     too thin between small rows.
 - **Room**: the card taking its turn has its full width to itself: the card before it ends where it starts, the next one
-  starts where it ends, and the others share the rest. On an edge too short for a whole card at each side, the card
-  before it gets narrower first, as players want to read who is next. Its name is larger, and larger still in the middle
+  starts where it ends, and the others share the rest. Its name is larger, and larger still in the middle
   when nothing else is on the card.
 - **Turning**: when less than three quarters of each
   waiting card would show, all waiting cards turn their text a quarter and show 1.15 in instead of 0.75, as wide as their
-  share of the edge, so that none covers another. Fuller still, the health word goes and its colour stays; after that the
-  cards furthest from the turn pile up.
+  share of the edge, so that none covers another. The raised card and the Round card stay upright.
+  - Whether they turn depends on how many cards there are and on the edge, not on whose turn it is: a raised card at an end
+    of the hand leaves a little more room, and the cards must not turn and turn back every Round.
+  - Below 0.66 in a card, name, health word and icons no longer fit side by side: the health word goes and its colour stays,
+    on every waiting card, so that words do not come and go with Conditions. Icons and chips shrink to the room left.
+  - Below 0.4 in a card, the cards furthest from the turn pile up, under the nearest one of them.
+  - A turned card's glow reaches less far, as the next card's name is near its edge.
 
 ## Considered options
 

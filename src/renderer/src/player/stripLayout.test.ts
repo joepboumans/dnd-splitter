@@ -14,12 +14,13 @@ describe('laying out the Turn Order Strip as a hand of cards', () => {
   it('at Strip size 2, draws every card and the Round card twice as large, and the hand still fits its edge', () => {
     const hand = handLayout({ count: 12, activeIndex: 5, lengthPx: 1000, inchPx: 100, flipped: false, size: 2 })
 
-    expect(hand.card).toEqual({ width: 250, depth: 300, shown: 150 })
-    expect(hand.round).toEqual({ start: 0, width: 150 })
-    // 12 cards at 2x need 125 + 11 * 225 + 250 px; the edge is only 1000, so the hand squeezes and piles to fit it.
+    expect(hand.card).toMatchObject({ width: 250, depth: 300 })
+    expect(hand.card.shown).toBeCloseTo(230)
+    expect(hand.round).toEqual({ start: 0, width: 150, shown: 150 })
+    // 12 cards at 2x need far more than the 1000 px of the edge, so the hand turns and piles to fit it.
     for (const c of hand.cards) {
       expect(c.start).toBeGreaterThanOrEqual(0)
-      expect(c.start + 250).toBeLessThanOrEqual(1000 + 1e-9)
+      expect(c.start + c.width).toBeLessThanOrEqual(1000 + 1e-9)
     }
     expect(hand.cards[5].raised).toBe(true)
   })
@@ -27,7 +28,7 @@ describe('laying out the Turn Order Strip as a hand of cards', () => {
   it('when the hand fits, overlaps waiting cards by 10%, but gives the card taking its turn its full width to itself', () => {
     const hand = handLayout({ count: 5, activeIndex: 2, lengthPx: 2000, inchPx: 100, flipped: false })
 
-    expect(hand.round).toEqual({ start: 0, width: 75 })
+    expect(hand.round).toEqual({ start: 0, width: 75, shown: 75 })
     // The Round card is overlapped by 10% of a card too: the first card starts 75 - 12.5 in. The second ends at 300, where
     // the raised card starts; the next starts at 425, where the raised card ends.
     expect(starts(hand)).toEqual([62.5, 175, 300, 425, 537.5])
@@ -48,15 +49,16 @@ describe('laying out the Turn Order Strip as a hand of cards', () => {
     expect(hand.cards.map((c) => c.raised)).toEqual([false, false, false])
   })
 
-  it('when the hand would overflow the edge, the waiting cards share what the raised one leaves, and the last ends at the edge', () => {
-    const hand = handLayout({ count: 10, activeIndex: 4, lengthPx: 900, inchPx: 100, flipped: false })
+  it('overlaps the waiting cards more on a fuller edge, as long as three quarters of each still show, and the last ends at the edge', () => {
+    const hand = handLayout({ count: 10, activeIndex: 4, lengthPx: 1105, inchPx: 100, flipped: false })
 
-    // Of 900 px, 62.5 are the Round card's and 3 x 125 the raised card's and those at its sides: 462.5 for 7 steps.
-    const step = 462.5 / 7
+    // Of 1105 px, 62.5 are the Round card's and 3 x 125 the raised card's and those at its sides: 667.5 for 7 steps.
+    const step = 667.5 / 7
+    expect(hand.turned).toBe(false)
     for (const i of [1, 2, 3, 6, 7, 8, 9]) expect(hand.cards[i].start - hand.cards[i - 1].start).toBeCloseTo(step)
     expect(hand.cards[4].start - hand.cards[3].start).toBeCloseTo(125)
     expect(hand.cards[5].start - hand.cards[4].start).toBeCloseTo(125)
-    expect(hand.cards[9].start + 125).toBeCloseTo(900)
+    expect(hand.cards[9].start + 125).toBeCloseTo(1105)
     expect(hand.cards[0].covered).toBeCloseTo(125 - step)
   })
 
@@ -96,34 +98,117 @@ describe('laying out the Turn Order Strip as a hand of cards', () => {
     const hand = handLayout({ count: 3, activeIndex: 0, lengthPx: 2000, inchPx: 100, flipped: true })
 
     // Mirrored along the 2000 px edge: the Round card at the right end, then the cards leftwards.
-    expect(hand.round).toEqual({ start: 1925, width: 75 })
+    expect(hand.round).toEqual({ start: 1925, width: 75, shown: 75 })
     expect(starts(hand)).toEqual([1800, 1675, 1562.5])
   })
+})
 
-  it('never overlaps two cards so far that less than a quarter inch of one shows', () => {
-    // With the first card raised, 475 px are left for the steps after the next one: 19 of a quarter inch.
-    for (const count of [20, 21, 22, 40]) {
-      const hand = handLayout({ count, activeIndex: 0, lengthPx: 800, inchPx: 100, flipped: false })
-      const distinct = [...new Set(starts(hand))].sort((a, b) => a - b)
-      for (let i = 1; i < distinct.length; i++) expect(distinct[i] - distinct[i - 1]).toBeGreaterThanOrEqual(25 - 1e-9)
+// Turned, at 100 px per inch: 115 px of a waiting card shows, and it is as wide as its share of the edge.
+describe('turning the waiting cards when the Strip is full', () => {
+  const fight = { inchPx: 100, flipped: false }
+
+  it('turns all of them at once when less than three quarters of each would show, and shows 1.15 in of each', () => {
+    // Upright, 10 cards need 62.5 for the Round card, 3 x 125 whole ones and 7 x 93.75: 1093.75 px.
+    const upright = handLayout({ ...fight, count: 10, activeIndex: 4, lengthPx: 1094 })
+    expect(upright.turned).toBe(false)
+    expect(upright.card.shown).toBe(75)
+
+    const turned = handLayout({ ...fight, count: 10, activeIndex: 4, lengthPx: 1093 })
+    expect(turned.turned).toBe(true)
+    expect(turned.card).toMatchObject({ width: 125, depth: 150 })
+    expect(turned.card.shown).toBeCloseTo(115)
+    // The Round card stays as it is; the raised card has its whole width; the other nine share the rest, 893 px.
+    expect(turned.round).toEqual({ start: 0, width: 75, shown: 75 })
+    expect(turned.cards[4].width).toBe(125)
+    for (const c of turned.cards.filter((c) => !c.raised)) {
+      expect(c.width).toBeCloseTo(893 / 9)
+      expect(c.covered).toBe(0)
     }
+    expect(turned.cards[0].start).toBe(75)
+    expect(turned.cards[9].start + turned.cards[9].width).toBeCloseTo(1093)
+  })
+
+  it('stays upright in a small fight, and turns by the number of cards, not by whose turn it is', () => {
+    for (const activeIndex of [-1, 0, 1, 2, 3]) expect(handLayout({ ...fight, count: 4, activeIndex, lengthPx: 600 }).turned).toBe(false)
+    for (const lengthPx of [600, 1000, 1500])
+      for (const count of [2, 5, 6, 9, 10, 14, 15, 30]) {
+        const turned = Array.from({ length: count + 1 }, (_, i) => handLayout({ ...fight, count, activeIndex: i - 1, lengthPx }).turned)
+        expect(new Set(turned).size, `${count} on ${lengthPx}`).toBe(1)
+      }
+  })
+
+  it('scales with Strip size: as many cards turn on an edge twice as long at size 2', () => {
+    for (const size of STRIP_SIZES) {
+      expect(handLayout({ ...fight, count: 10, activeIndex: 4, lengthPx: 1094 * size, size }).turned, `${size}`).toBe(false)
+      const hand = handLayout({ ...fight, count: 10, activeIndex: 4, lengthPx: 1093 * size, size })
+      expect(hand.turned, `${size}`).toBe(true)
+      expect(hand.card.shown).toBeCloseTo(115 * size)
+      expect(hand.cards[0].width).toBeCloseTo((893 / 9) * size)
+    }
+  })
+
+  it('no waiting card covers another before the pile-up, at every Strip size, flipped or not, and they run in turn order', () => {
+    for (const size of STRIP_SIZES)
+      for (const flipped of [false, true])
+        for (const count of [8, 12, 16, 20])
+          for (const activeIndex of [-1, 0, 5, count - 1]) {
+            const at = JSON.stringify({ size, flipped, count, activeIndex })
+            // Round card and raised card 200, and 40 px for each of the others.
+            const lengthPx = (200 + 40 * count) * size
+            const { cards, turned } = handLayout({ count, activeIndex, lengthPx, inchPx: 100, flipped, size })
+            expect(turned, at).toBe(true)
+            const inOrder = flipped ? [...cards].reverse() : cards
+            for (let i = 1; i < count; i++) expect(inOrder[i].start, at).toBeCloseTo(inOrder[i - 1].start + inOrder[i - 1].width)
+            for (const c of cards) {
+              expect(c.covered, at).toBe(0)
+              expect(c.width, at).toBeGreaterThanOrEqual(40 * size - 1e-6)
+            }
+          }
+  })
+
+  it('flipped, mirrors the hand along the edge', () => {
+    const [hand, flipped] = [false, true].map((flipped) => handLayout({ count: 14, activeIndex: 3, lengthPx: 1000, inchPx: 100, flipped }))
+    expect(flipped.turned).toBe(true)
+    flipped.cards.forEach((c, i) => expect(c.start + c.width).toBeCloseTo(1000 - hand.cards[i].start))
+  })
+
+  it('leaves out the health words when a card is too narrow for a name, a health word and icons side by side', () => {
+    const words = (each: number) => handLayout({ ...fight, count: 13, activeIndex: 0, lengthPx: 200 + 12 * each }).healthWords
+    expect(words(90)).toBe(true)
+    expect(words(68)).toBe(true)
+    expect(words(60)).toBe(false)
+    expect(words(40)).toBe(false)
+    expect(handLayout({ ...fight, count: 3, activeIndex: 0, lengthPx: 2000 }).healthWords).toBe(true)
+  })
+
+  it('piles up the cards furthest from the turn when each would get less than 0.4 in', () => {
+    // 200 px for the Round card and the raised one leave 400 for 19: ten places, five on each side of the raised card.
+    const { cards } = handLayout({ ...fight, count: 20, activeIndex: 9, lengthPx: 600 })
+    expect(starts({ cards }).map(Math.round)).toEqual([75, 75, 75, 75, 75, 115, 155, 195, 235, 275, 400, 440, 480, 520, 560, 560, 560, 560, 560, 560])
+    for (const c of cards) if (!c.raised) expect(c.width).toBeCloseTo(40)
+    // In each pile the card nearest the turn lies on top, whole.
+    const top = (from: number, to: number) => cards.slice(from, to).reduce((a, b) => (b.z > a.z ? b : a))
+    expect(top(0, 5)).toBe(cards[4])
+    expect(top(14, 20)).toBe(cards[14])
+    expect(cards.map((c) => (c.covered ? 1 : 0)).join('')).toBe('11110000000000011111')
+    // At an end of the turn order, all the places are on the one side.
+    expect(new Set(starts(handLayout({ ...fight, count: 20, activeIndex: 0, lengthPx: 600 }))).size).toBe(11)
+    expect(new Set(starts(handLayout({ ...fight, count: 20, activeIndex: 18, lengthPx: 600 }))).size).toBe(11)
   })
 
   it('with more Combatants than fit, keeps the active card and its neighbours in full view on the edge', () => {
-    // 40 cards on a 400 px edge: next to the raised card there is hardly room for one card on each side.
-    for (const activeIndex of [0, 1, 20, 38, 39]) {
-      const hand = handLayout({ count: 40, activeIndex, lengthPx: 400, inchPx: 100, flipped: false })
-      const active = hand.cards[activeIndex]
-      expect(active.start).toBeGreaterThanOrEqual(0)
-      expect(active.start + 125).toBeLessThanOrEqual(400)
-      expect(Math.max(...hand.cards.map((c) => c.z))).toBe(active.z)
-      // Its neighbours each show at least a quarter-inch sliver of their own, a step away.
-      for (const n of [activeIndex - 1, activeIndex + 1].filter((i) => i >= 0 && i < 40)) {
-        expect(Math.abs(hand.cards[n].start - active.start)).toBeGreaterThanOrEqual(25 - 1e-9)
-        const covering = hand.cards.filter((c) => c !== hand.cards[n] && c.start === hand.cards[n].start && c.z > hand.cards[n].z)
-        expect(covering).toEqual([])
+    for (const flipped of [false, true])
+      for (const activeIndex of [0, 1, 20, 38, 39]) {
+        const hand = handLayout({ count: 40, activeIndex, lengthPx: 400, inchPx: 100, flipped })
+        expect(Math.max(...hand.cards.map((c) => c.z))).toBe(hand.cards[activeIndex].z)
+        for (const n of [activeIndex - 1, activeIndex + 1].filter((i) => i >= 0 && i < 40)) {
+          expect(hand.cards[n].width).toBeGreaterThanOrEqual(40)
+          expect(hand.cards[n].covered).toBe(0)
+        }
+        for (const c of hand.cards) {
+          expect(c.start).toBeGreaterThanOrEqual(-1e-6)
+          expect(c.start + c.width).toBeLessThanOrEqual(400 + 1e-6)
+        }
       }
-      for (const c of hand.cards) expect(c.start + 125).toBeLessThanOrEqual(400)
-    }
   })
 })

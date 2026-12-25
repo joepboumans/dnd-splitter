@@ -352,7 +352,9 @@ Descriptions and the Conditions players see while Combat is active. Each card is
 colour, which the DM picks, else blue), enemies and Friendly monsters apart; below the name a monster's Health Description
 fills the rest of its card in its own colour (ADR-0039). A Group's card has a chip in that colour per member players have
 seen, and on its turn a row for each. Cards sit half off the screen and the active one slides out,
-with its full width to itself, outlined in the Theme's turn ring colour with a point toward the Map; its text can
+with its full width to itself, outlined in the Theme's turn ring colour with a point toward the Map. When they no longer
+fit, all but the active one turn their text a quarter and stand out further, so that they can be narrow without covering
+one another. Its text can
 be flipped to face the other side of the table, and its Strip size draws it up to 3× bigger on top of Table Scale. It
 stays on that edge when the Table View rotates.
 _Avoid_: Initiative bar, sidebar
