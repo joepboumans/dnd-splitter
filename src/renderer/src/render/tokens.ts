@@ -1,9 +1,10 @@
 import { CanvasTextMetrics, Container, Graphics, GraphicsContext, Sprite, Text, TextStyle, Texture } from 'pixi.js'
 import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenConditionMark, TokenMarks } from '../../../core/types'
 import { conditionIconBlob, tokenImageBlob } from './tokenImage'
+import { INK, INK_ALPHA, strokeEdged } from './edgedLine'
 import { mapColour } from './mapColours'
 import { MAP_FONT, MAP_NUMBER_FONT } from './mapFonts'
-import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords } from './concentrationRing'
+import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords, turnEdge, type RingAt } from './concentrationRing'
 import { loadWoundArt } from './woundArt'
 import { bakeWounds, type WoundArt } from './wounds'
 import { conditionIconLayout, ICON_SHARE, MIN_ICON_SCREEN_PX, type IconRound } from './conditionIconLayout'
@@ -18,15 +19,17 @@ declare global {
   }
 }
 
-/** A Token as drawn; the DM View fades the ones players cannot see, and adds the HP ring to its marks. */
-export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; marks?: TokenMarks | DmTokenMarks }
+/** A Token as drawn; the DM View fades the ones players cannot see, adds the HP ring to its marks, and says which is `selected`. */
+export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; selected?: boolean; marks?: TokenMarks | DmTokenMarks }
 
+/** The inside of a Token without a Token Image, the same in every Theme (#426). */
+const BODY = 0x1e1e2e
 const BLOOD_RED = 0xc81e1e
 /** The most screen pixels across a Token's Wounds are baked at. */
 const MAX_WOUNDS_PX = 256
 
 /**
- * Draws Tokens in Map pixels (ADR-0010): the Token Image in a circle, or a coloured circle, with the Token Label.
+ * Draws Tokens in Map pixels (ADR-0010): a dark disc or the Token Image, in a band of the Token's colour, with the Token Label.
  * Labels are turned by `labelRotation` (radians) so players read them upright however the Table View rectangle is turned.
  * Token Images load from the Project as they are needed; the layer redraws itself once one arrives. An image no
  * drawn Token uses any more, as when another Project is opened, is freed, and one that failed to load is tried again
@@ -36,6 +39,8 @@ export class TokenLayer {
   readonly view = new Container()
   /** Each Token's circle, filled white: where the Tokens are, for `FogLayer.clearOf`. */
   readonly discs = new Graphics()
+  /** The turns left on the selected Token's Condition Icons: the DM View draws its brackets over the Token, and these over the brackets. */
+  readonly selectedTurnsLeft = new Container()
   private readonly textures = new Map<string, Texture | 'loading' | 'failed'>()
   /** Each Token's baked Wounds, by Token id, with the Health Description and size they were baked at. */
   private readonly wounds = new Map<string, { key: string; texture: Texture | null }>()
@@ -55,7 +60,7 @@ export class TokenLayer {
     this.draws++
     this.rings = []
     this.iconScale = this.viewScale()
-    for (const child of this.view.removeChildren()) child.destroy({ children: true })
+    for (const child of [...this.view.removeChildren(), ...this.selectedTurnsLeft.removeChildren()]) child.destroy({ children: true })
     for (const token of tokens) this.view.addChild(this.drawToken(token, labelRotation))
     this.discs.clear()
     for (const token of tokens) this.discs.circle(token.centre.x, token.centre.y, token.diameterPx / 2)
@@ -153,6 +158,12 @@ export class TokenLayer {
     }
   }
 
+  /** How far up from a Token's centre its Condition Icons reach, in Map px, drawn upright as on the DM View; 0 without any. */
+  iconsReachUp(tokenId: string): number {
+    const icons = this.view.children[this.last.tokens.findIndex((t) => t.id === tokenId)]?.getChildByLabel('marks')?.getChildByLabel('conditionIcons')
+    return icons ? -icons.getLocalBounds().y : 0
+  }
+
   private spin() {
     return (this.elapsed / CONCENTRATION_TURN_MS) * 2 * Math.PI
   }
@@ -161,7 +172,7 @@ export class TokenLayer {
   turnLabels(labelRotation: number) {
     this.last.labelRotation = labelRotation
     for (const child of this.view.children) {
-      for (const name of ['label', 'marks']) {
+      for (const name of ['label', 'marks', 'conditionTurns']) {
         const turned = child.getChildByLabel(name)
         if (turned) turned.rotation = labelRotation
       }
@@ -230,20 +241,19 @@ export class TokenLayer {
     group.position.set(token.centre.x, token.centre.y)
     group.alpha = token.faded ? 0.45 : 1
     const texture = token.imageId ? this.texture(token.imageId) : null
-    const ring = edgeWidth(r)
-    const colour = token.colour ?? mapColour('map-token')
-    const disc = new Graphics().circle(0, 0, r).fill({ color: colour })
-    group.addChild(disc)
+    const band = Math.max(2, r * 0.17)
+    group.addChild(new Graphics().circle(0, 0, r - band / 2).fill({ color: BODY }))
     if (texture) {
       const sprite = new Sprite(texture)
       sprite.anchor.set(0.5)
-      const scale = (2 * r) / Math.min(texture.width, texture.height)
-      sprite.scale.set(scale)
-      const mask = new Graphics().circle(0, 0, r - ring / 2).fill(0xffffff)
+      // The whole picture is inside the band, just under its inner edge.
+      const inside = r - band * 0.9
+      sprite.scale.set((2 * inside) / Math.min(texture.width, texture.height))
+      const mask = new Graphics().circle(0, 0, inside).fill(0xffffff)
       sprite.mask = mask
       group.addChild(sprite, mask)
     }
-    // Wounds, above the Token Image or plain circle and below its border, label and marks.
+    // Wounds, above the Token Image or dark disc and below its band, label and marks.
     const woundTexture = token.marks?.health ? this.woundTexture(token.id, token.marks.health, token.diameterPx) : null
     if (woundTexture) {
       const wounds = new Sprite({ texture: woundTexture, label: 'wounds' })
@@ -251,9 +261,9 @@ export class TokenLayer {
       wounds.setSize(2 * r)
       group.addChild(wounds)
     }
-    group.addChild(new Graphics().circle(0, 0, r).stroke({ color: texture ? colour : 0xffffff, width: ring, alpha: 0.95 }))
+    group.addChild(new Graphics().circle(0, 0, r - band / 2).stroke({ color: token.colour ?? mapColour('map-token'), width: band }))
     if (token.marks) {
-      const concentration = drawMarks(group, token.marks, r, labelRotation, {
+      const { concentration, turnsLeft } = drawMarks(group, token.marks, r, labelRotation, {
         viewScale: this.iconScale,
         ...this.last.iconSize,
         upload: (id) => this.texture(id, conditionIconBlob),
@@ -262,18 +272,23 @@ export class TokenLayer {
         concentration.rotation = this.spin()
         this.rings.push(concentration)
       }
+      if (turnsLeft && token.selected) {
+        turnsLeft.position.copyFrom(group.position)
+        turnsLeft.alpha = group.alpha
+        this.selectedTurnsLeft.addChild(turnsLeft)
+      } else if (turnsLeft) group.addChild(turnsLeft)
     }
 
     if (token.label) {
-      // On an image the label sits low so the picture stays readable; on a plain circle it fills the middle.
+      // On an image the label sits low so the picture stays readable; on a plain disc it fills the middle.
       const fontSize = Math.max(6, Math.min(r * (texture ? 0.55 : 0.8), r * 1.6 / Math.max(1, token.label.length * 0.6)))
       const text = new Text({
         text: token.label,
-        style: { fill: 0xffffff, fontSize, fontFamily: MAP_FONT, fontWeight: '700', stroke: { color: 0x000000, width: fontSize * 0.18 } },
+        style: { fill: 0xffffff, fontSize, fontFamily: MAP_FONT, fontWeight: '700', stroke: { color: 0x000000, width: fontSize * 0.18, join: 'round' } },
       })
       text.anchor.set(0.5)
-      // Wide letters, as in WMWM, are drawn smaller so the label stays inside the Token's edge.
-      text.scale.set(Math.min(1, (r * 1.8) / text.width))
+      // Wide letters, as in WMWM, are drawn smaller so the label stays inside the Token's band.
+      text.scale.set(Math.min(1, (r * 1.6) / text.width))
       const holder = new Container({ label: 'label' })
       holder.rotation = labelRotation
       text.position.set(0, texture ? r * 0.55 : 0)
@@ -305,11 +320,12 @@ export class TokenLayer {
 }
 
 /**
- * A Combatant's marks (ADR-0013): the DM's HP ring, the Concentration ring, a halo on its turn outside them, and,
- * turned like the Token Label so they read upright, the Dead cross and the Condition Icons above them all. Its Health
- * Description shows as Wounds, drawn under these. Returns the Concentration ring, for `TokenLayer` to turn.
+ * A Combatant's marks (ADR-0013): the DM's HP ring, the Concentration ring, a pointed ring on its turn outside them,
+ * and, turned like the Token Label so they read upright, the Dead cross and the Condition Icons. No icon covers a point of
+ * the turn ring, so the points are above the icons (#426). Its Health Description shows as Wounds, drawn under these.
+ * Returns the Concentration ring, for `TokenLayer` to turn, and the icons' turns left, for it to draw above everything.
  */
-function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, labelRotation: number, icons: IconSource): Container | null {
+function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, labelRotation: number, icons: IconSource): { concentration: Container | null; turnsLeft: Container | null } {
   const dead = marks.health === 'Dead'
   const rings = markRings(r, { hpRing: 'hp' in marks, concentrating: !!marks.concentrating })
   if ('hp' in marks && rings.hp) {
@@ -317,15 +333,22 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
     const share = marks.hp.max > 0 ? Math.max(0, Math.min(1, marks.hp.current / marks.hp.max)) : 0
     const hpRing = new Graphics({ label: 'hpRing' }).circle(0, 0, at).stroke({ color: 0x000000, width, alpha: 0.55 })
     if (share > 0) {
+      // A path of its own: an arc is joined to where the last one ended, the centre.
+      hpRing.beginPath()
       const colour = share > 0.5 ? 0x3ccf5a : share > 0.2 ? 0xf0a020 : BLOOD_RED
-      hpRing.arc(0, 0, at, -Math.PI / 2, -Math.PI / 2 + share * 2 * Math.PI).stroke({ color: colour, width })
+      if (share < 1) hpRing.arc(0, 0, at, -Math.PI / 2, -Math.PI / 2 + share * 2 * Math.PI)
+      else hpRing.circle(0, 0, at)
+      hpRing.stroke({ color: colour, width })
     }
     group.addChild(hpRing)
   }
   const concentration = rings.concentration ? concentrationRing(rings.concentration) : null
   if (concentration) group.addChild(concentration)
   if (marks.active) {
-    group.addChild(new Graphics({ label: 'turn' }).circle(0, 0, rings.halo.at).stroke({ color: mapColour('map-turn'), width: rings.halo.width }))
+    const { at, width } = rings.halo
+    const turn = new Graphics({ label: 'turn' })
+    strokeEdged(turn, turnEdge(rings.halo), { draw: () => turn.circle(0, 0, at), color: mapColour('map-turn'), width })
+    group.addChild(turn)
   }
   const turned = new Container({ label: 'marks' })
   turned.rotation = labelRotation
@@ -342,6 +365,7 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
         .stroke({ color: BLOOD_RED, width: Math.max(3, r * 0.16), cap: 'round' }),
     )
   }
+  let turnsLeft: Container | null = null
   const conditions = marks.conditions ?? []
   if (conditions.length) {
     const edge = rings.hp ? rings.hp.at + rings.hp.width / 2 : r + edgeWidth(r) / 2
@@ -349,6 +373,7 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
     const row = new Container({ label: 'conditionIcons' })
     // Squares side by side overlap a little: the turns left go above them all, so no icon covers a number.
     const badges = new Container({ label: 'conditionTurns' })
+    badges.rotation = labelRotation
     conditions.forEach((c, i) => {
       const look = conditionIconLook(c, diameter)
       const icon = conditionIcon(c, look, icons)
@@ -359,10 +384,35 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
       badge.position.copyFrom(places[i])
       badges.addChild(badge)
     })
-    turned.addChild(row, badges)
+    turned.addChild(row)
+    turnsLeft = badges
   }
   group.addChild(turned)
-  return concentration
+  if (marks.active) group.addChild(turnPoints(r, rings.halo))
+  return { concentration, turnsLeft }
+}
+
+/** The four points outward on the turn ring's diagonals, with its dark edge: the turn reads by shape, not only by colour. */
+function turnPoints(r: number, ring: RingAt): Graphics {
+  const points = new Graphics({ label: 'turnPoints' })
+  const colour = mapColour('map-turn')
+  const edge = turnEdge(ring)
+  const rim = ring.at + ring.width / 2
+  const tip = rim + r * 0.3
+  const half = (r * 0.2) / ring.at
+  const on = (radius: number, angle: number) => [Math.cos(angle) * radius, Math.sin(angle) * radius] as const
+  for (const a of [1, 3, 5, 7].map((n) => (n * Math.PI) / 4)) {
+    // Its edge starts within the ring's own, so the two join and it does not cut into the ring.
+    points
+      .beginPath()
+      .moveTo(...on(rim + edge * 0.4, a - half))
+      .lineTo(...on(tip, a))
+      .lineTo(...on(rim + edge * 0.4, a + half))
+      .stroke({ color: INK, alpha: INK_ALPHA, width: 2 * edge, join: 'round' })
+      .poly([...on(ring.at, a - half), ...on(rim, a - half), ...on(tip, a), ...on(rim, a + half), ...on(ring.at, a + half)])
+      .fill(colour)
+  }
+  return points
 }
 
 /** The Square in Map px, and the Condition Icon size as a share of it (#206). */

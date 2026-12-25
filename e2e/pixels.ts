@@ -102,3 +102,43 @@ export async function coloursIn(window: Page, decoder: Page, clip: { x: number; 
     return [...seen].map((c) => [c >> 16, (c >> 8) & 255, c & 255])
   }, shot)
 }
+
+/** Part of a window as it is drawn now, read by page point. */
+export interface Picture {
+  clip: { x: number; y: number; width: number; height: number }
+  /** The colour (RGB) at a page point. */
+  at: (x: number, y: number) => number[]
+  /** Every page point whose colour `matches`. */
+  where: (matches: (rgb: number[], x: number, y: number) => boolean) => { x: number; y: number }[]
+}
+
+/** A picture of the square reaching `reach` page pixels round a page point, less what is outside the window; decoded on a canvas in `decoder`. */
+export async function pictureRound(window: Page, decoder: Page, centre: { x: number; y: number }, reach: number): Promise<Picture> {
+  const size = await window.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+  const [x, y] = [Math.max(0, Math.floor(centre.x - reach)), Math.max(0, Math.floor(centre.y - reach))]
+  const clip = { x, y, width: Math.min(size.width, Math.ceil(centre.x + reach)) - x, height: Math.min(size.height, Math.ceil(centre.y + reach)) - y }
+  const shot = (await window.screenshot({ clip, scale: 'css' })).toString('base64')
+  const raw = await decoder.evaluate(async (shot) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${shot}`
+    await image.decode()
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height })
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    let text = ''
+    for (let i = 0; i < data.length; i += 32768) text += String.fromCharCode(...data.subarray(i, i + 32768))
+    return btoa(text)
+  }, shot)
+  const data = Buffer.from(raw, 'base64')
+  const at = (px: number, py: number) => {
+    const i = ((Math.floor(py) - y) * clip.width + Math.floor(px) - x) * 4
+    return [data[i], data[i + 1], data[i + 2]]
+  }
+  const where: Picture['where'] = (matches) => {
+    const found: { x: number; y: number }[] = []
+    for (let py = y; py < y + clip.height; py++) for (let px = x; px < x + clip.width; px++) if (matches(at(px, py), px, py)) found.push({ x: px, y: py })
+    return found
+  }
+  return { clip, at, where }
+}

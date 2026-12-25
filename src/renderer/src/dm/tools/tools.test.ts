@@ -849,7 +849,7 @@ describe('Path', () => {
     tool.move(at(240, 260))
 
     const points = [{ x: 125, y: 125 }, { x: 225, y: 125 }, { x: 225, y: 275 }]
-    expect(tool.preview().lines).toEqual([{ points, closed: false, path: true }])
+    expect(tool.preview().lines).toEqual([{ points, closed: false, path: { clear: 25 } }])
     expect(tool.preview().dots).toEqual([{ at: points[1], radius: 4, style: 'solid' }])
     expect(tool.movingToken!()).toEqual({ tokenId: 'token-1', points })
   })

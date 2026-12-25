@@ -18,7 +18,7 @@ const FIRE = '#e8452c'
 
 const rgb = (colour: string) => `rgb(${[1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16)).join(', ')})`
 
-/** What a screen draws at Map points: beside a Token's label, or on an Effect Marker's Origin dot. */
+/** What a screen draws at Map points: on the band along a Token's edge, or on an Effect Marker's Origin dot. */
 const drawn = async (page: Page, dm: Page, points: { x: number; y: number }[]) => (await pixelsAt(page, dm, await onScreen(page, points))).map(hex)
 
 /** The button stands beside the colour field, or in a narrow panel right under it, inside the panel and in the Theme's looks. */
@@ -68,7 +68,7 @@ test('a Token and an Effect Marker follow the Theme until the DM picks a colour,
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(2)
     await mapFollowed(dm)
 
-    const at = { Ogre: { x: 105, y: 128 }, Goblin: { x: 385, y: 128 }, Haze: { x: 140, y: 350 }, Blaze: { x: 420, y: 350 } }
+    const at = { Ogre: { x: 105, y: 137 }, Goblin: { x: 385, y: 137 }, Haze: { x: 140, y: 350 }, Blaze: { x: 420, y: 350 } }
     type Name = keyof typeof at
     const shows = async (page: Page, name: Name, colour: string) => {
       await expect.poll(async () => (await drawn(page, dm, [at[name]]))[0], { message: `${name} on the ${page === dm ? 'DM View' : 'table'}` }).toBe(colour)
@@ -227,8 +227,8 @@ test('a Project saved by v1.3.0 opens with its old default colours following the
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(5)
     await mapFollowed(dm)
 
-    // Beside each Token's label, and each Effect Marker's Origin dot, in the order they were made.
-    const points = [...[105, 245, 385, 525, 665].map((x) => ({ x, y: 128 })), ...[280, 455].flatMap((y) => [105, 315, 525].map((x) => ({ x, y })))]
+    // On each Token's band, and each Effect Marker's Origin dot, in the order they were made.
+    const points = [...[105, 245, 385, 525, 665].map((x) => ({ x, y: 137 })), ...[280, 455].flatMap((y) => [105, 315, 525].map((x) => ({ x, y })))]
     for (const [theme, colours] of [['Default', DEFAULT], ['Dark', DARK]] as const) {
       await pickTheme(dm, theme)
       const expected = [colours.token, PICKED, GREEN, '#b33a3a', '#c0a020', colours.marker, PICKED, FIRE, FIRE, '#e040d0', '#ff7a1a']

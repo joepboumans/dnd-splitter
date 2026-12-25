@@ -140,7 +140,7 @@ _Avoid_: Soft Edge (its old name), feather, blur, glow, fade (the reveal animati
 ## Tokens
 
 **Token**:
-A monster or NPC placed on the Map from a Stat Block, drawn as a coloured circle with a Token Label, or as its Token Image. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area or a Clearing, unless it is hidden on its own (ADR-0016).
+A monster or NPC placed on the Map from a Stat Block, drawn as a dark disc with a Token Label, or as its Token Image, in a band of its colour. It covers Squares by its 5e size, and a Tiny Token is 2.5 ft across, centred in its Square. Player characters have no Tokens; they use physical minis. Token changes wait for Send. Players see a Token once any part of it overlaps a revealed Area or a Clearing, unless it is hidden on its own (ADR-0016).
 _Avoid_: Mini, piece, figure, monster (for the thing on the Map)
 
 **Token Label**:

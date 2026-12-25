@@ -25,7 +25,7 @@ export interface MarkRings {
   halo: RingAt
 }
 
-/** The Token edge's stroke width for a Token of radius `r`. */
+/** The width a Token of radius `r` gives its thinnest lines; the rings round it are sized and spaced by it. */
 export const edgeWidth = (r: number) => Math.max(1.5, r * 0.08)
 
 /**
@@ -49,6 +49,25 @@ export function markRings(r: number, shown: { hpRing: boolean; concentrating: bo
     rings.halo.at = at + outline / 2 + gap + rings.halo.width / 2
   }
   return rings
+}
+
+/** A Combatant's marks, as far as they say which rings its Token has. */
+interface RingedBy {
+  hp?: unknown
+  concentrating?: unknown
+  active: boolean
+}
+
+/** How far the dark edge of the turn ring reaches past it (#426). */
+export const turnEdge = (halo: RingAt) => halo.width * 0.35
+
+/** How far from the centre of a Token of radius `r` its outermost ring reaches, its dark edge included but not its points. */
+export function ringsReach(r: number, marks: RingedBy | undefined): number {
+  if (!marks) return r
+  const { hp, concentration, halo } = markRings(r, { hpRing: 'hp' in marks, concentrating: !!marks.concentrating })
+  if (marks.active) return halo.at + halo.width / 2 + turnEdge(halo)
+  if (concentration) return concentration.at + concentration.outline / 2
+  return hp ? hp.at + hp.width / 2 : r
 }
 
 /** One letter on the ring: the angle of its middle (radians, clockwise from the right), the arc it takes, and how

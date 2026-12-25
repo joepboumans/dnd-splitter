@@ -135,6 +135,18 @@ export function segmentsIn(segments: [Point, Point][], view: Rect): [Point, Poin
   )
 }
 
+/** A line from where it first leaves the circle of radius `clear` round its own start; empty when it never does. */
+export function lineFrom(line: Point[], clear: number): Point[] {
+  const [start] = line
+  const out = line.findIndex((p) => Math.hypot(p.x - start.x, p.y - start.y) > clear)
+  if (out < 1) return []
+  const [a, b] = [line[out - 1], line[out]]
+  // Where |a + (b - a) t - start| is `clear`: a is inside the circle and b outside, so once between them.
+  const [d, f] = [{ x: b.x - a.x, y: b.y - a.y }, { x: a.x - start.x, y: a.y - start.y }]
+  const [dd, df, ff] = [d.x * d.x + d.y * d.y, d.x * f.x + d.y * f.y, f.x * f.x + f.y * f.y]
+  return [lerp(a, b, (-df + Math.sqrt(df * df - dd * (ff - clear * clear))) / dd), ...line.slice(out)]
+}
+
 /**
  * The arrowhead at the end of a Path and the line up to its back. Its tip (the first of `corners`) is `short` of the
  * Path's end, where the Token's edge is, but the whole arrowhead stays on the last stretch where it fits. Null for a

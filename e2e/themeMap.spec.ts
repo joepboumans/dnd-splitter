@@ -61,7 +61,7 @@ test('the Theme colours the Map on both screens at once, without Send, an Unsent
     const drawnIn = async (page: Page) => {
       const [centre, below] = await onScreen(page, [{ x: 315, y: 315 }, { x: 315, y: 490 }])
       const line = Array.from({ length: Math.floor(below.y - centre.y) }, (_, i) => ({ x: centre.x, y: centre.y + i }))
-      const own = await onScreen(page, [{ x: 315, y: 385 }, { x: 560, y: 560 }, { x: 105, y: 620 }, { x: 560, y: 210 }, { x: 420, y: 595 }, { x: 385, y: 665 }, { x: 455, y: 595 }])
+      const own = await onScreen(page, [{ x: 315, y: 411 }, { x: 560, y: 560 }, { x: 105, y: 627 }, { x: 560, y: 210 }, { x: 420, y: 595 }, { x: 385, y: 665 }, { x: 455, y: 595 }])
       const pixels = (await pixelsAt(page, dm, [...own, ...(await iconGrounds(page)), ...line])).map(hex)
       const [token, marker, pickedToken, fire, gridLine, ruler, map, condition, customCondition, ...crossed] = pixels
       const turn = [DEFAULT.turn, TODAY.turn].filter((colour) => crossed.includes(colour)).join()
@@ -245,7 +245,7 @@ test('while the DM drags a Map colour only the DM View follows; the table gets t
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
     await mapFollowed(dm)
 
-    const places = { 'Default Token': { x: 105, y: 338 }, 'Default Effect Marker': { x: 140, y: 560 } }
+    const places = { 'Default Token': { x: 105, y: 347 }, 'Default Effect Marker': { x: 140, y: 560 } }
     const drawn = async (page: Page, name: keyof typeof places) => hex((await pixelsAt(page, dm, await onScreen(page, [places[name]])))[0])
     // Every Theme the Table View window is told, so not even a flash between two screenshots goes unseen.
     await player.evaluate(() => {

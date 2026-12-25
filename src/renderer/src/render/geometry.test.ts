@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pointInPolygon } from '../../../core/geometry'
 import type { Point } from '../../../core/types'
-import { arrowhead, dashSegments, edgeSteps, segmentsIn, tickedDashes, ticksFrom } from './geometry'
+import { arrowhead, dashSegments, edgeSteps, lineFrom, segmentsIn, tickedDashes, ticksFrom } from './geometry'
 
 describe('dashSegments', () => {
   it('dashes each edge of a closed polygon, closing edge included', () => {
@@ -158,6 +158,18 @@ describe('segmentsIn', () => {
     const inView: [Point, Point] = [{ x: -5, y: 5 }, { x: 15, y: 5 }]
     const beyond: [Point, Point] = [{ x: 20, y: 5 }, { x: 30, y: 5 }]
     expect(segmentsIn([inView, beyond], { x: 0, y: 0, width: 10, height: 10 })).toEqual([inView])
+  })
+})
+
+describe('lineFrom', () => {
+  it('starts a line where it first leaves the circle round its start, however many of its points are inside', () => {
+    expect(lineFrom(polygon([0, 0], [100, 0], [100, 100]), 30)).toEqual(polygon([30, 0], [100, 0], [100, 100]))
+    expect(lineFrom(polygon([0, 0], [20, 0], [20, 100]), 25)).toEqual(polygon([20, 15], [20, 100]))
+  })
+
+  it('leaves nothing of a line that stays inside', () => {
+    expect(lineFrom(polygon([0, 0], [20, 0]), 30)).toEqual([])
+    expect(lineFrom(polygon([0, 0], [0, 0]), 30)).toEqual([])
   })
 })
 

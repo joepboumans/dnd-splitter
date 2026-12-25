@@ -558,7 +558,7 @@ export interface PlayerTokenView {
   label: string
   /** What it shows in: the colour picked for it, else its Stat Block's. Null: neither, so it is drawn in the Theme's (ADR-0037). */
   colour: string | null
-  /** The Token Image to draw (see `Session.tokenImageBytes`), or null for a coloured circle. */
+  /** The Token Image to draw (see `Session.tokenImageBytes`), or null for a dark disc. */
   imageId: string | null
   /** Map pixels. */
   centre: Point

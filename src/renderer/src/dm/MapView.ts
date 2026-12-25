@@ -5,11 +5,12 @@ import { isTableScale, zoomLabel } from '../../../core/tableZoom'
 import type { MapColours } from '../../../shared/theme'
 import type { DmViewModel, FogEdge, Point, Rect, SquarePosition } from '../../../core/types'
 import { api } from '../api'
+import { ringsReach } from '../render/concentrationRing'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { INK, strokeEdged, type Line } from '../render/edgedLine'
 import { paceFrames } from '../render/frames'
-import { arrowhead, dashSegments, edgeSteps, segmentsIn, tickedDashes, ticksFrom } from '../render/geometry'
+import { arrowhead, dashSegments, edgeSteps, lineFrom, segmentsIn, tickedDashes, ticksFrom } from '../render/geometry'
 import { mapColour, setMapColours } from '../render/mapColours'
 import { MAP_FONT, mapFontsReady } from '../render/mapFonts'
 import { drawGrid } from '../render/grid'
@@ -21,14 +22,13 @@ import { setMarkerTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
 import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
-import { emptySelection, type Selection } from './selectTool'
+import { emptySelection, selectedTokenIds, type Selection } from './selectTool'
 import type { PlacingEffect } from './placeEffect'
 import { createTool, markersAsDragged, pastDragThreshold, pingAt, run, type MapTool, type MapViewCallbacks, type Placing, type ToolContext } from './tools'
 import { FOG_BRUSH_FT } from './tools/fog'
 import type { Tool } from './tools/rail'
 import { keepViewInColumn, keepViewOnPage, returnViewToColumn, type CanvasOrigin } from './stableView'
 import { movementReadout } from './movementReadout'
-import { selectedTokenIds } from './selectTool'
 
 export type { MapViewCallbacks }
 
@@ -66,11 +66,11 @@ function segments(g: Graphics, all: [Point, Point][]) {
   }
 }
 
-/** Draws a Path: dashes `width` thick and an arrowhead whose tip is `short` of its end, with a dark edge. Returns its line, up to the arrowhead. */
-function drawPath(g: Graphics, path: Point[], short: number, colour: string | number, width: number, edge: number, px: number): Point[] {
+/** Draws a Path: dashes `width` thick and an arrowhead whose tip is `short` of its end, with a dark edge; its dashes start `clear` from its start. Returns its line, up to the arrowhead. */
+function drawPath(g: Graphics, path: Point[], short: number, colour: string | number, width: number, edge: number, px: number, clear = 0): Point[] {
   const arrow = arrowhead(path, short, 16 * px)
   if (!arrow) return []
-  const dashes = dashSegments(arrow.line, 10 * px, 6 * px, false)
+  const dashes = dashSegments(clear ? lineFrom(arrow.line, clear) : arrow.line, 10 * px, 6 * px, false)
   strokeEdged(g, edge, { draw: () => segments(g, dashes), color: colour, width })
   g.poly(arrow.corners.flatMap((p) => [p.x, p.y])).fill(colour).stroke({ color: INK, width: 1.5 * px, join: 'round' })
   return arrow.line
@@ -238,7 +238,7 @@ export class MapView {
     // clear of Fog, so those Tokens show above the markers; then the Ruler, Pings, and the DM's outlines and previews on top.
     const tokensClearOfFog = this.fog.clearOf(this.tokens.discs)
     this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.areaLines, this.outlines, this.tableViewRectG, this.tableViewRectLabel, this.draft, this.dragLabel)
+    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.areaLines, this.outlines, this.tokens.selectedTurnsLeft, this.tableViewRectG, this.tableViewRectLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -575,7 +575,7 @@ export class MapView {
     this.areaLinesFor = null
     this.drawInverseHighlights()
     // Tokens players cannot see (hidden from them, or under Fog) are faded.
-    this.tokens.draw(map ? this.model.tokens.map((t) => ({ ...t, faded: !t.visibleToPlayers })) : [], 0, {
+    this.tokens.draw(map ? this.model.tokens.map((t) => ({ ...t, faded: !t.visibleToPlayers, selected: t.id === this.selection.tokenId })) : [], 0, {
       square: calibration.pixelsPerSquare,
       size: this.model.display.conditionIconSize ?? CONDITION_ICON_SIZE.default,
     })
@@ -708,7 +708,16 @@ export class MapView {
     if (piece) strokeEdged(g, 1.25 * px, { draw: () => g.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height), color: mapColour('map-selection'), width: 3 * px })
 
     const token = this.selection.tokenId ? this.model.tokens.find((t) => t.id === this.selection.tokenId) : undefined
-    if (token) g.circle(token.centre.x, token.centre.y, token.diameterPx / 2 + 3 * px).stroke({ color: mapColour('map-selection'), width: 3 * px })
+    if (token) {
+      // Four corner brackets round all its rings, whose own colours stay in sight.
+      const { x, y } = token.centre
+      const at = this.bracketsAt(token)
+      const arm = Math.min(at * 0.6, Math.max(8 * px, at * 0.35))
+      const corners = () => {
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) g.moveTo(x + sx * (at - arm), y + sy * at).lineTo(x + sx * at, y + sy * at).lineTo(x + sx * at, y + sy * (at - arm))
+      }
+      strokeEdged(g, 1.25 * px, { draw: corners, color: mapColour('map-selection'), width: 3 * px, cap: 'round', join: 'round' })
+    }
 
     // Each unsent Path (ADR-0026): a dashed line with a dot at each waypoint, and an arrowhead where the Token will stop.
     for (const t of this.model.tokens) {
@@ -754,6 +763,11 @@ export class MapView {
     this.drawReadout()
   }
 
+  /** How far from a Token's centre each side of its selection brackets is: outside all its rings, in Map px. */
+  private bracketsAt(token: DmViewModel['tokens'][number]): number {
+    return ringsReach(token.diameterPx / 2, token.marks) + 5 / this.world.scale.x
+  }
+
   /** The Ruler, as dragged while it is; selected in the Select tool and at rest, with a ✕ by its distance. */
   private drawRuler() {
     const model = this.model!
@@ -770,7 +784,7 @@ export class MapView {
 
   /**
    * The movement readout (ADR-0026) above the Token being dragged or given a Path, else the one selected Token: its
-   * speeds, and how far it moves.
+   * speeds, and how far it moves. It stands clear of the Token's brackets and Condition Icons, where the Map's column has room.
    */
   private drawReadout() {
     const model = this.model
@@ -781,9 +795,9 @@ export class MapView {
     const readout = token && movementReadout(token, moving?.points ?? null, model!.calibration)
     this.readout.hidden = !readout
     if (!token || !readout) return
-    const top = this.world.toGlobal({ x: token.centre.x, y: token.centre.y - token.diameterPx / 2 })
+    const above = Math.max(this.bracketsAt(token), this.tokens.iconsReachUp(token.id))
+    const top = this.world.toGlobal({ x: token.centre.x, y: token.centre.y - above })
     this.readout.style.left = `${top.x}px`
-    this.readout.style.top = `${top.y - 8}px`
     this.readout.replaceChildren()
     if (readout.speeds.length) {
       const line = document.createElement('div')
@@ -802,6 +816,9 @@ export class MapView {
       line.textContent = readout.moved
       this.readout.append(line)
     }
+    // Lowered rather than cut off at the top of the column, but not for a Token that is itself out of sight.
+    const lowest = this.world.toGlobal(token.centre).y > 0 ? this.readout.offsetHeight + 4 : -Infinity
+    this.readout.style.top = `${Math.max(top.y - 8, lowest)}px`
   }
 
   /** What the active Tool previews, drawn at a constant size on screen. */
@@ -816,8 +833,8 @@ export class MapView {
       const [first, ...rest] = line.points
       if (!first) continue
       if (line.path) {
-        // Its tip is on the end itself: the Token is not there yet.
-        drawPath(d, line.points, 0, colour, 2 * px, 1.25 * px, px)
+        // Its tip is on the end itself: the Token is not there yet. It stays off the Token's label.
+        drawPath(d, line.points, 0, colour, 2 * px, 1.25 * px, px, line.path.clear)
         continue
       }
       const draw = () => {
