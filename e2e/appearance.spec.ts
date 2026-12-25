@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { IPC } from '../src/shared/api'
 import { READY_MADE_THEMES, THEME_ROLES } from '../src/shared/theme'
+import { fileDialog, openFile, toolRail } from './dmPanels'
 import { resizeDm, settled, startCombat, tick, withApp } from './electronApp'
 import { contrast, rgba } from './pixels'
 import { solidPng } from './pngFixture'
@@ -17,8 +18,7 @@ const LIGHT_BG = 'rgb(244, 245, 248)'
 
 /** Opens Appearance from the File dialog. */
 async function openAppearance(dm: Page) {
-  await dm.getByRole('button', { name: 'File', exact: true }).click()
-  await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
+  await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
   return dm.getByRole('dialog', { name: 'Appearance' })
 }
 
@@ -49,9 +49,8 @@ test('the DM picks a ready-made Theme, customises it, exports and imports Theme 
 
       // Appearance is in the File dialog; it opens in the File dialog's place.
       await expect(dm.getByRole('button', { name: 'Appearance', exact: true })).toHaveCount(0)
-      await dm.getByRole('button', { name: 'File', exact: true }).click()
-      await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
-      await expect(dm.getByRole('dialog', { name: 'File' })).toHaveCount(0)
+      await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
+      await expect(fileDialog(dm)).toHaveCount(0)
       const dialog = dm.getByRole('dialog', { name: 'Appearance' })
       await tick(dialog.getByRole('radio', { name: 'Light', exact: true }))
       await expect(dm.locator('body')).toHaveCSS('background-color', LIGHT_BG)
@@ -127,7 +126,7 @@ test('a first start is in the Default Theme, with no other colours before it (#4
   withApp(async (app, dm) => {
     await expect(dm.locator('body')).toHaveCSS('background-color', DEFAULT_BG)
     await expect(dm.locator('body')).toHaveCSS('color', 'rgb(205, 214, 244)')
-    await expect(dm.locator('.rail')).toHaveCSS('background-color', 'rgb(24, 24, 37)')
+    await expect(toolRail(dm)).toHaveCSS('background-color', 'rgb(24, 24, 37)')
     await expect(dm.locator('html')).toHaveCSS('color-scheme', 'dark')
 
     // What shows before the page's script runs: the window's own background, then the style sheet's colours.

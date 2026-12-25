@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication } from '@playwright/test'
-import { browserWindowShowing, tableViewBrowserWindow, tableViewSettings, showTableViewWindow, withApp } from './electronApp'
+import { openTableViewSettings } from './dmPanels'
+import { browserWindowShowing, tableViewBrowserWindow, showTableViewWindow, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** The Table View Mode as the window manager sees it, or null while it is Hidden. */
@@ -22,7 +23,7 @@ test('Escape on a Fullscreen Table View window drops it to Windowed, and the Tab
     await expect.poll(() => focusedPage(app), { timeout: 10_000 }).toContain('dm.html')
 
     // Show it Fullscreen on the first monitor; the DM View keeps the keyboard.
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     const options = settings.getByLabel('Table Display').locator('option')
     await expect.poll(async () => (await options.allTextContents()).length, { timeout: 10_000 }).toBeGreaterThan(1)
     const firstMonitor = (await options.allTextContents()).find((o) => o !== 'Windowed')!
@@ -39,7 +40,7 @@ test('Escape on a Fullscreen Table View window drops it to Windowed, and the Tab
     // Escape on the Table View window drops it to Windowed.
     await pressEscapeOn(app, 'player.html')
     await expect.poll(() => tableViewMode(app), { timeout: 20_000 }).toBe('Windowed')
-    await tableViewSettings(dm)
+    await openTableViewSettings(dm)
     await expect(settings.getByLabel('Table Display')).toHaveValue('')
     await expect(settings.getByRole('button', { name: 'Hide Table View' })).toBeVisible()
 

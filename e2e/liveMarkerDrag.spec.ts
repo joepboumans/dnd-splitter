@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, showTableViewWindow, windowFor, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
+import { effectMarkersButton, pickEffectMarkerTool } from './dmPanels'
+import { mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /**

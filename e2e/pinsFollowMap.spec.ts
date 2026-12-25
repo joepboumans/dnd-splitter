@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { notesDrawer, panelButton } from './dmPanels'
 import { mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dmPixel, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -82,9 +83,9 @@ for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and 
       await expect.poll(() => underPin(dm), { message: 'arrow keys' }).toEqual(onMark)
 
       // The Notes drawer docked beside the Map narrows its host, and closing it widens it again.
-      const notes = dm.getByRole('button', { name: 'Notes', exact: true })
+      const notes = panelButton(dm, 'Notes')
       await notes.click()
-      await expect(dm.getByRole('complementary', { name: 'Notes' })).toBeVisible()
+      await expect(notesDrawer(dm)).toBeVisible()
       await expect.poll(() => underPin(dm), { message: 'drawer open' }).toEqual(onMark)
       await notes.click()
       await expect.poll(() => underPin(dm), { message: 'drawer closed' }).toEqual(onMark)

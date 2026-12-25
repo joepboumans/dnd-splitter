@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
+import { helpDialog, notesDrawer, openNotes, panelButton } from './dmPanels'
 import { settled, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -49,8 +50,7 @@ test('the DM imports a Notion export from the Notes tree’s menu, and a wrong f
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       const theme = (name: string) => themeColour(dm, name)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       await expect(tree.getByRole('button', { name: 'Bob' })).toBeVisible()
 
@@ -172,8 +172,7 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
         shell.openPath = async (path: string) => (opened.push(path), '')
       })
       await pickFile(app, join(computer, 'export.zip'))
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       await tree.click({ button: 'right', position: { x: 40, y: 200 } })
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
@@ -281,8 +280,8 @@ test('while an export imports the box shows how far it is, out of the way, and t
   try {
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const notes = dm.getByRole('button', { name: 'Notes', exact: true })
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const notes = panelButton(dm, 'Notes')
+      const drawer = notesDrawer(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       await notes.click()
       await tree.click({ button: 'right', position: { x: 40, y: 20 } })
@@ -322,7 +321,7 @@ test('while an export imports the box shows how far it is, out of the way, and t
       await drawer.getByRole('button', { name: 'Close Notes' }).click()
       await expect(drawer).toHaveCount(0)
       await dm.keyboard.press('?')
-      const help = dm.getByRole('dialog', { name: 'Help', exact: true })
+      const help = helpDialog(dm)
       await expect(help).toBeVisible()
       await dm.keyboard.press('Escape')
       await expect(help).toHaveCount(0)
@@ -380,8 +379,7 @@ test('closing the app during an import first puts the Notes folder back as it wa
   try {
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const tree = dm.getByRole('complementary', { name: 'Notes' }).getByRole('list', { name: 'Notes folder' })
+      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
       await tree.click({ button: 'right', position: { x: 40, y: 200 } })
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
       await pickFile(app, join(computer, 'export.zip'))
@@ -426,8 +424,7 @@ test('an imported database is a table whose links open the rows’ Notes, each w
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       await pickFile(app, join(computer, 'export.zip'))
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       await tree.click({ button: 'right', position: { x: 40, y: 200 } })
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()

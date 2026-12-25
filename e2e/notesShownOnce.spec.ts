@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { notesDrawer } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -22,7 +23,7 @@ test('Open in drawer and Show to players close the Note window; J opens and clos
         { path: folder, png },
       )
       const windows = dm.getByRole('dialog', { name: /^Note window / })
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = notesDrawer(dm)
       const drawerHeading = drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })
 
       // Open in drawer in the window's header.

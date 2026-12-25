@@ -2,16 +2,16 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { libraryDrawer, notesDrawer, panelButton, pickTool, selectedDetails, toolButton } from './dmPanels'
 import { clickMap, mapPoint, openNarrowCombatTracker, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
 
 const drawers = (dm: Page) => ({
-  library: dm.getByRole('complementary', { name: 'Library' }),
-  notes: dm.getByRole('complementary', { name: 'Notes' }),
+  library: libraryDrawer(dm),
+  notes: notesDrawer(dm),
   question: dm.getByRole('alertdialog'),
-  rail: (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true }),
 })
 
 /** A 700 x 700 Map with a Token; `feet` is the length of the Ruler on it, or null. */
@@ -33,7 +33,7 @@ async function arena(dm: Page) {
 test('Esc closes the Library: from inside it at once, a search cleared first; from elsewhere after the selection, before an unselected Ruler', () =>
   withApp(async (_app, dm) => {
     const { feet } = await arena(dm)
-    const { library, rail } = drawers(dm)
+    const { library } = drawers(dm)
 
     await dm.keyboard.press('l')
     const search = library.getByRole('searchbox', { name: 'Search the Library' })
@@ -57,7 +57,7 @@ test('Esc closes the Library: from inside it at once, a search cleared first; fr
       await expect.poll(feet).toBe(20)
       await expect(dm.getByRole('button', { name: 'Remove the Ruler' })).toBeVisible()
     }
-    const detail = dm.getByRole('region', { name: 'Detail window' })
+    const detail = selectedDetails(dm)
     await measure()
     await clickMap(dm, 105, 595)
     await expect(detail).toBeVisible()
@@ -83,10 +83,10 @@ test('Esc closes the Library: from inside it at once, a search cleared first; fr
     await expect(library).toBeVisible()
 
     // Leaving a tool comes before it too.
-    await rail('Polygon').click()
-    await rail('Ruler').click()
+    await pickTool(dm, 'Polygon')
+    await pickTool(dm, 'Ruler')
     await dm.keyboard.press('Escape')
-    await expect(rail('Select')).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
     await expect(library).toBeVisible()
     await dm.keyboard.press('Escape')
     await expect(library).toBeHidden()
@@ -95,7 +95,7 @@ test('Esc closes the Library: from inside it at once, a search cleared first; fr
 test('Esc while aiming a Spell picked from the Library cancels the aim, and the next closes the Library', () =>
   withApp(async (_app, dm) => {
     await arena(dm)
-    const { library, rail } = drawers(dm)
+    const { library } = drawers(dm)
     await dm.keyboard.press('l')
     await library.getByRole('tab', { name: 'Spells' }).click()
     const search = library.getByRole('searchbox', { name: 'Spell search' })
@@ -103,9 +103,9 @@ test('Esc while aiming a Spell picked from the Library cancels the aim, and the 
       await search.fill('Fireball')
       if (pick === 'Enter') await search.press('Enter')
       else await library.getByRole('list', { name: 'Spells' }).getByRole('button', { name: /^Place/ }).first().click()
-      await expect(rail('Select')).toHaveAttribute('aria-pressed', 'false')
+      await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
       await dm.keyboard.press('Escape')
-      await expect(rail('Select')).toHaveAttribute('aria-pressed', 'true')
+      await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
       await expect(library).toBeVisible()
       await expect(search).toHaveValue('Fireball')
       await dm.keyboard.press('Escape')
@@ -118,7 +118,7 @@ test('Esc while aiming a Spell picked from the Library cancels the aim, and the 
 test('an unsaved Library draft is asked about by Esc, L, J, the rail and the ✕; Cancel keeps it', () =>
   withApp(async (_app, dm) => {
     await arena(dm)
-    const { library, notes, question, rail } = drawers(dm)
+    const { library, notes, question } = drawers(dm)
     const name = library.getByRole('textbox', { name: 'Name', exact: true })
     const blur = () => library.getByRole('heading', { name: 'Library', exact: true }).click()
     await dm.keyboard.press('l')
@@ -129,8 +129,8 @@ test('an unsaved Library draft is asked about by Esc, L, J, the rail and the ✕
       ['Esc', async () => (await blur(), dm.keyboard.press('Escape'))],
       ['L', async () => (await blur(), dm.keyboard.press('l'))],
       ['J', async () => (await blur(), dm.keyboard.press('j'))],
-      ['the Library button', () => rail('Library').click()],
-      ['the Notes button', () => rail('Notes').click()],
+      ['the Library button', () => panelButton(dm, 'Library').click()],
+      ['the Notes button', () => panelButton(dm, 'Notes').click()],
       ['the ✕', () => library.getByRole('button', { name: 'Close Library' }).click()],
     ]
     for (const [way, close] of ways) {

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
+import { openNotes } from './dmPanels'
 import { withApp } from './electronApp'
 import { drawingIn, phosphor } from './icons'
 import { solidPng } from './pngFixture'
@@ -24,8 +25,7 @@ test('names that break links are fixed on Add file… and by Rename to fix links
   try {
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
 
       // A long name squeezes nothing: the image icon keeps its size.

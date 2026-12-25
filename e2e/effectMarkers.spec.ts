@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { browserWindowShowing, mapFit, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
+import { effectMarkersButton, effectMarkersList, openEffectMarkers, pickEffectMarkerTool, toolButton, toolOptions } from './dmPanels'
+import { browserWindowShowing, mapFit, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('an Effect Marker is dragged out from its Origin; a click places the default size', () =>
@@ -20,9 +21,6 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     await dm.waitForTimeout(300)
     const screen = (await mapFit(dm)).onPage
 
-    const rail = dm.getByRole('navigation', { name: 'Tools' })
-    const tool = (name: string) => rail.getByRole('button', { name, exact: true })
-    const sidebar = dm.locator('.sidebar')
     const selected = dm.getByRole('region', { name: 'Selected Effect Marker' })
     const size = selected.getByRole('spinbutton').nth(0)
     await pickEffectMarkerTool(dm, 'Cone')
@@ -37,13 +35,13 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     await dm.mouse.up()
     await expect(selected.getByText('Cone', { exact: true })).toBeVisible()
     // The Map box edits it, so the right panel keeps what it showed.
-    await expect(sidebar.getByRole('region', { name: 'Effect Markers' })).toBeVisible()
+    await expect(effectMarkersList(dm)).toBeVisible()
     await expect(size).toHaveValue('20')
     await expect(selected.getByRole('spinbutton').nth(1)).toHaveValue('45')
 
     // Back in Select with the new marker selected. A click without a drag places the default size; with Alt held at
     // release the tool stays active.
-    await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
     await pickEffectMarkerTool(dm, 'Cone')
     const click = screen(420, 420)
     await dm.mouse.move(click.x, click.y)
@@ -56,12 +54,12 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
 
     // Each creation is one undo step: the new marker goes, so the panel falls back to the Cone tool's options.
     await dm.getByRole('button', { name: 'Undo' }).click()
-    await expect(sidebar.getByRole('region', { name: 'Cone options' })).toBeVisible()
+    await expect(toolOptions(dm, 'Cone')).toBeVisible()
 
     // Esc returns to Select, where the Effect Markers list shows the first marker only.
     await dm.keyboard.press('Escape')
-    await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
-    const listed = sidebar.getByRole('region', { name: 'Effect Markers' }).getByRole('listitem')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    const listed = (await openEffectMarkers(dm)).getByRole('listitem')
     await expect(listed).toHaveCount(1)
     await expect(listed).toContainText('Cone · 20 ft')
   }))

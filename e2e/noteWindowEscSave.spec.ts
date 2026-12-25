@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { notesDrawer } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -133,7 +134,7 @@ test('leaving a Note with unsaved edits offers Save first: it saves and goes on,
       await expect.poll(() => readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\nOwes 5 gp.')
 
       // The Notes drawer: opening another Note offers Save too.
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = notesDrawer(dm)
       const drawerEditor = drawer.getByRole('textbox', { name: 'Note text' })
       await expect(drawerEditor.getByRole('heading', { level: 1 })).toHaveText('Bob')
       await drawerEditor.locator('.cm-line').last().click()

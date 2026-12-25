@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { openLibrary } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -40,8 +41,7 @@ test('opening a Project adds its Stat Blocks to the Library, and a clash asks in
       }, project)
       await dm.evaluate(() => window.dndSplitter.saveProjectAs())
       // The Library drawer is open while the Project opens: it shows what was added without reopening.
-      await dm.getByRole('button', { name: 'Library', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Library' })
+      const drawer = await openLibrary(dm)
       await expect(drawer.getByText('Goblin', { exact: true })).toBeVisible()
       await expect(drawer.getByText('Zaso Bogheart')).toHaveCount(0)
 

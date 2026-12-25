@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openAreas, pickTool, selectedArea, toolOptions } from './dmPanels'
 import { showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -20,12 +21,11 @@ test('an Inverse Area made from the right panel reveals everything outside its S
       await api.dispatch({ type: 'addArea', name: 'Outside', shapes: [{ kind: 'rectangle', from: { x: 980, y: 630 }, to: { x: 1120, y: 770 } }] })
       await api.dispatch({ type: 'centreTableViewRect', centre: { x: 1050, y: 700 } })
     }, png)
-    const sidebar = dm.locator('.sidebar')
-    const areas = sidebar.getByRole('region', { name: 'Areas', exact: true })
+    const areas = await openAreas(dm)
 
     // Make the selected Area cover Outside: the Areas list then marks it inverse.
     await areas.getByText('Outside', { exact: true }).click()
-    const selected = sidebar.getByRole('region', { name: 'Selected Area' })
+    const selected = selectedArea(dm)
     await selected.getByRole('group', { name: 'Covers' }).getByRole('button', { name: 'Outside' }).click()
     await selected.getByRole('button', { name: 'Clear selection' }).click()
     await expect(areas.getByText('inverse', { exact: true })).toHaveCount(1)
@@ -50,7 +50,7 @@ test('an Inverse Area made from the right panel reveals everything outside its S
     await dm.mouse.dblclick(at(1050, 700).x, at(1050, 700).y)
     await expect(areas.getByRole('button', { name: 'Hide Outside' })).toBeVisible()
     await dm.mouse.dblclick(at(300, 300).x, at(300, 300).y)
-    await expect(sidebar.getByRole('region', { name: 'Selected Area' }).getByText('Hidden', { exact: true })).toBeVisible()
+    await expect(selectedArea(dm).getByText('Hidden', { exact: true })).toBeVisible()
   }))
 
 test('Covers Outside while drawing makes the new Area an Inverse Area, then resets', () =>
@@ -63,7 +63,6 @@ test('Covers Outside while drawing makes the new Area an Inverse Area, then rese
       await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Clearing' })
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
     }, png)
-    const sidebar = dm.locator('.sidebar')
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
     const fit = await dm.evaluate(() => {
       const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
@@ -78,10 +77,10 @@ test('Covers Outside while drawing makes the new Area an Inverse Area, then rese
       await dm.mouse.up()
     }
 
-    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Rectangle', exact: true }).click()
-    const options = sidebar.getByRole('region', { name: 'Rectangle options' })
+    await pickTool(dm, 'Rectangle')
+    const options = toolOptions(dm, 'Rectangle')
     const newAreaOutside = options.getByRole('group', { name: 'Covers' }).getByRole('button', { name: 'Outside' })
-    const selectedOutside = sidebar.getByRole('region', { name: 'Selected Area' }).getByRole('group', { name: 'Covers' }).getByRole('button', { name: 'Outside' })
+    const selectedOutside = selectedArea(dm).getByRole('group', { name: 'Covers' }).getByRole('button', { name: 'Outside' })
     await newAreaOutside.click()
     await expect(newAreaOutside).toHaveAttribute('aria-pressed', 'true')
     await drag({ x: 140, y: 140 }, { x: 420, y: 420 })

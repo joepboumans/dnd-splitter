@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { selectedDetails } from './dmPanels'
 import { mapFit, mapFollowed, openNarrowCombatTracker, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -29,7 +30,7 @@ test('the arrow keys move a selected Token one Square per press; players see it 
     const playersToken = () => player.evaluate(() => window.__playerModel?.tokens[0]?.centre ?? null)
     await expect.poll(playersToken).toEqual({ x: 245, y: 245 })
 
-    const detail = dm.getByRole('region', { name: 'Detail window' })
+    const detail = selectedDetails(dm)
     await dm.mouse.click(onPage(245, 245).x, onPage(245, 245).y)
     await expect(detail).toContainText('Goblin 1')
     await dm.keyboard.press('ArrowRight')
@@ -69,7 +70,7 @@ test('with nothing selected the arrow keys pan the DM View one Square', () =>
 
     // The view moved one Square to the right, so the Goblin is drawn one Square further left; nothing to Send.
     await expect(unsent(dm)).toHaveText('Players see everything')
-    const detail = dm.getByRole('region', { name: 'Detail window' })
+    const detail = selectedDetails(dm)
     await dm.mouse.click(onPage(245, 245).x, onPage(245, 245).y)
     await expect(detail).toHaveCount(0)
     await dm.mouse.click(onPage(175, 245).x, onPage(175, 245).y)
@@ -87,7 +88,7 @@ test('in the Table View tool the arrow keys nudge the Table View rectangle, even
     const before = (await playersView())!
 
     await dm.mouse.click(onPage(245, 245).x, onPage(245, 245).y)
-    await expect(dm.getByRole('region', { name: 'Detail window' })).toContainText('Goblin 1')
+    await expect(selectedDetails(dm)).toContainText('Goblin 1')
     await dm.keyboard.press('v')
     await dm.keyboard.press('ArrowDown')
     await send.click()

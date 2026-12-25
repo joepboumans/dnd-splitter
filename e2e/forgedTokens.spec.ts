@@ -1,6 +1,7 @@
 // The Forged look of Tokens (#426): a dark disc with its colour in a band, a pointed turn ring and selection brackets.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Point } from '../src/core/types'
+import { selectedDetails, toolButton } from './dmPanels'
 import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dark, dispatch, hex, is as isNear, onScreen, pictureRound, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
@@ -151,7 +152,7 @@ const CONDITIONS = ['restrained', 'prone', 'poisoned', 'blinded', 'grappled', 'c
 const select = async (dm: Page, centre: Point) => {
   const [at] = await onScreen(dm, [centre])
   await dm.mouse.click(at.x, at.y)
-  await expect(dm.getByRole('region', { name: 'Detail window' })).toContainText('Ogre 1')
+  await expect(selectedDetails(dm)).toContainText('Ogre 1')
   // Off the Map, so nothing is under the mouse.
   await dm.mouse.move(5, 5)
   await mapFollowed(dm)
@@ -210,7 +211,7 @@ test('a selected Token has four corner brackets outside all its rings, on the DM
 
     // Selected Tokens go on being told from others when nothing is selected any more.
     await dm.keyboard.press('Escape')
-    await expect(dm.getByRole('region', { name: 'Detail window' })).toHaveCount(0)
+    await expect(selectedDetails(dm)).toHaveCount(0)
     await mapFollowed(dm)
     await expect.poll(async () => (await brackets(dm)).found.length).toBe(0)
   }))
@@ -297,7 +298,7 @@ test('a Path being drawn starts at its Token’s edge and leaves its label alone
     await scene(app, dm, 420, 420, [{ size: 'medium', at: centre, colour: PICKED }], 0)
     await select(dm, centre)
     await dm.keyboard.press('w')
-    await expect(dm.getByRole('button', { name: 'Path' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolButton(dm, 'Path')).toHaveAttribute('aria-pressed', 'true')
     // Clear of the band, which the brackets do not reach either.
     const inside = async () => {
       const { picture, c, px } = await tokenOn(dm, dm, centre, 34)

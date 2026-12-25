@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { pickTool, toolOptions } from './dmPanels'
 import { mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { playerRow } from './pixels'
 import { solidPng } from './pngFixture'
@@ -51,8 +52,8 @@ test('on a Map with no Areas the Fog tool clears a gap players see after Send; S
       if (shift) await dm.keyboard.up('Shift')
     }
 
-    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Fog', exact: true }).click()
-    const options = dm.locator('.sidebar').getByRole('region', { name: 'Fog options' })
+    await pickTool(dm, 'Fog')
+    const options = toolOptions(dm, 'Fog')
     await expect(options.getByRole('button', { name: 'Rectangle', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await drag(false)
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
