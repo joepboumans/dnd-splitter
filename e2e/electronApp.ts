@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Locator, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
+import { IPC } from '../src/shared/api'
 import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
 
 /**
@@ -25,7 +26,8 @@ export async function withApp(body: (app: ElectronApplication, dm: Page) => Prom
     await body(app, await windowFor(app, 'dm.html'))
   } finally {
     await app.close()
-    if (!keepUserData) rmSync(userData, { recursive: true, force: true })
+    // Windows can hold on to a file for a moment after the app has closed.
+    if (!keepUserData) rmSync(userData, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
   }
 }
 
@@ -49,20 +51,28 @@ function displayForTests(): { env: Record<string, string>; args: string[] } {
   return { env, args: ['--ozone-platform=x11', ...gpu.args] }
 }
 
-/** Waits for the window showing `page` (e.g. `player.html`) and returns it. */
+/**
+ * Waits for the window showing `page` (e.g. `player.html`) and returns it once it is up: the DM View with its Map's
+ * canvas, the Table View window with its first model (null while nothing was Sent). On a busy computer the graphics can
+ * take longer to start than an assertion waits.
+ */
 export async function windowFor(app: ElectronApplication, page: string): Promise<Page> {
   const find = () => app.windows().find((w) => !w.isClosed() && w.url().includes(page))
   await expect.poll(() => !!find(), { timeout: 20_000 }).toBe(true)
-  return find()!
+  const found = find()!
+  if (page === 'dm.html') await found.locator('.map-host canvas').waitFor({ timeout: 20_000 })
+  if (page === 'player.html') await found.waitForFunction(() => window.__playerModel !== undefined, undefined, { timeout: 20_000 })
+  return found
 }
 
 /**
  * The main-process window showing `page`, or a handle to null while there is none. Looked up in the main process,
- * so a window being destroyed (the Table View window switching Mode) never leaves a stale handle.
+ * so a window being destroyed (the Table View window switching Mode) never leaves a stale handle. Its page goes a
+ * moment before the window itself does.
  */
 export function browserWindowShowing(app: ElectronApplication, page: string): Promise<JSHandle<BrowserWindow | null>> {
   return app.evaluateHandle(
-    ({ BrowserWindow }, page) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().includes(page)) ?? null,
+    ({ BrowserWindow }, page) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && !w.webContents.isDestroyed() && w.webContents.getURL().includes(page)) ?? null,
     page,
   )
 }
@@ -149,10 +159,11 @@ export async function startCombat(dm: Page): Promise<void> {
 /**
  * Where points of a `width` x `height` Map are on the DM View while the Map is fitted to the view (at 95%, centred),
  * as it stays until the DM pans or zooms: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
- * coordinates (`dm.mouse`). Measured once, when called: the Map is fitted again when a panel or the detail window opens
- * or closes (#216), so measure again after one does, with `settledMapFit` or `mapPoint`.
+ * coordinates (`dm.mouse`). Measured once, when the Map has followed its column: it is fitted again when a panel or the
+ * detail window opens or closes (#216), so expect that panel to show, then call this again (or use `mapPoint`).
  */
 export async function mapFit(dm: Page, width = 700, height = 700) {
+  await mapFollowed(dm)
   const fit = await dm.evaluate(
     ({ width, height }) => {
       const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
@@ -166,15 +177,9 @@ export async function mapFit(dm: Page, width = 700, height = 700) {
   return { onCanvas, onPage }
 }
 
-/** `mapFit`, once the Map has followed its column. */
-export async function settledMapFit(dm: Page, width = 700, height = 700) {
-  await mapFollowed(dm)
-  return mapFit(dm, width, height)
-}
-
 /** Where a Map point is on the page now, while the Map is fitted (see `mapFit`). */
 export async function mapPoint(dm: Page, x: number, y: number, width = 700, height = 700) {
-  return (await settledMapFit(dm, width, height)).onPage(x, y)
+  return (await mapFit(dm, width, height)).onPage(x, y)
 }
 
 /** Clicks a point of a fitted 700 x 700 Map, where the DM View shows it now. */
@@ -209,6 +214,31 @@ export async function mapFollowed(dm: Page): Promise<void> {
     })))
     return last !== '' && last === before
   }, { intervals: [0, 20, 50] }).toBe(true)
+}
+
+/**
+ * Returns a wait for the Table View window to show what it was last sent, with nothing moving or fading any more. On a
+ * busy computer both the model's arrival and the animations take seconds, and until it arrives the old one is at rest.
+ * Call it once the window shows, before the Send to wait for.
+ */
+export async function followSends(app: ElectronApplication, player: Page): Promise<() => Promise<void>> {
+  const win = await tableViewBrowserWindow(app)
+  const last = await win.evaluateHandle((w, channel) => {
+    const last = { model: '' }
+    const { webContents } = w!
+    const send = webContents.send.bind(webContents)
+    webContents.send = (to: string, ...values: unknown[]) => {
+      if (to === channel) last.model = JSON.stringify(values[0])
+      send(to, ...values)
+    }
+    return last
+  }, IPC.playerModel)
+  return async () => {
+    const model = await last.evaluate((l) => l.model)
+    await expect
+      .poll(() => player.evaluate((model) => JSON.stringify(window.__playerModel) === model && window.__playerSettled!(), model), { timeout: 20_000 })
+      .toBe(true)
+  }
 }
 
 /** Waits for every running CSS transition and animation in `page` to finish, so boxes measured next are final. */

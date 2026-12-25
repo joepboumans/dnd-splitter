@@ -4,7 +4,7 @@ import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { mapPoint, pickEffectMarkerTool, tableViewSettings, settledMapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { mapPoint, pickEffectMarkerTool, tableViewSettings, mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 import type { EffectMarkerInput, Point } from '../src/core/types'
@@ -55,7 +55,7 @@ async function arena(app: ElectronApplication, dm: Page, map: number[] = MAP) {
     place: (marker: EffectMarkerInput) => dm.evaluate((marker) => window.dndSplitter.dispatch({ type: 'addEffectMarker', marker }), marker),
     /** The colours of Map points on each screen. */
     onBoth: async (points: Point[]) => {
-      const { onPage } = await settledMapFit(dm, 1120, 630)
+      const { onPage } = await mapFit(dm, 1120, 630)
       const [onDm, onPlayer] = await Promise.all([pixelsAt(dm, dm, points.map((p) => onPage(p.x, p.y))), pixelsAt(player, dm, points.map(toPlayer))])
       return { dm: onDm, player: onPlayer }
     },

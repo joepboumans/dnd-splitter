@@ -21,6 +21,8 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
       )
       await dm.getByRole('button', { name: 'Notes', exact: true }).click()
       const tree = dm.getByRole('complementary', { name: 'Notes' }).getByRole('list', { name: 'Notes folder' })
+      // The drawer pushes the Map aside.
+      await expect(tree.getByRole('button', { name: 'Bob', exact: true })).toBeVisible()
       const fit = await mapFit(dm, 600, 400)
       const dragToMap = async (name: string, at: { x: number; y: number }) => {
         await tree.getByRole('button', { name, exact: true }).hover()

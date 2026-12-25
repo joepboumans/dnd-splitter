@@ -27,6 +27,8 @@ declare global {
     __playerModel?: TableViewWindowModel | null
     /** Where each Token is drawn right now, by id, as it travels its Path (ADR-0026); read by end-to-end tests. */
     __playerTokenCentres?: Record<string, Point>
+    /** Whether what was Sent is in place: nothing eases, fades or travels any more; read by end-to-end tests. */
+    __playerSettled?: () => boolean
     /** The ids of the Pings drawn in the last frame; read by end-to-end tests. */
     __playerPingsDrawn?: string[]
   }
@@ -196,6 +198,7 @@ async function start() {
     layout()
   }
 
+  window.__playerSettled = () => !(tableViewRect.running || fades.running || glides.running || fog.fading)
   api.onPlayerModel((next, animate) => {
     animations = animate
     receive(next)
