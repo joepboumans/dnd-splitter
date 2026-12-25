@@ -338,8 +338,8 @@ test('Ruler: Esc while aiming a Spell or an Effect Marker keeps it, and it stays
     await expect(remove).toBeHidden()
     await fitAgain()
     await drag([105, 105], [245, 385])
-    // Its red, faded until Sent, left of its Label.
-    const tokenAt = async () => (await both([[222, 385]]))[0][0]
+    // Its red, faded until Sent, in the band along its left edge.
+    const tokenAt = async () => (await both([[213, 385]]))[0][0]
     await expect.poll(async () => (([r, g]) => r - g)(await tokenAt())).toBeGreaterThan(50)
     expect(await playersSee()).toEqual(measured)
   }))
