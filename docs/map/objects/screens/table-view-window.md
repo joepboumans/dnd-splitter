@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-22 3b2d4e4
+status: verified: 2026-12-25 a206df1
 title: Table View window
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."
@@ -22,12 +22,14 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 ## Shape
 
 - `render()` draws the model; nothing Sent yet means `world.visible = false` (black).
+- `tokens` are the Tokens players see at rest. `passingTokens` end under Fog and are drawn only while `TokenGlides` has them on
+  their Path (ADR-0026, #245); `tokens.concealed` leaves out a Token past the Map edge where no Fog covers it.
 - Drawing helpers come from `src/renderer/src/render/` (shared with the DM View); Strip and Handouts from
   `src/renderer/src/player/`.
 - `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md), which comes by itself (`onTheme`).
 
-Citations: `src/renderer/src/player/main.ts:167`; `src/core/types.ts:900`; `src/core/session/index.ts:1247`;
-`src/core/session/state.ts:233`.
+Citations: `src/renderer/src/player/main.ts:159`, `:185`, `:204`; `src/renderer/src/player/transition.ts:125`; `src/core/types.ts:904`;
+`src/core/session/index.ts:1259`; `src/core/session/state.ts:239`.
 
 ## Connected to
 

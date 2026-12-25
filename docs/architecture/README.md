@@ -354,11 +354,11 @@ sequenceDiagram
   Preload->>Main: IPC dm:dispatch
   Main->>Main: refuse while the Table View window is Hidden
   Main->>Session: dispatch(send)
-  Session->>Session: the open Map's sent = snapshotForSend(),<br/>it becomes the shown Map, then drop the Tokens' Paths
+  Session->>Session: the open Map's sent = snapshotForSend(),<br/>it becomes the shown Map, then drop the Tokens' Paths,<br/>in undo and redo too
   Main->>Main: changed(): autosave.schedule() and broadcast()
-  Main-->>Player: model:player (the new Sent state, with each seen Token's Path)
+  Main-->>Player: model:player (the new Sent state, with the Path of each Token<br/>clear of Fog somewhere along it)
   Main-->>DM: model:dm (Unsent Changes cleared) and app:status
-  Note over Player: The first Send ends the black screen.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it<br/>(ADR-0026), other Tokens jump. Another Map switches.
+  Note over Player: The first Send ends the black screen.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it,<br/>under any Fog on the way (ADR-0026), other Tokens<br/>jump. Another Map switches.
 
   Note over DM,Player: Live Effect Marker drag and commit (ADR-0008)
   DM->>Preload: dispatch({ type: 'showInProgressEffectMarker', ... })

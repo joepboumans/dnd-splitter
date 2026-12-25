@@ -1,5 +1,5 @@
 import { CanvasTextMetrics, Container, Graphics, GraphicsContext, Sprite, Text, TextStyle, Texture, type FillStyle } from 'pixi.js'
-import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenConditionMark, TokenMarks } from '../../../core/types'
+import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, Rect, TokenConditionMark, TokenMarks } from '../../../core/types'
 import { conditionIconBlob, tokenImageBlob } from './tokenImage'
 import { INK, INK_ALPHA, strokeEdged } from './edgedLine'
 import { mapColour } from './mapColours'
@@ -51,6 +51,8 @@ export class TokenLayer {
   /** Time on the clock that turns the Concentration rings, in ms. */
   private elapsed = 0
   private draws = 0
+  /** Set by the Table View window: the Tokens to leave out, given all a Token covers with its marks, in Map pixels. */
+  concealed: ((token: DrawnToken, bounds: Rect) => boolean) | null = null
   /** The view scale (screen px per Map px) the Condition Icons were last sized for. */
   private iconScale = 1
 
@@ -65,6 +67,7 @@ export class TokenLayer {
       this.view.addChild(this.drawToken(token, labelRotation))
       this.shapes.addChild(tokenShape(token, labelRotation, this.iconRoom()))
     }
+    this.conceal()
     const icons = tokens.flatMap((t) => (t.marks?.conditions ?? []).flatMap((c) => (c.icon ? [c.icon] : [])))
     this.freeUnused(new Set([...tokens.flatMap((t) => (t.imageId ? [t.imageId] : [])), ...icons]))
     this.freeWounds(new Set(tokens.flatMap((t) => (t.marks?.health ? [t.id] : []))))
@@ -106,6 +109,18 @@ export class TokenLayer {
   moveTo(centres: Map<string, Point>) {
     this.last.tokens = this.last.tokens.map((t) => ({ ...t, centre: centres.get(t.id) ?? t.centre }))
     for (const { children } of [this.view, this.shapes]) this.last.tokens.forEach((t, i) => children[i]?.position.set(t.centre.x, t.centre.y))
+    this.conceal()
+  }
+
+  /** Leaves out the Tokens `concealed` says so for: whenever Tokens were drawn or moved, an image that arrived included. */
+  private conceal() {
+    const { concealed } = this
+    if (!concealed) return
+    this.last.tokens.forEach((t, i) => {
+      const shape = this.shapes.children[i]
+      const { x, y, width, height } = shape.getLocalBounds()
+      this.view.children[i].visible = shape.visible = !concealed(t, { x: t.centre.x + x, y: t.centre.y + y, width, height })
+    })
   }
 
   /** What the size of Condition Icons depends on besides their Token. */
