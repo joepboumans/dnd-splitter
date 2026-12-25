@@ -929,12 +929,12 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 /* Handouts (#319): a shown pin and its card's outline on the DM Map. */
 .note-pin.shown { --pin-paper: var(--accent-ink); --pin-ink: var(--gold); --pin-edge: var(--gold); }
 .note-pin .pin-label svg { vertical-align: -1px; margin-right: 3px; }
-.handout-outline { z-index: 1; pointer-events: auto; cursor: grab; touch-action: none; user-select: none; background: color-mix(in srgb, #f4ecd8 20%, transparent); outline: 2px dashed #ffd27a; box-shadow: none; overflow: visible; }
+.handout-outline { z-index: 1; pointer-events: auto; cursor: grab; touch-action: none; user-select: none; background: color-mix(in srgb, #f4ecd8 20%, transparent); outline: 2px dashed var(--gold); box-shadow: none; overflow: visible; }
 .handout-outline-controls { z-index: 2; pointer-events: none; }
 .handout-outline-content { opacity: 0.55; max-height: inherit; overflow: hidden; }
 .handout-outline-actions { position: absolute; top: 4px; right: 4px; transform-origin: top right; pointer-events: auto; display: flex; gap: 4px; }
 .handout-outline-actions button { display: inline-flex; align-items: center; gap: 4px; }
-.handout-outline-resize { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; transform-origin: center; pointer-events: auto; background: #ffd27a; border: 2px solid #2a2440; border-radius: var(--radius-chip); cursor: nwse-resize; touch-action: none; }
+.handout-outline-resize { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; transform-origin: center; pointer-events: auto; background: var(--gold); border: 2px solid #2a2440; border-radius: var(--radius-chip); cursor: nwse-resize; touch-action: none; }
 /* Resolve duplicates (ADR-0036): each clash's Library and Project versions side by side, each scrolling on its own. */
 .modal.resolve-duplicates { width: 860px; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; }
 .modal.resolve-duplicates .modal-body { min-height: 0; align-items: stretch; }
