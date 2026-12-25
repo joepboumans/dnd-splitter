@@ -10,7 +10,7 @@ For the Strip against the Map: 1280x800 on a dark Map, 1920x1080 on a light one.
 
 ## The bottom edge at 1920x1080
 
-5, 14 and 20 Combatants and the Groups. The text turns when the Strip is full; at Strip size 3 the last cards pile up.
+5, 14 and 20 Combatants and the Groups. The text turns when the Strip is full; at Strip size 3 the cards furthest from the turn pile up, here at both ends: Guard and Cultist lie on top.
 
 ![The bottom edge at 1920x1080](sheets/01-long-edge-1920x1080.jpg)
 
@@ -46,7 +46,7 @@ The same fights, on a dark Map.
 
 ## Everyone in the fight of 14 taking their turn
 
-The Zombie is Dead, so it gets no turn. The Spy has a hidden Health Description.
+The Zombie is Dead, so it gets no turn. The Spy has a hidden Health Description. A long name goes on to more lines, and ◎ goes below a name that leaves it no room.
 
 ![Everyone in the fight of 14 taking their turn](sheets/07-raised-cards.jpg)
 
