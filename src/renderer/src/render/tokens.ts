@@ -1,5 +1,5 @@
 import { CanvasTextMetrics, Container, Graphics, GraphicsContext, Sprite, Text, TextStyle, Texture, type FillStyle } from 'pixi.js'
-import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, TokenConditionMark, TokenMarks } from '../../../core/types'
+import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, Rect, TokenConditionMark, TokenMarks } from '../../../core/types'
 import { conditionIconBlob, tokenImageBlob } from './tokenImage'
 import { INK, INK_ALPHA, strokeEdged } from './edgedLine'
 import { mapColour } from './mapColours'
@@ -106,6 +106,18 @@ export class TokenLayer {
   moveTo(centres: Map<string, Point>) {
     this.last.tokens = this.last.tokens.map((t) => ({ ...t, centre: centres.get(t.id) ?? t.centre }))
     for (const { children } of [this.view, this.shapes]) this.last.tokens.forEach((t, i) => children[i]?.position.set(t.centre.x, t.centre.y))
+  }
+
+  /**
+   * Leaves out the Tokens `hidden` says so for, given all a Token covers with its marks, in Map pixels. Call it
+   * again once Tokens are moved or drawn again.
+   */
+  conceal(hidden: (token: DrawnToken, bounds: Rect) => boolean) {
+    this.last.tokens.forEach((t, i) => {
+      const shape = this.shapes.children[i]
+      const { x, y, width, height } = shape.getLocalBounds()
+      this.view.children[i].visible = shape.visible = !hidden(t, { x: t.centre.x + x, y: t.centre.y + y, width, height })
+    })
   }
 
   /** What the size of Condition Icons depends on besides their Token. */

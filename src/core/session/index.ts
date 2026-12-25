@@ -30,7 +30,6 @@ import type {
 } from '../types'
 import { calibrationFromMapSize } from '../mapSize'
 import { changedFogEdge, DEFAULT_FOG_EDGE, storedFogEdge } from '../fogEdge'
-import { circleOverlapsClearings } from '../clearings'
 import {
   clampConditionIconSize,
   conditionIconId,
@@ -50,7 +49,7 @@ import { SessionMarkerTextures } from './markerTextures'
 import { clampZoom, fitMapZoom, isTableScale, minTableZoom } from '../tableZoom'
 import { concentrationOf } from '../concentration'
 import { mapImageId } from '../contentId'
-import { snapTokenCentre, tokenClearOfFog, tokenSquares } from '../tokens'
+import { circleClearOfFog, pathClearOfFog, snapTokenCentre, tokenSquares } from '../tokens'
 import { effectMarkerView } from '../effectMarkers'
 import { fromSquares, normaliseCalibration, type SquarePosition, toSquares } from '../grid'
 import { frontPieceAt, mapToPiece, pieceBounds, pieceCentre, pieceOrigin, pieceScale, pieceToMap, placeCentredAt, placeRightOf, turnedInPlace, unionRect } from '../mapPieces'
@@ -1210,7 +1209,7 @@ export class Session {
   /** The DM View's state as players would see it if Sent now. */
   private snapshotForSend(): SentState {
     const handouts = liveHandouts(this.openMapState, this.handouts, this.view.sent?.handouts ?? [])
-    return structuredClone({
+    const sent: SentState = structuredClone({
       calibration: this.openMapState.calibration,
       pieces: this.openMapState.pieces,
       areas: this.openMapState.areas,
@@ -1224,6 +1223,13 @@ export class Session {
       tokenHp: this.openMapState.tokenHp,
       ...(handouts.length ? { handouts } : {}),
     })
+    const before = new Map(this.view.sent?.tokens.map((t) => [t.id, t]))
+    for (const t of sent.tokens) {
+      const path = sentPath(t, before.get(t.id), sent)
+      if (path) t.path = path
+      else delete t.path
+    }
+    return sent
   }
 
   private pruneHandoutImages(): void {
@@ -1252,7 +1258,10 @@ export class Session {
     const revealed = new Set(sent.revealedAreaIds)
     const tokens = sent.tokens.filter((t) => tokenVisibleToPlayers(t, sent.areas, revealed, sent.calibration, sent.clearings))
     const conditions = combatConditions(this.ctx, new Set(tokens.map((t) => t.id)))
-    const tokenViews = tokens.map((t) => playerTokenWithMarks(this.ctx, (target) => this.iconOf(target), t, sent.calibration, sent.tokenHp ?? {}))
+    const seen = new Set(tokens)
+    // A Sent Path is clear of Fog somewhere (`sentPath`), so one that ends under Fog is glimpsed on its way.
+    const passing = sent.tokens.filter((t) => t.path && !t.hiddenFromPlayers && !seen.has(t))
+    const view = (t: Token) => playerTokenWithMarks(this.ctx, (target) => this.iconOf(target), t, sent.calibration, sent.tokenHp ?? {})
     return {
       map: this.mapInfo(this.shownMapId!, sent.pieces, sent.calibration),
       // Shown over Fog: the DM placed it for players to read (#319).
@@ -1268,7 +1277,8 @@ export class Session {
       })),
       clearings: structuredClone(sent.clearings ?? []),
       fogEdge: { ...(sent.fogEdge ?? DEFAULT_FOG_EDGE) },
-      tokens: tokenViews,
+      tokens: tokens.map(view),
+      passingTokens: passing.map(view),
       // Live (ADR-0013), but only for Tokens players see, so a Condition never gives away a hidden or fogged one.
       combatConditions: conditions,
       // Effect Markers are live (ADR 0008), but their feet are measured with the Sent Calibration, like the Map,
@@ -1794,9 +1804,20 @@ function playerFacing(ctx: SessionContext, t: Token) {
  * View fading and the Start combat screen's eye-off mark.
  */
 function tokenVisibleToPlayers(t: Token, areas: Area[], revealed: Set<string>, calibration: Calibration, clearings: ClearingStroke[] = []): boolean {
-  const diameter = tokenSquares(t.size) * calibration.pixelsPerSquare
   if (t.hiddenFromPlayers) return false
-  return tokenClearOfFog(t.centre, diameter, areas.filter((a) => revealed.has(a.id))) || circleOverlapsClearings(t.centre, diameter / 2, clearings)
+  return circleClearOfFog(t.centre, tokenSquares(t.size) * calibration.pixelsPerSquare, areas.filter((a) => revealed.has(a.id)), clearings)
+}
+
+/**
+ * The Path the Send `sent` shows players its Token `t` travelling (ADR-0026, #245), from where the Send before had it
+ * (`was`). None for a Token new or hidden from players in either Send, nor for one under the newly Sent Fog all the way.
+ */
+function sentPath(t: Token, was: Token | undefined, sent: SentState): Point[] | undefined {
+  if (!t.path || !was || was.hiddenFromPlayers || t.hiddenFromPlayers) return undefined
+  const path = [{ ...was.centre }, ...t.path.slice(1)]
+  const revealed = new Set(sent.revealedAreaIds)
+  const diameter = tokenSquares(t.size) * sent.calibration.pixelsPerSquare
+  return pathClearOfFog(path, diameter, sent.areas.filter((a) => revealed.has(a.id)), sent.clearings ?? []) ? path : undefined
 }
 
 function quarterTurn(rotation: Rotation): Rotation {

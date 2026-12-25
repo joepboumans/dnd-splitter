@@ -569,8 +569,9 @@ export interface PlayerTokenView {
    */
   marks?: TokenMarks
   /**
-   * The waypoints of the Path its last Send moved it along (ADR-0026), from where it was to `centre`, so the Table
-   * View window can show it travel; unset when that Send moved it any other way or not at all.
+   * The waypoints of the Path its last Send moved it along (ADR-0026), from where the Send before had it to `centre`,
+   * so the Table View window can show it travel; unset when that Send moved it any other way or not at all, and for a
+   * Token that was new, or hidden from players in either Send.
    */
   path?: Point[]
 }
@@ -919,6 +920,11 @@ export interface TableViewWindowModel {
   fogEdge: FogEdge
   /** Tokens players may see: Sent, not hidden from players, and with some part over a revealed Area or a Clearing (ADR-0016, ADR-0030). */
   tokens: PlayerTokenView[]
+  /**
+   * Tokens that end under Fog but are clear of it somewhere along their `path` (ADR-0026, #245): drawn, under the Fog,
+   * only while they travel it. Players do not see them otherwise, so they count for nothing else.
+   */
+  passingTokens: PlayerTokenView[]
   effectMarkers: EffectMarkerView[]
   /** The Marker Textures the DM chose for the Effect Markers (#286, #451); live, like them. */
   markerTextures: ChosenMarkerTextures

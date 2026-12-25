@@ -1,8 +1,9 @@
 // Token geometry and naming (ADR-0010): how big a Token is, where it snaps, what it is called, and whether Fog hides it.
+import { circleOverlapsClearings } from './clearings'
 import { circleOutsidePolygons, circleOverlapsPolygon } from './geometry'
 import { fromSquares, toSquares } from './grid'
 import type { CreatureSize } from './library'
-import type { Calibration, Point } from './types'
+import type { Calibration, ClearingStroke, Point } from './types'
 
 /** How many Squares across a Token of each 5e size is. Tiny is 2.5 ft, centred in its Square. */
 const SQUARES_ACROSS: Record<CreatureSize, number> = { tiny: 0.5, small: 1, medium: 1, large: 2, huge: 3, gargantuan: 4 }
@@ -51,4 +52,26 @@ export function tokenClearOfFog(centre: Point, diameter: number, revealedAreas: 
   return revealedAreas.some((area) =>
     area.inverse ? circleOutsidePolygons(centre, radius, area.shapes.map((s) => s.points)) : area.shapes.some((s) => circleOverlapsPolygon(centre, radius, s.points)),
   )
+}
+
+/** Whether Fog leaves some part of a Token's circle clear at `centre`, by the revealed Areas (ADR-0016) or a Clearing (ADR-0030). */
+export function circleClearOfFog(centre: Point, diameter: number, revealedAreas: RevealedArea[], clearings: ClearingStroke[]): boolean {
+  return tokenClearOfFog(centre, diameter, revealedAreas) || circleOverlapsClearings(centre, diameter / 2, clearings)
+}
+
+/** How often a Path is checked for Fog, per radius of the Token: a glimpse missed in between is under 1% of the radius deep. */
+const PATH_STEPS_PER_RADIUS = 4
+
+/** Whether some part of a Token's circle is clear of Fog somewhere along its Path, so players glimpse it passing (ADR-0026). */
+export function pathClearOfFog(path: Point[], diameter: number, revealedAreas: RevealedArea[], clearings: ClearingStroke[]): boolean {
+  const step = diameter / 2 / PATH_STEPS_PER_RADIUS
+  return path.some((to, i) => {
+    const from = path[Math.max(0, i - 1)]
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / step))
+    for (let k = 1; k <= steps; k++) {
+      const at = { x: from.x + ((to.x - from.x) * k) / steps, y: from.y + ((to.y - from.y) * k) / steps }
+      if (circleClearOfFog(at, diameter, revealedAreas, clearings)) return true
+    }
+    return false
+  })
 }

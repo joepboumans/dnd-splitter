@@ -164,6 +164,7 @@ function model(imageId: string, display: Partial<TableViewWindowModel['display']
     clearings: [],
     fogEdge: DEFAULT_FOG_EDGE,
     tokens: [],
+    passingTokens: [],
     effectMarkers: [],
     markerTextures: { spells: {}, damageTypes: {} },
     gridOverlay: false,
@@ -286,12 +287,81 @@ describe('Tokens travel their Path on Send', () => {
     expect(glides.centre('t')).toEqual(a)
   })
 
-  it('jumps when the screen snaps, or when players had not seen the Token before', () => {
+  it('jumps when the screen snaps', () => {
     const glides = glidesFromA()
-    glides.update([playerToken('t', c, [a, b, c]), playerToken('new', b, [a, b])], 100, { snap: false })
-    expect(glides.centre('new')).toEqual(b)
-    glides.update([playerToken('t', a, [c, a])], 100, { snap: true })
+    glides.update([playerToken('t', c, [a, b, c])], 100, { snap: false })
+    glides.update([playerToken('t', a, [c, a])], 100, { snap: true, passing: [playerToken('u', c, [a, c])] })
     expect(glides.centre('t')).toEqual(a)
+    expect(glides.centre('u')).toBeUndefined()
+    expect(glides.running).toBe(false)
+    // The same Send again is still no news.
+    glides.update([playerToken('t', a, [c, a])], 100, { snap: false, passing: [playerToken('u', c, [a, c])] })
+    expect(glides.running).toBe(false)
+  })
+
+  it('puts a Token players had not seen at its end when it has no Path', () => {
+    const glides = glidesFromA()
+    glides.update([playerToken('t', a), playerToken('new', b)], 100, { snap: false })
+    expect(glides.centre('new')).toEqual(b)
+    expect(glides.running).toBe(false)
+  })
+
+  it('glides a Token out of Fog, which players had not seen, from the start of its Path', () => {
+    const glides = glidesFromA()
+    const send = () => glides.update([playerToken('t', a), playerToken('out', c, [a, b, c])], 100, { snap: false })
+    send()
+    expect(glides.centre('out')).toEqual(a)
+    glides.tick(400)
+    expect(glides.centre('out')).toEqual(b)
+    send()
+    glides.tick(200)
+    expect(glides.centre('out')).toEqual({ x: 250, y: 150 })
+    glides.tick(200)
+    expect(glides.centre('out')).toEqual(c)
+    send()
+    expect(glides.running).toBe(false)
+  })
+
+  it('glides a Token into Fog from where players saw it, and no longer draws it once there', () => {
+    const glides = glidesFromA()
+    const send = () => glides.update([], 100, { snap: false, passing: [playerToken('t', c, [a, b, c])] })
+    send()
+    expect(glides.centre('t')).toEqual(a)
+    glides.tick(400)
+    // The same Send again, during the glide and after it.
+    send()
+    expect(glides.centre('t')).toEqual(b)
+    glides.tick(399)
+    expect(glides.centre('t')).toBeDefined()
+    glides.tick(1)
+    expect(glides.running).toBe(false)
+    expect(glides.centre('t')).toBeUndefined()
+    send()
+    expect(glides.running).toBe(false)
+    expect(glides.centre('t')).toBeUndefined()
+  })
+
+  it('glides a Token from Fog to Fog past what players see, each time it is Sent on a Path', () => {
+    const glides = glidesFromA()
+    const send = (path: Point[]) => glides.update([playerToken('t', a)], 100, { snap: false, passing: [playerToken('by', path[path.length - 1], path)] })
+    send([a, b, c])
+    glides.tick(600)
+    expect(glides.centre('by')).toEqual({ x: 250, y: 150 })
+    glides.tick(200)
+    expect(glides.centre('by')).toBeUndefined()
+
+    send([c, b])
+    expect(glides.centre('by')).toEqual(c)
+    glides.tick(200)
+    expect(glides.centre('by')).toEqual({ x: 250, y: 150 })
+  })
+
+  it('stops drawing a passing Token at once when a new Send no longer has it', () => {
+    const glides = glidesFromA()
+    glides.update([], 100, { snap: false, passing: [playerToken('t', c, [a, b, c])] })
+    glides.tick(200)
+    glides.update([], 100, { snap: false })
+    expect(glides.centre('t')).toBeUndefined()
     expect(glides.running).toBe(false)
   })
 })

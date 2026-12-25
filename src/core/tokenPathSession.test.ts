@@ -178,3 +178,216 @@ describe('the player model and Paths', () => {
     ])
   })
 })
+
+describe('Paths and Fog (#245)', () => {
+  const ogre: StatBlock = { id: 'ogre', name: 'Ogre', size: 'large', ac: 11, hp: 59, speed: '40 ft.' }
+  /** The Hall, clear of Fog from x 500 to 1000 down the whole Map: under Fog at 150, clear at 750, under Fog at 1350. */
+  const hall = { x: 500, y: 0, width: 500, height: 2000 }
+  const [west, inHall, east] = [{ x: 150, y: 150 }, { x: 750, y: 150 }, { x: 1350, y: 150 }]
+
+  function map(rollD20?: () => number) {
+    const session = new Session({ rollD20 })
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(2000, 2000), name: 'Crypt' })
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 100, offsetX: 0, offsetY: 0 } })
+    return session
+  }
+  const area = (session: Session, left: number, right: number) =>
+    session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: left, y: 0 }, to: { x: right, y: 2000 } }] }).createdId!
+  const reveal = (session: Session, id: string, revealed = true) => session.dispatch({ type: 'setRevealed', areaIds: [id], revealed })
+  const place = (session: Session, at: { x: number; y: number }, statBlock = goblin) => session.dispatch({ type: 'addToken', statBlock, at }).createdId!
+  const go = (session: Session, tokenId: string, ...waypoints: { x: number; y: number }[]) => session.dispatch({ type: 'moveTokenAlongPath', tokenId, waypoints })
+  const hide = (session: Session, tokenId: string, hiddenFromPlayers: boolean) => session.dispatch({ type: 'updateToken', tokenId, changes: { hiddenFromPlayers } })
+  const send = (session: Session) => session.dispatch({ type: 'send' })
+  const passing = (session: Session) => session.playerModel()!.passingTokens
+
+  /** The three ways the Hall can be clear of Fog. */
+  const clearHall: Record<string, (session: Session) => void> = {
+    'a revealed Area': (session) => reveal(session, area(session, 500, 1000)),
+    'a Clearing': (session) => session.dispatch({ type: 'addClearingStroke', stroke: { op: 'clear', kind: 'rectangle', ...hall } }),
+    'an Inverse Area': (session) => {
+      const rest = session.dispatch({
+        type: 'addArea',
+        name: 'Rest',
+        inverse: true,
+        shapes: [
+          { kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 500, y: 2000 } },
+          { kind: 'rectangle', from: { x: 1000, y: 0 }, to: { x: 2000, y: 2000 } },
+        ],
+      }).createdId!
+      reveal(session, rest)
+    },
+  }
+
+  describe.each(Object.entries(clearHall))('through %s', (_name, clear) => {
+    function sentAt(at: { x: number; y: number }) {
+      const session = map()
+      clear(session)
+      const id = place(session, at)
+      send(session)
+      return { session, id }
+    }
+
+    it('carries a Token going into Fog as passing, not as one players see', () => {
+      const { session, id } = sentAt(inHall)
+      go(session, id, east)
+      send(session)
+
+      expect(session.playerModel()!.tokens).toEqual([])
+      expect(passing(session)).toMatchObject([{ id, label: 'G1', path: [inHall, east] }])
+    })
+
+    it('carries the whole Path of a Token coming out of Fog', () => {
+      const { session, id } = sentAt(west)
+      expect(session.playerModel()!.tokens).toEqual([])
+      go(session, id, inHall)
+      send(session)
+
+      expect(playersToken(session, id)?.path).toEqual([west, inHall])
+      expect(passing(session)).toEqual([])
+    })
+
+    it('carries a Token crossing from Fog to Fog as passing', () => {
+      const { session, id } = sentAt(west)
+      go(session, id, inHall, east)
+      send(session)
+
+      expect(session.playerModel()!.tokens).toEqual([])
+      expect(passing(session)).toMatchObject([{ id, path: [west, inHall, east] }])
+    })
+
+    it('carries nothing of a Token whose Path stays under Fog', () => {
+      const { session, id } = sentAt(west)
+      go(session, id, { x: 350, y: 150 }, { x: 350, y: 950 })
+      send(session)
+
+      expect(JSON.stringify(session.playerModel())).not.toContain(id)
+      expect(JSON.stringify(session.playerModel())).not.toContain('"path"')
+    })
+  })
+
+  it('finds a glimpse of only the edge of the circle, between waypoints', () => {
+    const session = map()
+    session.dispatch({ type: 'addClearingStroke', stroke: { op: 'clear', kind: 'circle', centre: { x: 750, y: 205 }, radius: 10 } })
+    const id = place(session, west)
+    send(session)
+    go(session, id, east)
+    send(session)
+    expect(passing(session)).toMatchObject([{ id }])
+
+    // One Square further up, the circle passes the same Clearing by.
+    const other = map()
+    other.dispatch({ type: 'addClearingStroke', stroke: { op: 'clear', kind: 'circle', centre: { x: 750, y: 305 }, radius: 10 } })
+    const missed = place(other, west)
+    send(other)
+    go(other, missed, east)
+    send(other)
+    expect(passing(other)).toEqual([])
+  })
+
+  it('goes by where players last had the Token, when a drag came before the Path', () => {
+    const session = map()
+    clearHall['a revealed Area'](session)
+    const id = place(session, west)
+    send(session)
+    session.dispatch({ type: 'moveToken', tokenId: id, to: east })
+    go(session, id, { x: 1550, y: 150 })
+    send(session)
+
+    expect(passing(session)).toMatchObject([{ id, path: [west, { x: 1550, y: 150 }] }])
+  })
+
+  it.each([
+    ['before', true, false],
+    ['after', false, true],
+    ['before and after', true, true],
+  ])('carries no Path of a Token hidden from players %s the Send', (_when, before, after) => {
+    const session = map()
+    clearHall['a revealed Area'](session)
+    const [out, into] = [place(session, west), place(session, inHall)]
+    for (const id of [out, into]) hide(session, id, before)
+    send(session)
+    go(session, out, inHall)
+    go(session, into, east)
+    for (const id of [out, into]) hide(session, id, after)
+    send(session)
+
+    expect(JSON.stringify(session.playerModel())).not.toContain('"path"')
+    expect(passing(session)).toEqual([])
+    // One unhidden by this Send is just there, if its end is clear of Fog.
+    expect(session.playerModel()!.tokens.map((t) => [t.id, t.centre])).toEqual(after ? [] : [[out, inHall]])
+  })
+
+  it('goes by the Fog of the same Send, for the whole Path', () => {
+    const session = map()
+    const id = area(session, 500, 1000)
+    const crossing = place(session, west)
+    send(session)
+    go(session, crossing, east)
+    reveal(session, id)
+    send(session)
+    expect(passing(session)).toMatchObject([{ id: crossing }])
+
+    const hidden = map()
+    const room = area(hidden, 500, 1000)
+    reveal(hidden, room)
+    const leaving = place(hidden, inHall)
+    send(hidden)
+    go(hidden, leaving, east)
+    reveal(hidden, room, false)
+    send(hidden)
+    expect(JSON.stringify(hidden.playerModel())).not.toContain(leaving)
+  })
+
+  it('carries no Path of a Token that was not in the previous Send', () => {
+    const session = map()
+    clearHall['a revealed Area'](session)
+    send(session)
+    const [out, into] = [place(session, west), place(session, inHall)]
+    go(session, out, inHall)
+    go(session, into, east)
+    send(session)
+
+    expect(playersToken(session, out)).toMatchObject({ centre: inHall })
+    expect(playersToken(session, out)).not.toHaveProperty('path')
+    expect(passing(session)).toEqual([])
+  })
+
+  it('jumps a dragged Token into and out of Fog as before, and forgets the passing one on the next Send', () => {
+    const session = map()
+    clearHall['a revealed Area'](session)
+    const id = place(session, inHall)
+    send(session)
+    session.dispatch({ type: 'moveToken', tokenId: id, to: east })
+    send(session)
+    expect(JSON.stringify(session.playerModel())).not.toContain(id)
+
+    go(session, id, west)
+    send(session)
+    expect(passing(session)).toHaveLength(1)
+    send(session)
+    expect(passing(session)).toEqual([])
+  })
+
+  it('in Combat, a glimpse adds no card, no Conditions on the Strip and no Ping, and the DM View fades it', () => {
+    const session = map(() => 10)
+    clearHall['a revealed Area'](session)
+    const id = place(session, west)
+    place(session, inHall, ogre)
+    send(session)
+    session.dispatch({ type: 'startCombat', tokenIds: session.dmModel().tokens.map((t) => t.id) })
+    const combatantId = tokenOf(session, id).combatantId!
+    session.dispatch({ type: 'addCondition', combatantId, condition: 'poisoned' })
+    go(session, id, east)
+    send(session)
+    session.dispatch({ type: 'ping', target: { tokenId: id } })
+
+    const model = session.playerModel()!
+    expect(model.passingTokens.map((t) => t.id)).toEqual([id])
+    // Its marks go with it, under the Fog, as players see them on any Token.
+    expect(model.passingTokens[0].marks?.conditions).toMatchObject([{ condition: 'poisoned' }])
+    expect(model.combat!.combatants.map((c) => c.name)).toEqual(['O1'])
+    expect(model.combatConditions).toEqual({})
+    expect(model.pings).toEqual([])
+    expect(tokenOf(session, id).visibleToPlayers).toBe(false)
+  })
+})
