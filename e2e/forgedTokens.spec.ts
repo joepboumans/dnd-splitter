@@ -314,7 +314,8 @@ test('a Path being drawn starts at its Token’s edge and leaves its label alone
 
 test('Tiny to Gargantuan Tokens read well with and without an image, wounded, Concentrating or Dead, also on a turned table, with health the same in every Theme (#426)', () =>
   withApp(async (app, dm) => {
-    const sizes = [['tiny', 50, 17.5], ['medium', 150, 35], ['large', 300, 70], ['huge', 540, 105], ['gargantuan', 950, 140]] as const
+    // The large one stands clear of the huge one's Concentration ring, which turns.
+    const sizes = [['tiny', 50, 17.5], ['medium', 150, 35], ['large', 296, 70], ['huge', 540, 105], ['gargantuan', 950, 140]] as const
     const colours = [undefined, '#5b8c3a', PICKED, '#3a6ea5', undefined]
     const tokens = [250, 670].flatMap((y, row) => sizes.map(([size, x], i): Placed => ({ size, at: { x, y }, image: row === 1, colour: colours[(i + row) % 5] })))
     const { player, ids } = await scene(app, dm, 1200, 840, tokens)
@@ -369,7 +370,13 @@ test('Tiny to Gargantuan Tokens read well with and without an image, wounded, Co
       }
       return seen
     }
-    const before = await health()
+    // Now and then one frame is a shade off in a few pixels: only what is seen twice in a row is compared with.
+    let before = await health()
+    await expect.poll(async () => {
+      const last = before
+      before = await health()
+      return before.join() === last.join()
+    }, { message: 'health looks the same twice in a row' }).toBe(true)
     expect(before).toContain(C.hurt)
     expect(before).toContain(C.blood)
     for (const theme of ['Dark', 'Light', 'Parchment', 'High contrast']) {
