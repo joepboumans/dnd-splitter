@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test'
 import { DARK, READY_MADE_THEMES, type Theme } from '../src/shared/theme'
 import { openNarrowCombatTracker, settled, startCombat, withApp } from './electronApp'
+import { contrast, dispatch, rgba } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -21,65 +22,48 @@ const WORDS = [
 const HIDDEN = 'rgb(180, 186, 200)'
 
 /** The word's colour and its WCAG contrast with what is really behind it: the first solid ground, and all see-through ones on it. */
-const look = (button: Locator) =>
-  button.evaluate((el) => {
-    const rgba = (css: string) => {
-      const [r, g, b, a = 1] = css.match(/[\d.]+/g)!.map(Number)
-      return [r, g, b, a]
-    }
-    const over = (top: number[], ground: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + ground[i] * (1 - top[3]))
-    const luminance = (colour: number[]) => {
-      const [r, g, b] = colour.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4))
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b
-    }
-    const grounds: number[][] = []
+const readability = async (button: Locator) => {
+  const { colour, opacity, grounds } = await button.evaluate((el) => {
+    const grounds: string[] = []
     let opacity = 1
     for (let e: Element | null = el; e; e = e.parentElement) {
       const style = getComputedStyle(e)
-      grounds.push(rgba(style.backgroundColor))
+      grounds.push(style.backgroundColor)
       opacity *= Number(style.opacity)
     }
-    const ground = grounds.reduceRight((below, top) => over(top, below), [255, 255, 255])
-    const colour = getComputedStyle(el).color
-    const [light, dark] = [luminance(over(rgba(colour), ground)), luminance(ground)].sort((a, b) => b - a)
-    return { colour, opacity, contrast: (light + 0.05) / (dark + 0.05) }
+    return { colour: getComputedStyle(el).color, opacity, grounds }
   })
+  const over = (top: number[], ground: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + ground[i] * (1 - top[3]))
+  const ground = grounds.map(rgba).reduceRight((below, top) => over(top, below), [255, 255, 255])
+  return { colour, opacity, contrast: contrast(over(rgba(colour), ground), ground) }
+}
 
 test('every health word reads in every Theme, in the same colour, at rest, hovered and pressed (#460)', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const tracker = await openNarrowCombatTracker(dm)
-    const tokenId = await dm.evaluate(async (bytes) => {
-      const api = window.dndSplitter
-      const ogre = { id: 'ogre', name: 'Ogre', size: 'large', ac: 11, hp: 20, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } } as const
-      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
-      const token = await api.dispatch({ type: 'addToken', statBlock: ogre, at: { x: 315, y: 315 } })
-      if (!token.ok) throw new Error('No Token')
-      return token.result.createdId!
-    }, [...solidPng(700, 700, [60, 90, 60])])
+    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' }), [...solidPng(700, 700, [60, 90, 60])])
+    const ogre = { id: 'ogre', name: 'Ogre', size: 'large', ac: 11, hp: 20, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } } as const
+    const tokenId = await dispatch(dm, { type: 'addToken', statBlock: ogre, at: { x: 315, y: 315 } })
     await tracker.getByRole('listitem', { name: 'Ogre 1', exact: true }).locator('.row-name').click()
     const details = dm.getByRole('region', { name: 'Detail window' })
     const button = details.getByRole('button', { name: /^(Hide|Show) the Health Description of Ogre 1$/ })
     await expect(button).toBeVisible()
 
-    const table: Record<string, string> = {}
     const check = async (where: string, themes: Theme[]) => {
       for (const theme of themes) {
-        await dm.evaluate((t) => window.dndSplitter.setAppearance({ themeName: t.name, custom: t.name === 'Pale' ? [t] : [] }), theme)
+        await dm.evaluate(({ theme, own }) => window.dndSplitter.setAppearance({ themeName: theme.name, custom: own ? [theme] : [] }), { theme, own: theme.name === PALE.name })
         await expect.poll(() => dm.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--panel-2'))).toBe(theme.colours['panel-2'])
         for (const { word, hp, colour } of WORDS) {
           for (const hidden of [false, true]) {
-            await dm.evaluate(async ([tokenId, current, hidden]) => {
-              await window.dndSplitter.dispatch({ type: 'setHp', tokenId, hp: { current } })
-              await window.dndSplitter.dispatch({ type: 'setHealthHidden', tokenId, hidden })
-            }, [tokenId, hp, hidden] as const)
+            await dispatch(dm, { type: 'setHp', tokenId, hp: { current: hp } })
+            await dispatch(dm, { type: 'setHealthHidden', tokenId, hidden })
             await expect(button).toHaveText(word)
             await expect(button).toHaveAccessibleName(`${hidden ? 'Show' : 'Hide'} the Health Description of Ogre 1`)
             const measure = async (state: string) => {
               await settled(dm)
-              const seen = await look(button)
+              const seen = await readability(button)
               const name = `${where}, ${theme.name}, ${word}${hidden ? ' (hidden)' : ''}, ${state}`
-              table[name] = seen.contrast.toFixed(1)
               expect.soft(seen.contrast, `contrast: ${name}`).toBeGreaterThanOrEqual(4.5)
               expect.soft(seen, name).toMatchObject({ colour: hidden ? HIDDEN : colour, opacity: 1 })
             }
@@ -107,10 +91,9 @@ test('every health word reads in every Theme, in the same colour, at rest, hover
     await check('out of Combat', [...READY_MADE_THEMES, PALE])
 
     // In Combat the word stands among the combat controls instead.
-    await dm.evaluate((tokenId) => window.dndSplitter.dispatch({ type: 'setHp', tokenId, hp: { current: 20 } }), tokenId)
+    await dispatch(dm, { type: 'setHp', tokenId, hp: { current: 20 } })
     await startCombat(dm)
     await tracker.getByRole('listitem', { name: 'Ogre 1', exact: true }).locator('.row-name').click()
     await expect(details.locator('.combatant-controls').locator('.health-word')).toBeVisible()
     await check('in Combat', READY_MADE_THEMES.filter((t) => t.name === 'Light'))
-    if (shots) console.log(JSON.stringify(table, null, 1))
   }))
