@@ -412,6 +412,11 @@ export class FogLayer {
     this.showOutside()
   }
 
+  /** Whether an Area is still fading open. */
+  get fading(): boolean {
+    return [...this.holes.values()].some((h) => h.opening < h.target)
+  }
+
   /** Call it once everything that is drawn, the view it is drawn in included, is in place for the frame. */
   tick(deltaMs: number) {
     this.elapsed += deltaMs / 1000

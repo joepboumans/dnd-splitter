@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, FogEdge, Point } from '../src/core/types'
-import { mapFit, settledMapFit, tableViewSettings, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
+import { followSends, mapFit, tableViewSettings, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { pixelsAt, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -121,12 +121,12 @@ async function paleMap(app: ElectronApplication, dm: Page, { width, height } = M
   await dispatch({ type: 'fitTableViewRectToMap' })
   await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
+  const sentArrived = await followSends(app, player)
   await dispatch({ type: 'send' })
-  await expect.poll(() => player.evaluate(() => !!window.__playerModel)).toBe(true)
+  await sentArrived()
   const send = async () => {
     await dispatch({ type: 'send' })
-    // A reveal has faded open, and the last Send is drawn.
-    await player.waitForTimeout(1500)
+    await sentArrived()
   }
   return { player, dispatch, send }
 }
@@ -301,7 +301,7 @@ test('Curling mist moves on the Table View window unless its speed is 0, and nev
     // On the DM View the Fog is a tint: about 113 to the Map's 230, so 170 tells them apart. Pixels on lines there
     // differ by up to 16 from one frame to the next with nothing going on, so two whole screenshots are not always the
     // same (#444).
-    const { onPage } = await settledMapFit(dm, MAP.width, MAP.height)
+    const { onPage } = await mapFit(dm, MAP.width, MAP.height)
     const onDm = await beforeAndAfter(dm, mistPoints((p) => onPage(p.x, p.y)))
     const tinted = onDm.filter(([before]) => before < 170).length
     expect(tinted, 'the points take in Fog').toBeGreaterThan(20)

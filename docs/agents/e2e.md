@@ -53,22 +53,23 @@ Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in 
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
 images.
 
+## Waiting
+
+A busy computer takes seconds over what takes milliseconds alone, so wait for the thing itself, never for a time:
+
+- **Where the Map is**: `mapFit` and `mapPoint` wait until the Map has followed its panels. Expect a panel you opened to
+  show first, and measure again after the next one opens or closes.
+- **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
+- **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window with
+  its first model.
+
 ## Known flaky tests
 
 These fail now and then with no change behind it. When one fails, run that spec alone: a pass there means the flake.
 Any other failure is real.
 
-- `tableView.spec.ts`: "the DM can show and hide the Table View window…"
-- `tableView.spec.ts`: "Enter Sends…", under the load of a parallel run on Windows: 5 s was too short for the Table
-  View's first model, once (8 of 8 alone)
-- `notePins.spec.ts`: dragging tree items onto the Map, about 1 run in 5; "the DM pins Notes from the tree…" (line 8)
-  failed in 4 of 7 full runs on Windows, with 4 apps at once as well as with more
-- `fogEdge.spec.ts`: one failure seen at line 193
 - `fogEdge.spec.ts`: "Curling mist moves on the Table View window…", one failure in 240 runs on Windows: the Map on
   the DM View seems to have shifted between two screenshots, cause unknown
-- `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", under the load of a parallel run
-- `arrowKeys.spec.ts`: "in the Table View tool the arrow keys nudge…", under the load of a parallel run
-- `markerTextures.spec.ts`: "a Spell is aimed as a blue placer…", under the load of a parallel run: the Map's canvas, which waits
-  for the graphics to start, was not there within 5 s
-- `motion.spec.ts`: "a control responds to hover and press in 80 ms", under the load of runs in other worktrees
-- `ruler.spec.ts`: "reads on a light Map…" runs past its 60 s under the load of a parallel run on Windows (13 s alone)
+- `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", `arrowKeys.spec.ts`: "in the Table View tool the
+  arrow keys nudge…" and `motion.spec.ts`: "a control responds to hover and press in 80 ms", each seen once or twice
+  beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
