@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openConditionsBox, tableViewSettings, putCondition, withApp } from './electronApp'
+import { openLibrary, selectedDetails, openTableViewSettings } from './dmPanels'
+import { openConditionsBox, putCondition, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** Screenshots for review go here when CONDITIONS_BOX_SCREENSHOTS names a folder. */
@@ -49,7 +50,7 @@ test('the Conditions box opens beside a Combat Tracker row’s + or the Detail w
     await expect(dm.locator('.modal-backdrop')).toHaveCount(0)
     // The + opens only the box: it neither selects the row nor opens its Detail window.
     await expect(row('Goblin 2')).not.toHaveClass(/\bselected\b/)
-    await expect(dm.getByRole('region', { name: 'Detail window' })).toHaveCount(0)
+    await expect(selectedDetails(dm)).toHaveCount(0)
     await shot(dm, 'box-from-tracker-row')
     // Esc closes it and focus goes back to the +.
     await dm.keyboard.press('Escape')
@@ -70,13 +71,13 @@ test('the Conditions box opens beside a Combat Tracker row’s + or the Detail w
 
     // The calmer Detail window: chips and one + Condition… button.
     await row('Goblin 1').locator('.row-name').click()
-    const detail = dm.getByRole('region', { name: 'Detail window' })
+    const detail = selectedDetails(dm)
     await expect(detail.getByRole('button', { name: '+ Condition…' })).toBeVisible()
     await expect(detail.getByPlaceholder('Tag (DM only)')).toHaveCount(0)
     await shot(dm, 'detail-window')
 
     // With the Fog Edge and Backdrop menu open, Esc closes only the box: from step 2 back to step 1, then the box.
-    await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     const fogMenu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
     await expect(fogMenu).toBeVisible()
     box = await openConditionsBox(dm, 'Goblin 1')
@@ -115,7 +116,7 @@ test('the Conditions box ticks Tags, replaces Concentrating through step 2, and 
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const { row } = await fight(dm)
     await row('Goblin 1').locator('.row-name').click()
-    const chips = dm.getByRole('region', { name: 'Detail window' }).getByRole('list', { name: 'Conditions on Goblin 1' }).getByRole('listitem')
+    const chips = selectedDetails(dm).getByRole('list', { name: 'Conditions on Goblin 1' }).getByRole('listitem')
     const option = (box: Locator, name: string) => box.getByRole('listbox', { name: 'Conditions to choose from' }).getByRole('option', { name, exact: true })
 
     // A Tag already on is ticked; typing it again offers no second one, and choosing it takes it off.
@@ -179,8 +180,7 @@ test('the Conditions box ticks Tags, replaces Concentrating through step 2, and 
     await dm.keyboard.press('Escape')
 
     // The Library's Conditions tab.
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
+    const library = await openLibrary(dm)
     await library.getByRole('tab', { name: 'Conditions' }).click()
     await expect(library.getByRole('textbox', { name: 'Description of Glowing' })).toHaveValue('Sheds dim light')
     await shot(dm, 'library-conditions-tab')

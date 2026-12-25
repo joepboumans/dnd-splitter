@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { libraryDrawer, openNotes } from './dmPanels'
 import { showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -13,8 +14,7 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
   try {
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
       const editor = drawer.getByRole('textbox', { name: 'Note text' })
       await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Plans')
@@ -58,7 +58,7 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
       const prone = dm.getByRole('dialog', { name: 'Note window Prone' })
       await expect(prone.getByLabel('Prone Condition')).toContainText('A 5e condition.')
       await prone.getByRole('button', { name: 'Open in drawer' }).click()
-      await expect(dm.getByRole('complementary', { name: 'Library' }).locator('tr[aria-current="true"]')).toContainText('Prone')
+      await expect(libraryDrawer(dm).locator('tr[aria-current="true"]')).toContainText('Prone')
       await expect(prone).toHaveCount(0)
       await dm.getByRole('dialog', { name: 'Note window Goblin' }).getByRole('button', { name: 'Close' }).click()
 

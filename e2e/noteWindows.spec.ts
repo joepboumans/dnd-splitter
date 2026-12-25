@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { notesDrawer } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -61,7 +62,7 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
       // The pin's split button: Open in drawer.
       await dm.getByRole('button', { name: 'Note Pin Bob' }).hover()
       await dm.getByRole('button', { name: 'Open Bob in the Notes drawer' }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = notesDrawer(dm)
       await expect(drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('Bob')
       await expect(windows).toHaveCount(2)
 

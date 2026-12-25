@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { openNotes } from './dmPanels'
 import { withApp } from './electronApp'
 
 test('the formatting bar, / menu and shortcuts write Markdown, and ticks keep their style (#309)', async () => {
@@ -10,8 +11,7 @@ test('the formatting bar, / menu and shortcuts write Markdown, and ticks keep th
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
       const editor = drawer.getByRole('textbox', { name: 'Note text' })
       const bar = drawer.getByRole('toolbar', { name: 'Formatting' })

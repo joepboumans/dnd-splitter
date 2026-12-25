@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { notesDrawer, panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 
 test('Tab switches the Notes search to All text; Shift+Enter opens the Note in the drawer at the matching line', async () => {
@@ -12,9 +13,9 @@ test('Tab switches the Notes search to All text; Shift+Enter opens the Note in t
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = notesDrawer(dm)
       const reader = drawer.getByRole('textbox', { name: 'Note text' })
-      await expect(dm.getByRole('button', { name: 'Notes', exact: true })).toBeVisible()
+      await expect(panelButton(dm, 'Notes')).toBeVisible()
 
       await dm.keyboard.press('Control+Space')
       const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })

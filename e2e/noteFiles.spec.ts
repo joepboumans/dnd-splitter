@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
+import { openNotes } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -35,8 +36,7 @@ test('the DM drops an image and a PDF onto a Note, pastes a screenshot, drops a 
         shell.openPath = async (path: string) => ((globalThis as { opened?: string[] }).opened!.push(path), '')
       })
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       await tree.getByRole('button', { name: 'Cave' }).click()
       const editor = drawer.getByRole('textbox', { name: 'Note text' })
@@ -98,8 +98,7 @@ test('the DM adds files with Add file… in a Note and Add files here… on a tr
           dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog
         }, filePaths)
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       await tree.getByRole('button', { name: 'Cave' }).click()
       const editor = drawer.getByRole('textbox', { name: 'Note text' })

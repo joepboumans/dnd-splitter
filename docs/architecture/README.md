@@ -109,6 +109,7 @@ flowchart TB
 
   subgraph dm["DM renderer (src/renderer/src/dm)"]
     dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
+    dmArrangement["panelArrangement<br/>what is open where: drawers, right panel,<br/>Combat Tracker, Detail window, their widths"]
     dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
@@ -135,6 +136,7 @@ flowchart TB
   end
 
   dmMain --> dmMap
+  dmMain --> dmArrangement
   dmMain --> dmPins
   dmPins --> dmMap
   dmPins --> dmHandouts
@@ -185,6 +187,7 @@ flowchart TB
   notionImport --> api
   displayParts --> domain
 
+  dmArrangement --> sharedParts
   dmMain --> types
   dmMain --> api
   dmMap --> domain

@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { closeLibrary, libraryDrawer, notesDrawer, openLibrary, panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 
 test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note in a Note window, Shift+Enter in the drawer, a Spell in the Library with Shift+Enter (#330, #337)', async () => {
@@ -14,12 +15,12 @@ test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Searing Fan', shape: 'cone', size: 15 } }))
       // The Library is read again when its drawer closes.
-      await dm.keyboard.press('l')
-      await dm.keyboard.press('l')
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      await openLibrary(dm)
+      await closeLibrary(dm)
+      const drawer = notesDrawer(dm)
       const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
 
-      await expect(dm.getByRole('button', { name: 'Notes', exact: true })).toBeVisible()
+      await expect(panelButton(dm, 'Notes')).toBeVisible()
       // A bare Space does not open it.
       await dm.keyboard.press('Space')
       await expect(search).toHaveCount(0)
@@ -49,7 +50,7 @@ test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note
       await expect(spell).toContainText('Spell')
       await expect(spell).toContainText('Searing Fan')
       await search.press('Shift+Enter')
-      const library = dm.getByRole('complementary', { name: 'Library' })
+      const library = libraryDrawer(dm)
       await expect(library.locator('.library-spell-list li.selected')).toContainText('Searing Fan')
 
       // Esc and a click outside close it.

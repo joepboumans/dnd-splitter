@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, tableViewBrowserWindow, tableViewSettings, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
+import { openAreas, pickTool, openTableViewSettings } from './dmPanels'
+import { mapFit, tableViewBrowserWindow, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const hasTableViewWindow = async (app: ElectronApplication) => (await tableViewBrowserWindow(app)).evaluate((w) => !!w)
@@ -22,7 +23,7 @@ async function importGridMap(dm: Page, name: string) {
 test('every Table View window setting fits the dialog, at its default width and at 280 px', () =>
   withApp(async (_app, dm) => {
     await importGridMap(dm, 'Fits')
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     // A long monitor name, as a real second monitor gives, so the dropdown is at its widest.
     await settings.getByLabel('Table Display').evaluate((select) => {
       const option = document.createElement('option')
@@ -54,8 +55,8 @@ test('the DM can show and hide the Table View window, and its X hides it in Wind
     }, png)
 
     // Show and Hide live in the Table View settings dialog; Show opens it on the Table Display picked there and closes it.
-    const show = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Show Table View' })
-    const hide = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Hide Table View' })
+    const show = async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Show Table View' })
+    const hide = async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Hide Table View' })
     const send = dm.getByRole('button', { name: /^Send/ })
 
     // Show → Hide. Showing asks nothing more: no second monitor picker.
@@ -120,7 +121,7 @@ test('Enter Sends, even with a button focused, which it does not press again', (
     await expect(unsent(dm)).toHaveText('Players see everything')
 
     // A reveal, then Enter: the Table View window shows it.
-    const areas = dm.getByRole('region', { name: 'Areas' })
+    const areas = await openAreas(dm)
     await areas.getByRole('button', { name: 'Reveal Hall' }).click()
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
     // Focus is still on the button just clicked (now Hide Hall): Enter Sends instead of pressing it again, so the Hall
@@ -160,7 +161,7 @@ test('Enter finishes a Polygon being drawn instead of Sending, and does nothing 
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
 
     // Two corners: Enter neither finishes the Polygon nor Sends.
-    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Polygon', exact: true }).click()
+    await pickTool(dm, 'Polygon')
     await corner(280, 280)
     await corner(420, 280)
     await dm.keyboard.press('Enter')

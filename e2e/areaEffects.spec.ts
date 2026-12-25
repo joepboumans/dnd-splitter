@@ -1,4 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { selectedDetails } from './dmPanels'
 import { mapFit, mapPoint, openNarrowCombatTracker, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 import type { StatBlock } from '../src/core/library'
@@ -39,7 +40,7 @@ async function placeFireBreath(app: ElectronApplication, dm: Page) {
 
   await startCombat(dm)
   await tracker.getByRole('listitem', { name: 'Adult Red Dragon 1', exact: true }).locator('.row-name').click()
-  await dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: 'Place Fire Breath' }).click()
+  await selectedDetails(dm).getByRole('button', { name: 'Place Fire Breath' }).click()
 
   // Straight above the dragon: the cone points up, and players watch it before it is dropped.
   const above = await mapPoint(dm, 385, 100)
@@ -127,7 +128,7 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
     await expect(who).toContainText('Adult Red Dragon 1')
     await expect(who).toContainText('AC 19')
     await expect(who).toContainText('256/256')
-    await expect(dm.getByRole('region', { name: 'Detail window' })).toHaveCount(0)
+    await expect(selectedDetails(dm)).toHaveCount(0)
     const actions = turnBox.getByRole('region', { name: 'Actions' })
     await expect(actions).toContainText('Fire Breath (Recharge 5–6) 63 (18d6) fire · DC 21 Dexterity')
 

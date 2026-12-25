@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { openNotes } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -37,8 +38,7 @@ test('Ctrl+S saves the Note last worked in from anywhere on the DM View: a Note 
       await expect.poll(read('Bob.md')).toBe('# Bob\nOwes 5 gp.')
       await expect(bob.getByRole('button', { name: 'Save' })).toBeDisabled()
 
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       await tree.getByRole('button', { name: 'Inn' }).click()
       const drawerEditor = drawer.getByRole('textbox', { name: 'Note text' })

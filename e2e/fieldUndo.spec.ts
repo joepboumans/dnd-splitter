@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { selectedDetails } from './dmPanels'
 import { openNarrowCombatTracker, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -18,7 +19,7 @@ async function twoGoblins(dm: Page) {
   const tokens = tracker.getByRole('list', { name: 'Tokens and PCs' })
   const row = (name: string) => tokens.getByRole('listitem', { name, exact: true })
   await expect(row('Goblin 2')).toBeVisible()
-  const detail = dm.getByRole('region', { name: 'Detail window' })
+  const detail = selectedDetails(dm)
   return { row, detail, open: (name: string) => row(name).locator('.row-name').click() }
 }
 

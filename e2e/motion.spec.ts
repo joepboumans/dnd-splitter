@@ -4,7 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { mapPoint, openNarrowCombatTracker, resizeDm, settled, tableViewSettings, withApp } from './electronApp'
+import { effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, panelButton, selectEffectMarker, openTableViewSettings, tableViewSettingsDialog, toolButton } from './dmPanels'
+import { mapPoint, openNarrowCombatTracker, resizeDm, settled, withApp } from './electronApp'
 import { themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
 
@@ -75,8 +76,7 @@ async function arena(dm: Page, folder: string) {
   )
   const row = tracker.getByRole('listitem', { name: 'Goblin 1', exact: true })
   await expect(row).toBeVisible()
-  const rail = (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true })
-  return { tracker, row, rail }
+  return { tracker, row }
 }
 
 type Parts = Awaited<ReturnType<typeof arena>>
@@ -95,17 +95,17 @@ async function withArena(body: (dm: Page, parts: Parts) => Promise<void>) {
 }
 
 /** One of each thing that opens: what it is, how the DM opens it, and what shows. Esc closes each. */
-const openings = (dm: Page, { tracker, row, rail }: Parts): [string, () => Promise<void>, Locator][] => [
-  ['a Tool Rail menu', () => rail('Effect Markers').click(), dm.getByRole('menu', { name: 'Effect Markers' })],
+const openings = (dm: Page, { tracker, row }: Parts): [string, () => Promise<void>, Locator][] => [
+  ['a Tool Rail menu', () => effectMarkersButton(dm).click(), effectMarkersMenu(dm)],
   ['a Map tab’s menu', () => dm.getByRole('button', { name: 'Arena menu' }).click(), dm.getByRole('menu', { name: 'Arena menu' })],
   ['a Combat Tracker menu', () => tracker.getByLabel('Add PC', { exact: true }).click(), tracker.locator('.tracker-menu[open] .tracker-menu-body')],
   // It stays in the page while closed, so it has to open softly every time.
   ['that menu again', () => tracker.getByLabel('Add PC', { exact: true }).click(), tracker.locator('.tracker-menu[open] .tracker-menu-body')],
   ['the Conditions box', () => row.getByRole('button', { name: 'Add a Condition to Goblin 1' }).click(), dm.getByRole('dialog', { name: 'Add a Condition to Goblin 1' })],
-  ['a dialog', () => rail('File').click(), dm.getByRole('dialog', { name: 'File' })],
+  ['a dialog', () => panelButton(dm, 'File').click(), fileDialog(dm)],
   ['the search', () => dm.keyboard.press('Control+Space'), dm.getByRole('dialog', { name: 'Search all', exact: true })],
-  ['the Library drawer', () => rail('Library').click(), dm.getByRole('complementary', { name: 'Library' })],
-  ['the Notes drawer', () => rail('Notes').click(), dm.getByRole('complementary', { name: 'Notes' })],
+  ['the Library drawer', () => panelButton(dm, 'Library').click(), libraryDrawer(dm)],
+  ['the Notes drawer', () => panelButton(dm, 'Notes').click(), notesDrawer(dm)],
 ]
 
 test('menus, dialogs and drawers open in 180 ms, and nothing on the Map moves with them (#421)', () =>
@@ -134,15 +134,15 @@ test('menus, dialogs and drawers open in 180 ms, and nothing on the Map moves wi
   }))
 
 /** What opens from inside a panel, a dialog or a drawer: how the DM gets there, how it opens, and what shows. */
-const innerOpenings = (dm: Page, { rail }: Parts): [string, () => Promise<unknown>, () => Promise<unknown>, Locator][] => {
-  const [notes, library] = [dm.getByRole('complementary', { name: 'Notes' }), dm.getByRole('complementary', { name: 'Library' })]
+const innerOpenings = (dm: Page): [string, () => Promise<unknown>, () => Promise<unknown>, Locator][] => {
+  const [notes, library] = [notesDrawer(dm), libraryDrawer(dm)]
   const text = notes.getByRole('textbox', { name: 'Note text' })
   return [
     ['the full text in the Turn box', async () => {}, () => dm.locator('.turn-line-text').first().click(), dm.locator('.turn-popover')],
-    ['an Effect Marker’s duration', () => dm.locator('.sidebar').getByText('Fireball').click(), () => dm.getByRole('button', { name: 'Until deleted' }).click(), dm.getByRole('dialog', { name: 'Duration' })],
-    ['the Fog Edge menu', () => tableViewSettings(dm), () => dm.getByRole('button', { name: 'Fog Edge and Backdrop…' }).click(), dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })],
-    ['the guided tour', () => rail('Help').click(), () => dm.getByRole('dialog', { name: 'Help' }).getByRole('button', { name: /tour/i }).click(), dm.locator('.tour-bubble')],
-    ['the Notes tree’s menu', () => rail('Notes').click(), () => notes.getByRole('button', { name: 'Cave' }).click({ button: 'right' }), dm.getByRole('menu', { name: 'Notes tree menu' })],
+    ['an Effect Marker’s duration', () => selectEffectMarker(dm, 'Fireball'), () => dm.getByRole('button', { name: 'Until deleted' }).click(), dm.getByRole('dialog', { name: 'Duration' })],
+    ['the Fog Edge menu', () => openTableViewSettings(dm), () => tableViewSettingsDialog(dm).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click(), dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })],
+    ['the guided tour', () => panelButton(dm, 'Help').click(), () => helpDialog(dm).getByRole('button', { name: /tour/i }).click(), dm.locator('.tour-bubble')],
+    ['the Notes tree’s menu', () => panelButton(dm, 'Notes').click(), () => notes.getByRole('button', { name: 'Cave' }).click({ button: 'right' }), dm.getByRole('menu', { name: 'Notes tree menu' })],
     ['a Note’s / menu', async () => {
       await notes.getByRole('button', { name: 'Cave' }).click()
       await text.press('Control+End')
@@ -154,7 +154,7 @@ const innerOpenings = (dm: Page, { rail }: Parts): [string, () => Promise<unknow
     }, () => text.press('['), dm.locator('.cm-tooltip-autocomplete')],
     ['the Feature picker', async () => {
       await text.press('Control+s')
-      await rail('Library').click()
+      await panelButton(dm, 'Library').click()
       await library.getByRole('button', { name: 'New Stat Block' }).click()
     }, () => library.getByRole('button', { name: 'Add Actions from Library' }).click(), library.getByRole('dialog', { name: 'Add Actions from Library' })],
   ]
@@ -162,10 +162,10 @@ const innerOpenings = (dm: Page, { rail }: Parts): [string, () => Promise<unknow
 
 for (const reduced of [false, true])
   test(`what opens inside a panel, a dialog or a drawer ${reduced ? 'is there at once with reduced motion' : 'opens in 180 ms, in its place from the first moment'} (#421)`, () =>
-    withArena(async (dm, parts) => {
+    withArena(async (dm) => {
       await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 520, y: 200 }, sizeFt: 10, colour: '#ff7a1a', label: 'Fireball' } }))
       if (reduced) await dm.emulateMedia({ reducedMotion: 'reduce' })
-      for (const [what, reach, open, box] of innerOpenings(dm, parts)) {
+      for (const [what, reach, open, box] of innerOpenings(dm)) {
         await test.step(what, async () => {
           await playAt(dm, 1)
           await reach()
@@ -193,7 +193,7 @@ for (const reduced of [false, true])
     }))
 
 test('a control responds to hover and press in 80 ms (#421)', () =>
-  withArena(async (dm, { row, rail, tracker }) => {
+  withArena(async (dm, { row, tracker }) => {
     const motion = await watchMotion(dm)
     const button = tracker.getByRole('button', { name: 'Previous turn' })
     const colour = (role: string) => themeColour(dm, `--${role}`)
@@ -219,8 +219,8 @@ test('a control responds to hover and press in 80 ms (#421)', () =>
     await row.hover()
     await expect.poll(changes).toEqual(['change 80'])
     await motion.clear()
-    await rail('Ruler').click()
-    await expect(rail('Ruler')).toHaveCSS('background-color', await colour('accent'))
+    await toolButton(dm, 'Ruler').click()
+    await expect(toolButton(dm, 'Ruler')).toHaveCSS('background-color', await colour('accent'))
     await expect.poll(changes).toEqual(['change 80'])
   }))
 
@@ -228,7 +228,7 @@ test('with reduced motion nothing fades: menus, dialogs, drawers and controls ch
   withArena(async (dm, parts) => {
     const motion = await watchMotion(dm)
     // First with motion, so the rest of this test cannot pass by watching nothing.
-    await parts.rail('File').click()
+    await panelButton(dm, 'File').click()
     await expect.poll(async () => (await motion.started()).length).toBeGreaterThan(0)
     await dm.keyboard.press('Escape')
 
@@ -244,13 +244,13 @@ test('with reduced motion nothing fades: menus, dialogs, drawers and controls ch
     }
     await parts.row.hover()
     await parts.tracker.getByRole('button', { name: 'Previous turn' }).hover()
-    await parts.rail('Ruler').click()
-    await expect(parts.rail('Ruler')).toHaveAttribute('aria-pressed', 'true')
+    await toolButton(dm, 'Ruler').click()
+    await expect(toolButton(dm, 'Ruler')).toHaveAttribute('aria-pressed', 'true')
     expect(await motion.started()).toEqual([])
 
     // The guided tour's spotlight, which glides from control to control, jumps there too.
     await dm.keyboard.press('?')
-    await dm.getByRole('dialog', { name: 'Help' }).getByRole('button', { name: /tour/i }).click()
+    await helpDialog(dm).getByRole('button', { name: /tour/i }).click()
     const tour = dm.getByRole('dialog', { name: 'Guided tour' })
     await tour.getByRole('button', { name: 'Next' }).click()
     await expect(tour).toBeVisible()
@@ -279,14 +279,14 @@ test('Esc, typing and a click work while a menu, dialog or drawer is still openi
     await dm.keyboard.press('Escape')
 
     // A click in a menu and in a dialog.
-    const menu = dm.getByRole('menu', { name: 'Effect Markers' })
-    await parts.rail('Effect Markers').click()
+    const menu = effectMarkersMenu(dm)
+    await effectMarkersButton(dm).click()
     await expectOpening(menu)
     await menu.getByRole('menuitemradio', { name: 'Cone', exact: true }).click()
     await expect(menu).toHaveCount(0)
-    await expect(parts.rail('Effect Markers')).toHaveAttribute('title', /^Cone/)
-    const file = dm.getByRole('dialog', { name: 'File' })
-    await parts.rail('File').click()
+    await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Cone/)
+    const file = fileDialog(dm)
+    await panelButton(dm, 'File').click()
     await expectOpening(file)
     await file.getByRole('button', { name: 'Appearance…' }).click()
     await expectOpening(dm.getByRole('dialog', { name: 'Appearance' }))

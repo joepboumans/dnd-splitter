@@ -1,42 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CombatantView, TokenView } from '../../../core/types'
-import { closeTracker, detailWindowFloats, initialTrackerVisibility, isRowSelected, detailView, openTracker, selectRow, toggleTracker, trackerAfterModel, trackerRows } from './combatTrackerRules'
+import { isRowSelected, detailView, selectRow, trackerRows } from './combatTrackerRules'
 import { emptySelection, selectAreas, selectPc, selectToken } from './selectTool'
-
-const noTokens = { tokenCount: 0 }
-const oneToken = { tokenCount: 1 }
-
-describe('when the Combat Tracker opens and closes', () => {
-  it('starts closed on an empty Project', () => {
-    expect(trackerAfterModel(initialTrackerVisibility, noTokens).open).toBe(false)
-  })
-
-  it('opens by itself when the first Token is placed', () => {
-    const before = trackerAfterModel(initialTrackerVisibility, noTokens)
-    expect(trackerAfterModel(before, oneToken).open).toBe(true)
-  })
-
-  it('stays closed once the DM closed it, however many Tokens are placed', () => {
-    const closed = closeTracker()
-    expect(trackerAfterModel(closed, { tokenCount: 2 }).open).toBe(false)
-  })
-
-  it('T opens a closed Combat Tracker and closes an open one', () => {
-    const open = toggleTracker(initialTrackerVisibility)
-    expect(open.open).toBe(true)
-    const closed = toggleTracker(open)
-    expect(closed.open).toBe(false)
-    expect(trackerAfterModel(closed, { tokenCount: 2 }).open).toBe(false)
-  })
-
-  it('Start combat opens it, even after the DM closed it', () => {
-    expect(openTracker()).toEqual({ open: true, closedByDm: false })
-  })
-
-  it('stays closed when Combat comes back by Undo of End combat or Redo of Start combat', () => {
-    expect(trackerAfterModel(closeTracker(), oneToken).open).toBe(false)
-  })
-})
 
 const token = (id: string, extra: Partial<TokenView> = {}): TokenView => ({
   id,
@@ -209,17 +174,5 @@ describe('selecting a row', () => {
     expect(detailView(model, emptySelection)).toBeNull()
     expect(detailView(model, selectAreas(['hall']))).toBeNull()
     expect(detailView(model, selectToken('gone'))).toBeNull()
-  })
-})
-
-describe('whether the detail window floats over the Map', () => {
-  it('docks beside the Map while the Map keeps at least 400 px', () => {
-    expect(detailWindowFloats(1000, 400)).toBe(false)
-    expect(detailWindowFloats(800, 400)).toBe(false)
-  })
-
-  it('floats over the Map when docking would make the Map narrower than 400 px', () => {
-    expect(detailWindowFloats(799, 400)).toBe(true)
-    expect(detailWindowFloats(500, 300)).toBe(true)
   })
 })

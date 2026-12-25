@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-23 d59f1e8
+status: verified: 2026-12-25 f7fe642
 title: DM View
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -16,25 +16,34 @@ loaded from `dm.html`).
 ## Why this shape
 
 It holds no Project state of its own. It sends Commands over IPC and draws the `DmViewModel` that main broadcasts
-after each one, so a crash or reload loses nothing. Only drag previews are local, and they use the same `grid.ts`
-as Session so they match what is stored. No top bar (ADR-0033): tools sit on the rail.
+after each one (not after each step of a marker or Ruler drag, which only players need), so a crash or reload loses
+nothing. Only drag previews are local, and they use the same `grid.ts` as Session so they match what is stored. No top
+bar (ADR-0033): tools sit on the rail.
 
 ## Shape
 
 - `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
-- Keyboard handler in `App.tsx`; its help overlay list is `src/renderer/src/dm/help.ts`.
+- What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
+  opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Detail window is
+  open while the selection has something to show in it (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
+- Keyboard handler in `App.tsx`, with the help overlay's list above it (`HELP_SECTIONS`); the tool rows in that list come
+  from the rail (`toolHelp` in `src/renderer/src/dm/help.ts`).
 - Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`. Map Pieces and Calibrate
   (`MAP_SETUP_TOOLS`) are off the rail, in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
 - Those two are only used with their options in view: a drawer opening in the right panel's place goes back to Select,
   and picking them asks first when the drawer it closes has unsaved edits (`showRightPanel`).
-- Esc closes an open menu or pop-over and nothing else (`useEscape`); then `src/renderer/src/dm/escape.ts` says what it does,
-  and with focus in a drawer it closes the drawer. Every way to leave a drawer asks through `leaveDrawer`.
+- Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
+  `src/renderer/src/dm/escape.ts` says what it does, and with focus in a drawer it closes the drawer. Every way to leave
+  a drawer asks through `leaveDrawer`.
 - When a panel or a resize of the window changes the Map's column, `MapView` (`onHostResize`) fits the Map again until
   the DM pans or zooms; then the view keeps its place in the column (`src/renderer/src/dm/stableView.ts`). A press on
   the Map holds it still until the drag ends, or after a click until `DOUBLE_CLICK_MS` has passed (`settleView`, #216).
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:305`, `:311`, `:418`, `:615`, `:745`, `:945`;
+Citations: `src/renderer/src/dm/App.tsx:76`, `:306`, `:312`, `:405`, `:601`, `:732`, `:737`, `:847`, `:924`, `:974`;
+`src/renderer/src/dm/panelArrangement.ts:10`, `:54`, `:63`; `src/renderer/src/dm/usePanelArrangement.ts:20`, `:28`, `:37`;
+`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:24`;
+`src/renderer/src/dm/MapTabs.tsx:150`; `src/main/index.ts:391`, `:117`;
 `src/renderer/src/dm/MapView.ts:56`, `:470`, `:500`, `:515`, `:558`; `src/renderer/src/dm/stableView.ts:16`, `:24`,
 `:32`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`;
 `src/core/types.ts:975`.
@@ -48,8 +57,8 @@ Citations: `src/renderer/src/dm/App.tsx:305`, `:311`, `:418`, `:615`, `:745`, `:
 
 ## If you change this
 
-- **Hits:** `help.ts` when a shortcut or mouse control changes (rule in `docs/agents/conventions.md`), e2e specs
-  for the screen touched, `docs/architecture/README.md` if a new IPC channel is added.
+- **Hits:** `HELP_SECTIONS` in `App.tsx` when a shortcut or mouse control changes (rule in
+  `docs/agents/conventions.md`), e2e specs for the screen touched, `docs/architecture/README.md` if a new IPC channel is added.
 - **Does not hit:** Session or the saved file, unless a new Command is added.
 
 ## Surfaces

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
+import { closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, selectedDetails } from './dmPanels'
 import { clickMap, openConditionsBox, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -82,7 +83,7 @@ test('text, headings and names, and numbers are drawn in the three fonts the app
     await startCombat(dm)
     const row = tracker.getByRole('listitem', { name: 'Goblin 1', exact: true })
     await row.click()
-    const detail = dm.getByRole('region', { name: 'Detail window' })
+    const detail = selectedDetails(dm)
     const statBlock = detail.getByRole('article', { name: 'Goblin Stat Block' })
 
     await expectFont(dm, tracker.getByRole('button', { name: 'Next turn' }), TEXT)
@@ -133,9 +134,8 @@ test('names in lists, and the titles of drawers and boxes, are in the heading fo
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
       await api.dispatch({ type: 'startCombat' })
     }, GOBLIN)
-    const sidebar = dm.locator('.sidebar')
-    await expectFont(dm, sidebar.getByRole('region', { name: 'Areas' }).locator('.name'), HEADING)
-    await expectFont(dm, sidebar.getByRole('region', { name: 'Effect Markers' }).locator('.name'), HEADING)
+    await expectFont(dm, (await openAreas(dm)).locator('.name'), HEADING)
+    await expectFont(dm, (await openEffectMarkers(dm)).locator('.name'), HEADING)
     if (shots) await dm.screenshot({ path: join(shots, 'forged-names-lists.png') })
 
     await clickMap(dm, 105, 105)
@@ -152,8 +152,7 @@ test('names in lists, and the titles of drawers and boxes, are in the heading fo
     await dm.keyboard.press('Escape')
     await dm.keyboard.press('Escape')
 
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
+    const library = await openLibrary(dm)
     await expectFont(dm, library.locator('.list .name').first(), HEADING)
     // The Feature picker's rows say what a Feature does: text, not names.
     await library.getByRole('button', { name: 'New Stat Block' }).click()
@@ -162,8 +161,7 @@ test('names in lists, and the titles of drawers and boxes, are in the heading fo
     await library.getByRole('button', { name: 'Cancel' }).last().click()
     await library.getByRole('tab', { name: 'Conditions' }).click()
     await expectFont(dm, library.locator('td.name').first(), HEADING)
-    await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-    await expectFont(dm, dm.getByRole('complementary', { name: 'Notes' }).locator('.notes-header strong'), HEADING)
+    await expectFont(dm, (await openNotes(dm)).locator('.notes-header strong'), HEADING)
   }))
 
 test('a Handout’s outline on the Map is drawn in the font of its card on the Table View, headings too (#418)', async () => {
@@ -211,7 +209,7 @@ test('the skill bonuses of a Character Sheet line up digit by digit (#418)', asy
       await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addPc', name: 'Bran' }))
       await tracker.getByRole('listitem', { name: 'Bran', exact: true }).click()
       await pickFile(app, pdf)
-      const detail = dm.getByRole('region', { name: 'Detail window' })
+      const detail = selectedDetails(dm)
       await detail.getByRole('button', { name: 'Import sheet…' }).click()
       const bonuses = detail.getByRole('list', { name: 'Skills' }).locator('li > span:last-child')
       await expect(bonuses).toHaveCount(18)
@@ -264,8 +262,8 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
       await expect(trackerMenu).toHaveCSS('box-shadow', shadow(0, 9, 30))
       if (shots) await dm.screenshot({ path: join(shots, `forged-menu-${await dm.locator('html').evaluate((e) => getComputedStyle(e).colorScheme)}.png`) })
       await tracker.getByLabel('Add PC', { exact: true }).click()
-      await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Effect Markers', exact: true }).click()
-      const railMenu = dm.getByRole('menu', { name: 'Effect Markers' })
+      await effectMarkersButton(dm).click()
+      const railMenu = effectMarkersMenu(dm)
       await expect(railMenu).toHaveCSS('border-radius', '8px')
       await expect(railMenu).toHaveCSS('box-shadow', shadow(0, 9, 30))
       await dm.keyboard.press('Escape')
@@ -273,8 +271,7 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
       const turnBox = dm.getByRole('region', { name: 'Turn box' })
       await expect(turnBox).toHaveCSS('border-radius', '12px')
       await expect(turnBox).toHaveCSS('box-shadow', shadow(0, 9, 30))
-      await dm.getByRole('button', { name: 'File', exact: true }).click()
-      await expect(dm.getByRole('dialog', { name: 'File' })).toHaveCSS('border-radius', '12px')
+      await expect(await openFile(dm)).toHaveCSS('border-radius', '12px')
       if (shots) await dm.screenshot({ path: join(shots, `forged-dialog-${await dm.locator('html').evaluate((e) => getComputedStyle(e).colorScheme)}.png`) })
     }
     await check()
@@ -282,7 +279,7 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
     // Round things stay round.
     await expect(row.locator('.chip-face')).toHaveCSS('border-radius', '50%')
 
-    await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
+    await fileDialog(dm).getByRole('button', { name: 'Appearance…' }).click()
     const appearance = dm.getByRole('dialog', { name: 'Appearance' })
     await appearance.getByRole('radio', { name: 'Light', exact: true }).click()
     await expect(dm.locator('html')).toHaveCSS('color-scheme', 'light')
@@ -317,12 +314,11 @@ test('Notes take the fonts, corners and shadows too, in the drawer and in a Note
         await expectFont(dm, embed.locator('.note-embed-title'), HEADING)
       }
 
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
       await checkNote(drawer)
       if (shots) await dm.screenshot({ path: join(shots, 'forged-note-drawer.png') })
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      await closeNotes(dm)
 
       const pin = dm.getByRole('button', { name: 'Note Pin Plans' })
       await pin.click()

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { effectMarkersButton, withApp } from './electronApp'
+import { effectMarkersButton } from './dmPanels'
+import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the tool rail shows each tool with a tooltip, and M cycles the Effect Marker tools', () =>

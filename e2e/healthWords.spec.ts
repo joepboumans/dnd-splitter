@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test'
 import { DARK, READY_MADE_THEMES, type Theme } from '../src/shared/theme'
+import { selectedDetails } from './dmPanels'
 import { openNarrowCombatTracker, settled, startCombat, withApp } from './electronApp'
 import { contrast, dispatch, rgba } from './pixels'
 import { solidPng } from './pngFixture'
@@ -46,7 +47,7 @@ test('every health word reads in every Theme, in the same colour, at rest, hover
     const ogre = { id: 'ogre', name: 'Ogre', size: 'large', ac: 11, hp: 20, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } } as const
     const tokenId = await dispatch(dm, { type: 'addToken', statBlock: ogre, at: { x: 315, y: 315 } })
     await tracker.getByRole('listitem', { name: 'Ogre 1', exact: true }).locator('.row-name').click()
-    const details = dm.getByRole('region', { name: 'Detail window' })
+    const details = selectedDetails(dm)
     const button = details.getByRole('button', { name: /^(Hide|Show) the Health Description of Ogre 1$/ })
     await expect(button).toBeVisible()
 

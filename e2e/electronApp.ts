@@ -5,6 +5,7 @@ import { _electron as electron, expect, type ElectronApplication, type JSHandle,
 import type { BrowserWindow } from 'electron'
 import { IPC } from '../src/shared/api'
 import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
+import { openFile, selectedDetails, setDetailsWidth, openTableViewSettings } from './dmPanels'
 
 /**
  * Launches the built app with a throwaway user-data folder, runs `body` once the DM View is up, then closes the
@@ -90,15 +91,6 @@ export async function resizeDm(app: ElectronApplication, dm: Page, width: number
 /** The Table View window, or a handle to null while it is Hidden. */
 export const tableViewBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
 
-/** The Tool Rail's Effect Markers button; its title starts with the active Effect Marker tool's name ("Cone · …"). */
-export const effectMarkersButton = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Effect Markers', exact: true })
-
-/** Picks Sphere, Cone, Line or Cube from the Tool Rail's Effect Markers menu (ADR-0033). */
-export async function pickEffectMarkerTool(dm: Page, name: 'Sphere' | 'Cone' | 'Line' | 'Cube'): Promise<void> {
-  await effectMarkersButton(dm).click()
-  await dm.getByRole('menu', { name: 'Effect Markers' }).getByRole('menuitemradio', { name, exact: true }).click()
-}
-
 /**
  * The Send box's count of Unsent Changes ("2 Unsent Changes"), or "Players see everything" when it is a pill
  * (ADR-0033).
@@ -107,20 +99,12 @@ export function unsent(dm: Page): Locator {
   return dm.getByRole('region', { name: 'Send box' }).locator('strong, .send-box-calm')
 }
 
-/** Opens the Table View settings dialog from the Tool Rail (unless it is open already) and returns it. */
-export async function tableViewSettings(dm: Page): Promise<Locator> {
-  const dialog = dm.getByRole('dialog', { name: 'Table View settings' })
-  if (!(await dialog.isVisible())) await dm.getByRole('button', { name: 'Table View settings', exact: true }).click()
-  await expect(dialog).toBeVisible()
-  return dialog
-}
-
 /**
  * Shows the Table View window from the Table View settings: picks the Table Display (a monitor's label from the
  * dropdown, or Windowed) and presses Show, which closes the settings.
  */
 export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<void> {
-  const settings = await tableViewSettings(dm)
+  const settings = await openTableViewSettings(dm)
   const tableDisplay = settings.getByLabel('Table Display')
   if (on === 'Windowed') await tableDisplay.selectOption('')
   else await tableDisplay.selectOption({ label: on })
@@ -134,10 +118,8 @@ export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<vo
  * beside the Map instead of floating over it. Call it before `mapFit`.
  */
 export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
-  await dm.evaluate(async () => {
-    await window.dndSplitter.setPanelWidth('combatTracker', 280)
-    await window.dndSplitter.setPanelWidth('detailWindow', 280)
-  })
+  await dm.evaluate(() => window.dndSplitter.setPanelWidth('combatTracker', 280))
+  await setDetailsWidth(dm, 280)
   const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
   if (!(await tracker.isVisible())) {
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
@@ -149,8 +131,7 @@ export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
 
 /** Picks a Theme in File, Appearance…, and closes that. */
 export async function pickTheme(dm: Page, name: string) {
-  await dm.getByRole('button', { name: 'File', exact: true }).click()
-  await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
+  await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
   await tick(dm.getByRole('dialog', { name: 'Appearance' }).getByRole('radio', { name, exact: true }))
   await dm.keyboard.press('Escape')
   await expect(dm.getByRole('dialog')).toHaveCount(0)
@@ -256,7 +237,7 @@ export async function settled(page: Page): Promise<void> {
 
 /** Opens the Conditions box for `name` from its Detail window's + Condition…, or from `opener`, and returns the box. */
 export async function openConditionsBox(dm: Page, name: string, opener?: Locator): Promise<Locator> {
-  await (opener ?? dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: '+ Condition…' })).click()
+  await (opener ?? selectedDetails(dm).getByRole('button', { name: '+ Condition…' })).click()
   const box = dm.getByRole('dialog', { name: `Add a Condition to ${name}` })
   await expect(box).toBeVisible()
   return box

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { helpDialog, libraryDrawer, openLibrary, panelButton, selectArea } from './dmPanels'
 import { showTableViewWindow, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the help opens from the rail and with ?, and ? closes it again', () =>
   withApp(async (_app, dm) => {
-    const help = dm.getByRole('dialog', { name: 'Help' })
-    const button = dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Help', exact: true })
+    const help = helpDialog(dm)
+    const button = panelButton(dm, 'Help')
 
     // The help button is not a tool: the rail still has its tools, and Select stays the active one.
     await button.click()
@@ -38,12 +39,10 @@ test('with the help open, Esc only closes it and Enter does not Send', () =>
       await api.dispatch({ type: 'addArea', name: 'Crypt', shapes: [{ kind: 'rectangle', from: { x: 350, y: 350 }, to: { x: 630, y: 630 } }] })
     }, png)
     await showTableViewWindow(dm)
-    const sidebar = dm.locator('.sidebar')
-    const help = dm.getByRole('dialog', { name: 'Help' })
+    const help = helpDialog(dm)
     const send = dm.getByRole('button', { name: /^Send/ })
 
-    await sidebar.getByRole('region', { name: 'Areas', exact: true }).getByText('Crypt').click()
-    const selected = sidebar.getByRole('region', { name: 'Selected Area' })
+    const selected = await selectArea(dm, 'Crypt')
     await expect(selected).toBeVisible()
 
     await dm.keyboard.press('?')
@@ -69,16 +68,16 @@ test('a dialog draws above the Combat Tracker header, the Map tabs, the Library 
       await api.dispatch({ type: 'startCombat' })
     }, png)
     await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeVisible()
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    await expect(dm.getByRole('complementary', { name: 'Library' })).toBeVisible()
+    await openLibrary(dm)
+    await expect(libraryDrawer(dm)).toBeVisible()
     // The Library takes the right panel's place, so the Map and its Turn box make room instead of covering it.
-    const drawerLeft = (await dm.getByRole('complementary', { name: 'Library' }).boundingBox())!.x
+    const drawerLeft = (await libraryDrawer(dm).boundingBox())!.x
     const turnBox = (await dm.locator('.turn-box').boundingBox())!
     expect(turnBox.x + turnBox.width).toBeLessThanOrEqual(drawerLeft)
 
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('?')
-    const help = dm.getByRole('dialog', { name: 'Help' })
+    const help = helpDialog(dm)
     await expect(help).toBeVisible()
 
     // Each panel's centre hit-tests to the dialog's backdrop, not to the panel.

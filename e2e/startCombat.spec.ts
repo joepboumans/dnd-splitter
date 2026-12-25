@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -99,7 +100,7 @@ test('with the Combat Tracker closed, the Tool Rail\'s Combat Tracker button and
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
     }, png)
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
-    const trackerButton = dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Combat Tracker', exact: true })
+    const trackerButton = panelButton(dm, 'Combat Tracker')
     // Start combat lives only in the tracker's header (ADR-0033).
     await expect(dm.getByRole('button', { name: 'Start combat' })).toHaveCount(1)
     await expect(trackerButton).toHaveAttribute('aria-pressed', 'true')

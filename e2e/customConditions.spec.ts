@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openLibrary, selectedDetails } from './dmPanels'
 import { openConditionsBox, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -27,7 +28,7 @@ async function newFight(dm: Page, name: string) {
   await expect(turnOrder.locator('.tracker-row')).toHaveCount(2)
   const active = (await turnOrder.locator('[aria-current="step"]').getAttribute('aria-label'))!
   await turnOrder.getByRole('listitem', { name: active, exact: true }).locator('.row-name').click()
-  const detail = dm.getByRole('region', { name: 'Detail window' })
+  const detail = selectedDetails(dm)
   return { detail, active }
 }
 
@@ -78,8 +79,7 @@ test('a Custom Condition named in one Combat is suggested on the next Map, and c
     await expect(chips).toHaveText([/^Hexed/])
 
     // The Library's Conditions tab edits its description, and deletes it after asking; the chip already placed stays.
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
+    const library = await openLibrary(dm)
     await library.getByRole('tab', { name: 'Conditions' }).click()
     const customs = library.getByRole('table', { name: 'Custom Conditions' })
     const description = customs.getByRole('textbox', { name: 'Description of Hexed' })

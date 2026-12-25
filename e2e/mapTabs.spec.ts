@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { selectedDetails } from './dmPanels'
 import { browserWindowShowing, clickMap, showTableViewWindow, startCombat, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -61,7 +62,7 @@ test('during Combat the DM moves a Token to the other Map from its menu, and its
     await expect.poll(tokenNames).toEqual(['Goblin 1'])
 
     // Its detail window moves it back with Move to Map….
-    const detail = dm.getByRole('region', { name: 'Detail window' })
+    const detail = selectedDetails(dm)
     await detail.getByRole('button', { name: 'Move to Map…' }).click()
     await detail.getByRole('menu', { name: 'Move to Map' }).getByRole('menuitem', { name: 'Tavern' }).click()
     await expect.poll(tokenNames).toEqual([])
