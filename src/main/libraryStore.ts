@@ -45,8 +45,8 @@ import {
 } from '../core/libraryCustomConditions'
 import { CONDITION_ICONS_DIR, conditionIconId, conditionIconTargets, type ConditionIconTarget, type CustomCondition } from '../core/conditions'
 import { isWebp } from '../core/imageInfo'
-import { libraryMarkerTextures, setDamageTypeTexture } from '../core/libraryMarkerTextures'
-import { checkMarkerTexture, MARKER_TEXTURES_DIR, type MarkerTexture, type MarkerTextureTarget, type MarkerTextureUpload, sheetSize, type TargetedMarkerTexture } from '../core/markerTexture'
+import { libraryKeptUploads, libraryMarkerTextures, setDamageTypeTexture } from '../core/libraryMarkerTextures'
+import { checkMarkerTexture, isPutBack, isUpload, PUT_BACK, MARKER_TEXTURES_DIR, type MarkerTexture, type MarkerTextureTarget, type MarkerTextureUpload, type NewMarkerTexture, type PutBackToDefault, sheetSize, storedMarkerTexture, type TargetedMarkerTexture } from '../core/markerTexture'
 import type { DamageType } from '../core/areaEffects'
 import type { Session } from '../core/session'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
@@ -123,6 +123,7 @@ export class LibraryStore {
       ...featureTemplatesView(json),
       customConditions: readCustomConditions(json),
       fiveEIcons: readFiveEIcons(json),
+      keptUploads: Object.fromEntries(Object.entries(libraryKeptUploads(json)).filter(([, { image }]) => this.localExists(`${MARKER_TEXTURES_DIR}/${image}.png`))),
       ...lairActionsView(json),
     }
   }
@@ -262,7 +263,10 @@ export class LibraryStore {
         this.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
         return null
       case 'setMarkerTexture':
-        this.setMarkerTexture(command.damageType, command.upload)
+        this.setMarkerTexture(command.damageType, command.texture)
+        return null
+      case 'chooseKeptUpload':
+        this.chooseKeptUpload(command.damageType)
         return null
       default:
         throw new Error(`Unknown Library edit: ${String((command as { type?: unknown } | null)?.type)}`)
@@ -484,38 +488,45 @@ export class LibraryStore {
     this.dropUnusedUploads(CONDITION_ICONS_DIR, /\.webp$/, new Set([...conditionIconsInUse(this.readJson())].map((icon) => `${icon}.webp`)))
   }
 
-  /** Uploads a sprite sheet as a damage type's Marker Texture (#286), or with null goes back to the built-in one. */
-  setMarkerTexture(damageType: DamageType, upload: MarkerTextureUpload | null) {
-    const json = setDamageTypeTexture(this.readJson(), damageType, upload && checkMarkerTexture(upload))
-    if (upload) this.writeMarkerTexture(upload)
+  /**
+   * Sets a damage type's Marker Texture, a built-in one (#451) or an upload (#286), or puts its default back. Its upload is
+   * kept, for `chooseKeptUpload`, until another takes its place or null, Back to default, clears it all (#447).
+   * `shown` is the upload drawn until now, which may be only the open Project's: kept when the Library has none of its own.
+   */
+  setMarkerTexture(damageType: DamageType, texture: NewMarkerTexture | PutBackToDefault | null, shown?: MarkerTextureUpload | null) {
+    const stored = isPutBack(texture) ? PUT_BACK : texture && storedMarkerTexture(texture)
+    const drawn = shown && checkMarkerTexture(shown)
+    const json = setDamageTypeTexture(this.readJson(), damageType, stored, drawn)
+    if (isUpload(texture)) this.writeMarkerTexture(texture)
+    else if (shown && libraryKeptUploads(json)[damageType]?.image === drawn?.image) this.writeMarkerTexture(shown)
     this.writeJson(json)
     this.dropUnusedMarkerTextures()
   }
 
-  /** Every uploaded Marker Texture the Library names, for the Session to draw. A missing or unfit image is skipped. */
+  /** Goes back to the upload kept for a damage type (#447); throws, writing nothing, without one or when its image is missing or unfit. */
+  chooseKeptUpload(damageType: DamageType) {
+    const kept = libraryKeptUploads(this.readJson())[damageType]
+    if (!kept || !this.readMarkerTexture(kept)) throw new Error(`The upload kept for ${String(damageType)} is missing or damaged; upload it again`)
+    this.writeJson(setDamageTypeTexture(this.readJson(), damageType, kept))
+  }
+
+  /** Every Marker Texture the Library names and default put back, for the Session to draw. A missing or unfit image is skipped. */
   markerTextures(): TargetedMarkerTexture[] {
     return libraryMarkerTextures(this.readJson()).flatMap(({ target, texture }) => {
-      const upload = this.readMarkerTexture(texture)
-      return upload ? [{ target, ...upload }] : []
+      const usable = this.readMarkerTexture(texture)
+      return usable ? [{ target, ...usable }] : []
     })
   }
 
-  /** One target's uploaded Marker Texture; null without one, or when its image is missing or unfit. */
-  markerTexture(target: MarkerTextureTarget): MarkerTextureUpload | null {
-    const texture = this.markerTextureNamed(target)
+  /** One target's Marker Texture or default put back; null when the DM never chose, or its image is missing or unfit. */
+  markerTexture(target: MarkerTextureTarget): NewMarkerTexture | PutBackToDefault | null {
+    const texture = libraryMarkerTextures(this.readJson()).find((t) => isDeepStrictEqual(t.target, target))?.texture
     return texture ? this.readMarkerTexture(texture) : null
   }
 
-  /** Whether `library.json` gives this target an uploaded Marker Texture, even one whose image is missing. */
-  namesMarkerTexture(target: MarkerTextureTarget): boolean {
-    return !!this.markerTextureNamed(target)
-  }
-
-  private markerTextureNamed(target: MarkerTextureTarget): MarkerTexture | undefined {
-    return libraryMarkerTextures(this.readJson()).find((t) => isDeepStrictEqual(t.target, target))?.texture
-  }
-
-  private readMarkerTexture({ image, frames, layout }: MarkerTexture): MarkerTextureUpload | null {
+  private readMarkerTexture(texture: MarkerTexture | PutBackToDefault): NewMarkerTexture | PutBackToDefault | null {
+    if (!isUpload(texture)) return texture
+    const { image, frames, layout } = texture
     try {
       const upload = { png: new Uint8Array(readFileSync(this.markerTexturePath(image))), frames, layout }
       checkMarkerTexture(upload)
@@ -533,15 +544,17 @@ export class LibraryStore {
     this.writeUpload(this.markerTexturePath(checkMarkerTexture(upload).image), upload.png)
   }
 
-  /** Deletes the uploads in `marker-textures/` that `library.json` no longer names; other files there are the DM's own. */
+  /** Deletes the uploads in `marker-textures/` that `library.json` no longer names, kept ones included; other files there are the DM's own. */
   private dropUnusedMarkerTextures() {
-    this.dropUnusedUploads(MARKER_TEXTURES_DIR, /^marker-texture-.*\.png$/, new Set(libraryMarkerTextures(this.readJson()).map(({ texture }) => `${texture.image}.png`)))
+    const json = this.readJson()
+    const used = [...libraryMarkerTextures(json).map(({ texture }) => texture), ...Object.values(libraryKeptUploads(json))].filter(isUpload)
+    this.dropUnusedUploads(MARKER_TEXTURES_DIR, /^marker-texture-.*\.png$/, new Set(used.map(({ image }) => `${image}.png`)))
   }
 
-  /** Writes an uploaded image, whose name is made from its content, unless it is there already. */
+  /** Writes an uploaded image, whose name is made from its content, unless it is there already; a damaged one is mended. */
   private writeUpload(path: string, bytes: Uint8Array) {
     mkdirSync(dirname(path), { recursive: true })
-    if (!existsSync(path)) writeFileAtomic(path, bytes)
+    if (!existsSync(path) || !readFileSync(path).equals(bytes)) writeFileAtomic(path, bytes)
   }
 
   /** Deletes a folder's files that are `uploads` by name and not `used`. */
@@ -639,20 +652,29 @@ export class LibraryStore {
 
 /** Makes one Library edit, which the open Project follows where it changes a Condition Icon or a Marker Texture. Returns what `apply` does. */
 export function editLibrary(store: LibraryStore, session: Session, command: LibraryCommand): string | null {
-  const hadOwn = command?.type === 'updateSpell' && store.namesMarkerTexture({ spellId: command.spellId })
-  const id = store.apply(command)
+  let id: string | null = null
+  // A built-in choice keeps the upload it replaces, even one only the Project has.
+  if (command?.type === 'setMarkerTexture') store.setMarkerTexture(command.damageType, command.texture, drawnUpload(session, command.damageType))
+  else id = store.apply(command)
   if (command.type === 'deleteCustomCondition') session.forgetCustomCondition(String(command.name))
   if (command.type === 'setConditionIcon') session.setConditionIcon(command.target, command.webp ? new Uint8Array(command.webp) : null)
   if (command.type === 'deleteSpell') session.forgetSpell(String(command.spellId))
-  if (command.type === 'createSpell' || command.type === 'updateSpell') {
-    const target = { spellId: id! }
-    const texture = store.markerTexture(target)
-    // No texture here takes the Project's own copy off too, so only when this edit is what took the Spell's off.
-    if (texture || (hadOwn && !store.namesMarkerTexture(target))) session.setMarkerTexture(target, texture)
-  }
-  // Always the DM's own choice: Back to default is offered for a texture only the Project has as well.
-  if (command.type === 'setMarkerTexture') session.setMarkerTexture({ damageType: command.damageType }, command.upload)
+  if (command.type === 'createSpell' || command.type === 'updateSpell') followMarkerTexture(store, session, { spellId: id! })
+  if (command.type === 'setMarkerTexture' || command.type === 'chooseKeptUpload') followMarkerTexture(store, session, { damageType: command.damageType })
   return id
+}
+
+/** The upload a damage type is drawn with in the open Project, the Library's or the Project's own; null without one. */
+function drawnUpload(session: Session, damageType: DamageType): MarkerTextureUpload | null {
+  const drawn = session.dmModel().markerTextures.damageTypes[damageType]
+  const png = isUpload(drawn) && session.markerTextureBytes(drawn.image)
+  return png ? { png, frames: drawn.frames, layout: drawn.layout } : null
+}
+
+/** Has the open Project draw what the Library now has for a target; without a choice there, the Project's own stays. */
+function followMarkerTexture(store: LibraryStore, session: Session, target: MarkerTextureTarget) {
+  const texture = store.markerTexture(target)
+  if (texture) session.setMarkerTexture(target, isPutBack(texture) ? null : texture)
 }
 
 /** Name order as a file dialog shows it: ignoring case, and numbers by value ("part 2" before "part 10"). */
@@ -718,6 +740,7 @@ const EMPTY_LISTS: Omit<LibraryView, 'folder' | 'error'> = {
   featureTemplateErrors: [],
   customConditions: [],
   fiveEIcons: {},
+  keptUploads: {},
   lairActions: [],
   lairActionErrors: [],
 }

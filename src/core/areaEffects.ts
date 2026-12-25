@@ -4,6 +4,7 @@ import { normaliseRotation } from './effectMarkers'
 import { snapToHalfSquare } from './grid'
 import srdSpellAreas from './srdSpellAreas.json'
 import type { Spell } from './library'
+import type { BuiltInMarkerTexture, BuiltInTexture } from './markerTexture'
 import { spellKey } from './spells'
 import type { TurnEdge } from './turnExpiry'
 import type { Calibration, Caster, EffectKind, EffectMarkerInput, Point } from './types'
@@ -181,18 +182,35 @@ export interface CatalogueSpell extends Spell {
 /** The Source a built-in Spell shows, in the Library drawer and its Spells filters (ADR-0031). */
 export const SRD_SOURCE = 'SRD 5.1 (built-in)'
 
-export const SRD_SPELLS: CatalogueSpell[] = (srdSpellAreas.spells as SrdSpell[]).map((s) => ({
-  id: `srd:${spellKey(s.name)}`,
-  name: s.name,
-  shape: s.shape as AreaShape,
-  size: s.size,
-  ...(s.width ? { width: s.width } : {}),
-  ...(isDamageType(s.damageType) ? { damageType: s.damageType } : {}),
-  duration: s.duration,
-  ...(/^up to\b/i.test(s.duration) ? { concentration: true } : {}),
-  source: SRD_SOURCE,
-  kind: 'srd',
-}))
+/** By id: the built-in Spells whose look no damage type gives (#452). */
+const SPELL_DEFAULTS: ReadonlyMap<string, BuiltInTexture> = new Map([
+  ['srd:darkness', 'darkness'],
+  ['srd:fog cloud', 'smoke'],
+])
+
+/** The built-in Marker Texture a built-in Spell has of its own; null for its damage type's. */
+export function defaultSpellTexture(spellId: string): BuiltInMarkerTexture | null {
+  const builtIn = SPELL_DEFAULTS.get(spellId)
+  return builtIn ? { builtIn } : null
+}
+
+export const SRD_SPELLS: CatalogueSpell[] = (srdSpellAreas.spells as SrdSpell[]).map((s) => {
+  const id = `srd:${spellKey(s.name)}`
+  const texture = defaultSpellTexture(id)
+  return {
+    id,
+    name: s.name,
+    shape: s.shape as AreaShape,
+    size: s.size,
+    ...(s.width ? { width: s.width } : {}),
+    ...(isDamageType(s.damageType) ? { damageType: s.damageType } : {}),
+    duration: s.duration,
+    ...(/^up to\b/i.test(s.duration) ? { concentration: true } : {}),
+    source: SRD_SOURCE,
+    ...(texture ? { texture } : {}),
+    kind: 'srd',
+  }
+})
 
 /**
  * Every Spell with an area, sorted by name: the SRD 5.1 table plus the Library's Spells. A Library Spell with the name

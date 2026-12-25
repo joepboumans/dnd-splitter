@@ -26,6 +26,8 @@ import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
 import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, PlaceSheetSpellContext, type LibraryRefs, type PlaceEffect, type PlaceSheetSpell, type PlacingEffect } from './placeEffect'
+import { AnimationsContext } from './animations'
+import { NO_TEXTURES, SpellTexturesContext } from './SpellEditor'
 import { afterEscape, escapeCloses } from './escape'
 import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, toolBeforePlacing } from './spellSearch'
 import { ContextPanel } from './panels/ContextPanel'
@@ -200,6 +202,16 @@ const HELP_SECTIONS: HelpSection[] = [
         action: 'Type in the Spells tab\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then closes the Library',
         detail: 'Searches the SRD 5.1 spells with an area plus your Library\'s Spells. Cones and lines start at the selected Token, or in Combat at the Token whose turn it is; otherwise everything follows the mouse.',
       },
+      {
+        keys: 'Texture (editing a Spell)',
+        action: 'The moving outline of the Spell\'s Effect Markers on both screens: From damage type (chosen in the Library\'s Textures tab), Built-in (any of the ten, in its original colour or yours) or Own (a PNG you upload). Darkness and Fog Cloud come with Darkness and Smoke',
+        detail: 'Back at From damage type it stays so, also when you open an older Project with another texture for the Spell.',
+      },
+      {
+        keys: 'Texture and ↺ (Library drawer, Textures tab)',
+        action: 'The moving outline of every Effect Marker of a damage type: any built-in one, or Your upload, which stays in the list while you use a built-in one. ↺ goes back to the default and deletes the upload',
+        detail: 'The default stays, also when you open an older Project with another texture for that damage type.',
+      },
       { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
       { keys: 'Drag end handle / edge', action: 'Resize and turn an Effect Marker (a Sphere by its edge)' },
       { keys: 'Place (a Token\'s Stat Block)', action: 'Place an action\'s or spell\'s area as a labelled Effect Marker, coloured by damage type. Cones and lines start at the Token and point at the mouse; spheres and cubes follow it. Click drops it, Esc cancels' },
@@ -292,6 +304,7 @@ export function App() {
   const [model, setModel] = useState<DmViewModel | null>(null)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const appearance = appearanceOf(status)
+  const animations = status?.animations ?? true
   useEffect(() => applyTheme(currentTheme(appearance)), [appearance])
   const [tool, setTool] = useState<Tool>('select')
   /** The Fog brush's radius in feet (ADR-0030), kept until the app restarts. */
@@ -623,7 +636,7 @@ export function App() {
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
   useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
-  useEffect(() => viewRef.current?.setAnimations(status?.animations ?? true), [status?.animations])
+  useEffect(() => viewRef.current?.setAnimations(animations), [animations])
   // Leaving the Place Area tool drops the picked area.
   useEffect(() => {
     if (tool !== 'area') setPlacingEffect(null)
@@ -1008,6 +1021,8 @@ export function App() {
       <LibrarySpellsContext.Provider value={librarySpells}>
       <PlaceSheetSpellContext.Provider value={placeSheetSpell}>
       <LibraryRefsContext.Provider value={libraryRefs}>
+      <AnimationsContext.Provider value={animations}>
+      <SpellTexturesContext.Provider value={model?.markerTextures.spells ?? NO_TEXTURES}>
       <main className="workspace">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
           <button
@@ -1206,6 +1221,8 @@ export function App() {
         </div>
       </main>
       {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
+      </SpellTexturesContext.Provider>
+      </AnimationsContext.Provider>
       </LibraryRefsContext.Provider>
       </PlaceSheetSpellContext.Provider>
       </LibrarySpellsContext.Provider>

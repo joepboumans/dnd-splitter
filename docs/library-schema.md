@@ -116,7 +116,7 @@ show the Source "SRD 5.1 (built-in)". Editing a built-in Spell there adds a Libr
 | `duration` | no | Written like a spell's, such as `"Up to 1 minute"`; instantaneous when left out. |
 | `text` | no | Free text shown with the search result. |
 | `concentration` | no | `true` when the Spell needs Concentration; left out means no. |
-| `texture` | no | The Spell's own [Marker Texture](#marker-textures); left out for its damage type's. |
+| `texture` | no | The Spell's own [Marker Texture](#marker-textures), built-in or an upload, or `{ "default": true }` once the DM put it back to From damage type; left out when it never had one. Both draw its damage type's. |
 | `source` | no | Where it came from, book first, such as `"XPHB · p. 274"` or `"SRD 5.2 · CC-BY-4.0, via Open5e"` (ADR-0028); left out for the DM's own. The Spell search matches it too. |
 
 These are the same fields as a feature's `effect`, plus `id`, `name`, `text`, `concentration`, `source` and `texture`. Both were
@@ -176,13 +176,30 @@ without a schema version change; other fields are kept when the app rewrites the
 
 ## Marker Textures
 
-`library.json` may hold a `markerTextures` map (#286): the DM's own Marker Texture for a damage type, in place of its
-built-in one or its plain line. A Spell may have one of its own in `texture`, which wins over its damage type's. A
-Library without either uses the built-in ones. For example:
+`library.json` may hold a `markerTextures` map (#286): the Marker Texture the DM chose for a damage type, in place of its
+default. A Spell may have one of its own in `texture`, written the same way, which wins over its damage type's. The
+built-in Spells Darkness and Fog Cloud have `darkness` and `smoke`; a Library Spell with such a name has only what its
+`texture` says. The defaults for damage types are the built-in
+texture of the same name for fire, cold, lightning, acid, necrotic, radiant, poison and psychic, and a plain line for the
+other damage types. Each entry is a built-in texture, an upload, or a default put back. For example:
 
 ```json
-"markerTextures": { "thunder": { "image": "marker-texture-5d1c22e0-48211", "frames": 8, "layout": "row" } }
+"markerTextures": {
+  "acid": { "default": true },
+  "fire": { "builtIn": "fire", "colour": "#35c94a" },
+  "force": { "builtIn": "smoke", "upload": { "image": "marker-texture-1b7e44a9-2048", "frames": 4, "layout": "column" } },
+  "thunder": { "image": "marker-texture-5d1c22e0-48211", "frames": 8, "layout": "row" }
+}
 ```
+
+A built-in texture (#451):
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `builtIn` | yes | `fire`, `cold`, `lightning`, `acid`, `necrotic`, `radiant`, `poison`, `psychic`, `darkness` or `smoke`. An entry with any other name is ignored. |
+| `colour` | no | `#rrggbb`, the colour it is repainted in; left out for its original colours. A wrong value is ignored, which leaves the original colours. |
+
+An upload, which has no colour:
 
 | Field | Required | Meaning |
 | --- | --- | --- |
@@ -190,11 +207,21 @@ Library without either uses the built-in ones. For example:
 | `frames` | yes | How many frames the sheet holds, 1 to 64; 1 is a still. |
 | `layout` | yes | `row` when the frames lie side by side, `column` when they lie under each other. The sheet's width or height must divide evenly by `frames`. |
 
+A default the DM put back is `{ "default": true }` (#447), for a damage type or as a Spell's `texture`. It draws the same as no entry,
+but it is a choice: a Project that carries another texture does not change it. Without an entry the DM never chose, and
+the open Project's texture is drawn.
+
+A damage type's built-in texture or default may have an `upload` (#447): the image the DM uploaded for it before, written like any upload,
+which the Textures tab offers as "Your upload". Choosing it puts it in the entry's place, a new upload replaces it, and
+Back to default takes it off. A Spell keeps none. A wrong `upload`, or one whose image is missing, is not offered; the entry still counts. Uploading the same image again mends a missing or damaged file.
+
 The app keeps an uploaded PNG as it is. It refuses any other kind of file, one over 25 MB, wider or higher than 8192 px
 or over 16 megapixels. An entry that is not as above, or whose image is missing or does not divide evenly, is ignored.
-The app deletes an image it wrote to `marker-textures/` once no damage type or Spell names it. Exports leave textures
-out and say so. A Project carries a copy of those its Effect Markers use; opening one never adds them to the Library,
-and the Library's own win on this computer. These were added without a schema version change.
+The app deletes an image it wrote to `marker-textures/` once no damage type or Spell names it, a kept `upload` included. Exports leave textures
+out and say so. A Project carries those its Effect Markers use, uploads with a copy of their image, but no kept ones; opening one never adds them to the Library,
+and the Library's own win on this computer. When the DM chooses a built-in texture in place of an upload only the Project has, the
+Library keeps that upload, unless it has one of its own, even with its image missing. These were added without a schema version change; an app
+from before built-in entries ignores them, draws the defaults, and deletes a kept upload's image when it next cleans up.
 
 ## Editing in the app
 

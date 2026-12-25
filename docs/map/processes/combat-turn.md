@@ -26,12 +26,12 @@ Concentrating mark brought back takes back the removal offer its ending raised.
 
 ## Steps
 
-1. `case 'nextTurn' / 'previousTurn'`: `nextTurn` / `previousTurn` skip the dead (`src/core/session/combat.ts:198`;
+1. `case 'nextTurn' / 'previousTurn'`: `nextTurn` / `previousTurn` skip the dead (`src/core/session/combat.ts:199`;
    `src/core/combat.ts:245`, `:259`).
 2. `stepMovement`; forward only: `refreshAtTurnStart` (`src/core/combat.ts:250`).
 3. `stepDurations`: Conditions, every Map's markers and Concentrating marks via `stepTurnEnds`; `offerCastMarkers` for
-   marks that ended; `endedNotice` (`src/core/session/combat.ts:774`).
-4. One undo step for the Project (`undo: 'project'`, `src/core/session/index.ts:195`).
+   marks that ended; `endedNotice` (`src/core/session/combat.ts:775`).
+4. One undo step for the Project (`undo: 'project'`, `src/core/session/index.ts:196`).
 
 ## If you change this
 

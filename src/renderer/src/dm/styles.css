@@ -585,7 +585,7 @@ input.initiative { width: 48px; text-align: center; flex: none; }
 .condition-icon-preview { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #fff; background: #1c1f26; color: #fff; box-sizing: border-box; object-fit: cover; padding: 2px; }
 img.condition-icon-preview { padding: 0; }
 .condition-icon-preview.letters { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: #4a3a6a; font-size: 8px; font-weight: 700; }
-/* The Library's Conditions and Textures tabs: the ↺ column keeps its width, so nothing shifts when an icon is replaced. */
+/* The Library's Conditions tab: the ↺ column keeps its width, so nothing shifts when an icon is replaced. */
 .library-table h3 { margin: 10px 0 0; font-size: 13px; }
 .library-table table { width: 100%; border-collapse: collapse; }
 .library-table td { padding: 3px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -598,14 +598,22 @@ img.condition-icon-preview { padding: 0; }
 /* Marker Textures (#286): a fixed dark ground in every Theme, as a texture is seen on a Map. */
 .texture-preview { flex: none; display: block; width: 96px; height: 16px; padding: 3px 0; background: #1c1f26; border-radius: var(--radius-chip); }
 .texture-sheet, .texture-own { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
-.library-textures td { width: 1px; }
+.library-textures td { vertical-align: top; }
 .library-textures td:first-child { width: 96px; }
-.library-textures td.name { width: auto; }
-.library-textures td:first-child .texture-preview { width: 100%; min-width: 40px; }
+.texture-choice { flex-wrap: wrap; }
+.texture-choice button { padding: 3px 8px; font-size: 12px; white-space: nowrap; }
+.texture-name { display: flex; align-items: center; gap: 4px; }
+.texture-name .name { flex: 1; }
+.built-in-texture { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
+.built-in-texture select { flex: 0 1 auto; padding: 1px 4px; font-size: 12px; }
+:is(.library-table, .texture-own) .built-in-texture input[type='color'] { flex: none; width: 28px; min-width: 0; height: 22px; }
+.library-textures td:first-child .texture-preview { width: 100%; min-width: 40px; margin-top: 4px; }
+/* Not an upload's: as high as the two lines beside it, and cut rather than squeezed in a narrow drawer. */
+.library-textures td:first-child .texture-preview:not(.upload) { height: 32px; object-fit: cover; }
 .library-textures td[colspan] { white-space: normal; }
 .library-textures td[colspan] .texture-preview { width: 192px; }
 .library-textures .texture-sheet input, .texture-sheet .field input[type='number'] { flex: none; width: 5em; }
-.texture-sheet .texture-preview { width: 192px; height: 32px; }
+:is(.texture-sheet .texture-preview, .texture-own .texture-preview:not(.upload)) { width: 192px; height: 32px; }
 /* --concentration-blue is CONCENTRATION_BLUE_CSS, set in main.tsx. */
 .condition-chip.concentrating { background: var(--concentration-blue); }
 button.toggle.concentration[aria-pressed='true'] { background: var(--concentration-blue); border-color: var(--concentration-blue); color: #fff; }

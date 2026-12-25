@@ -61,11 +61,29 @@ it.
    from players** to prepare a marker out of sight.
 
    A placed marker grows in from its Origin; a line or cube stretches out from that side at full width. One from a spell or
-   action that deals fire, cold, lightning, acid, necrotic or radiant damage has that as its moving outline.
-   **Animations** in the Table View settings turns both off, and stills the blue mist, on both screens at once. To use your own outlines, open the Library's **Textures** tab and press **Upload…** on a
-   damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for a still), type
-   how many frames it has, check the preview and press **Save**; ↺ goes back to the default. A Spell can have its own:
-   edit it and set **Texture** to **Own**. A Project carries the textures it uses to another computer.
+   action that deals fire, cold, lightning, acid, necrotic, radiant, poison or psychic damage has that as its moving
+   outline: flames, ice crystals, bolts, slime, fog and so on, drawn from the edge of its area outward, so the edge is where the area ends.
+   The outline is narrower on small markers, such as a 5 ft wide line, to leave the Squares beside them in sight.
+   **Animations** in the Table View settings turns both off, and stills the blue mist, on both screens at once.
+
+   To change the outlines, open the Library's **Textures** tab. Each damage type can have any of the ten built-in ones,
+   Darkness and Smoke included, or a plain line where that is its default. Its colour field repaints it, for green or blue
+   fire: dark parts stay dark and the brightest stay white, and **Original** brings its own colours back. The preview shows
+   a colour while you pick it; markers on both screens change once you close the picker. A marker still in its default
+   colour is filled with the picked colour too, so blue fire has a blue fill, also with Animations off; one you gave another
+   colour keeps that. To use your own art, press
+   **Upload…** on a damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for
+   a still), type how many frames it has, check the preview and press **Save**. An upload keeps its own colours. It
+   stays in the list as **Your upload** while you use a built-in texture, so you can choose it again; a new upload replaces
+   it. ↺ goes back to the damage type's default and deletes the upload. The default then stays, also when you open an
+   older Project that had another texture.
+
+   A Spell can have a texture of its own, which wins over its damage type's: edit it and set **Texture** to **Built-in**,
+   for one of the ten in any colour, or to **Own** for an upload. **From damage type** takes it off again, for older
+   Projects too. The built-in
+   Spells Darkness and Fog Cloud come with the Darkness and Smoke textures; as with any built-in Spell, editing one makes
+   a copy in your Library, which starts with that texture and is used for the markers you place from then on. A
+   Project carries the textures and colours it uses to another computer.
 7. Measure a distance with the **Ruler** (R): drag from one point to another. Each end snaps to the nearest Square centre,
    corner or edge midpoint. Both screens show the line and its length in feet at once, over Fog too, with a bar every
    15 ft; every second diagonal Square counts 10 ft, and a started Square counts whole. Hold Shift to measure Off-Grid,

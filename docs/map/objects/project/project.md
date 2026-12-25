@@ -28,7 +28,7 @@ any Map (ADR-0029).
   `customConditions`, `fiveEIcons`.
 - A Project not yet imported holds one blank Map with id `''`, which no view lists.
 
-Citations: `src/core/session/state.ts:174`, `:218`, `:280`; `src/core/session/index.ts:250`.
+Citations: `src/core/session/state.ts:174`, `:218`, `:280`; `src/core/session/index.ts:251`.
 
 ## Connected to
 
