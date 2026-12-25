@@ -90,17 +90,29 @@ async function start() {
   const glides = new TokenGlides()
   const strip = new TurnOrderStrip()
   const handouts = handoutLayer()
+  // What the Strip and the Tokens were last drawn from, so a model that changes neither (an Effect Marker dragged) draws
+  // them no more (#461). Whatever else their drawing depends on belongs in the key; a new Theme empties both.
+  let drawnStrip = ''
+  let drawnTokens = ''
 
   /** The Turn Order Strip on its edge of the Table Display, which is letterboxed when Windowed. */
   function drawStrip() {
-    if (!model) return strip.draw(null, { left: 0, top: 0, width: 0, height: 0 }, 1, 1)
+    const drawing = stripDrawing()
+    const key = JSON.stringify(drawing)
+    if (key === drawnStrip) return
+    drawnStrip = key
+    strip.draw(...drawing)
+  }
+
+  function stripDrawing(): Parameters<TurnOrderStrip['draw']> {
+    if (!model) return [null, { left: 0, top: 0, width: 0, height: 0 }, 1, 1]
     const { display } = model
     const fit = playerFit(app.screen, display)
     const width = display.widthPx * fit
     const height = display.heightPx * fit
     const box: Box = { left: (app.screen.width - width) / 2, top: (app.screen.height - height) / 2, width, height }
     // Sized in inches at Table Scale, whatever the Table Zoom.
-    strip.draw(model.combat, box, fit, pixelsPerInch(display))
+    return [model.combat, box, fit, pixelsPerInch(display)]
   }
 
   function layout() {
@@ -174,10 +186,12 @@ async function start() {
   function drawTokens(centres: Map<string, Point>) {
     if (!model) return
     const drawn = model.map ? [...model.tokens, ...model.passingTokens].filter((t) => centres.has(t.id)) : []
-    tokens.draw(drawn.map((t: PlayerTokenView) => ({ ...t, centre: centres.get(t.id)! })), -world.rotation, {
-      square: model.calibration.pixelsPerSquare,
-      size: model.display.conditionIconSize ?? CONDITION_ICON_SIZE.default,
-    })
+    const iconSize = { square: model.calibration.pixelsPerSquare, size: model.display.conditionIconSize ?? CONDITION_ICON_SIZE.default }
+    // All but where they are, which way up (`layout` turns them) and what the Fog conceals: `moveTo` sees to the first and last.
+    const key = JSON.stringify([drawn.map((t) => ({ ...t, centre: null })), iconSize, world.scale.x])
+    if (key === drawnTokens) return tokens.moveTo(centres)
+    drawnTokens = key
+    tokens.draw(drawn.map((t: PlayerTokenView) => ({ ...t, centre: centres.get(t.id)! })), -world.rotation, iconSize)
   }
 
   // Past the Map edge there is no Fog to cover a Token travelling under it, unless an Inverse Area puts it there: so one
@@ -242,7 +256,9 @@ async function start() {
   })
   // Only the colours change: what moves or fades goes on.
   api.onTheme((theme) => {
-    if (setMapColours(mapColours(theme))) render()
+    if (!setMapColours(mapColours(theme))) return
+    drawnStrip = drawnTokens = ''
+    render()
   })
   app.ticker.add((ticker) => {
     tokens.tick(ticker.deltaMS)
