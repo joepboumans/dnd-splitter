@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Point } from '../src/core/types'
 import { pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
-import { followSends, mapFollowed, openNarrowCombatTracker, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { followSends, mapFollowed, openNarrowCombatTracker, panClear, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dark, dispatch, is, onScreen, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -272,6 +272,7 @@ test('while the DM zooms a Map with very many hidden Areas their ticks wait and 
 
 test('the Path ends in an arrowhead along its last stretch, on the DM View only (#428)', () =>
   withApp(async (app, dm) => {
+    await openNarrowCombatTracker(dm)
     await paleMap(app, dm)
     const all = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1400, y: 700 } }] })
     await dispatch(dm, { type: 'setRevealed', areaIds: [all], revealed: true })
@@ -314,9 +315,9 @@ test('the Path ends in an arrowhead along its last stretch, on the DM View only 
 
 test('a Path being drawn has its arrowhead too, along the stretch to the mouse (#428)', () =>
   withApp(async (app, dm) => {
-    await paleMap(app, dm)
-    // The first Token opens the Combat Tracker, which moves the Map.
+    // The first Token would open the Combat Tracker over the Map.
     await openNarrowCombatTracker(dm)
+    await paleMap(app, dm)
     const all = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1400, y: 700 } }] })
     await dispatch(dm, { type: 'setRevealed', areaIds: [all], revealed: true })
     await dispatch(dm, { type: 'addToken', statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#5b8c3a' }, at: { x: 175, y: 175 } })
@@ -333,6 +334,8 @@ test('a Path being drawn has its arrowhead too, along the stretch to the mouse (
     }
     await click({ x: 175, y: 175 })
     await expect(selectedDetails(dm)).toContainText('Goblin 1')
+    // All of the Path clear of the Detail window, which opened over the Map.
+    await panClear(dm, 385, 315)
     await dm.keyboard.press('w')
     await expect(toolButton(dm, 'Path')).toHaveAttribute('aria-pressed', 'true')
 

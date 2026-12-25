@@ -24,6 +24,8 @@ export interface CombatTrackerProps {
   dispatch: Dispatch
   selection: Selection
   setSelection: (selection: Selection) => void
+  /** Brings the Token of a clicked row into sight on the Map. */
+  onShowToken: (tokenId: string) => void
   /** Next (1) or Previous (-1) turn, which also selects the new active Combatant (ADR-0014). */
   onTurn: (step: 1 | -1) => void
   /** Start combat, outside Combat. */
@@ -41,7 +43,7 @@ export interface CombatTrackerProps {
 }
 
 /** The Combat Tracker: its header, the rows, during Combat who is not in it, and its foot with the turn buttons. */
-export function CombatTracker({ model, dispatch, selection, setSelection, onTurn, onStartCombat, onPcFromSheet, onGroup, canGroup, onClose, width }: CombatTrackerProps) {
+export function CombatTracker({ model, dispatch, selection, setSelection, onShowToken, onTurn, onStartCombat, onPcFromSheet, onGroup, canGroup, onClose, width }: CombatTrackerProps) {
   const { combat } = model
   const { rows, notInCombat } = trackerRows(model)
   // Dragging a row or a whole Group by its Grip (ADR-0018); the players' strip changes only on the drop.
@@ -73,7 +75,9 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onTurn
         lineProps={key ? drag.lineProps(key) : undefined}
         dispatch={dispatch}
         onSelect={(e) => {
-          setSelection(selectRow(r, selection, list, clickModifiers(e)))
+          const modifiers = clickModifiers(e)
+          setSelection(selectRow(r, selection, list, modifiers))
+          if (r.tokenId && !modifiers.toggle && !modifiers.range) onShowToken(r.tokenId)
           // A monster whose Token is on another Map: its Map opens, so the Token shows selected there.
           const open = c && mapToOpen(c, model.openMapId)
           if (open) void dispatch(open)

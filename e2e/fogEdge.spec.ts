@@ -302,7 +302,7 @@ test('Curling mist moves on the Table View window unless its speed is 0, and nev
     // On the DM View the Fog is a tint: about 113 to the Map's 230, so 170 tells them apart. Pixels on lines there
     // differ by up to 16 from one frame to the next with nothing going on, so two whole screenshots are not always the
     // same (#444).
-    const { onPage } = await mapFit(dm, MAP.width, MAP.height)
+    const { onPage } = await mapFit(dm)
     const onDm = await beforeAndAfter(dm, mistPoints((p) => onPage(p.x, p.y)))
     const tinted = onDm.filter(([before]) => before < 170).length
     expect(tinted, 'the points take in Fog').toBeGreaterThan(20)
@@ -336,7 +336,7 @@ test('the Fog Edge and Backdrop menu opens from the Table View settings dialog, 
     // 0.3 Square inside the outline is clear at the default softness, and half under Fog at the widest. A drag shows
     // that on the DM View before it is let go.
     const inside = { x: 560 + 21, y: 700 }
-    const { onPage } = await mapFit(dm, MAP.width, MAP.height)
+    const { onPage } = await mapFit(dm)
     const green = async () => (await pixelsAt(dm, dm, [onPage(inside.x, inside.y)]))[0][1]
     const clear = await green()
     const slider = (await panel.getByRole('slider', { name: 'Softness' }).boundingBox())!

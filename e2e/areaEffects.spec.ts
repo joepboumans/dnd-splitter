@@ -132,10 +132,10 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
     const actions = turnBox.getByRole('region', { name: 'Actions' })
     await expect(actions).toContainText('Fire Breath (Recharge 5–6) 63 (18d6) fire · DC 21 Dexterity')
 
-    // It floats in the Map's top-right corner, 280 px wide, above the Send box, here a pill. The Map starts right under
-    // the Map tabs.
+    // It floats in the Map's top-right corner, 280 px wide, above the Send box, here a pill. The free Map starts
+    // right under the Map tabs.
     const box = (await turnBox.boundingBox())!
-    const mapBox = (await dm.locator('.map-host').boundingBox())!
+    const mapBox = (await dm.locator('.map-gap').boundingBox())!
     const tabs = (await dm.locator('.map-tabs').boundingBox())!
     expect(mapBox.y).toBeCloseTo(tabs.y + tabs.height, 0)
     expect(box.width).toBeCloseTo(280, 0)

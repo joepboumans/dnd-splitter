@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { notesDrawer } from './dmPanels'
-import { withApp } from './electronApp'
+import { closeNotes, notesDrawer, openNotes } from './dmPanels'
+import { mapFollowed, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('Open in drawer and Show to players close the Note window; J opens and closes the Notes drawer, not while typing (#329)', async () => {
@@ -13,15 +13,19 @@ test('Open in drawer and Show to players close the Note window; J opens and clos
   const png = [...solidPng(600, 400, [60, 90, 60])]
   try {
     await withApp(async (_app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      // The Map is fitted beside the open Notes drawer, so its pins stay clear of the drawer when it opens again.
+      await openNotes(dm)
       await dm.evaluate(
-        async ({ path, png }) => {
-          await window.dndSplitter.dispatch({ type: 'setNotesFolder', path })
+        async (png) => {
           await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' })
           await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Cave.md', x: 150, y: 100 })
           await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Bob.md', x: 450, y: 300 })
         },
-        { path: folder, png },
+        png,
       )
+      await mapFollowed(dm)
+      await closeNotes(dm)
       const windows = dm.getByRole('dialog', { name: /^Note window / })
       const drawer = notesDrawer(dm)
       const drawerHeading = drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })

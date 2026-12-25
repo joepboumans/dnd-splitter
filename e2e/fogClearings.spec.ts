@@ -40,7 +40,7 @@ test('on a Map with no Areas the Fog tool clears a gap players see after Send; S
     await send.click()
     await expect.poll(async () => (await seenByPlayers(player, dm)).middle, { timeout: 30_000 }).toBeLessThanOrEqual(FOG_AT_MOST)
 
-    const { onPage } = await mapFit(dm, MAP.width, MAP.height)
+    const { onPage } = await mapFit(dm)
     const drag = async (shift: boolean) => {
       const from = onPage(GAP.from.x + 10, GAP.from.y + 10)
       const to = onPage(GAP.to.x - 10, GAP.to.y - 10)

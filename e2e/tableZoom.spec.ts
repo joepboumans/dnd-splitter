@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { pickTool, toolOptions } from './dmPanels'
-import { showTableViewWindow, windowFor, withApp } from './electronApp'
+import { barePoint, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the DM zooms the Table View window away from Table Scale and back, with a warning while it is off (ADR 0009)', () =>
@@ -21,7 +21,8 @@ test('the DM zooms the Table View window away from Table Scale and back, with a 
     await expect(badge).toHaveCount(0)
 
     // `-` steps out to the next notch; the warning shows before Send, and players see it only after.
-    await dm.locator('.map-host canvas').click({ position: { x: 5, y: 5 } })
+    const { x, y } = await barePoint(dm)
+    await dm.mouse.click(x, y)
     await dm.keyboard.press('-')
     await expect(badge).toHaveText('Table Zoom ½× · 0 for Table Scale')
     await expect.poll(playersZoom).toBe(1)

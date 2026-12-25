@@ -110,7 +110,8 @@ flowchart TB
   subgraph dm["DM renderer (src/renderer/src/dm)"]
     dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
     dmArrangement["panelArrangement<br/>what is open where: drawers, right panel,<br/>Combat Tracker, Detail window, their widths"]
-    dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
+    dmMap["MapView + tools<br/>Pixi scene over the whole window, pointer input, previews, Paths"]
+    dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
     dmWindows["NoteWindows<br/>Note windows over the DM Map:<br/>a Note, or a Library item (#337)"]
@@ -137,6 +138,8 @@ flowchart TB
 
   dmMain --> dmMap
   dmMain --> dmArrangement
+  dmMain --> dmFreeArea
+  dmMap --> dmFreeArea
   dmMain --> dmPins
   dmPins --> dmMap
   dmPins --> dmHandouts

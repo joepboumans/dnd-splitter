@@ -103,7 +103,7 @@ function tourOf(app: ElectronApplication, dm: Page, folder: string, pictures: st
     stop,
     tracker,
     /** A Map point's place in the window now. */
-    onPage: (x: number, y: number) => mapPoint(dm, x, y, 1200, 800),
+    onPage: (x: number, y: number) => mapPoint(dm, x, y),
     button: (name: string) => dm.getByRole('button', { name, exact: true }),
     dialog: (name: string) => dm.getByRole('dialog', { name, exact: true }),
     library: libraryDrawer(dm),

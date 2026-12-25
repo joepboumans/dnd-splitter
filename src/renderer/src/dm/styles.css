@@ -113,17 +113,24 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .rail-menu > button:hover:not(:disabled) { background: var(--panel-2); }
 .rail-menu > button.active { background: var(--accent); color: var(--accent-ink); }
 .diagonal { transform: rotate(-45deg); }
-.workspace { flex: 1; display: flex; min-height: 0; }
-.map-host { flex: 1; position: relative; overflow: hidden; min-width: 0; }
-/* The Map and the detail window docked at its left (ADR-0015). The window floats over the Map when docking would leave
-   the Map narrower than about 400 px (combatTracker.ts). */
+/* The Map fills the window (ADR-0038). Everything drawn on it stays under the panels: it is a layer of its own. */
+.workspace { flex: 1; position: relative; min-height: 0; overflow: hidden; }
+.map-host { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+/* The panels, over the Map; clicks between them pass through to it. No z-index here: a dialog inside a panel must reach
+   above the others. */
+.frame { position: absolute; inset: 0; display: flex; pointer-events: none; }
+.frame > :not(.map-area), .map-tabs, .detail-dock { pointer-events: auto; }
+/* What the panels leave free of the window. */
+.map-gap { flex: 1; position: relative; min-width: 0; }
+/* The room between the panels: the Map tabs, the detail window docked at its left (ADR-0015) and the boxes on the Map. The
+   detail window floats over it when it would leave less than about 400 px beside it (panelArrangement.ts). */
 .map-area { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
 /* A Map box (MapBox.tsx): floats centred at the bottom of the Map, sized to its content; docks as a full-width strip
-   under the Map when the Map column is narrow. Its pop-ups open above it. */
+   across the room between the panels when that is narrow. Its pop-ups open above it. */
 .map-box-dock { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 10; display: flex; justify-content: center; pointer-events: none; }
 .map-box { pointer-events: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-box); }
 .map-box-dock.docked { position: static; display: block; }
-.map-box-dock.docked .map-box { border-radius: 0; border-width: 1px 0 0; box-shadow: none; }
+.map-box-dock.docked .map-box { pointer-events: auto; border-radius: 0; border-width: 1px 0 0; box-shadow: none; }
 .map-box-line { display: flex; align-items: center; gap: 8px; }
 .map-box-dock.docked .map-box-line { flex-wrap: wrap; }
 .map-box .field > span:first-child { min-width: 0; }
@@ -219,7 +226,8 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .detail-window { flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--panel); }
 /* The right panel, or the Library drawer in its place while open. */
 .right-side { flex: none; display: flex; min-height: 0; }
-.map-host canvas { display: block; }
+/* A drag that starts on the Map and goes on over a panel selects no text there. */
+.map-host canvas { display: block; user-select: none; }
 /* The movement readout above a Token (ADR-0026): its speeds, amber once passed and red past double, then the feet moved. */
 .token-readout { position: absolute; transform: translate(-50%, -100%); pointer-events: none; z-index: 1; padding: 3px 8px; border-radius: var(--radius-control); background: color-mix(in srgb, var(--input-bg) 85%, transparent); border: 1px solid var(--line); font-family: var(--font-map); font-size: 12px; font-weight: 600; line-height: 1.4; text-align: center; white-space: nowrap; }
 .token-readout .speed.amber { color: var(--amber); }
@@ -230,11 +238,13 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .ruler-remove { position: absolute; z-index: 5; width: 24px; height: 24px; padding: 0; margin: 0 6px; border-radius: 50%; line-height: 1; transform: translateY(-50%); }
 .ruler-remove[data-side='left'] { transform: translate(calc(-100% - 12px), -50%); }
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.empty > * { pointer-events: auto; }
 /* Not a Theme role: it stands on the Map's background, which is near-black in every Theme. */
 .empty p { color: #bac2de; }
 .sidebar { width: 330px; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); }
 /* A panel's inner edge (ADR-0014): drag it to make the panel wider or narrower. It straddles the panel's border. */
-.panel-resizer { flex: none; width: 7px; margin: 0 -3px; position: relative; z-index: 2; cursor: col-resize; touch-action: none; }
+/* It takes no room, or the Map would show between two panels that touch. */
+.panel-resizer { flex: none; width: 7px; margin: 0 -4px 0 -3px; position: relative; z-index: 2; cursor: col-resize; touch-action: none; }
 .panel-resizer:hover, .panel-resizer:focus-visible, .panel-resizer:active { background: var(--gold); opacity: 0.6; outline: none; }
 .panel { border-bottom: 1px solid var(--line); }
 .panel-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; }

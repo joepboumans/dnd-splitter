@@ -8,7 +8,7 @@ import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
 import { closeLibrary, openLibrary, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions } from './dmPanels'
-import { mapPoint, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
+import { mapPoint, openNarrowCombatTracker, panClear, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -1312,6 +1312,8 @@ test('the Combat Tracker rests all PCs at once outside Combat, as one Undo step 
 async function branWithSheetOnMap(app: ElectronApplication, dm: Page, combat: boolean) {
   await resizeDm(app, dm, 1280, 800)
   await expect(dm.locator('.map-host canvas')).toBeVisible()
+  // At 1280 px the panels leave bare Map between them only when they are narrow.
+  await openNarrowCombatTracker(dm)
   await dm.evaluate(async (png) => {
     const api = window.dndSplitter
     await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Arena' })
@@ -1333,6 +1335,8 @@ async function branWithSheetOnMap(app: ElectronApplication, dm: Page, combat: bo
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
+  // The part of the Map used next, from 350, 350 to 560, 560, clear of the panels.
+  await panClear(dm, 455, 455)
   const markers = () => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, kind: m.kind, sizeFt: m.sizeFt, rotation: m.rotation, x: m.origin.x, y: m.origin.y })))
   return { markers }
 }
@@ -1474,6 +1478,8 @@ test('Place in the Turn box puts a PC’s spell at the mouse with a monster’s 
     }).toPass()
     await place.evaluate((e: HTMLElement) => e.click())
     await expect(fullText).toHaveCount(0)
+    await openNarrowCombatTracker(dm)
+    await panClear(dm, 350, 560)
     const at = await mapPoint(dm, 350, 560)
     await dm.mouse.move(at.x, at.y, { steps: 2 })
     // On the strip of Map between the Detail window and the Turn box: at the mouse, not at the edge of the Wyrm's Token.

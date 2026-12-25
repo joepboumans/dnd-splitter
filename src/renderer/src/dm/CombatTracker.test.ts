@@ -20,6 +20,7 @@ function render(combat: CombatView | null): { header: string; foot: string } {
       dispatch: async () => ({ ok: true }) as never,
       selection: emptySelection,
       setSelection: noop,
+      onShowToken: noop,
       onTurn: noop,
       onStartCombat: noop,
       onPcFromSheet: async () => {},

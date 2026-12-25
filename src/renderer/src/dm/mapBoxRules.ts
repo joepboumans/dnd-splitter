@@ -6,7 +6,7 @@ const MAP_BOX_WIDTH = 440
 const DEFAULT_COLOUR_WIDTH = 140
 
 /**
- * Whether the Map box (GLOSSARY) docks as a strip under the Map: floating centred at the bottom it would reach the Map's
+ * Whether the Map box (GLOSSARY) docks as a strip across the foot of the room between the panels: floating centred at the bottom it would reach the Map's
  * right-hand column (the Send box, and the Turn box above it, which can reach down to the Send box), so it needs the
  * column's room, as wide as its widest box is drawn now, on both sides. `picked`: it holds "Use the default colour".
  */

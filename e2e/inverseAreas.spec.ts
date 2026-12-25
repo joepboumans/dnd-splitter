@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openAreas, pickTool, selectedArea, toolOptions } from './dmPanels'
-import { showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
+import { mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -41,12 +41,7 @@ test('an Inverse Area made from the right panel reveals everything outside its S
     expect(isMapGreen(await playerPixel(player, dm, 0.5, 0.5))).toBe(false)
 
     // Double-clicking the Map outside the building hides it again; the building is not part of it.
-    const fit = await dm.evaluate((map) => {
-      const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
-      const zoom = Math.min(canvas.width / map.width, canvas.height / map.height) * 0.95
-      return { left: canvas.left, top: canvas.top, zoom, x0: (canvas.width - map.width * zoom) / 2, y0: (canvas.height - map.height * zoom) / 2 }
-    }, MAP)
-    const at = (x: number, y: number) => ({ x: fit.left + fit.x0 + x * fit.zoom, y: fit.top + fit.y0 + y * fit.zoom })
+    const { onPage: at } = await mapFit(dm)
     await dm.mouse.dblclick(at(1050, 700).x, at(1050, 700).y)
     await expect(areas.getByRole('button', { name: 'Hide Outside' })).toBeVisible()
     await dm.mouse.dblclick(at(300, 300).x, at(300, 300).y)
@@ -64,12 +59,7 @@ test('Covers Outside while drawing makes the new Area an Inverse Area, then rese
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
     }, png)
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
-    const fit = await dm.evaluate(() => {
-      const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
-      const zoom = Math.min(canvas.width / 700, canvas.height / 700) * 0.95
-      return { left: canvas.left, top: canvas.top, zoom, x0: (canvas.width - 700 * zoom) / 2, y0: (canvas.height - 700 * zoom) / 2 }
-    })
-    const at = (x: number, y: number) => ({ x: fit.left + fit.x0 + x * fit.zoom, y: fit.top + fit.y0 + y * fit.zoom })
+    const { onPage: at } = await mapFit(dm)
     const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
       await dm.mouse.move(at(from.x, from.y).x, at(from.x, from.y).y)
       await dm.mouse.down()

@@ -2,7 +2,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Point } from '../src/core/types'
 import { selectedDetails, toolButton } from './dmPanels'
-import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { followSends, mapFollowed, openNarrowCombatTracker, panClear, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { combatantsOf, dark, dispatch, hex, is as isNear, onScreen, pictureRound, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -143,6 +143,9 @@ const select = async (dm: Page, centre: Point) => {
   const [at] = await onScreen(dm, [centre])
   await dm.mouse.click(at.x, at.y)
   await expect(selectedDetails(dm)).toContainText('Ogre 1')
+  // The Detail window opened over the Map (#383). Here the Turn box and the Detail window, which have a Token's colours, are out of
+  // every picture of the Token.
+  await panClear(dm, centre.x, centre.y, { x: 960, y: 565 })
   // Off the Map, so nothing is under the mouse.
   await dm.mouse.move(5, 5)
   await mapFollowed(dm)

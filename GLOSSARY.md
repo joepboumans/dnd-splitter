@@ -29,8 +29,12 @@ Discarding all Unsent Changes so the DM View matches what players see again. Rev
 _Avoid_: Reset, discard, rollback
 
 **Map box**:
-A small box that floats centred at the bottom of the Map on the DM View, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the Map's column is too narrow for it beside the Send box, it docks as a full-width strip under the Map instead. Only one Map box shows at a time. Players never see it.
+A small box that floats centred at the bottom of the Map on the DM View, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the room between the panels is too narrow for it beside the Send box, it docks as a strip across the foot of that room instead. Only one Map box shows at a time. Players never see it.
 _Avoid_: Popup, toolbar, HUD, floating panel, bar
+
+**Free area**:
+What the fixed panels leave uncovered of the Map, which fills the whole window of the DM View. The Map is fitted to it, and a click on a Combat Tracker row brings its Token into it. Floating windows don't count (ADR-0038).
+_Avoid_: Map column, visible area, viewport
 
 **Hotbar**:
 The bar of tools at the bottom centre of the DM View, with Undo and Redo. The options of the tool in hand sit right above

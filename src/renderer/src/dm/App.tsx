@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
 import { libraryEntries, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
@@ -36,6 +36,7 @@ import { CombatTracker } from './CombatTracker'
 import { FocusInitiativeContext } from './combatControls'
 import { DetailWindow } from './DetailWindow'
 import { FogEdgeMenu } from './FogEdgeMenu'
+import { freeAreaNow } from './freeArea'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { detailView, groupableCombatants } from './combatTrackerRules'
 import { closeTracker, detailFloats, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleTracker, trackerAfterModel, type Drawer } from './panelArrangement'
@@ -264,7 +265,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Shift+N', action: 'Previous turn, as ‹ beside the Next turn button does' },
       { keys: 'Move a monster in its turn', action: 'Paths, drags and arrow-key steps add up in the readout above its Token ("Moved 35 ft"), counting every second diagonal as 10 ft; it starts at 0 as its turn (or its Group\'s) starts, and Previous turn or Ctrl+Z bring the count back. A move in another Combatant\'s turn does not count, so the readout shows it apart ("not its turn: 20 ft"). Players never see it' },
       { keys: 'Click a line in the Turn box', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
-      { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters' },
+      { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and open the detail window with its Stat Block, initiative, Conditions and counters. A Token under a panel or out of the window comes into the middle of the Map you can see' },
       { keys: 'Click a Token (Select)', action: 'Open its detail window too' },
       { keys: 'Click a PC\'s mark (on its row or in its detail window)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row' },
       { keys: '+ on a Combat Tracker row, or + Condition… in the detail window', action: 'Open the Conditions box for that Combatant: type to filter Concentrating, the 5e conditions, your Custom Conditions and its Tags; typed text that matches none is offered as a Tag (DM only) first, then as a new Custom Condition' },
@@ -283,8 +284,8 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'View',
     rows: [
       { keys: 'Wheel', action: 'Zoom your own view (unless the Table View tool is over the Table View rectangle)' },
-      { keys: 'Drag empty space / right-drag', action: 'Pan your view' },
-      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat Tracker, detail window, right panel or Library wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too. The detail window floats over the Map when the Map would get narrower than 400 px' },
+      { keys: 'Drag empty space / right-drag', action: 'Pan your view. Until you pan or zoom, the whole Map is fitted between the panels when it opens and when the app window changes size' },
+      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat Tracker, detail window, right panel or Library wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
     ],
   },
   {
@@ -333,9 +334,18 @@ export function App() {
   /** The drawer's tab and the Spells filters, kept like the Library filters until the app restarts (ADR-0031). */
   const [libraryTab, setLibraryTab] = useState<LibraryTab>('statBlocks')
   const [spellFilters, setSpellFilters] = useState<SpellFilters>(NO_SPELL_FILTERS)
-  /** The width the Map and a docked detail window share, to tell whether the window floats over the Map. */
+  /** The width between the panels, to tell whether the detail window leaves room beside it, and the Map box. */
   const [mapAreaWidth, setMapAreaWidth] = useState(0)
   const mapAreaRef = useRef<HTMLDivElement>(null)
+  /** The window's width, which the docked Notes drawer takes about half of. */
+  const [windowWidth, setWindowWidth] = useState(window.innerWidth)
+  useEffect(() => {
+    const measure = () => setWindowWidth(window.innerWidth)
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
+  /** The Token a click on its Combat Tracker row brings into sight; a new object for each click. */
+  const [shownToken, setShownToken] = useState<{ tokenId: string } | null>(null)
   /** The Map's right-hand column's width: its widest box (Turn box, Send box or Fog Edge and Backdrop menu). */
   const [cornerWidth, setCornerWidth] = useState(0)
   const cornerRef = useRef<HTMLDivElement>(null)
@@ -410,7 +420,7 @@ export function App() {
     [ask, leaveNote],
   )
   /** What is open where, and how wide (panelArrangement.ts). */
-  const { panels, panelsRef, arrange, leaveDrawer, toggleDrawer, showRightPanel } = usePanelArrangement(status, askToLeave)
+  const { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer, showRightPanel } = usePanelArrangement(status, askToLeave)
   const libraryOpen = panels.drawer === 'library'
   const noteHistoryRef = useRef(noteNavigation.history)
   noteHistoryRef.current = noteNavigation.history
@@ -459,23 +469,23 @@ export function App() {
   const watchedNotes = JSON.stringify([...new Set([...openNotes.filter((p): p is string => !!p && !isImagePath(p)), ...handoutFiles])].sort())
   const notesFolder = model?.notesFolder
   useEffect(() => void api.watchNotes(JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
-  /** Opens a pin's Note in a Note window beside the pin, kept inside the Map. */
+  /** Opens a pin's Note in a Note window beside the pin, kept inside the free area. */
   const openNoteWindowAt = useCallback(
     (pin: NotePin) => {
       const s = mapView?.toScreen(pin) ?? { x: 0, y: 0 }
-      const host = hostRef.current
-      const w = host?.clientWidth ?? 800
+      const { x: left, y: top, width, height } = freeAreaNow()
+      const right = left + width
       // Beside the pin, on its left when the right has no room, so the window never covers the pin.
-      const x = s.x + 30 + NOTE_WINDOW_ROOM.width <= w ? s.x + 30 : s.x - 30 - NOTE_WINDOW_ROOM.width
-      const at = { x: Math.max(8, Math.min(w - NOTE_WINDOW_ROOM.width, x)), y: Math.max(8, Math.min((host?.clientHeight ?? 600) - NOTE_WINDOW_ROOM.height, s.y - 60)) }
+      const x = s.x + 30 + NOTE_WINDOW_ROOM.width <= right ? s.x + 30 : s.x - 30 - NOTE_WINDOW_ROOM.width
+      const at = { x: Math.max(left + 8, Math.min(right - NOTE_WINDOW_ROOM.width, x)), y: Math.max(top + 8, Math.min(top + height - NOTE_WINDOW_ROOM.height, s.y - 60)) }
       setNoteWindows((ws) => openNoteWindow(ws, pin.path, at))
     },
     [mapView, setNoteWindows],
   )
-  /** Where a Note window opens in the middle of the Map. */
+  /** Where a Note window opens in the middle of the free area. */
   const middleOfMap = useCallback(() => {
-    const host = hostRef.current
-    return { x: Math.max(8, ((host?.clientWidth ?? 800) - NOTE_WINDOW_ROOM.width) / 2), y: Math.max(8, ((host?.clientHeight ?? 600) - NOTE_WINDOW_ROOM.height) / 2) }
+    const { x, y, width, height } = freeAreaNow()
+    return { x: Math.max(8, x + (width - NOTE_WINDOW_ROOM.width) / 2), y: Math.max(8, y + (height - NOTE_WINDOW_ROOM.height) / 2) }
   }, [])
   /** Opens a Note the search found: in a Note window in the middle of the Map, or in the Notes drawer. */
   const openSearchedNote = useCallback(
@@ -624,6 +634,14 @@ export function App() {
     setCalibrationPoints([])
   }, [tool])
   useEffect(() => viewRef.current?.setSelection(selection), [selection])
+  // Once the Detail window the click opens is drawn, so the Token comes clear of it.
+  useEffect(() => {
+    if (shownToken) viewRef.current?.showToken(shownToken.tokenId)
+  }, [shownToken])
+  // The panels a new Map comes with (the Combat Tracker, at the width the app remembers) are drawn.
+  useLayoutEffect(() => {
+    if (model && widthsKnown) viewRef.current?.panelsDrawn()
+  }, [model, widthsKnown])
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
   useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
@@ -937,7 +955,7 @@ export function App() {
     if (saveError) setError(saveError)
   }, [saveError])
 
-  // Follow the width the Map and a docked detail window share, and the Map's right-hand column's (a pill is narrower).
+  // Follow the width between the panels, which a docked detail window shares, and the right-hand column's (a pill is narrower).
   useEffect(() => {
     const area = mapAreaRef.current
     const corner = cornerRef.current
@@ -952,8 +970,7 @@ export function App() {
     measure()
     return () => observer.disconnect()
   }, [])
-  // shortcut: half the window as drawn, not on each window resize; a resize redraws soon enough through other state.
-  const widths = shownWidths(panels, window.innerWidth)
+  const widths = shownWidths(panels, windowWidth)
   const resizer = (panel: ResizablePanel) => (
     <PanelResizer
       panel={panel}
@@ -994,6 +1011,12 @@ export function App() {
       <AnimationsContext.Provider value={animations}>
       <SpellTexturesContext.Provider value={model?.markerTextures.spells ?? NO_TEXTURES}>
       <main className="workspace">
+        {/* The Map fills the window; the panels lie over it in the frame, which lets clicks between them through (ADR-0038). */}
+        <div className="map-host" ref={hostRef}>
+          {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
+        </div>
+        {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
+        <div className="frame">
         <ToolRail tool={tool} onPick={setTool} helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
           <button
             className={`icon${panels.tracker.open ? ' active' : ''}`}
@@ -1038,6 +1061,7 @@ export function App() {
               dispatch={dispatch}
               selection={selection}
               setSelection={setSelection}
+              onShowToken={(tokenId) => setShownToken({ tokenId })}
               onTurn={turn}
               onStartCombat={startCombat}
               onPcFromSheet={() => importSheet(() => api.importCharacterSheet(null))}
@@ -1051,7 +1075,7 @@ export function App() {
         )}
         <div className="map-area" ref={mapAreaRef}>
           <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} onSetUp={(mapId, tool) => void setUpMap(mapId, tool)} />
-          {/* The Detail window and the Map side by side; a floating Detail window floats over this row. */}
+          {/* The Detail window and the room beside it; without enough of it, the Detail window floats over this row. */}
           <div className="map-row">
           {detail && model && (
             <div className={`detail-dock${detailFloats(panels, mapAreaWidth) ? ' floating' : ''}`}>
@@ -1070,9 +1094,7 @@ export function App() {
               {resizer('detailWindow')}
             </div>
           )}
-          <div className="map-host" ref={hostRef}>
-            {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
-            {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
+          <div className="map-gap">
             <div className="map-corner" ref={cornerRef}>
               {panels.fogEdge && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => arrange((now) => setFogEdge(now, false))} />}
               {model?.combat && (
@@ -1112,7 +1134,7 @@ export function App() {
           )}
         </div>
         {resizer(onTheRight)}
-        {/* One right panel: the Library takes the right panel's place while open, so the Map and its boxes make room (ADR-0033). */}
+        {/* One right panel: the Library takes the right panel's place while open, so the boxes on the Map make room (ADR-0033). */}
         <div className="right-side">
           <aside className="sidebar" hidden={onTheRight !== 'rightPanel'} style={{ width: widths.rightPanel }}>
             <PlaceEffectContext.Provider value={placeEffect}>
@@ -1188,6 +1210,7 @@ export function App() {
               scrollTo={notesScrollTo}
             />
           )}
+        </div>
         </div>
       </main>
       {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}

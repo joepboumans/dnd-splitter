@@ -31,26 +31,32 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
       const [r, g, b] = await dmPixel(dm, p)
       return Math.abs(r - 60) < 8 && Math.abs(g - 90) < 8 && Math.abs(b - 60) < 8
     }
-    // Just inside the Map's left and right edge, and just past them: the DM did not pan or zoom, so the whole Map is
-    // fitted to the space the panels leave it (#216).
+    // Just inside the Map's left and right edge, and just past them: the whole Map is fitted to the
+    // space the panels leave it as it opens (#216).
     const mapFitted = async () => {
       const seen: boolean[] = []
       for (const x of [-12, 12, 688, 712]) seen.push(await isMap(await mapPoint(dm, x, 10)))
       return seen.join() === 'false,true,true,false'
     }
     await expect.poll(mapFitted).toBe(true)
+    // No panel moves or resizes the Map from here on (#383).
+    const place = async () => [await mapPoint(dm, 0, 0), await mapPoint(dm, 700, 700)]
+    const placed = await place()
 
     const sidebar = rightPanel(dm)
     const rightEdge = dm.getByRole('separator', { name: 'Resize the right panel' })
     const startWidth = (await box(sidebar)).width
     await dragBy(dm, rightEdge, -150)
     await expect.poll(async () => (await box(sidebar)).width).toBeCloseTo(startWidth + 150, 0)
-    // The Map fills the space left.
-    await expect.poll(mapFitted).toBe(true)
+    expect(await place()).toEqual(placed)
     await dragBy(dm, rightEdge, -1000)
     await expect.poll(async () => (await box(sidebar)).width).toBe(700)
+    expect(await place()).toEqual(placed)
     await dragBy(dm, rightEdge, 1000)
     await expect.poll(async () => (await box(sidebar)).width).toBe(280)
+    // Narrow again, the whole Map shows as it was.
+    expect(await place()).toEqual(placed)
+    expect(await mapFitted()).toBe(true)
     await dragBy(dm, rightEdge, -120)
     await expect.poll(async () => (await box(sidebar)).width).toBe(400)
     // The arrow keys move the edge too; the width is remembered once the key is let go.
@@ -61,8 +67,8 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
 
     const drawer = await openLibrary(dm)
     await expect(drawer).toBeVisible()
-    // The drawer opens on the right, in the right panel's place; the Map is fitted beside it.
-    await expect.poll(mapFitted).toBe(true)
+    // The drawer opens on the right, in the right panel's place, over the Map.
+    expect(await place()).toEqual(placed)
     const libraryEdge = dm.getByRole('separator', { name: 'Resize the Library' })
     const drawerWidth = (await box(drawer)).width
     // Its inner edge is its left one: dragged right, it gets narrower.
@@ -77,7 +83,7 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
     const trackerWidth = (await box(tracker)).width
     await dragBy(dm, dm.getByRole('separator', { name: 'Resize the Combat Tracker' }), 100)
     await expect.poll(async () => (await box(tracker)).width).toBeCloseTo(trackerWidth + 100, 0)
-    await expect.poll(mapFitted).toBe(true)
+    expect(await place()).toEqual(placed)
 
     // The widths are app settings: the DM View gets them back after a reload, as after a restart.
     await dm.reload()

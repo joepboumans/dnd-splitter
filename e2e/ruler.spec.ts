@@ -29,16 +29,16 @@ async function arena(app: ElectronApplication, dm: Page, { colour = [40, 60, 40]
     },
     { bytes: png, revealed },
   )
-  return screens(app, dm, 700, 700)
+  return screens(app, dm, 700)
 }
 
-async function screens(app: ElectronApplication, dm: Page, width: number, height: number) {
+async function screens(app: ElectronApplication, dm: Page, width: number) {
   await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'fitTableViewRectToMap' }))
   await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(width)
-  let { onPage } = await mapFit(dm, width, height)
+  let { onPage } = await mapFit(dm)
   /** Where a Map point is on the Table View window, which shows the whole Map unturned. */
   const onPlayer = async (x: number, y: number) => {
     const { mapRect, scale, zoom, display, size } = await player.evaluate(() => {
@@ -54,7 +54,7 @@ async function screens(app: ElectronApplication, dm: Page, width: number, height
     onPage: (x: number, y: number) => onPage(x, y),
     /** Measures the Map again, after the detail window opened or closed beside it. */
     fitAgain: async () => {
-      ({ onPage } = await mapFit(dm, width, height))
+      ({ onPage } = await mapFit(dm))
     },
     onPlayer,
     moveTo,
@@ -358,7 +358,7 @@ test('Ruler: over the demo Map and its Tokens, at each angle', () =>
       const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 8, speed: '30 ft.' } as const
       for (const [x, y] of [[260, 300], [620, 260], [500, 580], [380, 300]]) await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x, y } })
     }, png)
-    const { drag, playersSee, remove, shot, both } = await screens(app, dm, 1200, 800)
+    const { drag, playersSee, remove, shot, both } = await screens(app, dm, 1200)
     for (const [name, from, to, feet] of [
       ['tokens-between', [260, 300], [620, 260], 45],
       ['tokens-diagonal', [260, 300], [500, 580], 50],

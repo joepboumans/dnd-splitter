@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { effectMarkersButton } from './dmPanels'
-import { withApp } from './electronApp'
+import { barePoint, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the tool rail shows each tool with a tooltip, and M cycles the Effect Marker tools', () =>
@@ -88,7 +88,8 @@ test('at 1280×800 the whole rail fits, Help included, and its app buttons work 
     await button('Library').click()
     await expect(library).toBeVisible()
     await expect(button('Library')).toHaveAttribute('aria-pressed', 'true')
-    await dm.locator('.map-host canvas').click({ position: { x: 5, y: 5 } })
+    const { x, y } = await barePoint(dm)
+    await dm.mouse.click(x, y)
     await dm.keyboard.press('l')
     await expect(library).toBeHidden()
 

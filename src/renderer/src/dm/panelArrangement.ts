@@ -88,12 +88,12 @@ export function shownWidths({ widths }: PanelArrangement, windowWidth: number): 
   return { ...widths, notesDrawer: notesDrawerWidth(widths.notesDrawer, windowWidth) }
 }
 
-/** The narrowest the Map gets for the Detail window; past that the window floats over it. */
+/** The least room the Detail window leaves for the boxes on the Map; past that it floats over that room. */
 const MIN_MAP_WIDTH = 400
 
 /**
- * Whether the Detail window floats over the Map's left edge instead of pushing it: when docking it would leave the Map
- * narrower than {@link MIN_MAP_WIDTH}. `space` is the width the Map and a docked Detail window share.
+ * Whether the Detail window floats over the room between the panels instead of narrowing it for the boxes there: when
+ * docking it would leave less than {@link MIN_MAP_WIDTH}. `space` is the width of that room. The Map never moves for it.
  */
 export function detailFloats({ widths }: PanelArrangement, space: number): boolean {
   return space - widths.detailWindow < MIN_MAP_WIDTH

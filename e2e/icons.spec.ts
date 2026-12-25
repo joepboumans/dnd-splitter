@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { closeNotes, effectMarkersButton, effectMarkersMenu, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openTableViewSettings, toolButton, toolOptions, toolRail } from './dmPanels'
-import { openConditionsBox, putCondition, settled, showTableViewWindow, withApp } from './electronApp'
+import { openConditionsBox, panClear, putCondition, settled, showTableViewWindow, withApp } from './electronApp'
 import { drawingIn, iconFaults, phosphor } from './icons'
 import { pickFile } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -195,6 +195,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await closeNotes(dm)
 
       // A Note window, and the two dialogs on the rail.
+      await panClear(dm, 500, 500)
       await dm.getByRole('button', { name: 'Note Pin Crypt' }).click()
       const noteWindow = dm.getByRole('dialog', { name: 'Note window Crypt' })
       await icon(noteWindow.getByRole('button', { name: 'Light the torches' }), 'check')

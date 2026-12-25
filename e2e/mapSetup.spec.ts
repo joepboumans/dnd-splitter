@@ -146,7 +146,7 @@ test('a right-click turns a Map Piece, during a drag too as one undo step; a rig
     const options = toolOptions(dm, 'Map Pieces')
     await expect(options).toBeVisible()
     await dm.waitForTimeout(300)
-    const { onPage } = await mapFit(dm, 700, 420)
+    const { onPage } = await mapFit(dm)
     const middle = onPage(350, 210)
 
     // A right-click turns it about its middle, to 6 × 10 Squares, and selects it; no context menu opens.
