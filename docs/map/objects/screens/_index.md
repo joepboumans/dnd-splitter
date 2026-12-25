@@ -4,6 +4,6 @@
 - [DM View](dm-view.md) - The DM window: full Map and all controls. (verified: 2026-12-23 d59f1e8)
 - [Table Display](table-display.md) - Which monitor shows the Table View window, Table View Mode and Identify. (verified: 2026-12-21 411320d)
 - [Table View rectangle and Table Zoom](table-view-rectangle-and-table-zoom.md) - What part of the Map the players see, at Table Scale or zoomed (ADR-0003, 0009). (verified: 2026-12-21 411320d)
-- [Table View window](table-view-window.md) - The display-only window the players see. (verified: 2026-12-25 a206df1)
-- [Theme](theme.md) - The colours of the DM View's own controls and of what both screens draw on the Map; a device setting. (verified: 2026-12-24 7f97b12)
+- [Table View window](table-view-window.md) - The display-only window the players see. (verified: 2026-12-25 f857069)
+- [Theme](theme.md) - The colours of the DM View's own controls and of what both screens draw on the Map; a device setting. (verified: 2026-12-25 f857069)
 - [Unsent Changes](unsent-changes.md) - What the DM changed but has not sent; Send and Revert (ADR-0006). (verified: 2026-12-22 3b2d4e4)
