@@ -16,7 +16,7 @@ describe('laying out the Turn Order Strip as a hand of cards', () => {
 
     expect(hand.card).toMatchObject({ width: 250, depth: 300 })
     expect(hand.card.shown).toBeCloseTo(230)
-    expect(hand.round).toEqual({ start: 0, width: 150, shown: 150 })
+    expect(hand.round).toEqual({ start: 0, width: 150, shown: 150, covered: 0 })
     // 12 cards at 2x need far more than the 1000 px of the edge, so the hand turns and piles to fit it.
     for (const c of hand.cards) {
       expect(c.start).toBeGreaterThanOrEqual(0)
@@ -28,7 +28,7 @@ describe('laying out the Turn Order Strip as a hand of cards', () => {
   it('when the hand fits, overlaps waiting cards by 10%, but gives the card taking its turn its full width to itself', () => {
     const hand = handLayout({ count: 5, activeIndex: 2, lengthPx: 2000, inchPx: 100, flipped: false })
 
-    expect(hand.round).toEqual({ start: 0, width: 75, shown: 75 })
+    expect(hand.round).toEqual({ start: 0, width: 75, shown: 75, covered: 12.5 })
     // The Round card is overlapped by 10% of a card too: the first card starts 75 - 12.5 in. The second ends at 300, where
     // the raised card starts; the next starts at 425, where the raised card ends.
     expect(starts(hand)).toEqual([62.5, 175, 300, 425, 537.5])
@@ -98,7 +98,7 @@ describe('laying out the Turn Order Strip as a hand of cards', () => {
     const hand = handLayout({ count: 3, activeIndex: 0, lengthPx: 2000, inchPx: 100, flipped: true })
 
     // Mirrored along the 2000 px edge: the Round card at the right end, then the cards leftwards.
-    expect(hand.round).toEqual({ start: 1925, width: 75, shown: 75 })
+    expect(hand.round).toEqual({ start: 1925, width: 75, shown: 75, covered: 0 })
     expect(starts(hand)).toEqual([1800, 1675, 1562.5])
   })
 })
@@ -118,7 +118,7 @@ describe('turning the waiting cards when the Strip is full', () => {
     expect(turned.card).toMatchObject({ width: 125, depth: 150 })
     expect(turned.card.shown).toBeCloseTo(115)
     // The Round card stays as it is; the raised card has its whole width; the other nine share the rest, 893 px.
-    expect(turned.round).toEqual({ start: 0, width: 75, shown: 75 })
+    expect(turned.round).toEqual({ start: 0, width: 75, shown: 75, covered: 0 })
     expect(turned.cards[4].width).toBe(125)
     for (const c of turned.cards.filter((c) => !c.raised)) {
       expect(c.width).toBeCloseTo(893 / 9)

@@ -642,6 +642,44 @@ test('with nothing else to show, the name on the card taking its turn is larger 
     expect((await box(card('Ogre Battering Ram').locator('.health'))).y).toBeGreaterThanOrEqual((await box(long)).y + (await box(long)).height)
   }))
 
+test('a name on the card taking its turn is never broken in the middle of a word, also beside ◎', () =>
+  withApp(async (app, dm) => {
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await everyKind(dm, [60, 90, 60])
+    const { player, card, combatantId } = await sentStrip(app, dm)
+    const ogreId = await combatantId('Ogre')
+    const ogre = await player.evaluate(() => window.__playerModel!.tokens.find((t) => t.label === 'Ogre')!.id)
+    const wholeWords = async (name: string) => {
+      await expect(card(name)).toHaveAttribute('aria-current', 'step')
+      await settled(player)
+      if (shots) await player.screenshot({ path: `${shots}/strip-name-${name.split(' ')[0].toLowerCase()}.png` })
+      const broken = await card(name).locator('.name').evaluate((el) => {
+        const text = el.firstChild as Text
+        return [...text.data.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+          const range = document.createRange()
+          range.setStart(text, index)
+          range.setEnd(text, index + word.length)
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.y))).size > 1
+        }).map(([word]) => word)
+      })
+      expect(broken).toEqual([])
+      expect(await card(name).locator('.name').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+    }
+    for (const [label, concentrating] of [['Shaman'], ['Mammoth'], ['WARG'], ['Shaman', true], ['Mammoth', true], ['Elowen Nightbreeze', true]] as [string, true?][]) {
+      if (concentrating) await dispatch(dm, { type: 'setConcentration', combatantId: ogreId })
+      await dispatch(dm, { type: 'updateToken', tokenId: ogre, changes: { label } })
+      await dm.getByRole('button', { name: /^Send/ }).click()
+      await expect(card(label)).toBeVisible()
+      await expect(card(label).getByRole('img', { name: 'Concentrating' })).toHaveCount(concentrating ? 1 : 0)
+      await wholeWords(label)
+      // Without its Health Description only the name is on the card, and largest.
+      await dispatch(dm, { type: 'setHealthHidden', tokenId: ogre, hidden: true })
+      await expect(card(label).locator('.health-part')).toHaveCount(0)
+      await wholeWords(label)
+      await dispatch(dm, { type: 'setHealthHidden', tokenId: ogre, hidden: false })
+    }
+  }))
+
 test('Concentrating is a white-edged blue disc with ◎ after the name, on every colour of card', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -665,6 +703,7 @@ test('Concentrating is a white-edged blue disc with ◎ after the name, on every
       expect(d.x).toBeGreaterThanOrEqual(n.x + n.width)
       expect(d.x + d.width).toBeLessThan(c.x + c.width)
     }
+
   }))
 
 test('a card glows around itself for 1.4 s, green as its health gets better and red as it gets worse', () =>
@@ -859,6 +898,23 @@ for (const { edge, flipped, upright, turned } of FACINGS) {
           if (name !== 'Ogre') expect(await out(name), name).toBeCloseTo(0.5, 1)
         }
         await expect(card('Tom').locator('.line')).toHaveText('Restrained · 2')
+        // The first waiting card lies over the end of the Round card, not over its text.
+        await dispatch(dm, { type: 'nextTurn' })
+        await expect(card('Aria')).toHaveAttribute('aria-current', 'step')
+        await settled(player)
+        if (shots) await player.screenshot({ path: `${shots}/strip-round-${at}.png` })
+        const round = player.locator('.turn-order-strip .round')
+        const word = await round.locator('.face').evaluate((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el.firstChild!)
+          const { x, y, width, height } = range.getBoundingClientRect()
+          return { x, y, width, height }
+        })
+        expect(apart(await box(round), await box(card('Ogre')))).toBeLessThan(0)
+        expect(apart(word, await box(card('Ogre')))).toBeGreaterThan(0)
+        await dispatch(dm, { type: 'previousTurn' })
+        await expect(card('Ogre')).toHaveAttribute('aria-current', 'step')
+        await settled(player)
       }
       await isUpright()
       if (shots) await player.screenshot({ path: `${shots}/strip-turned-${at}-before.png` })
@@ -910,6 +966,8 @@ for (const { edge, flipped, upright, turned } of FACINGS) {
       parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => expect(apart(a, b)).toBeGreaterThan(-1)))
       const em = await captain.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
       expect(icon[along]).toBeGreaterThan(em * 0.9)
+      // The icons' dark edge stays clear of the "g"s of "Looking Rough".
+      expect(apart(word, icon)).toBeGreaterThan(em * 0.08)
       // One Condition is an icon too.
       await expect(card('Tom').locator('.condition')).toHaveAttribute('aria-label', 'Restrained, 2 turns left')
       await expect(card('Tom').locator('.line')).toHaveCount(0)

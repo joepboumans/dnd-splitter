@@ -8,8 +8,8 @@ export interface HandLayout {
   turned: boolean
   /** Whether a waiting card is wide enough for its health word; without it, its health colour stays. */
   healthWords: boolean
-  /** The small Round card at the start of the hand, never turned, half of a card's depth on the screen. */
-  round: { start: number; width: number; shown: number }
+  /** The small Round card at the start of the hand, never turned, half of a card's depth on the screen. The first card can lie over the end of it. */
+  round: { start: number; width: number; shown: number; covered: number }
   /** One per Combatant, in turn order. */
   cards: HandCard[]
 }
@@ -77,7 +77,7 @@ export function handLayout({
     card: { width: edge.width, depth: CARD_DEPTH_IN * inchPx, shown: (turned ? TURNED_SHOWN_IN : UPRIGHT_SHOWN_IN) * inchPx },
     turned,
     healthWords: !turned || !waiting || waiting.width >= HEALTH_WORD_IN * inchPx,
-    round: { start: along(0, edge.roundWidth), width: edge.roundWidth, shown: UPRIGHT_SHOWN_IN * inchPx },
+    round: { start: along(0, edge.roundWidth), width: edge.roundWidth, shown: UPRIGHT_SHOWN_IN * inchPx, covered: places.length ? Math.max(0, edge.roundWidth - places[0].start) : 0 },
     cards: places.map((card, i) => ({ ...card, start: along(card.start, card.width), raised: i === activeIndex })),
   }
 }

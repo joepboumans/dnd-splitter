@@ -170,17 +170,22 @@ export function chipsSize(chips: Chip[], room: { width: number; height: number }
   return oneLine >= 0.85 ? oneLine : Math.max(oneLine, largest(2))
 }
 
-/** The room for a name across a card and the width of one bold letter, both in heights of a waiting card's text. */
-const [NAME_ROOM, LETTER_WIDTH] = [6.3, 0.62]
+/** The room for a name across a card and what ◎ beside it takes of that, in heights of a waiting card's text. */
+const [NAME_ROOM, DISC_ROOM] = [6.3, 1.35]
+/** The most a bold word is wide, in heights of its text: an M or W is much wider than other letters. */
+const wordWidth = (word: string): number => [...word].reduce((sum, letter) => sum + (/[mw]/i.test(letter) ? 0.95 : /\p{Lu}/u.test(letter) ? 0.7 : 0.61), 0)
+/** The smallest name on a raised card, when ◎ leaves too little room for its longest word. */
+const LEAST_BESIDE_DISC = 0.7
 
 /**
  * How large the name on a card is, against one on a waiting card: larger on the card taking its turn, and larger still
  * when it is `alone`, with nothing below it. A raised card's name goes on to a second line between words, so it is only
- * smaller for a word that would not fit on a line. A `group`'s rows need the height, so a long name
+ * smaller for a word that would not fit on a line, also beside ◎ while `concentrating`. A `group`'s rows need the height, so a long name
  * of one is no larger.
  */
-export function nameSize(name: string, { raised, alone, group = false }: { raised: boolean; alone: boolean; group?: boolean }): number {
+export function nameSize(name: string, { raised, alone, group = false, concentrating = false }: { raised: boolean; alone: boolean; group?: boolean; concentrating?: boolean }): number {
   if (!raised || (group && name.length > 18)) return 1
-  const longest = Math.max(1, ...name.split(/\s+/).map((word) => word.length))
-  return Math.max(1, Math.min(alone ? 1.9 : 1.35, NAME_ROOM / (longest * LETTER_WIDTH)))
+  const widest = Math.max(...name.split(/\s+/).map(wordWidth))
+  const room = NAME_ROOM - (concentrating ? DISC_ROOM : 0)
+  return Math.max(concentrating ? LEAST_BESIDE_DISC : 1, Math.min(alone ? 1.9 : 1.35, room / widest))
 }

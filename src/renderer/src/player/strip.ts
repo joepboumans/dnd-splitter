@@ -30,7 +30,7 @@ const SIDE_PADDING = 0.6
 const NAME_HEIGHT = 1.9
 /** The same across a turned card, whose name row is lower, and what a health word takes there. */
 const TURNED_NAME_HEIGHT = 1.6
-const HEALTH_WORD_HEIGHT = 0.96
+const HEALTH_WORD_HEIGHT = 1.04
 
 /**
  * CSS transform (origin top left) taking the strip, laid out as if on the bottom edge (`length` long, `thickness`
@@ -68,7 +68,7 @@ const STYLE = `
 .turn-order-strip .face { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; overflow: hidden;
   z-index: -1; border-radius: 0.35em; line-height: 1.2; transition: height 0.25s ease-out; }
 .turn-order-strip .round { --ink: ${LIGHT}; background: #1d1a14; font-weight: 700; text-align: center; }
-.turn-order-strip .round .face { justify-content: center; }
+.turn-order-strip .round .face { justify-content: center; padding-right: var(--covered); }
 .turn-order-strip .round-number { font-family: ${MAP_NUMBER_FONT}; }
 .turn-order-strip li[aria-current="step"] { --edge: 0.2em; outline-color: var(--turn); }
 .turn-order-strip li[aria-current="step"]::before, .turn-order-strip li[aria-current="step"]::after { content: ''; position: absolute; left: 50%;
@@ -128,6 +128,8 @@ const STYLE = `
 .turn-order-strip .card:has(> .turned) { --glow: 0.5em 0.3em; }
 .turn-order-strip .turned .name-row { padding-top: 0.1em; padding-bottom: 0.04em; }
 .turn-order-strip .turned .below { padding-top: 0.03em; }
+/* Clear of the dark edge of the icons beside it. */
+.turn-order-strip .turned .health { margin-bottom: 0.1em; }
 .turn-order-strip .turned .conditions, .turn-order-strip .turned .chips { padding-top: 0.04em; }
 .turn-order-strip .members { flex: 1 1 0; min-height: 0; margin-bottom: 0.3em; padding-right: 0.35em; padding-left: 0.35em; padding-top: 0; container-type: size; }
 .turn-order-strip .member { --row: min(2em, 100cqh / var(--count)); --chip-text: min(var(--row) * 0.66, 42cqw / var(--chip)); --beside: calc(100cqw - var(--chip) * var(--chip-text) - 0.5em);
@@ -233,6 +235,7 @@ export class TurnOrderStrip {
       const turn = strip.flipped ? `translateX(${px(width)}) rotate(90deg)` : `translateY(${px(out)}) rotate(-90deg)`
       Object.assign(cardFace.style, turned ? { width: px(out), height: px(width), transform: turn } : { width: '', height: px(out), transform: strip.flipped ? 'rotate(180deg)' : '' })
     }
+    this.round.style.setProperty('--covered', px(hand.round.covered))
     place(this.round, this.roundFace, { ...hand.round, out: hand.round.shown, z: 0 })
     this.roundFace.replaceChildren('Round ', span('round-number', String(strip.round)))
 
@@ -297,7 +300,7 @@ function fill({ card, cardFace }: Card, c: StripCard, writing: Writing, iconUrl:
   // Many Conditions or members leave less room for a raised card's name.
   const roomy = c.kind === 'group' ? c.members.length <= 4 : c.combatant.conditions.length <= 3
   card.style.setProperty('--name-lines', alone ? '4' : roomy ? '3' : '2')
-  card.style.setProperty('--name-size', String(nameSize(name, { raised: c.active, alone, group: c.kind === 'group' })))
+  card.style.setProperty('--name-size', String(nameSize(name, { raised: c.active, alone, group: c.kind === 'group', concentrating: c.kind === 'combatant' && c.combatant.concentrating })))
   card.setAttribute('aria-label', name)
   if (c.active) card.setAttribute('aria-current', 'step')
   else card.removeAttribute('aria-current')

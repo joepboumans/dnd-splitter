@@ -176,6 +176,17 @@ describe('the size of the name on a card, against a waiting card’s', () => {
     expect(nameSize('Old Tom Reed', { raised: true, alone: true })).toBe(1.9)
   })
 
+  it('leaves room for ◎ beside it, so that Concentrating does not break a word either', () => {
+    expect(nameSize('Druid', { raised: true, alone: false, concentrating: true })).toBe(1.35)
+    // Seven heights of text across a card, less its padding and ◎, for letters some 0.6 wide.
+    for (const [name, alone] of [['Shaman', false], ['Shaman', true], ['Elowen Nightbreeze', true]] as const) {
+      const word = Math.max(...name.split(' ').map((w) => w.length))
+      expect(nameSize(name, { raised: true, alone, concentrating: true }) * word * 0.6, name).toBeLessThan(5)
+    }
+    expect(nameSize('Shaman', { raised: true, alone: false, concentrating: true })).toBeGreaterThan(1.2)
+    expect(nameSize('Elowen Nightbreeze', { raised: false, alone: false, concentrating: true })).toBe(1)
+  })
+
   it('is not larger for a long Group’s name, as the rows of its members need the height', () => {
     expect(nameSize('Goblins and Wolves', { raised: true, alone: false, group: true })).toBe(1.35)
     expect(nameSize('Raiders of the Red Hand', { raised: true, alone: false, group: true })).toBe(1)
