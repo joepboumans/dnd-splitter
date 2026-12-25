@@ -267,7 +267,7 @@ flowchart LR
   bytes --> ui
   bytes --> playerUi
 
-  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that LibraryStore.apply() makes.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts;<br/>setMarkerTexture, createSpell and updateSpell do so with the Marker Texture.<br/>library:edit deleteCustomCondition and deleteSpell have the Session keep the icon or Marker Texture<br/>for what is already placed. library:choose-folder gives the Session the new Library's icons and Marker Textures.<br/>Open5e progress, import-files-picked and library:intake<br/>(what opening a Project added, ADR-0036) are main-to-renderer events.<br/>library:resolve-clashes sends only choices; LibraryStore holds the clashes."]
+  note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that editLibrary() has LibraryStore make.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts;<br/>setMarkerTexture, chooseKeptUpload, createSpell and updateSpell do so with the Marker Texture.<br/>library:edit deleteCustomCondition and deleteSpell have the Session keep the icon or Marker Texture<br/>for what is already placed. library:choose-folder gives the Session the new Library's icons and Marker Textures.<br/>Open5e progress, import-files-picked and library:intake<br/>(what opening a Project added, ADR-0036) are main-to-renderer events.<br/>library:resolve-clashes sends only choices; LibraryStore holds the clashes."]
   note -.-> handlers
 
   sheetNote["Character Sheets (#277): sheet:import (a PC id, or null for a new PC) asks for the PDF in main's dialog;<br/>sheet:reimport reads the PDF the PC's stored sheet names, or asks when it is not there;<br/>both read it in main, then dispatch importCharacterSheet and changed().<br/>sheet:changed compares the PDF's modified time with the import, when the PC's Detail window opens.<br/>No window ever gives main a path, so importCharacterSheet is refused over dm:dispatch.<br/>A stored path may come from someone else's Project: only a local .pdf is followed;<br/>for any other, sheet:changed answers not-followed and the Detail window tells the DM."]
@@ -314,13 +314,13 @@ The three pushes:
 | Model | Built from | Sent to |
 | --- | --- | --- |
 | `DmViewModel` | The Map tabs, the open Map's live prep, Reveal State and Table View rectangle, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM View via `model:dm`. |
-| `TableViewWindowModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the uploaded Marker Textures, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Ruler and the live display; the Handouts come with the last Send; `null` means black. | Table View window via `model:player`. |
+| `TableViewWindowModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the Marker Textures the DM chose, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Ruler and the live display; the Handouts come with the last Send; `null` means black. | Table View window via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Table Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM View via `app:status`. |
 
 ### Send vs live
 
 The central rule: the Table View window follows the last Send (ADR-0006), except Effect Markers (ADR-0008), Combat
-(ADR-0013), Pings, the Ruler (#346), the Animations switch (#285), uploaded Marker Textures (#286) and the physical display settings, which are live. Players see one Map, the shown Map: the one last
+(ADR-0013), Pings, the Ruler (#346), the Animations switch (#285), the Marker Textures the DM chose (#286, #451) and the physical display settings, which are live. Players see one Map, the shown Map: the one last
 Sent. The DM edits the open Map, which may be another (ADR-0029); then players see no Pings and no Ruler.
 
 ```mermaid
@@ -639,18 +639,18 @@ sequenceDiagram
   Main->>Session: conditionIconBytes(iconId)
   Main-->>Player: WebP bytes
 
-  Note over DM,Library: Marker Texture uploads (#286), kept as the PNG they are
+  Note over DM,Library: Marker Texture uploads (#286), kept as the PNG they are<br/>(a built-in choice has no file: setMarkerTexture with its name and colour, #451, or for a Spell in its own fields, #452)
   DM->>Preload: pickMarkerTexture()
   Preload->>Main: IPC library:pick-marker-texture
   Main->>Disk: open dialog, read the PNG (any other file, over 25 MB or too large to draw is refused)
   Main-->>DM: { ok: true, bytes } (null when cancelled)
   DM->>DM: ask the frame count, preview the frames
-  DM->>Preload: library({ type: 'setMarkerTexture', damageType, upload or null }), or 'createSpell' / 'updateSpell' with texture
+  DM->>Preload: library({ type: 'setMarkerTexture', damageType, texture, default put back or null }), 'chooseKeptUpload', or 'createSpell' / 'updateSpell' with texture
   Preload->>Main: IPC library:edit
-  Main->>Library: apply() checks type, size and frames, writes marker-textures/<id>.png and library.json
+  Main->>Library: editLibrary(): checks type, size and frames, writes marker-textures/<id>.png and library.json
   Main->>Session: setMarkerTexture(), then changed()
   Main-->>DM: model:dm, { ok: true, library }
-  Main-->>Player: model:player with the uploads by Spell and damage type
+  Main-->>Player: model:player with the choices by Spell and damage type
   Player->>Preload: markerTexture(image)
   Preload->>Main: IPC marker:texture
   Main->>Session: markerTextureBytes(image)
@@ -659,7 +659,7 @@ sequenceDiagram
   Note over Main,Library: Opening a Project file (takeInLibrary), then any Project switch (useLibraryArt)
   Main->>Library: takeInProject(project's Custom Conditions with their icon images, …) on a file open only
   Main->>Library: conditionIcons(), markerTextures()
-  Main->>Session: useLibraryConditionIcons(), useLibraryMarkerTextures(): the Library's win
+  Main->>Session: useLibraryConditionIcons(), useLibraryMarkerTextures(): the Library's win, defaults put back included (#447)
 
   Note over Main,Library: Choosing another Library folder (nothing is merged into it)
   Main->>Library: conditionIcons(), markerTextures()
@@ -700,7 +700,7 @@ only stateful object.
   `save()`/`load()`, the Maps of a Project and Move to Map; it hands Combat Commands to `session/combat.ts`,
   Effect Marker Commands to `session/markers.ts`, Token Commands to `session/tokens.ts` and Area and Fog Commands
   to `session/areas.ts`, and builds the Combat Tracker, Turn Order Strip and Token marks with
-  `session/combatViews.ts`; `session/markerTextures.ts` keeps the uploaded Marker Textures; they share the Project state types in `session/state.ts`; outside
+  `session/combatViews.ts`; `session/markerTextures.ts` keeps the Marker Textures the DM chose; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
   `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `tableScale` and `characterSheet` directly; renderers
@@ -748,7 +748,7 @@ modules.
 The DM View: a React app around the Pixi `MapView`, the tool system, panels, dialogs, Library drawer, Combat
 Tracker, Turn box and Detail window. It edits the Session by dispatching commands. Library calls come from the
 Library drawer, its Conditions tab (`LibraryConditionsTab.tsx`: Condition Icon uploads, descriptions, deleting a Custom
-Condition), its Textures tab (`LibraryTexturesTab.tsx`) and the Spell editor (Marker Texture uploads, both with
+Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures and their colours, `BuiltInTextureFields.tsx`) and the Spell editor (a Spell's own, with the same `BuiltInTextureFields.tsx`; uploads in both with
 `TextureSheet.tsx`), the Conditions box (saving a new Custom Condition) and choosing a Library folder.
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
@@ -776,8 +776,11 @@ helpers. No UI state, tools or commands. A Token's Wounds are baked from art bun
 (`src/renderer/src/assets/wounds/`), not fetched over IPC. The built-in Condition Icons (`conditionIcons.ts`, art in
 `src/renderer/src/assets/condition-icons/`) are bundled the same way, for the Tokens and the Turn Order Strip; uploaded
 ones load over IPC like Token Images. `drawMarkers` draws a new Effect Marker being aimed as its placer (`placer.ts`, a mist shader on the noise of `noise.ts`), grows a newly placed Effect Marker in and, for one with a Marker
-Texture, draws the texture on a band along its outline (`markerTextures.ts`, on the geometry of `markerBand.ts`);
-an uploaded one loads over IPC and is cut into frames there.
+Texture, draws the texture on a band along its outline (`markerTextures.ts`, on the geometry of `markerBand.ts`).
+The built-in ones are drawn live (#449): `liveTextures.ts` runs the shaders of `liveLooks.ts` in a WebGL context of its
+own, one tile for every marker and preview that shows the texture in the same colour at about the same size, and draws
+what stands still in one, Cold's crystals (#450), only once for all colours; an uploaded one loads over IPC and is cut
+into frames there.
 
 - **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
   `InverseRegion`, `grownExtent`.

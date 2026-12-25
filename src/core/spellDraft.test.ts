@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blankSpellDraft, draftFromSpell, spellFromDraft } from './spellDraft'
+import { blankSpellDraft, draftFromSpell, editedSpell, spellFromDraft } from './spellDraft'
 
 describe('the Spell editor draft', () => {
   it('turns a full Spell into form text and back unchanged', () => {
@@ -19,6 +19,24 @@ describe('the Spell editor draft', () => {
     expect(draft.size).toBe('100')
     expect(draft.width).toBe('5')
     expect(spellFromDraft(draft)).toEqual({ ok: true, spell: full })
+  })
+
+  it('saves a texture only when the DM changed it, taken off as put back to From damage type; a new Spell always has its own (#447)', () => {
+    const mist = { name: 'Mist', shape: 'sphere' as const, size: 20 }
+    const smoke = { builtIn: 'smoke' as const }
+    const green = { builtIn: 'smoke' as const, colour: '#35c94a' }
+    const putBack = { ...mist, texture: { default: true } }
+
+    expect(editedSpell({ ...mist, texture: smoke }, smoke, false)).toEqual(mist)
+    expect(editedSpell({ ...mist, texture: green }, smoke, false)).toEqual({ ...mist, texture: green })
+    expect(editedSpell({ ...mist, texture: green }, null, false)).toEqual({ ...mist, texture: green })
+    expect(editedSpell(mist, smoke, false)).toEqual(putBack)
+    expect(editedSpell(mist, null, false)).toEqual(mist)
+
+    // The Library copy of a built-in Spell with a texture of its own, such as Fog Cloud.
+    expect(editedSpell({ ...mist, texture: smoke }, smoke, true)).toEqual({ ...mist, texture: smoke })
+    expect(editedSpell(mist, smoke, true)).toEqual(putBack)
+    expect(editedSpell(mist, null, true)).toEqual(mist)
   })
 
   it('keeps its own Marker Texture until the DM takes it off (#286)', () => {

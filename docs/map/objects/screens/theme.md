@@ -29,7 +29,7 @@ Theme roles: they must not change with taste.
 - `movedFromDark`: `readSettings` moves Dark to Default once; `movedToDefaultTheme` in the settings remembers it.
 
 Citations: `src/shared/theme.ts:1`, `:7`, `:24`, `:31`, `:37`, `:50`, `:62`, `:108`, `:128`, `:151`, `:157`, `:178`;
-`src/main/projectStore.ts:73`, `:104`; `src/main/index.ts:37`, `:560`; `src/renderer/src/dm/App.tsx:295`.
+`src/main/projectStore.ts:73`, `:104`; `src/main/index.ts:37`, `:560`; `src/renderer/src/dm/App.tsx:308`.
 
 ## Connected to
 

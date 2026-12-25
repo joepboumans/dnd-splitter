@@ -22,6 +22,19 @@ the icon already tells a Custom Condition apart. Decided in
 the prototype is on branch `prototype/strip-icons`. Tokens keep the dark disc, which a card's plain background does not
 need.
 
+## Marker Textures follow it (amended in #447)
+
+An Effect Marker's texture, chosen for a damage type or a Library Spell (#286, #451), is kept the same way: in the Library, with a
+copy in each Project that uses it, the Library's winning. Two things differ from an icon, both decided by the owner after
+the review of [#454](https://github.com/joepboumans/dnd-splitter/pull/454):
+
+- **An upload is kept.** Until then an uploaded image was deleted once nothing drew with it. Now a damage type's upload stays in the Library
+  while a built-in texture or its plain line is chosen, and the DM can choose it again. If only the opened Project had
+  it, that choice adds it to the Library. A new upload replaces it, and Back to default deletes it.
+- **A default stays a default.** Until then a default put back was stored as no choice, so an older Project's copy filled the gap. Now the
+  Library remembers it as `{ "default": true }`, for a damage type and for a Spell put back to From damage type, and it wins like any
+  other choice. Only a Library without an entry, which never had a choice, takes the Project's.
+
 ## Considered options
 
 - The DM drawing every built-in icon: rejected for the default set, which must work out of the box; uploads cover a

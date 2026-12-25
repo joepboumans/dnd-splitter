@@ -1,5 +1,6 @@
 // Combat (ADR-0013, ADR-0034): Session hands these Commands here, with its context.
 import { characterName } from '../characterSheet'
+import { isHexColour } from '../colour'
 import { setTracking, trackingAfterImport, withChargesSpent, withPrepared, withRest } from '../sheetTracking'
 import {
   activeCombatant,
@@ -310,7 +311,7 @@ export function applyCombat(ctx: SessionContext, command: CombatCommand): Comman
     case 'setPcColour': {
       const pc = pcById(ctx, command.pcId)
       if (command.colour === null) delete pc.colour
-      else if (!/^#[0-9a-f]{6}$/i.test(command.colour)) throw new Error('A PC colour is #rrggbb')
+      else if (!isHexColour(command.colour)) throw new Error('A PC colour is #rrggbb')
       else pc.colour = command.colour.toLowerCase()
       return {}
     }

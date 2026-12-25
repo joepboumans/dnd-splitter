@@ -29,7 +29,7 @@ Open5e can also be read straight from the web (ADR-0021).
 - In main: `LibraryStore.importFiles`, `importConverted`, `exportFile`.
 
 Citations: `src/core/converters/converter.ts:1`, `:10`, `:32`, `:41`, `:54`; `src/core/converters/index.ts:9`, `:11`;
-`src/core/open5eWeb.ts:150`, `:167`; `src/main/libraryStore.ts:560`, `:583`, `:623`.
+`src/core/open5eWeb.ts:150`, `:167`; `src/main/libraryStore.ts:573`, `:596`, `:636`.
 
 ## Connected to
 

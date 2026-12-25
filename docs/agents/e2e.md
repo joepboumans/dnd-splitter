@@ -59,6 +59,8 @@ These fail now and then with no change behind it. When one fails, run that spec 
 Any other failure is real.
 
 - `tableView.spec.ts`: "the DM can show and hide the Table View window…"
+- `tableView.spec.ts`: "Enter Sends…", under the load of a parallel run on Windows: 5 s was too short for the Table
+  View's first model, once (8 of 8 alone)
 - `notePins.spec.ts`: dragging tree items onto the Map, about 1 run in 5
 - `fogEdge.spec.ts`: one failure seen at line 193
 - `fogEdge.spec.ts`: "Curling mist moves on the Table View window…", one failure in 240 runs on Windows: the Map on

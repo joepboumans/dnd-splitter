@@ -12,7 +12,7 @@ import { paceFrames } from '../render/frames'
 import { drawGrid } from '../render/grid'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
-import { setUploadedTextures } from '../render/markerTextures'
+import { setMarkerTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
 import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
@@ -116,7 +116,7 @@ async function start() {
   function drawFadingMarkers() {
     for (const child of markers.removeChildren()) child.destroy({ children: true })
     markersUnsettled = false
-    if (model) setUploadedTextures(model.markerTextures)
+    if (model) setMarkerTextures(model.markerTextures)
     for (const { marker } of fades.shown()) {
       const layer = new Container()
       if (drawMarkers(layer, [marker], model?.calibration.pixelsPerSquare ?? 0, { animations })) markersUnsettled = true

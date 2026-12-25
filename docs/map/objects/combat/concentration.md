@@ -33,7 +33,7 @@ no save notice.
   `dismissConcentrationNotice`.
 
 Citations: `src/core/concentration.ts:8`, `:20`, `:25`; `src/core/sheetConcentration.ts:10`;
-`src/core/session/combat.ts:225`, `:671`, `:683`, `:696`, `:709`, `:718`.
+`src/core/session/combat.ts:226`, `:672`, `:684`, `:697`, `:710`, `:719`.
 
 ## Connected to
 

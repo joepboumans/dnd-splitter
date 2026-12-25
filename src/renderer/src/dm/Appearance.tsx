@@ -14,6 +14,7 @@ import {
   type ThemeRole,
 } from '../../../shared/theme'
 import { api } from '../api'
+import { isHexColour } from '../../../core/colour'
 import { Dialog, useAsk } from './dialogs'
 import { ColourField, TextField } from './fields'
 
@@ -67,7 +68,7 @@ export function AppearanceDialog({ appearance, onClose }: { appearance: Appearan
     return (
       <label key={role} className="field">
         <span>{label}</span>
-        {/^#[0-9a-f]{6}$/i.test(value) ? (
+        {isHexColour(value) ? (
           <ColourField
             aria-label={label}
             value={value}

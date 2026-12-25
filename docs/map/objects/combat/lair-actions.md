@@ -29,7 +29,7 @@ something to list, unless the DM left it out (`lairOut`), and leaves when nothin
 - Import cycle: `library.ts` and `libraryLairActions.ts` import each other.
 
 Citations: `src/core/combat.ts:78`, `:86`; `src/core/session/state.ts:131`, `:187`; `src/core/libraryLairActions.ts:7`, `:10`,
-`:33`, `:98`; `src/core/library.ts:10`; `src/core/session/combat.ts:351`, `:358`, `:549`, `:568`, `:575`.
+`:33`, `:98`; `src/core/library.ts:11`; `src/core/session/combat.ts:352`, `:359`, `:550`, `:569`, `:576`.
 
 ## Connected to
 

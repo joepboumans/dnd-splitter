@@ -4,8 +4,9 @@
  */
 
 import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect } from './areaEffects'
+import { isHexColour } from './colour'
 import { templateProblem } from './templatePlaceholders'
-import { readMarkerTexture, type MarkerTexture } from './markerTexture'
+import { isPutBack, PUT_BACK, readMarkerTexture, type MarkerTexture } from './markerTexture'
 import { spellKey } from './spells'
 import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
 import type { CustomCondition } from './conditions'
@@ -324,7 +325,7 @@ function readStatBlock(entry: unknown, leaveOut?: (message: string) => void): St
   if (!isPositiveWhole(ac)) return '"ac" must be a whole number above 0'
   if (!isPositiveWhole(hp)) return '"hp" must be a whole number above 0'
   if (typeof speed !== 'string' || !speed.trim()) return 'Needs a "speed", such as "30 ft."'
-  if (colour !== undefined && (typeof colour !== 'string' || !/^#[0-9a-f]{6}$/i.test(colour))) return '"colour" must look like #rrggbb'
+  if (colour !== undefined && !isHexColour(colour)) return '"colour" must look like #rrggbb'
   if (image !== undefined && (typeof image !== 'string' || !isUsableImageRef(image))) return '"image" must be a web URL or a path inside the Library folder'
   if (text !== undefined && typeof text !== 'string') return '"text" must be text'
   if (source !== undefined && typeof source !== 'string') return '"source" must be text'
@@ -997,13 +998,14 @@ export function addSpell(json: string, fields: unknown): { json: string; id: str
   const ids = new Set(spells.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
   const id = freeId(typeof fields.name === 'string' ? idFromName(fields.name) : 'spell', ids)
   const checked = checkedSpell(spells, { ...fields, id })
-  spells.push({ ...checked, ...unknownSpellFields(fields) })
+  spells.push({ ...checked, ...(isPutBack(fields.texture) ? { texture: PUT_BACK } : {}), ...unknownSpellFields(fields) })
   return { json: serialise(root), id }
 }
 
 /**
  * Replaces a Spell with what the editor holds. Its id stays, a schema field the edit leaves out is removed, and
- * fields outside the schema are kept. Throws, writing nothing, when the edit is invalid or its name is taken.
+ * fields outside the schema are kept. Only `PUT_BACK` takes its `texture` off, for good (#447): an edit that leaves it
+ * out does not change it. Throws, writing nothing, when the edit is invalid or its name is taken.
  */
 export function updateSpell(json: string, id: string, edited: unknown): string {
   const root = editableRoot(json)
@@ -1011,7 +1013,9 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
   const index = indexOfSpell(spells, id)
   if (!isRecord(edited)) throw new Error('Must be an object')
   const checked = checkedSpell(spells, { ...edited, id }, id)
-  spells[index] = { ...checked, ...unknownSpellFields(spells[index]) }
+  const { texture: old } = spells[index] as { texture?: unknown }
+  const texture = isPutBack(edited.texture) ? PUT_BACK : edited.texture === undefined ? old : checked.texture
+  spells[index] = { ...checked, ...(texture ? { texture } : {}), ...unknownSpellFields(spells[index]) }
   return serialise(root)
 }
 

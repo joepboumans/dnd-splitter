@@ -9,6 +9,15 @@ Effect Marker whose colour nobody picked. Those hold no colour of their own and 
 shows them, on both screens at once and without Send, because a colour change reveals nothing. A picked colour, a Stat
 Block's included, always wins.
 
+The built-in Marker Textures (#447) add a step in between, for Effect Markers: a texture the DM repainted has a picked colour
+too. An Effect Marker shows in the first of these there is:
+
+1. the colour picked for the marker;
+2. the colour picked for its Marker Texture;
+3. its default: its damage type's colour, or the Theme's without one.
+
+The second is the Library's, or else the Project's, so it is the same in every Theme.
+
 ## Considered options
 
 - Saving the Theme's colour into each Token when it is placed, as before: rejected, one Map would mix the colours of
