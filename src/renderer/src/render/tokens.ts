@@ -399,6 +399,8 @@ function turnPoints(r: number, ring: RingAt): Graphics {
   const edge = turnEdge(ring)
   const rim = ring.at + ring.width / 2
   const tip = rim + r * 0.3
+  // Just into the ring, over its dark edge: deeper would only hide more of an icon below.
+  const base = rim - ring.width * 0.15
   const half = (r * 0.2) / ring.at
   const on = (radius: number, angle: number) => [Math.cos(angle) * radius, Math.sin(angle) * radius] as const
   for (const a of [1, 3, 5, 7].map((n) => (n * Math.PI) / 4)) {
@@ -409,7 +411,7 @@ function turnPoints(r: number, ring: RingAt): Graphics {
       .lineTo(...on(tip, a))
       .lineTo(...on(rim + edge * 0.4, a + half))
       .stroke({ color: INK, alpha: INK_ALPHA, width: 2 * edge, join: 'round' })
-      .poly([...on(ring.at, a - half), ...on(rim, a - half), ...on(tip, a), ...on(rim, a + half), ...on(ring.at, a + half)])
+      .poly([...on(base, a - half), ...on(rim, a - half), ...on(tip, a), ...on(rim, a + half), ...on(base, a + half)])
       .fill(colour)
   }
   return points

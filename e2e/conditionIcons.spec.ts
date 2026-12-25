@@ -255,9 +255,9 @@ test('Condition Icons are rounded squares on both screens, with a white border, 
       expect(await iconPixels(page, dm, 'Hexed', corners)).toEqual(['#574a78', '#574a78'])
       // White, then dark, then the Map; the corner itself is rounded off.
       expect(await iconPixels(page, dm, 'restrained', [[0, -0.46], [0, -0.52], [0, -0.6], [-0.53, -0.53]])).toEqual(['#ffffff', '#11111b', map, map])
-      // An uploaded picture fills the square and keeps the border. WebP shifts its colour a little.
+      // An uploaded picture fills the square and keeps the border. WebP shifts its colour a little. Read at its left: a point of the turn ring is over its middle (#426).
       const isPicture = (colour: string) => [160, 40, 200].every((v, i) => Math.abs(parseInt(colour.slice(1 + 2 * i, 3 + 2 * i), 16) - v) <= 6)
-      await expect.poll(async () => (await iconPixels(page, dm, 'Marked', [[0, 0], ...corners])).map(isPicture)).toEqual([true, true, true])
+      await expect.poll(async () => (await iconPixels(page, dm, 'Marked', [[-0.36, 0], ...corners])).map(isPicture)).toEqual([true, true, true])
       expect(await iconPixels(page, dm, 'Marked', [[0, -0.46], [0, -0.52]])).toEqual(['#ffffff', '#11111b'])
       // All round the number, its badge is whole: the next icon does not cover it.
       const round = Array.from({ length: 16 }, (_, i): [number, number] => [0.36 + 0.23 * Math.cos((i * Math.PI) / 8), 0.36 + 0.23 * Math.sin((i * Math.PI) / 8)])

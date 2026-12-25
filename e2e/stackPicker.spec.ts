@@ -93,9 +93,9 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
     await click(500, 350, true)
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
 
-    // Goblin 1 is drawn above the Fireball: below its label it shows its own blue, not tinted by the marker.
+    // Goblin 1 is drawn above the Fireball: the band along its edge shows its own blue, not tinted by the marker.
     await dm.keyboard.press('Escape')
-    await expect.poll(async () => isBlue(await dmPixel(dm, await onPage(520, 350 + 52)))).toBe(true)
+    await expect.poll(async () => isBlue(await dmPixel(dm, await onPage(520, 350 + 64)))).toBe(true)
   }))
 
 test('drawing a Sphere returns to Select with it selected; with Alt held at release the Sphere tool stays', () =>
