@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { Session } from '../src/core'
+import { fileDialog, openFile } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -13,7 +14,7 @@ test('File → New Project asks for a never-saved Project with content (Cancel, 
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Crypt' }), png)
     await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'setDisplay', diagonalCm: 81 }))
-    const file = dm.getByRole('dialog', { name: 'File' })
+    const file = fileDialog(dm)
     const empty = dm.getByRole('button', { name: 'Import a Map (PNG, JPG or .dd2vtt)' })
 
     const saveTo = (filePath: string | null) =>
@@ -24,7 +25,7 @@ test('File → New Project asks for a never-saved Project with content (Cancel, 
     const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-new-project-'))
 
     // Never saved to a file: it asks first, in the app's own dialog, and Cancel keeps the Project open.
-    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    await openFile(dm)
     await file.getByRole('button', { name: 'New Project' }).click()
     await expect(confirm).toContainText('not saved to a file yet')
     await confirm.getByRole('button', { name: 'Cancel' }).click()
@@ -54,7 +55,7 @@ test('File → New Project asks for a never-saved Project with content (Cancel, 
     expect(fresh.display.diagonalCm).toBe(81)
 
     // An empty, never-saved Project: no question. Open sample sets it up outside the Undo history.
-    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    await openFile(dm)
     await file.getByRole('button', { name: 'Open sample' }).click()
     await expect(file).toBeHidden()
     await expect(empty).toBeHidden()
@@ -64,14 +65,14 @@ test('File → New Project asks for a never-saved Project with content (Cancel, 
     // Saved to a file: no question.
     const sample = join(folder, 'sample.dndsplit')
     await saveTo(sample)
-    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    await openFile(dm)
     await file.getByRole('button', { name: 'Save as…' }).click()
     await expect(file).toBeHidden()
     const saved = load(sample)
     expect(saved.maps).toHaveLength(1)
     expect(saved.areas).toHaveLength(1)
     expect(saved.tokens).toHaveLength(2)
-    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    await openFile(dm)
     await file.getByRole('button', { name: 'New Project' }).click()
     await expect(file).toBeHidden()
     await expect(empty).toBeVisible()

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { selectedArea } from './dmPanels'
 import { mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -36,18 +37,17 @@ test('a reveal on the DM View reaches the Table View window only after Send', ()
     // Map point (140, 105) is inside the Entrance hall; the Map is fitted to the view at 95%.
     const hall = (await mapFit(dm)).onCanvas(140, 105)
     const canvas = dm.locator('.map-host canvas')
-    const selectedArea = dm.getByRole('region', { name: 'Selected Area' })
     await canvas.click({ position: hall })
-    await expect(selectedArea.getByRole('heading', { name: 'Entrance hall' })).toBeVisible()
+    await expect(selectedArea(dm).getByRole('heading', { name: 'Entrance hall' })).toBeVisible()
     await expect(dm.getByRole('button', { name: 'Reveal Entrance hall' })).toBeVisible()
     await expect(unsent(dm)).toHaveText('Players see everything')
 
     // A reveal is an Unsent Change: players see it only after Send.
     await canvas.dblclick({ position: hall })
     await expect(dm.getByRole('button', { name: 'Hide Entrance hall' })).toBeVisible()
-    await expect(selectedArea.getByRole('heading', { name: 'Entrance hall' })).toBeVisible()
+    await expect(selectedArea(dm).getByRole('heading', { name: 'Entrance hall' })).toBeVisible()
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
-    await expect(selectedArea.getByText('unsent')).toBeVisible()
+    await expect(selectedArea(dm).getByText('unsent')).toBeVisible()
     // Give a would-be live update time to arrive before checking it did not.
     await player.waitForTimeout(500)
     expect(await playerArea()).toBe(true)

@@ -4,7 +4,8 @@ import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { mapPoint, pickEffectMarkerTool, tableViewSettings, mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { closeLibrary, libraryDrawer, openLibrary, pickEffectMarkerTool, tableViewSettings } from './dmPanels'
+import { mapPoint, mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 import type { EffectMarkerInput, Point } from '../src/core/types'
@@ -253,8 +254,8 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
       }
       const markers = () => player.evaluate(() => window.__playerModel!.effectMarkers.map((m) => ({ label: m.label, placed: m.placedAt !== undefined })))
       const aimFireball = async () => {
-        const library = dm.getByRole('complementary', { name: 'Library' })
-        if (!(await library.isVisible())) await dm.getByRole('button', { name: 'Library', exact: true }).click()
+        const library = libraryDrawer(dm)
+        if (!(await library.isVisible())) await openLibrary(dm)
         await library.getByRole('tab', { name: 'Spells' }).click()
         await library.getByRole('searchbox', { name: 'Spell search' }).fill('Fireball')
         await library.getByRole('button', { name: 'Place Fireball', exact: true }).click()
@@ -652,7 +653,7 @@ test('every built-in Marker Texture has a solid edge on the true boundary, all a
     const { player, place, onBoth } = await arena(app, dm)
     const spots = { lightning: { x: 280, y: 315 }, poison: { x: 840, y: 315 } }
     for (const [damageType, origin] of Object.entries(spots)) await place({ ...fireball, origin, damageType: damageType as 'poison', colour: '#9aa0a6', label: '' })
-    const library = await openLibrary(dm, 'Textures')
+    const library = await openLibraryTab(dm, 'Textures')
     // Darkness and Smoke on two that have none of their own.
     await library.getByRole('combobox', { name: 'Texture for Thunder' }).selectOption('Darkness')
     await library.getByRole('combobox', { name: 'Texture for Force' }).selectOption('Smoke')
@@ -704,7 +705,7 @@ test('with Animations off the previews are still pictures too, built-in ones and
       },
       [...solidPng(512, 16, MAGENTA, (x) => (x >= 256 ? GREEN : undefined))],
     )
-    const library = await openLibrary(dm, 'Textures')
+    const library = await openLibraryTab(dm, 'Textures')
     const fire = library.getByRole('img', { name: 'Fire texture' })
     const upload = library.getByRole('img', { name: 'Thunder texture' })
     /** How many different pictures a preview shows in 0.9 s: more than one whole turn of the upload's two frames. */
@@ -799,7 +800,7 @@ test('Lightning holds a shape and snaps to another at irregular moments, and nev
     await place({ ...fireball, damageType: 'lightning', label: '' })
     await dm.waitForTimeout(1200)
     await textureClock([dm, player], 0)
-    const library = await openLibrary(dm, 'Textures')
+    const library = await openLibraryTab(dm, 'Textures')
     const preview = library.getByRole('img', { name: 'Lightning texture' })
     /** Which pixels of the preview are the white-hot bolt. */
     const bolt = () =>
@@ -913,7 +914,7 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     await dm.waitForTimeout(1100)
     for (const pixels of await outline()) expect(drawn(pixels), 'thunder has no built-in texture').toBe(0)
 
-    const library = await openLibrary(dm, 'Textures')
+    const library = await openLibraryTab(dm, 'Textures')
     const table = library.getByRole('table', { name: 'Marker Textures' })
     await expect(table.getByRole('row')).toHaveCount(13)
 
@@ -1031,7 +1032,7 @@ test("a Spell's own texture beats its damage type's, goes with the Project to a 
       for (const screen of ['dm', 'player'] as const) await expect.poll(() => green(screen)).toBe(beside.length)
     }
 
-    const library = await openLibrary(dm, 'Spells')
+    const library = await openLibraryTab(dm, 'Spells')
     await library.getByRole('button', { name: 'New Spell' }).click()
     const editor = library.getByRole('form', { name: 'New Spell' })
     await editor.getByRole('textbox', { name: 'Name' }).fill('Green Flames')
@@ -1121,7 +1122,7 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     await plain()
     await looks('fire', isRed, 'red')
 
-    const library = await openLibrary(dm, 'Textures')
+    const library = await openLibraryTab(dm, 'Textures')
     const texture = (type: string) => library.getByRole('combobox', { name: `Texture for ${type}` })
     const colour = (type: string) => library.getByLabel(`Colour of the texture for ${type}`)
     const original = (type: string) => library.getByRole('button', { name: `Original colour for ${type}` })
@@ -1219,9 +1220,8 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
   }))
 
 /** The Library drawer, opened on one of its tabs. */
-async function openLibrary(dm: Page, tab: 'Spells' | 'Textures') {
-  await dm.getByRole('button', { name: 'Library', exact: true }).click()
-  const library = dm.getByRole('complementary', { name: 'Library' })
+async function openLibraryTab(dm: Page, tab: 'Spells' | 'Textures') {
+  const library = await openLibrary(dm)
   await library.getByRole('tab', { name: tab }).click()
   return library
 }
@@ -1240,7 +1240,7 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
   withApp(async (app, dm) => {
     const { player, place, onBoth } = await arena(app, dm)
     const others = { x: 840, y: 315 }
-    const library = await openLibrary(dm, 'Spells')
+    const library = await openLibraryTab(dm, 'Spells')
     const width = (await library.boundingBox())!.width
     await library.getByRole('button', { name: 'New Spell' }).click()
     const editor = library.getByRole('form', { name: 'New Spell' })
@@ -1353,7 +1353,7 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
 test('Darkness and Fog Cloud have their own textures as they come, and a Library copy of one starts with it, on both screens', () =>
   withApp(async (app, dm) => {
     const { player, moveTo, onBoth } = await arena(app, dm)
-    const library = await openLibrary(dm, 'Spells')
+    const library = await openLibraryTab(dm, 'Spells')
     const at = { x: 560, y: 315 }
     const placeSpell = async (name: string) => {
       await library.getByRole('searchbox', { name: 'Spell search' }).fill(name)
@@ -1597,7 +1597,7 @@ test('an upload is kept while a built-in texture is chosen, also after a restart
     await withApp(async (app, dm) => {
       await useLibrary(app, dm, libraryFolder)
       const { magenta, red } = await start(app, dm)
-      const library = await openLibrary(dm, 'Textures')
+      const library = await openLibraryTab(dm, 'Textures')
       const { texture, back, replace } = tab(library)
       await pickFile(app, sheet)
       await library.getByRole('button', { name: 'Upload the texture for Thunder' }).click()
@@ -1623,7 +1623,7 @@ test('an upload is kept while a built-in texture is chosen, also after a restart
 
     await withApp(async (app, dm) => {
       const { player, magenta } = await start(app, dm)
-      const library = await openLibrary(dm, 'Textures')
+      const library = await openLibraryTab(dm, 'Textures')
       const { texture, colour, back, preview, replace } = tab(library)
       await expect(texture.locator('option:checked')).toHaveText('Fire')
       await expect(colour).toHaveValue('#35c94a')
@@ -1722,7 +1722,7 @@ test('a default put back stays when the DM opens an older Project with another c
       await dm.getByRole('button', { name: /^Send/ }).click()
     }
 
-    const library = await openLibrary(dm, 'Textures')
+    const library = await openLibraryTab(dm, 'Textures')
     await library.getByRole('button', { name: 'Reload Library' }).click()
     const back = library.getByRole('button', { name: 'Back to default for Thunder' })
     const edit = library.getByRole('form', { name: 'Edit Boom' })
@@ -1908,7 +1908,7 @@ test("a Spell's own picked colour fills its markers nobody coloured, over its da
     }, BLUE)
 
     // Two of the Spell, placed as the DM does, and one that only shares its damage type.
-    const library = await openLibrary(dm, 'Spells')
+    const library = await openLibraryTab(dm, 'Spells')
     for (const [i, p] of [at.spell, at.coloured].entries()) {
       await library.getByRole('searchbox', { name: 'Spell search' }).fill('Green Boom')
       await library.getByRole('button', { name: 'Place Green Boom', exact: true }).click()
@@ -1917,7 +1917,7 @@ test("a Spell's own picked colour fills its markers nobody coloured, over its da
       await dm.mouse.up()
       await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers.filter((m) => m.placedAt !== undefined).length)).toBe(i + 1)
     }
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    await closeLibrary(dm)
     await expect(library).toBeHidden()
     await place({ kind: 'sphere', origin: at.other, sizeFt: 10, damageType: 'thunder', label: '' })
 

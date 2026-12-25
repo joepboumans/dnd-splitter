@@ -3,6 +3,7 @@ import { copyFileSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openEffectMarkers, selectedDetails } from './dmPanels'
 import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { hex, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -76,10 +77,10 @@ test('a Token and an Effect Marker follow the Theme until the DM picks a colour,
       await expect.poll(async () => (await drawn(page, dm, [at[name]]))[0], { message: `${name} on the ${page === dm ? 'DM View' : 'table'}` }).toBe(colour)
     }
     const chip = (name: string) => tracker.getByRole('listitem', { name: `${name} 1`, exact: true }).locator('.chip-face')
-    const list = dm.getByRole('region', { name: 'Effect Markers' })
+    const list = await openEffectMarkers(dm)
     const listed = (name: string) => list.getByRole('listitem').filter({ hasText: name })
 
-    const detail = dm.getByRole('region', { name: 'Detail window' })
+    const detail = selectedDetails(dm)
     const box = dm.getByRole('region', { name: 'Selected Effect Marker' })
     const button = dm.getByRole('button', { name: 'Use the default colour' })
 
@@ -178,7 +179,8 @@ test('the colour field, the Effect Markers list and the Stack picker show a mark
       await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 455, y: 350 }, sizeFt: 10, damageType: 'fire', label: 'Blaze' } })
     }, [...solidPng(700, 700, [60, 90, 60])])
     await mapFollowed(dm)
-    const listed = (name: string) => dm.getByRole('region', { name: 'Effect Markers' }).getByRole('listitem').filter({ hasText: name })
+    const list = await openEffectMarkers(dm)
+    const listed = (name: string) => list.getByRole('listitem').filter({ hasText: name })
     const field = dm.getByRole('region', { name: 'Selected Effect Marker' }).locator('input[type=color]')
     const picker = dm.getByRole('listbox', { name: 'Stack picker' })
 
@@ -217,7 +219,7 @@ test('a Project saved by v1.3.0 opens with its old default colours following the
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [filePath] })) as typeof dialog.showOpenDialog
     }, project)
     await dm.evaluate(() => window.dndSplitter.openProject())
-    await expect(dm.getByRole('region', { name: 'Effect Markers' }).getByRole('listitem')).toHaveCount(6)
+    await expect((await openEffectMarkers(dm)).getByRole('listitem')).toHaveCount(6)
     // Its Goblin is not the Library's; that is for another day.
     const duplicates = dm.getByRole('dialog', { name: 'Resolve duplicates' })
     await expect(duplicates).toBeVisible()

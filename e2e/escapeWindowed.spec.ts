@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication } from '@playwright/test'
-import { browserWindowShowing, tableViewBrowserWindow, tableViewSettings, showTableViewWindow, withApp } from './electronApp'
+import { tableViewSettings } from './dmPanels'
+import { browserWindowShowing, tableViewBrowserWindow, showTableViewWindow, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** The Table View Mode as the window manager sees it, or null while it is Hidden. */

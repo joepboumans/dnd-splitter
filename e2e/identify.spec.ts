@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { tableViewSettings, withApp } from './electronApp'
+import { tableViewSettings } from './dmPanels'
+import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('the Table Display dropdown names monitors by position and Identify numbers them', () =>

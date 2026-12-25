@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { selectedDetails } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -39,7 +40,7 @@ test('adding a PC during Combat: Add PC with an initiative lands in place; Add t
     // Add to combat on Cora, a PC already in the Project: she joins last and the cursor is in her initiative box.
     await tracker.getByText('Not in combat (1)').click()
     await tracker.getByRole('list', { name: 'Not in combat' }).getByRole('button', { name: 'Add to combat' }).click()
-    const coraInit = dm.getByRole('region', { name: 'Detail window' }).getByRole('spinbutton', { name: 'Initiative of Cora' })
+    const coraInit = selectedDetails(dm).getByRole('spinbutton', { name: 'Initiative of Cora' })
     await expect(coraInit).toBeFocused()
     await expect(coraInit).toHaveClass(/missing/)
     expect(await order()).toEqual(['Goblin 1', 'Bram', 'Goblin 2', 'Cora'])

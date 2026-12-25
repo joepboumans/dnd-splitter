@@ -6,7 +6,8 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { browserWindowShowing, mapPoint, openConditionsBox, pickEffectMarkerTool, resizeDm, settled, showTableViewWindow, tableViewSettings, windowFor, withApp } from './electronApp'
+import { areasList, closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectEffectMarker, selectedArea, selectedAreas, selectedDetails, tableViewSettings, tableViewSettingsDialog, toolOptions } from './dmPanels'
+import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
 /**
@@ -105,11 +106,9 @@ function tourOf(app: ElectronApplication, dm: Page, folder: string, pictures: st
     onPage: (x: number, y: number) => mapPoint(dm, x, y, 1200, 800),
     button: (name: string) => dm.getByRole('button', { name, exact: true }),
     dialog: (name: string) => dm.getByRole('dialog', { name, exact: true }),
-    library: dm.getByRole('complementary', { name: 'Library' }),
-    notes: dm.getByRole('complementary', { name: 'Notes' }),
-    detail: dm.getByRole('region', { name: 'Detail window' }),
-    tools: dm.getByRole('navigation', { name: 'Tools' }),
-    sidebar: dm.locator('.sidebar'),
+    library: libraryDrawer(dm),
+    notes: notesDrawer(dm),
+    detail: selectedDetails(dm),
     row: (name: string) => tracker.getByRole('listitem', { name, exact: true }).locator('.row-name'),
   }
 }
@@ -161,24 +160,22 @@ part('A', 'first start', async ({ dm, stop, dialog, button }) => {
   await stop('empty-project', button('Open a Project'), () => expect(dm.getByRole('dialog')).toHaveCount(0))
 }, false)
 
-part('B', 'tools and the right panel', async ({ onPage, dm, stop, tools, sidebar, dialog }) => {
-  await stop('dm-view', sidebar.getByRole('region', { name: 'Areas' }), stay)
+part('B', 'tools and the right panel', async ({ onPage, dm, stop, dialog }) => {
+  await stop('dm-view', areasList(dm), stay)
 
   // ---- Tool Rail and the right panel
-  await stop('menu-effect-markers', dm.getByRole('menu', { name: 'Effect Markers' }), () => tools.getByRole('button', { name: 'Effect Markers', exact: true }).click())
+  await stop('menu-effect-markers', effectMarkersMenu(dm), () => effectMarkersButton(dm).click())
   const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-')
-  for (const name of ['Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler']) {
-    const tool = tools.getByRole('button', { name, exact: true })
-    await stop(`tool-${slug(name)}`, sidebar.getByRole('region', { name: `${name} options` }), () => tool.click())
-  }
-  await stop('tool-cone', sidebar.getByRole('region', { name: 'Cone options' }), () => pickEffectMarkerTool(dm, 'Cone'))
-  for (const name of ['Map Pieces', 'Calibrate'])
-    await stop(`tool-${slug(name)}`, sidebar.getByRole('region', { name: `${name} options` }), async () => {
+  for (const name of ['Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler'] as const)
+    await stop(`tool-${slug(name)}`, toolOptions(dm, name), () => pickTool(dm, name))
+  await stop('tool-cone', toolOptions(dm, 'Cone'), () => pickEffectMarkerTool(dm, 'Cone'))
+  for (const name of ['Map Pieces', 'Calibrate'] as const)
+    await stop(`tool-${slug(name)}`, toolOptions(dm, name), async () => {
       await dm.getByRole('button', { name: 'Forest ruins menu' }).click()
       await dm.getByRole('menuitem', { name: `${name}…` }).click()
     })
-  await stop('selected-area', sidebar.getByRole('region', { name: 'Selected Area', exact: true }), () => sidebar.getByRole('region', { name: 'Areas' }).getByText('Ruined hall', { exact: true }).click())
-  await stop('selected-areas', sidebar.getByRole('region', { name: 'Selected Areas' }), async () => {
+  await stop('selected-area', selectedArea(dm), () => selectArea(dm, 'Ruined hall'))
+  await stop('selected-areas', selectedAreas(dm), async () => {
     // A selected Area replaces the list, so the second one is Shift-clicked on the Map.
     const [hall, crypt] = [await onPage(700, 200), await onPage(380, 700)]
     await dm.mouse.click(hall.x, hall.y)
@@ -189,9 +186,8 @@ part('B', 'tools and the right panel', async ({ onPage, dm, stop, tools, sidebar
   await stop('fog-edge-and-backdrop', dialog('Fog Edge and Backdrop'), async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click())
 })
 
-part('C', 'Map boxes, menus and the Detail window', async ({ onPage, dm, stop, detail, sidebar, row }) => {
-  const markers = sidebar.getByRole('region', { name: 'Effect Markers' })
-  await stop('map-box-effect-marker', dm.getByRole('region', { name: 'Selected Effect Marker' }), () => markers.getByText('Fireball').first().click())
+part('C', 'Map boxes, menus and the Detail window', async ({ onPage, dm, stop, detail, row }) => {
+  await stop('map-box-effect-marker', dm.getByRole('region', { name: 'Selected Effect Marker' }), () => selectEffectMarker(dm, 'Fireball'))
   await stop('menu-token', dm.getByRole('menu', { name: 'Goblin 1 menu' }), async () => {
     const p = await onPage(540, 220)
     await dm.mouse.click(p.x, p.y, { button: 'right' })
@@ -219,10 +215,10 @@ part('C', 'Map boxes, menus and the Detail window', async ({ onPage, dm, stop, d
   })
 })
 
-part('D', 'Library', async ({ app, dm, folder, stop, step, button, dialog, library }) => {
+part('D', 'Library', async ({ app, dm, folder, stop, step, dialog, library }) => {
   const open = (name: string) => () => library.getByRole('tab', { name }).click()
   const press = (name: string | RegExp) => () => library.getByRole('button', { name }).click()
-  await stop('library-stat-blocks', library.getByRole('searchbox', { name: 'Search the Library' }), () => button('Library').click(), stay)
+  await stop('library-stat-blocks', library.getByRole('searchbox', { name: 'Search the Library' }), () => openLibrary(dm), stay)
   await stop('library-filters', library.getByRole('group', { name: 'Library filters' }), press(/^Filters/), press(/^Filters/))
   await stop('library-stat-block-open', library.getByRole('article', { name: 'Ancient Red Dragon Stat Block' }), () => library.getByText('Ancient Red Dragon', { exact: true }).click(), stay)
   await stop('library-new-stat-block', library.getByRole('form', { name: 'New Stat Block' }), press('New Stat Block'), stay)
@@ -268,13 +264,13 @@ part('D', 'Library', async ({ app, dm, folder, stop, step, button, dialog, libra
 
 part('E', 'Notes', async ({ dm, stop, step, button, dialog, notes }) => {
   const text = notes.getByRole('textbox', { name: 'Note text' })
-  await stop('notes-drawer', notes.getByRole('button', { name: 'The Ruined Hall' }), () => button('Notes').click(), stay)
+  await stop('notes-drawer', notes.getByRole('button', { name: 'The Ruined Hall' }), () => openNotes(dm), stay)
   await stop('notes-note-open', text, () => notes.getByRole('button', { name: 'The Ruined Hall' }).click(), stay)
   await stop('notes-hover-card', dm.locator('.note-library-preview').getByText('Armor Class'), () => text.getByRole('link', { name: 'Goblin', exact: true }).hover(), () => dm.mouse.move(0, 0))
   await stop('notes-menu-heading', dm.getByRole('menu', { name: 'Heading' }), () => notes.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Heading', exact: true }).click())
   await stop('notes-menu-tree', dm.getByRole('menu', { name: 'Notes tree menu' }), () => notes.getByRole('button', { name: 'The Ruined Hall' }).click({ button: 'right' }), stay)
   await stop('notes-move-to', dialog('Move The Ruined Hall to…'), () => dm.getByRole('menuitem', { name: 'Move to…' }).click())
-  await step('closing the Notes', () => button('Notes').click())
+  await step('closing the Notes', () => closeNotes(dm))
   const [hall, bob] = [dialog('Note window The Ruined Hall'), dialog('Note window Bob')]
   await stop('note-window', hall, () => button('Note Pin The Ruined Hall').click(), stay)
   // From its link: at 1280x800 the first window covers Bob's Note Pin.
@@ -288,12 +284,12 @@ part('E', 'Notes', async ({ dm, stop, step, button, dialog, notes }) => {
   await stop('library-window', dialog('Note window Goblin'), () => search.press('Enter'))
 })
 
-part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, sidebar, app, dm, save, stop, step, tracker, button, dialog }) => {
+part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app, dm, save, stop, step, tracker, button, dialog }) => {
   // ---- dialogs
-  await stop('dialog-file', dialog('File'), () => button('File').click(), stay)
+  await stop('dialog-file', fileDialog(dm), () => openFile(dm), stay)
   await stop('dialog-appearance', dialog('Appearance'), () => dialog('File').getByRole('button', { name: 'Appearance…' }).click())
-  await stop('dialog-table-view-settings', dialog('Table View settings'), () => button('Table View settings').click())
-  await stop('dialog-help', dialog('Help'), () => button('Help').click())
+  await stop('dialog-table-view-settings', tableViewSettingsDialog(dm), () => tableViewSettings(dm))
+  await stop('dialog-help', helpDialog(dm), () => openHelp(dm))
 
   // ---- Combat
   for (const [name, menu, field] of [['menu-add-pc', 'Add PC', 'New PC name'], ['menu-lair-actions', 'Lair actions', 'New lair action name']]) {
@@ -309,7 +305,7 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, sid
     await openConditionsBox(dm, 'Goblin 1')
   })
   await stop('map-box-duration', dialog('Duration'), async () => {
-    await sidebar.getByRole('region', { name: 'Effect Markers' }).getByText('Fireball').first().click()
+    await selectEffectMarker(dm, 'Fireball')
     await dm.getByRole('region', { name: 'Selected Effect Marker' }).getByRole('button', { name: 'Until deleted' }).click()
   }, async () => {
     // The first Esc closes the Duration box, the second the Map box.
@@ -329,13 +325,12 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, sid
 
   // ---- last, as it changes the Theme in use: to a copy, in the same colours
   await stop('dialog-appearance-customise', dialog('Appearance').getByRole('region', { name: 'Edit Theme' }), async () => {
-    await button('File').click()
-    await dialog('File').getByRole('button', { name: 'Appearance…' }).click()
+    await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
     await dialog('Appearance').getByRole('button', { name: 'Customise' }).click()
   })
 })
 
-part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder, stop, step, button, dialog, detail, notes, row, tracker }) => {
+part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder, stop, step, dialog, detail, notes, row, tracker }) => {
   // ---- Character Sheet
   await stop('detail-window-pc', detail.getByRole('button', { name: 'Import sheet…' }), () => row('Aria').click(), stay)
   const sheet = detail.getByRole('article', { name: 'Character Sheet of Aria' })
@@ -361,7 +356,7 @@ part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder,
     await notes.getByRole('button', { name: 'The Ruined Hall' }).click({ button: 'right' })
     await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
   }
-  await step('opening the Notes', () => button('Notes').click())
+  await step('opening the Notes', () => openNotes(dm))
   await stop('notion-import', pick, openBox, stay)
   await stop('notion-import-error', box.getByRole('alert'), async () => {
     await pickFile(app, join(folder, 'Forest.png'))

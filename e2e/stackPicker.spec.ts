@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { browserWindowShowing, mapPoint, showTableViewWindow, windowFor, withApp, effectMarkersButton, pickEffectMarkerTool } from './electronApp'
+import { effectMarkersButton, pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
+import { browserWindowShowing, mapPoint, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dmPixel, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -43,7 +44,7 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
   withApp(async (app, dm) => {
     // Right of the middle: on a 1920 x 1080 screen the Detail window covers the Map's left part.
     const onPage = await crowd(app, dm, [{ x: 520, y: 350 }, { x: 540, y: 350 }])
-    const detail = dm.getByRole('region', { name: 'Detail window' })
+    const detail = selectedDetails(dm)
     const picker = dm.getByRole('listbox', { name: 'Stack picker' })
     const click = async (x: number, y: number, alt = false) => {
       const p = await onPage(x, y)
@@ -101,13 +102,12 @@ test('a click on a crowd opens the Stack picker; a drag moves the top Token; Alt
 test('drawing a Sphere returns to Select with it selected; with Alt held at release the Sphere tool stays', () =>
   withApp(async (app, dm) => {
     const onPage = await crowd(app, dm, [])
-    const tool = (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true })
     const selected = dm.getByRole('region', { name: 'Selected Effect Marker' })
 
     await pickEffectMarkerTool(dm, 'Sphere')
     const a = await onPage(140, 140)
     await dm.mouse.click(a.x, a.y)
-    await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
     await expect(selected).toBeVisible()
 
     await pickEffectMarkerTool(dm, 'Sphere')

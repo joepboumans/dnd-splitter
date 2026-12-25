@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Point } from '../src/core/types'
-import { followSends, mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
+import { followSends, mapFollowed, openNarrowCombatTracker, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dark, dispatch, is, onScreen, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -331,7 +332,7 @@ test('a Path being drawn has its arrowhead too, along the stretch to the mouse (
       await dm.mouse.up()
     }
     await click({ x: 175, y: 175 })
-    await expect(dm.getByRole('region', { name: 'Detail window' })).toContainText('Goblin 1')
+    await expect(selectedDetails(dm)).toContainText('Goblin 1')
     await dm.keyboard.press('w')
     await expect(dm.getByRole('button', { name: 'Path' })).toHaveAttribute('aria-pressed', 'true')
 
@@ -435,7 +436,7 @@ test('the placer and a Ping have a dark edge on both screens (#428)', () =>
     await dm.keyboard.press('Escape')
     await dm.mouse.up()
     await dm.keyboard.press('Escape')
-    await expect(dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Select', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
 
     for (const page of [dm, player]) {
       const [at, square] = await onScreen(page, [{ x: 1050, y: 350 }, { x: 1120, y: 350 }])

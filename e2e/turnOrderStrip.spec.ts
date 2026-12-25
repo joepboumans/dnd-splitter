@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { tableViewSettings, showTableViewWindow, startCombat, windowFor, withApp, settled } from './electronApp'
+import { selectedDetails, tableViewSettings } from './dmPanels'
+import { showTableViewWindow, startCombat, windowFor, withApp, settled } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map revealed all over, with `count` Goblin Tokens on it; returns the Area's id. */
@@ -285,7 +286,7 @@ test('a Goblin marked Friendly gets a green band on the Table View window, and i
     const row = tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Goblin 1', exact: true })
     await expect(row.getByRole('img', { name: 'Friendly' })).toHaveCount(0)
     await row.locator('.row-name').click()
-    const friendly = dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: 'Friendly: Goblin 1' })
+    const friendly = selectedDetails(dm).getByRole('button', { name: 'Friendly: Goblin 1' })
     await friendly.click()
     await expect(friendly).toHaveAttribute('aria-pressed', 'true')
     await expect(band).toHaveCSS('background-color', 'rgb(15, 122, 58)')

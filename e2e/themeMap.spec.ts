@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { DARK, MAP_ROLES, type Theme } from '../src/shared/theme'
-import { followSends, mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, pickTheme, showTableViewWindow, tableViewSettings, unsent, windowFor, withApp } from './electronApp'
+import { openEffectMarkers, openFile, pickEffectMarkerTool, selectedDetails, tableViewSettings } from './dmPanels'
+import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 import { coloursIn, hex, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -97,7 +98,7 @@ test('the Theme colours the Map on both screens at once, without Send, an Unsent
     expect([(await drawnIn(dm)).fixed, (await drawnIn(player)).fixed]).toEqual(fixed)
     // The Combat Tracker and the Effect Markers list show the same colours beside the Map.
     await expect(dm.locator('.chip-face').first()).toHaveCSS('background-color', 'rgb(179, 58, 58)')
-    const swatches = dm.getByRole('region', { name: 'Effect Markers' }).locator('.swatch')
+    const swatches = (await openEffectMarkers(dm)).locator('.swatch')
     await expect(swatches.first()).toHaveCSS('background-color', 'rgb(255, 122, 26)')
     await expect(swatches.last()).toHaveCSS('background-color', 'rgb(232, 69, 44)')
     await expect(unsent(dm)).toHaveText('Players see everything')
@@ -118,7 +119,7 @@ test('the Theme colours the Map on both screens at once, without Send, an Unsent
 
     // So does the colour field of a Token nobody coloured.
     await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name: 'Ogre 1', exact: true }).locator('.row-name').click()
-    const field = dm.getByRole('region', { name: 'Detail window' }).getByLabel('Colour', { exact: true })
+    const field = selectedDetails(dm).getByLabel('Colour', { exact: true })
     await expect(field).toHaveValue(DEFAULT.token)
     await pickTheme(dm, 'Dark')
     await expect(field).toHaveValue(TODAY.token)
@@ -265,8 +266,7 @@ test('while the DM drags a Map colour only the DM View follows; the table gets t
     })
     const told = () => player.evaluate(() => (window as unknown as { told: Theme[] }).told)
 
-    await dm.getByRole('button', { name: 'File', exact: true }).click()
-    await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
+    await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
     const dialog = dm.getByRole('dialog', { name: 'Appearance' })
     await dialog.getByText('On the Map', { exact: true }).click()
 
@@ -339,7 +339,7 @@ test('a see-through Map colour of an imported Theme is as solid beside the Map a
 
     // The Combat Tracker, the Effect Markers list and the Stack picker.
     await expect(tracker.locator('.chip-face').first()).toHaveCSS('background-color', token)
-    await expect(dm.getByRole('region', { name: 'Effect Markers' }).locator('.swatch')).toHaveCSS('background-color', marker)
+    await expect((await openEffectMarkers(dm)).locator('.swatch')).toHaveCSS('background-color', marker)
     const [at] = await onScreen(dm, [{ x: 530, y: 350 }])
     await dm.mouse.click(at.x, at.y)
     const picker = dm.getByRole('listbox', { name: 'Stack picker' })

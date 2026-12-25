@@ -1,4 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { selectedDetails, setDetailsWidth } from './dmPanels'
 import { mapFollowed, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -25,7 +26,7 @@ async function openMap(app: ElectronApplication, dm: Page, full = false) {
   }, size)
   await expect.poll(() => dm.evaluate(() => [window.outerWidth, window.outerHeight])).toEqual(size)
   await canvasFillsColumn(dm)
-  if (!full) await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 280))
+  if (!full) await setDetailsWidth(dm, 280)
   await dm.evaluate(async ({ bytes, width, height }) => {
     const api = window.dndSplitter
     await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Demo' })
@@ -105,7 +106,7 @@ async function expectFitted(dm: Page) {
 }
 
 const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
-const detail = (dm: Page) => dm.getByRole('region', { name: 'Detail window' })
+const detail = selectedDetails
 
 const addGoblin = (dm: Page, x: number, y: number) =>
   dm.evaluate(({ statBlock, at }) => window.dndSplitter.dispatch({ type: 'addToken', statBlock, at }), { statBlock: goblin, at: { x, y } })

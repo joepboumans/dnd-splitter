@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { closeLibrary, libraryDrawer, openLibrary, openNotes, panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 
 const shots = process.env.LIBRARY_WINDOW_SCREENSHOTS
@@ -14,9 +15,9 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Searing Fan', shape: 'cone', size: 15 } }))
       // The Library is read again when its drawer closes.
-      await dm.keyboard.press('l')
-      await dm.keyboard.press('l')
-      await expect(dm.getByRole('button', { name: 'Notes', exact: true })).toBeVisible()
+      await openLibrary(dm)
+      await closeLibrary(dm)
+      await expect(panelButton(dm, 'Notes')).toBeVisible()
       const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
       const box = dm.getByRole('dialog', { name: 'Search all', exact: true })
 
@@ -53,7 +54,7 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       const host = (await dm.locator('.map-host').boundingBox())!
       const win = (await spellWin.boundingBox())!
       expect(Math.abs(win.x + win.width / 2 - (host.x + host.width / 2))).toBeLessThan(40)
-      await expect(dm.getByRole('complementary', { name: 'Library' })).toHaveCount(0)
+      await expect(libraryDrawer(dm)).toHaveCount(0)
 
       // Edit swaps in the Library's Spell editor; Esc goes back to the card, asking first when something changed.
       await spellWin.getByRole('button', { name: 'Edit Searing Fan' }).click()
@@ -73,15 +74,14 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       await dm.keyboard.press('Control+Space')
       await search.pressSequentially('searing')
       await search.press('Shift+Enter')
-      const library = dm.getByRole('complementary', { name: 'Library' })
+      const library = libraryDrawer(dm)
       await expect(library.locator('.library-spell-list li.selected')).toContainText('Searing Fan')
       await expect(library.getByLabel('Searing Fan Spell')).toContainText('1 minute')
       await expect(spellWin).toHaveCount(0)
-      await dm.keyboard.press('l')
+      await closeLibrary(dm)
 
       // A Library reference in a Note opens its item in a Note window; one window per item.
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
       const link = drawer.getByRole('textbox', { name: 'Note text' }).getByRole('link', { name: 'Goblin', exact: true })
       await link.click()
@@ -89,7 +89,7 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toContainText('Armor Class')
       await link.click()
       await expect(dm.getByRole('dialog', { name: /^Note window / })).toHaveCount(1)
-      await expect(dm.getByRole('complementary', { name: 'Library' })).toHaveCount(0)
+      await expect(libraryDrawer(dm)).toHaveCount(0)
       if (shots) await goblin.screenshot({ path: `${shots}/stat-block-window.png` })
 
       // Another window opened in the middle of the Map comes down and to the right of the Goblin's, not on top of it.

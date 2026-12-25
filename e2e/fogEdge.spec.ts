@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, FogEdge, Point } from '../src/core/types'
-import { followSends, mapFit, tableViewSettings, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
+import { openAreas, openFile, tableViewSettings } from './dmPanels'
+import { followSends, mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { pixelsAt, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -69,7 +70,7 @@ test('a revealed Area has a Fog Edge on the Table View window: at softness 0.2 a
       },
       { bytes: png, area: AREA },
     )
-    await dm.locator('.sidebar').getByRole('region', { name: 'Areas', exact: true }).getByRole('button', { name: 'Reveal Room' }).click()
+    await (await openAreas(dm)).getByRole('button', { name: 'Reveal Room' }).click()
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
@@ -428,8 +429,7 @@ test('Esc goes to a dialog over the Fog Edge and Backdrop menu or the text field
     await expect(menu).toBeVisible()
 
     // A dialog opened over it.
-    await dm.getByRole('button', { name: 'File', exact: true }).click()
-    const file = dm.getByRole('dialog', { name: 'File' })
+    const file = await openFile(dm)
     await expect(file).toBeVisible()
     await dm.keyboard.press('Escape')
     await expect(file).toBeHidden()

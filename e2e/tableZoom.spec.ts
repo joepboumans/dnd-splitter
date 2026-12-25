@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pickTool, toolOptions } from './dmPanels'
 import { showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -28,8 +29,8 @@ test('the DM zooms the Table View window away from Table Scale and back, with a 
     await expect.poll(playersZoom).toBe(0.5)
 
     // The Table View tool's options: the slider and Fit Map.
-    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Table View', exact: true }).click()
-    const options = dm.locator('.sidebar').getByRole('region', { name: 'Table View options' })
+    await pickTool(dm, 'Table View')
+    const options = toolOptions(dm, 'Table View')
     await expect(options.getByText('½×', { exact: true })).toBeVisible()
     await options.getByRole('button', { name: 'Fit Map' }).click()
     await send.click()

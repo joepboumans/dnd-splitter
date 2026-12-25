@@ -1,4 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { type ToolName, toolButton } from './dmPanels'
 import { mapFit, openNarrowCombatTracker, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -22,11 +23,10 @@ async function arena(app: ElectronApplication, dm: Page) {
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(1)
   const { onPage } = await mapFit(dm)
-  const rail = dm.getByRole('navigation', { name: 'Tools' })
   return {
     player,
     onPage,
-    tool: (name: string) => rail.getByRole('button', { name, exact: true }),
+    tool: (name: ToolName) => toolButton(dm, name),
     dmPings: () => dm.evaluate(() => window.__dmPingsDrawn ?? []),
     playerPings: () => player.evaluate(() => window.__playerPingsDrawn ?? []),
   }

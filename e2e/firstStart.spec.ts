@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { Session } from '../src/core'
+import { helpDialog, openHelp, panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 
 const tour = (dm: Page) => dm.getByRole('dialog', { name: 'Guided tour' })
@@ -26,7 +27,7 @@ test('the guided tour starts on first start, Skip ends it, and a restart does no
       { firstStart: true },
     )
     await withApp(async (_app, dm) => {
-      await expect(dm.getByRole('button', { name: 'File', exact: true })).toBeVisible()
+      await expect(panelButton(dm, 'File')).toBeVisible()
       await dm.waitForTimeout(500)
       await expect(tour(dm)).toHaveCount(0)
     }, userData)
@@ -38,9 +39,8 @@ test('the guided tour starts on first start, Skip ends it, and a restart does no
 test('Take the tour again in Help starts the tour; Next walks it and Esc skips it', () =>
   withApp(async (_app, dm) => {
     await expect(tour(dm)).toHaveCount(0)
-    await dm.getByRole('button', { name: 'Help', exact: true }).click()
-    await dm.getByRole('dialog', { name: 'Help' }).getByRole('button', { name: 'Take the tour again' }).click()
-    await expect(dm.getByRole('dialog', { name: 'Help' })).toHaveCount(0)
+    await (await openHelp(dm)).getByRole('button', { name: 'Take the tour again' }).click()
+    await expect(helpDialog(dm)).toHaveCount(0)
     await expect(tour(dm)).toContainText('Start with a Map')
     await tour(dm).getByRole('button', { name: 'Next' }).click()
     await expect(tour(dm)).toContainText('2 / ')

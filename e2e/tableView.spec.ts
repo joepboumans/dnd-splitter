@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFit, tableViewBrowserWindow, tableViewSettings, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
+import { openAreas, pickTool, tableViewSettings } from './dmPanels'
+import { mapFit, tableViewBrowserWindow, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const hasTableViewWindow = async (app: ElectronApplication) => (await tableViewBrowserWindow(app)).evaluate((w) => !!w)
@@ -120,7 +121,7 @@ test('Enter Sends, even with a button focused, which it does not press again', (
     await expect(unsent(dm)).toHaveText('Players see everything')
 
     // A reveal, then Enter: the Table View window shows it.
-    const areas = dm.getByRole('region', { name: 'Areas' })
+    const areas = await openAreas(dm)
     await areas.getByRole('button', { name: 'Reveal Hall' }).click()
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
     // Focus is still on the button just clicked (now Hide Hall): Enter Sends instead of pressing it again, so the Hall
@@ -160,7 +161,7 @@ test('Enter finishes a Polygon being drawn instead of Sending, and does nothing 
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
 
     // Two corners: Enter neither finishes the Polygon nor Sends.
-    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Polygon', exact: true }).click()
+    await pickTool(dm, 'Polygon')
     await corner(280, 280)
     await corner(420, 280)
     await dm.keyboard.press('Enter')

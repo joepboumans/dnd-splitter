@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { closeNotes, openNotes } from './dmPanels'
 import { showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -44,8 +45,7 @@ test('the Library hover card looks the same in the docked Notes drawer as in a N
       )
       const panel = 'rgb(24, 24, 37)'
 
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       await expect(drawer).toHaveClass(/docked/)
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
       const inDrawer = await cardLook(await hoverGoblin(dm, drawer.getByRole('textbox', { name: 'Note text' })))
@@ -53,7 +53,7 @@ test('the Library hover card looks the same in the docked Notes drawer as in a N
       expect(inDrawer.width).toBeLessThanOrEqual(400)
       expect(inDrawer.background).toBe(panel)
       expect(inDrawer.inside).toBe(true)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      await closeNotes(dm)
 
       await dm.getByRole('button', { name: 'Note Pin Plans' }).click()
       const win = dm.getByRole('dialog', { name: 'Note window Plans' })
@@ -92,8 +92,7 @@ test('a click below a Note\'s last line puts the cursor on an empty last line, a
         },
         { path: folder, bytes: png },
       )
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Short' }).click()
       const editor = drawer.getByRole('textbox', { name: 'Note text' })
       await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Short')
@@ -108,7 +107,7 @@ test('a click below a Note\'s last line puts the cursor on an empty last line, a
       await dm.keyboard.type('Then.')
       await dm.keyboard.press('Control+s')
       await expect.poll(() => read('Short.md')).toBe('# Short\n\nLast line.\nNew line.\nThen.')
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      await closeNotes(dm)
 
       await dm.getByRole('button', { name: 'Note Pin Pinned' }).click()
       const win = dm.getByRole('dialog', { name: 'Note window Pinned' })
@@ -132,8 +131,7 @@ test('below a Note\'s last line a drag still selects and Shift+click extends; a 
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const list = drawer.getByRole('list', { name: 'Notes folder' })
       await list.getByRole('button', { name: 'Short' }).click()
       const editor = drawer.getByRole('textbox', { name: 'Note text' })

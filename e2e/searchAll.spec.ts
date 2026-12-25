@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 
 const shots = process.env.SEARCH_SCREENSHOTS
@@ -16,7 +17,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await expect(dm.getByRole('button', { name: 'Notes', exact: true })).toBeVisible()
+      await expect(panelButton(dm, 'Notes')).toBeVisible()
       await dm.keyboard.press('Control+Space')
       const box = dm.getByRole('dialog', { name: 'Search all', exact: true })
       const search = box.getByRole('combobox', { name: 'Search Notes and the Library' })

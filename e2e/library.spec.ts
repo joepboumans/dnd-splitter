@@ -3,20 +3,20 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { browserWindowShowing, mapFit, withApp, pickEffectMarkerTool } from './electronApp'
+import { closeLibrary, openLibrary, pickEffectMarkerTool, selectedDetails, toolOptions } from './dmPanels'
+import { browserWindowShowing, mapFit, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-/** Opens the Library drawer from its button on the Tool Rail and returns it. */
-async function openLibrary(dm: Page) {
-  await dm.getByRole('button', { name: 'Library', exact: true }).click()
-  const library = dm.getByRole('complementary', { name: 'Library' })
+/** Opens the Library drawer with the sample Library and returns it. */
+async function openSampleLibrary(dm: Page) {
+  const library = await openLibrary(dm)
   await expect(library.getByRole('heading', { level: 2 })).toHaveText('Library (11)')
   return library
 }
 
 test('the sample Library opens on the right, over the right panel, searchable, with a sectioned Stat Block', () =>
   withApp(async (app, dm) => {
-    const library = await openLibrary(dm)
+    const library = await openSampleLibrary(dm)
     const drawer = await library.boundingBox()
     const map = await dm.locator('.map-host').boundingBox()
     const viewport = dm.viewportSize() ?? (await dm.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })))
@@ -53,7 +53,7 @@ test('the sample Library opens on the right, over the right panel, searchable, w
 
 test('the DM adds, edits and deletes their own Spells in the Library', () =>
   withApp(async (app, dm) => {
-    const library = await openLibrary(dm)
+    const library = await openSampleLibrary(dm)
     const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
     const saved = () => JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8'))
     await library.getByRole('tab', { name: 'Spells' }).click()
@@ -122,7 +122,7 @@ test('Reload downloads a URL image, shrinks it to a WebP in images/ and points t
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   try {
     await withApp(async (app, dm) => {
-      const library = await openLibrary(dm)
+      const library = await openSampleLibrary(dm)
       const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
       const statBlock = { name: 'Boss', size: 'large', ac: 17, hp: 90, speed: '30 ft.' }
       writeFileSync(
@@ -161,7 +161,7 @@ test('Reload downloads a URL image, shrinks it to a WebP in images/ and points t
 
 test('the DM creates, edits, duplicates and deletes Stat Blocks in the Library', () =>
   withApp(async (app, dm) => {
-    const library = await openLibrary(dm)
+    const library = await openSampleLibrary(dm)
     const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
     const saved = () => JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8'))
     const savedEntry = (id: string) => saved().statBlocks.find((s: { id: string }) => s.id === id)
@@ -220,7 +220,7 @@ test('the DM creates, edits, duplicates and deletes Stat Blocks in the Library',
 
 test('the DM adds Features from the Library, scaled to the monster, and keeps Feature Templates of their own', () =>
   withApp(async (app, dm) => {
-    const library = await openLibrary(dm)
+    const library = await openSampleLibrary(dm)
     const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
     const saved = () => JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8'))
     const wolfRider = () => saved().statBlocks.find((s: { id: string }) => s.id === 'wolf-rider')
@@ -306,7 +306,7 @@ test('the DM adds Features from the Library, scaled to the monster, and keeps Fe
 
 test('the DM filters the Library by Creature Type, CR, size and Source, and the filters outlive the drawer', () =>
   withApp(async (_app, dm) => {
-    let library = await openLibrary(dm)
+    let library = await openSampleLibrary(dm)
     const rows = () => library.locator('.library-list li')
 
     // The search also reads the type line.
@@ -334,7 +334,7 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
 
     // Closing and opening the drawer keeps the filters.
     await library.getByRole('button', { name: 'Close Library' }).click()
-    library = await openLibrary(dm)
+    library = await openSampleLibrary(dm)
     await expect(rows()).toHaveText([/^Cat/, /^Giant Rat/])
 
     // Tick all shown ticks what the filters show; the ticks stay when Clear shows the rest.
@@ -358,7 +358,7 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
 
 test('the DM imports several 5etools files at once, with a bad one reported and the rest added (ADR-0020)', () =>
   withApp(async (app, dm) => {
-    const library = await openLibrary(dm)
+    const library = await openSampleLibrary(dm)
     const userData = await app.evaluate(({ app }) => app.getPath('userData'))
     const monster = (name: string, hp: number) => ({ name, size: ['M'], ac: [12], hp: { average: hp }, speed: { walk: 30 } })
     const paths = ['bestiary-b.json', 'broken.json', 'bestiary-a.json'].map((name) => join(userData, name))
@@ -389,7 +389,7 @@ test('the DM imports Spells from a 5etools file, skipping one without an area, a
   withApp(async (app, dm) => {
     const dmWindow = await browserWindowShowing(app, 'dm.html')
     await expect.poll(() => dmWindow.evaluate((w) => w?.isMaximized() ?? false)).toBe(true)
-    const library = await openLibrary(dm)
+    const library = await openSampleLibrary(dm)
     const userData = await app.evaluate(({ app }) => app.getPath('userData'))
     const path = join(userData, 'spells-hb.json')
     const instant = [{ type: 'instant' }]
@@ -457,7 +457,7 @@ async function mageInCombat(dm: Page) {
 test('the Spells tab: "fire cone" and Enter places Burning Hands from the active Combatant, and the drawer reopens on Spells (ADR-0031)', () =>
   withApp(async (_app, dm) => {
     const screen = await mageInCombat(dm)
-    const library = await openLibrary(dm)
+    const library = await openSampleLibrary(dm)
     await library.getByRole('tab', { name: 'Spells' }).click()
     await expect(library.getByText(/^Cast from/)).toContainText('Mage')
     await library.getByRole('searchbox', { name: 'Spell search' }).fill('fire cone')
@@ -469,15 +469,15 @@ test('the Spells tab: "fire cone" and Enter places Burning Hands from the active
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' }).getByRole('textbox', { name: 'Label' })).toHaveValue('Burning Hands')
 
     // The Effect Marker tools' panel keeps only its own options.
-    await dm.keyboard.press('l')
+    await closeLibrary(dm)
     await expect(library).toBeHidden()
     await pickEffectMarkerTool(dm, 'Cone')
-    await expect(dm.getByRole('region', { name: 'Cone options' })).toBeVisible()
+    await expect(toolOptions(dm, 'Cone')).toBeVisible()
     await expect(dm.getByRole('searchbox', { name: 'Spell search' })).toHaveCount(0)
 
     // Reopened, the drawer is on Spells, Burning Hands first as a Recent Spell.
     await dm.keyboard.press('Escape')
-    await dm.keyboard.press('l')
+    await openLibrary(dm)
     await expect(library.getByRole('tab', { name: 'Spells' })).toHaveAttribute('aria-selected', 'true')
     await expect(library.getByRole('list', { name: 'Spells' }).getByRole('listitem').first()).toContainText('Burning Hands · recent')
   }))
@@ -485,7 +485,7 @@ test('the Spells tab: "fire cone" and Enter places Burning Hands from the active
 test('a built-in Spell is filtered by Shape and Damage type, edited into a Library copy, and the copy places from then on', () =>
   withApp(async (app, dm) => {
     const screen = await mageInCombat(dm)
-    const library = await openLibrary(dm)
+    const library = await openSampleLibrary(dm)
     const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
     await library.getByRole('tab', { name: 'Spells' }).click()
     await library.getByRole('button', { name: 'Filters' }).click()
@@ -520,7 +520,7 @@ test('a built-in Spell is filtered by Shape and Damage type, edited into a Libra
 test('Lair Actions made in the Library are added to the Lair as a copy, and so are a Stat Block\'s (ADR-0031)', () =>
   withApp(async (app, dm) => {
     await mageInCombat(dm)
-    const library = await openLibrary(dm)
+    const library = await openSampleLibrary(dm)
     const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
     const saved = () => JSON.parse(readFileSync(join(folder, 'library.json'), 'utf8'))
     const withDragon = saved()
@@ -560,10 +560,10 @@ test('Lair Actions made in the Library are added to the Lair as a copy, and so a
     await library.getByRole('form', { name: 'Edit Haunted Crypt' }).getByRole('button', { name: 'Save' }).click()
     await expect(tab).toContainText('Changed later.')
 
-    await dm.keyboard.press('l')
+    await closeLibrary(dm)
     const turnOrder = dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('list', { name: 'Turn order' })
     await turnOrder.getByRole('listitem', { name: 'Lair', exact: true }).locator('.row-name').click()
-    const lair = dm.getByRole('region', { name: 'Detail window' }).getByLabel('Lair actions')
+    const lair = selectedDetails(dm).getByLabel('Lair actions')
     await expect(lair.getByRole('heading', { name: 'Haunted Crypt' })).toBeVisible()
     await expect(lair.getByRole('heading', { name: 'Cave Dragon' })).toBeVisible()
     await expect(lair).toContainText('Cold fills the room.')

@@ -54,7 +54,9 @@ screenshot.
 Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in the drawer and in a Note window),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
-images.
+images. Reach the tools and their options, the Library, Notes, File, Table View settings, the Areas and Effect Markers
+lists and the Details of a selected Token through `e2e/dmPanels.ts`, never by naming the Tool Rail, the right panel or
+the Detail window: when one of those moves, only that file changes. A spec about one of them itself may name it.
 
 ## Waiting
 

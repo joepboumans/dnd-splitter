@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
+import { libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, pickTool, rightPanel, selectEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions } from './dmPanels'
 import { resizeDm, startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -64,8 +65,8 @@ const abilityCells = (statBlock: Locator) =>
 test('the Table View tool’s four rotations stay inside the right panel, in one row (#420)', () =>
   withApp(async (app, dm) => {
     await titanOnAMap(dm)
-    await dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Table View', exact: true }).click()
-    const options = dm.getByRole('region', { name: 'Table View options' })
+    await pickTool(dm, 'Table View')
+    const options = toolOptions(dm, 'Table View')
     const turns = options.getByRole('button', { name: /^\d+°$/ })
     await expect(turns).toHaveCount(4)
     await eachSize(app, dm, async (size) => {
@@ -75,7 +76,7 @@ test('the Table View tool’s four rotations stay inside the right panel, in one
     })
     // The narrowest panel has no room for one row.
     await dm.evaluate(() => window.dndSplitter.setPanelWidth('rightPanel', 280))
-    await expect(dm.locator('.sidebar')).toHaveCSS('width', '280px')
+    await expect(rightPanel(dm)).toHaveCSS('width', '280px')
     for (const turn of await turns.all()) expect(await pastRight(turn, options.locator('.panel-body'))).toBeLessThan(0.5)
   }))
 
@@ -95,25 +96,25 @@ test('ability modifiers stand all beside or all under their scores, inside their
         }).toPass({ timeout: 3_000 })
       }
       const row = dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name: 'Titan 1', exact: true })
-      const detail = dm.getByRole('region', { name: 'Detail window' }).getByRole('article', { name: 'Titan Stat Block' })
-      const library = dm.getByRole('complementary', { name: 'Library' })
+      const detail = selectedDetails(dm).getByRole('article', { name: 'Titan Stat Block' })
+      const library = libraryDrawer(dm)
       await row.click()
       await eachSize(app, dm, async (size) => {
         await expectCells(detail, false)
         await save(dm, `abilities-${size}`)
       })
-      await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 280))
+      await setDetailsWidth(dm, 280)
       await expectCells(detail, true)
       await save(dm, 'abilities-narrowest')
 
-      await dm.getByRole('button', { name: 'Library', exact: true }).click()
+      await openLibrary(dm)
       await library.getByText('Ancient Red Dragon', { exact: true }).click()
       await expectCells(library.getByRole('article', { name: 'Ancient Red Dragon Stat Block' }), false)
       await save(dm, 'abilities-library')
       await library.getByRole('button', { name: 'Close Library' }).click()
 
-      const notes = dm.getByRole('complementary', { name: 'Notes' })
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
+      const notes = notesDrawer(dm)
+      await openNotes(dm)
       await notes.getByRole('button', { name: 'Lair' }).click()
       await notes.getByRole('link', { name: 'Ancient Red Dragon', exact: true }).hover()
       await expectCells(dm.locator('.note-library-preview'), true)
@@ -128,7 +129,7 @@ test('the narrowest Detail window shows its whole HP row: HP, Max and Temp toget
   withApp(async (app, dm) => {
     await titanOnAMap(dm)
     await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name: 'Titan 1', exact: true }).click()
-    const detail = dm.getByRole('region', { name: 'Detail window' })
+    const detail = selectedDetails(dm)
     const numbers = detail.locator('.hp-field')
     const change = detail.getByRole('textbox', { name: 'Damage or heal Titan 1' })
     await expect(numbers).toHaveCount(3)
@@ -137,8 +138,8 @@ test('the narrowest Detail window shows its whole HP row: HP, Max and Temp toget
       expect(await tops(numbers)).toBe(1)
       expect(Math.abs((await top(change)) - (await top(numbers.first())))).toBeLessThan(25)
     })
-    await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 280))
-    const panel = dm.locator('.detail-window')
+    await setDetailsWidth(dm, 280)
+    const panel = selectedDetailsBox(dm)
     await expect(panel).toHaveCSS('width', '280px')
     expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
     expect(await tops(numbers)).toBe(1)
@@ -155,8 +156,7 @@ test('a long Notes folder keeps its Choose… button inside the File dialog (#42
     await withApp(async (app, dm) => {
       await titanOnAMap(dm)
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), notes)
-      await dm.getByRole('button', { name: 'File', exact: true }).click()
-      const dialog = dm.getByRole('dialog', { name: 'File' })
+      const dialog = await openFile(dm)
       const path = dialog.getByText(notes, { exact: true })
       const choose = dialog.getByRole('button', { name: 'Choose…' })
       await eachSize(app, dm, async () => {
@@ -180,7 +180,7 @@ test('the Rounds of an Effect Marker’s duration show both digits (#420)', () =
     await dm.evaluate(() =>
       window.dndSplitter.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 350, y: 350 }, sizeFt: 10, colour: '#ff7a1a', label: 'Fireball' } }),
     )
-    await dm.locator('.sidebar').getByRole('region', { name: 'Effect Markers' }).getByText('Fireball').first().click()
+    await selectEffectMarker(dm, 'Fireball')
     await dm.getByRole('region', { name: 'Selected Effect Marker' }).getByRole('button', { name: 'Until deleted' }).click()
     const duration = dm.getByRole('dialog', { name: 'Duration' })
     const rounds = duration.getByRole('spinbutton', { name: 'Rounds' })
@@ -195,8 +195,7 @@ test('the Rounds of an Effect Marker’s duration show both digits (#420)', () =
 
 test('the Stat Block editor doesn’t scroll sideways, and cuts its hints off with an ellipsis (#420)', () =>
   withApp(async (app, dm) => {
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
+    const library = await openLibrary(dm)
     await library.getByRole('button', { name: 'New Stat Block' }).click()
     await expect(library.getByPlaceholder('leather armor, shield')).toHaveCSS('text-overflow', 'ellipsis')
     await library.getByRole('button', { name: /from Library/i }).first().click()
@@ -224,8 +223,7 @@ test('what a new lair action does is typed in a field like the others, not the b
 
 test('a long name in the Library shows in full beside its size, AC and HP (#420)', () =>
   withApp(async (app, dm) => {
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
+    const library = await openLibrary(dm)
     const row = library.getByRole('listitem').filter({ hasText: 'Ancient Red Dragon' })
     const [name, stats] = [row.locator('.name'), row.locator('.stats')]
     await eachSize(app, dm, async (size) => {

@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
+import { areasList, openEffectMarkers, rightPanel, selectedDetails } from './dmPanels'
 import { openConditionsBox, showTableViewWindow, startCombat, windowFor, withApp, tick } from './electronApp'
 import { drawingIn, phosphor } from './icons'
 import { solidPng } from './pngFixture'
@@ -17,7 +18,7 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 245, y: 105 } })
     }, png)
-    const sidebar = dm.locator('.sidebar')
+    const sidebar = rightPanel(dm)
 
     // The Combat Tracker opened by itself when the first Token was placed, and lists every Token outside Combat too.
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
@@ -32,7 +33,7 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
 
     // During Combat the rows are the turn order.
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
-    const panel = dm.getByRole('region', { name: 'Detail window' })
+    const panel = selectedDetails(dm)
     const pick = (name: string) => turnOrder.getByRole('listitem', { name, exact: true }).locator('.row-name').click()
     await expect(tracker.getByText('Round 1')).toBeVisible()
     await expect(turnOrder.getByRole('listitem')).toHaveCount(3)
@@ -76,7 +77,7 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
     // Esc closes the detail window.
     await dm.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
-    await expect(sidebar.getByRole('region', { name: 'Areas' })).toBeVisible()
+    await expect(areasList(dm)).toBeVisible()
 
     await tracker.getByRole('button', { name: 'End combat' }).click()
     await dm.getByRole('alertdialog').getByRole('button', { name: 'End combat' }).click()
@@ -125,7 +126,7 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
     const active = (await turnOrder.locator('[aria-current="step"]').getAttribute('aria-label'))!
     const other = active === 'Goblin 1' ? 'Goblin 2' : 'Goblin 1'
     await turnOrder.getByRole('listitem', { name: active, exact: true }).locator('.row-name').click()
-    const row = dm.getByRole('region', { name: 'Detail window' })
+    const row = selectedDetails(dm)
     const activeRow = turnOrder.getByRole('listitem', { name: active, exact: true })
 
     // A Tag, until taken off: Enter on typed text that matches nothing picks the Tag, never a Custom Condition.
@@ -196,7 +197,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     }, png)
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
-    const panel = dm.getByRole('region', { name: 'Detail window' })
+    const panel = selectedDetails(dm)
     const pick = (name: string) => turnOrder.getByRole('listitem', { name, exact: true }).locator('.row-name').click()
 
     // One Lair lists both NPCs' lair actions, each under its name, in its detail window.
@@ -315,8 +316,8 @@ test('Concentrating: damage reminds the DM of the save; Lost ends it and offers 
     }, png)
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
     const turnOrder = tracker.getByRole('list', { name: 'Turn order' })
-    const panel = dm.getByRole('region', { name: 'Detail window' })
-    const markers = dm.locator('.sidebar').getByRole('region', { name: 'Effect Markers' }).getByRole('listitem')
+    const panel = selectedDetails(dm)
+    const markers = (await openEffectMarkers(dm)).getByRole('listitem')
     await expect(markers).toHaveText([/Hold Person/])
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')

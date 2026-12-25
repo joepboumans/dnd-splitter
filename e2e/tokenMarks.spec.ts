@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { selectedDetails } from './dmPanels'
 import { mapFit, openNarrowCombatTracker, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -34,7 +35,7 @@ test('Token marks: the DM sees the turn ring, both screens show Wounds live, pla
 
     // Damage reaches players at once, without Send.
     await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
-    const goblin1 = dm.getByRole('region', { name: 'Detail window' })
+    const goblin1 = selectedDetails(dm)
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('-4')
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
     await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })

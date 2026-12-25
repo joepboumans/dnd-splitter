@@ -2,7 +2,8 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { mapFollowed, openConditionsBox, openNarrowCombatTracker, tableViewSettings, putCondition, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
+import { openLibrary, selectedDetails, tableViewSettings } from './dmPanels'
+import { mapFollowed, openConditionsBox, openNarrowCombatTracker, putCondition, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { hex, onScreen, pictureRound, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -38,7 +39,7 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await startCombat(dm)
 
     await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
-    const panel = dm.getByRole('region', { name: 'Detail window' })
+    const panel = selectedDetails(dm)
 
     // Restrained for 2 Rounds, then the Custom Condition Hexed with an uploaded picture.
     let box = await openConditionsBox(dm, 'Goblin 1')
@@ -56,8 +57,7 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     writeFileSync(upload, solidPng(300, 200, [160, 40, 200]))
     await pickFile(app, upload)
     // The Library's Conditions tab holds the icon uploads (ADR-0032).
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
+    const library = await openLibrary(dm)
     await library.getByRole('tab', { name: 'Conditions' }).click()
     const customs = library.getByRole('table', { name: 'Custom Conditions' })
     await customs.getByRole('button', { name: 'Icon for Hexed' }).click()
@@ -75,7 +75,7 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     // The DM replaces Prone's built-in icon, and it shows on the Token; Back to built-in restores it.
     await library.getByRole('button', { name: 'Close Library' }).click()
     await putCondition(dm, 'Goblin 1', 'Prone')
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    await openLibrary(dm)
     await library.getByRole('tab', { name: 'Conditions' }).click()
     const fiveE = library.getByRole('table', { name: '5e conditions' })
     const backToBuiltIn = fiveE.getByRole('button', { name: 'Back to built-in for Prone' })
@@ -111,7 +111,7 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await drawsOnBoth('restrained:built-in:2', 'prone:built-in', 'Hexed:letters')
 
     // Another, empty Library: the old one's icons are gone from the open Project, and nothing is merged into it.
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    await openLibrary(dm)
     await fiveE.getByRole('button', { name: 'Icon for Prone' }).click()
     await drawsOnBoth('restrained:built-in:2', 'prone:upload', 'Hexed:letters')
     const project = join(folder, 'fight.dndsplit')
@@ -134,7 +134,7 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await dm.evaluate(() => window.dndSplitter.openProject())
     await expect.poll(async () => (await drawn(dm)).icons).toEqual([['restrained:built-in:2', 'prone:upload', 'Hexed:letters']])
     if (!(await fiveE.isVisible())) {
-      await dm.getByRole('button', { name: 'Library', exact: true }).click()
+      await openLibrary(dm)
       await library.getByRole('tab', { name: 'Conditions' }).click()
     }
     await expect(fiveE.getByRole('row').filter({ hasText: 'Prone' }).locator('img.condition-icon-preview')).toBeVisible()
@@ -245,8 +245,7 @@ test('Condition Icons are rounded squares on both screens, with a white border, 
     const upload = join(mkdtempSync(join(tmpdir(), 'dnd-splitter-icon-')), 'marked.png')
     writeFileSync(upload, solidPng(200, 200, [160, 40, 200]))
     await pickFile(app, upload)
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const library = dm.getByRole('complementary', { name: 'Library' })
+    const library = await openLibrary(dm)
     await library.getByRole('tab', { name: 'Conditions' }).click()
     await library.getByRole('button', { name: 'Icon for Marked' }).click()
     await library.getByRole('button', { name: 'Close Library' }).click()

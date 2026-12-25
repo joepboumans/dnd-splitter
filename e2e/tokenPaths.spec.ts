@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { selectedDetails } from './dmPanels'
 import { clickMap, openNarrowCombatTracker, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -29,7 +30,7 @@ test('a Path planned for a Goblin shows its feet, and on Send players see the Go
     // Select the Goblin, then the Path tool.
     const click = (x: number, y: number) => clickMap(dm, x, y)
     await click(245, 245)
-    await expect(dm.getByRole('region', { name: 'Detail window' })).toContainText('Goblin 1')
+    await expect(selectedDetails(dm)).toContainText('Goblin 1')
     await dm.keyboard.press('w')
     await expect(dm.getByRole('button', { name: 'Path' })).toHaveAttribute('aria-pressed', 'true')
 

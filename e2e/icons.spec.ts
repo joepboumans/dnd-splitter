@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { effectMarkersButton, openConditionsBox, pickEffectMarkerTool, putCondition, settled, showTableViewWindow, tableViewSettings, withApp } from './electronApp'
+import { closeNotes, effectMarkersButton, effectMarkersMenu, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, tableViewSettings, toolButton, toolOptions, toolRail } from './dmPanels'
+import { openConditionsBox, putCondition, settled, showTableViewWindow, withApp } from './electronApp'
 import { drawingIn, iconFaults, phosphor } from './icons'
 import { pickFile } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -14,7 +15,7 @@ test('the Tool Rail and the Send box wear the Phosphor icons the DM approved, wi
   withApp(async (_app, dm) => {
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Crypt' }), png)
-    const rail = dm.getByRole('navigation', { name: 'Tools' })
+    const rail = toolRail(dm)
     const approved = {
       'Table View': 'corners-out',
       Path: 'footprints',
@@ -35,13 +36,13 @@ test('the Tool Rail and the Send box wear the Phosphor icons the DM approved, wi
       expect((await button.locator('svg').boundingBox())!.width, name).toBe(20)
     }
 
-    const select = rail.getByRole('button', { name: 'Select', exact: true }).locator('svg')
+    const select = toolButton(dm, 'Select').locator('svg')
     await expect(select).toHaveClass(/lucide-mouse-pointer-2/)
     await expect(select).toHaveAttribute('stroke-width', '1.5')
 
     // The Effect Markers menu, and the rail button showing the one picked.
     await effectMarkersButton(dm).click()
-    const menu = dm.getByRole('menu', { name: 'Effect Markers' })
+    const menu = effectMarkersMenu(dm)
     for (const [name, icon] of Object.entries({ Sphere: 'circle', Line: 'minus', Cube: 'cube' }))
       expect(await drawingIn(menu.getByRole('menuitemradio', { name, exact: true })), name).toBe(await phosphor(icon))
     if (shots) await dm.screenshot({ path: `${shots}/icons-rail.png` })
@@ -90,18 +91,16 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
         },
         { png, notes },
       )
-      const rail = dm.getByRole('navigation', { name: 'Tools' })
-
       // The Combat Tracker, the Detail window, and an Effect Marker's box with hide and delete.
       const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
       await expect(tracker).toBeVisible()
       await icon(tracker.getByRole('button', { name: 'Start combat' }), 'sword')
       await icon(tracker.getByLabel('Lair actions').first(), 'castle-turret')
       await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
-      await expect(dm.getByRole('region', { name: 'Detail window' })).toBeVisible()
+      await expect(selectedDetails(dm)).toBeVisible()
       await clean('detail-window')
       await dm.keyboard.press('Escape')
-      const markers = dm.locator('.sidebar').getByRole('region', { name: 'Effect Markers' })
+      const markers = await openEffectMarkers(dm)
       const hide = markers.getByRole('button', { name: 'Hide Breath from players' })
       await icon(hide, 'eye')
       await hide.click()
@@ -113,18 +112,17 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await dm.keyboard.press('Escape')
 
       // The right panel: a selected Area, the Fog brush's steps, and turning a Map Piece.
-      const sidebar = dm.locator('.sidebar')
-      await sidebar.getByRole('region', { name: 'Areas' }).getByText('Tomb').click()
-      await icon(sidebar.getByRole('region', { name: 'Selected Area' }).getByRole('button', { name: 'Clear selection' }), 'x')
+      await selectArea(dm, 'Tomb')
+      await icon(selectedArea(dm).getByRole('button', { name: 'Clear selection' }), 'x')
       await clean('selected-area')
       await dm.keyboard.press('Escape')
-      await rail.getByRole('button', { name: 'Fog', exact: true }).click()
-      await icon(sidebar.getByRole('button', { name: 'Smaller brush' }), 'minus')
-      await icon(sidebar.getByRole('button', { name: 'Larger brush' }), 'plus')
+      await pickTool(dm, 'Fog')
+      await icon(toolOptions(dm, 'Fog').getByRole('button', { name: 'Smaller brush' }), 'minus')
+      await icon(toolOptions(dm, 'Fog').getByRole('button', { name: 'Larger brush' }), 'plus')
       await clean('fog-options')
       await dm.getByRole('button', { name: 'Arena menu' }).click()
       await dm.getByRole('menuitem', { name: 'Map Pieces…' }).click()
-      const pieces = sidebar.getByRole('region', { name: 'Map Pieces options' })
+      const pieces = toolOptions(dm, 'Map Pieces')
       await pieces.getByText('Arena', { exact: true }).click()
       await icon(pieces.getByRole('button', { name: '↺ Turn' }), 'arrow-counter-clockwise')
       await icon(pieces.getByRole('button', { name: '↻ Turn' }), 'arrow-clockwise')
@@ -140,7 +138,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       // A PC's Character Sheet, and the menu that rests every PC.
       await tracker.getByRole('listitem', { name: 'Aria', exact: true }).locator('.row-name').click()
       await pickFile(app, pdf)
-      await dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: 'Import sheet…' }).click()
+      await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
       await expect(dm.getByRole('article', { name: 'Character Sheet of Aria' })).toBeVisible()
       await clean('character-sheet')
       await tracker.getByLabel('Rest all PCs').first().click()
@@ -173,8 +171,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await tracker.getByLabel('Lair actions').first().click()
 
       // The Library's tabs and its Stat Block editor.
-      await rail.getByRole('button', { name: 'Library', exact: true }).click()
-      const library = dm.getByRole('complementary', { name: 'Library' })
+      const library = await openLibrary(dm)
       for (const tab of ['Spells', 'Lair Actions', 'Conditions', 'Textures', 'Stat Blocks']) {
         await library.getByRole('tab', { name: tab }).click()
         await clean(`library-${tab.toLowerCase().replace(' ', '-')}`)
@@ -186,8 +183,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await library.getByRole('button', { name: 'Close Library' }).click()
 
       // The Notes drawer with a Note open: formatting bar, task ticks, the tree and its folded bar.
-      await rail.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       await drawer.getByRole('button', { name: 'Crypt' }).click()
       const tick = drawer.getByRole('button', { name: 'Light the torches' })
       await icon(tick, 'check')
@@ -196,7 +192,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await drawer.getByRole('button', { name: 'Fold the Notes tree' }).click()
       await icon(drawer.getByRole('button', { name: 'Show the Notes tree' }), 'caret-double-right')
       await clean('notes-tree-folded')
-      await rail.getByRole('button', { name: 'Notes', exact: true }).click()
+      await closeNotes(dm)
 
       // A Note window, and the two dialogs on the rail.
       await dm.getByRole('button', { name: 'Note Pin Crypt' }).click()
@@ -204,9 +200,8 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await icon(noteWindow.getByRole('button', { name: 'Light the torches' }), 'check')
       await clean('note-window')
       await noteWindow.getByRole('button', { name: 'Close' }).click()
-      for (const dialog of ['Table View settings', 'File']) {
-        await rail.getByRole('button', { name: dialog, exact: true }).click()
-        await expect(dm.getByRole('dialog', { name: dialog })).toBeVisible()
+      for (const [dialog, open] of [['Table View settings', tableViewSettings], ['File', openFile]] as const) {
+        await expect(await open(dm)).toBeVisible()
         await clean(`dialog-${dialog.toLowerCase().replaceAll(' ', '-')}`)
         await dm.keyboard.press('Escape')
       }
