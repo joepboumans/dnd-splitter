@@ -46,7 +46,7 @@ export function placeNotes(now: PanelArrangement, notesPane: NotesPane): PanelAr
   return { ...now, notesPane }
 }
 
-export function showFogEdge(now: PanelArrangement, fogEdge: boolean): PanelArrangement {
+export function setFogEdge(now: PanelArrangement, fogEdge: boolean): PanelArrangement {
   return { ...now, fogEdge }
 }
 

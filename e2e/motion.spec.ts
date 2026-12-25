@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, panelButton, selectEffectMarker, tableViewSettings, toolButton } from './dmPanels'
+import { effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, panelButton, selectEffectMarker, openTableViewSettings, tableViewSettingsDialog, toolButton } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, resizeDm, settled, withApp } from './electronApp'
 import { themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -140,7 +140,7 @@ const innerOpenings = (dm: Page): [string, () => Promise<unknown>, () => Promise
   return [
     ['the full text in the Turn box', async () => {}, () => dm.locator('.turn-line-text').first().click(), dm.locator('.turn-popover')],
     ['an Effect Marker’s duration', () => selectEffectMarker(dm, 'Fireball'), () => dm.getByRole('button', { name: 'Until deleted' }).click(), dm.getByRole('dialog', { name: 'Duration' })],
-    ['the Fog Edge menu', () => tableViewSettings(dm), () => dm.getByRole('button', { name: 'Fog Edge and Backdrop…' }).click(), dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })],
+    ['the Fog Edge menu', () => openTableViewSettings(dm), () => tableViewSettingsDialog(dm).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click(), dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })],
     ['the guided tour', () => panelButton(dm, 'Help').click(), () => helpDialog(dm).getByRole('button', { name: /tour/i }).click(), dm.locator('.tour-bubble')],
     ['the Notes tree’s menu', () => panelButton(dm, 'Notes').click(), () => notes.getByRole('button', { name: 'Cave' }).click({ button: 'right' }), dm.getByRole('menu', { name: 'Notes tree menu' })],
     ['a Note’s / menu', async () => {

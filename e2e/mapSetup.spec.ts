@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
-import { libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, toolRail } from './dmPanels'
+import { fileDialog, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, toolRail } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -242,6 +242,7 @@ async function hall(dm: Page) {
       await dm.getByRole('menuitem', { name: item, exact: true }).click()
     },
     addMapPiece: async () => {
+      await expect(fileDialog(dm)).toBeHidden()
       await (await openFile(dm)).getByRole('button', { name: /^Add Map Piece/ }).click()
     },
   }

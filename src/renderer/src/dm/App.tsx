@@ -38,7 +38,7 @@ import { DetailWindow } from './DetailWindow'
 import { FogEdgeMenu } from './FogEdgeMenu'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { detailView, groupableCombatants } from './combatTrackerRules'
-import { closeTracker, detailFloats, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, showFogEdge, shownWidths, toggleTracker, trackerAfterModel, type Drawer } from './panelArrangement'
+import { closeTracker, detailFloats, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleTracker, trackerAfterModel, type Drawer } from './panelArrangement'
 import { usePanelArrangement } from './usePanelArrangement'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
@@ -401,7 +401,7 @@ export function App() {
   /** The editor open in the Library drawer has unsaved edits. */
   const libraryUnsaved = useRef(false)
   const setLibraryUnsaved = useCallback((unsaved: boolean) => void (libraryUnsaved.current = unsaved), [])
-  /** Asks about unsaved edits in the open drawer, before it closes; false when the DM stays in it. */
+  /** The questions `leaveDrawer` asks: about the Library editor's edits, then the open Note's when `drawer` is the Notes. */
   const askToLeave = useCallback(
     async (drawer: Drawer | null) => {
       if (libraryUnsaved.current && !(await leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'))) return false
@@ -834,7 +834,7 @@ export function App() {
         projectUndo('redo')
       } else if (esc && panelsRef.current.fogEdge && m?.map) {
         // Here, not in the menu, so dialogs over it and text fields get their Esc first.
-        arrange((now) => showFogEdge(now, false))
+        arrange((now) => setFogEdge(now, false))
       } else if (esc) {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
         const busy = !!viewRef.current?.hasWorkInProgress()
@@ -1074,7 +1074,7 @@ export function App() {
             {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openNoteWindowAt} onOpenInDrawer={(pin) => openInDrawer(pin.path)} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
             {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
             <div className="map-corner" ref={cornerRef}>
-              {panels.fogEdge && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => arrange((now) => showFogEdge(now, false))} />}
+              {panels.fogEdge && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => arrange((now) => setFogEdge(now, false))} />}
               {model?.combat && (
                 <PlaceEffectContext.Provider value={placeEffect}>
                   <TurnBox model={model} dispatch={dispatch} />
@@ -1206,7 +1206,7 @@ export function App() {
           dispatch={dispatch}
           onFogEdge={() => {
             setOpenDialog(null)
-            arrange((now) => showFogEdge(now, true))
+            arrange((now) => setFogEdge(now, true))
           }}
           onClose={() => setOpenDialog(null)}
         />

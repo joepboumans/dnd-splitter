@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { tableViewSettings } from './dmPanels'
+import { openTableViewSettings } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -9,7 +9,7 @@ test('the Table Display dropdown names monitors by position and Identify numbers
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Identify test' }), png)
 
     // The Table Display dropdown labels monitors "number · name · resolution".
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     const monitorOptions = async () => (await settings.getByLabel('Table Display').locator('option').allTextContents()).filter((o) => o !== 'Windowed')
     await expect.poll(async () => (await monitorOptions()).length, { timeout: 10_000 }).toBeGreaterThan(0)
     const labels = await monitorOptions()

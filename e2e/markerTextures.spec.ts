@@ -4,7 +4,7 @@ import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { closeLibrary, libraryDrawer, openLibrary, pickEffectMarkerTool, tableViewSettings } from './dmPanels'
+import { closeLibrary, openLibrary, openTableViewSettings, pickEffectMarkerTool, setLibraryWidth } from './dmPanels'
 import { mapPoint, mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -127,7 +127,7 @@ test('a Marker Texture flickers along the outline on both screens; the Animation
       await dm.screenshot({ path: `${shots}/marker-textures-on-dm.png` })
     }
 
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     const animations = settings.getByRole('button', { name: 'Animations' })
     await expect(animations).toHaveAttribute('aria-pressed', 'true')
     // Its row sits between its neighbours in the settings, and looks like the other pressed toggles.
@@ -254,8 +254,7 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
       }
       const markers = () => player.evaluate(() => window.__playerModel!.effectMarkers.map((m) => ({ label: m.label, placed: m.placedAt !== undefined })))
       const aimFireball = async () => {
-        const library = libraryDrawer(dm)
-        if (!(await library.isVisible())) await openLibrary(dm)
+        const library = await openLibrary(dm)
         await library.getByRole('tab', { name: 'Spells' }).click()
         await library.getByRole('searchbox', { name: 'Spell search' }).fill('Fireball')
         await library.getByRole('button', { name: 'Place Fireball', exact: true }).click()
@@ -922,11 +921,11 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     const around = (await library.boundingBox())!
     const fits = () => library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)
     // Nor at its narrowest does anything stick out sideways.
-    await dm.evaluate(() => window.dndSplitter.setPanelWidth('libraryDrawer', 280))
+    await setLibraryWidth(dm, 280)
     await expect.poll(async () => (await library.boundingBox())!.width).toBe(280)
     if (shots) await library.screenshot({ path: `${shots}/textures-tab-narrow.png` })
     expect(await fits()).toBe(true)
-    await dm.evaluate((width) => window.dndSplitter.setPanelWidth('libraryDrawer', width), around.width)
+    await setLibraryWidth(dm, around.width)
     await expect.poll(async () => (await library.boundingBox())!.width).toBe(around.width)
     if (shots) await library.screenshot({ path: `${shots}/textures-tab.png` })
     expect(await fits()).toBe(true)
@@ -1162,7 +1161,7 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     await expect(texture('Thunder')).toHaveCSS('background-color', await inputBackground(library))
     const width = (await library.boundingBox())!.width
     for (const w of [280, width]) {
-      await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), w)
+      await setLibraryWidth(dm, w)
       await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
       if (shots) await library.screenshot({ path: `${shots}/built-in-choice-tab-${w}.png` })
       expect(await library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
@@ -1271,7 +1270,7 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
 
     // The controls and the preview, between the choice and Duration, at the usual width and the narrowest.
     for (const w of [280, width]) {
-      await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), w)
+      await setLibraryWidth(dm, w)
       await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
       await choice('Built-in').scrollIntoViewIfNeeded()
       if (shots) await library.screenshot({ path: `${shots}/spell-built-in-editor-${w}.png` })
@@ -1635,7 +1634,7 @@ test('an upload is kept while a built-in texture is chosen, also after a restart
       await expect(texture).toHaveCSS('background-color', await inputBackground(library))
       const width = (await library.boundingBox())!.width
       for (const w of [280, width]) {
-        await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), w)
+        await setLibraryWidth(dm, w)
         await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
         await texture.scrollIntoViewIfNeeded()
         if (shots) await library.screenshot({ path: `${shots}/kept-upload-${w}.png` })
@@ -1858,7 +1857,7 @@ test("an Effect Marker nobody coloured fills with its texture's picked colour, a
 
     // The plain line is in the colour of the fill, and both still follow.
     const setAnimations = async () => {
-      const settings = await tableViewSettings(dm)
+      const settings = await openTableViewSettings(dm)
       await settings.getByRole('button', { name: 'Animations' }).click()
       await dm.keyboard.press('Escape')
       await expect(settings).toBeHidden()
@@ -1956,7 +1955,7 @@ test("a Spell's own picked colour fills its markers nobody coloured, over its da
     }
 
     // The plain line is in the fill's colour.
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     await settings.getByRole('button', { name: 'Animations' }).click()
     await dm.keyboard.press('Escape')
     await expect(settings).toBeHidden()

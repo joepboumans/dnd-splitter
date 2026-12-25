@@ -1,7 +1,7 @@
 // The Forged look of Tokens (#426): a dark disc with its colour in a band, a pointed turn ring and selection brackets.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Point } from '../src/core/types'
-import { selectedDetails } from './dmPanels'
+import { selectedDetails, toolButton } from './dmPanels'
 import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dark, dispatch, hex, is as isNear, onScreen, pictureRound, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
@@ -298,7 +298,7 @@ test('a Path being drawn starts at its Token’s edge and leaves its label alone
     await scene(app, dm, 420, 420, [{ size: 'medium', at: centre, colour: PICKED }], 0)
     await select(dm, centre)
     await dm.keyboard.press('w')
-    await expect(dm.getByRole('button', { name: 'Path' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolButton(dm, 'Path')).toHaveAttribute('aria-pressed', 'true')
     // Clear of the band, which the brackets do not reach either.
     const inside = async () => {
       const { picture, c, px } = await tokenOn(dm, dm, centre, 34)

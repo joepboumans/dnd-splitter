@@ -334,6 +334,7 @@ test('the DM filters the Library by Creature Type, CR, size and Source, and the 
 
     // Closing and opening the drawer keeps the filters.
     await library.getByRole('button', { name: 'Close Library' }).click()
+    await expect(library).toBeHidden()
     library = await openSampleLibrary(dm)
     await expect(rows()).toHaveText([/^Cat/, /^Giant Rat/])
 

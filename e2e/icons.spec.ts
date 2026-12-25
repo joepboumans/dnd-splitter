@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, effectMarkersButton, effectMarkersMenu, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, tableViewSettings, toolButton, toolOptions, toolRail } from './dmPanels'
+import { closeNotes, effectMarkersButton, effectMarkersMenu, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openTableViewSettings, toolButton, toolOptions, toolRail } from './dmPanels'
 import { openConditionsBox, putCondition, settled, showTableViewWindow, withApp } from './electronApp'
 import { drawingIn, iconFaults, phosphor } from './icons'
 import { pickFile } from './notionExport'
@@ -129,7 +129,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('map-pieces')
       await dm.keyboard.press('Escape')
       await dm.keyboard.press('Escape')
-      await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+      await (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
       const fogEdge = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
       await icon(fogEdge.getByRole('button', { name: 'Close' }), 'x')
       await clean('fog-edge-menu')
@@ -139,7 +139,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await tracker.getByRole('listitem', { name: 'Aria', exact: true }).locator('.row-name').click()
       await pickFile(app, pdf)
       await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
-      await expect(dm.getByRole('article', { name: 'Character Sheet of Aria' })).toBeVisible()
+      await expect(selectedDetails(dm).getByRole('article', { name: 'Character Sheet of Aria' })).toBeVisible()
       await clean('character-sheet')
       await tracker.getByLabel('Rest all PCs').first().click()
       await icon(tracker.getByRole('button', { name: 'Long rest' }), 'moon')
@@ -200,7 +200,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await icon(noteWindow.getByRole('button', { name: 'Light the torches' }), 'check')
       await clean('note-window')
       await noteWindow.getByRole('button', { name: 'Close' }).click()
-      for (const [dialog, open] of [['Table View settings', tableViewSettings], ['File', openFile]] as const) {
+      for (const [dialog, open] of [['Table View settings', openTableViewSettings], ['File', openFile]] as const) {
         await expect(await open(dm)).toBeVisible()
         await clean(`dialog-${dialog.toLowerCase().replaceAll(' ', '-')}`)
         await dm.keyboard.press('Escape')

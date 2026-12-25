@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, FogEdge, Point } from '../src/core/types'
-import { openAreas, openFile, tableViewSettings } from './dmPanels'
+import { openAreas, openFile, openTableViewSettings } from './dmPanels'
 import { followSends, mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { pixelsAt, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
@@ -316,7 +316,7 @@ test('Curling mist moves on the Table View window unless its speed is 0, and nev
 
 test('the Fog Edge and Backdrop menu opens from the Table View settings dialog, previews a drag, and players see it after Send', () =>
   withApp(async (app, dm) => {
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     await expect(settings.getByRole('button', { name: 'Fog Edge and Backdrop…' })).toBeDisabled()
     await dm.keyboard.press('Escape')
 
@@ -326,7 +326,7 @@ test('the Fog Edge and Backdrop menu opens from the Table View settings dialog, 
     await dispatch({ type: 'setRevealed', areaIds: [id], revealed: true })
     await send()
 
-    await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     await expect(settings).toBeHidden()
     const menu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
     const panel = menu.getByRole('region', { name: 'Fog Edge', exact: true })
@@ -378,7 +378,7 @@ test('a Fog Edge slider dragged back to where it was changes nothing, and what w
     await send()
     await dispatch({ type: 'setFogEdge', changes: { softness: 0.4 } })
     await dispatch({ type: 'undo' })
-    await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     const panel = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' }).getByRole('region', { name: 'Fog Edge', exact: true })
     const slider = panel.getByRole('slider', { name: 'Softness' })
     await expect(slider).toHaveValue('0.25')
@@ -404,7 +404,7 @@ test('a Fog Edge slider dragged back to where it was changes nothing, and what w
 test('Esc goes to a dialog over the Fog Edge and Backdrop menu or the text field in use before it closes the menu', () =>
   withApp(async (app, dm) => {
     const { dispatch } = await paleMap(app, dm)
-    await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     const menu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
     await expect(menu).toBeVisible()
 
@@ -460,7 +460,7 @@ test('during Combat the Fog Edge and Backdrop menu sits above the Turn box, and 
     const turnBox = dm.getByRole('region', { name: 'Turn box' })
     await expect(turnBox).toBeVisible()
 
-    await (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    await (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     const menu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
     await menu.getByRole('slider', { name: 'Softness' }).press('End')
     const sendBox = dm.getByRole('region', { name: 'Send box' })

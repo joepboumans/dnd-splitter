@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { DARK, MAP_ROLES, type Theme } from '../src/shared/theme'
-import { openEffectMarkers, openFile, pickEffectMarkerTool, selectedDetails, tableViewSettings } from './dmPanels'
+import { openEffectMarkers, openFile, pickEffectMarkerTool, selectedDetails, openTableViewSettings } from './dmPanels'
 import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 import { coloursIn, hex, onScreen, pixelsAt } from './pixels'
@@ -109,7 +109,7 @@ test('the Theme colours the Map on both screens at once, without Send, an Unsent
     await bothDraw(TODAY)
 
     // A Table View window opened later has the Theme at once.
-    await (await tableViewSettings(dm)).getByRole('button', { name: 'Hide Table View' }).click()
+    await (await openTableViewSettings(dm)).getByRole('button', { name: 'Hide Table View' }).click()
     await dm.keyboard.press('Escape')
     await pickTheme(dm, 'Default')
     await showTableViewWindow(dm)

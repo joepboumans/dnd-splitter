@@ -334,7 +334,7 @@ test('a Path being drawn has its arrowhead too, along the stretch to the mouse (
     await click({ x: 175, y: 175 })
     await expect(selectedDetails(dm)).toContainText('Goblin 1')
     await dm.keyboard.press('w')
-    await expect(dm.getByRole('button', { name: 'Path' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolButton(dm, 'Path')).toHaveAttribute('aria-pressed', 'true')
 
     const [right, down] = [{ x: 1, y: 0 }, { x: 0, y: 1 }]
     const back = (p: Point) => ({ x: -p.x, y: -p.y })

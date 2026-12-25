@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { openAreas, pickTool, tableViewSettings } from './dmPanels'
+import { openAreas, pickTool, openTableViewSettings } from './dmPanels'
 import { mapFit, tableViewBrowserWindow, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -23,7 +23,7 @@ async function importGridMap(dm: Page, name: string) {
 test('every Table View window setting fits the dialog, at its default width and at 280 px', () =>
   withApp(async (_app, dm) => {
     await importGridMap(dm, 'Fits')
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     // A long monitor name, as a real second monitor gives, so the dropdown is at its widest.
     await settings.getByLabel('Table Display').evaluate((select) => {
       const option = document.createElement('option')
@@ -55,8 +55,8 @@ test('the DM can show and hide the Table View window, and its X hides it in Wind
     }, png)
 
     // Show and Hide live in the Table View settings dialog; Show opens it on the Table Display picked there and closes it.
-    const show = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Show Table View' })
-    const hide = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Hide Table View' })
+    const show = async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Show Table View' })
+    const hide = async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Hide Table View' })
     const send = dm.getByRole('button', { name: /^Send/ })
 
     // Show → Hide. Showing asks nothing more: no second monitor picker.

@@ -7,7 +7,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
-import { closeLibrary, openLibrary, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton } from './dmPanels'
+import { closeLibrary, openLibrary, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -1356,7 +1356,7 @@ for (const combat of [false, true]) {
       await dm.mouse.move(at.x, at.y, { steps: 2 })
       const cone = { label: 'Burning Hands', kind: 'cone', sizeFt: 15, rotation: 0, x: 350, y: 350 }
       await expect.poll(markers).toEqual([cone])
-      await expect(dm.getByText('all from a PC’s Combat options, follows the mouse')).toBeVisible()
+      await expect(toolOptions(dm, 'Place Area').getByText('all from a PC’s Combat options, follows the mouse')).toBeVisible()
       if (shots) await dm.screenshot({ path: `${shots}/place-spell-${combat ? 'combat' : 'prep'}.png` })
       await dm.keyboard.press('Escape')
       await expect.poll(markers).toEqual([])
@@ -1387,10 +1387,10 @@ for (const combat of [false, true]) {
       // Bran's slots are as they were, and the Spell search does not list it as recent.
       await row(dm, 'Bran').click()
       await expect(noSlotSpent).toBeVisible()
-      await openLibrary(dm)
-      await dm.getByRole('tab', { name: /^Spells/ }).click()
-      await expect(dm.getByText('Burning Hands').first()).toBeVisible()
-      await expect(dm.getByText('· recent')).toHaveCount(0)
+      const library = await openLibrary(dm)
+      await library.getByRole('tab', { name: /^Spells/ }).click()
+      await expect(library.getByText('Burning Hands').first()).toBeVisible()
+      await expect(library.getByText('· recent')).toHaveCount(0)
     }))
 }
 

@@ -1,11 +1,13 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import type { ResizablePanel } from '../src/shared/panelWidths'
 
 // Where things are on the DM View: the one file that names the Tool Rail, the right panel, the drawers and the Detail
 // window, so a layout change moves them here and not in every spec (#377, #382). A spec about one of those panels itself
 // may still name it.
 //
-// `open…` and `close…` do nothing when it is already so, and wait until it shows. `pick…` and `select…` click. The others
-// return a Locator without touching anything.
+// `open…` does nothing when it is open already, and waits until it shows; after closing it another way, assert that it is
+// hidden first. `close…` wants it open, and waits until it is gone. `pick…` and `select…` click, and `set…` sets a width as
+// dragging the edge does. The others return a Locator without touching anything.
 
 // ---- Tools
 
@@ -34,7 +36,7 @@ export async function pickEffectMarkerTool(dm: Page, name: MarkerToolName): Prom
 }
 
 /** The options of the tool in hand, which show while nothing it edits is selected. */
-export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate'): Locator => inRightPanel(dm, `${tool} options`)
+export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area'): Locator => inRightPanel(dm, `${tool} options`)
 
 // ---- What opens beside the Map
 
@@ -46,6 +48,8 @@ export const libraryDrawer = (dm: Page): Locator => dm.getByRole('complementary'
 export const openLibrary = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Library'), libraryDrawer(dm))
 /** Closes the Library by its button. */
 export const closeLibrary = (dm: Page): Promise<void> => closed(panelButton(dm, 'Library'), libraryDrawer(dm))
+/** Makes the Library `width` px wide, open or not, as dragging its edge does. */
+export const setLibraryWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'libraryDrawer', width)
 
 /** The Notes drawer, docked or floating. */
 export const notesDrawer = (dm: Page): Locator => dm.getByRole('complementary', { name: 'Notes' })
@@ -58,8 +62,7 @@ export const fileDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 
 export const openFile = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'File'), fileDialog(dm))
 
 export const tableViewSettingsDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Table View settings' })
-/** Opens the Table View settings (unless they are open already) and returns them. */
-export const tableViewSettings = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Table View settings'), tableViewSettingsDialog(dm))
+export const openTableViewSettings = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Table View settings'), tableViewSettingsDialog(dm))
 
 export const helpDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Help', exact: true })
 export const openHelp = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Help'), helpDialog(dm))
@@ -68,6 +71,8 @@ export const openHelp = (dm: Page): Promise<Locator> => opened(panelButton(dm, '
 
 /** The right panel. Only to say what it does not hold, or about the panel itself. */
 export const rightPanel = (dm: Page): Locator => dm.locator('.sidebar')
+/** Makes the right panel `width` px wide, shown or not, as dragging its edge does. */
+export const setRightPanelWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'rightPanel', width)
 
 const inRightPanel = (dm: Page, region: string): Locator => rightPanel(dm).getByRole('region', { name: region, exact: true })
 
@@ -75,8 +80,9 @@ export const areasList = (dm: Page): Locator => inRightPanel(dm, 'Areas')
 export const effectMarkersList = (dm: Page): Locator => inRightPanel(dm, 'Effect Markers')
 
 /**
- * The list of Areas, or of Effect Markers, once it shows. Call it again after something took the list's place (a
- * selected Area, a tool's options, a drawer) and went.
+ * The list of Areas, or of Effect Markers, once it shows. For now they only wait: nothing opens a list, it shows by
+ * itself while nothing has its place. Call it again after something took that place (a selected Area, a tool's options, a
+ * drawer) and went.
  */
 export const openAreas = (dm: Page): Promise<Locator> => shown(areasList(dm))
 export const openEffectMarkers = (dm: Page): Promise<Locator> => shown(effectMarkersList(dm))
@@ -92,8 +98,13 @@ export async function selectArea(dm: Page, name: string): Promise<Locator> {
   return shown(selectedArea(dm))
 }
 
-/** Selects the first Effect Marker with `label` in its row of the list. Its options are in the Map box. */
+/** Selects the one Effect Marker with `label` in its row of the list; fails when there are more. Its options are in the Map box. */
 export async function selectEffectMarker(dm: Page, label: string): Promise<void> {
+  await (await openEffectMarkers(dm)).getByText(label).click()
+}
+
+/** Selects the first Effect Marker with `label` in its row, where the label can be there more than once. */
+export async function selectFirstEffectMarker(dm: Page, label: string): Promise<void> {
   await (await openEffectMarkers(dm)).getByText(label).first().click()
 }
 
@@ -106,9 +117,12 @@ export const selectedDetails = (dm: Page): Locator => dm.getByRole('region', { n
 export const selectedDetailsBox = (dm: Page): Locator => dm.locator('.detail-window')
 
 /** Makes the Details `width` px wide, open or not, as dragging their edge does. */
-export const setDetailsWidth = (dm: Page, width: number): Promise<void> => dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
+export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'detailWindow', width)
 
 // ----
+
+const setWidth = (dm: Page, panel: ResizablePanel, width: number): Promise<void> =>
+  dm.evaluate(([panel, width]) => window.dndSplitter.setPanelWidth(panel, width), [panel, width] as const)
 
 async function shown(place: Locator): Promise<Locator> {
   await expect(place).toBeVisible()
@@ -121,6 +135,7 @@ async function opened(button: Locator, place: Locator): Promise<Locator> {
 }
 
 async function closed(button: Locator, place: Locator): Promise<void> {
-  if (await place.isVisible()) await button.click()
+  await shown(place)
+  await button.click()
   await expect(place).toBeHidden()
 }

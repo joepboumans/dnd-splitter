@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
-import { libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, pickTool, rightPanel, selectEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions } from './dmPanels'
+import { libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, pickTool, rightPanel, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setRightPanelWidth, toolOptions } from './dmPanels'
 import { resizeDm, startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -75,7 +75,7 @@ test('the Table View tool’s four rotations stay inside the right panel, in one
       await save(dm, `rotation-${size}`)
     })
     // The narrowest panel has no room for one row.
-    await dm.evaluate(() => window.dndSplitter.setPanelWidth('rightPanel', 280))
+    await setRightPanelWidth(dm, 280)
     await expect(rightPanel(dm)).toHaveCSS('width', '280px')
     for (const turn of await turns.all()) expect(await pastRight(turn, options.locator('.panel-body'))).toBeLessThan(0.5)
   }))
@@ -180,7 +180,7 @@ test('the Rounds of an Effect Marker’s duration show both digits (#420)', () =
     await dm.evaluate(() =>
       window.dndSplitter.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 350, y: 350 }, sizeFt: 10, colour: '#ff7a1a', label: 'Fireball' } }),
     )
-    await selectEffectMarker(dm, 'Fireball')
+    await selectFirstEffectMarker(dm, 'Fireball')
     await dm.getByRole('region', { name: 'Selected Effect Marker' }).getByRole('button', { name: 'Until deleted' }).click()
     const duration = dm.getByRole('dialog', { name: 'Duration' })
     const rounds = duration.getByRole('spinbutton', { name: 'Rounds' })

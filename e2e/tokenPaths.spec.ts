@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { selectedDetails } from './dmPanels'
+import { selectedDetails, toolButton } from './dmPanels'
 import { clickMap, openNarrowCombatTracker, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -32,7 +32,7 @@ test('a Path planned for a Goblin shows its feet, and on Send players see the Go
     await click(245, 245)
     await expect(selectedDetails(dm)).toContainText('Goblin 1')
     await dm.keyboard.press('w')
-    await expect(dm.getByRole('button', { name: 'Path' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolButton(dm, 'Path')).toHaveAttribute('aria-pressed', 'true')
 
     // Three waypoints: two Squares right (10 ft), one diagonal (the first: 5 ft), two Squares down (10 ft).
     await click(385, 245)

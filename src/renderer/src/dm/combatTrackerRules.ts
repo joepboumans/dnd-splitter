@@ -1,5 +1,6 @@
-// The Combat Tracker's rules (ADR-0015): what its rows show, and what the detail window beside it
-// shows. When they are open is in panelArrangement.ts. The components in CombatTracker.tsx and DetailWindow.tsx only draw what these say.
+// The Combat Tracker's rules (ADR-0015): what its rows show, and what the Detail window beside it shows, which also
+// decides whether that window is open (`detailView`). Whether the Combat Tracker is open, and whether the Detail window
+// floats, is in panelArrangement.ts. CombatTracker.tsx and DetailWindow.tsx only draw what these say.
 import { sixSaves, type Hp, type Save } from '../../../core/combat'
 import type { Dragged, DragRow, Drop } from '../../../core/dragOrder'
 import type { CombatantView, Command, DmViewModel, GroupView, PcView, TokenView } from '../../../core/types'

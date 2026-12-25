@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeDrawer, closeTracker, detailFloats, initialArrangement, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, showFogEdge, shownWidths, toggleDrawer, toggleTracker, trackerAfterModel } from './panelArrangement'
+import { closeDrawer, closeTracker, detailFloats, initialArrangement, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleDrawer, toggleTracker, trackerAfterModel } from './panelArrangement'
 
 const FLOATING = { floating: true, float: { x: 100, y: 100, w: 500, h: 400 } }
 
@@ -53,11 +53,11 @@ describe('what is on the right of the Map', () => {
 
 describe('the Fog Edge and Backdrop menu', () => {
   it('opens and closes apart from the drawers', () => {
-    const open = showFogEdge(toggleDrawer(initialArrangement, 'library'), true)
+    const open = setFogEdge(toggleDrawer(initialArrangement, 'library'), true)
     expect(open.fogEdge).toBe(true)
     expect(open.drawer).toBe('library')
     expect(toggleDrawer(open, 'library').fogEdge).toBe(true)
-    expect(showFogEdge(open, false).fogEdge).toBe(false)
+    expect(setFogEdge(open, false).fogEdge).toBe(false)
   })
 })
 describe('when the Combat Tracker opens and closes', () => {
@@ -92,7 +92,7 @@ describe('when the Combat Tracker opens and closes', () => {
   })
 
   it('leaves the drawer and the Fog Edge and Backdrop menu open, and they leave it open', () => {
-    const drawerFirst = toggleTracker(showFogEdge(toggleDrawer(initialArrangement, 'library'), true))
+    const drawerFirst = toggleTracker(setFogEdge(toggleDrawer(initialArrangement, 'library'), true))
     expect(drawerFirst).toMatchObject({ drawer: 'library', fogEdge: true, tracker: { open: true } })
     expect(closeTracker(drawerFirst)).toMatchObject({ drawer: 'library', fogEdge: true, tracker: { open: false } })
     expect(toggleDrawer(drawerFirst, 'notes').tracker.open).toBe(true)

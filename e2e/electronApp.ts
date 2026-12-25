@@ -5,7 +5,7 @@ import { _electron as electron, expect, type ElectronApplication, type JSHandle,
 import type { BrowserWindow } from 'electron'
 import { IPC } from '../src/shared/api'
 import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
-import { openFile, selectedDetails, setDetailsWidth, tableViewSettings } from './dmPanels'
+import { openFile, selectedDetails, setDetailsWidth, openTableViewSettings } from './dmPanels'
 
 /**
  * Launches the built app with a throwaway user-data folder, runs `body` once the DM View is up, then closes the
@@ -104,7 +104,7 @@ export function unsent(dm: Page): Locator {
  * dropdown, or Windowed) and presses Show, which closes the settings.
  */
 export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<void> {
-  const settings = await tableViewSettings(dm)
+  const settings = await openTableViewSettings(dm)
   const tableDisplay = settings.getByLabel('Table Display')
   if (on === 'Windowed') await tableDisplay.selectOption('')
   else await tableDisplay.selectOption({ label: on })

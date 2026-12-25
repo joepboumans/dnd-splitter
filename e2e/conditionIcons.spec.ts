@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { openLibrary, selectedDetails, tableViewSettings } from './dmPanels'
+import { openLibrary, selectedDetails, openTableViewSettings } from './dmPanels'
 import { mapFollowed, openConditionsBox, openNarrowCombatTracker, putCondition, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { hex, onScreen, pictureRound, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -74,6 +74,7 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
 
     // The DM replaces Prone's built-in icon, and it shows on the Token; Back to built-in restores it.
     await library.getByRole('button', { name: 'Close Library' }).click()
+    await expect(library).toBeHidden()
     await putCondition(dm, 'Goblin 1', 'Prone')
     await openLibrary(dm)
     await library.getByRole('tab', { name: 'Conditions' }).click()
@@ -103,6 +104,7 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await expect(customs.getByRole('button', { name: 'Delete Hexed' })).toHaveCount(0)
     await drawsOnBoth('restrained:built-in:2', 'Hexed:upload', 'prone:built-in')
     await library.getByRole('button', { name: 'Close Library' }).click()
+    await expect(library).toBeHidden()
     await panel.getByRole('button', { name: 'Remove Hexed from Goblin 1' }).click()
     box = await openConditionsBox(dm, 'Goblin 1')
     await box.getByRole('combobox', { name: 'Find a Condition for Goblin 1' }).fill('Hexed')
@@ -133,10 +135,8 @@ test('Condition Icons: built-in and uploaded icons with a turns-left badge on bo
     await pickFile(app, copy)
     await dm.evaluate(() => window.dndSplitter.openProject())
     await expect.poll(async () => (await drawn(dm)).icons).toEqual([['restrained:built-in:2', 'prone:upload', 'Hexed:letters']])
-    if (!(await fiveE.isVisible())) {
-      await openLibrary(dm)
-      await library.getByRole('tab', { name: 'Conditions' }).click()
-    }
+    await openLibrary(dm)
+    await library.getByRole('tab', { name: 'Conditions' }).click()
     await expect(fiveE.getByRole('row').filter({ hasText: 'Prone' }).locator('img.condition-icon-preview')).toBeVisible()
     await backToBuiltIn.click()
     await expect.poll(async () => (await drawn(dm)).icons).toEqual([['restrained:built-in:2', 'prone:built-in', 'Hexed:letters']])
@@ -171,7 +171,7 @@ test('the DM sets "Condition Icon size" and a Medium Token\'s icons grow on the 
     await expect.poll(diameter).toBeCloseTo(28)
     await expect.poll(async () => (await drawn(dm)).iconDiameters[0]).toBeCloseTo(28)
 
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     const slider = settings.getByRole('slider', { name: 'Condition Icon size' })
     await expect(slider).toHaveValue('0.4')
     await slider.focus()

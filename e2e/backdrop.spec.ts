@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openAreas, tableViewSettings } from './dmPanels'
+import { openAreas, openTableViewSettings } from './dmPanels'
 import { showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -22,7 +22,7 @@ test('a revealed Inverse Area shows the Backdrop past the Map edge, in the colou
 
     // The default colour is sampled from the Map's outermost Squares, once the DM View has decoded the Map: on a
     // cold start that can take a while.
-    const openMenu = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    const openMenu = async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     await openMenu()
     const backdrop = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' }).getByRole('region', { name: 'Backdrop' })
     await expect(backdrop.locator('input[type=color]')).toHaveValue('#3c5a3c', { timeout: 15_000 })

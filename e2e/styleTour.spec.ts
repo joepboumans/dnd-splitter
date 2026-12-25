@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectEffectMarker, selectedArea, selectedAreas, selectedDetails, tableViewSettings, tableViewSettingsDialog, toolOptions } from './dmPanels'
+import { areasList, closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -183,11 +183,11 @@ part('B', 'tools and the right panel', async ({ onPage, dm, stop, dialog }) => {
     await dm.mouse.click(crypt.x, crypt.y)
     await dm.keyboard.up('Shift')
   })
-  await stop('fog-edge-and-backdrop', dialog('Fog Edge and Backdrop'), async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click())
+  await stop('fog-edge-and-backdrop', dialog('Fog Edge and Backdrop'), async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click())
 })
 
 part('C', 'Map boxes, menus and the Detail window', async ({ onPage, dm, stop, detail, row }) => {
-  await stop('map-box-effect-marker', dm.getByRole('region', { name: 'Selected Effect Marker' }), () => selectEffectMarker(dm, 'Fireball'))
+  await stop('map-box-effect-marker', dm.getByRole('region', { name: 'Selected Effect Marker' }), () => selectFirstEffectMarker(dm, 'Fireball'))
   await stop('menu-token', dm.getByRole('menu', { name: 'Goblin 1 menu' }), async () => {
     const p = await onPage(540, 220)
     await dm.mouse.click(p.x, p.y, { button: 'right' })
@@ -288,7 +288,7 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
   // ---- dialogs
   await stop('dialog-file', fileDialog(dm), () => openFile(dm), stay)
   await stop('dialog-appearance', dialog('Appearance'), () => dialog('File').getByRole('button', { name: 'Appearance…' }).click())
-  await stop('dialog-table-view-settings', tableViewSettingsDialog(dm), () => tableViewSettings(dm))
+  await stop('dialog-table-view-settings', tableViewSettingsDialog(dm), () => openTableViewSettings(dm))
   await stop('dialog-help', helpDialog(dm), () => openHelp(dm))
 
   // ---- Combat
@@ -305,7 +305,7 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
     await openConditionsBox(dm, 'Goblin 1')
   })
   await stop('map-box-duration', dialog('Duration'), async () => {
-    await selectEffectMarker(dm, 'Fireball')
+    await selectFirstEffectMarker(dm, 'Fireball')
     await dm.getByRole('region', { name: 'Selected Effect Marker' }).getByRole('button', { name: 'Until deleted' }).click()
   }, async () => {
     // The first Esc closes the Duration box, the second the Map box.

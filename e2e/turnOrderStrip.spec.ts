@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { selectedDetails, tableViewSettings } from './dmPanels'
+import { selectedDetails, openTableViewSettings } from './dmPanels'
 import { showTableViewWindow, startCombat, windowFor, withApp, settled } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -115,7 +115,7 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     expect(await box(strip)).toEqual(onLeft)
 
     // The DM picks another edge in the Table View settings.
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     await settings.getByRole('group', { name: 'Turn Order Strip edge' }).getByRole('button', { name: 'Bottom' }).click()
     await expect.poll(async () => (await box(strip)).y).toBeGreaterThan(screen.height / 2)
     const onBottom = await box(strip)
@@ -253,7 +253,7 @@ test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Table 
     const before = await box(card)
     const textBefore = await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
 
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     const size = settings.getByRole('group', { name: 'Strip size' })
     await expect(size.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true')
     await size.getByRole('button', { name: '2×' }).click()
