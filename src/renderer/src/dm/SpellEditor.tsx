@@ -7,6 +7,7 @@ import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { BuiltInTextureFields } from './BuiltInTextureFields'
 import { MarkerTexturePreview, PickSheetButton, TextureSheetFields } from './TextureSheet'
+import { markerColour } from './mapColoursContext'
 import { useDirty } from './dialogs'
 import { EditorField } from './StatBlockEditor'
 
@@ -130,7 +131,7 @@ export function SpellEditor({
         )}
       </div>
       <EditorField label="Damage type">
-        <span className="token-swatch" style={{ background: damageColour(draft.damageType || undefined) ?? 'var(--map-marker)' }} />
+        <span className="token-swatch" style={{ background: markerColour(damageColour(draft.damageType || undefined)) }} />
         <select aria-label="Damage type" value={draft.damageType} onChange={(e) => set({ damageType: e.target.value as SpellDraft['damageType'] })}>
           <option value="">None</option>
           {DAMAGE_TYPES.map((type) => (

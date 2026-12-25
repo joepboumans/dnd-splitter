@@ -44,6 +44,8 @@ declare global {
 /** What the Fog tool previews in while Shift brushes Fog back. */
 const FOG_BACK_COLOUR = 0xff8a65
 const CALIBRATION_COLOUR = 0xff4df0
+/** How far the dark edge of most lines reaches past them, in screen pixels. */
+const LINE_EDGE_PX = 1.25
 /** Largest side of the texture a selected Inverse Area's highlight is drawn into. */
 const MAX_HIGHLIGHT_SIZE = 2048
 
@@ -71,8 +73,22 @@ function segments(g: Graphics, all: [Point, Point][]) {
   }
 }
 
-/** Draws a Path: dashes `width` thick and an arrowhead whose tip is `short` of its end, with a dark edge; its dashes start `clear` from its start. Returns its line, up to the arrowhead. */
-function drawPath(g: Graphics, path: Point[], short: number, colour: string | number, width: number, edge: number, px: number, clear = 0): Point[] {
+/** How a Path is drawn; lengths are in Map pixels. */
+interface PathLook {
+  colour: string | number
+  /** How thick its dashes are, and how far their dark edge reaches past them. */
+  width: number
+  edge: number
+  /** How far the arrowhead's tip is short of the Path's end. */
+  short: number
+  /** How far from the Path's start its dashes start; 0 when left out. */
+  clear?: number
+  /** Map pixels per screen pixel. */
+  px: number
+}
+
+/** Draws a Path as dashes and an arrowhead, with a dark edge. Returns its line, up to the arrowhead. */
+function drawPath(g: Graphics, path: Point[], { colour, width, edge, short, clear = 0, px }: PathLook): Point[] {
   const arrow = arrowhead(path, short, 16 * px)
   if (!arrow) return []
   const dashes = dashSegments(clear ? lineFrom(arrow.line, clear) : arrow.line, 10 * px, 6 * px, false)
@@ -706,7 +722,7 @@ export class MapView {
     for (const look of ['revealed', 'hidden', 'selected'] as const) {
       if (looks[look].length) lines.push({ draw: () => looks[look].forEach((draw) => draw()), color: colours[look], width: (look === 'selected' ? 3 : 2) * px })
     }
-    strokeEdged(g, 1.25 * px, ...lines)
+    strokeEdged(g, LINE_EDGE_PX * px, ...lines)
   }
 
   /** The DM zoomed a step: until they stop, the Areas' lines are drawn just for that step. */
@@ -732,7 +748,7 @@ export class MapView {
 
     // The selected Map Piece, while a tool that acts on Map Pieces is active (ADR-0017).
     const piece = this.toolId === 'pieces' || this.toolId === 'calibrate' ? this.model.map?.pieces.find((p) => p.id === this.selection.mapPieceId) : undefined
-    if (piece) strokeEdged(g, 1.25 * px, { draw: () => g.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height), color: mapColour('map-selection'), width: 3 * px })
+    if (piece) strokeEdged(g, LINE_EDGE_PX * px, { draw: () => g.rect(piece.bounds.x, piece.bounds.y, piece.bounds.width, piece.bounds.height), color: mapColour('map-selection'), width: 3 * px })
 
     const token = this.selection.tokenId ? this.model.tokens.find((t) => t.id === this.selection.tokenId) : undefined
     if (token) {
@@ -743,14 +759,14 @@ export class MapView {
       const corners = () => {
         for (const sx of [-1, 1]) for (const sy of [-1, 1]) g.moveTo(x + sx * (at - arm), y + sy * at).lineTo(x + sx * at, y + sy * at).lineTo(x + sx * at, y + sy * (at - arm))
       }
-      strokeEdged(g, 1.25 * px, { draw: corners, color: mapColour('map-selection'), width: 3 * px, cap: 'round', join: 'round' })
+      strokeEdged(g, LINE_EDGE_PX * px, { draw: corners, color: mapColour('map-selection'), width: 3 * px, cap: 'round', join: 'round' })
     }
 
     // Each unsent Path (ADR-0026): a dashed line with a dot at each waypoint, and an arrowhead where the Token will stop.
     for (const t of this.model.tokens) {
       if (!t.path) continue
       const colour = mapColour('map-path')
-      const line = drawPath(g, t.path, t.diameterPx / 2 + 4 * px, colour, 3 * px, 1.5 * px, px)
+      const line = drawPath(g, t.path, { colour, width: 3 * px, edge: 1.5 * px, short: t.diameterPx / 2 + 4 * px, px })
       for (const p of line.slice(1, -1)) g.circle(p.x, p.y, 4 * px).fill(colour).stroke({ color: INK, width: 1.5 * px, alignment: 0 })
     }
 
@@ -861,7 +877,7 @@ export class MapView {
       if (!first) continue
       if (line.path) {
         // Its tip is on the end itself: the Token is not there yet. It stays off the Token's label.
-        drawPath(d, line.points, 0, colour, 2 * px, 1.25 * px, px, line.path.clear)
+        drawPath(d, line.points, { colour, width: 2 * px, edge: LINE_EDGE_PX * px, short: 0, clear: line.path.clear, px })
         continue
       }
       const draw = () => {
@@ -872,7 +888,7 @@ export class MapView {
           for (const p of rest) d.lineTo(p.x, p.y)
         }
       }
-      strokeEdged(d, 1.25 * px, { draw, color: colour, width: 2 * px })
+      strokeEdged(d, LINE_EDGE_PX * px, { draw, color: colour, width: 2 * px })
     }
     for (const { at, radius, style } of preview.dots) {
       d.circle(at.x, at.y, radius * px)

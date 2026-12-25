@@ -1,6 +1,20 @@
-import type { Page } from '@playwright/test'
+import type { JSHandle, Page } from '@playwright/test'
+import type { Command } from '../src/core/types'
 
 export const hex = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`
+export const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+/** Whether a pixel is a colour, each channel at most `by` off. */
+export const is = (pixel: number[], hex: string, by = 24) => rgb(hex).every((v, i) => Math.abs(v - pixel[i]) <= by)
+/** Mostly the dark edge of a line, next to a light Map or a light line. */
+export const dark = (pixel: number[]) => Math.max(...pixel) < 130
+
+/** Gives the Session a Command from the DM View; returns the id of what it created, if anything. */
+export const dispatch = (dm: Page, command: Command) =>
+  dm.evaluate(async (command) => {
+    const r = await window.dndSplitter.dispatch(command)
+    if (!r.ok) throw new Error(`${command.type}: ${r.error}`)
+    return r.result.createdId!
+  }, command)
 
 /** Where Map points are on a screen's page now. */
 export const onScreen = (page: Page, points: { x: number; y: number }[]) =>
@@ -18,27 +32,39 @@ async function drawnScreenshot(page: Page, options?: Parameters<Page['screenshot
   return page.screenshot(options)
 }
 
+/** Reads a screenshot's pixels from a canvas in `decoder` that it is decoded on. */
+async function decoded<T>(shot: Buffer, decoder: Page, read: (canvas: JSHandle<CanvasRenderingContext2D>) => Promise<T>): Promise<T> {
+  const canvas = await decoder.evaluateHandle(async (shot) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${shot}`
+    await image.decode()
+    const context = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d')!
+    context.drawImage(image, 0, 0)
+    return context
+  }, shot.toString('base64'))
+  try {
+    return await read(canvas)
+  } finally {
+    await canvas.dispose()
+  }
+}
+
 /**
  * The colours (RGB) along part of one row of a screenshot, decoded on a canvas in `decoder`: from a fraction `fx` of
  * its width, at a fraction `fy` of its height, `width` pixels long (null: to the end of the row).
  */
 async function screenshotRow(shot: Buffer, decoder: Page, fx: number, fy: number, width: number | null): Promise<number[][]> {
-  return decoder.evaluate(
-    async ({ shot, fx, fy, width }) => {
-      const image = new Image()
-      image.src = `data:image/png;base64,${shot}`
-      await image.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = image.width
-      canvas.height = image.height
-      const context = canvas.getContext('2d')!
-      context.drawImage(image, 0, 0)
-      const x = Math.round(image.width * fx)
-      const length = width ?? image.width - x
-      const row = context.getImageData(x, Math.round(image.height * fy), length, 1).data
-      return Array.from({ length }, (_, i) => [row[i * 4], row[i * 4 + 1], row[i * 4 + 2]])
-    },
-    { shot: shot.toString('base64'), fx, fy, width },
+  return decoded(shot, decoder, (canvas) =>
+    canvas.evaluate(
+      (context, { fx, fy, width }) => {
+        const image = context.canvas
+        const x = Math.round(image.width * fx)
+        const length = width ?? image.width - x
+        const row = context.getImageData(x, Math.round(image.height * fy), length, 1).data
+        return Array.from({ length }, (_, i) => [row[i * 4], row[i * 4 + 1], row[i * 4 + 2]])
+      },
+      { fx, fy, width },
+    ),
   )
 }
 
@@ -60,24 +86,15 @@ export async function dmPixel(dm: Page, at: { x: number; y: number }): Promise<n
 
 /** The colours of a window at points of its page, from one screenshot decoded on a canvas in `decoder`. */
 export async function pixelsAt(window: Page, decoder: Page, points: { x: number; y: number }[]): Promise<number[][]> {
-  const shot = (await drawnScreenshot(window)).toString('base64')
-  return decoder.evaluate(
-    async ({ shot, points }) => {
-      const image = new Image()
-      image.src = `data:image/png;base64,${shot}`
-      await image.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = image.width
-      canvas.height = image.height
-      const context = canvas.getContext('2d')!
-      context.drawImage(image, 0, 0)
-      const { data } = context.getImageData(0, 0, image.width, image.height)
+  return decoded(await drawnScreenshot(window), decoder, (canvas) =>
+    canvas.evaluate((context, points) => {
+      const { width, height } = context.canvas
+      const { data } = context.getImageData(0, 0, width, height)
       return points.map((p) => {
-        const i = (Math.floor(p.y) * image.width + Math.floor(p.x)) * 4
+        const i = (Math.floor(p.y) * width + Math.floor(p.x)) * 4
         return [data[i], data[i + 1], data[i + 2]]
       })
-    },
-    { shot, points },
+    }, points),
   )
 }
 
@@ -86,21 +103,14 @@ export async function coloursIn(window: Page, decoder: Page, clip: { x: number; 
   const size = await window.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   const [x, y] = [Math.max(0, clip.x), Math.max(0, clip.y)]
   const inside = { x, y, width: Math.min(size.width, clip.x + clip.width) - x, height: Math.min(size.height, clip.y + clip.height) - y }
-  const shot = (await window.screenshot({ clip: inside })).toString('base64')
-  return decoder.evaluate(async (shot) => {
-    const image = new Image()
-    image.src = `data:image/png;base64,${shot}`
-    await image.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = image.width
-    canvas.height = image.height
-    const context = canvas.getContext('2d')!
-    context.drawImage(image, 0, 0)
-    const { data } = context.getImageData(0, 0, image.width, image.height)
-    const seen = new Set<number>()
-    for (let i = 0; i < data.length; i += 4) seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
-    return [...seen].map((c) => [c >> 16, (c >> 8) & 255, c & 255])
-  }, shot)
+  return decoded(await drawnScreenshot(window, { clip: inside }), decoder, (canvas) =>
+    canvas.evaluate((context) => {
+      const { data } = context.getImageData(0, 0, context.canvas.width, context.canvas.height)
+      const seen = new Set<number>()
+      for (let i = 0; i < data.length; i += 4) seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
+      return [...seen].map((c) => [c >> 16, (c >> 8) & 255, c & 255])
+    }),
+  )
 }
 
 /** Part of a window as it is drawn now, read by page point. */
@@ -117,19 +127,14 @@ export async function pictureRound(window: Page, decoder: Page, centre: { x: num
   const size = await window.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   const [x, y] = [Math.max(0, Math.floor(centre.x - reach)), Math.max(0, Math.floor(centre.y - reach))]
   const clip = { x, y, width: Math.min(size.width, Math.ceil(centre.x + reach)) - x, height: Math.min(size.height, Math.ceil(centre.y + reach)) - y }
-  const shot = (await window.screenshot({ clip, scale: 'css' })).toString('base64')
-  const raw = await decoder.evaluate(async (shot) => {
-    const image = new Image()
-    image.src = `data:image/png;base64,${shot}`
-    await image.decode()
-    const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height })
-    const context = canvas.getContext('2d')!
-    context.drawImage(image, 0, 0)
-    const { data } = context.getImageData(0, 0, image.width, image.height)
-    let text = ''
-    for (let i = 0; i < data.length; i += 32768) text += String.fromCharCode(...data.subarray(i, i + 32768))
-    return btoa(text)
-  }, shot)
+  const raw = await decoded(await drawnScreenshot(window, { clip, scale: 'css' }), decoder, (canvas) =>
+    canvas.evaluate((context) => {
+      const { data } = context.getImageData(0, 0, context.canvas.width, context.canvas.height)
+      let text = ''
+      for (let i = 0; i < data.length; i += 32768) text += String.fromCharCode(...data.subarray(i, i + 32768))
+      return btoa(text)
+    }),
+  )
   const data = Buffer.from(raw, 'base64')
   const at = (px: number, py: number) => {
     const i = ((Math.floor(py) - y) * clip.width + Math.floor(px) - x) * 4

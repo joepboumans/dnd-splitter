@@ -1,6 +1,7 @@
 import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import type { DmViewModel, EffectMarkerView } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
+import { markerColour } from '../mapColoursContext'
 import { Panel } from '../Panel'
 import { selectAreas, type Selection, selectMarker } from '../selectTool'
 import { MARKER_NAMES } from '../tools/rail'
@@ -69,7 +70,7 @@ export function EffectMarkersListPanel({ model, dispatch, setSelection }: { mode
         {model.effectMarkers.map((m) => (
           <li key={m.id} onClick={() => setSelection(selectMarker(m.id))}>
             <HiddenFromPlayersToggle marker={m} dispatch={dispatch} />
-            <span className="swatch" style={{ background: m.colour ?? 'var(--map-marker)' }} />
+            <span className="swatch" style={{ background: markerColour(m.colour) }} />
             <span className="name">
               {m.label || MARKER_NAMES[m.kind]} · {m.sizeFt} ft
             </span>

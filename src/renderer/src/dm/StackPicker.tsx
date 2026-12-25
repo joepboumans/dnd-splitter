@@ -3,6 +3,7 @@
 import { EyeSlashIcon } from '@phosphor-icons/react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { DmViewModel, EffectMarkerView, Point, TokenView } from '../../../core/types'
+import { markerColour, tokenColour } from './mapColoursContext'
 import { matchPicked, stackPickerKey, type Picked } from './tools/stackPick'
 import { MARKER_ICONS, MARKER_NAMES } from './tools/rail'
 import { useTokenImageUrl } from './useTokenImageUrl'
@@ -89,7 +90,7 @@ function TokenRow({ token }: { token: TokenView }) {
   const url = useTokenImageUrl(token.imageId)
   return (
     <>
-      {url ? <img className="stack-icon" src={url} alt="" /> : <span className="stack-icon" style={{ background: token.colour ?? 'var(--map-token)' }} />}
+      {url ? <img className="stack-icon" src={url} alt="" /> : <span className="stack-icon" style={{ background: tokenColour(token.colour) }} />}
       <span className="stack-name">{token.label ? `${token.name} (${token.label})` : token.name}</span>
       {token.hiddenFromPlayers && <Hidden />}
     </>
@@ -100,7 +101,7 @@ function MarkerRow({ marker }: { marker: EffectMarkerView }) {
   const Icon = MARKER_ICONS[marker.kind]
   return (
     <>
-      <Icon className="stack-icon" size={18} color={marker.colour ?? 'var(--map-marker)'} />
+      <Icon className="stack-icon" size={18} color={markerColour(marker.colour)} />
       <span className="stack-name">{marker.label || MARKER_NAMES[marker.kind]}</span>
       {marker.hiddenFromPlayers && <Hidden />}
     </>

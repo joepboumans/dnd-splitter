@@ -7,6 +7,7 @@ import type { CombatantView, CombatView, DmViewModel, GroupView } from '../../..
 import type { Dispatch } from '../../../shared/api'
 import { FriendlyMark, FriendlyToggle, HpBox, HpReadout, initiativeClass, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
 import { dropCommand, isRowSelected, selectRow, trackerRows, turnOrderDragRows, type TrackerRow } from './combatTrackerRules'
+import { tokenColour } from './mapColoursContext'
 import { clickModifiers } from './multiSelect'
 import { ConcentrationNotices, ConditionChips, EndedNotice } from './ConditionsEditor'
 import { ConditionsBoxButton } from './ConditionsBox'
@@ -407,7 +408,7 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
         {r.pc ? (
           <PcColourMark pc={r.pc} dispatch={dispatch} />
         ) : (
-          <span className="chip-face" style={r.token && !imageUrl ? { background: r.token.colour ?? 'var(--map-token)' } : undefined}>
+          <span className="chip-face" style={r.token && !imageUrl ? { background: tokenColour(r.token.colour) } : undefined}>
             {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <UserIcon size={14} /> : r.kind === 'lair' ? <CastleTurretIcon size={14} /> : null}
           </span>
         )}

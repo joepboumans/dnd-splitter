@@ -1,8 +1,8 @@
 // The Forged look of Tokens (#426): a dark disc with its colour in a band, a pointed turn ring and selection brackets.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import type { Command, Point } from '../src/core/types'
+import type { Point } from '../src/core/types'
 import { mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
-import { hex, onScreen, pictureRound, type Picture } from './pixels'
+import { dark, dispatch, hex, is as isNear, onScreen, pictureRound, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -14,16 +14,8 @@ const PICKED = '#a0522d'
 /** The spec's colours (#364), and those of health, the same in every Theme. */
 const C = { body: '#1e1e2e', turn: '#f9e2af', selection: '#cba6f7', healthy: '#3ccf5a', hurt: '#f0a020', blood: '#c81e1e' }
 
-const rgb = (colour: string) => [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16))
-const is = (pixel: number[], colour: string, off = 6) => rgb(colour).every((v, i) => Math.abs(v - pixel[i]) <= off)
-const dark = (pixel: number[]) => Math.max(...pixel) < 130
-
-const dispatch = (dm: Page, command: Command) =>
-  dm.evaluate(async (command) => {
-    const r = await window.dndSplitter.dispatch(command)
-    if (!r.ok) throw new Error(r.error)
-    return r.result.createdId
-  }, command)
+/** Closer than the other specs take it: these colours are of plain, wide parts. */
+const is = (pixel: number[], colour: string, by = 6) => isNear(pixel, colour, by)
 
 interface Placed { size: 'tiny' | 'medium' | 'large' | 'huge' | 'gargantuan'; at: Point; image?: boolean; colour?: string }
 
@@ -247,7 +239,7 @@ for (const [size, reach, width, count] of [['medium', 110, 420, 5], ['huge', 280
           expect(all.brackets.length > 80).toBe(page === dm)
           before.set(page, all)
         }
-        for (const condition of CONDITIONS.slice(0, count)) on.push((await dispatch(dm, { type: 'addCondition', combatantId, condition, ends: { combatantId, at: 'end', rounds: 8 } }))!)
+        for (const condition of CONDITIONS.slice(0, count)) on.push(await dispatch(dm, { type: 'addCondition', combatantId, condition, ends: { combatantId, at: 'end', rounds: 8 } }))
         for (const page of [dm, player]) {
           await expect.poll(() => iconsOn(page)).toBe(count)
           const screen = page === dm ? 'dm' : 'table'

@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import type { Command, Point } from '../src/core/types'
+import type { Point } from '../src/core/types'
 import { mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
-import { pixelsAt } from './pixels'
+import { dark, dispatch, is, onScreen, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
 // The Forged look of the lines on the Map (#428), on a light Map, where lines without a dark edge are hard to see.
@@ -10,10 +10,6 @@ const PALE: [number, number, number] = [236, 226, 200]
 /** The Theme's colours in Default (#364). */
 const C = { revealed: '#a6e3a1', hidden: '#f38ba8', path: '#89b4fa', tableView: '#94e2d5', zoomed: '#fab387', placer: '#89b4fa', selection: '#cba6f7' }
 
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-const is = (pixel: number[], hex: string) => rgb(hex).every((v, i) => Math.abs(v - pixel[i]) <= 24)
-/** Mostly the dark edge, next to the light Map or a light line. */
-const dark = (pixel: number[]) => Math.max(...pixel) < 130
 /** Tinted at least half as strongly as `hex`, as a pixel a thin line only partly covers is; the Map and dark edge, both nearly grey, are not. */
 function tinted(pixel: number[], hex: string) {
   const tint = (c: number[]) => c.map((v) => v - (c[0] + c[1] + c[2]) / 3)
@@ -21,16 +17,6 @@ function tinted(pixel: number[], hex: string) {
   const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   return dot(own, full) > dot(full, full) / 2
 }
-
-/** Where Map points are on a screen’s page. */
-const onScreen = (page: Page, points: Point[]) =>
-  page.evaluate((points) => {
-    const { left, top } = document.querySelector('canvas')!.getBoundingClientRect()
-    return points.map((p) => {
-      const { x, y } = window.__tokenLayer!.view.toGlobal(p)
-      return { x: left + x, y: top + y }
-    })
-  }, points)
 
 /** The pixels within `reach` of a page point, along `step`: across a line, what it is made of. */
 async function across(page: Page, dm: Page, at: Point, step: Point, reach = 8) {
@@ -84,13 +70,6 @@ function expectArrowhead(wide: number[]) {
   expect(Math.max(...wide.slice(widest + 3))).toBeLessThanOrEqual(5)
 }
 
-const dispatch = (dm: Page, command: Command) =>
-  dm.evaluate(async (command) => {
-    const r = await window.dndSplitter.dispatch(command)
-    if (!r.ok) throw new Error(r.error)
-    return r.result.createdId
-  }, command)
-
 async function paleMap(app: ElectronApplication, dm: Page, width = 1400, height = 700) {
   await resizeDm(app, dm, 1500, 900)
   await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -123,7 +102,7 @@ test('a hidden Area has ticks inside its outline, an Inverse Area outside; a rev
     const edge = async (outline: Point[]) => (await onScreen(dm, outline.slice(0, 2))) as [Point, Point]
     const area = async (name: string, points: Point[], { revealed = false, inverse = false } = {}) => {
       const id = await dispatch(dm, { type: 'addArea', name, shapes: [{ kind: 'polygon', points: points.map((p) => ({ ...p, offGrid: true })) }], inverse })
-      if (revealed) await dispatch(dm, { type: 'setRevealed', areaIds: [id!], revealed: true })
+      if (revealed) await dispatch(dm, { type: 'setRevealed', areaIds: [id], revealed: true })
       return points
     }
     const cellar = await area('Cellar', rectangle(490, 455, 770, 595), { inverse: true })
@@ -294,7 +273,7 @@ test('the Path ends in an arrowhead along its last stretch, on the DM View only 
   withApp(async (app, dm) => {
     await paleMap(app, dm)
     const all = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1400, y: 700 } }] })
-    await dispatch(dm, { type: 'setRevealed', areaIds: [all!], revealed: true })
+    await dispatch(dm, { type: 'setRevealed', areaIds: [all], revealed: true })
     const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#5b8c3a', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } } as const
     const across = await dispatch(dm, { type: 'addToken', statBlock: goblin, at: { x: 175, y: 175 } })
     const up = await dispatch(dm, { type: 'addToken', statBlock: { ...goblin, id: 'boss' }, at: { x: 875, y: 175 } })
@@ -303,8 +282,8 @@ test('the Path ends in an arrowhead along its last stretch, on the DM View only 
     await dispatch(dm, { type: 'send' })
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tokens.length)).toBe(2)
     // Down, then right; and right, then up.
-    await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: across!, waypoints: [{ x: 175, y: 455 }, { x: 595, y: 455 }] })
-    await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: up!, waypoints: [{ x: 1225, y: 595 }, { x: 1225, y: 175 }] })
+    await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: across, waypoints: [{ x: 175, y: 455 }, { x: 595, y: 455 }] })
+    await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: up, waypoints: [{ x: 1225, y: 595 }, { x: 1225, y: 175 }] })
     await mapFollowed(dm)
 
     // From the Token's edge.
@@ -336,7 +315,7 @@ test('a Path being drawn has its arrowhead too, along the stretch to the mouse (
     // The first Token opens the Combat Tracker, which moves the Map.
     await openNarrowCombatTracker(dm)
     const all = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1400, y: 700 } }] })
-    await dispatch(dm, { type: 'setRevealed', areaIds: [all!], revealed: true })
+    await dispatch(dm, { type: 'setRevealed', areaIds: [all], revealed: true })
     await dispatch(dm, { type: 'addToken', statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#5b8c3a' }, at: { x: 175, y: 175 } })
     await mapFollowed(dm)
     const hover = async (at: Point) => {
@@ -382,7 +361,7 @@ test('the Table View rectangle has heavy corners, a thick top and its text in a 
     // Bigger than the rectangle, so all its sides are on the light Map.
     await paleMap(app, dm, 2100, 1400)
     const all = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 2100, y: 1400 } }] })
-    await dispatch(dm, { type: 'setRevealed', areaIds: [all!], revealed: true })
+    await dispatch(dm, { type: 'setRevealed', areaIds: [all], revealed: true })
     const rectOf = () =>
       dm.evaluate(
         () =>
@@ -427,7 +406,7 @@ test('the placer and a Ping have a dark edge on both screens (#428)', () =>
   withApp(async (app, dm) => {
     await paleMap(app, dm)
     const all = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1400, y: 700 } }] })
-    await dispatch(dm, { type: 'setRevealed', areaIds: [all!], revealed: true })
+    await dispatch(dm, { type: 'setRevealed', areaIds: [all], revealed: true })
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     await dispatch(dm, { type: 'send' })

@@ -2,7 +2,7 @@
 import type { Graphics, StrokeStyle } from 'pixi.js'
 
 /** The dark of an edge, and of the text on a tab. */
-export const INK = 0x11111b
+export const INK = '#11111b'
 export const INK_ALPHA = 0.85
 
 /** A line to stroke: `draw` puts its path on the Graphics, without stroking it. */

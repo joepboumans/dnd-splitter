@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { mapFollowed, openConditionsBox, openNarrowCombatTracker, tableViewSettings, putCondition, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
-import { onScreen, pictureRound, pixelsAt } from './pixels'
+import { hex, onScreen, pictureRound, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -198,7 +198,7 @@ async function iconPixels(page: Page, decoder: Page, name: string, places: [numb
     },
     { name, places },
   )
-  return (await pixelsAt(page, decoder, points)).map((rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`)
+  return (await pixelsAt(page, decoder, points)).map(hex)
 }
 
 /** A Huge Ogre in Combat on a pale Map, on both screens; returns the Table View window. */

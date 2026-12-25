@@ -5,6 +5,7 @@
 import { FIVE_E_CONDITIONS, type FiveECondition } from '../../../core/conditions'
 import type { TokenConditionMark } from '../../../core/types'
 import type { MapRole } from '../../../shared/theme'
+import { INK } from './edgedLine'
 
 /** A built-in icon: its SVG path (512 x 512 box), and the game-icons.net artist and icon name it came from. */
 export interface BuiltInIcon {
@@ -96,7 +97,7 @@ export function conditionIconLook(c: TokenConditionMark, d: number): ConditionIc
     picture: conditionPicture(c),
     symbolSide: d * 0.66,
     letterHeight: d * 0.46,
-    edge: { side: d * 1.02, radius: d * 0.25, width: d * 0.07, colour: '#11111b' },
+    edge: { side: d * 1.02, radius: d * 0.25, width: d * 0.07, colour: INK },
     border: { side: d * ICON_TILE_SHARE, radius: d * 0.2, width: d * 0.07, colour: '#ffffff' },
     badge:
       turns === null

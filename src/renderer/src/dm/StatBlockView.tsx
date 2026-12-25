@@ -1,6 +1,7 @@
 import { Fragment, useContext, type MouseEvent } from 'react'
 import { CrosshairSimpleIcon } from '@phosphor-icons/react'
 import { areaEffectsOf, type AreaEffect } from '../../../core/areaEffects'
+import { markerColour } from './mapColoursContext'
 import { LibrarySpellsContext, PlaceEffectContext } from './placeEffect'
 import { ABILITIES, abilityModifier, formatBonus, type FeatureSection, type StatBlock, type StatBlockFeature } from '../../../core/library'
 
@@ -165,7 +166,7 @@ export function PlaceButton({ effect, how, onPlace, text }: { effect: AreaEffect
       title={`Place ${effect.label}: a ${effect.sizeFt} ft ${effect.kind}${effect.damageType ? ` (${effect.damageType})` : ''}. ${how} Click to drop, Esc to cancel.`}
       onClick={onPlace}
     >
-      <CrosshairSimpleIcon aria-hidden size={12} style={{ color: effect.colour ?? 'var(--map-marker)' }} />{text && <> {text}</>}
+      <CrosshairSimpleIcon aria-hidden size={12} style={{ color: markerColour(effect.colour) }} />{text && <> {text}</>}
     </button>
   )
 }

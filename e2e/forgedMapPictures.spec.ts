@@ -5,7 +5,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import type { FiveECondition } from '../src/core/conditions'
 import type { Command, Point } from '../src/core/types'
 import { browserWindowShowing, mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, pickTheme, resizeDm, settled, showTableViewWindow, tableViewBrowserWindow, windowFor, withApp } from './electronApp'
-import { onScreen } from './pixels'
+import { dispatch as dispatchFrom, onScreen } from './pixels'
 
 /**
  * Not a test of behaviour: pictures of everything drawn on the Map (#430), for the DM to judge by eye. Three scenes, on a
@@ -292,12 +292,7 @@ async function openStage(app: ElectronApplication, dm: Page, notes: string, map:
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   await openNarrowCombatTracker(dm)
   const art = await drawArt(dm, map)
-  const dispatch = (command: Command) =>
-    dm.evaluate(async (command) => {
-      const r = await window.dndSplitter.dispatch(command)
-      if (!r.ok) throw new Error(`${command.type}: ${r.error}`)
-      return r.result.createdId ?? ''
-    }, command)
+  const dispatch = (command: Command) => dispatchFrom(dm, command)
   await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Ruined hall' }), art.map)
   await dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: SQUARE, offsetX: 0, offsetY: 0 } })
   await dispatch({ type: 'setNotesFolder', path: notes })

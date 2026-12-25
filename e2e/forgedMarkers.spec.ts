@@ -1,9 +1,9 @@
 // The Forged look of Effect Markers (#429): strongest at the edge and fading inward, with a plain edge line or a Marker
 // Texture, and an edge line in the selection colour with a dark edge once selected. On a light Map, where lines are hard to see.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import type { Command, EffectMarkerInput, Point } from '../src/core/types'
+import type { EffectMarkerInput, Point } from '../src/core/types'
 import { mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
-import { onScreen, pictureRound, pixelsAt } from './pixels'
+import { dark, dispatch, is, onScreen, pictureRound, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -12,16 +12,6 @@ const SQUARE = 70
 const BLUE = '#2040c0'
 /** The colour of fire damage, and Default's for the selection and a marker nobody coloured. */
 const C = { fire: '#e8452c', selection: '#cba6f7', marker: '#fab387' }
-
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
-const is = (pixel: number[], hex: string, by = 24) => rgb(hex).every((v, i) => Math.abs(v - pixel[i]) <= by)
-
-const dispatch = (dm: Page, command: Command) =>
-  dm.evaluate(async (command) => {
-    const r = await window.dndSplitter.dispatch(command)
-    if (!r.ok) throw new Error(r.error)
-    return r.result.createdId!
-  }, command)
 
 /** A Map of 16 x 9 Squares, revealed as far as x = `revealedTo` and Sent, on both screens. */
 async function arena(app: ElectronApplication, dm: Page, revealedTo = 1120) {
@@ -135,10 +125,10 @@ test('a selected Effect Marker has its edge line in the selection colour with a 
       const row = await across(dm, origin)
       const own = row.map((p) => is(p, C.selection))
       const [first, last] = [own.indexOf(true), own.lastIndexOf(true)]
-      const dark = (from: number, to: number) => row.slice(Math.max(0, from), to).some((p) => Math.max(...p) < 130)
+      const darkIn = (from: number, to: number) => row.slice(Math.max(0, from), to).some(dark)
       expect(last - first, `${name}: no wider than a line`).toBeLessThan(12)
-      expect(dark(first - 5, first), `${name}: dark inside it`).toBe(true)
-      expect(dark(last + 1, last + 6), `${name}: dark outside it`).toBe(true)
+      expect(darkIn(first - 5, first), `${name}: dark inside it`).toBe(true)
+      expect(darkIn(last + 1, last + 6), `${name}: dark outside it`).toBe(true)
       expect((await across(player, origin)).some((p) => is(p, C.selection)), `${name}: players see no selection`).toBe(false)
       await dm.keyboard.press('Escape')
       await expect(box).toBeHidden()

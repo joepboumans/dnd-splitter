@@ -325,6 +325,7 @@ export class TokenLayer {
  * and, turned like the Token Label so they read upright, the Dead cross and the Condition Icons. The icons are above the
  * turn ring's points, so players can always read every Condition (#426). Its Health Description shows as Wounds, drawn under these.
  * Returns the Concentration ring, for `TokenLayer` to turn, and the icons' turns left, for it to draw above everything.
+ * `tokenShape` lists the same marks, for Effect Markers to leave out: a mark added or changed here changes there too.
  */
 function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, labelRotation: number, icons: IconSource): { concentration: Container | null; turnsLeft: Container | null } {
   const dead = marks.health === 'Dead'

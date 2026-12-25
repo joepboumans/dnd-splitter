@@ -237,7 +237,6 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   redo: { undo: 'none', endsMarkerDrag: true },
 }
 
-
 export interface SessionOptions {
   /** Rolls a d20 for monster initiative; a test can hand in fixed rolls. */
   rollD20?: () => number
