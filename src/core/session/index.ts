@@ -45,6 +45,7 @@ import {
 } from '../conditions'
 import { isDamageType } from '../areaEffects'
 import type { MarkerTextureTarget, NewMarkerTexture, TargetedMarkerTexture } from '../markerTexture'
+import { shownColour } from '../markerTexture'
 import { SessionMarkerTextures } from './markerTextures'
 import { clampZoom, fitMapZoom, isTableScale, minTableZoom } from '../tableZoom'
 import { concentrationOf } from '../concentration'
@@ -70,7 +71,7 @@ import { applyCombat, combatantOfToken, dropCombatantsWithoutTokens } from './co
 import { applyAreas, areaById } from './areas'
 import { applyMarkers } from './markers'
 import { applyHandouts, type Handouts, liveHandouts, pinById, pruneHandoutImages, revertedPins } from './handouts'
-import { applyTokens, playerTokenView, tokenById } from './tokens'
+import { applyTokens, playerTokenView, tokenById, tokenColour } from './tokens'
 import {
   anyToken,
   type Area,
@@ -235,8 +236,6 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   undo: { undo: 'none', endsMarkerDrag: true },
   redo: { undo: 'none', endsMarkerDrag: true },
 }
-
-export { DEFAULT_MARKER_COLOUR } from './markers'
 
 export interface SessionOptions {
   /** Rolls a d20 for monster initiative; a test can hand in fixed rolls. */
@@ -1420,7 +1419,7 @@ export class Session {
     const tokenIds = this.openMapState.tokens
       .filter((t) => {
         const was = sentTokens.get(t.id)
-        return t.path || !sameJson(playerFacing(was), playerFacing(t)) || (was && woundsChanged(t, was))
+        return t.path || !sameJson(was && playerFacing(this.ctx, was), playerFacing(this.ctx, t)) || (was && woundsChanged(t, was))
       })
       .map((t) => t.id)
     const liveTokenIds = new Set(this.openMapState.tokens.map((t) => t.id))
@@ -1589,7 +1588,8 @@ export class Session {
     const health = healthDescription(hp)
     const combatant = combatantOfToken(this.ctx, t.id)
     return {
-      ...playerTokenView(t, this.openMapState.calibration),
+      ...playerTokenView(this.ctx, t, this.openMapState.calibration),
+      ...(t.colour ? { colourPicked: true as const } : {}),
       name: t.name,
       size: t.size,
       hiddenFromPlayers: t.hiddenFromPlayers,
@@ -1610,7 +1610,7 @@ export class Session {
 
   private markerView(m: EffectMarker, calibration: Calibration): EffectMarkerView {
     const placedAt = this.placedAt.get(m.id)
-    return { ...effectMarkerView(m, calibration.pixelsPerSquare), ...(m.expiry ? { expiry: { ...m.expiry } } : {}), ...(placedAt !== undefined ? { placedAt } : {}), ...(m.id === this.drag.reservedId ? { placer: true as const } : {}) }
+    return { ...effectMarkerView({ ...m, colour: shownColour(m, this.markerTextures.drawnOn(m)) }, calibration.pixelsPerSquare), ...(m.colour ? { colourPicked: true as const } : {}), ...(m.expiry ? { expiry: { ...m.expiry } } : {}), ...(placedAt !== undefined ? { placedAt } : {}), ...(m.id === this.drag.reservedId ? { placer: true as const } : {}) }
   }
 
   private newId(prefix: string): string {
@@ -1783,10 +1783,9 @@ function revertedHp(live: Record<string, Hp>, sent: Record<string, Hp>, isCombat
   return Object.fromEntries([...Object.entries(live).filter(([id]) => isCombatant(id)), ...Object.entries(sent).filter(([id]) => !isCombatant(id))])
 }
 
-/** What players see of a Token, to tell which Tokens have Unsent Changes; undefined for none. */
-function playerFacing(t: Token | undefined) {
-  if (!t) return undefined
-  return { label: t.label, colour: t.colour, size: t.size, centre: t.centre, imageId: t.imageId ?? null, hidden: t.hiddenFromPlayers }
+/** What players see of a Token, to tell which Tokens have Unsent Changes. */
+function playerFacing(ctx: SessionContext, t: Token) {
+  return { label: t.label, colour: tokenColour(ctx, t), size: t.size, centre: t.centre, imageId: t.imageId ?? null, hidden: t.hiddenFromPlayers }
 }
 
 /**

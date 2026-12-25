@@ -99,6 +99,15 @@ export function ColourField({ value, onCommit, onInput, 'aria-label': label }: {
   return <input ref={ref} type="color" defaultValue={value} aria-label={label} onChange={onInput && ((e) => onInput(e.target.value))} />
 }
 
+/** Beside a ColourField whose colour the DM picked (`colourPicked`): undoes the pick (#424, ADR-0037). */
+export function DefaultColourButton({ default: byDefault, onClick }: { default: string; onClick: () => void }) {
+  return (
+    <button type="button" className="small default-colour" title={`Undo the colour you picked: back to ${byDefault}`} onClick={onClick}>
+      Use the default colour
+    </button>
+  )
+}
+
 /** A slider that commits when let go (or on each key press), so a drag is one undo step; `onInput` sees every value on the way. */
 export function RangeField({ label, title, text, value, onCommit, onInput, ...range }: { label: string; title: string; text: string; value: number; min: number; max: number; step: number; onCommit: (value: number) => void; onInput: (value: number) => void }) {
   const ref = useNativeChange((input) => onCommit(input.valueAsNumber))

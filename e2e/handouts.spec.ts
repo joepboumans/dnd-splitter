@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
+import { mapFollowed, pickTheme, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
+import { pictureRound } from './pixels'
 import { solidPng } from './pngFixture'
 
 /** How far an element is turned on the screen, in degrees: its own CSS turn plus every parent's. */
@@ -176,6 +177,68 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       await expect(unsent(dm)).toHaveText(/1 Unsent Change/)
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect(cards).toHaveCount(1)
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test("a shown Handout's outline on the DM View is dashed in the Theme's gold, its resize corner too; the card players see stays as it is (#429)", async () => {
+  const shots = process.env.E2E_SHOTS
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-handout-gold-e2e-'))
+  writeFileSync(join(folder, 'Letter.md'), '# A letter\n\nMeet me at dawn.\n')
+  try {
+    await withApp(async (app, dm) => {
+      await dm.evaluate(
+        async ({ path, bytes }) => {
+          const api = window.dndSplitter
+          await api.dispatch({ type: 'setNotesFolder', path })
+          await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Marsh' })
+          // All revealed: mist moves in the Fog round the card.
+          const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
+          if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
+          const pin = await api.dispatch({ type: 'addNotePin', path: 'Letter.md', x: 350, y: 350 })
+          if (pin.ok) await api.dispatch({ type: 'showHandout', pinId: pin.result.createdId! })
+        },
+        { path: folder, bytes: [...solidPng(700, 700, [70, 110, 190])] },
+      )
+      await showTableViewWindow(dm)
+      const player = await windowFor(app, 'player.html')
+      const outline = dm.getByRole('group', { name: 'Handout Letter' })
+      await expect(outline).toContainText('Meet me at dawn.')
+      await dm.getByRole('button', { name: /^Send/ }).click()
+      const card = player.locator('#handouts .handout-card')
+      await expect(card).toContainText('Meet me at dawn.')
+      await mapFollowed(dm)
+      // The Table View eases into place after a Send: what players see is compared with once it stands still.
+      let before = await card.screenshot()
+      await expect.poll(async () => {
+        const last = before
+        before = await card.screenshot()
+        return before.equals(last)
+      }, { message: 'the players\' card stands still' }).toBe(true)
+
+      for (const [theme, gold] of [['Default', [249, 226, 175]], ['Dark', [255, 211, 77]], ['Light', [128, 90, 0]]] as const) {
+        await pickTheme(dm, theme)
+        await dm.mouse.move(0, 0)
+        const isGold = (p: number[]) => gold.every((v, i) => Math.abs(v - p[i]) <= 12)
+        const box = (await outline.boundingBox())!
+        // Along the bottom edge: dashes of gold with gaps between them.
+        const middle = { x: box.x + box.width / 2, y: box.y + box.height }
+        const row = async () => {
+          const picture = await pictureRound(dm, dm, middle, box.width / 3)
+          const inRow = (y: number) => Array.from({ length: Math.floor(picture.clip.width) }, (_, i) => isGold(picture.at(picture.clip.x + i, y)))
+          return [-2, -1, 0, 1, 2].map((d) => inRow(middle.y + d)).sort((a, b) => b.filter(Boolean).length - a.filter(Boolean).length)[0]
+        }
+        await expect.poll(async () => (await row()).filter(Boolean).length, `gold along the outline in ${theme}`).toBeGreaterThan(box.width / 5)
+        const seen = await row()
+        expect(seen.filter((on, i) => on && !seen[i - 1]).length, `dashes in ${theme}`).toBeGreaterThan(4)
+        const corner = (await dm.getByRole('separator', { name: 'Resize the Handout' }).boundingBox())!
+        const at = { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 }
+        expect(isGold((await pictureRound(dm, dm, at, 4)).at(at.x, at.y)), `the resize corner in ${theme}`).toBe(true)
+        expect((await card.screenshot()).equals(before), `the players' card in ${theme}`).toBe(true)
+        if (shots) await dm.locator('.map-host').screenshot({ path: `${shots}/handout-outline-${theme}.png` })
+      }
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

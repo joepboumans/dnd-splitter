@@ -75,13 +75,13 @@ export interface PointerInput {
   alt: boolean
 }
 
-/** What a Tool shows while it works, in Map pixels; MapView draws it in the Tool colour at a constant screen size. */
+/** What a Tool shows while it works, in Map pixels; MapView draws it in the Theme's selection colour at a constant screen size. */
 export interface Preview {
   /**
-   * 2 px lines. A closed one with a `radius` is a circle around `points[0]`. `dashed` draws an open one dashed, as a
-   * Path.
+   * 2 px lines. A closed one with a `radius` is a circle around `points[0]`. `path` draws an open one as a
+   * Path: dashed, with an arrowhead at its end; its dashes start `clear` Map pixels from its start, at the Token's edge.
    */
-  lines: { points: Point[]; closed: boolean; radius?: number; dashed?: true }[]
+  lines: { points: Point[]; closed: boolean; radius?: number; path?: { clear: number } }[]
   /** Dots whose `radius` is in screen pixels. `handle` is a draggable handle; `ring` an unfilled circle. */
   dots: { at: Point; radius: number; style: 'solid' | 'faint' | 'ring' | 'handle' }[]
   /** Grid calibration clicks, drawn as crosses in their own colour. */

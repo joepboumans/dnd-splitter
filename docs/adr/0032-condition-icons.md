@@ -22,6 +22,12 @@ the icon already tells a Custom Condition apart. Decided in
 the prototype is on branch `prototype/strip-icons`. Tokens keep the dark disc, which a card's plain background does not
 need.
 
+_Amended by [Square Condition Icons](https://github.com/joepboumans/dnd-splitter/issues/427): on a Token the disc is a
+rounded square with a white border and a dark edge, on the Theme's ground (ADR-0037), so nobody takes one for a small
+Token. The icons are above the turn ring's points
+([#426](https://github.com/joepboumans/dnd-splitter/issues/426)), so players can always read every Condition; only the
+DM View's selection brackets and the turns left are above them._
+
 ## Marker Textures follow it (amended in #447)
 
 An Effect Marker's texture, chosen for a damage type or a Library Spell (#286, #451), is kept the same way: in the Library, with a

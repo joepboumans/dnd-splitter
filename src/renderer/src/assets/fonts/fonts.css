@@ -1,4 +1,4 @@
-/* The interface's fonts, brought along so they work offline (#418). Licences: the OFL files here, THIRD_PARTY_NOTICES.md. */
+/* The fonts of the interface and the Map, brought along so they work offline (#418). Licences: the OFL files here, THIRD_PARTY_NOTICES.md. */
 @font-face { font-family: 'Commissioner'; font-weight: 100 900; src: url('./Commissioner.woff2') format('woff2'); }
 @font-face { font-family: 'Space Grotesk'; font-weight: 300 700; src: url('./SpaceGrotesk.woff2') format('woff2'); }
 @font-face { font-family: 'Space Mono'; font-weight: 400; src: url('./SpaceMono-400.woff2') format('woff2'); }

@@ -6,8 +6,6 @@ import type { Command, CommandResult, EffectDuration, EffectMarkerChanges, Effec
 import { combatantOfCaster, concentrateOn, turnBoundary } from './combat'
 import { type EffectMarker, mapOfMarker, type SessionContext } from './state'
 
-export const DEFAULT_MARKER_COLOUR = '#ff7a1a'
-
 export type MarkerCommand = Extract<
   Command,
   {
@@ -57,7 +55,7 @@ export function markerById(ctx: SessionContext, id: string): EffectMarker {
 
 /** A marker of this kind, Spell and damage type, every other field at its default and no id yet; the caller gives it one once it is valid. */
 function newMarker({ kind, spellId, damageType }: EffectMarkerInput): EffectMarker {
-  return { id: '', kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, colour: DEFAULT_MARKER_COLOUR, label: '', hiddenFromPlayers: false, ...(spellId ? { spellId } : {}), ...(damageType ? { damageType } : {}) }
+  return { id: '', kind, origin: { x: 0, y: 0 }, sizeFt: 5, widthFt: 5, rotation: 0, label: '', hiddenFromPlayers: false, ...(spellId ? { spellId } : {}), ...(damageType ? { damageType } : {}) }
 }
 
 function applyMarkerChanges(ctx: SessionContext, marker: EffectMarker, changes: EffectMarkerChanges) {
@@ -70,7 +68,8 @@ function applyMarkerChanges(ctx: SessionContext, marker: EffectMarker, changes: 
   if (changes.sizeFt !== undefined) marker.sizeFt = positive(changes.sizeFt, 'Size')
   if (changes.widthFt !== undefined) marker.widthFt = positive(changes.widthFt, 'Width')
   if (changes.rotation !== undefined) marker.rotation = normaliseRotation(changes.rotation)
-  if (changes.colour !== undefined) marker.colour = changes.colour
+  if (changes.colour === null) delete marker.colour
+  else if (changes.colour !== undefined) marker.colour = changes.colour
   if (changes.label !== undefined) marker.label = changes.label
   if (changes.hiddenFromPlayers !== undefined) marker.hiddenFromPlayers = changes.hiddenFromPlayers
   if (changes.duration !== undefined) {

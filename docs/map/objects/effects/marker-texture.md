@@ -32,9 +32,10 @@ icon, a default put back is remembered and wins too, and a damage type's upload 
   edit makes starts with it and stores it, as a choice like any other.
 - `isBuiltIn` and `isUpload` tell the two kinds apart. A `MarkerTexture` is a choice as stored: a `BuiltInMarkerTexture` (`builtIn`, one of `BUILT_IN_TEXTURES`, and an optional
   `colour`) or an `UploadedMarkerTexture`. `readMarkerTexture` reads both; `storedMarkerTexture` checks a new one.
-- `shownColour` (#453): a marker in exactly its default colour (`damageColour`) shows in the picked `colour` of its `drawnTexture`, else in
-  its own; the stored `colour` never changes. `markerColour` gives it to `drawMarkers` for the fill, plain line and Origin dot,
-  Animations on or off. #424 is to store that nobody coloured a marker, in place of the comparison.
+- `shownColour` (#453): a marker without a `colour` shows in the picked `colour` of its `drawnTexture`, else in its damage
+  type's (`damageColour`), else null: the Theme's. `Session` puts that in the marker's view, for the Map, the marker list, the
+  colour field and the Stack picker alike. `markerColour` gives it to `drawMarkers` for the fill, plain line and Origin dot,
+  Animations on or off.
 - An upload has `image` (a content id), `frames`, `layout` (`row` or `column`). `checkMarkerTexture`
   is the one check, in main and in Session: a PNG, not too large, dividing evenly (`frameRects`).
 - `PutBackToDefault` (`{ default: true }`, `isPutBack`) is the Library's word that the DM put a default back; no entry means never
@@ -69,12 +70,12 @@ icon, a default put back is remembered and wins too, and a damage type's upload 
 - The Animations switch: `animations` in `settings.json`, `dm:set-animations`; to the DM View in `app:status`, to the
   Table View window as the second value of `model:player`. Off makes no meshes, and the previews show one still picture (`AnimationsContext`).
 
-Citations: `src/core/markerTexture.ts:15`, `:21`, `:27`, `:30`, `:53`, `:60`, `:62`, `:64`, `:88`, `:98`, `:104`, `:126`, `:158`, `:166`, `:194`; `src/core/areaEffects.ts:192`; `src/core/session/markerTextures.ts:26`;
-`src/core/session/index.ts:317`, `:321`, `:767`; `src/main/libraryStore.ts:76`, `:496`, `:507`, `:514`, `:555`, `:654`;
-`src/main/index.ts:541`, `:678`; `src/renderer/src/render/markerBand.ts:33`, `:78`, `:91`;
-`src/renderer/src/render/markerTextures.ts:12`, `:14`, `:63`, `:91`; `src/renderer/src/dm/BuiltInTextureFields.tsx:25`;
-`src/renderer/src/render/liveTextures.ts:50`, `:59`; `src/renderer/src/render/liveLooks.ts:474`, `:490`; `src/renderer/src/render/markers.ts:13`; `src/renderer/src/dm/animations.ts:4`;
-`src/renderer/src/dm/TextureSheet.tsx:21`; `src/renderer/src/dm/SpellEditor.tsx:28`; `src/core/libraryMarkerTextures.ts:31`, `:41`;
+Citations: `src/core/markerTexture.ts:15`, `:21`, `:27`, `:30`, `:53`, `:60`, `:62`, `:64`, `:88`, `:98`, `:104`, `:125`, `:157`, `:165`, `:193`; `src/core/areaEffects.ts:192`; `src/core/session/markerTextures.ts:26`;
+`src/core/session/index.ts:316`, `:320`, `:766`; `src/main/libraryStore.ts:76`, `:496`, `:507`, `:514`, `:555`, `:654`;
+`src/main/index.ts:546`, `:686`; `src/renderer/src/render/markerBand.ts:33`, `:78`, `:91`;
+`src/renderer/src/render/markerTextures.ts:13`, `:15`, `:64`, `:92`; `src/renderer/src/dm/BuiltInTextureFields.tsx:25`;
+`src/renderer/src/render/liveTextures.ts:50`, `:59`; `src/renderer/src/render/liveLooks.ts:474`, `:490`; `src/renderer/src/render/markers.ts:18`; `src/renderer/src/dm/animations.ts:4`;
+`src/renderer/src/dm/TextureSheet.tsx:21`; `src/renderer/src/dm/SpellEditor.tsx:29`; `src/core/libraryMarkerTextures.ts:31`, `:41`;
 `src/core/library.ts:1010`; `src/core/spellDraft.ts:76`;
 `src/core/effectMarkers.ts:33`, `:43`.
 

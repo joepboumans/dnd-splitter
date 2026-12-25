@@ -128,6 +128,11 @@ function sendPlayerModel() {
   }
 }
 
+/** The Table View window's own channel for the Theme (#422): never part of the Project or of what is Sent. */
+function sendTheme() {
+  if (tableViewWindow && !tableViewWindow.isDestroyed()) tableViewWindow.webContents.send(IPC.theme, currentTheme(settings.appearance))
+}
+
 /** Every monitor numbered and named by position (see nameDisplays), in number order. */
 function namedDisplays() {
   const all = screen.getAllDisplays()
@@ -565,6 +570,7 @@ function registerIpc() {
     settings.appearance = usableAppearance(appearance)
     writeSettings(settingsPath(), settings)
     dmWindow?.setBackgroundColor(currentTheme(settings.appearance).colours.bg)
+    sendTheme()
     sendStatus()
   })
 
@@ -614,6 +620,8 @@ function registerIpc() {
   ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 
   ipcMain.on(IPC.ready, (event) => {
+    // Before the model, so nothing is ever drawn in another Theme's colours.
+    sendTheme()
     broadcast()
     if (event.sender === dmWindow?.webContents) sendLibraryIntake()
   })

@@ -31,7 +31,8 @@ export interface EffectMarker {
   sizeFt: number
   widthFt: number
   rotation: number
-  colour: string
+  /** Only one the DM picked; what it shows without is worked out by `shownColour` (ADR-0037). */
+  colour?: string
   label: string
   hiddenFromPlayers: boolean
   /** Set when it ends with a turn in Combat (ADR-0013); saved Projects from before have none. */
@@ -56,7 +57,8 @@ export interface Token {
   number: number
   name: string
   label: string
-  colour: string
+  /** Only one the DM picked; without, `tokenColour` gives its Stat Block's (ADR-0037). */
+  colour?: string
   size: CreatureSize
   /** Map pixels: a Square centre, or the centre of the block it covers, unless placed Off-Grid. */
   centre: Point

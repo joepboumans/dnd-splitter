@@ -25,9 +25,11 @@ down to ⅛×, and the corner may sit anywhere.
   `fitTableViewRectToMap`.
 - `ZOOM_NOTCHES`, `isTableScale`, `fitMapZoom`, `snapZoom`, `wheelZoom`.
 - Table Scale maths: `pixelsPerInch` in `src/core/tableScale.ts`; diagonal typed in inches or cm, stored as cm.
+- Looks (#428), on the DM View: a frame with heavy corners, a thicker edge for the top of the glass and its text in a tab;
+  in another Theme colour (`map-table-view-zoomed`) when not at Table Scale (`drawOverlays`).
 
-Citations: `src/core/session/state.ts:82`, `:218`; `src/core/types.ts:319`–`:329`; `src/core/tableZoom.ts:5`, `:16`,
-`:21`, `:48`, `:73`; `src/core/tableScale.ts:24`, `:31`.
+Citations: `src/core/session/state.ts:84`, `:220`; `src/core/types.ts:320`–`:330`; `src/core/tableZoom.ts:5`, `:16`,
+`:21`, `:48`, `:73`; `src/core/tableScale.ts:24`, `:31`; `src/renderer/src/dm/MapView.ts:773`.
 
 ## Connected to
 

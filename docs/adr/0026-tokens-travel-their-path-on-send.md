@@ -15,7 +15,8 @@ watch it happen on Send, and see during Combat how far each monster has already 
   one undo step, and the Token keeps the Path. Escape cancels; undo while drawing takes back a waypoint.
 - **Still an Unsent Change** (ADR-0010 holds): the Path and its move are Unsent Changes, even a Path back to where the
   Token was. Several Tokens can each hold one until Send. A later drag or arrow-key step of the Token, Revert, or the
-  Send itself drops it. The DM Screen draws each unsent Path as a dashed line with waypoint dots.
+  Send itself drops it. The DM Screen draws each unsent Path as a dashed line with waypoint dots
+  and an arrowhead where the Token will stop, also while it is being drawn.
 - **On Send** each Token whose Send carries a Path glides along its waypoints from where players saw it, at about
   0.2 s per Square and at most about 2 s, all Paths at the same time. Tokens without a Path still jump, as do Tokens
   players had not seen and every Token when the Player Screen snaps. Players never see the Path line. The player model

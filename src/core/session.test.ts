@@ -398,12 +398,14 @@ describe('Effect Markers', () => {
     expectOutline(playerSees(session).effectMarkers[0].outline, [[500, 400], [700, 400], [700, 600], [500, 600]])
   })
 
-  it('fills in a default colour, no label, 5 ft line width and visible to players', () => {
+  it('leaves the colour to the Theme (#422) and fills in no label, 5 ft line width and visible to players', () => {
     const session = sessionWith100pxGrid()
     session.dispatch({ type: 'addEffectMarker', marker: { kind: 'line', origin: { x: 0, y: 0 }, sizeFt: 60 } })
 
     expect(session.dmModel().effectMarkers[0]).toMatchObject({ widthFt: 5, rotation: 0, label: '', hiddenFromPlayers: false })
-    expect(session.dmModel().effectMarkers[0].colour).toMatch(/^#[0-9a-f]{6}$/i)
+    expect(session.dmModel().effectMarkers[0].colour).toBeNull()
+    expect(playerSees(session).effectMarkers[0].colour).toBeNull()
+    expect(Session.load(session.save()).dmModel().effectMarkers[0].colour).toBeNull()
   })
 
   it('keeps an Effect Marker hidden from players on the DM View only', () => {
@@ -836,7 +838,7 @@ describe('saving and loading a .dndsplit Project', () => {
 
     const files = unzipSync(session.save())
     const json = JSON.parse(strFromU8(files['project.json']))
-    expect(json.formatVersion).toBe(28)
+    expect(json.formatVersion).toBe(29)
     expect(Object.keys(files)).toContain(`map-images/${session.dmModel().map!.pieces[0].imageId}.png`)
   })
 

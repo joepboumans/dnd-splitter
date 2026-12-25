@@ -28,7 +28,7 @@ export function markersAsDragged(markers: EffectMarkerView[], dragged: InProgres
   if (!isMarkerChange(dragged)) {
     const { kind, origin, sizeFt, widthFt = DEFAULT_LINE_WIDTH_FT, rotation = 0 } = dragged.marker
     // No label: the size label beside the mouse says it.
-    const view = effectMarkerView({ id: '', kind, origin, sizeFt, widthFt, rotation, colour: '', label: '', hiddenFromPlayers: false }, pixelsPerSquare)
+    const view = effectMarkerView({ id: '', kind, origin, sizeFt, widthFt, rotation, colour: null, label: '', hiddenFromPlayers: false }, pixelsPerSquare)
     return [...markers, { ...view, placer: true }]
   }
   return markers.map((m) => (m.id === dragged.markerId ? draggedMarkerView(m, dragged.changes, pixelsPerSquare) : m))

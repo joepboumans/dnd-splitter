@@ -32,13 +32,14 @@ use it: a Token's Off-Grid move is rounded to 5 ft, the Ruler shows 0.1 ft.
 - Opening another Map, or a Calibration that snaps both ends to one point, drops it, by any Command, Undo included
   (`Session.dispatch`).
 - `RulerDrag` sends one update at a time, the latest next; Esc mid-drag puts the Ruler before it back.
+- Looks: white with a soft dark edge in every Theme, not a Theme role.
 - The ✕ is HTML over the canvas, with a `z-index` above the Note Pins: under them it splits the HTML over the Map into other
   compositor layers (the suspected, unreproduced cause of a black box seen on Linux).
 - `Selection.ruler`: selected alone. Under Tokens and over Effect Markers for a click. Esc removes it when selected, and
   otherwise only when Esc has nothing else to do and no drawer to close (`escapeCloses`).
 
-Citations: `src/core/ruler.ts:15`, `:30`; `src/core/types.ts:154`, `:284`; `src/core/session/index.ts:325`, `:410`, `:1053`,
-`:1329`; `src/main/index.ts:386`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;
+Citations: `src/core/ruler.ts:15`, `:30`; `src/core/types.ts:155`, `:285`; `src/core/session/index.ts:324`, `:409`, `:1052`,
+`:1328`; `src/main/index.ts:391`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;
 `src/renderer/src/dm/escape.ts:24`; `src/renderer/src/render/ruler.ts:12`.
 
 ## Connected to

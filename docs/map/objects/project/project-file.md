@@ -20,18 +20,18 @@ file from a newer app is refused instead of misread.
 
 ## Shape
 
-- `FORMAT_VERSION = 28`; `MIGRATIONS[n]` turns format n into n + 1.
+- `FORMAT_VERSION = 29`; `MIGRATIONS[n]` turns format n into n + 1.
 - Zip entries: `project.json`, `map-images/`, `token-images/`, `condition-icons/`, `handout-images/`,
   `marker-textures/`.
 - `writeProjectFile` / `readProjectFile`; Session's `save()` keeps only images still in use.
 
-Citations: `src/core/projectFile.ts:7`, `:19`, `:226`, `:232`, `:265`, `:286`, `:296`; `src/core/session/index.ts:520`, `:587`.
+Citations: `src/core/projectFile.ts:8`, `:20`, `:243`, `:249`, `:282`, `:303`, `:313`; `src/core/session/index.ts:519`, `:586`.
 
 ## Connected to
 
 - **owns:** nothing; it is the saved form of [Project](project.md).
 - **owned-by:** [Session](session.md) (`save` / `load`, the only importer of this file).
-- **joins:** `src/main/index.ts` reads and writes it (`:102`, `:464`, `:1090`); `src/main/projectStore.ts` autosaves.
+- **joins:** `src/main/index.ts` reads and writes it (`:102`, `:463`, `:1089`); `src/main/projectStore.ts` autosaves.
 - **looks-like-but-is-not:** the Library folder ([Library](../library/library.md)), which has its own schema.
 
 ## If you change this

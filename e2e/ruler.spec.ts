@@ -115,7 +115,7 @@ test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selec
     for (const screen of await both([[105, 443], [315, 443], [525, 443], [210, 443], [420, 443]])) expect(screen.map(isWhite)).toEqual([true, true, true, false, false])
     // On the DM View a handle lies over each end.
     const [handles, noHandles] = await both([[105, 455], [525, 455]])
-    for (const c of handles) expect(c).toEqual([0xff, 0xd3, 0x4d])
+    for (const c of handles) expect(c).toEqual([0xcb, 0xa6, 0xf7])
     for (const c of noHandles) expect(isWhite(c)).toBe(true)
     await shot('fog-selected')
 
@@ -144,7 +144,7 @@ test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selec
     const zoomed = { x: pointer.x + (end.x - pointer.x) * zoom, y: pointer.y + (end.y - pointer.y) * zoom }
     await dm.mouse.move(pointer.x, pointer.y)
     await dm.mouse.wheel(0, 240)
-    await expect.poll(() => pixelsAt(dm, dm, [zoomed])).toEqual([[0xff, 0xd3, 0x4d]])
+    await expect.poll(() => pixelsAt(dm, dm, [zoomed])).toEqual([[0xcb, 0xa6, 0xf7]])
     await remove.click()
     await expect.poll(playersSee).toBeNull()
     await expect(remove).toBeHidden()
@@ -167,7 +167,7 @@ test('Ruler: each end snaps to a corner, an edge midpoint or a centre, whichever
       await expect.poll(playersSee, name).toEqual(ruler(...a, ...b, feet))
       await expect(remove).toBeVisible()
       const [handles, players] = await both([a, b])
-      for (const c of handles) expect(c, name).toEqual([0xff, 0xd3, 0x4d])
+      for (const c of handles) expect(c, name).toEqual([0xcb, 0xa6, 0xf7])
       for (const c of players) expect(isWhite(c), name).toBe(true)
       await shot(`snap-${name}`)
     }
@@ -206,7 +206,7 @@ for (const [name, colour] of [['dark', [15, 15, 25]], ['light', [250, 250, 245]]
         // The distance: white letters edged in black, big, and none of them on the line. Read in a block beside the middle.
         const [x0, y0] = at(0.5)
         const [dx, dy] = { straight: [0, -42], diagonal: [54, -54], between: [-18, -46], upright: [70, 0] }[angle]!
-        const block = Array.from({ length: 60 * 30 }, (_, i): [number, number] => [x0 + dx - 30 + (i % 60), y0 + dy - 15 + Math.floor(i / 60)])
+        const block = Array.from({ length: 80 * 30 }, (_, i): [number, number] => [x0 + dx - 40 + (i % 80), y0 + dy - 15 + Math.floor(i / 80)])
         for (const pixels of await both(block)) {
           expect(pixels.filter(isWhite).length).toBeGreaterThan(200)
           expect(pixels.filter((c) => Math.max(...c) < 12).length).toBeGreaterThan(200)
@@ -338,8 +338,8 @@ test('Ruler: Esc while aiming a Spell or an Effect Marker keeps it, and it stays
     await expect(remove).toBeHidden()
     await fitAgain()
     await drag([105, 105], [245, 385])
-    // Its red, faded until Sent, left of its Label.
-    const tokenAt = async () => (await both([[222, 385]]))[0][0]
+    // Its red, faded until Sent, in the band along its left edge.
+    const tokenAt = async () => (await both([[213, 385]]))[0][0]
     await expect.poll(async () => (([r, g]) => r - g)(await tokenAt())).toBeGreaterThan(50)
     expect(await playersSee()).toEqual(measured)
   }))

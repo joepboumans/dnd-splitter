@@ -1,14 +1,19 @@
-import { Container, Graphics, Text } from 'pixi.js'
+import { CanvasSource, Container, Graphics, Text, Texture, type Mesh } from 'pixi.js'
 import { growthOf, grownMarker } from '../../../core/effectMarkers'
 import type { EffectMarkerView } from '../../../core/types'
-import { markerColour, markerTextureBand } from './markerTextures'
+import { strokeEdged } from './edgedLine'
+import { mapColour } from './mapColours'
+import { MAP_FONT } from './mapFonts'
+import { inwardFade } from './markerBand'
+import { markerColour, markerTextureBand, meshOf } from './markerTextures'
 import { drawPlacer } from './placer'
 
 /**
- * Draws Effect Markers in Map pixels: translucent fill, solid edge, a clear Origin dot and an optional label. With
+ * Draws Effect Markers in Map pixels: a fill that fades inward (#429), solid edge, a clear Origin dot and an optional label. With
  * `animations`, one just placed is drawn as far as it has grown, and its Marker Texture, if any, replaces the edge
  * (#285). A placer has none of that, only its own look (ADR-0008). Returns whether any is still growing, or its texture
  * not ready to be drawn (#286), and so has to be drawn again next frame. One nobody coloured is in its texture's picked colour (#453).
+ * The selected one's edge is in the Theme's selection colour, over its texture if it has one.
  */
 export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixelsPerSquare: number, opts: { animations: boolean; selectedId?: string | null; dm?: boolean }): boolean {
   for (const child of layer.removeChildren()) child.destroy({ children: true })
@@ -25,29 +30,65 @@ export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixel
     const colour = markerColour(marker)
     const faded = opts.dm && marker.hiddenFromPlayers
     const selected = marker.id === opts.selectedId
-    const outlined = () => {
-      const g = new Graphics()
-      return marker.kind === 'sphere' ? g.circle(marker.origin.x, marker.origin.y, marker.radiusPx ?? 0) : g.poly(marker.outline.flatMap((p) => [p.x, p.y]))
-    }
     const texture = opts.animations ? markerTextureBand(marker, pixelsPerSquare) : null
     // A plain line until an upload is read, or a built-in one's shaders are compiled.
     if (texture === 'loading') again = true
     const band = texture === 'loading' ? null : texture
-    let g = outlined().fill({ color: colour, alpha: faded ? 0.12 : 0.3 })
-    layer.addChild(g)
+    const fill = fadingFill(marker, pixelsPerSquare * FADE_SQUARES)
+    if (fill) {
+      fill.tint = colour
+      fill.alpha = faded ? 0.4 : 1
+      layer.addChild(fill)
+    }
     if (band) {
       band.alpha = faded ? 0.5 : 1
-      g = outlined()
-      layer.addChild(band, g)
+      layer.addChild(band)
     }
-    // The selected one keeps its white line, over the texture.
-    if (!band || selected) g.stroke({ color: selected ? 0xffffff : colour, width: Math.max(2, pixelsPerSquare * 0.04), alpha: faded ? 0.5 : 0.95 })
+    const g = new Graphics()
+    layer.addChild(g)
+    const outline = () => (marker.kind === 'sphere' ? g.circle(marker.origin.x, marker.origin.y, marker.radiusPx ?? 0) : g.poly(marker.outline.flatMap((p) => [p.x, p.y])))
+    const width = Math.max(2, pixelsPerSquare * 0.04)
+    // As clear on one hidden from players: its dark edge would show through a paler line.
+    if (selected) strokeEdged(g, width * 0.8, { draw: outline, color: mapColour('map-selection'), width: width * 1.5 })
+    else if (!band) outline().stroke({ color: colour, width, alpha: faded ? 0.5 : 0.95 })
     // Origin: a ringed dot so everyone sees where the effect is measured from.
     const r = pixelsPerSquare * 0.12
     g.beginPath().circle(marker.origin.x, marker.origin.y, r).fill({ color: colour }).stroke({ color: 0xffffff, width: r * 0.45 })
     drawLabel(layer, marker, pixelsPerSquare)
   }
   return again
+}
+
+/** How far in from a marker's edge its fill goes on fading, in Squares. */
+const FADE_SQUARES = 0.6
+/** How strong the fill is at the edge, and from there on inward. */
+const EDGE_ALPHA = 0.55
+const MIDDLE_ALPHA = 0.2
+
+let fade: Texture | null = null
+
+/** The fill of every marker, white to be tinted: from the edge on the left to the middle on the right, which goes on past it. */
+function fadeTexture(): Texture {
+  if (fade) return fade
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 1
+  const context = canvas.getContext('2d')!
+  const image = context.createImageData(canvas.width, 1)
+  for (let x = 0; x < canvas.width; x++) {
+    const left = 1 - x / (canvas.width - 1)
+    // It levels out, so no line shows where the fading ends.
+    image.data.set([255, 255, 255, Math.round(255 * (MIDDLE_ALPHA + (EDGE_ALPHA - MIDDLE_ALPHA) * left ** 2))], x * 4)
+  }
+  context.putImageData(image, 0, 0)
+  fade = new Texture({ source: new CanvasSource({ resource: canvas }) })
+  return fade
+}
+
+/** A marker's fill, strongest at its edge and fading over `depth` inward, so the Map and its name read in the middle; null while it has no size yet. */
+function fadingFill(marker: EffectMarkerView, depth: number): Mesh | null {
+  const inside = inwardFade(marker, depth)
+  return inside && meshOf(inside, fadeTexture())
 }
 
 function drawLabel(layer: Container, marker: EffectMarkerView, pixelsPerSquare: number) {
@@ -63,7 +104,7 @@ export function mapLabel(text: string, fontSize: number): Text {
   return new Text({
     text,
     anchor: 0.5,
-    style: { fill: 0xffffff, fontSize, fontFamily: 'system-ui, sans-serif', fontWeight: '600', stroke: { color: 0x000000, width: fontSize * 0.1875 } },
+    style: { fill: 0xffffff, fontSize, fontFamily: MAP_FONT, fontWeight: '600', stroke: { color: 0x000000, width: fontSize * 0.1875 } },
   })
 }
 

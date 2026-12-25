@@ -24,6 +24,37 @@ const plain: EffectMarkerInput = { kind: 'cube', origin: { x: 300, y: 300 }, siz
 const place = (session: Session, marker: EffectMarkerInput) => session.dispatch({ type: 'addEffectMarker', marker }).createdId!
 const seen = (session: Session) => session.playerModel()!.effectMarkers
 
+describe('the colour of an Effect Marker (#424)', () => {
+  const both = (session: Session) => [session.dmModel().effectMarkers, seen(session)].map(([m]) => [m.colour, !!m.colourPicked])
+  const same = (colour: string | null, picked: boolean) => [[colour, picked], [colour, picked]]
+
+  it("is its damage type's until its texture is repainted, on both screens; one picked stays, that very red included", () => {
+    const { session } = arena()
+    const markerId = place(session, fireball)
+    expect(both(session)).toEqual(same('#e8452c', false))
+
+    session.setMarkerTexture({ damageType: 'fire' }, { builtIn: 'fire', colour: '#2f7dff' })
+    expect(both(session)).toEqual(same('#2f7dff', false))
+
+    session.dispatch({ type: 'updateEffectMarker', markerId, changes: { colour: '#e8452c' } })
+    expect(both(session)).toEqual(same('#e8452c', true))
+    expect(Session.load(session.save()).dmModel().effectMarkers[0]).toMatchObject({ colour: '#e8452c', colourPicked: true })
+  })
+
+  it('goes back to the default with "Use the default colour", which is undoable, at once on the table', () => {
+    const { session } = arena()
+    for (const [marker, byDefault] of [[plain, null], [fireball, '#e8452c']] as const) {
+      const markerId = place(session, { ...marker, colour: '#e040d0' })
+      expect(both(session)).toEqual(same('#e040d0', true))
+      session.dispatch({ type: 'updateEffectMarker', markerId, changes: { colour: null } })
+      expect(both(session)).toEqual(same(byDefault, false))
+      session.dispatch({ type: 'undo' })
+      expect(both(session)).toEqual(same('#e040d0', true))
+      session.dispatch({ type: 'removeEffectMarker', markerId })
+    }
+  })
+})
+
 describe('the Spell and damage type of an Effect Marker', () => {
   it('come with one placed from a Spell, on both screens, and are kept with the Project', () => {
     const { session } = arena()

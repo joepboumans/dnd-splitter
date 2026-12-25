@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { AppStatus } from '../../../shared/api'
 import {
   allThemes,
@@ -6,10 +6,14 @@ import {
   DEFAULT,
   isThemeColour,
   MAIN_ROLES,
+  MAP_ROLES,
+  mapColours,
   READY_MADE_THEMES,
+  ROLE_NAMES,
   THEME_ROLES,
   uniqueThemeName,
   type Appearance,
+  type MapRole,
   type Theme,
   type ThemeRole,
 } from '../../../shared/theme'
@@ -18,26 +22,52 @@ import { isHexColour } from '../../../core/colour'
 import { Dialog, useAsk } from './dialogs'
 import { ColourField, TextField } from './fields'
 
-/** Puts a Theme on the DM View: its colour roles as CSS variables on <html>, and light or dark native controls. */
+/**
+ * Puts a Theme on the DM View's own controls: its colour roles as CSS variables on <html>, and light or dark native
+ * controls. The Map is drawn on a canvas and takes its colours from `MapView.setMapColours`; beside it they are the
+ * same, without transparency.
+ */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement
-  for (const role of THEME_ROLES) root.style.setProperty(`--${role}`, theme.colours[role])
+  const colours = { ...theme.colours, ...mapColours(theme) }
+  for (const role of THEME_ROLES) root.style.setProperty(`--${role}`, colours[role])
   root.style.colorScheme = theme.mode
 }
+
+const isMapRole = (role: ThemeRole): role is MapRole => (MAP_ROLES as readonly ThemeRole[]).includes(role)
+
+/** The Theme editor's sections that fold open under the main colours. */
+const SECTIONS: { title: string; roles: readonly ThemeRole[] }[] = [
+  { title: 'On the Map', roles: MAP_ROLES },
+  { title: 'All colours', roles: THEME_ROLES.filter((role) => !MAIN_ROLES.includes(role) && !isMapRole(role)) },
+]
 
 const isReadyMade = (theme: Theme) => READY_MADE_THEMES.includes(theme)
 
 /**
  * The Appearance dialog (#177): pick a Theme, Customise a copy of it, edit a custom Theme live, and Export or Import
- * Theme files. A device setting: saved in settings.json, never in the Project.
+ * Theme files. A device setting: saved in settings.json, never in the Project. While a colour is dragged, `onDraft` gets
+ * the Theme as it would be, for the DM View only; saving it takes it to the Table View too, and then the draft is null.
  */
-export function AppearanceDialog({ appearance, onClose }: { appearance: Appearance; onClose: () => void }) {
+export function AppearanceDialog({ appearance, onDraft, onClose }: { appearance: Appearance; onDraft: (theme: Theme | null) => void; onClose: () => void }) {
   const ask = useAsk()
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
-  const [allColours, setAllColours] = useState(false)
+  /** The titles of the sections folded open, kept while the DM looks at a ready-made Theme. */
+  const [openSections, setOpenSections] = useState<string[]>([])
   const theme = currentTheme(appearance)
   const names = allThemes(appearance).map((t) => t.name)
-  const save = (next: Appearance) => api.setAppearance(next)
+  /** The last draft given to `onDraft`. */
+  const lastDraft = useRef<Theme | null>(null)
+  const draft = (next: Theme | null) => {
+    lastDraft.current = next
+    onDraft(next)
+  }
+  const save = async (next: Appearance) => {
+    const saved = lastDraft.current
+    await api.setAppearance(next)
+    // Not the draft of a colour the DM began to drag while this was being saved.
+    if (lastDraft.current === saved) draft(null)
+  }
   const replace = (edited: Theme) =>
     save({ themeName: edited.name, custom: appearance.custom.map((t) => (t.name === theme.name ? edited : t)) })
 
@@ -62,19 +92,17 @@ export function AppearanceDialog({ appearance, onClose }: { appearance: Appearan
     setMessage({ text: `Imported “${imported.name}”.` })
   }
 
-  const colourRow = (role: ThemeRole, label: string) => {
-    const value = theme.colours[role]
-    const set = (colour: string) => replace({ ...theme, colours: { ...theme.colours, [role]: colour } })
+  const colourRow = (role: ThemeRole) => {
+    const label = ROLE_NAMES[role]
+    // The Map is drawn without transparency, so its colours always get a colour field.
+    const value = isMapRole(role) ? mapColours(theme)[role] : theme.colours[role]
+    const withColour = (colour: string) => ({ ...theme, colours: { ...theme.colours, [role]: colour } })
+    const set = (colour: string) => replace(withColour(colour))
     return (
       <label key={role} className="field">
         <span>{label}</span>
         {isHexColour(value) ? (
-          <ColourField
-            aria-label={label}
-            value={value}
-            onInput={(colour) => applyTheme({ ...theme, colours: { ...theme.colours, [role]: colour } })}
-            onCommit={set}
-          />
+          <ColourField aria-label={label} value={value} onInput={(colour) => draft(withColour(colour))} onCommit={set} />
         ) : (
           <TextField aria-label={label} value={value} onCommit={(text) => isThemeColour(text) && void set(text)} />
         )}
@@ -135,11 +163,20 @@ export function AppearanceDialog({ appearance, onClose }: { appearance: Appearan
               ))}
             </div>
           </div>
-          {MAIN_ROLES.map(({ role, label }) => colourRow(role, label))}
-          <details open={allColours} onToggle={(e) => setAllColours(e.currentTarget.open)}>
-            <summary>All colours</summary>
-            {THEME_ROLES.filter((role) => !MAIN_ROLES.some((m) => m.role === role)).map((role) => colourRow(role, role))}
-          </details>
+          {MAIN_ROLES.map(colourRow)}
+          {SECTIONS.map(({ title, roles }) => (
+            <details
+              key={title}
+              open={openSections.includes(title)}
+              onToggle={(e) => {
+                const { open } = e.currentTarget
+                setOpenSections((titles) => [...titles.filter((t) => t !== title), ...(open ? [title] : [])])
+              }}
+            >
+              <summary>{title}</summary>
+              {roles.map(colourRow)}
+            </details>
+          ))}
           <button className="danger" onClick={remove}>
             Delete Theme
           </button>

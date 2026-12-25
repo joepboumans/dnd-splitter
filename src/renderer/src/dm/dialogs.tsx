@@ -225,7 +225,7 @@ export function FileDialog({
           Open sample
         </button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
-        <button onClick={onAppearance} title="The DM View's Theme: pick, customise, export or import one">
+        <button onClick={onAppearance} title="The Theme of the DM View and of what is drawn on the Map: pick, customise, export or import one">
           Appearance…
         </button>
       </div>

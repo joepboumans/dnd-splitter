@@ -370,8 +370,8 @@ export class FogLayer {
   }
 
   /**
-   * A mask of where `shapes` (filled white, in Map pixels) are clear of Fog, kept up to date by `tick`: e.g. the Tokens'
-   * discs (`TokenLayer.discs`), to leave the Tokens players can see out of the Effect Markers with an inverse mask.
+   * A mask of where `shapes` (filled white, in Map pixels) are clear of Fog, kept up to date by `tick`: e.g. the Tokens
+   * with their marks (`TokenLayer.shapes`), to leave the Tokens players can see out of the Effect Markers with an inverse mask.
    * Add the mask to the scene; `shapes` is drawn into it, so it goes nowhere else.
    */
   clearOf(shapes: Container): Sprite {

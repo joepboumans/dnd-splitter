@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { areaEffectsOf, areaFromText, damageColour, durationRounds } from './areaEffects'
+import { areaEffectsOf, areaFromText, damageColour, durationRounds, markerFromAreaEffect } from './areaEffects'
 
 describe('areaFromText reads common area phrasings', () => {
   it.each([
@@ -93,9 +93,10 @@ describe('areaEffectsOf', () => {
     expect(areaEffectsOf({ name: 'Scimitar', text: 'Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d6 + 2) slashing damage.' })).toEqual([])
   })
 
-  it('uses the default marker colour without a damage type', () => {
+  it('has no colour of its own without a damage type, so its Effect Marker follows the Theme (#422)', () => {
     const [fog] = areaEffectsOf({ name: 'Spellcasting', text: '1st level: fog cloud' })
-    expect(fog.colour).toBe(damageColour(undefined))
+    expect(fog.colour).toBeNull()
+    expect(markerFromAreaEffect(fog, { origin: { x: 0, y: 0 }, rotation: 0, offGrid: false })).not.toHaveProperty('colour')
     expect(fog.damageType).toBeUndefined()
   })
 })

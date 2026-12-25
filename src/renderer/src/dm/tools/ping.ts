@@ -1,4 +1,4 @@
-// Ping: the Ping tool (K) and Ctrl+click in any tool set off gold ripples on a Token or a Map point, live on both screens.
+// Ping: the Ping tool (K) and Ctrl+click in any tool set off ripples on a Token or a Map point, live on both screens.
 import type { Point } from '../../../../core/types'
 import { emptyPreview, run, type MapTool, type ToolContext } from './context'
 import { tokensAt } from './token'

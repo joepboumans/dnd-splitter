@@ -25,8 +25,8 @@ and moving a piece never resamples it.
 - Geometry: `pieceScale`, `pieceToMap` / `mapToPiece`, `pieceBounds`, `frontPieceAt`; `turnedInPlace` turns it about its
   middle (`pieceCentre`), for Session and the DM View's drag alike. `moveMapPiece` can move and turn it as one step.
 
-Citations: `src/core/session/state.ts:102`; `src/core/mapPieces.ts:22`, `:46`, `:59`, `:67`, `:107`;
-`src/core/session/index.ts:1510`.
+Citations: `src/core/session/state.ts:104`; `src/core/mapPieces.ts:22`, `:46`, `:59`, `:67`, `:107`;
+`src/core/session/index.ts:1509`.
 
 ## Connected to
 

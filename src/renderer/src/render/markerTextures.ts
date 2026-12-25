@@ -3,9 +3,10 @@
 import { CanvasSource, Mesh, MeshGeometry, Texture, type Renderer } from 'pixi.js'
 import type { DamageType } from '../../../core/areaEffects'
 import type { EffectMarkerView } from '../../../core/types'
-import { drawnTexture, frameRects, isBuiltIn, isUpload, shownColour, type BuiltInMarkerTexture, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTexture } from '../../../core/markerTexture'
+import { drawnTexture, frameRects, isBuiltIn, isUpload, type BuiltInMarkerTexture, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTexture } from '../../../core/markerTexture'
 import { api } from '../api'
 import { liveAspect, liveState, liveStrip } from './liveTextures'
+import { mapColour } from './mapColours'
 import { liveBandSquares, markerBand, outwardBand, type Band } from './markerBand'
 
 /** How wide the band of a Marker Texture made of frames is, in Squares; it lies over the outline. */
@@ -60,7 +61,7 @@ export function setMarkerTextures({ spells, damageTypes }: ChosenMarkerTextures)
 }
 
 /** The colour a marker's fill, plain line and Origin dot are drawn in, whether or not its Marker Texture is. */
-export const markerColour = (marker: EffectMarkerView): string => shownColour(marker, drawnTexture(marker, chosen))
+export const markerColour = (marker: EffectMarkerView): string => marker.colour ?? mapColour('map-marker')
 
 /** The Marker Texture a marker's outline has: one drawn live, or its frames; 'loading' until it can be drawn; null for a plain line, also when it cannot. */
 function outlineOf(marker: EffectMarkerView): { live: BuiltInMarkerTexture } | { frames: Texture[] } | 'loading' | null {
@@ -107,10 +108,16 @@ export function markerTextureBand(marker: EffectMarkerView, pixelsPerSquare: num
 /** A band showing the texture `now` gives. */
 function bandMesh(band: Band | null, now: (mesh: Mesh, renderer: Renderer) => Texture): Mesh | null {
   if (!band) return null
-  const geometry = new MeshGeometry({ positions: new Float32Array(band.positions), uvs: new Float32Array(band.uvs), indices: new Uint32Array(band.indices) })
-  const mesh = new Mesh({ geometry, texture: Texture.EMPTY })
+  const mesh = meshOf(band, Texture.EMPTY)
   // Runs with each frame drawn, before it, so it pauses with the window.
   mesh.onRender = (renderer) => (mesh.texture = now(mesh, renderer))
+  return mesh
+}
+
+/** A mesh of a band's own, gone with it. */
+export function meshOf(band: Band, texture: Texture): Mesh {
+  const geometry = new MeshGeometry({ positions: new Float32Array(band.positions), uvs: new Float32Array(band.uvs), indices: new Uint32Array(band.indices) })
+  const mesh = new Mesh({ geometry, texture })
   // Pixi leaves a mesh's own geometry behind when the mesh is destroyed.
   mesh.once('destroyed', () => geometry.destroy(true))
   return mesh

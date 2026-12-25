@@ -27,10 +27,10 @@ refuses to overwrite assets of an already published release, and publishes a dra
 
 1. `new Updates(autoUpdater, …, app.isPackaged)`: auto-download, install on quit, no prereleases
    (`src/main/index.ts:96`; `src/main/updates.ts:15`).
-2. `updates.start(settings.checkForUpdates)` at ready (`src/main/index.ts:1112`; `src/main/updates.ts:40`).
+2. `updates.start(settings.checkForUpdates)` at ready (`src/main/index.ts:1120`; `src/main/updates.ts:40`).
 3. `update-downloaded` → `readyVersion` → `sendStatus` (`src/main/updates.ts:31`).
 4. DM: `dm:check-for-updates` → `check()`; `dm:restart-to-install` → `quitAndInstall`; `dm:set-check-for-updates`
-   (`src/main/index.ts:571`, `:577`, `:579`).
+   (`src/main/index.ts:577`, `:583`, `:585`).
 5. Release: tag `v*` → workflow builds a draft (`.github/workflows/release.yml:1`, `:8`, `:31`); feed: `package.json` `build.publish`.
 
 ## If you change this

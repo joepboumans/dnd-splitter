@@ -19,28 +19,35 @@ must show now. So they are never Unsent Changes, Revert keeps them, and the Tabl
 current markers, not `SentState`. While the DM drags one on the Shown Map, players see the drag (`MarkerDrag`), kept
 outside `PrepState` and the saved file; it reserves the id the placed marker then gets, so it does not flicker.
 A new one being aimed is a placer (`EffectMarkerView.placer`, never on a placed marker): `drawMarkers` has
-`drawPlacer` draw it on both screens (`markersAsDragged` on the DM View): one blue, a solid line and
+`drawPlacer` draw it on both screens (`markersAsDragged` on the DM View): in the Theme's `map-placer`, a solid line with a dark edge and
 Origin dot, with mist from a shader shared by every placer, fixed to the Map and still while Animations are off.
 `MarkerFades` never fades it.
 
 ## Shape
 
-- `EffectMarker`: `kind` (`sphere`, `cone`, `line`, `cube`), `origin`, `sizeFt`, `widthFt`, `rotation`, `colour`, `label`,
+- `EffectMarker`: `kind` (`sphere`, `cone`, `line`, `cube`), `origin`, `sizeFt`, `widthFt`, `rotation`, `colour` (only one the DM picked), `label`,
   `hiddenFromPlayers`, `expiry` (ends at a turn in Combat, ADR-0013), `casterTokenId` or `casterPcId` (for Concentration;
   `Session.load` drops a PC that is no id, and players never get either),
   `spellId` and `damageType` (for its [Marker Texture](marker-texture.md); `Session.load` drops a `damageType` that
-  is none). While `colour` is exactly the default, the texture's picked colour shows in its place (`shownColour`,
-  `src/core/markerTexture.ts:104`; `markerColour`, `src/renderer/src/render/markerTextures.ts:63`).
+  is none).
+- `EffectMarkerView.colour` is what it shows in, worked out once in `Session` by `shownColour` (`src/core/markerTexture.ts:104`):
+  the picked one, else its Marker Texture's, else its damage type's, else null, the Theme's (ADR-0037). `markerColour`
+  (`src/renderer/src/render/markerTextures.ts:64`) fills that in on the Map. `colourPicked` shows "Use the default
+  colour", which is `updateEffectMarker` with `colour: null`.
 - Commands in `applyMarkers`: `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` (on any Map),
   `showInProgressEffectMarker` (`undo: 'none'`; main sends only the player model for it).
+- Looks (#429): `drawMarkers` fills it strongest at its edge, fading over 0.6 Square inward (`inwardFade`, one mesh per
+  marker), under a plain edge line or its Marker Texture. The selected one's edge line, on the DM View only, is in the
+  Theme's selection colour with a dark edge, over the texture. Tokens clear of Fog are drawn above markers, on both
+  screens, with their rings and Condition Icons: markers leave out just those shapes (`TokenLayer.shapes`).
 - Origins snap to half Squares (`snapToHalfSquare`); outline from `effectOutline`.
 - Players: `markersPlayersSee`, less hidden ones; a deleted Shown Map's markers stay until the next Send.
 - Expired markers move to `MapState.endedMarkers` so Previous turn can bring them back.
 
-Citations: `src/core/session/state.ts:27`, `:166`, `:340`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
-`src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:115`; `src/core/session/index.ts:162`, `:396`, `:597`,
-`:1292`, `:1611`; `src/main/index.ts:386`; `src/renderer/src/render/markers.ts:13`;
-`src/renderer/src/render/placer.ts:81`;
+Citations: `src/core/session/state.ts:27`, `:168`, `:342`; `src/core/session/markers.ts:9`, `:21`, `:37`, `:44`;
+`src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:116`; `src/core/session/index.ts:163`, `:395`, `:596`,
+`:1291`, `:1611`; `src/main/index.ts:391`; `src/renderer/src/render/markers.ts:18`, `:63`;
+`src/renderer/src/render/placer.ts:82`;
 `src/renderer/src/dm/tools/markerDrag.ts:26`; `src/renderer/src/player/transition.ts:76`.
 
 ## Connected to
@@ -55,6 +62,7 @@ Citations: `src/core/session/state.ts:27`, `:166`, `:340`; `src/core/session/mar
 
 - **Hits:** `markerView` in both models, `src/renderer/src/render/markers.ts`, the marker tools and
   `src/renderer/src/dm/EffectMarkerBox.tsx`, Combat expiry in `src/core/session/combat.ts`, `e2e/effectMarkers.spec.ts`,
+  `e2e/forgedMarkers.spec.ts` (its looks),
   `e2e/liveMarkerDrag.spec.ts`, `e2e/markerTextures.spec.ts` (the placer).
 - **Does not hit:** [Unsent Changes](../screens/unsent-changes.md) or `SentState`.
 

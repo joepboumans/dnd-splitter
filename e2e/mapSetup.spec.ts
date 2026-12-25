@@ -160,10 +160,10 @@ test('a right-click turns a Map Piece, during a drag too as one undo step; a rig
     await expect.poll(pieces).toEqual(hall())
 
     // During a drag: the preview turns at once, and one Undo takes back the move and the turn.
-    const gold = [255, 211, 77]
-    const isGold = async (x: number, y: number) => {
+    const selection = [203, 166, 247] // Default's
+    const isSelected = async (x: number, y: number) => {
       const at = onPage(x, y)
-      return (await dmPixel(dm, at)).every((c, i) => Math.abs(c - gold[i]) < 40)
+      return (await dmPixel(dm, at)).every((c, i) => Math.abs(c - selection[i]) < 40)
     }
     await dm.mouse.move(middle.x, middle.y)
     await dm.mouse.down()
@@ -172,8 +172,8 @@ test('a right-click turns a Map Piece, during a drag too as one undo step; a rig
     await dm.mouse.down({ button: 'right' })
     await dm.mouse.up({ button: 'right' })
     // Turned about its middle and 2 Squares to the right, its left edge is at 280 (Map pixels) and its top at -140.
-    await expect.poll(() => isGold(280, 210)).toBe(true)
-    // A screenshot (isGold's too) sends the page a move from the hidden screen's own cursor, so put the mouse back.
+    await expect.poll(() => isSelected(280, 210)).toBe(true)
+    // A screenshot (isSelected's too) sends the page a move from the hidden screen's own cursor, so put the mouse back.
     await dm.mouse.move(to.x, to.y)
     if (shots) await dm.screenshot({ path: `${shots}/turn-mid-drag.png` })
     expect(await pieces()).toEqual(hall())

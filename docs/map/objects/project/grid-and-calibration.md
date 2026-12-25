@@ -28,7 +28,7 @@ the DM View's drag previews both use it, so what the DM sees mid-drag is what Se
 - Default: 70 px per Square.
 
 Citations: `src/core/types.ts:29`; `src/core/grid.ts:8`, `:11`, `:19`, `:26`, `:31`, `:41`; `src/core/mapSize.ts:12`;
-`src/core/session/index.ts:102`.
+`src/core/session/index.ts:103`.
 
 ## Connected to
 

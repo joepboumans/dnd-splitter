@@ -30,7 +30,8 @@ it.
 3. Draw Areas with **Polygon** (P) or **Rectangle** (B). **Edit corners** (E) moves the corners of the selected
    Area. Corners snap to the Grid. To place a corner Off-Grid, Shift-click it while drawing a Polygon, or Shift-drag
    it in Edit corners. Right-click or Backspace removes the last Polygon corner. If one Area is selected, new
-   Shapes join it. Otherwise each new Shape makes a new Area. New Areas start hidden.
+   Shapes join it. Otherwise each new Shape makes a new Area. New Areas start hidden. A hidden Area's outline has small
+   ticks on the side it hides, and an Inverse Area's outline is dashed.
 4. In play, double-click an Area to reveal or hide it with the **Select** tool (S, the default). A single click only
    selects. Shift-click selects several Areas so you can reveal them together from the right panel. Drag empty space
    to pan.
@@ -57,21 +58,21 @@ it.
 
    Effect Markers reach the Table View window as you change them, without a Send, and fade in and out as they appear and
    disappear. Players see a drag while it happens, and pressing Esc mid-drag restores their screen. While you aim a
-   new marker, both screens show it as blue mist with a solid blue edge; its own colour comes once you place it. Turn on **Hidden
-   from players** to prepare a marker out of sight.
+   new marker, both screens show it as drifting mist with a solid edge, in the Theme's colour for it; its own colour comes
+   once you place it. Turn on **Hidden from players** to prepare a marker out of sight.
 
    A placed marker grows in from its Origin; a line or cube stretches out from that side at full width. One from a spell or
    action that deals fire, cold, lightning, acid, necrotic, radiant, poison or psychic damage has that as its moving
    outline: flames, ice crystals, bolts, slime, fog and so on, drawn from the edge of its area outward, so the edge is where the area ends.
    The outline is narrower on small markers, such as a 5 ft wide line, to leave the Squares beside them in sight.
-   **Animations** in the Table View settings turns both off, and stills the blue mist, on both screens at once.
+   **Animations** in the Table View settings turns both off, and stills the mist, on both screens at once.
 
    To change the outlines, open the Library's **Textures** tab. Each damage type can have any of the ten built-in ones,
    Darkness and Smoke included, or a plain line where that is its default. Its colour field repaints it, for green or blue
    fire: dark parts stay dark and the brightest stay white, and **Original** brings its own colours back. The preview shows
    a colour while you pick it; markers on both screens change once you close the picker. A marker still in its default
    colour is filled with the picked colour too, so blue fire has a blue fill, also with Animations off; one you gave another
-   colour keeps that. To use your own art, press
+   colour keeps that, until you press **Use the default colour** beside it. To use your own art, press
    **Upload…** on a damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for
    a still), type how many frames it has, check the preview and press **Save**. An upload keeps its own colours. It
    stays in the list as **Your upload** while you use a built-in texture, so you can choose it again; a new upload replaces
@@ -90,8 +91,8 @@ it.
    in a straight line to 0.1 ft. Then you are back in Select: drag an end or the line to change the Ruler, and
    press Delete, Esc or its ✕ to remove it. There is one at a time, and it is never saved.
 8. In the Table View settings, pick the Table Display or Windowed and press **Show Table View**. Then press **Send to
-   table** whenever players should see your changes. Apart from Effect Markers and the Ruler, the Table View window
-   changes only on Send. It stays black until the first Send, and goes black again when you open a Project or import a
+   table** whenever players should see your changes. Apart from Effect Markers, the Ruler, Pings, Combat and
+   the Theme, the Table View window changes only on Send. It stays black until the first Send, and goes black again when you open a Project or import a
    Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes, and the Areas
    list tags Areas that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and
    leaves Effect Markers as they are.
@@ -150,9 +151,12 @@ monitor's number in its top-left corner to help you choose. The app remembers yo
 window Fullscreen on the Table Display, or Windowed next to the DM View. Picking another Table Display while the window
 is shown moves it there. Escape on a Fullscreen Table View window switches it to Windowed.
 
-**Appearance…** in the File dialog picks the DM View's Theme: Default, Dark, Light, Parchment or High contrast. A first
+**Appearance…** in the File dialog picks the Theme: Default, Dark, Light, Parchment or High contrast. It colours the DM
+View and, on both screens at once, what is drawn on the Map. A first
 start is in Default, and an update from v1.3.0 or older moves you from Dark to Default once; pick Dark again and it stays.
-**Customise** makes a copy to edit, and **Export…** and **Import…** share a Theme as a `.theme.json` file; colours
+**Customise** makes a copy to edit: four main colours, and the rest under **On the Map** and **All colours**, which fold
+open. While you pick a colour only the DM View follows; players see the colour you end on, once you close the picker.
+**Export…** and **Import…** share a Theme as a `.theme.json` file; colours
 missing from a file are Dark's. The Theme is kept on this computer, not in the Project.
 
 ## Development

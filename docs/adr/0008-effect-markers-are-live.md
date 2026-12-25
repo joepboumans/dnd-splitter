@@ -2,7 +2,7 @@
 
 _Amended for [#285](https://github.com/joepboumans/dnd-splitter/issues/285): while a new Effect Marker is aimed or
 dragged out, both screens draw its placer: its shape, size and place in one magic blue, a solid line around drifting
-mist, without its own colour or Marker Texture. With Animations off the mist stands still.
+mist, without its own colour or Marker Texture. With Animations off the mist stands still. (ADR-0037: the blue is now the Theme's colour for the placer.)
 The click or release takes the placer away at once and the real marker grows in, so placing it looks different from
 aiming it. An Effect Marker already placed keeps its look while it is moved, resized or turned._
 

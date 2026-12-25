@@ -7,6 +7,7 @@ import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { FilterChips } from './LibraryFiltersPanel'
+import { markerColour } from './mapColoursContext'
 import { SpellEditor } from './SpellEditor'
 import { spellSummary } from './spellSearch'
 
@@ -100,7 +101,7 @@ export function LibrarySpellsTab({
               <button className="icon small" aria-label={`Place ${title}`} onClick={() => onPlace(spell)} title={`Place ${title}\nThen click the Map. Esc cancels.`}>
                 <MapPinIcon size={14} />
               </button>
-              <span className="token-swatch" style={{ background: damageColour(spell.damageType) }} title={spell.damageType ?? 'No damage type'} />
+              <span className="token-swatch" style={{ background: markerColour(damageColour(spell.damageType)) }} title={spell.damageType ?? 'No damage type'} />
               <span className="name" onClick={() => setSelectedId(spell.id === selectedId ? null : spell.id)} title="Click to see the Spell">
                 {title}
                 {!query.trim() && recent.has(spellKey(spell.name)) && <span className="muted small"> · recent</span>}

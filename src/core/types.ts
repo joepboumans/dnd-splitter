@@ -82,7 +82,8 @@ export interface EffectMarkerInput {
   widthFt?: number
   /** Degrees clockwise from pointing right (cone, line and cube only). */
   rotation?: number
-  colour?: string
+  /** The colour the DM picked; null, or left out on a new one, for its default. */
+  colour?: string | null
   label?: string
   hiddenFromPlayers?: boolean
   /**
@@ -130,8 +131,8 @@ export interface TokenChanges {
   name?: string
   /** The short name players see, such as G1. */
   label?: string
-  /** `#rrggbb`. */
-  colour?: string
+  /** `#rrggbb`; null goes back to its default: its Stat Block's, else the Theme's. */
+  colour?: string | null
   hiddenFromPlayers?: boolean
 }
 
@@ -527,14 +528,20 @@ export interface EffectMarkerView {
   sizeFt: number
   widthFt: number
   rotation: number
-  colour: string
+  /**
+   * What it shows in: the colour picked for it, else its Marker Texture's, else its damage type's (`shownColour`). Null:
+   * none of these, so it is drawn in the Theme's colour for Effect Markers (ADR-0037).
+   */
+  colour: string | null
+  /** Set when the DM picked `colour` for this marker, so "Use the default colour" can undo that. */
+  colourPicked?: true
   label: string
   hiddenFromPlayers: boolean
   /** Set when it ends with a turn in Combat (ADR-0013). */
   expiry?: EffectMarkerExpiry
   /** The wall-clock time in ms (`Date.now()`) it was placed, for it to grow in; unset for one the Project was opened with. */
   placedAt?: number
-  /** A new one still being aimed or dragged out: both screens draw the blue placer instead of its own look (ADR-0008). */
+  /** A new one still being aimed or dragged out: both screens draw the placer instead of its own look (ADR-0008). */
   placer?: true
   /** What picks its Marker Texture: see `EffectMarkerInput.spellId`. */
   spellId?: string
@@ -549,8 +556,9 @@ export interface EffectMarkerView {
 export interface PlayerTokenView {
   id: string
   label: string
-  colour: string
-  /** The Token Image to draw (see `Session.tokenImageBytes`), or null for a coloured circle. */
+  /** What it shows in: the colour picked for it, else its Stat Block's. Null: neither, so it is drawn in the Theme's (ADR-0037). */
+  colour: string | null
+  /** The Token Image to draw (see `Session.tokenImageBytes`), or null for a dark disc. */
   imageId: string | null
   /** Map pixels. */
   centre: Point
@@ -598,6 +606,8 @@ export interface DmTokenMarks extends TokenMarks {
 /** A Token as the DM View shows it. */
 export interface TokenView extends PlayerTokenView {
   name: string
+  /** Set when the DM picked `colour` for this Token, so "Use the default colour" can undo that. */
+  colourPicked?: true
   size: CreatureSize
   hiddenFromPlayers: boolean
   /** Whether players would see it if Sent now: not hidden from players and not under Fog. Drawn faded when false. */

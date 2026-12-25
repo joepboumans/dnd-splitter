@@ -120,7 +120,7 @@ The interface is set in three font families, each under the SIL Open Font Licens
 | Font | Used for | Copyright |
 | --- | --- | --- |
 | [Commissioner](https://github.com/kosbarts/Commissioner) | Text | Copyright 2019 The Commissioner Project Authors (https://github.com/kosbarts/Commissioner) |
-| [Space Grotesk](https://github.com/floriankarsten/space-grotesk) | Headings and names | Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk) |
+| [Space Grotesk](https://github.com/floriankarsten/space-grotesk) | Headings and names, and text on the Map | Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk) |
 | [Space Mono](https://github.com/googlefonts/spacemono) | Numbers | Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono) |
 
 ### SIL Open Font License Version 1.1

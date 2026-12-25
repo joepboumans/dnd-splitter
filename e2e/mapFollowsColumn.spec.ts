@@ -40,6 +40,9 @@ async function openMap(app: ElectronApplication, dm: Page, full = false) {
   await expect.poll(async () => (await mapOnPage(dm)) !== null).toBe(true)
 }
 
+/** How far the Areas' outline, 2 px with a dark edge of 1.25 px to each side (#428), covers the Map along its border, at every zoom. */
+const OUTLINE = 2.25
+
 /** The canvas has caught up with the size of the Map's column. */
 const canvasFillsColumn = (dm: Page) =>
   expect.poll(() => dm.evaluate(() => {
@@ -53,7 +56,7 @@ const column = async (dm: Page) => (await dm.locator('.map-host').boundingBox())
 /**
  * Where the DM sees the Map, read from the window's pixels: its left and right edge along a line at 40% of the
  * column's height, clear of the boxes in its corners, and its top and bottom edge down the middle of what is seen.
- * Null while no Map shows.
+ * The Areas' outline hides the outermost pixels of the Map, so it is added. Null while no Map shows.
  */
 async function mapOnPage(dm: Page) {
   const col = await column(dm)
@@ -68,7 +71,7 @@ async function mapOnPage(dm: Page) {
   const x = col.x + across[0] + (across[1] - across[0]) * 0.45
   const down = await ends(Array.from({ length: Math.floor(col.height) }, (_, i) => ({ x, y: col.y + i })))
   if (!down) return null
-  return { left: col.x + across[0], right: col.x + across[1], top: col.y + down[0], bottom: col.y + down[1] }
+  return { left: col.x + across[0] - OUTLINE, right: col.x + across[1] + OUTLINE, top: col.y + down[0] - OUTLINE, bottom: col.y + down[1] + OUTLINE }
 }
 
 /** The Map as the DM sees it, once two looks in a row agree. */

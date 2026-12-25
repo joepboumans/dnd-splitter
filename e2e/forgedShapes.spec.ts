@@ -291,7 +291,7 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
     await check()
   }))
 
-test('Notes take the fonts, corners and shadows too, in the drawer and in a Note window; the Map’s labels keep theirs (#418)', async () => {
+test('Notes take the fonts, corners and shadows too, in the drawer and in a Note window (#418)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-forged-e2e-'))
   writeFileSync(join(folder, 'Plans.md'), '# The marsh\n\nBeware the goblins.\n\n![[Clue]]\n\nLast line.\n')
   writeFileSync(join(folder, 'Clue.md'), 'A torn map.\n')
@@ -332,8 +332,8 @@ test('Notes take the fonts, corners and shadows too, in the drawer and in a Note
       await expect(win).toHaveCSS('box-shadow', (await themeShadow(dm))(0, 9, 36))
       if (shots) await dm.screenshot({ path: join(shots, 'forged-note-window.png') })
 
-      // What stands on the Map gets its font with the Map (#425).
-      await expect(dm.locator('.note-pin .pin-label')).toHaveCSS('font-family', /^system-ui/)
+      // A name on the Map is in the Map's font (#425).
+      await expectFont(dm, dm.locator('.note-pin .pin-label'), HEADING)
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

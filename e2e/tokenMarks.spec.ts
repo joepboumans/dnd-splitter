@@ -3,7 +3,7 @@ import { mapFit, openNarrowCombatTracker, showTableViewWindow, startCombat, wind
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
-test('Token marks: the DM sees the turn halo, both screens show Wounds live, players lose them when the DM hides its health, and Wounds outlast Combat', () =>
+test('Token marks: the DM sees the turn ring, both screens show Wounds live, players lose them when the DM hides its health, and Wounds outlast Combat', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const tracker = await openNarrowCombatTracker(dm)
@@ -29,11 +29,8 @@ test('Token marks: the DM sees the turn halo, both screens show Wounds live, pla
     await startCombat(dm)
     await expect.poll(marks).toEqual({ active: true, health: null })
 
-    // On its turn the Token has a gold halo outside its HP ring (a Small Token is 70 Map pixels across).
-    await expect.poll(async () => {
-      const [r, g, b] = await dmPixel(dm, onPage(315 + 46, 315))
-      return r > 200 && g > 150 && b < 120
-    }).toBe(true)
+    // On its turn the Token has a ring in the Theme's colour outside its HP ring (a Small Token is 70 Map pixels across).
+    await expect.poll(() => dmPixel(dm, onPage(315 + 46, 315))).toEqual([249, 226, 175])
 
     // Damage reaches players at once, without Send.
     await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
@@ -42,10 +39,10 @@ test('Token marks: the DM sees the turn halo, both screens show Wounds live, pla
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
     await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })
     // Both screens draw its Wounds and no Bloodied or Looking Rough badge: no other mark is drawn.
-    // The two unnamed Graphics are the disc and its edge.
+    // The two unnamed Graphics are the disc and its band.
     const labels = (page: typeof dm) => page.evaluate(() => window.__tokenLayer!.inspect().labels.sort())
-    await expect.poll(() => labels(dm)).toEqual(['Graphics', 'Graphics', 'hpRing', 'label', 'marks', 'turn', 'wounds'])
-    await expect.poll(() => labels(player)).toEqual(['Graphics', 'Graphics', 'label', 'marks', 'turn', 'wounds'])
+    await expect.poll(() => labels(dm)).toEqual(['Graphics', 'Graphics', 'hpRing', 'label', 'marks', 'turn', 'turnPoints', 'wounds'])
+    await expect.poll(() => labels(player)).toEqual(['Graphics', 'Graphics', 'label', 'marks', 'turn', 'turnPoints', 'wounds'])
     const tokenId = await player.evaluate(() => window.__playerModel!.tokens[0].id)
     await expect.poll(() => wounds(player)).toEqual({ [tokenId]: 'Bloodied' })
     await expect.poll(() => wounds(dm)).toEqual({ [tokenId]: 'Bloodied' })
@@ -73,7 +70,7 @@ test('Token marks: the DM sees the turn halo, both screens show Wounds live, pla
       await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })
     }
 
-    // End combat keeps the Wounds and the DM's HP ring, without the turn halo (#269).
+    // End combat keeps the Wounds and the DM's HP ring, without the turn ring (#269).
     await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'endCombat' }))
     await expect.poll(marks).toEqual({ active: false, health: 'Bloodied' })
     await expect.poll(() => labels(dm)).toEqual(['Graphics', 'Graphics', 'hpRing', 'label', 'marks', 'wounds'])

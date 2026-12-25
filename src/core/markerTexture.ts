@@ -98,12 +98,11 @@ export function textureOf({ spellId, damageType }: Pick<EffectMarkerView, 'spell
 export const drawnTexture = (marker: Pick<EffectMarkerView, 'spellId' | 'damageType'>, chosen: MarkerTextures): MarkerTexture | null => textureOf(marker, chosen)?.texture ?? null
 
 /**
- * The colour an Effect Marker with this Marker Texture shows in (#453): the texture's picked colour while nobody coloured
- * the marker, else the marker's own. Until #424 stores that nobody did, exactly its default colour counts as not picked.
+ * The colour an Effect Marker with this Marker Texture shows in (#453, ADR-0037): the one picked for the marker, else the
+ * texture's picked colour, else its damage type's; null without any, for the Theme's.
  */
-export function shownColour({ colour, damageType }: Pick<EffectMarkerView, 'colour' | 'damageType'>, texture: MarkerTexture | null): string {
-  const picked = isBuiltIn(texture) ? texture.colour : undefined
-  return picked && colour === damageColour(damageType) ? picked : colour
+export function shownColour({ colour, damageType }: { colour?: string; damageType?: DamageType }, texture: MarkerTexture | null): string | null {
+  return colour ?? (isBuiltIn(texture) ? texture.colour : undefined) ?? damageColour(damageType)
 }
 
 /** The folder, in the Library and in a Project file, holding the uploaded sprite sheets, one `<id>.png` each. */

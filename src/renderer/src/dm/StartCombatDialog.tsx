@@ -26,6 +26,7 @@ import type { DmViewModel } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { Dialog } from './dialogs'
 import { DragGrip } from './DragGrip'
+import { tokenColour } from './mapColoursContext'
 import { useRowDrag, type LineProps } from './rowDrag'
 import { clickModifiers, clickToSelect, type MultiSelection } from './multiSelect'
 
@@ -145,7 +146,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
                 key={l.row.id}
                 row={l.row}
                 inGroup={drag.isLifted(`row:${l.row.id}`) ? !!drag.gapGroup : l.inGroup}
-                colour={tokenOf(l.row.id)?.colour ?? null}
+                colour={tokenOf(l.row.id) ? tokenColour(tokenOf(l.row.id)!.colour) : null}
                 unseen={tokenOf(l.row.id)?.visibleToPlayers === false}
                 picked={pickedIds.includes(l.row.id)}
                 onPick={(e) => l.row.kind === 'monster' && l.row.takesPart && setPicked(clickToSelect(picked, l.row.id, pickable, clickModifiers(e)))}

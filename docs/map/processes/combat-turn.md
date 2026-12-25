@@ -31,7 +31,7 @@ Concentrating mark brought back takes back the removal offer its ending raised.
 2. `stepMovement`; forward only: `refreshAtTurnStart` (`src/core/combat.ts:250`).
 3. `stepDurations`: Conditions, every Map's markers and Concentrating marks via `stepTurnEnds`; `offerCastMarkers` for
    marks that ended; `endedNotice` (`src/core/session/combat.ts:775`).
-4. One undo step for the Project (`undo: 'project'`, `src/core/session/index.ts:196`).
+4. One undo step for the Project (`undo: 'project'`, `src/core/session/index.ts:197`).
 
 ## If you change this
 

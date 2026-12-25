@@ -5,11 +5,14 @@ import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
 import type { TableViewWindowModel, Point, Rect } from '../../../core/types'
+import { currentTheme, mapColours } from '../../../shared/theme'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { paceFrames } from '../render/frames'
 import { drawGrid } from '../render/grid'
+import { setMapColours } from '../render/mapColours'
+import { mapFontsReady } from '../render/mapFonts'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
@@ -35,8 +38,10 @@ declare global {
 }
 
 async function start() {
+  setMapColours(mapColours(currentTheme(api.initialAppearance)))
   const stage = document.getElementById('stage')!
   const app = new Application()
+  const fonts = mapFontsReady()
   await app.init({
     resizeTo: stage,
     background: '#000000',
@@ -46,6 +51,7 @@ async function start() {
     resolution: window.devicePixelRatio || 1,
   })
   paceFrames(app)
+  await fonts
   stage.appendChild(app.canvas)
 
   const world = new Container()
@@ -61,7 +67,7 @@ async function start() {
   // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
   // clear of Fog. So the Fog hides Tokens, markers show over it as ever, and a Token players see is above a marker.
   // The Ruler and Pings go on top: the Ruler shows over Fog, and players only get the Pings on what they can see.
-  const tokensClearOfFog = fog.clearOf(tokens.discs)
+  const tokensClearOfFog = fog.clearOf(tokens.shapes)
   markers.setMask({ mask: tokensClearOfFog, inverse: true })
   world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, tokensClearOfFog, ruler.view, pings.view)
   world.mask = clip
@@ -203,6 +209,10 @@ async function start() {
     animations = animate
     receive(next)
     render()
+  })
+  // Only the colours change: what moves or fades goes on.
+  api.onTheme((theme) => {
+    if (setMapColours(mapColours(theme))) render()
   })
   app.ticker.add((ticker) => {
     tokens.tick(ticker.deltaMS)

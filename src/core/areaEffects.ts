@@ -52,7 +52,8 @@ export interface AreaEffect {
   sizeFt: number
   /** Lines only. */
   widthFt?: number
-  colour: string
+  /** Its damage type's; null without one: the Theme's (ADR-0037). */
+  colour: string | null
   damageType?: DamageType
   /** Set when it is a Spell's, which may have its own Marker Texture. */
   spellId?: string
@@ -70,9 +71,6 @@ export interface AreaEffect {
   concentration?: { rounds?: number }
 }
 
-/** The marker colour without a damage type: the Effect Marker tools' default orange. */
-export const NO_DAMAGE_COLOUR = '#ff7a1a'
-
 const DAMAGE_COLOURS: Record<DamageType, string> = {
   acid: '#a3c814',
   bludgeoning: '#9aa0a6',
@@ -89,9 +87,11 @@ const DAMAGE_COLOURS: Record<DamageType, string> = {
   thunder: '#7d6bf0',
 }
 
-/** The Effect Marker colour for a damage type: fire red, cold blue, poison green and so on. */
-export function damageColour(damageType: DamageType | undefined): string {
-  return damageType ? DAMAGE_COLOURS[damageType] : NO_DAMAGE_COLOUR
+/** The Effect Marker colour for a damage type: fire red, cold blue, poison green and so on; null without one. */
+export function damageColour(damageType: DamageType): string
+export function damageColour(damageType: DamageType | undefined): string | null
+export function damageColour(damageType: DamageType | undefined): string | null {
+  return damageType ? DAMAGE_COLOURS[damageType] : null
 }
 
 export const isDamageType = (value: unknown): value is DamageType => (DAMAGE_TYPES as readonly unknown[]).includes(value)
@@ -326,8 +326,8 @@ export function placeAreaEffect(
 }
 
 /**
- * The Effect Marker an area effect places: named after it, coloured by its damage type, lasting as it lasts. It is cast by
- * `caster`, or by nobody.
+ * The Effect Marker an area effect places: named after it, of its damage type, which colours it, lasting as it lasts. It
+ * is cast by `caster`, or by nobody.
  */
 export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacement, caster?: Caster): EffectMarkerInput {
   const { durationRounds, durationAt } = effect
@@ -344,7 +344,6 @@ export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacemen
     sizeFt: effect.sizeFt,
     ...(effect.widthFt ? { widthFt: effect.widthFt } : {}),
     rotation: placement.rotation,
-    colour: effect.colour,
     label: effect.label,
     ...(effect.spellId ? { spellId: effect.spellId } : {}),
     ...(effect.damageType ? { damageType: effect.damageType } : {}),
