@@ -1,6 +1,7 @@
 import { renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { fileDialog, panelButton, rightPanel, tableViewSettingsDialog } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -11,11 +12,11 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
 
     // Project files live behind the Tool Rail's File button, not in the sidebar; the window title carries the
     // Project's name and save status (ADR-0033).
-    await expect(dm.locator('.sidebar').getByRole('button', { name: 'Save as…' })).toHaveCount(0)
+    await expect(rightPanel(dm).getByRole('button', { name: 'Save as…' })).toHaveCount(0)
     await expect(dm).toHaveTitle('Dialog test — All changes saved')
 
-    const file = dm.getByRole('dialog', { name: 'File' })
-    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    const file = fileDialog(dm)
+    await panelButton(dm, 'File').click()
     await expect(file).toBeVisible()
     await expect(file.getByText('Dialog test')).toBeVisible()
     await expect(file.getByText(/Not saved to a file yet/)).toBeVisible()
@@ -25,7 +26,7 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     await dm.keyboard.press('Escape')
     await expect(file).toBeHidden()
 
-    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    await panelButton(dm, 'File').click()
     await expect(file).toBeVisible()
     await dm.mouse.click(5, 300)
     await expect(file).toBeHidden()
@@ -34,12 +35,12 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     await app.evaluate(({ dialog }) => {
       dialog.showOpenDialog = (async () => ({ canceled: true, filePaths: [] })) as typeof dialog.showOpenDialog
     })
-    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    await panelButton(dm, 'File').click()
     await file.getByRole('button', { name: 'Open…' }).click()
     await expect(file).toBeHidden()
 
     // A save error shows as a toast and a warning dot on the File button.
-    const dot = dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'File', exact: true }).locator('.warning-dot')
+    const dot = panelButton(dm, 'File').locator('.warning-dot')
     await expect(dot).toHaveCount(0)
     // With a file in place of the unsaved-Projects folder, the next autosave fails (Windows has no read-only folders).
     const unsaved = join(await app.evaluate(({ app }) => app.getPath('userData')), 'unsaved')
@@ -61,11 +62,11 @@ test('the Table View settings button opens its dialog', () =>
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
 
-    await expect(dm.locator('.sidebar').getByRole('button', { name: 'Show Table View' })).toHaveCount(0)
-    await expect(dm.locator('.sidebar').getByRole('group', { name: 'Grid' })).toHaveCount(0)
+    await expect(rightPanel(dm).getByRole('button', { name: 'Show Table View' })).toHaveCount(0)
+    await expect(rightPanel(dm).getByRole('group', { name: 'Grid' })).toHaveCount(0)
 
-    const settings = dm.getByRole('dialog', { name: 'Table View settings' })
-    await dm.getByRole('button', { name: 'Table View settings', exact: true }).click()
+    const settings = tableViewSettingsDialog(dm)
+    await panelButton(dm, 'Table View settings').click()
     await expect(settings).toBeVisible()
     await expect(settings.getByRole('button', { name: 'Show Table View' })).toBeVisible()
     await expect(settings.getByLabel('Table Display')).toBeVisible()
@@ -122,8 +123,8 @@ test('the Table View settings button opens its dialog', () =>
 
 test('in the File dialog Updates is Automatic or Manual, and Check now says what it found (#281)', () =>
   withApp(async (_app, dm) => {
-    const file = dm.getByRole('dialog', { name: 'File' })
-    await dm.getByRole('button', { name: 'File', exact: true }).click()
+    const file = fileDialog(dm)
+    await panelButton(dm, 'File').click()
     const updates = file.getByRole('group', { name: 'Updates' })
     await expect(updates.getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'true')
 

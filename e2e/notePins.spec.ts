@@ -2,6 +2,7 @@ import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { openNotes } from './dmPanels'
 import { mapFit, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -20,8 +21,7 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
         },
         { path: folder, png },
       )
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const tree = dm.getByRole('complementary', { name: 'Notes' }).getByRole('list', { name: 'Notes folder' })
+      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
       // The drawer pushes the Map aside.
       await expect(tree.getByRole('button', { name: 'Bob', exact: true })).toBeVisible()
       const fit = await mapFit(dm, 600, 400)

@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { IPC } from '../src/shared/api'
 import { READY_MADE_THEMES, THEME_ROLES } from '../src/shared/theme'
+import { fileDialog, openFile, toolRail } from './dmPanels'
 import { resizeDm, settled, startCombat, tick, withApp } from './electronApp'
+import { contrast, rgba } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -16,8 +18,7 @@ const LIGHT_BG = 'rgb(244, 245, 248)'
 
 /** Opens Appearance from the File dialog. */
 async function openAppearance(dm: Page) {
-  await dm.getByRole('button', { name: 'File', exact: true }).click()
-  await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
+  await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
   return dm.getByRole('dialog', { name: 'Appearance' })
 }
 
@@ -48,9 +49,8 @@ test('the DM picks a ready-made Theme, customises it, exports and imports Theme 
 
       // Appearance is in the File dialog; it opens in the File dialog's place.
       await expect(dm.getByRole('button', { name: 'Appearance', exact: true })).toHaveCount(0)
-      await dm.getByRole('button', { name: 'File', exact: true }).click()
-      await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
-      await expect(dm.getByRole('dialog', { name: 'File' })).toHaveCount(0)
+      await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
+      await expect(fileDialog(dm)).toHaveCount(0)
       const dialog = dm.getByRole('dialog', { name: 'Appearance' })
       await tick(dialog.getByRole('radio', { name: 'Light', exact: true }))
       await expect(dm.locator('body')).toHaveCSS('background-color', LIGHT_BG)
@@ -126,7 +126,7 @@ test('a first start is in the Default Theme, with no other colours before it (#4
   withApp(async (app, dm) => {
     await expect(dm.locator('body')).toHaveCSS('background-color', DEFAULT_BG)
     await expect(dm.locator('body')).toHaveCSS('color', 'rgb(205, 214, 244)')
-    await expect(dm.locator('.rail')).toHaveCSS('background-color', 'rgb(24, 24, 37)')
+    await expect(toolRail(dm)).toHaveCSS('background-color', 'rgb(24, 24, 37)')
     await expect(dm.locator('html')).toHaveCSS('color-scheme', 'dark')
 
     // What shows before the page's script runs: the window's own background, then the style sheet's colours.
@@ -315,14 +315,6 @@ test('a colour dragged while the last one is still being saved keeps showing (#4
 
 test('“No Map yet.” and the Lair bar’s Used can be read in every ready-made Theme (#420)', () =>
   withApp(async (_app, dm) => {
-    /** The WCAG contrast of `text`'s colour on `ground`, both as the browser writes a colour. */
-    const contrast = (text: string, ground: string) => {
-      const [a, b] = [text, ground].map((colour) => {
-        const [r, g, b] = colour.match(/[\d.]+/g)!.slice(0, 3).map((v) => Number(v) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
-      })
-      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-    }
     const css = (el: Locator, property: string) => el.evaluate((el, property) => getComputedStyle(el).getPropertyValue(property), property)
     const inEveryTheme = async (check: (theme: string) => Promise<void>) => {
       for (const { name } of READY_MADE_THEMES) {
@@ -335,7 +327,7 @@ test('“No Map yet.” and the Lair bar’s Used can be read in every ready-mad
 
     // The canvas paints the Map's background, the same near-black (#101216) in every Theme.
     await inEveryTheme(async (theme) => {
-      expect.soft(contrast(await css(dm.getByText('No Map yet.'), 'color'), 'rgb(16, 18, 22)'), `No Map yet. in ${theme}`).toBeGreaterThanOrEqual(4.5)
+      expect.soft(contrast(rgba(await css(dm.getByText('No Map yet.'), 'color')), [16, 18, 22]), `No Map yet. in ${theme}`).toBeGreaterThanOrEqual(4.5)
       if (shots) await dm.screenshot({ path: `${shots}/no-map-${theme}.png` })
     })
 
@@ -354,7 +346,7 @@ test('“No Map yet.” and the Lair bar’s Used can be read in every ready-mad
       await expect(used).toHaveAttribute('aria-pressed', pressed)
       await inEveryTheme(async (theme) => {
         const colour = await css(used, 'color')
-        expect.soft(contrast(colour, await css(bar, 'background-color')), `Used, pressed ${pressed}, in ${theme}`).toBeGreaterThanOrEqual(4.5)
+        expect.soft(contrast(rgba(colour), rgba(await css(bar, 'background-color'))), `Used, pressed ${pressed}, in ${theme}`).toBeGreaterThanOrEqual(4.5)
         expect.soft(await css(used, 'border-top-color'), `its edge, pressed ${pressed}, in ${theme}`).toBe(colour)
         if (shots) await bar.screenshot({ path: `${shots}/lair-used-${pressed}-${theme}.png` })
       })

@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { FiveECondition } from '../src/core/conditions'
 import type { Command, Point } from '../src/core/types'
-import { mapFollowed, pickEffectMarkerTool, pickTheme, settled, withApp } from './electronApp'
+import { pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
+import { mapFollowed, pickTheme, settled, withApp } from './electronApp'
 import { combatantIds, drawArt, drawSheets, MAPS, openWindows, px, type Sheet, SIZES, slug, SQUARE } from './pictures'
 import { dispatch as dispatchFrom, onScreen } from './pixels'
 
@@ -87,7 +88,7 @@ const SCENES: Record<string, Scene> = {
       await dm.keyboard.press('t')
       await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeHidden()
       await click(selected)
-      await expect(dm.getByRole('region', { name: 'Detail window' })).toContainText('Bandit 1')
+      await expect(selectedDetails(dm)).toContainText('Bandit 1')
     },
     closeUps: {
       'turn-ring': { at: px(14.2, 4), reach: [2.2, 2.2], screens: ['dm', 'table'] },
@@ -163,7 +164,7 @@ const SCENES: Record<string, Scene> = {
         await dm.keyboard.press('Escape')
         await dm.mouse.up()
         await dm.keyboard.press('Escape')
-        await expect(dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Select', exact: true })).toHaveAttribute('aria-pressed', 'true')
+        await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
       }
     },
     closeUps: {

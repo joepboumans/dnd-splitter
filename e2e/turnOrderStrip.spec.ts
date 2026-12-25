@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { pickTheme, tableViewSettings, showTableViewWindow, startCombat, windowFor, withApp, settled } from './electronApp'
-import { coloursIn, dispatch, hex, is, pixelsAt } from './pixels'
+import { openTableViewSettings, selectedDetails } from './dmPanels'
+import { pickTheme, showTableViewWindow, startCombat, windowFor, withApp, settled } from './electronApp'
+import { coloursIn, dispatch, hex, is, pixelsAt, rgb, rgba } from './pixels'
 import { solidPng } from './pngFixture'
 
 /** A 700 x 700 Map revealed all over, with `count` Goblin Tokens on it; returns the Area's id. */
@@ -29,8 +30,7 @@ const shots = process.env.E2E_SHOTS
 const SIDE = { npc: '#b3261e', friendly: '#0f7a3a', lair: '#555555', pc: '#3d8bfd' }
 const HEALTH = { Healthy: '#3fb950', Hurt: '#e3c341', Bloodied: '#f0883e', 'Looking Rough': '#f85149', Dead: '#8b8b8b' }
 const [NEAR_BLACK, WHITE] = ['#11111b', '#ffffff']
-const channels = (colour: string) => [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16))
-const css = (colour: string) => `rgb(${channels(colour).join(', ')})`
+const css = (colour: string) => `rgb(${rgb(colour).join(', ')})`
 
 /**
  * One Combatant of every kind on a Map of one `ground` colour, with the Strip on the bottom edge and the Ogre taking
@@ -150,7 +150,7 @@ test('each card is its side’s colour, its name at the start in near-black or w
 
     // The Round card stays dark with light text, its number in the font for numbers.
     const round = player.locator('.turn-order-strip .round')
-    const [behind, written] = await round.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color].map((c) => c.match(/\d+/g)!.map(Number)))
+    const [behind, written] = (await round.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color])).map((c) => rgba(c).slice(0, 3))
     expect(Math.max(...behind)).toBeLessThan(60)
     expect(Math.min(...written)).toBeGreaterThan(200)
     await expect(round.locator('.round-number')).toHaveCSS('font-family', /^"?Space Mono/)
@@ -1128,7 +1128,7 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     expect(await box(strip)).toEqual(onLeft)
 
     // The DM picks another edge in the Table View settings.
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     await settings.getByRole('group', { name: 'Turn Order Strip edge' }).getByRole('button', { name: 'Bottom' }).click()
     await expect.poll(async () => (await box(strip)).y).toBeGreaterThan(screen.height / 2)
     const onBottom = await box(strip)
@@ -1264,7 +1264,7 @@ test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Table 
     const before = await box(card)
     const textBefore = await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
 
-    const settings = await tableViewSettings(dm)
+    const settings = await openTableViewSettings(dm)
     const size = settings.getByRole('group', { name: 'Strip size' })
     await expect(size.getByRole('button', { name: '1×' })).toHaveAttribute('aria-pressed', 'true')
     await size.getByRole('button', { name: '2×' }).click()
@@ -1297,7 +1297,7 @@ test('a Goblin marked Friendly gets a green card on the Table View window, and i
     const row = tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Goblin 1', exact: true })
     await expect(row.getByRole('img', { name: 'Friendly' })).toHaveCount(0)
     await row.locator('.row-name').click()
-    const friendly = dm.getByRole('region', { name: 'Detail window' }).getByRole('button', { name: 'Friendly: Goblin 1' })
+    const friendly = selectedDetails(dm).getByRole('button', { name: 'Friendly: Goblin 1' })
     await friendly.click()
     await expect(friendly).toHaveAttribute('aria-pressed', 'true')
     await expect(card).toHaveCSS('background-color', css(SIDE.friendly))

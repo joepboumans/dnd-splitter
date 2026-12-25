@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { libraryDrawer, notesDrawer, openNotes, panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -13,8 +14,7 @@ test('the DM opens a Note as one live view, follows a wikilink, types a heading,
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       await expect(tree.getByRole('button')).toHaveText(['NPCs', 'Bob the Barkeep', 'Session 1'])
 
@@ -45,7 +45,7 @@ test('the DM opens a Note as one live view, follows a wikilink, types a heading,
       await editor.press('Enter')
       await editor.pressSequentially('Owes Lila 5 gp.')
       // L types into the Note rather than opening the Library.
-      await expect(dm.getByRole('complementary', { name: 'Library' })).toHaveCount(0)
+      await expect(libraryDrawer(dm)).toHaveCount(0)
       await editor.press('Control+s')
       // The file stays plain Markdown, changed only where the DM edited: the double space and the list stay as written.
       await expect.poll(() => readFileSync(join(folder, 'NPCs', 'Bob the Barkeep.md'), 'utf8')).toBe('# Bob\n\nSells  ale.\n\n- [x] Pay Bob\n- [x] Meet Bob\n## Debts\nOwes Lila 5 gp.')
@@ -61,9 +61,9 @@ test('the Notes drawer pops out over the Map, moves, docks again when dropped on
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const notesButton = dm.getByRole('button', { name: 'Notes', exact: true })
+      const notesButton = panelButton(dm, 'Notes')
       await notesButton.click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = notesDrawer(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       // Docked: the Notes take the right panel's place.
       await expect(drawer).toHaveClass(/docked/)
@@ -136,8 +136,7 @@ test('the DM drags the docked header out to pop the drawer out and back to the e
         },
         { path: folder, map },
       )
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       await expect(drawer).toHaveClass(/docked/)
 
       // Dragged a little, the docked drawer stays docked; pulled out over the Map, it pops out mid-drag.
@@ -209,8 +208,7 @@ test('editing a CRLF Note keeps its CRLF line endings; Ctrl+S with no edits writ
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Inn' }).click()
       const editor = drawer.getByRole('textbox', { name: 'Note text' })
       await expect(editor.getByRole('heading', { level: 1 })).toHaveText('The Inn')
@@ -241,8 +239,7 @@ test('unsaved edits survive a move, and keeping them leaves the tree and the Not
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       await tree.getByRole('button', { name: 'Bob' }).click()
       const editor = drawer.getByRole('textbox', { name: 'Note text' })
@@ -294,8 +291,7 @@ test('the DM manages Notes in the tree: New Note here named in place, drag into 
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
 
       // Right-click a folder, New Note here, and type its name in place.
@@ -352,8 +348,7 @@ test('Undo of a New Note never loses text, and the tree forgets its Undo when th
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await dm.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
       const newNote = async (name: string) => {
         await tree.getByRole('button', { name: 'Inbox' }).click({ button: 'right' })

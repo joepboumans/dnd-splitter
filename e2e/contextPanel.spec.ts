@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pickTool, rightPanel } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -13,9 +14,8 @@ test('the right panel shows the selection, else the tool options, else the Areas
       await api.dispatch({ type: 'addArea', name: 'Crypt', shapes: [{ kind: 'rectangle', from: { x: 350, y: 350 }, to: { x: 630, y: 630 } }] })
       await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'cone', origin: { x: 350, y: 70 }, sizeFt: 15, widthFt: 5 } })
     }, png)
-    const sidebar = dm.locator('.sidebar')
+    const sidebar = rightPanel(dm)
     const region = (name: string) => sidebar.getByRole('region', { name, exact: true })
-    const tool = (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true })
 
     // Select tool, nothing selected: both lists, with reveal toggles and Unsent tags on Areas.
     await expect(region('Areas')).toBeVisible()
@@ -55,11 +55,11 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await expect(area.getByRole('heading', { name: 'Old crypt' })).toBeVisible()
 
     // A drawing tool with an Area selected says where the next Shape goes.
-    await tool('Rectangle').click()
+    await pickTool(dm, 'Rectangle')
     await expect(area.getByText('Adds a Shape to Old crypt.')).toBeVisible()
 
     // Several Areas: bulk Reveal/Hide. Shift-click the Entrance hall on the Map, at map point (140, 105).
-    await tool('Select').click()
+    await pickTool(dm, 'Select')
     const hall = (await mapFit(dm)).onCanvas(140, 105)
     await dm.locator('.map-host canvas').click({ position: hall, modifiers: ['Shift'] })
     const areas = region('Selected Areas')

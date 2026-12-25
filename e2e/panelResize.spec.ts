@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { closeLibrary, libraryDrawer, openLibrary, rightPanel } from './dmPanels'
 import { mapPoint, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -39,7 +40,7 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
     }
     await expect.poll(mapFitted).toBe(true)
 
-    const sidebar = dm.locator('.sidebar')
+    const sidebar = rightPanel(dm)
     const rightEdge = dm.getByRole('separator', { name: 'Resize the right panel' })
     const startWidth = (await box(sidebar)).width
     await dragBy(dm, rightEdge, -150)
@@ -58,8 +59,7 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
     await dm.keyboard.press('ArrowLeft')
     await expect.poll(async () => (await box(sidebar)).width).toBe(440)
 
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    const drawer = dm.getByRole('complementary', { name: 'Library' })
+    const drawer = await openLibrary(dm)
     await expect(drawer).toBeVisible()
     // The drawer opens on the right, in the right panel's place; the Map is fitted beside it.
     await expect.poll(mapFitted).toBe(true)
@@ -68,7 +68,7 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
     // Its inner edge is its left one: dragged right, it gets narrower.
     await dragBy(dm, libraryEdge, 60)
     await expect.poll(async () => (await box(drawer)).width).toBeCloseTo(drawerWidth - 60, 0)
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
+    await closeLibrary(dm)
 
     // The Combat Tracker, left of the Map, gets wider when its right edge is dragged right.
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
@@ -82,9 +82,9 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
     // The widths are app settings: the DM View gets them back after a reload, as after a restart.
     await dm.reload()
     await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await expect.poll(async () => (await box(dm.locator('.sidebar'))).width).toBe(440)
-    await dm.getByRole('button', { name: 'Library', exact: true }).click()
-    await expect.poll(async () => (await box(dm.getByRole('complementary', { name: 'Library' }))).width).toBeCloseTo(drawerWidth - 60, 0)
+    await expect.poll(async () => (await box(rightPanel(dm))).width).toBe(440)
+    await openLibrary(dm)
+    await expect.poll(async () => (await box(libraryDrawer(dm))).width).toBeCloseTo(drawerWidth - 60, 0)
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('t')
     await expect.poll(async () => (await box(dm.getByRole('complementary', { name: 'Combat Tracker' }))).width).toBeCloseTo(trackerWidth + 100, 0)

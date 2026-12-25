@@ -7,6 +7,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
+import { closeLibrary, openLibrary, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -35,9 +36,8 @@ const answerDialog = (app: ElectronApplication, path: string | null) =>
 const asked = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { asked: { times: number; title: string } }).asked)
 
 const box = async (l: Locator) => (await l.boundingBox())!
-const detailOf = (dm: Page) => dm.getByRole('region', { name: 'Detail window' })
-const sheetOf = (dm: Page) => detailOf(dm).getByRole('article', { name: 'Character Sheet of Bran' })
-const optionsOf = (dm: Page) => detailOf(dm).getByRole('region', { name: 'Combat options of Bran' })
+const sheetOf = (dm: Page) => selectedDetails(dm).getByRole('article', { name: 'Character Sheet of Bran' })
+const optionsOf = (dm: Page) => selectedDetails(dm).getByRole('region', { name: 'Combat options of Bran' })
 const turnBoxOf = (dm: Page) => dm.getByRole('region', { name: 'Turn box' })
 const turnOptionsOf = (dm: Page) => turnBoxOf(dm).getByRole('region', { name: 'Combat options on Bran’s turn' })
 const row = (dm: Page, name: string) => dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name, exact: true })
@@ -53,7 +53,7 @@ async function selectedBran(dm: Page) {
   await openTracker(dm)
   await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addPc', name: 'Bran' }))
   await row(dm, 'Bran').click()
-  await expect(detailOf(dm)).toBeVisible()
+  await expect(selectedDetails(dm)).toBeVisible()
 }
 
 /** A Theme role's colour as the browser computes it, to compare with. */
@@ -98,17 +98,17 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
   withApp(async (app, dm) => {
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    const importButton = detailOf(dm).getByRole('button', { name: 'Import sheet…' })
+    const importButton = selectedDetails(dm).getByRole('button', { name: 'Import sheet…' })
     // Without a sheet: one button with its icon, under the PC's own controls, in the Theme's colours.
-    await expectInside(detailOf(dm), importButton)
+    await expectInside(selectedDetails(dm), importButton)
     await expect(importButton).toHaveCSS('background-color', await role(dm, 'panel-2'))
     await expect(importButton).toHaveCSS('color', await role(dm, 'text'))
     await expectInside(importButton, importButton.locator('svg'))
     expect((await box(importButton.locator('svg'))).width).toBeGreaterThanOrEqual(12)
-    const removePc = await box(detailOf(dm).getByRole('button', { name: 'Remove PC' }))
+    const removePc = await box(selectedDetails(dm).getByRole('button', { name: 'Remove PC' }))
     expect((await box(importButton)).y).toBeGreaterThanOrEqual(removePc.y + removePc.height)
     if (shots) await dm.screenshot({ path: `${shots}/no-sheet-window.png` })
-    if (shots) await detailOf(dm).screenshot({ path: `${shots}/no-sheet.png` })
+    if (shots) await selectedDetails(dm).screenshot({ path: `${shots}/no-sheet.png` })
     await importButton.click()
     const sheet = sheetOf(dm)
     await expect(sheet).toBeVisible()
@@ -160,12 +160,12 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
     await expect(sheet.getByRole('region', { name: 'Not read' })).toHaveCount(0)
 
     // Looks, in the narrowest Detail window: nothing sticks out or overlaps, in the Theme's colours.
-    expect((await box(detailOf(dm))).width).toBeLessThanOrEqual(280)
+    expect((await box(selectedDetails(dm))).width).toBeLessThanOrEqual(280)
     await expectTidy(sheet, stats)
     await expectTidy(sheet, skills)
     await expectTidy(sheet, sheet.getByRole('region'))
     // Above it the two import buttons, then the line that says where the sheet came from.
-    const importer = detailOf(dm).locator('.pc-character-sheet')
+    const importer = selectedDetails(dm).locator('.pc-character-sheet')
     const [again, other, source] = [importer.getByRole('button', { name: 'Re-import' }), importer.getByRole('button', { name: 'Other PDF…' }), importer.locator('.sheet-source')]
     await expect(source).toHaveText(/^brannor\.pdf, imported .+ \(sheet version 13\.2\.3\+241220\)$/)
     await expectTidy(importer, again.or(other).or(source).or(sheet))
@@ -178,15 +178,15 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
     await expect(source).toHaveCSS('color', await role(dm, 'muted'))
     expect((await box(sheet)).y).toBeGreaterThanOrEqual((await box(source)).y + (await box(source)).height)
     // The sheet makes the window scroll down, which must not make it scroll sideways too.
-    expect(await dm.locator('.detail-window').evaluate((e) => [e.scrollHeight > e.clientHeight, e.scrollWidth - e.clientWidth])).toEqual([true, 0])
+    expect(await selectedDetailsBox(dm).evaluate((e) => [e.scrollHeight > e.clientHeight, e.scrollWidth - e.clientWidth])).toEqual([true, 0])
     await expect(sheet).toHaveCSS('color', await role(dm, 'text'))
     await expect(sheet.getByRole('heading', { name: 'Brannor Vale' })).toHaveCSS('color', await role(dm, 'heading'))
     await expect(skills.getByRole('img', { name: 'proficient' }).first()).toHaveCSS('color', await role(dm, 'gold'))
-    expect((await box(sheet)).y).toBeGreaterThan((await box(detailOf(dm).getByRole('button', { name: 'Re-import' }))).y)
+    expect((await box(sheet)).y).toBeGreaterThan((await box(selectedDetails(dm).getByRole('button', { name: 'Re-import' }))).y)
     if (shots) {
       await sheet.screenshot({ path: `${shots}/character-sheet-narrow.png` })
-      await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 420))
-      await expect.poll(async () => (await box(detailOf(dm))).width).toBeGreaterThan(400)
+      await setDetailsWidth(dm, 420)
+      await expect.poll(async () => (await box(selectedDetails(dm))).width).toBeGreaterThan(400)
       await sheet.screenshot({ path: `${shots}/character-sheet-wide.png` })
       await dm.screenshot({ path: `${shots}/character-sheet-window.png` })
     }
@@ -197,7 +197,7 @@ test('a sheet imported from a PC’s Detail window shows the whole Character She
     await expect(folded.getByRole('button')).toHaveCount(4)
     await dm.keyboard.press('Control+z')
     await expect(sheet).toHaveCount(0)
-    await expect(detailOf(dm).getByRole('button', { name: 'Import sheet…' })).toBeVisible()
+    await expect(selectedDetails(dm).getByRole('button', { name: 'Import sheet…' })).toBeVisible()
   }))
 
 /** Each part of the Combat options with its rows' texts, in the order drawn. */
@@ -212,7 +212,7 @@ test('a PC’s Combat options come first in its Detail window: slots, Actions, B
     // Without a Character Sheet there is nothing of it.
     await expect(options).toHaveCount(0)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     await expect(options).toBeVisible()
     const slots = options.getByRole('list', { name: 'Spell slots' })
     await expect(slots.getByRole('listitem')).toHaveText(['1st', '2nd', '3rd'])
@@ -238,20 +238,20 @@ test('a PC’s Combat options come first in its Detail window: slots, Actions, B
     // and the sheet, nothing clipped or overlapping, in the Theme's colours.
     const rows = options.getByRole('listitem')
     for (const width of [280, 400]) {
-      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
-      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      await setDetailsWidth(dm, width)
+      await expect(selectedDetailsBox(dm)).toHaveCSS('width', `${width}px`)
       await expectTidy(options, rows)
       await expectTidy(options, slots.or(options.getByRole('region')))
       for (const item of await rows.all()) await expectInside(options, item)
-      const [o, name, stats] = [await box(options), await box(detailOf(dm).getByRole('textbox', { name: 'PC name Bran' })), await box(sheetOf(dm).locator('.cs-stats'))]
+      const [o, name, stats] = [await box(options), await box(selectedDetails(dm).getByRole('textbox', { name: 'PC name Bran' })), await box(sheetOf(dm).locator('.cs-stats'))]
       expect(o.y + o.height).toBeLessThanOrEqual(name.y)
       expect(o.y + o.height).toBeLessThanOrEqual(stats.y)
       await expectDownwards([slots, ...(await options.getByRole('region').all())])
-      expect(await dm.locator('.detail-window').evaluate((e) => [e.scrollTop, e.scrollWidth - e.clientWidth])).toEqual([0, 0])
+      expect(await selectedDetailsBox(dm).evaluate((e) => [e.scrollTop, e.scrollWidth - e.clientWidth])).toEqual([0, 0])
       if (shots) await dm.screenshot({ path: `${shots}/combat-options-${width}.png` })
     }
     // At the default width all of it is in view, and an attack is one line.
-    await expectInside(dm.locator('.detail-window'), options)
+    await expectInside(selectedDetailsBox(dm), options)
     expect((await box(options)).y + (await box(options)).height).toBeLessThanOrEqual(await dm.evaluate(() => window.innerHeight))
     expect((await box(rows.filter({ hasText: 'Mace' }))).height).toBeLessThan(30)
     await expect(options.getByRole('heading', { name: 'Actions', exact: true })).toHaveCSS('color', await role(dm, 'heading'))
@@ -262,7 +262,7 @@ test('a PC’s Combat options come first in its Detail window: slots, Actions, B
     // In Combat too, above the initiative and Conditions.
     await startCombat(dm)
     await expect(options).toBeVisible()
-    const initiative = await box(detailOf(dm).getByRole('spinbutton', { name: 'Initiative of Bran' }))
+    const initiative = await box(selectedDetails(dm).getByRole('spinbutton', { name: 'Initiative of Bran' }))
     expect((await box(options)).y + (await box(options)).height).toBeLessThanOrEqual(initiative.y)
     if (shots) await dm.screenshot({ path: `${shots}/combat-options-in-combat.png` })
   }))
@@ -273,7 +273,7 @@ test('a limited-use feature sits with the action of its name or its source, else
     writeFileSync(pdf, await characterSheetPdf({ ...FIGHTER_SORCERER, omit: [/^SpellSlots/] }))
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     const options = optionsOf(dm)
     await expect(options).toBeVisible()
     await expect(options.getByRole('list', { name: 'Spell slots' })).toHaveCount(0)
@@ -301,7 +301,7 @@ test('a caster’s spells are small buttons by level under their casting time, a
     writeFileSync(pdf, await characterSheetPdf(BARD))
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     const options = optionsOf(dm)
     await expect(options).toBeVisible()
     const part = (name: string) => options.getByRole('region', { name, exact: true })
@@ -331,9 +331,9 @@ test('a caster’s spells are small buttons by level under their casting time, a
     const holdPerson = part('Actions').getByRole('button', { name: 'Hold Person' })
     const details = options.getByRole('group', { name: 'Hold Person' })
     for (const width of [280, 400]) {
-      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
-      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
-      expect(await dm.locator('.detail-window').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      await setDetailsWidth(dm, width)
+      await expect(selectedDetailsBox(dm)).toHaveCSS('width', `${width}px`)
+      expect(await selectedDetailsBox(dm).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
       await expectTidy(options, options.getByRole('listitem'))
       await expectTidy(options, buttons)
       await expectTidy(options, options.getByRole('group', { name: LEVEL }).or(missing))
@@ -392,7 +392,7 @@ test('a caster’s spells are small buttons by level under their casting time, a
     await expect(spark).toHaveCount(0)
     await expect(options).toBeVisible()
     await dm.keyboard.press('Escape')
-    await expect(detailOf(dm)).toHaveCount(0)
+    await expect(selectedDetails(dm)).toHaveCount(0)
     // It does not come back open.
     await row(dm, 'Bran').click()
     await expect(options).toBeVisible()
@@ -404,7 +404,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     await resizeDm(app, dm, 1280, 800)
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     await expect(sheetOf(dm)).toBeVisible()
     // A Project saved before the app read action lines: it has neither those nor where a feature came from.
     const saved = join(folder, 'fight.dndsplit')
@@ -437,7 +437,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     await expectTidy(options, notice.or(options.getByRole('region')))
     if (shots) await dm.screenshot({ path: `${shots}/combat-options-old.png` })
 
-    await detailOf(dm).getByRole('button', { name: 'Re-import' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
     await expect(notice).toHaveCount(0)
     expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Reactions'])
     await expect(options.getByRole('button', { name: 'Fireball', exact: true })).toBeVisible()
@@ -477,7 +477,7 @@ test('the button next to Add PC makes a PC from a sheet, named after the charact
     await answerDialog(app, pdf)
     await fromSheet.click()
     await expect(row(dm, 'Brannor Vale')).toBeVisible()
-    await expect(detailOf(dm).getByRole('article', { name: 'Character Sheet of Brannor Vale' })).toBeVisible()
+    await expect(selectedDetails(dm).getByRole('article', { name: 'Character Sheet of Brannor Vale' })).toBeVisible()
   }))
 
 test('a PC made from a sheet during Combat joins it, with the cursor in its initiative box', () =>
@@ -490,7 +490,7 @@ test('a PC made from a sheet during Combat joins it, with the cursor in its init
     await tracker.getByRole('button', { name: 'PC from sheet…' }).click()
     const joined = tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Brannor Vale', exact: true })
     await expect(joined).toBeVisible()
-    const initiative = detailOf(dm).getByRole('spinbutton', { name: 'Initiative of Brannor Vale' })
+    const initiative = selectedDetails(dm).getByRole('spinbutton', { name: 'Initiative of Brannor Vale' })
     await expect(initiative).toBeFocused()
     await expect(initiative).toHaveClass(/missing/)
     if (shots) await dm.screenshot({ path: `${shots}/pc-from-sheet-in-combat.png` })
@@ -505,7 +505,7 @@ test('a sheet from a path the app does not follow says its changes cannot be che
     // The same local file, written the way a path to another computer starts.
     const distant = process.platform === 'win32' ? `\\\\?\\${pdf}` : `/${pdf}`
     await answerDialog(app, distant)
-    const detail = detailOf(dm)
+    const detail = selectedDetails(dm)
     await detail.getByRole('button', { name: 'Import sheet…' }).click()
     await expect(sheetOf(dm)).toContainText('Level 6')
     const notice = detail.getByRole('status')
@@ -526,7 +526,7 @@ test('the Detail window says when the PDF changed since the import, and Re-impor
   withApp(async (app, dm) => {
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    const detail = detailOf(dm)
+    const detail = selectedDetails(dm)
     await detail.getByRole('button', { name: 'Import sheet…' }).click()
     await expect(sheetOf(dm)).toContainText('Level 6')
     const notice = detail.getByRole('status')
@@ -563,7 +563,7 @@ test('a moved PDF is no error; Re-import then asks for it, and a failed import l
   withApp(async (app, dm) => {
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    const detail = detailOf(dm)
+    const detail = selectedDetails(dm)
     await detail.getByRole('button', { name: 'Import sheet…' }).click()
     await expect(sheetOf(dm)).toContainText('Level 6')
 
@@ -607,7 +607,7 @@ test('players see nothing of a sheet, and no window can name the PDF main reads'
     await dm.evaluate((png) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Arena' }), [...solidPng(700, 700, [60, 90, 60])])
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     await expect(sheetOf(dm)).toBeVisible()
 
     // The Table View window's own model, as main sends it, with Bran on the Turn Order Strip.
@@ -668,7 +668,7 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     writeFileSync(pdf, await characterSheetPdf(BIG_LIST))
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     const options = optionsOf(dm)
     const part = (name: string) => options.getByRole('region', { name, exact: true })
     const list = sheetOf(dm).locator('details')
@@ -684,9 +684,9 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     const rows = list.getByRole('listitem')
     const aid = tick('Aid')
     for (const width of [280, 400]) {
-      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
-      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
-      expect(await dm.locator('.detail-window').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      await setDetailsWidth(dm, width)
+      await expect(selectedDetailsBox(dm)).toHaveCSS('width', `${width}px`)
+      expect(await selectedDetailsBox(dm).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
       await expectTidy(list, rows)
       const l = await box(list)
       // All rows in one go: a call for each of 60 takes long.
@@ -744,13 +744,13 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     await fireball.click()
 
     // The Combat options stay tidy with them, at the narrowest width too.
-    await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 280))
-    await expect(dm.locator('.detail-window')).toHaveCSS('width', '280px')
+    await setDetailsWidth(dm, 280)
+    await expect(selectedDetailsBox(dm)).toHaveCSS('width', '280px')
     await expectTidy(options, options.getByRole('listitem'))
     if (shots) {
       await tick('Prayer of Healing').scrollIntoViewIfNeeded()
       await dm.screenshot({ path: `${shots}/prepared-ticks-280.png` })
-      await dm.locator('.detail-window').evaluate((e) => e.scrollTo(0, 0))
+      await selectedDetailsBox(dm).evaluate((e) => e.scrollTo(0, 0))
       await dm.screenshot({ path: `${shots}/prepared-options-280.png` })
     }
 
@@ -769,7 +769,7 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
 
     // A Re-import keeps the ticks of what is still on the list.
     writeFileSync(pdf, await characterSheetPdf({ ...BIG_LIST, fields: { ...BIG_LIST.fields, 'P7.SSmore.spells.name.2': 'Augury', 'P7.SSmore.spells.remember.2': 'augury##checkbox##cleric' } }))
-    await detailOf(dm).getByRole('button', { name: 'Re-import' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
     await expect(tick('Augury')).toHaveAttribute('aria-pressed', 'false')
     await expect(aid).toHaveCount(0)
     await expect(summary).toHaveText('Can prepare (60) · 3 ticked')
@@ -780,7 +780,7 @@ test('a sheet imported before a spell had a key lists what the PC can prepare wi
   withApp(async (app, dm) => {
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     await expect(sheetOf(dm)).toBeVisible()
     const saved = join(folder, 'fight.dndsplit')
     await app.evaluate(({ dialog }, filePath) => {
@@ -828,10 +828,10 @@ async function fightWithBran(app: ElectronApplication, dm: Page) {
   )
   await selectedBran(dm)
   await answerDialog(app, pdf)
-  await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+  await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
   await expect(sheetOf(dm)).toBeVisible()
-  await detailOf(dm).getByRole('button', { name: 'Clear selection' }).click()
-  await expect(detailOf(dm)).toHaveCount(0)
+  await selectedDetails(dm).getByRole('button', { name: 'Clear selection' }).click()
+  await expect(selectedDetails(dm)).toHaveCount(0)
   await startCombat(dm)
 }
 
@@ -857,7 +857,7 @@ test('on a PC’s turn the Turn box shows its Combat options, with Legendary and
     await turnTo(dm, 'Bran')
     // Without a click, and without the Detail window.
     await expect(options).toBeVisible()
-    await expect(detailOf(dm)).toHaveCount(0)
+    await expect(selectedDetails(dm)).toHaveCount(0)
     const inTurnBox = await partsOf(options)
     expect(inTurnBox.map(([title]) => title)).toEqual(['Actions', 'Reactions'])
     await expect(options.getByRole('group', { name: /level spell slots/ })).toHaveCount(3)
@@ -890,7 +890,7 @@ test('on a PC’s turn the Turn box shows its Combat options, with Legendary and
 
     // The Detail window has the same.
     expect(await partsOf(optionsOf(dm))).toEqual(inTurnBox)
-    await detailOf(dm).getByRole('button', { name: 'Clear selection' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Clear selection' }).click()
 
     // A PC without a Character Sheet, a monster and the Lair look as they did.
     for (const [name, sections] of [['Aria', ['Legendary', 'Lair']], ['Wyrm 1', ['Actions', 'Legendary', 'Lair']], ['Lair', ['Legendary', 'Lair']]] as const) {
@@ -904,7 +904,7 @@ test('on a PC’s turn the Turn box shows its Combat options, with Legendary and
     // Previous turn shows them too.
     await turnTo(dm, 'Bran', 'Previous turn')
     await expect(options).toBeVisible()
-    await expect(detailOf(dm)).toHaveCount(0)
+    await expect(selectedDetails(dm)).toHaveCount(0)
   }))
 
 test('a caster’s spells fit the Turn box, which scrolls inside, and one opened there stays apart from the Detail window', () =>
@@ -986,7 +986,7 @@ test('a caster’s spells fit the Turn box, which scrolls inside, and one opened
     await expect(open).toHaveCount(0)
     await expect(inDetail).toBeVisible()
     await dm.keyboard.press('Escape')
-    await expect(detailOf(dm)).toHaveCount(0)
+    await expect(selectedDetails(dm)).toHaveCount(0)
 
     // A Legendary line's full text does not stay behind when a spell opens and moves that line.
     // Scrolled there first: a scroll that ends after the click closes the full text.
@@ -1018,7 +1018,7 @@ test('the DM spends and restores spell slots and features in the Combat options,
     await resizeDm(app, dm, 1280, 800)
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     const options = optionsOf(dm)
 
     // Slots: a click spends up to that pip, a click on the last spent one gives it back, and each is one Undo step.
@@ -1047,8 +1047,8 @@ test('the DM spends and restores spell slots and features in the Combat options,
     await expect(pip(first, 4)).toHaveCSS('border-top-color', gold)
     const slots = options.getByRole('list', { name: 'Spell slots' }).getByRole('listitem')
     for (const width of [280, 400]) {
-      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
-      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      await setDetailsWidth(dm, width)
+      await expect(selectedDetailsBox(dm)).toHaveCSS('width', `${width}px`)
       await expectTidy(options, options.getByRole('listitem'))
       for (const item of await options.locator('.pip').all()) {
         const { width: w, height: h } = await box(item)
@@ -1064,16 +1064,16 @@ test('the DM spends and restores spell slots and features in the Combat options,
     await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'endCombat' }))
     await expect(first).toHaveAccessibleName('Spent 1st level spell slots: 3 of 4')
     writeFileSync(pdf, await characterSheetPdf({ fields: { 'SpellSlots.CheckboxesSet.lvl1': '2', 'Limited Feature Max Usages 1': '3', 'Limited Feature Max Usages 2': '9'.repeat(60) } }))
-    await detailOf(dm).getByRole('button', { name: 'Re-import' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
     await expect(first).toHaveAccessibleName('Spent 1st level spell slots: 2 of 2')
     await expect(channel.first()).toHaveAccessibleName('Spent Charges of Channel Divinity: 1 of 3')
     // An absurd number from a damaged sheet is text, inside the window.
     const rebuke = options.getByRole('listitem').filter({ hasText: '99999' })
     await expect(rebuke.locator('.pip, input')).toHaveCount(0)
-    await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 280))
-    await expect(dm.locator('.detail-window')).toHaveCSS('width', '280px')
+    await setDetailsWidth(dm, 280)
+    await expect(selectedDetailsBox(dm)).toHaveCSS('width', '280px')
     await expectInside(options, rebuke)
-    expect(await dm.locator('.detail-window').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+    expect(await selectedDetailsBox(dm).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
   }))
 
 test('more than 6 Charges are a number with −, + and a box, also beside a spell; uses that are no number stay text (#438)', () =>
@@ -1088,7 +1088,7 @@ test('more than 6 Charges are a number with −, + and a box, also beside a spel
     )
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     const options = optionsOf(dm)
     const count = options.getByRole('group', { name: /^Charges of Burning Hands .* left/ })
     await expect(count).toHaveAccessibleName('Charges of Burning Hands (4d6) left: 30 of 30')
@@ -1121,9 +1121,9 @@ test('more than 6 Charges are a number with −, + and a box, also beside a spel
     const item = options.getByRole('listitem').filter({ hasText: 'Burning Hands' })
     const parts = item.getByRole('button', { name: 'Burning Hands', exact: true }).or(spend).or(restore).or(field)
     for (const width of [280, 400]) {
-      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
-      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
-      expect(await dm.locator('.detail-window').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      await setDetailsWidth(dm, width)
+      await expect(selectedDetailsBox(dm)).toHaveCSS('width', `${width}px`)
+      expect(await selectedDetailsBox(dm).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
       await expectTidy(options, options.getByRole('listitem'))
       await expectTidy(item, parts)
       for (const part of await parts.all()) await expectInside(item, part)
@@ -1155,9 +1155,9 @@ test('a Short rest and a Long rest in the Detail window restore what the sheet s
     writeFileSync(pdf, await characterSheetPdf({ fields: { 'Limited Feature 3': 'Cinder Ward', 'Limited Feature Max Usages 3': '1', 'Limited Feature Recovery 3': 'dawn' } }))
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    const [short, long] = restButtons(detailOf(dm))
+    const [short, long] = restButtons(selectedDetails(dm))
     await expect(short).toHaveCount(0)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     const options = optionsOf(dm)
     const [slots, channel, rebuke, ward] = ['1st level spell slots', 'Charges of Channel Divinity', 'Charges of Hellish Rebuke', 'Charges of Cinder Ward'].map((what) => spentOf(options, what))
     const spent = async (...counts: string[]) => {
@@ -1176,14 +1176,14 @@ test('a Short rest and a Long rest in the Detail window restore what the sheet s
 
     // Looks: side by side below the Combat options, in the window at its narrowest and default width.
     for (const width of [280, 400]) {
-      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
-      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      await setDetailsWidth(dm, width)
+      await expect(selectedDetailsBox(dm)).toHaveCSS('width', `${width}px`)
       const [s, l, above] = [await box(short), await box(long), await box(options)]
       expect(s.y).toBeGreaterThanOrEqual(above.y + above.height)
       expect(Math.abs(s.y - l.y)).toBeLessThan(1)
       expect(s.x + s.width).toBeLessThanOrEqual(l.x)
       for (const button of [short, long]) {
-        await expectInside(detailOf(dm), button)
+        await expectInside(selectedDetails(dm), button)
         await expect(button).toHaveCSS('color', await role(dm, 'text'))
         await expect(button).not.toHaveCSS('background-color', 'rgb(255, 255, 255)')
         expect((await box(button.locator('svg'))).width).toBeGreaterThan(10)
@@ -1216,11 +1216,11 @@ test('a warlock gets its spell slots back on a short rest (#439)', () =>
     writeFileSync(pdf, await characterSheetPdf(WARLOCK))
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     const slots = spentOf(optionsOf(dm), '2nd level spell slots')
     await slots.getByRole('button', { name: 'Charge 2', exact: true }).click()
     await expect(slots).toHaveAccessibleName(/: 2 of 2$/)
-    await restButtons(detailOf(dm))[0].click()
+    await restButtons(selectedDetails(dm))[0].click()
     await expect(slots).toHaveAccessibleName(/: 0 of 2$/)
   }))
 
@@ -1320,7 +1320,7 @@ async function branWithSheetOnMap(app: ElectronApplication, dm: Page, combat: bo
   }, [...solidPng(700, 700, [60, 90, 60])])
   await selectedBran(dm)
   await answerDialog(app, pdf)
-  await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+  await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
   await expect(optionsOf(dm)).toBeVisible()
   if (combat) {
     await startCombat(dm)
@@ -1336,7 +1336,6 @@ async function branWithSheetOnMap(app: ElectronApplication, dm: Page, combat: bo
   const markers = () => player.evaluate(() => (window.__playerModel?.effectMarkers ?? []).map((m) => ({ label: m.label, kind: m.kind, sizeFt: m.sizeFt, rotation: m.rotation, x: m.origin.x, y: m.origin.y })))
   return { markers }
 }
-const toolOf = (dm: Page, name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true })
 
 for (const combat of [false, true]) {
   test(`Place on a sheet spell puts its area at the mouse, ${combat ? 'on a monster’s turn' : 'outside Combat'}, and Esc goes back to the tool used before`, () =>
@@ -1347,7 +1346,7 @@ for (const combat of [false, true]) {
       await expect(noSlotSpent).toBeVisible()
       const place = options.getByRole('button', { name: 'Place Burning Hands' })
       await dm.keyboard.press('v')
-      await expect(toolOf(dm, 'Table View')).toHaveAttribute('aria-pressed', 'true')
+      await expect(toolButton(dm, 'Table View')).toHaveAttribute('aria-pressed', 'true')
 
       // One Esc cancels it, with the spell's details open too, and keeps Bran and them open.
       await options.getByRole('button', { name: 'Burning Hands', exact: true }).click()
@@ -1357,11 +1356,11 @@ for (const combat of [false, true]) {
       await dm.mouse.move(at.x, at.y, { steps: 2 })
       const cone = { label: 'Burning Hands', kind: 'cone', sizeFt: 15, rotation: 0, x: 350, y: 350 }
       await expect.poll(markers).toEqual([cone])
-      await expect(dm.getByText('all from a PC’s Combat options, follows the mouse')).toBeVisible()
+      await expect(toolOptions(dm, 'Place Area').getByText('all from a PC’s Combat options, follows the mouse')).toBeVisible()
       if (shots) await dm.screenshot({ path: `${shots}/place-spell-${combat ? 'combat' : 'prep'}.png` })
       await dm.keyboard.press('Escape')
       await expect.poll(markers).toEqual([])
-      await expect(toolOf(dm, 'Table View')).toHaveAttribute('aria-pressed', 'true')
+      await expect(toolButton(dm, 'Table View')).toHaveAttribute('aria-pressed', 'true')
       await expect(details).toBeVisible()
       await dm.keyboard.press('Escape')
       await expect(details).toHaveCount(0)
@@ -1388,10 +1387,10 @@ for (const combat of [false, true]) {
       // Bran's slots are as they were, and the Spell search does not list it as recent.
       await row(dm, 'Bran').click()
       await expect(noSlotSpent).toBeVisible()
-      await dm.keyboard.press('l')
-      await dm.getByRole('tab', { name: /^Spells/ }).click()
-      await expect(dm.getByText('Burning Hands').first()).toBeVisible()
-      await expect(dm.getByText('· recent')).toHaveCount(0)
+      const library = await openLibrary(dm)
+      await library.getByRole('tab', { name: /^Spells/ }).click()
+      await expect(library.getByText('Burning Hands').first()).toBeVisible()
+      await expect(library.getByText('· recent')).toHaveCount(0)
     }))
 }
 
@@ -1401,15 +1400,15 @@ test('Place is a small icon beside each sheet spell that is a Spell, the Library
     writeFileSync(pdf, await characterSheetPdf(BARD))
     await selectedBran(dm)
     await answerDialog(app, pdf)
-    await detailOf(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     const options = optionsOf(dm)
     const places = options.getByRole('button', { name: /^Place / })
     // Hypnotic Pattern has an area, but is no Spell: neither built in nor in the Library.
     const placed = () => places.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
     await expect.poll(placed).toEqual(['Faerie Fire', 'Thunderwave', 'Burning Hands', 'Shatter', 'Fear', 'Mass Cure Wounds'].map((name) => `Place ${name}`))
     for (const width of [280, 400]) {
-      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
-      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      await setDetailsWidth(dm, width)
+      await expect(selectedDetailsBox(dm)).toHaveCSS('width', `${width}px`)
       await expectTidy(options, options.locator('.co-spell').getByRole('button'))
       for (const place of await places.all()) {
         const name = (await place.getAttribute('aria-label'))!.slice('Place '.length)
@@ -1443,12 +1442,11 @@ test('Place is a small icon beside each sheet spell that is a Spell, the Library
     // The DM gives Hold Person an area of its own in the Library: it can then be placed too.
     const saved = await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Hold Person', shape: 'cube', size: 5 } }))
     expect(saved).toMatchObject({ ok: true })
-    await dm.keyboard.press('l')
-    await expect(dm.getByRole('complementary', { name: 'Library' })).toBeVisible()
-    await dm.keyboard.press('l')
+    await expect(await openLibrary(dm)).toBeVisible()
+    await closeLibrary(dm)
     await expect.poll(placed).toContain('Place Hold Person')
     await options.getByRole('button', { name: 'Place Hold Person' }).click()
-    await expect(toolOf(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
   }))
 
 test('Place in the Turn box puts a PC’s spell at the mouse with a monster’s Token selected, and one Esc cancels it', () =>
@@ -1457,7 +1455,7 @@ test('Place in the Turn box puts a PC’s spell at the mouse with a monster’s 
     const options = turnOptionsOf(dm)
     await turnTo(dm, 'Bran')
     await row(dm, 'Wyrm 1').click()
-    await expect(detailOf(dm)).toContainText('Wyrm 1')
+    await expect(selectedDetails(dm)).toContainText('Wyrm 1')
     const place = options.getByRole('button', { name: 'Place Burning Hands' })
     await expectInside(options, place)
     await showTableViewWindow(dm)
@@ -1483,7 +1481,7 @@ test('Place in the Turn box puts a PC’s spell at the mouse with a monster’s 
     if (shots) await dm.screenshot({ path: `${shots}/place-turn-box.png` })
     await dm.keyboard.press('Escape')
     await expect.poll(markers).toEqual([])
-    await expect(toolOf(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
 
     await place.click()
     await dm.mouse.click(at.x, at.y)
@@ -1521,8 +1519,8 @@ test('a PC is marked Concentrating by placing a concentration Spell from its she
       await expect(concentrate).toHaveCount(0)
     }
     for (const width of [280, 400]) {
-      await dm.evaluate((width) => window.dndSplitter.setPanelWidth('detailWindow', width), width)
-      await expect(dm.locator('.detail-window')).toHaveCSS('width', `${width}px`)
+      await setDetailsWidth(dm, width)
+      await expect(selectedDetailsBox(dm)).toHaveCSS('width', `${width}px`)
       await spell('Hold Person').click()
       const details = detailsOf('Hold Person')
       // Looks: a small button of the Theme beside the spell's name, over its lines.
@@ -1589,7 +1587,7 @@ test('a PC is marked Concentrating by placing a concentration Spell from its she
 
     // Not for a PC out of the Combat, nor outside Combat.
     await expect(concentrate).toHaveCount(1)
-    await detailOf(dm).getByRole('button', { name: /out of combat/i }).click()
+    await selectedDetails(dm).getByRole('button', { name: /out of combat/i }).click()
     await expect(detailsOf('Hold Person')).toBeVisible()
     await expect(concentrate).toHaveCount(0)
     await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'endCombat' }))
@@ -1597,12 +1595,11 @@ test('a PC is marked Concentrating by placing a concentration Spell from its she
 
     // With an area of its own in the Library, but not ticked there as concentration, placing it marks Bran all the same.
     await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Hold Person', shape: 'cube', size: 5 } }))
-    await dm.keyboard.press('l')
-    await expect(dm.getByRole('complementary', { name: 'Library' })).toBeVisible()
-    await dm.keyboard.press('l')
+    await expect(await openLibrary(dm)).toBeVisible()
+    await closeLibrary(dm)
     await startCombat(dm)
-    await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 280))
-    await expect(dm.locator('.detail-window')).toHaveCSS('width', '280px')
+    await setDetailsWidth(dm, 280)
+    await expect(selectedDetailsBox(dm)).toHaveCSS('width', '280px')
     await options.getByRole('button', { name: 'Place Hold Person' }).first().click()
     const free = await mapPoint(dm, 550, 450)
     await dm.mouse.move(free.x, free.y, { steps: 2 })

@@ -44,7 +44,8 @@ So every UI test asserts the **looks** of what it changes, as well as its behavi
 3. **Looks.** For everything the change draws, assert each that applies:
    - **Size**: `boundingBox()` within bounds: a popup no wider than its maximum, an icon wider than 0 px.
    - **Colour**: the computed background and text colour come from the theme (`toHaveCSS('background-color', …)`),
-     not the browser's default white.
+     not the browser's default white. Meaning colours, such as health words, are the exception: they are fixed, the
+     same in every Theme (ADR-0037).
    - **Place**: inside the window; after, below or beside what it should follow; in the right order.
    - **Overlap**: neighbouring boxes are disjoint, and each row is at least as tall as its text, so nothing is clipped.
    - **Every host**: a thing shown in two places (Notes drawer and Note window, DM View and Table View window) is
@@ -58,7 +59,9 @@ screenshot.
 Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in the drawer and in a Note window),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
-images.
+images. Reach the tools and their options, the Library, Notes, File, Table View settings, the Areas and Effect Markers
+lists and the Details of a selected Token through `e2e/dmPanels.ts`, never by naming the Tool Rail, the right panel or
+the Detail window: when one of those moves, only that file changes. A spec about one of them itself may name it.
 
 ## Waiting
 

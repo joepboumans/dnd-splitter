@@ -1,4 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { openAreas, selectedArea, selectedDetails, setDetailsWidth } from './dmPanels'
 import { mapFollowed, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -25,7 +26,7 @@ async function openMap(app: ElectronApplication, dm: Page, full = false) {
   }, size)
   await expect.poll(() => dm.evaluate(() => [window.outerWidth, window.outerHeight])).toEqual(size)
   await canvasFillsColumn(dm)
-  if (!full) await dm.evaluate(() => window.dndSplitter.setPanelWidth('detailWindow', 280))
+  if (!full) await setDetailsWidth(dm, 280)
   await dm.evaluate(async ({ bytes, width, height }) => {
     const api = window.dndSplitter
     await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Demo' })
@@ -105,7 +106,7 @@ async function expectFitted(dm: Page) {
 }
 
 const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
-const detail = (dm: Page) => dm.getByRole('region', { name: 'Detail window' })
+const detail = selectedDetails
 
 const addGoblin = (dm: Page, x: number, y: number) =>
   dm.evaluate(({ statBlock, at }) => window.dndSplitter.dispatch({ type: 'addToken', statBlock, at }), { statBlock: goblin, at: { x, y } })
@@ -267,8 +268,10 @@ for (const view of ['untouched', 'panned'] as const)
       await expect(detail(dm)).toContainText('Goblin 1')
       const narrower = await column(dm)
       expect(narrower.x, 'the window docks beside the Map').toBeGreaterThan(col.x + 200)
-      // Neither click reached the Area under the Token.
-      await expect(dm.getByRole('button', { name: 'Reveal East' })).toHaveCount(0)
+      // Neither click reached the Area under the Token: it is not selected, so the list shows, and is still revealed.
+      const areas = await openAreas(dm)
+      await expect(areas.getByRole('button', { name: 'Hide East' })).toBeVisible()
+      await expect(areas.getByRole('button', { name: 'Reveal East' })).toHaveCount(0)
       if (view === 'untouched') await expectFitted(dm)
       else expect(after.left - narrower.x).toBeCloseTo(map.left - col.x, 0)
     }))
@@ -306,6 +309,11 @@ test('a double-click hides the revealed Area it is on, though its first click cl
     await expect(detail(dm)).toHaveCount(0)
     await settledMap(dm)
     if (shots) await dm.screenshot({ path: `${shots}/double-click.png` })
-    await expect(dm.getByRole('button', { name: 'Reveal West' })).toBeVisible()
-    await expect(dm.getByRole('button', { name: 'Reveal East' })).toHaveCount(0)
+    await expect(selectedArea(dm).getByRole('button', { name: 'Reveal West' })).toBeVisible()
+    // East is still revealed, as the list says once West is no longer selected.
+    await dm.keyboard.press('Escape')
+    const areas = await openAreas(dm)
+    await expect(areas.getByRole('button', { name: 'Reveal West' })).toBeVisible()
+    await expect(areas.getByRole('button', { name: 'Hide East' })).toBeVisible()
+    await expect(areas.getByRole('button', { name: 'Reveal East' })).toHaveCount(0)
   }))

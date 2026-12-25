@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { effectMarkersList, openEffectMarkers, selectedArea } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -14,9 +15,7 @@ test('right-click and Backspace take back a Polygon corner; a right-drag pans in
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
       await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'cone', origin: { x: 560, y: 560 }, sizeFt: 15, widthFt: 5 } })
     }, png)
-    const sidebar = dm.locator('.sidebar')
-    const region = (name: string) => sidebar.getByRole('region', { name, exact: true })
-    const cone = region('Effect Markers').getByText('Cone · 15 ft')
+    const cone = (await openEffectMarkers(dm)).getByText('Cone · 15 ft')
     await expect(cone).toBeVisible()
     const { onPage } = await mapFit(dm)
     const corner = async (x: number, y: number) => {
@@ -58,7 +57,7 @@ test('right-click and Backspace take back a Polygon corner; a right-drag pans in
 
     // Enter finishes the Polygon from the corners left: (70, 70), (350, 70) and (70, 350).
     await dm.keyboard.press('Enter')
-    const area = region('Selected Area')
+    const area = selectedArea(dm)
     await expect(area.getByRole('list', { name: 'Shapes' }).getByText('Shape 1: polygon, 3 corners')).toBeVisible()
 
     // The Effect Marker survived; with no corners drawn, Backspace deletes the selected Effect Marker as before.
@@ -69,5 +68,5 @@ test('right-click and Backspace take back a Polygon corner; a right-drag pans in
     await dm.keyboard.press('p')
     await dm.keyboard.press('Backspace')
     await dm.keyboard.press('s')
-    await expect(region('Effect Markers').getByText('Cone · 15 ft')).toHaveCount(0)
+    await expect(effectMarkersList(dm).getByText('Cone · 15 ft')).toHaveCount(0)
   }))

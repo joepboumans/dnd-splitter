@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
+import { fileDialog, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, toolRail } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -34,16 +35,17 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     )
     const tabs = dm.getByRole('tablist', { name: 'Maps' })
     const tab = (name: string) => tabs.getByRole('tab', { name, exact: true })
-    const rail = dm.getByRole('navigation', { name: 'Tools' })
-    const lit = rail.locator('button[aria-pressed="true"]:not([aria-label="Combat Tracker"])')
-    const panel = (name: string) => dm.getByRole('region', { name: `${name} options` })
+    const lit = toolRail(dm).locator('button[aria-pressed="true"]:not([aria-label="Combat Tracker"])')
+    const panel = (name: 'Map Pieces' | 'Calibrate' | 'Polygon') => toolOptions(dm, name)
+    /** Its options wherever they would be, to say they are gone. */
+    const anywhere = (name: string) => dm.getByRole('region', { name: `${name} options` })
     const pick = async (map: string, item: string) => {
       await tabs.getByRole('button', { name: `${map} menu` }).click()
       await tabs.getByRole('menuitem', { name: item, exact: true }).click()
       await expect(tabs.getByRole('menu')).toHaveCount(0)
     }
     await expect(tab('Cave')).toHaveAttribute('aria-selected', 'true')
-    await expect(rail.getByRole('button', { name: /Map Pieces|Calibrate/ })).toHaveCount(0)
+    await expect(toolRail(dm).getByRole('button', { name: /Map Pieces|Calibrate/ })).toHaveCount(0)
 
     // The menu: every item whole, one under the other, inside the window and in the theme's colour.
     await tabs.getByRole('button', { name: 'Tavern menu' }).click()
@@ -63,7 +65,7 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     }
     expect(bottom).toBeLessThanOrEqual(menuBox.y + menuBox.height)
     expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(await dm.evaluate(() => window.innerHeight))
-    const themeColour = await dm.locator('.rail').evaluate((el) => getComputedStyle(el).backgroundColor)
+    const themeColour = await toolRail(dm).evaluate((el) => getComputedStyle(el).backgroundColor)
     await expect(menu).toHaveCSS('background-color', themeColour)
     if (shots) await dm.screenshot({ path: `${shots}/map-tab-menu.png` })
 
@@ -75,7 +77,7 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     await expect(lit).toHaveCount(0)
     if (shots) await dm.screenshot({ path: `${shots}/map-pieces-panel.png` })
     await dm.keyboard.press('Escape')
-    await expect(panel('Map Pieces')).toHaveCount(0)
+    await expect(anywhere('Map Pieces')).toHaveCount(0)
     await expect(lit).toHaveAttribute('aria-label', 'Select')
 
     // Calibrate the same way; a corner clicked on one Map is not kept for another.
@@ -90,17 +92,16 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     await expect(panel('Calibrate').getByText(/^Tavern is /)).toBeVisible()
     if (shots) await dm.screenshot({ path: `${shots}/calibrate-panel.png` })
     await dm.keyboard.press('Escape')
-    await expect(panel('Calibrate')).toHaveCount(0)
+    await expect(anywhere('Calibrate')).toHaveCount(0)
     await expect(lit).toHaveAttribute('aria-label', 'Select')
 
     // The Library is in the right panel's place, so it makes way for the options; a rail tool leaves them too.
-    await rail.getByRole('button', { name: 'Library', exact: true }).click()
-    await expect(dm.getByRole('complementary', { name: 'Library' })).toBeVisible()
+    await expect(await openLibrary(dm)).toBeVisible()
     await pick('Tavern', 'Calibrate…')
-    await expect(dm.getByRole('complementary', { name: 'Library' })).toBeHidden()
+    await expect(libraryDrawer(dm)).toBeHidden()
     await expect(panel('Calibrate')).toBeVisible()
-    await rail.getByRole('button', { name: 'Polygon', exact: true }).click()
-    await expect(panel('Calibrate')).toHaveCount(0)
+    await pickTool(dm, 'Polygon')
+    await expect(anywhere('Calibrate')).toHaveCount(0)
     await expect(panel('Polygon')).toBeVisible()
 
     // Add Map Piece in the File dialog opens Map Pieces with the new piece selected, the Library making way again.
@@ -109,9 +110,8 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     await app.evaluate(({ dialog }, filePaths) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog
     }, [yard])
-    await rail.getByRole('button', { name: 'Library', exact: true }).click()
-    await rail.getByRole('button', { name: 'File', exact: true }).click()
-    await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: /^Add Map Piece/ }).click()
+    await openLibrary(dm)
+    await (await openFile(dm)).getByRole('button', { name: /^Add Map Piece/ }).click()
     await expect(panel('Map Pieces').getByRole('listitem').filter({ hasText: 'Yard' })).toHaveClass(/selected/)
     await expect(panel('Map Pieces').getByRole('button', { name: '↻ Turn' })).toBeVisible()
   }))
@@ -129,10 +129,10 @@ test('a right-click turns a Map Piece, during a drag too as one undo step; a rig
     }, [...solidPng(700, 420, [60, 90, 60])])
     await expect.poll(markerRotations).toEqual([0])
     const hall = (over = {}) => [{ name: 'Hall', col: 0, row: 0, rotation: 0, ...over }]
-    const lit = dm.getByRole('navigation', { name: 'Tools' }).locator('button[aria-pressed="true"]')
+    const lit = toolRail(dm).locator('button[aria-pressed="true"]')
 
     // The marker box's turn buttons no longer name a key, and R leaves the marker alone.
-    await dm.getByRole('region', { name: 'Effect Markers' }).getByText('Cone · 15 ft').click()
+    await selectEffectMarker(dm, 'Cone · 15 ft')
     const box = dm.getByRole('region', { name: 'Selected Effect Marker' })
     await expect(box.getByRole('button', { name: 'Rotate 45° right', exact: true })).toBeVisible()
     for (const key of ['r', 'Shift+R', 'i', 'c', 's']) await dm.keyboard.press(key)
@@ -143,7 +143,7 @@ test('a right-click turns a Map Piece, during a drag too as one undo step; a rig
 
     await dm.getByRole('button', { name: 'Hall menu' }).click()
     await dm.getByRole('menuitem', { name: 'Map Pieces…' }).click()
-    const options = dm.getByRole('region', { name: 'Map Pieces options' })
+    const options = toolOptions(dm, 'Map Pieces')
     await expect(options).toBeVisible()
     await dm.waitForTimeout(300)
     const { onPage } = await mapFit(dm, 700, 420)
@@ -231,28 +231,26 @@ async function hall(dm: Page) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   const { pieces } = await watchModel(dm)
   await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Hall' }), [...solidPng(700, 420, [60, 90, 60])])
-  const rail = dm.getByRole('navigation', { name: 'Tools' })
   return {
-    rail,
     pieceNames: async () => (await pieces()).map((p) => p.name),
-    select: rail.getByRole('button', { name: 'Select', exact: true }),
-    library: dm.getByRole('complementary', { name: 'Library' }),
-    panel: (name: string) => dm.getByRole('region', { name: `${name} options` }),
+    select: toolButton(dm, 'Select'),
+    library: libraryDrawer(dm),
+    panel: (name: 'Map Pieces' | 'Calibrate') => toolOptions(dm, name),
     question: dm.getByRole('alertdialog'),
     setUp: async (item: string) => {
       await dm.getByRole('button', { name: 'Hall menu' }).click()
       await dm.getByRole('menuitem', { name: item, exact: true }).click()
     },
     addMapPiece: async () => {
-      await rail.getByRole('button', { name: 'File', exact: true }).click()
-      await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: /^Add Map Piece/ }).click()
+      await expect(fileDialog(dm)).toBeHidden()
+      await (await openFile(dm)).getByRole('button', { name: /^Add Map Piece/ }).click()
     },
   }
 }
 
 test('Map Pieces…, Calibrate… and Add Map Piece ask before the Library closes on an unsaved edit; Cancel changes nothing (#345)', () =>
   withApp(async (app, dm) => {
-    const { rail, pieceNames, select, library, panel, question, setUp, addMapPiece } = await hall(dm)
+    const { pieceNames, select, library, panel, question, setUp, addMapPiece } = await hall(dm)
     const sheet = join(await app.evaluate(({ app }) => app.getPath('userData')), 'Yard.png')
     writeFileSync(sheet, solidPng(140, 140, [60, 60, 90]))
     await pickFile(app, sheet)
@@ -264,7 +262,7 @@ test('Map Pieces…, Calibrate… and Add Map Piece ask before the Library close
       await expect(question).toHaveCount(0)
       await expect(select).toHaveAttribute('aria-pressed', 'true')
     }
-    await rail.getByRole('button', { name: 'Library', exact: true }).click()
+    await openLibrary(dm)
 
     for (const [on, open, form, field] of [
       ['Stat Blocks', 'New Feature Template', 'New Feature Template', 'Template name'],
@@ -311,7 +309,7 @@ test('Map Pieces…, Calibrate… and Add Map Piece ask before the Library close
     await expect(library).toHaveCount(0)
 
     // An editor left as it was asks nothing.
-    await rail.getByRole('button', { name: 'Library', exact: true }).click()
+    await openLibrary(dm)
     await library.getByRole('button', { name: 'New Stat Block' }).click()
     await setUp('Calibrate…')
     await expect(panel('Calibrate')).toBeVisible()
@@ -324,11 +322,10 @@ test('Add Map Piece asks about an unsaved Note first; Cancel adds nothing and ke
   writeFileSync(join(folder, 'Yard.png'), solidPng(140, 140, [60, 60, 90]))
   try {
     await withApp(async (app, dm) => {
-      const { rail, pieceNames, select, panel, question, addMapPiece } = await hall(dm)
+      const { pieceNames, select, panel, question, addMapPiece } = await hall(dm)
       await pickFile(app, join(folder, 'Yard.png'))
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await rail.getByRole('button', { name: 'Notes', exact: true }).click()
-      const drawer = dm.getByRole('complementary', { name: 'Notes' })
+      const drawer = await openNotes(dm)
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Inn' }).click()
       const text = drawer.getByRole('textbox', { name: 'Note text' })
       await text.locator('.cm-line').last().click()
@@ -351,15 +348,15 @@ test('Add Map Piece asks about an unsaved Note first; Cancel adds nothing and ke
 
 test('opening the Library or the docked Notes drawer leaves Map Pieces and Calibrate for Select; floating Notes do not (#345)', () =>
   withApp(async (_app, dm) => {
-    const { rail, select, library, panel, setUp } = await hall(dm)
-    const notes = dm.getByRole('complementary', { name: 'Notes' })
+    const { select, library, panel, setUp } = await hall(dm)
+    const notes = notesDrawer(dm)
     const openers: [string, () => Promise<void>][] = [
       ['l', () => dm.keyboard.press('l')],
       ['j', () => dm.keyboard.press('j')],
-      ['Library', () => rail.getByRole('button', { name: 'Library', exact: true }).click()],
-      ['Notes', () => rail.getByRole('button', { name: 'Notes', exact: true }).click()],
+      ['Library', () => panelButton(dm, 'Library').click()],
+      ['Notes', () => panelButton(dm, 'Notes').click()],
     ]
-    for (const tool of ['Map Pieces', 'Calibrate'])
+    for (const tool of ['Map Pieces', 'Calibrate'] as const)
       for (const [how, open] of openers) {
         await setUp(`${tool}…`)
         await expect(panel(tool), how).toBeVisible()

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { effectMarkersButton, mapFit, openNarrowCombatTracker, pickEffectMarkerTool, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
+import { type ToolName, closeLibrary, effectMarkersButton, openLibrary, pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
+import { mapFit, openNarrowCombatTracker, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -57,7 +58,7 @@ async function screens(app: ElectronApplication, dm: Page, width: number, height
     },
     onPlayer,
     moveTo,
-    tool: (name: string) => dm.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true }),
+    tool: (name: ToolName) => toolButton(dm, name),
     remove: dm.getByRole('button', { name: 'Remove the Ruler' }),
     playersSee: () => player.evaluate(() => window.__playerModel?.ruler ?? null),
     /** The colours at Map points on the DM View, then on the Table View window. */
@@ -313,8 +314,7 @@ test('Ruler: Esc while aiming a Spell or an Effect Marker keeps it, and it stays
     await expect(remove).toBeVisible()
 
     // A Spell from the Library, with the Ruler selected.
-    await dm.keyboard.press('l')
-    const library = dm.getByRole('complementary', { name: 'Library' })
+    const library = await openLibrary(dm)
     await library.getByRole('tab', { name: 'Spells' }).click()
     const search = library.getByRole('searchbox', { name: 'Spell search' })
     await search.fill('Fireball')
@@ -323,7 +323,7 @@ test('Ruler: Esc while aiming a Spell or an Effect Marker keeps it, and it stays
     await expect(tool('Select')).toHaveAttribute('aria-pressed', 'false')
     await dm.keyboard.press('Escape')
     await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
-    await dm.keyboard.press('l')
+    await closeLibrary(dm)
     await dm.waitForTimeout(200)
     expect(await playersSee()).toEqual(measured)
 
@@ -334,7 +334,7 @@ test('Ruler: Esc while aiming a Spell or an Effect Marker keeps it, and it stays
 
     // A click where the Token and the Ruler overlap picks the Token, and the Ruler stays put as the Token moves away.
     await dm.mouse.click(onPage(105, 105).x, onPage(105, 105).y)
-    await expect(dm.getByRole('region', { name: 'Detail window' })).toBeVisible()
+    await expect(selectedDetails(dm)).toBeVisible()
     await expect(remove).toBeHidden()
     await fitAgain()
     await drag([105, 105], [245, 385])

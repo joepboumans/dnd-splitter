@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { tableViewSettings, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
+import { openAreas, openTableViewSettings } from './dmPanels'
+import { showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { playerPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -21,7 +22,7 @@ test('a revealed Inverse Area shows the Backdrop past the Map edge, in the colou
 
     // The default colour is sampled from the Map's outermost Squares, once the DM View has decoded the Map: on a
     // cold start that can take a while.
-    const openMenu = async () => (await tableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+    const openMenu = async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     await openMenu()
     const backdrop = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' }).getByRole('region', { name: 'Backdrop' })
     await expect(backdrop.locator('input[type=color]')).toHaveValue('#3c5a3c', { timeout: 15_000 })
@@ -47,7 +48,7 @@ test('a revealed Inverse Area shows the Backdrop past the Map edge, in the colou
     expect(near(await playerPixel(player, dm, 0.03, 0.5), [192, 48, 48])).toBe(false)
 
     // Revealed and Sent: players see the picked Backdrop past the Map edge.
-    await dm.locator('.sidebar').getByRole('region', { name: 'Areas', exact: true }).getByRole('button', { name: 'Reveal Outside' }).click()
+    await (await openAreas(dm)).getByRole('button', { name: 'Reveal Outside' }).click()
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.backdropColour ?? null)).toBe('#c03030')
     await expect.poll(async () => near(await playerPixel(player, dm, 0.03, 0.5), [192, 48, 48]), { timeout: 10_000 }).toBe(true)
