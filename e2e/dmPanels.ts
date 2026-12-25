@@ -92,9 +92,9 @@ export async function selectArea(dm: Page, name: string): Promise<Locator> {
   return shown(selectedArea(dm))
 }
 
-/** Selects the first Effect Marker called `label` in the list. Its options are in the Map box. */
+/** Selects the first Effect Marker with `label` in its row of the list. Its options are in the Map box. */
 export async function selectEffectMarker(dm: Page, label: string): Promise<void> {
-  await (await openEffectMarkers(dm)).getByText(label, { exact: true }).first().click()
+  await (await openEffectMarkers(dm)).getByText(label).first().click()
 }
 
 // ---- The Details of what is selected
