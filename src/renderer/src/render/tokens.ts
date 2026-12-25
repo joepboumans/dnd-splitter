@@ -327,8 +327,8 @@ export class TokenLayer {
 
 /**
  * A Combatant's marks (ADR-0013): the DM's HP ring, the Concentration ring, a pointed ring on its turn outside them,
- * and, turned like the Token Label so they read upright, the Dead cross and the Condition Icons. No icon covers a point of
- * the turn ring, so the points are above the icons (#426). Its Health Description shows as Wounds, drawn under these.
+ * and, turned like the Token Label so they read upright, the Dead cross and the Condition Icons. The icons are above the
+ * turn ring's points, so players can always read every Condition (#426). Its Health Description shows as Wounds, drawn under these.
  * Returns the Concentration ring, for `TokenLayer` to turn, and the icons' turns left, for it to draw above everything.
  */
 function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number, labelRotation: number, icons: IconSource): { concentration: Container | null; turnsLeft: Container | null } {
@@ -354,7 +354,7 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
     const { at, width } = rings.halo
     const turn = new Graphics({ label: 'turn' })
     strokeEdged(turn, turnEdge(rings.halo), { draw: () => turn.circle(0, 0, at), color: mapColour('map-turn'), width })
-    group.addChild(turn)
+    group.addChild(turn, turnPoints(r, rings.halo))
   }
   const turned = new Container({ label: 'marks' })
   turned.rotation = labelRotation
@@ -394,7 +394,6 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
     turnsLeft = badges
   }
   group.addChild(turned)
-  if (marks.active) group.addChild(turnPoints(r, rings.halo))
   return { concentration, turnsLeft }
 }
 
@@ -405,8 +404,6 @@ function turnPoints(r: number, ring: RingAt): Graphics {
   const edge = turnEdge(ring)
   const rim = ring.at + ring.width / 2
   const tip = rim + r * 0.3
-  // Just into the ring, over its dark edge: deeper would only hide more of an icon below.
-  const base = rim - ring.width * 0.15
   const half = (r * 0.2) / ring.at
   const on = (radius: number, angle: number) => [Math.cos(angle) * radius, Math.sin(angle) * radius] as const
   for (const a of [1, 3, 5, 7].map((n) => (n * Math.PI) / 4)) {
@@ -417,7 +414,7 @@ function turnPoints(r: number, ring: RingAt): Graphics {
       .lineTo(...on(tip, a))
       .lineTo(...on(rim + edge * 0.4, a + half))
       .stroke({ color: INK, alpha: INK_ALPHA, width: 2 * edge, join: 'round' })
-      .poly([...on(base, a - half), ...on(rim, a - half), ...on(tip, a), ...on(rim, a + half), ...on(base, a + half)])
+      .poly([...on(ring.at, a - half), ...on(rim, a - half), ...on(tip, a), ...on(rim, a + half), ...on(ring.at, a + half)])
       .fill(colour)
   }
   return points

@@ -222,7 +222,7 @@ test('a selected Token has four corner brackets outside all its rings, on the DM
   }))
 
 for (const [size, reach, width, count] of [['medium', 110, 420, 5], ['huge', 280, 700, 9]] as const) {
-  test(`no Condition Icon covers a point of the turn ring or a selection bracket of a ${size} Token, and nothing covers the turns left (#426)`, () =>
+  test(`the Condition Icons of a ${size} Token are above the points of its turn ring, its selection brackets above the icons, and nothing covers the turns left (#426)`, () =>
     withApp(async (app, dm) => {
       const centre = { x: width / 2, y: width / 2 }
       // The Tiny one, in the corner, takes the turn from the other.
@@ -264,8 +264,15 @@ for (const [size, reach, width, count] of [['medium', 110, 420, 5], ['huge', 280
           expect(badges).toHaveLength(count)
           const within = (p: Point, boxes: typeof icons, more = 0) => boxes.some((b) => p.x >= b.x - more && p.x < b.x + b.width + more && p.y >= b.y - more && p.y < b.y + b.height + more)
           const { points, brackets } = before.get(page)!
-          // The icons do meet them, but for a Concentrating Huge Token's, on its wide blue ring; they are still there, with only a number above them.
-          if (turn && !(concentrating && size === 'huge')) expect(points.filter((p) => within(p, icons)).length, `icons meet the points on the ${screen}`).toBeGreaterThan(0)
+          /** Whether a page pixel is well inside an icon's rounded square, whose corners' radius is some quarter of its side. */
+          const inIcon = (p: Point) =>
+            icons.some((b) => {
+              const [half, round] = [b.width / 2 - 1, b.width * 0.27]
+              const [dx, dy] = [Math.abs(p.x + 0.5 - b.x - b.width / 2), Math.abs(p.y + 0.5 - b.y - b.height / 2)]
+              return dx <= half && dy <= half && Math.hypot(Math.max(0, dx - half + round), Math.max(0, dy - half + round)) <= round
+            })
+          // The icons do meet the points, but for a Concentrating Huge Token's, on its wide blue ring.
+          if (turn && !(concentrating && size === 'huge')) expect(points.filter(inIcon).length, `icons meet the points on the ${screen}`).toBeGreaterThan(0)
           if (page === dm) {
             // The movement readout covers none of them either.
             const readout = (await dm.getByRole('status', { name: 'Movement' }).boundingBox())!
@@ -274,7 +281,10 @@ for (const [size, reach, width, count] of [['medium', 110, 420, 5], ['huge', 280
           }
           if (page === dm && !turn && !concentrating) expect(brackets.filter((p) => within(p, icons)).length, 'icons meet the brackets').toBeGreaterThan(0)
           const covered = (all: Point[], colour: string) => all.filter((p) => !within(p, badges, 1) && !is(picture.at(p.x, p.y), colour, 12))
-          expect(covered(points, C.turn), `covered points on the ${screen}`).toHaveLength(0)
+          // Players can always read every Condition: no point shows in an icon, and beside the icons each point is still there.
+          expect(picture.where((p, x, y) => is(p, C.turn, 12) && inIcon({ x, y })), `a point over an icon on the ${screen}`).toHaveLength(0)
+          expect(covered(points.filter((p) => !within(p, icons, 1)), C.turn), `covered points beside the icons on the ${screen}`).toHaveLength(0)
+          // The brackets have only a number above them.
           expect(covered(brackets, C.selection), `covered brackets on the ${screen}`).toHaveLength(0)
           // Each number's badge is whole: its light ground shows all round, inside its outline.
           for (const b of badges) {
