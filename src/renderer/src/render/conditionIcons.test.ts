@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { FIVE_E_CONDITIONS } from '../../../core/conditions'
+import { conditionIconLayout } from './conditionIconLayout'
 import { BUILT_IN_ICONS, conditionIconLook, customLetters } from './conditionIcons'
 
 describe('built-in Condition Icons', () => {
@@ -51,5 +52,45 @@ describe('how a Condition Icon looks, on a Token or a Turn Order Strip card (#42
   it('keeps its shape at any size', () => {
     expect(conditionIconLook(hexed, 50).tile.side).toBeCloseTo(46)
     expect(conditionIconLook(hexed, 50).badge!.radius).toBeCloseTo(13.5)
+  })
+
+  it('has a wider, pill-shaped badge for two turns-left digits, which are as tall as one', () => {
+    const [one, two] = [3, 12].map((turnsLeft) => conditionIconLook({ ...hexed, turnsLeft }, 100).badge!)
+    expect(one.width).toBeCloseTo(54)
+    expect(two.width).toBeGreaterThan(one.width * 1.2)
+    expect(two.radius).toBeCloseTo(one.radius)
+    expect(two.letterHeight).toBeCloseTo(one.letterHeight)
+    // Space Mono's figures are 0.612 of the text size wide: both fit without being drawn smaller.
+    expect(two.maxWidth).toBeGreaterThan(2 * 0.612 * two.letterHeight)
+    expect(two.maxWidth).toBeLessThan(two.width)
+  })
+
+  it('covers no more of another icon’s symbol with two turns-left digits than with one', () => {
+    /** How much of the others' symbols the badges cover, in whole symbols. */
+    const covered = (turnsLeft: number, count: number, round: Parameters<typeof conditionIconLayout>[1]) => {
+      const { diameter: d, places } = conditionIconLayout(count, round)
+      const { badge, symbolSide } = conditionIconLook({ ...hexed, turnsLeft }, d)
+      const { x, y, width, radius } = badge!
+      const straight = width / 2 - radius
+      let points = 0
+      for (const from of places)
+        for (const to of places) {
+          if (from === to) continue
+          for (let i = 0; i <= 40; i++)
+            for (let j = 0; j <= 40; j++) {
+              // A point of the other icon's symbol, from the badge's middle.
+              const at = { x: to.x - from.x - x + symbolSide * (i / 40 - 0.5), y: to.y - from.y - y + symbolSide * (j / 40 - 0.5) }
+              if (Math.hypot(Math.max(0, Math.abs(at.x) - straight), at.y) < radius) points++
+            }
+        }
+      return points / 41 ** 2
+    }
+    // Tiny to Gargantuan Tokens on 70 px Squares: by themselves, with an HP ring, or Concentrating.
+    for (const r of [17, 35, 70, 105, 140])
+      for (const ring of [{ edge: r }, { edge: r * 1.2 }, { edge: r * 1.2, ringAt: r * 1.3 }])
+        for (const count of [2, 5, 9, 15]) {
+          const round = { r, ...ring, viewScale: 1, square: 70, size: 0.4 }
+          expect(covered(12, count, round), JSON.stringify({ ...round, count })).toBeLessThan(covered(3, count, round) + 0.01)
+        }
   })
 })

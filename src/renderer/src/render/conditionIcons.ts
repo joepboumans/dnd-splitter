@@ -73,10 +73,11 @@ export interface ConditionIconLook {
   edge: OutlineLook
   border: OutlineLook
   /**
-   * The turns left, on a disc at the lower right that reaches past the square: where icons stand close together, draw
-   * the badges after all of them. A number wider than `maxWidth` is drawn smaller. Null without turns left.
+   * The turns left, at the lower right on a badge that reaches past the square: where icons stand close together, draw
+   * the badges after all of them. It is a disc, or for more digits a pill `width` wide with ends of `radius`, centred on
+   * `x`, `y`. A number wider than `maxWidth` is drawn smaller. Null without turns left.
    */
-  badge: { turns: string; x: number; y: number; radius: number; fill: string; ink: string; outlineWidth: number; letterHeight: number; maxWidth: number } | null
+  badge: { turns: string; x: number; y: number; width: number; radius: number; fill: string; ink: string; outlineWidth: number; letterHeight: number; maxWidth: number } | null
 }
 
 /**
@@ -84,7 +85,11 @@ export interface ConditionIconLook {
  * Theme but for its ground. With both lines it reaches `0.545 * d` from its centre.
  */
 export function conditionIconLook(c: TokenConditionMark, d: number): ConditionIconLook {
-  const badge = d * 0.27
+  const turns = c.turnsLeft === null ? null : String(c.turnsLeft)
+  const radius = d * 0.27
+  // A pill grows to the left, over its own icon: on the right it would cover the next one's symbol.
+  const longer = turns && turns.length > 1 ? radius * 0.5 : 0
+  const width = 2 * radius + longer
   return {
     tile: { side: d * ICON_TILE_SHARE, radius: d * 0.2 },
     ground: c.kind === 'custom' && !c.icon ? 'map-custom-condition' : 'map-condition',
@@ -94,8 +99,8 @@ export function conditionIconLook(c: TokenConditionMark, d: number): ConditionIc
     edge: { side: d * 1.02, radius: d * 0.25, width: d * 0.07, colour: '#11111b' },
     border: { side: d * ICON_TILE_SHARE, radius: d * 0.2, width: d * 0.07, colour: '#ffffff' },
     badge:
-      c.turnsLeft === null
+      turns === null
         ? null
-        : { turns: String(c.turnsLeft), x: d * 0.36, y: d * 0.36, radius: badge, fill: '#f4f1ea', ink: BADGE_INK, outlineWidth: Math.max(0.4, d * 0.04), letterHeight: badge * 1.45, maxWidth: badge * 1.6 },
+        : { turns, x: d * 0.36 - longer / 2, y: d * 0.36, width, radius, fill: '#f4f1ea', ink: BADGE_INK, outlineWidth: Math.max(0.4, d * 0.04), letterHeight: radius * 1.45, maxWidth: width * 0.8 },
   }
 }

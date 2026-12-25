@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { mapFollowed, openConditionsBox, openNarrowCombatTracker, tableViewSettings, putCondition, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
-import { pixelsAt } from './pixels'
+import { onScreen, pictureRound, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -201,29 +201,35 @@ async function iconPixels(page: Page, decoder: Page, name: string, places: [numb
   return (await pixelsAt(page, decoder, points)).map((rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`)
 }
 
+/** A Huge Ogre in Combat on a pale Map, on both screens; returns the Table View window. */
+async function ogreInCombat(app: ElectronApplication, dm: Page): Promise<Page> {
+  await expect(dm.locator('.map-host canvas')).toBeVisible()
+  await openNarrowCombatTracker(dm)
+  await dm.evaluate(
+    async (png) => {
+      const api = window.dndSplitter
+      const ogre = { id: 'ogre', name: 'Ogre', size: 'huge', ac: 11, hp: 59, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } } as const
+      await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Arena' })
+      await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+      await api.dispatch({ type: 'setGridOverlay', screen: 'dm', visible: false })
+      const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 490, y: 490 } }] })
+      if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
+      await api.dispatch({ type: 'addToken', statBlock: ogre, at: { x: 245, y: 245 } })
+      await api.dispatch({ type: 'fitTableViewRectToMap' })
+    },
+    [...solidPng(490, 490, [200, 180, 140])],
+  )
+  await showTableViewWindow(dm)
+  const player = await windowFor(app, 'player.html')
+  await dm.getByRole('button', { name: /^Send/ }).click()
+  await startCombat(dm)
+  return player
+}
+
 test('Condition Icons are rounded squares on both screens, with a white border, a dark edge and a turns-left number no other icon covers (#427)', () =>
   withApp(async (app, dm) => {
-    await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await openNarrowCombatTracker(dm)
     const map = '#c8b48c'
-    await dm.evaluate(
-      async (png) => {
-        const api = window.dndSplitter
-        const ogre = { id: 'ogre', name: 'Ogre', size: 'huge', ac: 11, hp: 59, speed: '40 ft.', abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 } } as const
-        await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Arena' })
-        await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
-        await api.dispatch({ type: 'setGridOverlay', screen: 'dm', visible: false })
-        const area = await api.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 490, y: 490 } }] })
-        if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
-        await api.dispatch({ type: 'addToken', statBlock: ogre, at: { x: 245, y: 245 } })
-        await api.dispatch({ type: 'fitTableViewRectToMap' })
-      },
-      [...solidPng(490, 490, [200, 180, 140])],
-    )
-    await showTableViewWindow(dm)
-    const player = await windowFor(app, 'player.html')
-    await dm.getByRole('button', { name: /^Send/ }).click()
-    await startCombat(dm)
+    const player = await ogreInCombat(app, dm)
     await dm.evaluate(async () => {
       const api = window.dndSplitter
       const combatantId = await new Promise<string>((done) => {
@@ -262,5 +268,58 @@ test('Condition Icons are rounded squares on both screens, with a white border, 
       // All round the number, its badge is whole: the next icon does not cover it.
       const round = Array.from({ length: 16 }, (_, i): [number, number] => [0.36 + 0.23 * Math.cos((i * Math.PI) / 8), 0.36 + 0.23 * Math.sin((i * Math.PI) / 8)])
       for (const name of ['restrained', 'Hexed']) expect(new Set(await iconPixels(page, dm, name, round)), `the badge of ${name}`).toEqual(new Set(['#f4f1ea']))
+    }
+  }))
+
+test('a turns-left number of two digits is as tall as one, on a wider, pill-shaped badge, on both screens (#364)', () =>
+  withApp(async (app, dm) => {
+    const player = await ogreInCombat(app, dm)
+    await dm.evaluate(async () => {
+      const api = window.dndSplitter
+      const combatantId = await new Promise<string>((done) => {
+        const stop = api.onDmModel((m) => (stop(), done(m.combat!.combatants[0].id)))
+        api.ready()
+      })
+      // At the top, then right and left of it in turn.
+      for (const [condition, rounds] of [['restrained', 17], ['prone', 7], ['blinded', 12], ['poisoned', 48], ['charmed', 7]] as const)
+        await api.dispatch({ type: 'addCondition', combatantId, condition, ends: { combatantId, at: 'end', rounds } })
+    })
+    await mapFollowed(dm)
+    /** Where a Condition Icon's badge is on a page, `middle` icon sizes right of the icon's own, and how many page pixels the icon is across. */
+    const badgeOf = async (page: Page, name: string, middle: number) => {
+      const icon = await page.evaluate((name) => {
+        const layer = window.__tokenLayer!
+        const at = layer.view.children[0].getChildByLabel('conditionIcons', true)!.children.find((c) => c.label.startsWith(`conditionIcon:${name}:`))!
+        const { x, y } = layer.view.toLocal({ x: 0, y: 0 }, at)
+        return { x, y, d: layer.inspect().iconDiameters[0]! }
+      }, name)
+      const y = icon.y + 0.36 * icon.d
+      const [at, side] = await onScreen(page, [{ x: icon.x + middle * icon.d, y }, { x: icon.x + (middle + 1) * icon.d, y }])
+      return { at, d: side.x - at.x }
+    }
+    /** How many page pixels tall the figures are in a badge with this middle and this much of it straight, between its round ends. */
+    const figures = async (page: Page, name: string, middle: number, straight: number) => {
+      const { at, d } = await badgeOf(page, name, middle)
+      const picture = await pictureRound(page, dm, at, d * 0.5)
+      const inside = (x: number, y: number) => Math.hypot(Math.max(0, Math.abs(x + 0.5 - at.x) - (straight / 2) * d), y + 0.5 - at.y) < 0.21 * d
+      const ink = picture.where((rgb, x, y) => inside(x, y) && Math.max(...rgb) < 110).map((p) => p.y)
+      return Math.max(...ink) - Math.min(...ink) + 1
+    }
+    for (const page of [dm, player]) {
+      const screen = page === dm ? 'dm' : 'table'
+      await expect.poll(async () => (await drawn(page)).icons[0]).toEqual(['restrained:built-in:17', 'prone:built-in:7', 'blinded:built-in:12', 'poisoned:built-in:48', 'charmed:built-in:7'])
+      if (shots) {
+        const { at, d } = await badgeOf(page, 'restrained', 0)
+        await page.evaluate(() => window.__mapDrawn?.())
+        await page.screenshot({ path: `${shots}/review-two-digits-${screen}.png`, clip: { x: at.x - 3.5 * d, y: at.y - 1.5 * d, width: 7 * d, height: 4 * d } })
+      }
+      const one = await figures(page, 'prone', 0.36, 0)
+      expect(one).toBeGreaterThan(12)
+      expect(Math.abs((await figures(page, 'restrained', 0.2925, 0.135)) - one), `17 against 7 on the ${screen}`).toBeLessThanOrEqual(1)
+      // The badge reaches further left over its own icon, and no further right, where the next icon is.
+      const badge = '#f4f1ea'
+      expect(await iconPixels(page, dm, 'restrained', [[0.01, 0.36], [0.6, 0.36]]), screen).toEqual([badge, badge])
+      expect(await iconPixels(page, dm, 'restrained', [[0.68, 0.36]]), screen).not.toEqual([badge])
+      expect(await iconPixels(page, dm, 'prone', [[0.01, 0.36]]), screen).not.toEqual([badge])
     }
   }))

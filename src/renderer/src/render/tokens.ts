@@ -430,7 +430,7 @@ function tokenShape({ centre, diameterPx, marks }: DrawnToken, labelRotation: nu
     for (const { look, at } of placed) {
       const side = look.edge.side + look.edge.width
       icons.roundRect(at.x - side / 2, at.y - side / 2, side, side, look.edge.radius + look.edge.width / 2).fill(white)
-      if (look.badge) icons.circle(at.x + look.badge.x, at.y + look.badge.y, look.badge.radius + look.badge.outlineWidth / 2).fill(white)
+      if (look.badge) badgeShape(icons, look.badge, at).fill(white).stroke({ ...white, width: look.badge.outlineWidth })
     }
     shape.addChild(icons)
   }
@@ -520,13 +520,20 @@ function conditionIcon(c: TokenConditionMark, look: ConditionIconLook, icons: Ic
   return icon
 }
 
+type BadgeLook = NonNullable<ConditionIconLook['badge']>
+
+/** The disc or pill of a Condition Icon's turns left, as a path; `icon` is the icon's centre. */
+const badgeShape = (g: Graphics, { x, y, width, radius }: BadgeLook, icon: Point = { x: 0, y: 0 }) =>
+  g.roundRect(icon.x + x - width / 2, icon.y + y - radius, width, 2 * radius, radius)
+
 /** A Condition Icon's turns left, placed from the icon's centre. */
-function turnsLeftBadge({ turns, x, y, radius, fill, ink, outlineWidth, letterHeight, maxWidth }: NonNullable<ConditionIconLook['badge']>): Container {
+function turnsLeftBadge(look: BadgeLook): Container {
+  const { turns, x, y, radius, fill, ink, outlineWidth, letterHeight, maxWidth } = look
   const badge = new Container({ label: 'turnsLeft' })
-  badge.addChild(new Graphics().circle(x, y, radius).fill({ color: fill }).stroke({ color: ink, width: outlineWidth }))
+  badge.addChild(badgeShape(new Graphics(), look).fill({ color: fill }).stroke({ color: ink, width: outlineWidth }))
   const number = new Text({ text: turns, style: BADGE_STYLE })
   number.anchor.set(0.5)
-  // More digits are drawn smaller, to stay inside the badge.
+  // Two digits fit; more are drawn smaller, to stay inside the badge.
   number.scale.set(Math.min(letterHeight / LETTER_PX, maxWidth / number.width))
   number.position.set(x, y + radius * 0.05)
   badge.addChild(number)
