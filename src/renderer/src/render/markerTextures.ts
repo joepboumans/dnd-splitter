@@ -3,7 +3,7 @@
 import { CanvasSource, Mesh, MeshGeometry, Texture, type Renderer } from 'pixi.js'
 import type { DamageType } from '../../../core/areaEffects'
 import type { EffectMarkerView } from '../../../core/types'
-import { drawnTexture, frameRects, isBuiltIn, isUpload, shownColour, type BuiltInMarkerTexture, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTexture } from '../../../core/markerTexture'
+import { drawnTexture, frameRects, isBuiltIn, isUpload, type BuiltInMarkerTexture, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextures, type MarkerTextureUpload, type UploadedMarkerTexture } from '../../../core/markerTexture'
 import { api } from '../api'
 import { liveAspect, liveState, liveStrip } from './liveTextures'
 import { mapColour } from './mapColours'
@@ -61,7 +61,7 @@ export function setMarkerTextures({ spells, damageTypes }: ChosenMarkerTextures)
 }
 
 /** The colour a marker's fill, plain line and Origin dot are drawn in, whether or not its Marker Texture is. */
-export const markerColour = (marker: EffectMarkerView): string => shownColour(marker, drawnTexture(marker, chosen)) ?? mapColour('map-marker')
+export const markerColour = (marker: EffectMarkerView): string => marker.colour ?? mapColour('map-marker')
 
 /** The Marker Texture a marker's outline has: one drawn live, or its frames; 'loading' until it can be drawn; null for a plain line, also when it cannot. */
 function outlineOf(marker: EffectMarkerView): { live: BuiltInMarkerTexture } | { frames: Texture[] } | 'loading' | null {

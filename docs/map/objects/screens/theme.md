@@ -27,7 +27,7 @@ PCs and sides, Concentration), the Grid, the Ruler, the Fog and the Backdrop are
   13 `#rrggbb`. The DM View sets them through `MapView.setMapColours`, the Table View window from `onTheme` (`app:theme`).
 - While a colour is dragged in the editor, `App` holds a `draftTheme` that only the DM View draws; the Table View gets the
   saved Theme once the drag ends (#423).
-- A Token or Effect Marker with colour null in a view is drawn in `map-token` or `map-marker`.
+- A Token or Effect Marker with colour null in a view (nothing picked, and no colour from its Stat Block, Marker Texture or damage type) is drawn in `map-token` or `map-marker`.
 - `Appearance`: `themeName` plus the DM's `custom` Themes; `READY_MADE_THEMES`: Default, Dark, Light, Parchment, High contrast.
 - `DEFAULT` is the Theme of a first start and the fallback when the chosen one is gone. `DARK` fills the roles a Theme
   file lacks.

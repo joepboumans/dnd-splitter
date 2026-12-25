@@ -37,7 +37,7 @@ as Session so they match what is stored. No top bar (ADR-0033): tools sit on the
 Citations: `src/renderer/src/dm/App.tsx:292`, `:295`, `:400`, `:597`, `:726`, `:926`;
 `src/renderer/src/dm/MapView.ts:53`, `:443`, `:473`, `:488`, `:521`; `src/renderer/src/dm/stableView.ts:16`, `:24`,
 `:32`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`;
-`src/core/types.ts:965`.
+`src/core/types.ts:975`.
 
 ## Connected to
 

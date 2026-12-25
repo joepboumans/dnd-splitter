@@ -1145,7 +1145,7 @@ export function App() {
           </div>
           </div>
           {selectedMarker && model && (
-            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, cornerWidth)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
+            <EffectMarkerBox key={selectedMarker.id} marker={selectedMarker} combat={model.combat} docked={mapBoxDocks(mapAreaWidth, cornerWidth, selectedMarker.colourPicked)} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
           )}
         </div>
         {resizer(libraryOpen ? 'libraryDrawer' : notesDocked ? 'notesDrawer' : 'rightPanel')}

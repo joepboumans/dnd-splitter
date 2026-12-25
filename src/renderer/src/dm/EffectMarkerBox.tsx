@@ -3,7 +3,7 @@ import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ClockIcon, EyeIcon, EyeS
 import { useContext, useRef, useState, type RefObject } from 'react'
 import type { CombatView, EffectMarkerChanges, EffectMarkerView, TurnDuration } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
-import { ColourField, NumberField, TextField } from './fields'
+import { ColourField, DefaultColourButton, NumberField, TextField } from './fields'
 import { MapBox } from './MapBox'
 import { MapColoursContext } from './mapColoursContext'
 import { useCloseOutside } from './MoveToMap'
@@ -20,6 +20,7 @@ export function EffectMarkerBox({ marker: m, combat, docked, dispatch, onClose }
     <MapBox label="Selected Effect Marker" docked={docked}>
       <div className="map-box-line">
         <ColourField value={m.colour ?? defaultColour} onCommit={(colour) => update({ colour })} />
+        {m.colourPicked && <DefaultColourButton default="its Marker Texture’s or damage type’s colour, else the Theme’s" onClick={() => update({ colour: null })} />}
         <span className="muted" title={`Origin at the ${ORIGIN[m.kind]}. Drag it on the Map to move it.`}>
           {MARKER_NAMES[m.kind]}
         </span>

@@ -29,5 +29,7 @@ The second is the Library's, or else the Project's, so it is the same in every T
 
 - The same Project can look different on another computer. A DM who wants a fixed colour picks one.
 - Earlier Projects saved the default colours like picked ones. A Token or Effect Marker with exactly the old default
-  counts as not picked, so one that was given that very colour by hand follows the Theme too.
+  counts as not picked, so one that was given that very colour by hand follows the Theme too. Its old default is what it
+  was given when placed (#424): its Stat Block's or its damage type's colour, else `#b33a3a` or `#ff7a1a`. This is done
+  once, when a Project from before format 29 is opened: later, that very colour can be picked and stays.
 - Health, damage types, PC and side colours and the Concentration blue are the same in every Theme.

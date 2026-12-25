@@ -26,7 +26,7 @@ Each Map's id is a content hash of its first image, made unique within the Proje
 - Session: `openMapId` and `shownMapId`; a deleted Shown Map stays visible to players until the next Send.
 - Importing into a Project that has Maps becomes `addMap`.
 
-Citations: `src/core/session/state.ts:143`, `:313`; `src/core/session/index.ts:277`, `:279`, `:422`, `:1489`;
+Citations: `src/core/session/state.ts:145`, `:315`; `src/core/session/index.ts:277`, `:279`, `:422`, `:1489`;
 `src/core/contentId.ts:12`.
 
 ## Connected to

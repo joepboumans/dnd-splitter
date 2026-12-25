@@ -26,8 +26,8 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
   `src/renderer/src/player/`.
 - `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md), which comes by itself (`onTheme`).
 
-Citations: `src/renderer/src/player/main.ts:161`; `src/core/types.ts:890`; `src/core/session/index.ts:1248`;
-`src/core/session/state.ts:231`.
+Citations: `src/renderer/src/player/main.ts:167`; `src/core/types.ts:900`; `src/core/session/index.ts:1248`;
+`src/core/session/state.ts:233`.
 
 ## Connected to
 

@@ -120,31 +120,21 @@ describe('the upload box', () => {
 
 describe('the colour an Effect Marker shows in (#453)', () => {
   const blueFire = { builtIn: 'fire', colour: '#2f7dff' } as const
-  const inDefault = { damageType: 'fire', colour: '#e8452c' } as const
 
-  it("is its texture's picked colour while it is in its damage type's default colour", () => {
-    expect(shownColour(inDefault, blueFire)).toBe('#2f7dff')
-  })
-
-  it('is so too while it has no colour of its own, with a damage type or without', () => {
-    expect(shownColour({ colour: null }, { builtIn: 'smoke', colour: '#35c94a' })).toBe('#35c94a')
-    expect(shownColour({ damageType: 'fire', colour: null }, blueFire)).toBe('#2f7dff')
+  it("is its texture's picked colour while nobody coloured it, with a damage type or without", () => {
+    expect(shownColour({}, { builtIn: 'smoke', colour: '#35c94a' })).toBe('#35c94a')
+    expect(shownColour({ damageType: 'fire' }, blueFire)).toBe('#2f7dff')
   })
 
   it("without a colour of its own or its texture's, is its damage type's, else the Theme's: null", () => {
-    for (const texture of [{ builtIn: 'smoke' } as const, null]) {
-      expect(shownColour({ damageType: 'fire', colour: null }, texture)).toBe('#e8452c')
-      expect(shownColour({ colour: null }, texture)).toBeNull()
+    for (const texture of [{ builtIn: 'smoke' } as const, { image: 'marker-texture-1f-33', frames: 1, layout: 'row' } as const, null]) {
+      expect(shownColour({ damageType: 'fire' }, texture)).toBe('#e8452c')
+      expect(shownColour({}, texture)).toBeNull()
     }
   })
 
-  it('stays the colour picked for the marker, another default included', () => {
-    for (const colour of ['#e040d0', '#3d8bfd', '#ff7a1a']) expect(shownColour({ damageType: 'fire', colour }, blueFire)).toBe(colour)
-    expect(shownColour({ colour: '#e8452c' }, blueFire)).toBe('#e8452c')
-  })
-
-  it("is the marker's own with a texture in its original colour, an upload or a plain line", () => {
-    for (const texture of [{ builtIn: 'cold' } as const, { image: 'marker-texture-1f-33', frames: 1, layout: 'row' } as const, null]) expect(shownColour(inDefault, texture)).toBe('#e8452c')
+  it('stays the colour picked for the marker, a default included (#424)', () => {
+    for (const colour of ['#e040d0', '#3d8bfd', '#ff7a1a', '#e8452c']) expect(shownColour({ damageType: 'fire', colour }, blueFire)).toBe(colour)
   })
 })
 

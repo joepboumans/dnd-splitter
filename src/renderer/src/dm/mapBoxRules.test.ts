@@ -17,4 +17,10 @@ describe("the Map box beside the Map's right-hand column", () => {
   it('floats wherever it fits when the column is empty', () => {
     expect(mapBoxDocks(460, 0)).toBe(false)
   })
+
+  it('docks sooner while it holds "Use the default colour", which makes it wider (#424)', () => {
+    expect(mapBoxDocks(1100, 280)).toBe(false)
+    expect(mapBoxDocks(1100, 280, true)).toBe(true)
+    expect(mapBoxDocks(1200, 280, true)).toBe(false)
+  })
 })

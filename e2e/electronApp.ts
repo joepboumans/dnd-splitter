@@ -147,6 +147,15 @@ export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
   return tracker
 }
 
+/** Picks a Theme in File, Appearance…, and closes that. */
+export async function pickTheme(dm: Page, name: string) {
+  await dm.getByRole('button', { name: 'File', exact: true }).click()
+  await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
+  await tick(dm.getByRole('dialog', { name: 'Appearance' }).getByRole('radio', { name, exact: true }))
+  await dm.keyboard.press('Escape')
+  await expect(dm.getByRole('dialog')).toHaveCount(0)
+}
+
 /** Start combat from the Combat Tracker's header and Begin on the Start combat screen as it opens (ADR-0015). */
 export async function startCombat(dm: Page): Promise<void> {
   await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('button', { name: 'Start combat' }).click()

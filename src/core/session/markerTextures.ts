@@ -1,7 +1,7 @@
 // The Marker Textures the DM chose, uploads (#286) and built-in ones (#451), that a Session draws Effect Markers with, as it does Condition Icons (ADR-0032): the
 // Library's on this computer, which win, and the opened Project's own. Not undoable and never an Unsent Change.
 import { isDamageType, type DamageType } from '../areaEffects'
-import { isPutBack, isUpload, PUT_BACK, readMarkerTexture, storedMarkerTexture, textureOf, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextureTarget, type NewMarkerTexture, type PutBackToDefault, type TargetedMarkerTexture } from '../markerTexture'
+import { isPutBack, isUpload, PUT_BACK, readMarkerTexture, storedMarkerTexture, drawnTexture, textureOf, type ChosenMarkerTextures, type MarkerTexture, type MarkerTextureTarget, type NewMarkerTexture, type PutBackToDefault, type TargetedMarkerTexture } from '../markerTexture'
 import type { EffectMarker } from './state'
 
 /** Textures by what they are for. */
@@ -65,6 +65,11 @@ export class SessionMarkerTextures {
     const all = new Textures()
     for (const [target, texture] of [...this.project.entries(), ...this.library.entries()]) all.set(target, isPutBack(texture) ? null : texture)
     return all
+  }
+
+  /** The one an Effect Marker is drawn with now; null for a plain line. */
+  drawnOn(marker: Pick<EffectMarker, 'spellId' | 'damageType'>): MarkerTexture | null {
+    return drawnTexture(marker, this.all())
   }
 
   /** Every chosen texture drawn now, for the screens' models. */

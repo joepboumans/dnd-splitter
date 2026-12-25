@@ -1807,9 +1807,9 @@ test("an Effect Marker nobody coloured fills with its texture's picked colour, a
     const { player, onPage, place, onBoth } = await arena(app, dm)
     const PINK = '#e040d0'
     const other = { x: 840, y: 315 }
-    // The first two are in fire's default colour, as a fire Spell places them; the pink one has a colour of its own.
-    await place({ ...fireball, label: '' })
-    await place({ kind: 'cube', origin: { x: 490, y: 105 }, sizeFt: 10, colour: fireball.colour, damageType: 'fire', label: '' })
+    // The first two have no colour, as a fire Spell places them; the pink one has a colour of its own.
+    await place({ ...fireball, colour: null, label: '' })
+    await place({ kind: 'cube', origin: { x: 490, y: 105 }, sizeFt: 10, damageType: 'fire', label: '' })
     await place({ ...fireball, origin: other, colour: PINK, label: '' })
     const insides = {
       sphere: [40, 100, 160].flatMap((r) => ring(centre, r)),
@@ -1866,17 +1866,17 @@ test("an Effect Marker nobody coloured fills with its texture's picked colour, a
     await setAnimations()
     await filled('sphere', 'green', 'with green fire')
 
-    // The marker's own colour is as it was; one the DM picks for it wins.
+    // Its colour field shows what the Map does; a colour the DM picks there wins.
     const at = await onPage(centre.x + 100, centre.y)
     await dm.mouse.click(at.x, at.y)
     const box = dm.getByRole('region', { name: 'Selected Effect Marker' })
     const own = box.locator('input[type=color]')
-    await expect(own).toHaveValue(fireball.colour!)
+    await expect(own).toHaveValue('#35c94a')
     await own.fill(PINK)
     await filled('sphere', 'pink', 'once picked')
     await filled('cube', 'green', 'while another is picked')
 
-    // Back in the original colours the stored colour shows again.
+    // Back in the original colours its damage type's shows again.
     await fire()
     await filled('cube', 'red', 'in the original colour again')
     await shoot('original')
@@ -1886,7 +1886,6 @@ test("a Spell's own picked colour fills its markers nobody coloured, over its da
   withApp(async (app, dm) => {
     const { player, onPage, moveTo, place, onBoth } = await arena(app, dm)
     const PINK = '#e040d0'
-    const THUNDER = '#7d6bf0'
     const at = { spell: { x: 245, y: 315 }, coloured: { x: 560, y: 315 }, other: { x: 875, y: 315 } }
     await dm.evaluate(async (colour) => {
       const api = window.dndSplitter
@@ -1908,7 +1907,7 @@ test("a Spell's own picked colour fills its markers nobody coloured, over its da
     }
     await dm.getByRole('button', { name: 'Library', exact: true }).click()
     await expect(library).toBeHidden()
-    await place({ kind: 'sphere', origin: at.other, sizeFt: 10, colour: THUNDER, damageType: 'thunder', label: '' })
+    await place({ kind: 'sphere', origin: at.other, sizeFt: 10, damageType: 'thunder', label: '' })
 
     /** The 30% fill over the Map (60, 90, 60). */
     const FILL = { green: [58, 123, 64], blue: [56, 101, 119], pink: [109, 82, 104] }
@@ -1931,7 +1930,7 @@ test("a Spell's own picked colour fills its markers nobody coloured, over its da
     const click = await onPage(at.coloured.x + 80, at.coloured.y)
     await dm.mouse.click(click.x, click.y)
     const own = dm.getByRole('region', { name: 'Selected Effect Marker' }).locator('input[type=color]')
-    await expect(own).toHaveValue(THUNDER)
+    await expect(own).toHaveValue('#35c94a')
     await own.fill(PINK)
     await looks('coloured', 'pink', 'once picked')
     await looks('spell', 'green', 'while another is picked')

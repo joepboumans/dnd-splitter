@@ -28,9 +28,9 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 
 1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:404`).
 2. Main refuses a Send while the Table View window is hidden, and `MAIN_ONLY_COMMANDS` always: main sends those itself
-   (`src/main/index.ts:381`, `:382`, `src/core/types.ts:160`).
+   (`src/main/index.ts:386`, `:387`, `src/core/types.ts:161`).
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
-   of `prep` before, restored on a throw (`src/core/session/index.ts:400`, `:417`, `:125`, `:430`, `:438`).
+   of `prep` before, restored on a throw (`src/core/session/index.ts:400`, `:417`, `:126`, `:430`, `:438`).
 4. `apply` switches on the type, handing area Commands to `src/core/session/combat.ts`, `markers.ts`, `tokens.ts`, `areas.ts`,
    `handouts.ts` (`src/core/session/index.ts:852`).
 5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:408`–`:412`).

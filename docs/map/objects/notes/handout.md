@@ -29,8 +29,8 @@ changes; the Note's path and Show HP and AC never reach players.
 - Drawn: `src/renderer/src/player/handouts.ts`, `src/renderer/src/render/handoutCard.ts`, `src/renderer/src/render/handoutHtml.ts`; content made in
   `src/renderer/src/dm/HandoutOutline.tsx` and `handoutContent.ts`.
 
-Citations: `src/core/session/handouts.ts:8`, `:17`, `:24`, `:80`, `:93`, `:102`; `src/core/session/state.ts:252`, `:259`;
-`src/core/types.ts:154`, `:961`; `src/renderer/src/dm/HandoutOutline.tsx:46`.
+Citations: `src/core/session/handouts.ts:8`, `:17`, `:24`, `:80`, `:93`, `:102`; `src/core/session/state.ts:254`, `:261`;
+`src/core/types.ts:155`, `:971`; `src/renderer/src/dm/HandoutOutline.tsx:46`.
 
 ## Connected to
 

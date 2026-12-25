@@ -503,7 +503,7 @@ describe('Place Area', () => {
     tool.click!(at(310, 290))
     await settle()
 
-    const shape = { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20, rotation: 0, colour: '#e8452c', label: 'Fireball', damageType: 'fire' }
+    const shape = { kind: 'sphere', origin: { x: 300, y: 300 }, sizeFt: 20, rotation: 0, label: 'Fireball', damageType: 'fire' }
     expect(sent).toEqual([
       // Its duration only counts once it is placed.
       { type: 'showInProgressEffectMarker', inProgress: { marker: shape } },
@@ -531,12 +531,12 @@ describe('Place Area', () => {
   })
 
   it('names the PC that casts a concentration Spell from its sheet once it is placed (#442)', async () => {
-    const web: AreaEffect = { label: 'Web', kind: 'cube', sizeFt: 20, colour: '#ff7a1a', durationRounds: 600, concentration: {} }
+    const web: AreaEffect = { label: 'Web', kind: 'cube', sizeFt: 20, colour: null, durationRounds: 600, concentration: {} }
     const { tool, sent } = setUp('area', { model: withCaster(), selection: selectToken('token-1'), placingEffect: { effect: web, casterTokenId: null, casterPcId: 'pc-1' } })
     tool.move(at(310, 290))
     tool.click!(at(310, 290))
     await settle()
-    const shape = { kind: 'cube', origin: { x: 300, y: 300 }, sizeFt: 20, rotation: 0, colour: '#ff7a1a', label: 'Web' }
+    const shape = { kind: 'cube', origin: { x: 300, y: 300 }, sizeFt: 20, rotation: 0, label: 'Web' }
     expect(sent).toEqual([
       { type: 'showInProgressEffectMarker', inProgress: { marker: shape } },
       { type: 'addEffectMarker', marker: { ...shape, duration: { rounds: 600, pcId: 'pc-1' }, concentration: { pcId: 'pc-1' } } },

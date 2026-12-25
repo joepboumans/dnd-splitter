@@ -28,8 +28,8 @@ An Inverse Area covers the Map outside its Shapes; where it reaches past the Map
   `moveShapeCorner`, `removeShape`. Reveal: `setRevealed` in Session (`undo: 'none'`).
 - A Token is visible to players when it is clear of Fog in a revealed Area or a Clearing (`tokenVisibleToPlayers`).
 
-Citations: `src/core/session/state.ts:12`, `:19`, `:218`; `src/core/session/areas.ts:28`, `:39`, `:61`;
-`src/core/session/index.ts:158`, `:1156`, `:1797`; `src/core/tokens.ts:51`.
+Citations: `src/core/session/state.ts:12`, `:19`, `:220`; `src/core/session/areas.ts:28`, `:39`, `:61`;
+`src/core/session/index.ts:159`, `:1156`, `:1797`; `src/core/tokens.ts:49`.
 
 ## Connected to
 

@@ -71,7 +71,7 @@ it.
    fire: dark parts stay dark and the brightest stay white, and **Original** brings its own colours back. The preview shows
    a colour while you pick it; markers on both screens change once you close the picker. A marker still in its default
    colour is filled with the picked colour too, so blue fire has a blue fill, also with Animations off; one you gave another
-   colour keeps that. To use your own art, press
+   colour keeps that, until you press **Use the default colour** beside it. To use your own art, press
    **Upload…** on a damage type: pick a PNG sprite sheet with its frames in one row or one column (or a single picture for
    a still), type how many frames it has, check the preview and press **Save**. An upload keeps its own colours. It
    stays in the list as **Your upload** while you use a built-in texture, so you can choose it again; a new upload replaces

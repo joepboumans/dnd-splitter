@@ -68,7 +68,8 @@ function applyMarkerChanges(ctx: SessionContext, marker: EffectMarker, changes: 
   if (changes.sizeFt !== undefined) marker.sizeFt = positive(changes.sizeFt, 'Size')
   if (changes.widthFt !== undefined) marker.widthFt = positive(changes.widthFt, 'Width')
   if (changes.rotation !== undefined) marker.rotation = normaliseRotation(changes.rotation)
-  if (changes.colour !== undefined) marker.colour = changes.colour
+  if (changes.colour === null) delete marker.colour
+  else if (changes.colour !== undefined) marker.colour = changes.colour
   if (changes.label !== undefined) marker.label = changes.label
   if (changes.hiddenFromPlayers !== undefined) marker.hiddenFromPlayers = changes.hiddenFromPlayers
   if (changes.duration !== undefined) {

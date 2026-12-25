@@ -31,8 +31,8 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
 - Tables: `src/core/noteTables.ts`; panes: `src/shared/notesPane.ts`.
 
-Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:283`;
-`src/core/session/index.ts:1091`; `src/main/index.ts:418`, `:711`, `:722`, `:769`.
+Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:285`;
+`src/core/session/index.ts:1091`; `src/main/index.ts:423`, `:719`, `:730`, `:777`.
 
 ## Connected to
 

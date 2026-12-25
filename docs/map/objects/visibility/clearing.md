@@ -27,7 +27,7 @@ earlier strokes. Each stroke is checked on the way in (`validStroke`).
 - Checks: `pointInClearings` (Pings), `circleOverlapsClearings` (Token visibility).
 
 Citations: `src/core/types.ts:50`; `src/core/clearings.ts:6`, `:45`, `:59`; `src/core/session/areas.ts:75`, `:78`;
-`src/core/session/state.ts:153`; `src/core/ping.ts:13`; `src/core/session/index.ts:1800`.
+`src/core/session/state.ts:155`; `src/core/ping.ts:13`; `src/core/session/index.ts:1800`.
 
 ## Connected to
 

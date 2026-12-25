@@ -1,5 +1,17 @@
 import type { Page } from '@playwright/test'
 
+export const hex = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`
+
+/** Where Map points are on a screen's page now. */
+export const onScreen = (page: Page, points: { x: number; y: number }[]) =>
+  page.evaluate((points) => {
+    const { left, top } = document.querySelector('canvas')!.getBoundingClientRect()
+    return points.map((p) => {
+      const { x, y } = window.__tokenLayer!.view.toGlobal(p)
+      return { x: left + x, y: top + y }
+    })
+  }, points)
+
 /** A screenshot of `page` that has every change made so far: its Map is drawn less often than the page (#455). */
 async function drawnScreenshot(page: Page, options?: Parameters<Page['screenshot']>[0]): Promise<Buffer> {
   await page.evaluate(() => window.__mapDrawn?.())

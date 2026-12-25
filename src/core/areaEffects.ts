@@ -326,8 +326,8 @@ export function placeAreaEffect(
 }
 
 /**
- * The Effect Marker an area effect places: named after it, coloured by its damage type, lasting as it lasts. It is cast by
- * `caster`, or by nobody.
+ * The Effect Marker an area effect places: named after it, of its damage type, which colours it, lasting as it lasts. It
+ * is cast by `caster`, or by nobody.
  */
 export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacement, caster?: Caster): EffectMarkerInput {
   const { durationRounds, durationAt } = effect
@@ -344,7 +344,6 @@ export function markerFromAreaEffect(effect: AreaEffect, placement: AreaPlacemen
     sizeFt: effect.sizeFt,
     ...(effect.widthFt ? { widthFt: effect.widthFt } : {}),
     rotation: placement.rotation,
-    ...(effect.colour ? { colour: effect.colour } : {}),
     label: effect.label,
     ...(effect.spellId ? { spellId: effect.spellId } : {}),
     ...(effect.damageType ? { damageType: effect.damageType } : {}),

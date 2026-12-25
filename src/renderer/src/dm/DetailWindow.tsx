@@ -14,7 +14,7 @@ import { FriendlyToggle, HealthToggle, HpBox, HpField, InitiativeField, LairList
 import type { DetailView } from './combatTrackerRules'
 import { ConditionChips } from './ConditionsEditor'
 import { ConditionsBoxButton } from './ConditionsBox'
-import { ColourField, TextField } from './fields'
+import { ColourField, DefaultColourButton, TextField } from './fields'
 import { MoveToMapButton } from './MoveToMap'
 import { Panel } from './Panel'
 import { RestButtons } from './RestButtons'
@@ -145,10 +145,13 @@ function TokenDetails({ model, token, inCombat, dispatch }: { model: DmViewModel
             }}
           />
         </label>
-        <label className="field">
-          <span>Colour</span>
-          <ColourField value={token.colour ?? defaultColour} onCommit={(colour) => update({ colour })} />
-        </label>
+        <div className="row wrap">
+          <label className="field">
+            <span>Colour</span>
+            <ColourField value={token.colour ?? defaultColour} onCommit={(colour) => update({ colour })} />
+          </label>
+          {token.colourPicked && <DefaultColourButton default="its Stat Block’s colour, else the Theme’s" onClick={() => update({ colour: null })} />}
+        </div>
       </div>
       <div className="row">
         <button className="toggle" aria-pressed={token.hiddenFromPlayers} onClick={() => update({ hiddenFromPlayers: !token.hiddenFromPlayers })}>

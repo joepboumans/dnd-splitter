@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { DARK, MAP_ROLES, type Theme } from '../src/shared/theme'
-import { mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, showTableViewWindow, tableViewSettings, tick, unsent, windowFor, withApp } from './electronApp'
-import { coloursIn, pixelsAt } from './pixels'
+import { mapFollowed, openNarrowCombatTracker, pickEffectMarkerTool, pickTheme, showTableViewWindow, tableViewSettings, unsent, windowFor, withApp } from './electronApp'
+import { coloursIn, hex, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -9,18 +9,6 @@ const shots = process.env.E2E_SHOTS
 // The spec's table (#364): what each is drawn in, in Default and in every other ready-made Theme.
 const DEFAULT = { token: '#f38ba8', marker: '#fab387', turn: '#f9e2af', condition: '#1e1e2e', customCondition: '#574a78' }
 const TODAY = { token: '#b33a3a', marker: '#ff7a1a', turn: '#ffc83d', condition: '#1c1f26', customCondition: '#4a3a6a' }
-
-const hex = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`
-
-/** Where Map points are on a screen's page now. */
-const onScreen = (page: Page, points: { x: number; y: number }[]) =>
-  page.evaluate((points) => {
-    const { left, top } = document.querySelector('canvas')!.getBoundingClientRect()
-    return points.map((p) => {
-      const { x, y } = window.__tokenLayer!.view.toGlobal(p)
-      return { x: left + x, y: top + y }
-    })
-  }, points)
 
 /** A place on each Condition Icon's ground, between its symbol or letters and its border. */
 const iconGrounds = (page: Page) =>
@@ -33,14 +21,6 @@ const iconGrounds = (page: Page) =>
       }),
     )
   })
-
-async function pickTheme(dm: Page, name: string) {
-  await dm.getByRole('button', { name: 'File', exact: true }).click()
-  await dm.getByRole('dialog', { name: 'File' }).getByRole('button', { name: 'Appearance…' }).click()
-  await tick(dm.getByRole('dialog', { name: 'Appearance' }).getByRole('radio', { name, exact: true }))
-  await dm.keyboard.press('Escape')
-  await expect(dm.getByRole('dialog')).toHaveCount(0)
-}
 
 test('the Theme colours the Map on both screens at once, without Send, an Unsent Change or an Undo step (#422)', () =>
   withApp(async (app, dm) => {

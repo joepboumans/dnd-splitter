@@ -166,6 +166,32 @@ describe('naming Tokens', () => {
     expect(colours(session)).toEqual([['#4a7c3a', null], ['#4a7c3a', null]])
   })
 
+  it('goes back to its Stat Block’s colour, else the Theme’s, with "Use the default colour": undoable, and on the table on Send (#424)', () => {
+    const session = revealedSession()
+    const { colour: _none, ...plain } = goblin
+    for (const [statBlock, x] of [[goblin, 100], [plain, 300]] as const) session.dispatch({ type: 'addToken', statBlock, at: { x, y: 100 } })
+    const ids = session.dmModel().tokens.map((t) => t.id)
+    const looks = () => session.dmModel().tokens.map((t) => [t.colour, !!t.colourPicked])
+    const table = () => session.playerModel()!.tokens.map((t) => t.colour)
+    expect(looks()).toEqual([['#5b8c3a', false], [null, false]])
+
+    for (const tokenId of ids) session.dispatch({ type: 'updateToken', tokenId, changes: { colour: '#2040c0' } })
+    session.dispatch({ type: 'send' })
+    expect(looks()).toEqual([['#2040c0', true], ['#2040c0', true]])
+
+    for (const tokenId of ids) session.dispatch({ type: 'updateToken', tokenId, changes: { colour: null } })
+    expect(looks()).toEqual([['#5b8c3a', false], [null, false]])
+    expect(table()).toEqual(['#2040c0', '#2040c0'])
+    expect(session.dmModel().unsent.tokenIds).toEqual(ids)
+
+    session.dispatch({ type: 'undo' })
+    expect(looks()).toEqual([['#5b8c3a', false], ['#2040c0', true]])
+    session.dispatch({ type: 'redo' })
+    session.dispatch({ type: 'send' })
+    expect(table()).toEqual(['#5b8c3a', null])
+    expect(session.dmModel().unsent.count).toBe(0)
+  })
+
   it('refuses a colour that is not #rrggbb and edits to a Token that does not exist', () => {
     const session = revealedSession()
     const id = session.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 100, y: 100 } }).createdId!

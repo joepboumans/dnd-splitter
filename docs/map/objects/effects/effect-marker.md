@@ -25,21 +25,24 @@ Origin dot, with mist from a shader shared by every placer, fixed to the Map and
 
 ## Shape
 
-- `EffectMarker`: `kind` (`sphere`, `cone`, `line`, `cube`), `origin`, `sizeFt`, `widthFt`, `rotation`, `colour` (unset: the Theme's), `label`,
+- `EffectMarker`: `kind` (`sphere`, `cone`, `line`, `cube`), `origin`, `sizeFt`, `widthFt`, `rotation`, `colour` (only one the DM picked), `label`,
   `hiddenFromPlayers`, `expiry` (ends at a turn in Combat, ADR-0013), `casterTokenId` or `casterPcId` (for Concentration;
   `Session.load` drops a PC that is no id, and players never get either),
   `spellId` and `damageType` (for its [Marker Texture](marker-texture.md); `Session.load` drops a `damageType` that
-  is none). While `colour` is exactly the default, the texture's picked colour shows in its place (`shownColour`,
-  `src/core/markerTexture.ts:104`; `markerColour`, `src/renderer/src/render/markerTextures.ts:63`).
+  is none).
+- `EffectMarkerView.colour` is what it shows in, worked out once in `Session` by `shownColour` (`src/core/markerTexture.ts:104`):
+  the picked one, else its Marker Texture's, else its damage type's, else null, the Theme's (ADR-0037). `markerColour`
+  (`src/renderer/src/render/markerTextures.ts:64`) fills that in on the Map. `colourPicked` shows "Use the default
+  colour", which is `updateEffectMarker` with `colour: null`.
 - Commands in `applyMarkers`: `addEffectMarker`, `updateEffectMarker`, `removeEffectMarker` (on any Map),
   `showInProgressEffectMarker` (`undo: 'none'`; main sends only the player model for it).
 - Origins snap to half Squares (`snapToHalfSquare`); outline from `effectOutline`.
 - Players: `markersPlayersSee`, less hidden ones; a deleted Shown Map's markers stay until the next Send.
 - Expired markers move to `MapState.endedMarkers` so Previous turn can bring them back.
 
-Citations: `src/core/session/state.ts:27`, `:166`, `:340`; `src/core/session/markers.ts:9`, `:23`, `:39`, `:46`;
-`src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:115`; `src/core/session/index.ts:161`, `:395`, `:596`,
-`:1291`, `:1610`; `src/main/index.ts:386`; `src/renderer/src/render/markers.ts:13`;
+Citations: `src/core/session/state.ts:27`, `:168`, `:342`; `src/core/session/markers.ts:9`, `:21`, `:37`, `:44`;
+`src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:116`; `src/core/session/index.ts:163`, `:396`, `:597`,
+`:1292`, `:1612`; `src/main/index.ts:391`; `src/renderer/src/render/markers.ts:14`;
 `src/renderer/src/render/placer.ts:82`;
 `src/renderer/src/dm/tools/markerDrag.ts:26`; `src/renderer/src/player/transition.ts:76`.
 

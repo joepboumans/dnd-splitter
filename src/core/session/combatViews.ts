@@ -160,7 +160,7 @@ export function tokenConditions(ctx: SessionContext, iconOf: IconOf, combatantId
  * gives away a hidden or Fogged one.
  */
 export function playerTokenWithMarks(ctx: SessionContext, iconOf: IconOf, t: Token, calibration: Calibration, sentHp: Record<string, Hp>): PlayerTokenView {
-  const view = sentTokenView(t, calibration)
+  const view = sentTokenView(ctx, t, calibration)
   const combatant = combatantOfToken(ctx, t.id)
   if (!combatant) {
     const health = sentHealthMark(ctx, t, sentHp)

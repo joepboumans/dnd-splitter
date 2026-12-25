@@ -26,7 +26,7 @@ shows as missing.
 - `inTrash`, `pinMissing`, `noteName`, `pinLabel` (`src/core/notePins.ts`).
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.
 
-Citations: `src/core/types.ts:955`; `src/core/session/state.ts:168`, `:170`; `src/core/session/index.ts:131`, `:494`, `:870`,
+Citations: `src/core/types.ts:965`; `src/core/session/state.ts:170`, `:172`; `src/core/session/index.ts:132`, `:494`, `:870`,
 `:876`, `:883`, `:888`; `src/core/notePins.ts:2`, `:5`, `:11`.
 
 ## Connected to

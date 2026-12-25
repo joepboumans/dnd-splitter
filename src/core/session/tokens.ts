@@ -10,7 +10,7 @@ import { isOnGrid, snapTokenCentre, tokenLabel, tokenSquares } from '../tokens'
 import type { Calibration, Command, CommandResult, PlayerTokenView, Point, TokenChanges } from '../types'
 import { addToCombat, combatantOfToken, dropCombatantsWithoutTokens, requireCombat } from './combat'
 import { markerById } from './markers'
-import type { ProjectStatBlock, SessionContext, Token } from './state'
+import { type ProjectStatBlock, type SessionContext, statBlockOf, type Token } from './state'
 
 export type TokenCommand = Extract<
   Command,
@@ -94,7 +94,6 @@ function placeToken(ctx: SessionContext, statBlock: StatBlock, image: Uint8Array
     number,
     name: `${statBlock.name} ${number}`,
     label: tokenLabel(statBlock.name, number),
-    ...(statBlock.colour ? { colour: statBlock.colour } : {}),
     size: statBlock.size,
     centre,
     ...(imageId ? { imageId } : {}),
@@ -171,7 +170,8 @@ function applyTokenChanges(token: Token, changes: TokenChanges) {
     if (!changes.label.trim()) throw new Error('A Token needs a Token Label')
     token.label = changes.label.trim()
   }
-  if (changes.colour !== undefined) {
+  if (changes.colour === null) delete token.colour
+  else if (changes.colour !== undefined) {
     if (!isHexColour(changes.colour)) throw new Error('Token colour must look like #rrggbb')
     token.colour = changes.colour.toLowerCase()
   }
@@ -189,12 +189,15 @@ function samePoint(a: Point, b: Point): boolean {
   return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
 }
 
+/** The colour a Token shows in (ADR-0037): the one picked for it, else its Stat Block's; null without either, for the Theme's. */
+export const tokenColour = (ctx: SessionContext, t: Token): string | null => t.colour ?? statBlockOf(ctx, t).colour ?? null
+
 /** A Token's look as players see it, without marks. */
-export function playerTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
+export function playerTokenView(ctx: SessionContext, t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
   return {
     id: t.id,
     label: t.label,
-    colour: t.colour ?? null,
+    colour: tokenColour(ctx, t),
     imageId: t.imageId ?? null,
     centre: { ...t.centre },
     diameterPx: tokenSquares(t.size) * calibration.pixelsPerSquare,
@@ -202,6 +205,6 @@ export function playerTokenView(t: Token, calibration: Calibration): Omit<Player
 }
 
 /** A Sent Token as players see it, with the Path that Send moved it along (ADR-0026). */
-export function sentTokenView(t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
-  return { ...playerTokenView(t, calibration), ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}) }
+export function sentTokenView(ctx: SessionContext, t: Token, calibration: Calibration): Omit<PlayerTokenView, 'marks'> {
+  return { ...playerTokenView(ctx, t, calibration), ...(t.path ? { path: t.path.map((p) => ({ ...p })) } : {}) }
 }

@@ -1,10 +1,11 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { damageColour, isDamageType } from './areaEffects'
 import { CONDITION_ICONS_DIR } from './conditions'
 import { MARKER_TEXTURES_DIR } from './markerTexture'
 import { mapImageId } from './contentId'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 28
+export const FORMAT_VERSION = 29
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -221,6 +222,22 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // Format 28 lets a Marker Texture be a built-in one, in a colour of the DM's (#451). The bump stops older versions from
   // dropping those.
   27: (state) => state,
+  // Format 29 stores a colour on a Token or Effect Marker only when the DM picked it (#424, ADR-0037). Earlier formats
+  // stored the default like a picked one, so exactly the colour it was given when placed counts as not picked: its Stat
+  // Block's or its damage type's, else the one default colour there was. A Token's Sent copy goes along, so this is no
+  // Unsent Change.
+  28: (state) => {
+    type Coloured = { colour?: string; statBlockCopyId?: string; damageType?: unknown }
+    type Tokens = { tokens?: Coloured[] }
+    const { maps } = state.prep as { maps: (Tokens & { markers?: Coloured[]; endedMarkers?: Coloured[] })[] }
+    const statBlocks = (state.statBlocks ?? {}) as Record<string, { colour?: string } | undefined>
+    const sents = Object.values((state.mapLive ?? {}) as Record<string, { sent: Tokens | null }>).map((live) => live.sent)
+    const tokens = [...maps, ...sents].flatMap((m) => m?.tokens ?? [])
+    const markers = [...maps.flatMap((m) => [...(m.markers ?? []), ...(m.endedMarkers ?? [])]), ...((state.deletedShownMarkers ?? []) as Coloured[])]
+    for (const t of tokens) if (t.colour === (statBlocks[t.statBlockCopyId ?? '']?.colour ?? '#b33a3a')) delete t.colour
+    for (const m of markers) if (m.colour === (isDamageType(m.damageType) ? damageColour(m.damageType) : '#ff7a1a')) delete m.colour
+    return state
+  },
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {

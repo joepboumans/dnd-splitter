@@ -29,13 +29,13 @@ kept out of `PrepState` (image bytes, Reveal State, the last Send) is never undo
 - Out: `dmModel()` and `playerModel()` (null while the Table View window is black); `save()` and `Session.load()`.
 - `SessionContext` is what the area files may use of Session.
 
-Citations: `src/core/session/index.ts:104`, `:125`, `:253`, `:400`, `:417`, `:477`, `:520`, `:587`, `:852`, `:1248`,
-`:1333`; `src/core/session/state.ts:194`, `:323`; `src/core/types.ts:181` (`Command`), `:890`, `:965` (the models).
+Citations: `src/core/session/index.ts:105`, `:126`, `:253`, `:400`, `:417`, `:477`, `:520`, `:587`, `:852`, `:1248`,
+`:1333`; `src/core/session/state.ts:196`, `:325`; `src/core/types.ts:182` (`Command`), `:900`, `:975` (the models).
 
 ## Connected to
 
 - **owns:** [Project](project.md) state, every [Map](map.md), [Unsent Changes](../screens/unsent-changes.md).
-- **owned-by:** `src/main/index.ts`, the only place that constructs one (`:66`) and dispatches to it (`:379`).
+- **owned-by:** `src/main/index.ts`, the only place that constructs one (`:66`) and dispatches to it (`:380`).
 - **joins:** [Project file](project-file.md) through `save()` / `load()`.
 - **looks-like-but-is-not:** a game session; `docs/map` sessions of agents.
 
