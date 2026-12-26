@@ -42,6 +42,6 @@ export interface PlacingEffect {
   casterPcId?: string
   /** The tool Esc goes back to, for a Spell; Select when left out. */
   returnTo?: Tool
-  /** Set when picked in the Spell search: the Spell's name, recorded in the Recent Spells once placed. */
+  /** Set when picked in the Spell search or Search all: the Spell's name, recorded in the Recent Spells once placed. */
   recentSpell?: string
 }

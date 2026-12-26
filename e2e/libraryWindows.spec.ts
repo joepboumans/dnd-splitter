@@ -23,7 +23,7 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
 
       // The hint, and the switch: one pill whose halves touch, the active half filled with the accent.
       await dm.keyboard.press('Control+Space')
-      await expect(box.getByText('Enter opens in a floating window · Shift+Enter in the panel · Tab switches Headings / All text', { exact: true })).toBeVisible()
+      await expect(box.getByText('Enter opens in a floating window · Shift+Enter in the panel · Ctrl+Enter places · Tab switches Headings / All text', { exact: true })).toBeVisible()
       const headings = box.getByRole('button', { name: 'Headings', exact: true })
       const allText = box.getByRole('button', { name: 'All text', exact: true })
       await expect(headings).toHaveAttribute('aria-pressed', 'true')
