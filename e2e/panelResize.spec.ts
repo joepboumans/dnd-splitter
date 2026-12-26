@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { box } from './boxes'
-import { closeLibrary, combatColumnResizer, libraryDrawer, onThisMapResizer, openLibrary, openOnThisMap, panelButton, setLibraryWidth } from './dmPanels'
+import { closeLibrary, combatColumnResizer, libraryDrawer, onThisMapResizer, openLibrary, openOnThisMap, panelButton, setDetailsWidth, setLibraryWidth } from './dmPanels'
 import { mapPoint, resizeDm, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -16,7 +16,7 @@ async function dragBy(dm: Page, handle: Locator, dx: number) {
   await dm.mouse.up()
 }
 
-test('On this Map, the Library drawer and the Combat Tracker resize by their inner edge, within 280-700 px, and the app remembers it', () =>
+test('On this Map, the Library drawer and the Combat Tracker resize by their inner edge, the first two within 280-700 px, and the app remembers it', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -100,6 +100,7 @@ test('an arrow key on the edge of a panel that is as wide as there is room for k
   withApp(async (app, dm) => {
     await resizeDm(app, dm, 1280, 800)
     await setLibraryWidth(dm, 700)
+    await setDetailsWidth(dm, 700)
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('t')
     await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeVisible()

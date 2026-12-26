@@ -2,7 +2,7 @@
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
 import { CaretLeftIcon, CaretRightIcon, CastleTurretIcon, FileArrowUpIcon, FlagIcon, LinkSimpleBreakIcon, LinkSimpleIcon, PlusIcon, SwordIcon, TentIcon, UserIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import type { CombatantView, CombatView, DmViewModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { FriendlyMark, FriendlyToggle, HpBox, HpReadout, initiativeClass, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
@@ -49,11 +49,8 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onShow
   const drag = useRowDrag(listRef, combat ? turnOrderDragRows(rows) : [], (dragged, drop) => void dispatch(dropCommand(dragged, drop)))
   const draggedGroup = drag.dragged && 'groupId' in drag.dragged ? drag.dragged.groupId : null
   const activeKey = rows.find((r) => r.active)?.key ?? null
-  // Keep the active row in view when the rows overflow and the tracker scrolls.
-  useEffect(() => {
-    if (!activeKey) return
-    listRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' })
-  }, [activeKey, rows.length])
+  const trackerRef = useRef<HTMLElement>(null)
+  useActiveRowInView(trackerRef, activeKey, rows.length)
   const row = (r: TrackerRow, inTurnOrder: boolean, list: TrackerRow[]) => {
     const c = r.combatant
     const key = c && inTurnOrder ? `row:${c.id}` : null
@@ -103,7 +100,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onShow
     row(r, !!combat, rows),
   ])
   return (
-    <aside className="combat-tracker" aria-label="Combat Tracker">
+    <aside className="combat-tracker" aria-label="Combat Tracker" ref={trackerRef}>
       <TrackerHeader model={model} dispatch={dispatch} onStartCombat={onStartCombat} onPcFromSheet={onPcFromSheet} onGroup={onGroup} canGroup={canGroup} onClose={onClose} />
       {combat && <EndedNotice combat={combat} />}
       {combat && <ConcentrationNotices combat={combat} dispatch={dispatch} />}
@@ -126,6 +123,45 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onShow
       {combat && <TrackerFoot onTurn={onTurn} />}
     </aside>
   )
+}
+
+/**
+ * Keeps the active row in view where the rows overflow and the tracker scrolls: at a turn change, and when what is under the
+ * tracker takes room from it, as a section of the Turn box that opens does. Not once the DM scrolled away from it.
+ */
+function useActiveRowInView(trackerRef: RefObject<HTMLElement>, activeKey: string | null, rowCount: number) {
+  /** Whether the row was whole in view when the tracker last scrolled or changed height. */
+  const inView = useRef(true)
+  const show = () => {
+    trackerRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' })
+    inView.current = true
+  }
+  useEffect(() => {
+    if (activeKey) show()
+  }, [activeKey, rowCount])
+  useEffect(() => {
+    const tracker = trackerRef.current
+    if (!tracker || !activeKey) return
+    let height = tracker.clientHeight
+    const scrolled = () => {
+      // The browser can scroll as the height changes; the observer below then decides.
+      if (tracker.clientHeight !== height) return
+      const row = tracker.querySelector('[aria-current="step"]')?.getBoundingClientRect()
+      const [head, foot] = ['.tracker-header', '.tracker-foot'].map((at) => tracker.querySelector(at)?.getBoundingClientRect())
+      inView.current = !!row && !!head && !!foot && row.top >= head.bottom - 1 && row.bottom <= foot.top + 1
+    }
+    const observer = new ResizeObserver(() => {
+      if (tracker.clientHeight === height) return
+      height = tracker.clientHeight
+      if (inView.current) show()
+    })
+    observer.observe(tracker)
+    tracker.addEventListener('scroll', scrolled)
+    return () => {
+      observer.disconnect()
+      tracker.removeEventListener('scroll', scrolled)
+    }
+  }, [activeKey])
 }
 
 /**

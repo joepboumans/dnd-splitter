@@ -1,61 +1,17 @@
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, inside, right, type Box } from './boxes'
 import { combatColumn, combatColumnResizer, turnBox } from './dmPanels'
-import { mapFollowed, resizeDm, withApp } from './electronApp'
-import { combatantsOf, dispatch } from './pixels'
-import { solidPng } from './pngFixture'
+import { dragon, fight, row, tracker, twoConditions } from './dragonFight'
+import { withApp } from './electronApp'
+import { dispatch } from './pixels'
 
 // The Combat Tracker's short rows (#389): one line with a Combatant's numbers, under it a monster's six saves and its
 // reaction, and the Conditions beside those where there is room. A PC takes one line.
 
 const shots = process.env.E2E_SHOTS
 
-const long = 'Melee Weapon Attack: +17 to hit, reach 15 ft., one target. Hit: 21 (2d10 + 10) piercing damage. '
-const features = (what: string, count: number) => Array.from({ length: count }, (_, i) => ({ name: `${what} ${i + 1}`, text: long }))
-const goblin = { id: 'goblin', name: 'Goblin', size: 'small' as const, ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
-const dragon = {
-  id: 'dragon', name: 'Ancient Red Dragon', size: 'gargantuan' as const, ac: 22, hp: 546, speed: '40 ft., climb 40 ft., fly 80 ft.',
-  abilities: { str: 30, dex: 10, con: 29, int: 18, wis: 15, cha: 23 }, savingThrows: { dex: 7, con: 16, wis: 9, cha: 13 },
-  traits: features('Trait', 1), actions: features('Action', 6), legendaryActions: features('Legend', 3), lairActions: features('Quake', 2),
-}
-
-const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
-const row = (dm: Page, name: string) => tracker(dm).getByRole('listitem', { name, exact: true })
 const shot = async (dm: Page, name: string) => {
   if (shots) await dm.screenshot({ path: `${shots}/${name}.png` })
-}
-
-/** Eight in the turn order, on the Dragon's turn: the Lair, a Group of three Goblins, the Dragon and three PCs. A Goblin and a PC sit out. */
-async function fight(app: ElectronApplication, dm: Page, width: number, height: number) {
-  await resizeDm(app, dm, width, height)
-  await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Lair' }), [...solidPng(1200, 800, [60, 90, 60])])
-  await mapFollowed(dm)
-  const goblins: string[] = []
-  for (let i = 0; i < 4; i++) goblins.push(await dispatch(dm, { type: 'addToken', statBlock: goblin, at: { x: 700 + 50 * i, y: 600 } }))
-  const ancient = await dispatch(dm, { type: 'addToken', statBlock: dragon, at: { x: 800, y: 200 } })
-  const pcs: string[] = []
-  for (const name of ['Aria', 'Bram', 'Zaso', 'Dora']) pcs.push(await dispatch(dm, { type: 'addPc', name }))
-  const fighting = [...goblins.slice(0, 3), ancient]
-  await dispatch(dm, {
-    type: 'startCombat', tokenIds: fighting, pcIds: pcs.slice(0, 3), lair: true, groups: [{ tokenIds: goblins.slice(0, 3), initiative: 13 }], initiatives: { [ancient]: 7 },
-  })
-  const [goblin1, , , dragon1] = await combatantsOf(dm, fighting)
-  for (let i = 0; i < 8 && !(await row(dm, 'Ancient Red Dragon 1').getAttribute('aria-current')); i++) {
-    const active = () => tracker(dm).locator('[aria-current="step"]').getAttribute('aria-label')
-    const before = await active()
-    await dm.keyboard.press('n')
-    await expect.poll(active).not.toBe(before)
-  }
-  await expect(row(dm, 'Ancient Red Dragon 1')).toHaveAttribute('aria-current', 'step')
-  await expect(turnBox(dm)).toBeVisible()
-  return { ancient, goblin1, dragon1 }
-}
-
-/** Goblin 1 Poisoned and the Dragon Prone. */
-async function twoConditions(dm: Page, { goblin1, dragon1 }: { goblin1: string; dragon1: string }) {
-  await dispatch(dm, { type: 'addCondition', combatantId: goblin1, condition: 'poisoned' })
-  await dispatch(dm, { type: 'addCondition', combatantId: dragon1, condition: 'prone' })
-  await expect(row(dm, 'Ancient Red Dragon 1').locator('.condition-chip')).toBeVisible()
 }
 
 async function widen(dm: Page, width: number) {
@@ -134,12 +90,19 @@ test('with 8 Combatants on a dragon’s turn at 1280x800, rows are short and sti
     // With the Turn box folded, seven rows are at least partly between the tracker's header and its turn buttons.
     const rows = tracker(dm).getByRole('list', { name: 'Turn order' }).locator('.tracker-row')
     await expect(rows).toHaveCount(8)
-    await tracker(dm).evaluate((e) => e.scrollTo(0, 0))
-    const [top, foot] = [bottom(await box(dm.locator('.tracker-header'))), (await box(dm.locator('.tracker-foot'))).y]
-    const at = await Promise.all((await rows.all()).map(box))
-    expect(at.filter((b) => bottom(b) > top && b.y < foot).length, JSON.stringify({ top, foot, at })).toBeGreaterThanOrEqual(7)
+    // Not by a sliver: at least 8 px of each, and all of the Turn box's own lines.
+    const expectSeven = async (what: string) => {
+      await tracker(dm).evaluate((e) => e.scrollTo(0, 0))
+      const [top, foot] = [bottom(await box(dm.locator('.tracker-header'))), (await box(dm.locator('.tracker-foot'))).y]
+      const at = await Promise.all((await rows.all()).map(box))
+      expect(at.filter((b) => bottom(b) >= top + 8 && b.y <= foot - 8).length, JSON.stringify({ what, top, foot, at })).toBeGreaterThanOrEqual(7)
+      expect(await turnBox(dm).locator('.turn-lines').evaluate((e) => e.scrollHeight - e.clientHeight), what).toBe(0)
+    }
+    await expectSeven('no Conditions')
     await shot(dm, 'dragon-turn-340')
     await twoConditions(dm, ids)
+    await expect(turnBox(dm).locator('.condition-chip')).toHaveText('Prone')
+    await expectSeven('with two Conditions')
     await shot(dm, 'dragon-turn-340-conditions')
   }))
 

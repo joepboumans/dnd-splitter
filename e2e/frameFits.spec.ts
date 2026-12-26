@@ -228,7 +228,7 @@ test('at 1280x800 the panels keep clear of each other however wide the DM drags 
       await eightInCombat(dm)
       await openNotes(dm)
       await pickTool(dm, 'Fog')
-      for (const column of [280, 440, 700]) {
+      for (const column of [280, 340, 700]) {
         await setDetailsWidth(dm, column)
         await pickTool(dm, 'Fog')
         for (const notesWidth of [280, 1600]) {

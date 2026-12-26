@@ -165,9 +165,9 @@ test("the Turn box shows the active monster's actions under the Combat Tracker, 
       const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
       win.unmaximize()
       win.setFullScreen(false)
-      win.setSize(1280, 320)
+      win.setSize(1280, 280)
     })
-    await expect.poll(() => dm.evaluate(() => window.outerHeight)).toBe(320)
+    await expect.poll(() => dm.evaluate(() => window.outerHeight)).toBe(280)
     await expect.poll(() => turnBox.locator('.turn-lines').evaluate((lines) => lines.scrollHeight > lines.clientHeight)).toBe(true)
     const short = (await turnBox.boundingBox())!
     const foot = await dm.evaluate(() => innerHeight)

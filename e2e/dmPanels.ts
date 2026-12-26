@@ -191,7 +191,7 @@ export async function unfoldDetails(dm: Page): Promise<void> {
 export const selectedDetailsBox = (dm: Page): Locator => dm.locator('.details')
 
 /** Makes the Details `width` px wide, open or not, as dragging the Combat column's edge does. */
-export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'combatTracker', width)
+export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'combatColumn', width)
 
 // ----
 

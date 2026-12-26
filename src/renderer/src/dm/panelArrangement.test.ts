@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { closeTracker, initialArrangement, openDrawer, openFogEdge, openTracker, placeNotes, resizePanel, showSelectedAreas, shownWidths, toggleDrawer, toggleOnThisMap, toggleTracker, trackerAfterModel, underDock } from './panelArrangement'
+import { closeTracker, initialArrangement, openDrawer, openFogEdge, openTracker, placeNotes, resizePanel, showSelectedAreas, shownWidths, toggleDrawer, toggleOnThisMap, toggleTracker, trackerAfterModel, underDock, widestPanels } from './panelArrangement'
+import { hotbarPlace } from './hotbarPlace'
 
 const FLOATING = { floating: true, float: { x: 100, y: 100, w: 500, h: 400 } }
 const DOCKED = { ...FLOATING, floating: false }
@@ -139,12 +140,12 @@ describe('when the Combat Tracker opens and closes', () => {
 
 describe('how wide the panels are', () => {
   it('starts at the default widths, with the Notes about half the window', () => {
-    expect(shownWidths(initialArrangement, 1920, 1468)).toEqual({ rightPanel: 330, libraryDrawer: 380, notesDrawer: 960, combatTracker: 440 })
+    expect(shownWidths(initialArrangement, 1920, 1468)).toEqual({ rightPanel: 330, libraryDrawer: 380, notesDrawer: 960, combatColumn: 340 })
   })
 
   it('resizes one panel and leaves the others, open or not', () => {
     const resized = resizePanel(initialArrangement, 'libraryDrawer', 500)
-    expect(shownWidths(resized, 1920, 1468)).toEqual({ rightPanel: 330, libraryDrawer: 500, notesDrawer: 960, combatTracker: 440 })
+    expect(shownWidths(resized, 1920, 1468)).toEqual({ rightPanel: 330, libraryDrawer: 500, notesDrawer: 960, combatColumn: 340 })
     expect(resized.drawer).toBeNull()
   })
 
@@ -153,17 +154,35 @@ describe('how wide the panels are', () => {
   })
 
   it('narrows what is open under the Dock where a tool\'s options need the room beside the Combat column', () => {
-    // 1264 px inside a 1280 px window; the column takes 452 with its margin and border.
-    expect(shownWidths(initialArrangement, 1264, 812).notesDrawer).toBe(502)
-    expect(shownWidths(resizePanel(initialArrangement, 'libraryDrawer', 700), 1264, 812).libraryDrawer).toBe(502)
+    // 1264 px inside a 1280 px window; the column takes 352 with its margin and border.
+    expect(shownWidths(initialArrangement, 1264, 912).notesDrawer).toBe(602)
+    expect(shownWidths(resizePanel(initialArrangement, 'libraryDrawer', 700), 1264, 912).libraryDrawer).toBe(602)
     // With the column closed there is room for half the window.
     expect(shownWidths(initialArrangement, 1264, 1264).notesDrawer).toBe(632)
   })
 
-  it('stops the Combat column where the least of what is under the Dock and of the options still fit beside it', () => {
-    const wide = resizePanel(initialArrangement, 'combatTracker', 700)
-    expect(shownWidths(wide, 1264, 602).combatTracker).toBe(662)
-    expect(shownWidths(wide, 1264, 590).notesDrawer).toBe(280)
-    expect(shownWidths(wide, 1920, 1208).combatTracker).toBe(700)
+  it('stops the Combat column just before the Hotbar in the middle of the window', () => {
+    const wide = resizePanel(initialArrangement, 'combatColumn', 1500)
+    // Inside the frame of a 1280, a 1920 and a 2560 px wide window.
+    for (const [windowWidth, widest] of [[1264, 365], [1904, 685], [2544, 1005]]) {
+      expect(widestPanels(windowWidth, 900).combatColumn).toBe(widest)
+      expect(shownWidths(wide, windowWidth, 900).combatColumn).toBe(widest)
+      // It takes 12 px more with its margin and border. The 489 px Hotbar stays in the middle, a margin away from it.
+      const left = widest + 12
+      const { middle } = hotbarPlace(windowWidth, { left, width: windowWidth - left })
+      expect(left + middle).toBe(windowWidth / 2)
+      expect(middle - 489 / 2).toBeGreaterThanOrEqual(10)
+      expect(middle - 489 / 2).toBeLessThan(11)
+    }
+  })
+
+  it('narrows the Combat column in a smaller window, never under 280 px, and gives it its chosen width back', () => {
+    const chosen = resizePanel(initialArrangement, 'combatColumn', 600)
+    expect([1904, 1264, 1000, 1904].map((w) => shownWidths(chosen, w, 900).combatColumn)).toEqual([600, 365, 280, 600])
+    expect(chosen.widths.combatColumn).toBe(600)
+  })
+
+  it('leaves what is under the Dock its least width beside the widest Combat column', () => {
+    expect(shownWidths(initialArrangement, 1264, 590).notesDrawer).toBe(280)
   })
 })

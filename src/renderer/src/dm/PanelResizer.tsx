@@ -5,7 +5,7 @@ const LABELS: Record<ResizablePanel, string> = {
   rightPanel: 'Resize what is under the Dock',
   libraryDrawer: 'Resize the Library',
   notesDrawer: 'Resize the Notes',
-  combatTracker: 'Resize the Combat column',
+  combatColumn: 'Resize the Combat column',
 }
 /** Arrow keys move the edge this far. */
 const KEY_STEP = 20
@@ -15,12 +15,13 @@ const KEY_STEP = 20
  * width, at most `max` for the other panels' sake, is remembered once the DM lets go (`onCommit`), of the pointer or of an arrow key.
  */
 export function PanelResizer({ panel, width, max, onResize, onCommit }: { panel: ResizablePanel; width: number; max: number; onResize: (width: number) => void; onCommit: (width: number) => void }) {
-  const drag = useRef<{ x: number; width: number; last: number } | null>(null)
+  const drag = useRef<{ x: number; width: number; last: number; moved: boolean } | null>(null)
   const end = () => {
     if (!drag.current) return
-    const { last, width: start } = drag.current
+    const { last, moved } = drag.current
     drag.current = null
-    if (last !== start) onCommit(last)
+    // Moved and put back is what shows now, so remembered too.
+    if (moved) onCommit(last)
   }
   /** The width the arrow keys have moved the edge to, remembered once the key is let go (not on every repeat). */
   const keyed = useRef<number | null>(null)
@@ -45,13 +46,14 @@ export function PanelResizer({ panel, width, max, onResize, onCommit }: { panel:
         if (e.button !== 0) return
         e.preventDefault()
         e.currentTarget.setPointerCapture(e.pointerId)
-        drag.current = { x: e.clientX, width, last: width }
+        drag.current = { x: e.clientX, width, last: width, moved: false }
       }}
       onPointerMove={(e) => {
         if (!drag.current) return
         const next = Math.min(max, draggedPanelWidth(panel, drag.current.width, e.clientX - drag.current.x))
         if (next === drag.current.last) return
         drag.current.last = next
+        drag.current.moved = true
         onResize(next)
       }}
       onPointerUp={end}

@@ -297,7 +297,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Wheel', action: 'Zoom your own view (unless the Table View tool is over the Table View rectangle)' },
       { keys: 'Drag empty space / right-drag', action: 'Pan your view. The whole Map is fitted between the panels when it opens and when the app window changes size, until you pan or zoom, or a click on a Combat Tracker row brings its Token into sight' },
-      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat column, or what is open under the Dock, wider or narrower (280-700 px, the Notes up to 1600, as far as the others leave room; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
+      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat column, or what is open under the Dock, wider or narrower (from 280 px: the column until just before the Hotbar, the Notes up to 1600 px, the rest up to 700, as far as the others leave room; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
     ],
   },
   {
@@ -1064,7 +1064,7 @@ export function App() {
         <div className="frame">
         {model && (panels.tracker.open || detail || model.combat) && (
           <section className="combat-column" aria-label="Combat column">
-            <div className="combat-column-card" style={{ width: widths.combatTracker }}>
+            <div className="combat-column-card" style={{ width: widths.combatColumn }}>
               {panels.tracker.open && <CombatTracker
                 model={model}
                 dispatch={dispatch}
@@ -1103,7 +1103,7 @@ export function App() {
                 {lower.shows === 'turn' && whoseTurn && <TurnBox turn={whoseTurn} folds={folds} onFold={foldSection} dispatch={dispatch} />}
               </PlaceEffectContext.Provider>
             </div>
-            {resizer('combatTracker')}
+            {resizer('combatColumn')}
           </section>
         )}
         <div className="map-area" ref={mapAreaRef}>

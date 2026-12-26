@@ -49,7 +49,10 @@ interface Popover {
   line: DOMRect
 }
 
-/** The Turn box for one turn: the Who on top, the lines under it. */
+/** What a PC and the Lair have in the place of a monster's speed. */
+const WHOSE_TURN: Record<CombatantView['kind'], string | null> = { monster: null, pc: "PC's turn", lair: "Lair's turn" }
+
+/** The Turn box for one turn: the Who on top, the lines under it. The Round is in the Combat Tracker's header, right above it (#392). */
 function TurnBoxForTurn({ turn, folds, onFold, dispatch }: TurnBoxProps) {
   const [popover, setPopover] = useState<Popover | null>(null)
   usePopoverEscape(() => setPopover(null), popover !== null)
@@ -122,7 +125,6 @@ function Who({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
   const Icon = WHO_ICONS[c.kind]
   return (
     <>
-      <div className="muted small">Round {turn.round}</div>
       <div className="turn-name">
         <Icon size={15} />
         {c.name}
@@ -134,31 +136,27 @@ function Who({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
           {c.tokenId && <HpBox tokenId={c.tokenId} name={c.name} dispatch={dispatch} />}
         </div>
       )}
-      {c.kind === 'pc' && <div className="muted small">PC's turn</div>}
-      {c.kind === 'lair' && <div className="muted small">Lair's turn</div>}
-      {/* Every monster and PC has a reaction to tick; the Lair none. */}
-      {(statBlock || c.reactionUsed !== null) && (
-        <div className="turn-stats">
-          {statBlock && <span className="muted small">{statBlock.speed}</span>}
-          {c.reactionUsed !== null && <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />}
-        </div>
-      )}
-      {(turn.conditions.length > 0 || c.concentrating) && (
-        <ul className="condition-chips turn-conditions" aria-label="Conditions this turn">
-          {c.concentrating && <ConcentratingChip mark={c.concentrating} name={c.name} />}
-          {turn.conditions.map(({ condition: k, bearer, endsThisTurn }) => (
-            <li
-              key={k.id}
-              className={`condition-chip ${CHIP_CLASS[k.kind]}${endsThisTurn ? ' ends-this-turn' : ''}`}
-              title={endsThisTurn ? `Ends at the ${k.ends!.at} of this turn` : k.ends ? `${k.label}, ${endsText(k.ends)}` : undefined}
-            >
-              {chipText(k)}
-              {bearer.id !== c.id && ` on ${bearer.name}`}
-              {endsThisTurn && <span className="condition-ends"> · ends at {k.ends!.at} of turn</span>}
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* One line where it fits: the speed, the reaction, which every monster and PC has to tick and the Lair not, and the Conditions. */}
+      <div className="turn-stats">
+        <span className="muted small">{statBlock?.speed ?? WHOSE_TURN[c.kind]}</span>
+        {c.reactionUsed !== null && <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />}
+        {(turn.conditions.length > 0 || c.concentrating) && (
+          <ul className="condition-chips turn-conditions" aria-label="Conditions this turn">
+            {c.concentrating && <ConcentratingChip mark={c.concentrating} name={c.name} />}
+            {turn.conditions.map(({ condition: k, bearer, endsThisTurn }) => (
+              <li
+                key={k.id}
+                className={`condition-chip ${CHIP_CLASS[k.kind]}${endsThisTurn ? ' ends-this-turn' : ''}`}
+                title={endsThisTurn ? `Ends at the ${k.ends!.at} of this turn` : k.ends ? `${k.label}, ${endsText(k.ends)}` : undefined}
+              >
+                {chipText(k)}
+                {bearer.id !== c.id && ` on ${bearer.name}`}
+                {endsThisTurn && <span className="condition-ends"> · ends at {k.ends!.at} of turn</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </>
   )
 }

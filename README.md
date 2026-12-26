@@ -13,7 +13,8 @@ of the Effect Marker you just selected. The Dock at the top right has a button f
 Markers), the Combat Tracker, Library, Notes, Table View settings, File and Help. On this Map, the Library and the Notes
 open under it, one at a time, and so do the details of the Area you select, until you deselect it. The Combat column on
 the left holds the Combat Tracker, with the Details of the selected Token or PC under it, or during Combat whose turn it
-is; closed during Combat, it leaves a small bar with whose turn it is and Next turn. The Map tabs are right of it. The Send box at the bottom right holds Revert,
+is; closed during Combat, it leaves a small bar with whose turn it is and Next turn. It can be as wide as the room beside
+the Hotbar, so that whole names and action lines fit. The Map tabs are right of it. The Send box at the bottom right holds Revert,
 Send and the Table Zoom, amber when it is not 1×. Hover an icon to see its name,
 shortcut and how to use it. The **Help** button (? icon) at the end of the Dock, or the `?` key, lists every shortcut and mouse control; Esc, `?` again or a click outside closes it.
 

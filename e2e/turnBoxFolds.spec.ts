@@ -1,8 +1,8 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, inside, onTopAt, right, windowBox } from './boxes'
-import { combatColumn, combatColumnCard, openTurnSection, panelButton, selectedDetails, selectedDetailsBox, turnBar, turnBox, turnSection, turnSectionBar, detailsTab } from './dmPanels'
-import { mapFollowed, resizeDm, withApp } from './electronApp'
-import { dispatch, onScreen } from './pixels'
+import { combatColumn, combatColumnCard, openTurnSection, panelButton, selectedDetails, selectedDetailsBox, setDetailsWidth, turnBar, turnBox, turnSection, turnSectionBar, detailsTab } from './dmPanels'
+import { mapFollowed, resizeDm, settled, withApp } from './electronApp'
+import { combatantsOf, dispatch, onScreen } from './pixels'
 import { solidPng } from './pngFixture'
 
 // The Turn box's Traits, Legendary and Lair fold to bars, and a small bar keeps the turn while the Combat Tracker is closed (#390).
@@ -255,7 +255,7 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
 
 test('the small bar cuts a long name short, and keeps its buttons, at the column’s narrowest', () =>
   withApp(async (app, dm) => {
-    await dm.evaluate(() => window.dndSplitter.setPanelWidth('combatTracker', 280))
+    await setDetailsWidth(dm, 280)
     await fight(app, dm)
     await dispatch(dm, { type: 'addPc', name: 'Bartholomew Featherstonehaugh the Third of Waterdeep' })
     await turnTo(dm, 'Bartholomew')
@@ -294,4 +294,77 @@ test('the turn order keeps at least three rows whole in view at 1280x800, whatev
     await row(dm, 'Ancient Red Dragon 1').locator('.row-name').click()
     await expect(selectedDetails(dm)).toBeVisible()
     expect(await whole(), 'with Details').toBeGreaterThanOrEqual(3)
+  }))
+
+for (const width of [280, 340])
+  test(`the top of the Turn box is the name, the numbers, and the Conditions beside the speed; the Round is in the tracker’s header, at ${width} px`, () =>
+    withApp(async (app, dm) => {
+      await setDetailsWidth(dm, width)
+      await fight(app, dm)
+      await turnTo(dm, 'Dragon')
+      const before = (await box(who(dm))).height
+      const [dragon1] = await combatantsOf(dm, [await dm.evaluate(() => new Promise<string>((done) => {
+        const stop = window.dndSplitter.onDmModel((m) => (stop(), done(m.tokens.find((t) => t.name.startsWith('Ancient'))!.id)))
+        window.dndSplitter.ready()
+      }))])
+      await dispatch(dm, { type: 'addCondition', combatantId: dragon1, condition: 'prone' })
+      const chips = who(dm).getByRole('list', { name: 'Conditions this turn' }).getByRole('listitem')
+      await expect(chips).toHaveText(['Prone'])
+
+      await expect(who(dm)).not.toContainText('Round')
+      await expect(tracker(dm).locator('.tracker-round')).toHaveText('Round 1')
+      const [all, name, ac, speed, reaction, chip] = await Promise.all([who(dm), who(dm).locator('.turn-name'), who(dm).getByText('AC 22'), who(dm).getByText('40 ft., climb'), who(dm).locator('.used-tick'), chips.first()].map(box))
+      const line = (a: typeof all, b: typeof all) => Math.abs(a.y + a.height / 2 - b.y - b.height / 2) < 4
+      expect(name.y - all.y, 'nothing above the name').toBeLessThan(10)
+      expect(ac.y).toBeGreaterThanOrEqual(bottom(name) - 1)
+      expect(speed.y).toBeGreaterThanOrEqual(bottom(ac) - 1)
+      expect(line(speed, reaction) && line(speed, chip), 'the speed, the reaction and Prone on one line').toBe(true)
+      expect(reaction.x).toBeGreaterThanOrEqual(right(speed))
+      expect(chip.x).toBeGreaterThanOrEqual(right(reaction))
+      expect(inside(chip, all)).toBe(true)
+      expect((await box(who(dm))).height, 'no taller for it').toBeCloseTo(before, 0)
+
+      // More than fit there go on under it, whole and clear of each other.
+      for (const condition of ['blinded', 'charmed', 'frightened', 'restrained', 'poisoned', 'deafened'] as const) await dispatch(dm, { type: 'addCondition', combatantId: dragon1, condition })
+      await dispatch(dm, { type: 'addCondition', combatantId: dragon1, custom: { name: 'Marked by the very old and very angry Queen of the Fey' } })
+      await dispatch(dm, { type: 'setConcentration', combatantId: dragon1, spell: 'Protection from Evil and Good' })
+      await expect(chips).toHaveCount(9)
+      const [card, many] = [await box(who(dm)), await Promise.all((await chips.all()).map(box))]
+      const parts = [await box(who(dm).getByText('40 ft., climb')), await box(who(dm).locator('.used-tick')), ...many]
+      for (const [i, a] of parts.entries()) {
+        expect(inside(a, card), `part ${i}`).toBe(true)
+        for (const b of parts.slice(i + 1)) expect(apart(a, b), `part ${i}`).toBe(true)
+      }
+      await shot(dm, `who-${width}`)
+    }))
+
+test('opening a section of the Turn box leaves the active row whole in view, and a row the DM scrolled to alone', () =>
+  withApp(async (app, dm) => {
+    await fight(app, dm)
+    const last = (await rows(dm).last().getAttribute('aria-label'))!
+    const whole = async (name: string) => {
+      const [head, foot, r] = [await box(dm.locator('.tracker-header')), await box(dm.locator('.tracker-foot')), await box(row(dm, name))]
+      return r.y >= bottom(head) - 1 && bottom(r) <= foot.y + 1
+    }
+    for (const name of new Set(['Ancient Red Dragon 1', 'Goblin 6', last])) {
+      await turnTo(dm, name)
+      for (const section of ['Traits', 'Legendary', 'Lair'] as const) if ((await turnSectionBar(dm, section).count()) && (await turnSectionBar(dm, section).getAttribute('aria-expanded')) === 'true') await turnSectionBar(dm, section).click()
+      await expect.poll(() => whole(name), `${name}, folded`).toBe(true)
+      for (const section of ['Traits', 'Legendary', 'Lair'] as const) {
+        if (!(await turnSectionBar(dm, section).count())) continue
+        await openTurnSection(dm, section)
+        await expect.poll(() => whole(name), `${name}, with ${section} open`).toBe(true)
+      }
+      await shot(dm, `active-row-${name.replaceAll(' ', '-')}`)
+    }
+
+    // The DM looks elsewhere in the order: folding does not pull them back.
+    await turnTo(dm, 'Goblin 6')
+    await tracker(dm).evaluate((e) => e.scrollTo(0, 0))
+    if (!(await whole('Goblin 6'))) {
+      await turnSectionBar(dm, 'Traits').click()
+      await turnSectionBar(dm, 'Traits').click()
+      await settled(dm)
+      expect(await tracker(dm).evaluate((e) => e.scrollTop)).toBe(0)
+    }
   }))

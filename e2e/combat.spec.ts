@@ -425,7 +425,7 @@ test('Concentrating: its duration changes without ending it, and a long name on 
     expect(mark.y + mark.height).toBeLessThanOrEqual(box.y + box.height + 1)
   }))
 
-test('the header stays one row at 440 and 280 px, its menus drop inside the tracker, and the turn buttons sit at its foot (ADR-0033)', () =>
+test('the header stays one row at 340 and 280 px, its menus drop inside the tracker, and the turn buttons sit at its foot (ADR-0033)', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -453,7 +453,7 @@ test('the header stays one row at 440 and 280 px, its menus drop inside the trac
     }
 
     const foot = tracker.locator('footer')
-    await expect(tracker).toHaveCSS('width', '440px')
+    await expect(tracker).toHaveCSS('width', '340px')
     await expect(foot).toHaveCount(0)
     await check()
     await startCombat(dm)

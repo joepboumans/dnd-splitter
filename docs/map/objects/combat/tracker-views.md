@@ -28,6 +28,7 @@ hidden Health Description also hides that a monster is Dead.
   selected (`combatTabs.ts` decides which is open and when there are tabs, held by `useCombatTabs.ts` in `App`), and the Turn bar stands in for a closed tracker during Combat. The Turn box (`src/core/turnBox.ts`) shows a PC's Combat
   options from its [Character Sheet](character-sheet.md) on its turn. Which of its sections are open is in
   `src/core/turnFolds.ts` (pure), held by `useTurnFolds.ts` in `App`, so it outlives the Turn box; it is not saved.
+  The Round is only in the tracker's header and the Turn bar. When what is under the tracker takes room from it, the active row stays in view (`useActiveRowInView`).
   Outside Combat the tracker's header can rest all PCs (`restAllPcs`). A tracker row is one line of numbers and, for a
   monster, one with its saves and reaction (#389); the `.tracker-row` rules in `styles.css` decide what goes beside what.
 - Players, in `src/renderer/src/player/`: `stripLayout.ts` places the cards (`handLayout`), `stripLook.ts` decides colours,
@@ -48,7 +49,7 @@ Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:
 ## If you change this
 
 - **Hits:** `CombatView` / `TurnOrderStripView` in `src/core/types.ts`, the DM and player components above,
-  `src/core/turnFolds.test.ts`, `src/renderer/src/dm/combatTabs.test.ts`, `e2e/combatTabs.spec.ts`, `e2e/combatColumn.spec.ts`, `e2e/trackerRows.spec.ts` (the rows at 280 px, 340 px and wide),
+  `src/core/turnFolds.test.ts`, `src/renderer/src/dm/combatTabs.test.ts`, `e2e/combatTabs.spec.ts`, `e2e/combatColumn.spec.ts`, `e2e/combatColumnWidth.spec.ts`, `e2e/combatColumnPictures.spec.ts` (the DM's pictures of it), `e2e/trackerRows.spec.ts` (the rows at 280 px, 340 px and wide),
   `e2e/turnBoxFolds.spec.ts`, `src/core/turnOrderStripSession.test.ts`, `e2e/turnOrderStrip.spec.ts`, `e2e/turnOrderStripPictures.spec.ts` (the DM's
   pictures of the Strip).
 - **Does not hit:** Combat rules or saved state.

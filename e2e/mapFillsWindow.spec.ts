@@ -138,8 +138,8 @@ for (const size of SIZES)
         const id = await addGoblin(dm, 625, 375)
         await expect(tracker(dm)).toBeVisible()
         await stays('Combat Tracker open')
-        await dragBy(dm, combatColumnResizer(dm), -100)
-        await expect.poll(async () => (await box(tracker(dm))).width).toBeCloseTo(340, 0)
+        await dragBy(dm, combatColumnResizer(dm), -20)
+        await expect.poll(async () => (await box(tracker(dm))).width).toBeCloseTo(320, 0)
         await stays('Combat column narrower')
 
         const [token] = await onScreen(dm, [{ x: 625, y: 375 }])
@@ -147,7 +147,7 @@ for (const size of SIZES)
         await expect(selectedDetails(dm)).toContainText('Goblin 1')
         await stays('Details open')
         if (shots) await dm.screenshot({ path: `${shots}/details-${view}-${size[0]}.png` })
-        await dragBy(dm, combatColumnResizer(dm), -40)
+        await dragBy(dm, combatColumnResizer(dm), -20)
         await expect.poll(async () => (await box(selectedDetailsBox(dm))).width).toBeCloseTo(300, 0)
         await stays('Combat column narrower with Details')
         await dm.keyboard.press('Escape')
@@ -349,6 +349,8 @@ test('clicks, wheels and drags between the panels reach the Map; those on a pane
 test('a Token pressed where its Details open stays under the pointer, and lands where it is let go', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1600, 1000])
+    // Wide enough to open over where the Token is dragged.
+    await setDetailsWidth(dm, 440)
     await addGoblin(dm, 325, 225)
     await expect(tracker(dm)).toBeVisible()
     const before = await mapNow(dm)

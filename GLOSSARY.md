@@ -382,7 +382,7 @@ _Avoid_: Tracker Bar, initiative list, Tokens list
 
 **Turn box**:
 The box under the Combat Tracker in the Combat column during Combat that shows what the DM can do this turn: the active
-Combatant, its Actions and Traits, one line each, or for a PC its Combat options, and every Legendary and Lair action,
+Combatant with its Conditions, its Actions and Traits, one line each, or for a PC its Combat options, and every Legendary and Lair action,
 one line each. Traits, Legendary and Lair fold to a bar with their count; the DM opens them, and Legendary opens by itself
 on a turn without Actions or Combat options, Lair on the Lair's turn. While something is selected it shares its place
 with the Details, each in a tab; a turn change changes neither the selection nor the open tab (ADR-0024, ADR-0038).
@@ -397,8 +397,8 @@ _Avoid_: Mini tracker, turn banner
 **Combat column**:
 The one panel on the left of the DM View: the Combat Tracker, and under it the Turn box or the Details,
 during Combat in two tabs while there are both. With the Combat
-Tracker closed it holds the Details of what is selected, under the Turn bar during Combat, and goes when there is neither
-(ADR-0038).
+Tracker closed it holds the Details of what is selected, under the Turn bar during Combat, and goes when there is neither.
+The DM drags its right edge, from 280 px until just before the Hotbar (ADR-0038).
 _Avoid_: Left panel, sidebar
 
 **Details**:
