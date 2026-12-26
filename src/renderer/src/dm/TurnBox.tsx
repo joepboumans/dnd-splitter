@@ -61,16 +61,9 @@ function TurnBoxForTurn({ turn, folds, onFold, dispatch }: TurnBoxProps) {
     if (popover?.key === key) return setPopover(null)
     setPopover({ key, line: line.getBoundingClientRect() })
   }
-  // The section the DM opens scrolls into view: at the box's lower edge its lines would open out of sight.
-  const linesRef = useRef<HTMLDivElement>(null)
-  const [opened, setOpened] = useState<FoldingSection | null>(null)
-  useLayoutEffect(() => {
-    if (opened) linesRef.current?.querySelector(`[aria-label="${opened}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [opened])
   const fold = (title: FoldingSection) => {
     // The lines below move, so a line's full text closes first.
     setPopover(null)
-    setOpened(isOpen(folds, title) ? null : title)
     onFold(title)
   }
   return (
@@ -78,7 +71,7 @@ function TurnBoxForTurn({ turn, folds, onFold, dispatch }: TurnBoxProps) {
       <section className={`turn-who ${turn.active.kind}`} aria-label="Whose turn">
         <Who turn={turn} dispatch={dispatch} />
       </section>
-      <div className="turn-lines" ref={linesRef} onScroll={() => setPopover(null)}>
+      <div className="turn-lines" onScroll={() => setPopover(null)}>
         {turn.pc?.sheet && (
           // A spell opening here moves the lines below, so a line's full text closes first.
           <div className="turn-options" onClick={() => setPopover(null)}>

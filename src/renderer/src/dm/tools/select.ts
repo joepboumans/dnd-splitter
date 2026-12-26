@@ -80,7 +80,9 @@ export function selectTool(ctx: ToolContext): MapTool {
       else drag.release(input)
       const pressed = stack
       stack = null
-      if (pressed && !pressed.dragged && 'picker' in pressed.pick) ctx.callbacks.onStackPicker(pressed.pick.picker, input.screen)
+      if (!pressed || pressed.dragged) return
+      if ('picker' in pressed.pick) ctx.callbacks.onStackPicker(pressed.pick.picker, input.screen)
+      else if (pressed.pick.pick.kind === 'token') ctx.callbacks.onTokenClick(pressed.pick.pick.id)
     },
     click(input) {
       const area = areaUnder(input.map)

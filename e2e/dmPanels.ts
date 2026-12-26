@@ -1,4 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import type { FoldingSection } from '../src/core/turnFolds'
+import type { TurnBoxSection } from '../src/core/turnBox'
+import type { SheetFold } from '../src/renderer/src/dm/useSheetFolds'
 import type { ResizablePanel } from '../src/shared/panelWidths'
 
 // Where things are on the DM View: the one file that names the Hotbar, the Dock and what opens under it, the drawers and the
@@ -152,11 +155,11 @@ export const combatColumnResizer = (dm: Page): Locator => dm.getByRole('separato
 /** The Turn box: there during Combat with the Combat Tracker open, while the turn's tab is open or nothing with Details is selected. */
 export const turnBox = (dm: Page): Locator => dm.getByRole('region', { name: 'Turn box', exact: true })
 /** A section of it. Traits, Legendary and Lair fold to their bar (#390). */
-export const turnSection = (dm: Page, name: 'Actions' | 'Traits' | 'Legendary' | 'Lair'): Locator => turnBox(dm).getByRole('region', { name, exact: true })
+export const turnSection = (dm: Page, name: TurnBoxSection['title']): Locator => turnBox(dm).getByRole('region', { name, exact: true })
 /** The button on the bar of a section that folds: its name, how many lines it has, and `aria-expanded`. */
-export const turnSectionBar = (dm: Page, name: 'Traits' | 'Legendary' | 'Lair'): Locator => turnSection(dm, name).locator('h4 button[aria-expanded]')
+export const turnSectionBar = (dm: Page, name: FoldingSection): Locator => turnSection(dm, name).locator('h4 button[aria-expanded]')
 /** Opens a section that is folded, and returns it. */
-export async function openTurnSection(dm: Page, name: 'Traits' | 'Legendary' | 'Lair'): Promise<Locator> {
+export async function openTurnSection(dm: Page, name: FoldingSection): Promise<Locator> {
   const bar = turnSectionBar(dm, name)
   await expect(bar).toBeVisible()
   if ((await bar.getAttribute('aria-expanded')) !== 'true') await bar.click()
@@ -191,7 +194,7 @@ export async function unfoldDetails(dm: Page): Promise<void> {
 export const selectedDetailsBox = (dm: Page): Locator => dm.locator('.details')
 
 /** A section of the Character Sheet in a PC's Details, which folds to a bar (#393). */
-export type SheetSectionName = 'Abilities and saves' | 'Attacks' | 'Skills' | 'Class features' | 'Feats' | 'Spells' | 'Not read'
+export type SheetSectionName = Exclude<SheetFold, 'Can prepare'>
 export const sheetSection = (dm: Page, name: SheetSectionName): Locator => selectedDetails(dm).getByRole('article').getByRole('region', { name, exact: true })
 /** The button on its bar: its name, how many there are in it, and `aria-expanded`. */
 export const sheetSectionBar = (dm: Page, name: SheetSectionName): Locator => sheetSection(dm, name).locator('h4 button[aria-expanded]')

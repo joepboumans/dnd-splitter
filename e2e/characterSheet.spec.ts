@@ -7,6 +7,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
+import { themeColour } from './boxes'
 import { clearSelection, closeLibrary, openLibrary, openSheetSection, openTurnSection, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions, detailsTab } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, panClear, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
@@ -56,15 +57,6 @@ async function selectedBran(dm: Page) {
   await expect(selectedDetails(dm)).toBeVisible()
 }
 
-/** A Theme role's colour as the browser computes it, to compare with. */
-const role = (dm: Page, name: string) =>
-  dm.evaluate((name) => {
-    const probe = document.body.appendChild(document.createElement('i'))
-    probe.style.color = `var(--${name})`
-    const { color } = getComputedStyle(probe)
-    probe.remove()
-    return color
-  }, name)
 
 /** Every piece of the sheet is inside the window's width, and no two rows of `items` overlap. */
 async function expectTidy(host: Locator, items: Locator) {
@@ -101,8 +93,8 @@ test('a sheet imported from a PC’s Details shows the whole Character Sheet the
     const importButton = selectedDetails(dm).getByRole('button', { name: 'Import sheet…' })
     // Without a sheet: one button with its icon, under the PC's own controls, in the Theme's colours.
     await expectInside(selectedDetails(dm), importButton)
-    await expect(importButton).toHaveCSS('background-color', await role(dm, 'panel-2'))
-    await expect(importButton).toHaveCSS('color', await role(dm, 'text'))
+    await expect(importButton).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
+    await expect(importButton).toHaveCSS('color', await themeColour(dm, 'text'))
     await expectInside(importButton, importButton.locator('svg'))
     expect((await box(importButton.locator('svg'))).width).toBeGreaterThanOrEqual(12)
     const removePc = await box(selectedDetails(dm).getByRole('button', { name: 'Remove PC' }))
@@ -172,17 +164,17 @@ test('a sheet imported from a PC’s Details shows the whole Character Sheet the
     await expectTidy(importer, again.or(other).or(source).or(sheet))
     for (const item of [again, other, source]) await expectInside(importer, item)
     for (const button of [again, other]) {
-      await expect(button).toHaveCSS('background-color', await role(dm, 'panel-2'))
+      await expect(button).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
       expect((await box(source)).y).toBeGreaterThanOrEqual((await box(button)).y + (await box(button)).height)
     }
     expect((await box(again.locator('svg'))).width).toBeGreaterThanOrEqual(12)
-    await expect(source).toHaveCSS('color', await role(dm, 'muted'))
+    await expect(source).toHaveCSS('color', await themeColour(dm, 'muted'))
     expect((await box(sheet)).y).toBeGreaterThanOrEqual((await box(source)).y + (await box(source)).height)
     // The sheet makes the window scroll down, which must not make it scroll sideways too.
     expect(await selectedDetailsBox(dm).evaluate((e) => [e.scrollHeight > e.clientHeight, e.scrollWidth - e.clientWidth])).toEqual([true, 0])
-    await expect(sheet).toHaveCSS('color', await role(dm, 'text'))
-    await expect(sheet.getByRole('heading', { name: 'Brannor Vale' })).toHaveCSS('color', await role(dm, 'heading'))
-    await expect(skills.getByRole('img', { name: 'proficient' }).first()).toHaveCSS('color', await role(dm, 'gold'))
+    await expect(sheet).toHaveCSS('color', await themeColour(dm, 'text'))
+    await expect(sheet.getByRole('heading', { name: 'Brannor Vale' })).toHaveCSS('color', await themeColour(dm, 'heading'))
+    await expect(skills.getByRole('img', { name: 'proficient' }).first()).toHaveCSS('color', await themeColour(dm, 'gold'))
     expect((await box(sheet)).y).toBeGreaterThan((await box(selectedDetails(dm).getByRole('button', { name: 'Re-import' }))).y)
     if (shots) {
       await sheet.screenshot({ path: `${shots}/character-sheet-narrow.png` })
@@ -256,10 +248,10 @@ test('a PC’s Combat options come first in its Details: slots, Actions, Bonus a
     await expectInside(selectedDetailsBox(dm), options)
     expect((await box(options)).y + (await box(options)).height).toBeLessThanOrEqual(await dm.evaluate(() => window.innerHeight))
     expect((await box(rows.filter({ hasText: 'Mace' }))).height).toBeLessThan(30)
-    await expect(options.getByRole('heading', { name: 'Actions', exact: true })).toHaveCSS('color', await role(dm, 'heading'))
-    await expect(rows.filter({ hasText: 'Mace' })).toHaveCSS('color', await role(dm, 'text'))
-    await expect(rows.filter({ hasText: 'Turn Undead' }).getByText('back after short rest')).toHaveCSS('color', await role(dm, 'muted'))
-    await expect(slots.getByRole('listitem').first()).toHaveCSS('background-color', await role(dm, 'panel-2'))
+    await expect(options.getByRole('heading', { name: 'Actions', exact: true })).toHaveCSS('color', await themeColour(dm, 'heading'))
+    await expect(rows.filter({ hasText: 'Mace' })).toHaveCSS('color', await themeColour(dm, 'text'))
+    await expect(rows.filter({ hasText: 'Turn Undead' }).getByText('back after short rest')).toHaveCSS('color', await themeColour(dm, 'muted'))
+    await expect(slots.getByRole('listitem').first()).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
 
     // In Combat too, above the initiative and Conditions.
     await startCombat(dm)
@@ -366,16 +358,16 @@ test('a caster’s spells are small buttons by level under their casting time, a
       await expectInside(options, details)
       await expectTidy(details, details.locator('dl > div, p'))
       for (const line of await details.locator('dl > div, p').all()) await expectInside(details, line)
-      await expect(details).toHaveCSS('background-color', await role(dm, 'panel-2'))
-      await expect(details).toHaveCSS('color', await role(dm, 'text'))
-      await expect(holdPerson).toHaveCSS('background-color', await role(dm, 'accent'))
-      await expect(holdPerson).toHaveCSS('color', await role(dm, 'accent-ink'))
+      await expect(details).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
+      await expect(details).toHaveCSS('color', await themeColour(dm, 'text'))
+      await expect(holdPerson).toHaveCSS('background-color', await themeColour(dm, 'accent'))
+      await expect(holdPerson).toHaveCSS('color', await themeColour(dm, 'accent-ink'))
       if (shots) await dm.screenshot({ path: `${shots}/spell-open-${width}.png` })
       await holdPerson.click()
       await expect(details).toHaveCount(0)
     }
-    await expect(holdPerson).toHaveCSS('background-color', await role(dm, 'panel-2'))
-    await expect(missing).toHaveCSS('color', await role(dm, 'muted'))
+    await expect(holdPerson).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
+    await expect(missing).toHaveCSS('color', await themeColour(dm, 'muted'))
     if (shots) {
       await missing.scrollIntoViewIfNeeded()
       await dm.screenshot({ path: `${shots}/spells-missing.png` })
@@ -432,8 +424,8 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     await expect(notice).toHaveText('Imported before the app read all that is in the Combat options. Re-import fills in the rest.')
     expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Other features'])
     await expect(options).toContainText('Channel Divinityback after short rest')
-    await expect(notice).toHaveCSS('background-color', await role(dm, 'notice-bg'))
-    await expect(notice).toHaveCSS('color', await role(dm, 'text'))
+    await expect(notice).toHaveCSS('background-color', await themeColour(dm, 'notice-bg'))
+    await expect(notice).toHaveCSS('color', await themeColour(dm, 'text'))
     await expectInside(options, notice)
     await expectDownwards([notice, ...(await options.getByRole('region').all())])
     await expectTidy(options, notice.or(options.getByRole('region')))
@@ -467,7 +459,7 @@ test('the button next to Add PC makes a PC from a sheet, named after the charact
     expect(b.x + b.width).toBeLessThanOrEqual(menu.x + menu.width)
     expect(b.y).toBeGreaterThanOrEqual(a.y + a.height)
     expect(b.y - (a.y + a.height)).toBeLessThan(16)
-    await expect(fromSheet).toHaveCSS('background-color', await role(dm, 'panel-2'))
+    await expect(fromSheet).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
     if (shots) await dm.screenshot({ path: `${shots}/pc-from-sheet-menu.png` })
 
     // Cancelling the dialog adds nobody.
@@ -512,7 +504,7 @@ test('a sheet from a path the app does not follow says its changes cannot be che
     await expect(sheetOf(dm)).toContainText('Level 6')
     const notice = detail.getByRole('status')
     await expect(notice).toHaveText('Changes to brannor.pdf can’t be checked: the app only looks at PDFs on this computer by itself. Re-import asks for the file.')
-    await expect(notice).toHaveCSS('color', await role(dm, 'muted'))
+    await expect(notice).toHaveCSS('color', await themeColour(dm, 'muted'))
     const importer = detail.locator('.pc-character-sheet')
     await expectInside(importer, notice)
     await expectTidy(importer, importer.locator(':scope > .row button').or(importer.locator('.sheet-source')).or(sheetOf(dm)))
@@ -541,7 +533,7 @@ test('the Details say when the PDF changed since the import, and Re-import repla
     await clearSelection(dm).click()
     await row(dm, 'Bran').click()
     await expect(notice).toHaveText('brannor.pdf changed since this import. Re-import to read it again.')
-    await expect(notice).toHaveCSS('background-color', await role(dm, 'notice-bg'))
+    await expect(notice).toHaveCSS('background-color', await themeColour(dm, 'notice-bg'))
     const again = detail.getByRole('button', { name: 'Re-import' })
     const [n, a, s] = [await box(notice), await box(again), await box(sheetOf(dm))]
     expect(n.y + n.height).toBeLessThanOrEqual(a.y)
@@ -584,7 +576,7 @@ test('a moved PDF is no error; Re-import then asks for it, and a failed import l
     await detail.getByRole('button', { name: 'Re-import' }).click()
     const alert = dm.getByRole('alert')
     await expect(alert).toHaveText('Could not import shopping.pdf. This file could not be read. It is not a PDF, or it is damaged or locked with a password.')
-    await expect(alert).toHaveCSS('background-color', await role(dm, 'toast-bg'))
+    await expect(alert).toHaveCSS('background-color', await themeColour(dm, 'toast-bg'))
     expect((await asked(app)).title).toBe('Find the sheet of Bran (was brannor.pdf)')
     if (shots) await dm.screenshot({ path: `${shots}/sheet-import-failed.png` })
     await expect(sheetOf(dm)).toContainText('Level 6')
@@ -708,7 +700,7 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
       }
       expect((await box(aid.locator('svg'))).width).toBeGreaterThanOrEqual(12)
     }
-    await expect(aid).toHaveCSS('background-color', await role(dm, 'panel-2'))
+    await expect(aid).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
 
     // Ticks: at once under the casting time and level, with the list still open and the tick still under the mouse.
     await expect(aid).toHaveAttribute('aria-pressed', 'false')
@@ -719,8 +711,8 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     expect(await spellsOf(part('Actions'))).toEqual([['Cantrips', 'Thaumaturgy'], ['2nd level spells', 'Aid'], ['3rd level spells', 'Fireball']])
     await expect(aid).toBeVisible()
     expect(Math.abs((await box(aid)).y - before.y)).toBeLessThan(2)
-    await expect(aid).toHaveCSS('background-color', await role(dm, 'accent'))
-    await expect(aid).toHaveCSS('color', await role(dm, 'accent-ink'))
+    await expect(aid).toHaveCSS('background-color', await themeColour(dm, 'accent'))
+    await expect(aid).toHaveCSS('color', await themeColour(dm, 'accent-ink'))
     await expect(summary).toHaveText('Can prepare (60) · 1 ticked')
     // A click on the name ticks too.
     await rows.filter({ hasText: 'Healing Word' }).first().locator('.name').click()
@@ -731,7 +723,7 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     const long = rows.filter({ hasText: 'Prayer of Healing' })
     await expect(long).toHaveText('Prayer of Healing10 min: not in the Combat options')
     await expect(list.getByText('not in the Combat options')).toHaveCount(1)
-    await expect(long.locator('.muted')).toHaveCSS('color', await role(dm, 'muted'))
+    await expect(long.locator('.muted')).toHaveCSS('color', await themeColour(dm, 'muted'))
     await tick('Prayer of Healing').click()
     await expect(summary).toHaveText('Can prepare (60) · 3 ticked')
     await expect(options.getByRole('button', { name: 'Prayer of Healing' })).toHaveCount(0)
@@ -872,10 +864,10 @@ test('on a PC’s turn the Turn box shows its Combat options, with Legendary and
     await expect(who).toHaveCSS('border-bottom-style', 'none')
     await expect(options).toHaveCSS('border-top-style', 'none')
     const card = turnBox.locator('.turn-options')
-    await expect(card).toHaveCSS('border-left-color', await role(dm, 'accent'))
+    await expect(card).toHaveCSS('border-left-color', await themeColour(dm, 'accent'))
     expect(await background(card)).toBe(await background(who))
-    await expect(options.getByRole('heading', { name: 'Actions', exact: true })).toHaveCSS('color', await role(dm, 'accent'))
-    await expect(options.getByText('Mace')).toHaveCSS('color', await role(dm, 'text'))
+    await expect(options.getByRole('heading', { name: 'Actions', exact: true })).toHaveCSS('color', await themeColour(dm, 'accent'))
+    await expect(options.getByText('Mace')).toHaveCSS('color', await themeColour(dm, 'text'))
     await expect(legendary).toHaveCSS('border-top-style', 'solid')
     await expectDownwards([who, card, legendary, lair])
     await expectTidy(options, options.getByRole('listitem'))
@@ -967,7 +959,7 @@ test('a caster’s spells fit the Turn box, which scrolls inside, and one opened
     expect(opened.y + opened.height).toBeLessThanOrEqual(shown.y + shown.height + 0.5)
     await expectInside(lines, fear)
     await expectTidy(options, detailsOf(options, 'Fear').locator('dl > div, p'))
-    await expect(detailsOf(options, 'Fear')).toHaveCSS('background-color', await role(dm, 'panel-2'))
+    await expect(detailsOf(options, 'Fear')).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
     if (shots) await dm.screenshot({ path: `${shots}/turn-box-spell-open.png` })
 
     // The Details take the Turn box's place, with nothing open yet.
@@ -1045,7 +1037,7 @@ test('the DM spends and restores spell slots and features in the Combat options,
     for (const one of await channel.all()) await expect(one).toHaveAccessibleName('Spent Charges of Channel Divinity: 1 of 2')
 
     // Looks: round gold pips of a visible size, filled when spent, beside their name, at the narrowest and default width.
-    const gold = await role(dm, 'gold')
+    const gold = await themeColour(dm, 'gold')
     await dm.mouse.move(0, 0)
     await expect(pip(first, 1)).toHaveCSS('background-color', gold)
     await expect(pip(first, 4)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -1142,7 +1134,7 @@ test('more than 6 Charges are a number with −, + and a box, also beside a spel
       await item.scrollIntoViewIfNeeded()
       if (shots) await dm.screenshot({ path: `${shots}/charges-number-${width}.png` })
     }
-    await expect(field).toHaveCSS('color', await role(dm, 'text'))
+    await expect(field).toHaveCSS('color', await themeColour(dm, 'text'))
     await expect(field).not.toHaveCSS('background-color', 'rgb(255, 255, 255)')
 
     // Bardic Inspiration's "∞" has nothing to click.
@@ -1189,7 +1181,7 @@ test('a Short rest and a Long rest in the Details restore what the sheet says co
       expect(s.x + s.width).toBeLessThanOrEqual(l.x)
       for (const button of [short, long]) {
         await expectInside(selectedDetails(dm), button)
-        await expect(button).toHaveCSS('color', await role(dm, 'text'))
+        await expect(button).toHaveCSS('color', await themeColour(dm, 'text'))
         await expect(button).not.toHaveCSS('background-color', 'rgb(255, 255, 255)')
         expect((await box(button.locator('svg'))).width).toBeGreaterThan(10)
         expect(await button.evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight])).toEqual([0, 0])
@@ -1288,7 +1280,7 @@ test('the Combat Tracker rests all PCs at once outside Combat, as one Undo step 
     await expectInside(tracker, body)
     for (const button of [short, long]) {
       await expectInside(body, button)
-      await expect(button).toHaveCSS('color', await role(dm, 'text'))
+      await expect(button).toHaveCSS('color', await themeColour(dm, 'text'))
     }
     if (shots) await dm.screenshot({ path: `${shots}/rest-tracker.png` })
 
@@ -1432,7 +1424,7 @@ test('Place is a small icon beside each sheet spell that is a Spell, the Library
         expect(svg.width).toBeGreaterThanOrEqual(12)
         await expectInside(place, place.locator('svg'))
         await expectInside(options, place)
-        await expect(place).toHaveCSS('background-color', await role(dm, 'panel-2'))
+        await expect(place).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
       }
       if (shots) await dm.screenshot({ path: `${shots}/place-icons-${width}.png` })
       await options.getByRole('button', { name: 'Shatter', exact: true }).click()
@@ -1441,7 +1433,7 @@ test('Place is a small icon beside each sheet spell that is a Spell, the Library
       await expect(inDetails).toHaveText('Place')
       await expectInside(details, inDetails)
       await expectTidy(details, details.locator('dl > div, p').or(inDetails))
-      await expect(inDetails).toHaveCSS('color', await role(dm, 'text'))
+      await expect(inDetails).toHaveCSS('color', await themeColour(dm, 'text'))
       if (shots) await dm.screenshot({ path: `${shots}/place-details-${width}.png` })
       await options.getByRole('button', { name: 'Hold Person', exact: true }).click()
       await expect(options.getByRole('group', { name: 'Hold Person' }).getByRole('button')).toHaveCount(0)
@@ -1539,8 +1531,8 @@ test('a PC is marked Concentrating by placing a concentration Spell from its she
       // Looks: a small button of the Theme beside the spell's name, over its lines.
       await expect(concentrate).toHaveText('Concentrate')
       await expect(concentrate).toHaveAccessibleName('Concentrate on Hold Person')
-      await expect(concentrate).toHaveCSS('background-color', await role(dm, 'panel-2'))
-      await expect(concentrate).toHaveCSS('color', await role(dm, 'text'))
+      await expect(concentrate).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
+      await expect(concentrate).toHaveCSS('color', await themeColour(dm, 'text'))
       await expectInside(details, concentrate)
       await expectInside(concentrate, concentrate.locator('svg'))
       expect((await box(concentrate.locator('svg'))).width).toBeGreaterThanOrEqual(12)

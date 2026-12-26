@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, inside, right, type Box } from './boxes'
-import { combatColumn, combatColumnResizer, turnBox } from './dmPanels'
-import { dragon, fight, row, tracker, twoConditions } from './dragonFight'
+import { combatColumn, combatColumnResizer, setDetailsWidth, turnBox } from './dmPanels'
+import { DRAGON, dragon, fight, row, tracker, twoConditions } from './dragonFight'
 import { withApp } from './electronApp'
 import { dispatch } from './pixels'
 
@@ -154,6 +154,46 @@ for (const width of [280, 340, 600])
       await shot(dm, `full-rows-${width}`)
     }))
 
+for (const width of [280, 340])
+  test(`a click anywhere on a long name selects its row, and nothing on it moves as the + for a Condition shows, at ${width} px`, () =>
+    withApp(async (app, dm) => {
+      await setDetailsWidth(dm, width)
+      const { dragon1 } = await fight(app, dm, 1280, 800)
+      const pc = 'Bartholomew Featherstonehaugh the Third of Waterdeep'
+      await dispatch(dm, { type: 'addPc', name: pc })
+      for (const name of [DRAGON, pc]) {
+        const line = row(dm, name)
+        await line.scrollIntoViewIfNeeded()
+        await dm.mouse.move(900, 400)
+        await expect(line.locator('.row-add-condition')).toHaveCSS('opacity', '0')
+        const places = () => line.locator(PARTS).evaluateAll((all) => all.map((e) => [e.className, ...Object.values(e.getBoundingClientRect().toJSON())]))
+        const [before, shown] = [await places(), await part(line, '.row-name')]
+        expect(await line.locator('.row-name').evaluate((e) => e.scrollWidth > e.clientWidth), 'too long for its row').toBe(true)
+        // Its last pixels, the pointer resting there first.
+        const [x, y] = [right(shown) - 3, shown.y + shown.height / 2]
+        await dm.mouse.move(x, y)
+        await expect(line.locator('.row-add-condition')).toHaveCSS('opacity', '1')
+        expect(await places(), name).toEqual(before)
+        await dm.mouse.click(x, y)
+        await expect(line).toHaveClass(/selected/)
+        await expect(dm.locator('.conditions-box')).toHaveCount(0)
+        // The + is on the row's last line, clear of the rest, and opens the box without selecting.
+        const plus = line.locator('.row-add-condition')
+        expect((await box(plus)).width).toBeGreaterThanOrEqual(14)
+        expect(sameLine(await box(plus), await part(line, '.used-tick')), 'no line of its own').toBe(true)
+        await dm.keyboard.press('Escape')
+        // The box closes when the tracker scrolls: only then a click.
+        await plus.scrollIntoViewIfNeeded()
+        await dm.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+        await plus.click()
+        await expect(dm.getByRole('dialog', { name: `Add a Condition to ${name}` })).toBeVisible()
+        await expect(line).not.toHaveClass(/selected/)
+        await shot(dm, `plus-${width}-${name.slice(0, 7)}`)
+        await dm.keyboard.press('Escape')
+      }
+      expect(dragon1).toBeTruthy()
+    }))
+
 test('on its short row a PC keeps its reaction and Condition, a Combatant sitting out joins, and + is there for the keyboard', () =>
   withApp(async (app, dm) => {
     await fight(app, dm, 1280, 800)
@@ -183,6 +223,8 @@ test('on its short row a PC keeps its reaction and Condition, a Combatant sittin
     await expect(plus).toBeFocused()
     await expect(plus).toHaveCSS('opacity', '1')
     expect((await box(plus)).width).toBe(18)
+    // Between the reaction and the row's edge.
+    expect((await box(plus)).x).toBeGreaterThanOrEqual(right(await part(aria, '.used-tick')))
     await dm.keyboard.press('Space')
     await dm.getByRole('combobox', { name: 'Find a Condition for Aria' }).fill('Prone')
     await dm.keyboard.press('Enter')

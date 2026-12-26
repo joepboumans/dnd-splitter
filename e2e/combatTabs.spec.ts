@@ -1,7 +1,8 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { apart, bottom, box, inside, right } from './boxes'
-import { clearSelection, combatColumn, combatTabs, detailsFold, detailsTab, selectedDetails, selectedDetailsBox, setDetailsWidth, turnBar, turnBox, turnTab, unfoldDetails } from './dmPanels'
-import { mapFollowed, resizeDm, withApp } from './electronApp'
+import { apart, bottom, box, inside, right, themeColour } from './boxes'
+import { clearSelection, openTurnSection, turnSectionBar, combatColumn, combatTabs, detailsFold, detailsTab, selectedDetails, selectedDetailsBox, setDetailsWidth, turnBar, turnBox, turnTab, unfoldDetails } from './dmPanels'
+import { DRAGON, dragon, features, goblin, row, setTable, tracker, turnTo } from './dragonFight'
+import { mapFollowed, settled, withApp } from './electronApp'
 import { dispatch, onScreen } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -12,36 +13,12 @@ const shot = async (dm: Page, name: string) => {
   if (shots) await dm.screenshot({ path: `${shots}/${name}.png` })
 }
 
-const dragon = {
-  id: 'dragon', name: 'Ancient Red Dragon', size: 'gargantuan' as const, ac: 22, hp: 546, speed: '40 ft., climb 40 ft., fly 80 ft.',
-  abilities: { str: 30, dex: 10, con: 29, int: 18, wis: 15, cha: 23 },
-  actions: ['Multiattack', 'Bite', 'Claw', 'Tail'].map((name) => ({ name, text: 'Melee Weapon Attack: +17 to hit, reach 15 ft., one target. Hit: 21 (2d10 + 10) piercing damage.' })),
-}
-const goblin = { id: 'goblin', name: 'Goblin', size: 'small' as const, ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, actions: [{ name: 'Scimitar', text: 'Melee Weapon Attack: +4 to hit.' }] }
-const DRAGON = 'Ancient Red Dragon 1'
-
-const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
-const row = (dm: Page, name: string) => tracker(dm).getByRole('listitem', { name, exact: true })
 const pick = (dm: Page, name: string, modifiers?: ('Control' | 'Shift')[]) => row(dm, name).locator('.row-name').click({ modifiers })
 const active = (dm: Page) => tracker(dm).locator('[aria-current="step"]').getAttribute('aria-label')
-const colour = (dm: Page, name: string) =>
-  dm.evaluate((name) => {
-    const probe = document.body.appendChild(document.createElement('i'))
-    probe.style.color = `var(--${name})`
-    const { color } = getComputedStyle(probe)
-    probe.remove()
-    return color
-  }, name)
 
-/** Two Dragons, three Goblins and Aria on one of two Maps. */
-async function table(app: ElectronApplication, dm: Page, [width, height]: readonly [number, number] = [1280, 800]) {
-  await resizeDm(app, dm, width, height)
-  const png = [...solidPng(1200, 800, [60, 90, 60])]
-  await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Lair' }), png)
-  await dispatch(dm, { type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
-  await dispatch(dm, { type: 'addToken', statBlock: dragon, at: { x: 700, y: 200 } })
-  for (let i = 0; i < 3; i++) await dispatch(dm, { type: 'addToken', statBlock: goblin, at: { x: 625 + 100 * i, y: 525 } })
-  await dispatch(dm, { type: 'addPc', name: 'Aria' })
+/** A Dragon, three Goblins and Aria on one of two Maps. */
+async function table(app: ElectronApplication, dm: Page, size: readonly [number, number] = [1280, 800]) {
+  await setTable(app, dm, size, [{ statBlock: dragon, at: { x: 700, y: 200 } }, ...[625, 725, 825].map((x) => ({ statBlock: goblin, at: { x, y: 525 } }))], ['Aria'])
   await expect(row(dm, 'Goblin 3')).toBeVisible()
   await mapFollowed(dm)
 }
@@ -49,14 +26,6 @@ async function fight(app: ElectronApplication, dm: Page, size?: readonly [number
   await table(app, dm, size)
   await dispatch(dm, { type: 'startCombat' })
   await turnTo(dm, DRAGON)
-}
-async function turnTo(dm: Page, name: string) {
-  for (let i = 0; i < 10 && (await active(dm)) !== name; i++) {
-    const before = await active(dm)
-    await dm.keyboard.press('n')
-    await expect.poll(() => active(dm)).not.toBe(before)
-  }
-  expect(await active(dm)).toBe(name)
 }
 
 const onTurn = async (dm: Page) => {
@@ -112,11 +81,11 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
         expect(close.x - right(details)).toBeLessThan(6)
         expect(close.width).toBeGreaterThan(14)
         expect((await box(turnTab(dm).locator('svg'))).width).toBeGreaterThan(10)
-        await expect(open.locator('..')).toHaveCSS('background-color', await colour(dm, 'accent-soft'))
-        await expect(open.locator('..')).toHaveCSS('border-top-color', await colour(dm, 'accent'))
-        await expect(open).toHaveCSS('color', await colour(dm, 'text'))
+        await expect(open.locator('..')).toHaveCSS('background-color', await themeColour(dm, 'accent-soft'))
+        await expect(open.locator('..')).toHaveCSS('border-top-color', await themeColour(dm, 'accent'))
+        await expect(open).toHaveCSS('color', await themeColour(dm, 'text'))
         await expect(other.locator('..')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-        await expect(other).toHaveCSS('color', await colour(dm, 'muted'))
+        await expect(other).toHaveCSS('color', await themeColour(dm, 'muted'))
         for (const tab of [open, other]) await expectReadable(tab)
       }
       await looks(detailsTab(dm), turnTab(dm), selectedDetailsBox(dm))
@@ -127,7 +96,7 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
       // The turn is one click away, and back.
       await turnTab(dm).click()
       await onTurn(dm)
-      await expect(turnBox(dm).getByRole('button', { name: /^Bite/ })).toBeVisible()
+      await expect(turnBox(dm).getByRole('button', { name: /^Action 2/ })).toBeVisible()
       await expect(row(dm, 'Goblin 1')).toHaveClass(/selected/)
       await looks(turnTab(dm), detailsTab(dm), turnBox(dm))
       await shot(dm, `turn-${size[0]}`)
@@ -172,7 +141,7 @@ test('a turn change leaves the selection and the open tab alone, and the turn’
     }
   }))
 
-test('a drag of the selected Token leaves the turn’s tab open; a click on another Token shows its Details', () =>
+test('a drag of the selected Token leaves the turn’s tab open; a click on it or another Token shows its Details', () =>
   withApp(async (app, dm) => {
     await fight(app, dm)
     const [big, small, empty] = await onScreen(dm, [{ x: 700, y: 200 }, { x: 825, y: 525 }, { x: 1000, y: 400 }])
@@ -185,11 +154,49 @@ test('a drag of the selected Token leaves the turn’s tab open; a click on anot
     await dm.mouse.up()
     await expect(dm.locator('.token-readout')).toContainText('Moved')
     await onTurn(dm)
+    // A click on it, where it now is, shows them, and so does one on another.
+    await dm.mouse.click(big.x + 60, big.y + 40)
+    await onDetails(dm, DRAGON)
+    await turnTab(dm).click()
     await dm.mouse.click(small.x, small.y)
     await onDetails(dm, 'Goblin 3')
     await dm.mouse.click(empty.x, empty.y)
     await expect(combatTabs(dm)).toHaveCount(0)
     await expect(turnBox(dm)).toBeVisible()
+  }))
+
+test('a row clicked at the foot of the turn order, on its name or in its ±HP box, stays in view as its Details open, and the active row comes back with the turn', () =>
+  withApp(async (app, dm) => {
+    // The Dragon first, so what is clicked is far under it; each Goblin's Details take all the room they can get.
+    const { tokens } = await setTable(app, dm, [1280, 800], [{ statBlock: dragon, at: { x: 800, y: 200 } }, ...Array.from({ length: 8 }, (_, i) => ({ statBlock: { ...goblin, actions: features('Action', 6) }, at: { x: 525 + 50 * i, y: 600 } }))], [])
+    await dispatch(dm, { type: 'startCombat', tokenIds: tokens, initiatives: Object.fromEntries(tokens.map((id, i) => [id, 20 - i])) })
+    /** The rows whole between the tracker's header and its turn buttons. */
+    const whole = async () => {
+      const [head, foot] = [await box(dm.locator('.tracker-header')), await box(dm.locator('.tracker-foot'))]
+      const all = await tracker(dm).locator('.tracker-row').evaluateAll((rows) => rows.map((r) => ({ name: r.getAttribute('aria-label')!, top: r.getBoundingClientRect().top, bottom: r.getBoundingClientRect().bottom })))
+      return all.filter((r) => r.top >= bottom(head) - 1 && r.bottom <= foot.y + 1).map((r) => r.name)
+    }
+    const first = DRAGON
+    await turnTo(dm, first)
+    for (const part of ['.row-name', '.hp-box']) {
+      await dm.keyboard.press('Escape')
+      await expect(turnBox(dm)).toBeVisible()
+      await expect.poll(whole).toContain(first)
+      const last = (await whole()).at(-1)!
+      await row(dm, last).locator(part).click()
+      await onDetails(dm, last)
+      await settled(dm)
+      await mapFollowed(dm)
+      expect(await whole(), `${last}, clicked on its ${part}`).toContain(last)
+      expect(await whole(), 'the test needs the active row out of view').not.toContain(first)
+      await shot(dm, `clicked-row${part}`)
+      // The turn's tab has its row in view again, and a section that opens there keeps it so.
+      await turnTab(dm).click()
+      await expect.poll(whole).toContain(first)
+      await openTurnSection(dm, 'Legendary')
+      await expect.poll(whole).toContain(first)
+      await turnSectionBar(dm, 'Legendary').click()
+    }
   }))
 
 test('several Tokens are selected and Grouped as before, with the tab of the one clicked', () =>
@@ -282,7 +289,7 @@ test('during Combat the name, colour, hide, delete and move are folded, and stay
     expect(inside(bar, all)).toBe(true)
     expect(saves.y).toBeLessThan(bottom(all))
     expect((await box(fold.locator('svg'))).width).toBeGreaterThan(6)
-    await expect(fold).toHaveCSS('color', await colour(dm, 'muted'))
+    await expect(fold).toHaveCSS('color', await themeColour(dm, 'muted'))
     await expect(fold).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     // Its tab has no room for the unsent tag, so it is beside the bar.
     const unsent = await box(details.locator('.unsent-tag'))

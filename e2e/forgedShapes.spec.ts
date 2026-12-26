@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, combatColumnCard, effectMarkersButton, effectMarkersMenu, fileDialog, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, selectedDetails, clearSelection } from './dmPanels'
+import { closeNotes, combatColumnCard, effectMarkersButton, effectMarkersMenu, fileDialog, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, openSheetSection, selectedDetails, clearSelection } from './dmPanels'
 import { clickMap, openConditionsBox, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -213,6 +213,7 @@ test('the skill bonuses of a Character Sheet line up digit by digit (#418)', asy
       await pickFile(app, pdf)
       const detail = selectedDetails(dm)
       await detail.getByRole('button', { name: 'Import sheet…' }).click()
+      await openSheetSection(dm, 'Skills')
       const bonuses = detail.getByRole('list', { name: 'Skills' }).locator('li > span:last-child')
       await expect(bonuses).toHaveCount(18)
       await expectFont(dm, bonuses.first(), NUMBER)

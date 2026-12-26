@@ -211,7 +211,8 @@ test('a Map that opens with the Combat column is fitted clear of the Send box, w
     await expect(tracker(dm)).toBeVisible()
     await dm.keyboard.press('t')
     await expect(tracker(dm)).toHaveCount(0)
-    // It opens at the same moment as the Map, at its default width.
+    // It opens at the same moment as the Map, so wide that the Send box has no room beside the Hotbar.
+    await setDetailsWidth(dm, 360)
     await dm.keyboard.press('t')
     await importMap(dm, 'Cellar')
     await expect(tabs(dm)).toContainText('Cellar')

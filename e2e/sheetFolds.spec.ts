@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { apart, bottom, box, inside, right } from './boxes'
+import { apart, bottom, box, inside, right, themeColour } from './boxes'
 import { clearSelection, selectedDetails, selectedDetailsBox, setDetailsWidth, sheetSection, sheetSectionBar, type SheetSectionName } from './dmPanels'
 import { openNarrowCombatTracker, resizeDm, startCombat, withApp } from './electronApp'
 
@@ -38,15 +38,6 @@ const LONG = {
 
 const row = (dm: Page, name: string) => dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name, exact: true })
 const sheetOf = (dm: Page) => selectedDetails(dm).getByRole('article', { name: /^Character Sheet of/ })
-/** A Theme colour as the page draws it. */
-const role = (dm: Page, name: string) =>
-  dm.evaluate((name) => {
-    const probe = document.body.appendChild(document.createElement('i'))
-    probe.style.color = `var(--${name})`
-    const { color } = getComputedStyle(probe)
-    probe.remove()
-    return color
-  }, name)
 
 /** The PCs `names`, each with the sheet in `pdf`, and the last one selected, in a Combat Tracker of 280 px. */
 async function withSheets(app: ElectronApplication, dm: Page, pdf: string, names: string[]) {
@@ -119,8 +110,8 @@ test('a Character Sheet opens with its saves and attacks, and the rest are bars 
       expect(right(b) - right(end), name).toBeLessThan(12)
       expect(arrow.width, name).toBeGreaterThan(6)
       expect(b.y, name).toBeGreaterThanOrEqual(bottom(above))
-      await expect(bar).toHaveCSS('color', await role(dm, 'heading'))
-      await expect(bar.locator('xpath=..')).toHaveCSS('background-color', await role(dm, 'panel-2'))
+      await expect(bar).toHaveCSS('color', await themeColour(dm, 'heading'))
+      await expect(bar.locator('xpath=..')).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
       above = section
     }
     await shot(dm, 'sheet-folds-280')
@@ -128,7 +119,11 @@ test('a Character Sheet opens with its saves and attacks, and the rest are bars 
     // A click on a bar opens it where the DM can see it; another folds it again.
     await sheetSectionBar(dm, 'Skills').click()
     await expect(sheetSection(dm, 'Skills').getByRole('listitem')).toHaveCount(18)
-    await expect.poll(async () => inside(await box(sheetSection(dm, 'Skills')), await box(selectedDetailsBox(dm)))).toBe(true)
+    // Whole, but for the part of a pixel that scrolling by whole pixels can leave.
+    await expect.poll(async () => {
+      const [section, shown] = [await box(sheetSection(dm, 'Skills')), await box(selectedDetailsBox(dm))]
+      return section.y >= shown.y - 1 && bottom(section) <= bottom(shown) + 1
+    }).toBe(true)
     await shot(dm, 'sheet-folds-skills-280')
     await sheetSectionBar(dm, 'Attacks').click()
     await sheetSectionBar(dm, 'Spells').click()

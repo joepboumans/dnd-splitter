@@ -577,6 +577,15 @@ describe('Select: Tokens', () => {
     tool.release(at(240, 230))
     await settle()
     expect(sent).toEqual([{ type: 'moveToken', tokenId: 'token-1', to: { x: 235, y: 235 } }])
+    expect(calls).toEqual([['onTokenSelect', 'token-1']])
+  })
+
+  it('says a Token was clicked once it is let go without a drag, selected already or not', () => {
+    const { tool, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })] }), selection: selectToken('token-1') })
+    tool.press(at(130, 120))
+    expect(calls).toEqual([['onTokenSelect', 'token-1']])
+    tool.release(at(131, 121))
+    expect(calls).toEqual([['onTokenSelect', 'token-1'], ['onTokenClick', 'token-1']])
   })
 
   it('moves a Token Off-Grid when Shift is held at release', async () => {
@@ -666,7 +675,7 @@ describe('Select: a crowd of Tokens and Effect Markers', () => {
     const { tool, calls } = setUp('select', { model: model({ tokens: [token('token-1', { x: 125, y: 125 })], effectMarkers: [marker('marker-1', { x: 125, y: 125 })] }) })
     tool.press(at(130, 125))
     tool.release(at(130, 125))
-    expect(calls).toEqual([['onTokenSelect', 'token-1']])
+    expect(calls).toEqual([['onTokenSelect', 'token-1'], ['onTokenClick', 'token-1']])
   })
 })
 
@@ -1020,13 +1029,13 @@ describe('Ruler', () => {
     tool.release(at(125, 125))
     tool.press(at(200, 125))
     tool.release(at(200, 125))
-    expect(calls).toEqual([['onTokenSelect', 'token-1'], ['onRulerSelect']])
+    expect(calls).toEqual([['onTokenSelect', 'token-1'], ['onTokenClick', 'token-1'], ['onRulerSelect']])
 
     // Selected, its end over the Token is still a handle to drag, but a click there picks the Token.
     const again = setUp('select', { model: crowd, selection: selectRuler() })
     again.tool.press(at(125, 125))
     again.tool.release(at(125, 125))
-    expect(again.calls).toEqual([['onTokenSelect', 'token-1']])
+    expect(again.calls).toEqual([['onTokenSelect', 'token-1'], ['onTokenClick', 'token-1']])
     again.tool.press(at(125, 125))
     again.tool.move(at(125, 225))
     again.tool.release(at(125, 225))

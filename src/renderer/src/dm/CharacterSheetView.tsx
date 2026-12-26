@@ -1,7 +1,7 @@
 // A PC's Character Sheet (#277) as the DM reads it in the Details: read-only but for the ticks of its prepared
 // spells, laid out like a Stat Block, with sections that fold to bars (#393). Its spell slots and limited-use features are in the Combat options instead
 // (CombatOptionsView.tsx).
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { attackLine, byLevel, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
 import { formatBonus } from '../../../core/library'
 import { CanPrepare, type CanPrepareProps } from './CanPrepare'
@@ -47,7 +47,7 @@ export function CharacterSheetView({ pcName, sheet, folds, ...ticks }: { pcName:
         ))}
       </dl>
       {abilities.length > 0 && (
-        <FoldingSection title="Abilities and saves" folds={folds}>
+        <SheetSection title="Abilities and saves" folds={folds}>
           <table className="cs-table cs-abilities" aria-label="Abilities and saves">
             <thead>
               <tr>
@@ -71,17 +71,17 @@ export function CharacterSheetView({ pcName, sheet, folds, ...ticks }: { pcName:
               ))}
             </tbody>
           </table>
-        </FoldingSection>
+        </SheetSection>
       )}
       {attacks.length > 0 && (
-        <FoldingSection title="Attacks" count={attacks.length} folds={folds}>
+        <SheetSection title="Attacks" count={attacks.length} folds={folds}>
           {attacks.map((a, i) => (
             <Entry key={i} name={a.name} note={attackLine(a)} text={a.description} />
           ))}
-        </FoldingSection>
+        </SheetSection>
       )}
       {skills.length > 0 && (
-        <FoldingSection title="Skills" count={skills.length} folds={folds}>
+        <SheetSection title="Skills" count={skills.length} folds={folds}>
           <ul className="cs-skills" aria-label="Skills">
             {skills.map((s) => (
               <li key={s.name}>
@@ -93,52 +93,42 @@ export function CharacterSheetView({ pcName, sheet, folds, ...ticks }: { pcName:
               </li>
             ))}
           </ul>
-        </FoldingSection>
+        </SheetSection>
       )}
       {classFeatures && (
-        <FoldingSection title="Class features" folds={folds}>
+        <SheetSection title="Class features" folds={folds}>
           <p className="sb-notes">{classFeatures}</p>
-        </FoldingSection>
+        </SheetSection>
       )}
       {feats.length > 0 && (
-        <FoldingSection title="Feats" count={feats.length} folds={folds}>
+        <SheetSection title="Feats" count={feats.length} folds={folds}>
           {feats.map((f, i) => (
             <Entry key={i} name={f.name} note={f.note} text={f.description} />
           ))}
-        </FoldingSection>
+        </SheetSection>
       )}
       <Spells spells={spells} folds={folds} {...ticks} />
       {sheet.unreadFields.length > 0 && (
-        <FoldingSection title="Not read" count={sheet.unreadFields.length} folds={folds}>
+        <SheetSection title="Not read" count={sheet.unreadFields.length} folds={folds}>
           <p className="muted small">These fields of the PDF are missing or hold something unexpected (N is any number). Look them up on the sheet itself.</p>
           <ul className="cs-unread">
             {sheet.unreadFields.map((field) => (
               <li key={field}>{field}</li>
             ))}
           </ul>
-        </FoldingSection>
+        </SheetSection>
       )}
     </article>
   )
 }
 
-/** A part of the sheet under its bar. The one the DM opens scrolls into view, as in the Turn box. */
-function FoldingSection({ title, count, folds, children }: { title: SheetFold; count?: number; folds: SheetFolds; children: ReactNode }) {
+/** A part of the sheet under its bar. */
+function SheetSection({ title, count, folds, children }: { title: SheetFold; count?: number; folds: SheetFolds; children: ReactNode }) {
   const open = folds.isOpen(title)
-  const ref = useRef<HTMLElement>(null)
-  const clicked = useRef(false)
-  useLayoutEffect(() => {
-    if (open && clicked.current) ref.current?.scrollIntoView({ block: 'nearest' })
-    clicked.current = false
-  }, [open])
-  const fold = () => {
-    clicked.current = true
-    folds.toggle(title)
-  }
   return (
-    <section ref={ref} className="sb-section" aria-label={title}>
+    <section className="sb-section" aria-label={title}>
       <h4>
-        <FoldBar title={title} count={count} open={open} onFold={fold} />
+        <FoldBar title={title} count={count} open={open} onFold={() => folds.toggle(title)} />
       </h4>
       {open && <div className="cs-section-body">{children}</div>}
     </section>
@@ -170,7 +160,7 @@ function Spells({ spells: { known, canPrepare }, folds, ...ticks }: { spells: Sh
   if (!known.length && !canPrepare.length) return null
   const groups = SPELL_GROUPS.map((group) => ({ group, spells: known.filter((s) => s.group === group) })).filter(({ spells }) => spells.length)
   return (
-    <FoldingSection title="Spells" count={known.length + canPrepare.length} folds={folds}>
+    <SheetSection title="Spells" count={known.length + canPrepare.length} folds={folds}>
       {groups.map(({ group, spells }) => (
         <div key={group}>
           <h5>{GROUP_TITLES[group]}</h5>
@@ -178,7 +168,7 @@ function Spells({ spells: { known, canPrepare }, folds, ...ticks }: { spells: Sh
         </div>
       ))}
       {canPrepare.length > 0 && <CanPrepare spells={canPrepare} open={folds.isOpen('Can prepare')} onFold={() => folds.toggle('Can prepare')} {...ticks} />}
-    </FoldingSection>
+    </SheetSection>
   )
 }
 

@@ -1,7 +1,7 @@
 // The Details (ADR-0038): in the Combat column, in the Turn box's place while a Token, PC or Lair is selected, which they show
 // in full; during Combat each has a tab (combatTabs.ts). Which one is decided in combatTrackerRules.ts; this only draws it.
 import { useContext, useEffect, useState, type ReactNode } from 'react'
-import { ArrowsClockwiseIcon, CaretDownIcon, CaretRightIcon, EyeIcon, EyeSlashIcon, FileArrowUpIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, EyeIcon, EyeSlashIcon, FileArrowUpIcon, XIcon } from '@phosphor-icons/react'
 import { pdfName, type SheetChange } from '../../../core/characterSheet'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmViewModel, PcView, TokenChanges, TokenView } from '../../../core/types'
@@ -16,6 +16,7 @@ import type { DetailView } from './combatTrackerRules'
 import { ConditionChips } from './ConditionsEditor'
 import { ConditionsBoxButton } from './ConditionsBox'
 import { ColourField, DefaultColourButton, TextField } from './fields'
+import { FoldCaret } from './FoldBar'
 import { MoveToMapButton } from './MoveToMap'
 import { Panel } from './Panel'
 import { RestButtons } from './RestButtons'
@@ -47,18 +48,22 @@ export function Details({ model, view, dispatch, importSheet, onClose, tabbed, u
   const kind = { token: '', pc: 'PC', lair: 'Lair' }[view.kind]
   const unsent = view.kind === 'token' && model.unsent.tokenIds.includes(view.token.id)
   const fold = model.combat ? { open: unfolded, onFold, unsent: tabbed && unsent } : null
-  return (
-    <Panel
-      title={
-        !tabbed && (
+  // In its tab it has neither: that names it and has the ✕.
+  const header = tabbed
+    ? {}
+    : {
+        title: (
           <>
             {detailName(view)} {kind && <span className="muted small">{kind}</span>} {combatant?.active && <span className="active-tag">Active</span>}
             {unsent && <UnsentTag />}
           </>
-        )
+        ),
+        onClose,
       }
+  return (
+    <Panel
       label="Details"
-      onClose={onClose}
+      {...header}
     >
       {view.kind === 'pc' && <CombatOptionsView pc={view.pc} combatant={combatant} dispatch={dispatch} />}
       {view.kind === 'pc' && view.pc.sheet && <RestButtons pcs={[view.pc]} onRest={(rest) => dispatch({ type: 'restPc', pcId: view.pc.id, rest })} />}
@@ -81,12 +86,11 @@ type Fold = { open: boolean; onFold: () => void; /** Says so on the bar, where n
 /** What the DM rarely needs in a fight, under a bar that says `what` it is during Combat (#391). */
 function Folding({ fold, what, children }: { fold: Fold; what: string; children: ReactNode }) {
   if (!fold) return <>{children}</>
-  const Caret = fold.open ? CaretDownIcon : CaretRightIcon
   return (
     <>
       <div className="row">
         <button type="button" className="details-fold" aria-expanded={fold.open} title={fold.open ? 'Fold these away' : 'Open these'} onClick={fold.onFold}>
-          <Caret size={10} weight="bold" />
+          <FoldCaret open={fold.open} />
           {what}
         </button>
         {fold.unsent && <UnsentTag />}
@@ -158,7 +162,7 @@ function TokenDetails({ model, token, inCombat, dispatch, fold }: { model: DmVie
           ))}
         </div>
       </div>
-      {/* Never in the fold: what a Token that is not in the fight needs first, and why players don't see it. */}
+      {/* Never in the fold: what a Token that is not in the fight needs first, and under it why players don't see the Token. */}
       {model.combat && !inCombat && (
         <div className="row">
           <button className="primary" onClick={() => dispatch({ type: 'addToCombat', tokenIds: [token.id] })} title="Roll its initiative and put it in the turn order">
@@ -166,7 +170,6 @@ function TokenDetails({ model, token, inCombat, dispatch, fold }: { model: DmVie
           </button>
         </div>
       )}
-      {model.combat && reason && <p className="muted small">{reason}.</p>}
       <Folding fold={fold} what={`Name, colour, hide, delete${movable ? ', move' : ''}`}>
         <div className="token-fields">
           <label className="field">
@@ -200,7 +203,6 @@ function TokenDetails({ model, token, inCombat, dispatch, fold }: { model: DmVie
             Hidden from players
           </button>
         </div>
-        {!model.combat && reason && <p className="muted small">{reason}.</p>}
         <div className="row">
           <button className="danger" onClick={() => dispatch({ type: 'removeToken', tokenId: token.id })}>
             Delete Token
@@ -208,6 +210,7 @@ function TokenDetails({ model, token, inCombat, dispatch, fold }: { model: DmVie
           {movable && <MoveToMapButton model={model} tokenId={token.id} dispatch={dispatch} />}
         </div>
       </Folding>
+      {reason && <p className="muted small">{reason}.</p>}
       <div className="token-stat-block">
         <SavesLine saves={sixSaves(token.statBlock)} />
         <StatBlockView statBlock={token.statBlock} imageUrl={imageUrl} casterTokenId={token.id} />

@@ -153,7 +153,7 @@ for (const size of SIZES) {
     await pickTool(dm, 'Fog')
     await underTheDock(dm, save, '-combat')
     await pickTool(dm, 'Select')
-    await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem').filter({ hasText: 'Ancient Red Dragon' }).locator('.row-name').click()
+    await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem').filter({ hasText: 'Ancient Red Dragon' }).click()
     await expect(selectedDetails(dm)).toBeVisible()
     await save('details')
     await dm.keyboard.press('Escape')

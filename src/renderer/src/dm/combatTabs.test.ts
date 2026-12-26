@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Session } from '../../../core/session'
 import { fakePng } from '../../../core/testing'
-import { atFirst, followSelection, lowerPart, pickTab, type CombatTabs } from './combatTabs'
+import { followSelection, lowerPart, NOTHING_SELECTED, pickTab, type CombatTabs } from './combatTabs'
 import { detailView } from './combatTrackerRules'
 import { emptySelection, selectMarker, selectPc, selectToken, type Selection } from './selectTool'
 
@@ -13,7 +13,7 @@ function atTheTable() {
   session.dispatch({ type: 'importImageMap', bytes: fakePng(1000, 1000), name: 'Arena' })
   const [one, two] = [150, 250].map((x) => session.dispatch({ type: 'addToken', statBlock: goblin, at: { x, y: 150 } }).createdId!)
   const aria = session.dispatch({ type: 'addPc', name: 'Aria' }).createdId!
-  let tabs: CombatTabs = atFirst
+  let tabs: CombatTabs = NOTHING_SELECTED
   let selection: Selection = emptySelection
   let trackerOpen = true
   const follow = () => {
@@ -35,10 +35,10 @@ function atTheTable() {
   return table
 }
 
-const TURN = { shows: 'turn', tabs: false }
-const TURN_TAB = { shows: 'turn', tabs: true }
-const DETAILS_TAB = { shows: 'details', tabs: true }
-const DETAILS = { shows: 'details', tabs: false }
+const TURN = { shows: 'turn', tabbed: false }
+const TURN_TAB = { shows: 'turn', tabbed: true }
+const DETAILS_TAB = { shows: 'details', tabbed: true }
+const DETAILS = { shows: 'details', tabbed: false }
 
 describe('the tab shown under the Combat Tracker (#391)', () => {
   it('shows the turn alone while nothing with Details is selected', () => {
@@ -76,6 +76,10 @@ describe('the tab shown under the Combat Tracker (#391)', () => {
     table.pick('turn')
     table.select(selectToken(table.one))
     expect(table.shown()).toEqual(TURN_TAB)
+    // Let go without a drag it was a click, which shows them.
+    table.pick('details')
+    expect(table.shown()).toEqual(DETAILS_TAB)
+    table.pick('turn')
     table.select(selectToken(table.two))
     expect(table.shown()).toEqual(DETAILS_TAB)
     table.pick('turn')
@@ -96,13 +100,13 @@ describe('the tab shown under the Combat Tracker (#391)', () => {
   it('shows nothing outside Combat with nothing selected', () => {
     const table = atTheTable()
     table.dispatch('endCombat')
-    expect(table.shown()).toEqual({ shows: null, tabs: false })
+    expect(table.shown()).toEqual({ shows: null, tabbed: false })
   })
 
   it('shows the Details without tabs while the Combat Tracker is closed, and the tab the DM left once it opens', () => {
     const table = atTheTable()
     table.tracker(false)
-    expect(table.shown()).toEqual({ shows: null, tabs: false })
+    expect(table.shown()).toEqual({ shows: null, tabbed: false })
     table.select(selectToken(table.one))
     expect(table.shown()).toEqual(DETAILS)
     table.tracker(true)

@@ -1,8 +1,11 @@
 import { XIcon } from '@phosphor-icons/react'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
-/** One section of what opens under the Dock or above the Hotbar, or of the Details. `onClose` adds a button that clears the selection. Without a `title` it has no header. */
-export function Panel({ title, label, onClose, children }: { title?: ReactNode; label: string; onClose?: () => void; children: ReactNode }) {
+/** A Panel's header, with a button that clears the selection for `onClose`; without a title there is none, so nothing to close it with. */
+type Header = { title: ReactElement | string; onClose?: () => void } | { title?: undefined; onClose?: undefined }
+
+/** One section of what opens under the Dock or above the Hotbar, or of the Details. */
+export function Panel({ title, label, onClose, children }: Header & { label: string; children: ReactNode }) {
   return (
     <section className="panel" aria-label={label}>
       {title && (

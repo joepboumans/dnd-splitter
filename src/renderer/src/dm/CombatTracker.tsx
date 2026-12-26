@@ -2,7 +2,7 @@
 // and PC, in and out of Combat; during Combat the rows are the turn order. The rules (rows, selection, when it opens)
 // are in combatTracker.ts; this only draws them. Every change here is live and undoable.
 import { CaretLeftIcon, CaretRightIcon, CastleTurretIcon, FileArrowUpIcon, FlagIcon, LinkSimpleBreakIcon, LinkSimpleIcon, PlusIcon, SwordIcon, TentIcon, UserIcon, UserPlusIcon, XIcon } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import type { CombatantView, CombatView, DmViewModel, GroupView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { FriendlyMark, FriendlyToggle, HpBox, HpReadout, initiativeClass, InitiativeField, LairActionList, lairCanBeAdded, PcColourMark, SavesLine, useAddPcToCombat, UsedTick } from './combatControls'
@@ -36,12 +36,14 @@ export interface CombatTrackerProps {
   onGroup: () => void
   /** Whether two or more monster rows in Combat are selected for the Group button. */
   canGroup: boolean
+  /** Whether the Details, not the Turn box, are under the tracker. */
+  detailsShow: boolean
   /** The close button; T does the same. */
   onClose: () => void
 }
 
 /** The Combat Tracker: its header, the rows, during Combat who is not in it, and its foot with the turn buttons. */
-export function CombatTracker({ model, dispatch, selection, setSelection, onShowToken, onTurn, onStartCombat, onPcFromSheet, onGroup, canGroup, onClose }: CombatTrackerProps) {
+export function CombatTracker({ model, dispatch, selection, setSelection, onShowToken, onTurn, onStartCombat, onPcFromSheet, onGroup, canGroup, detailsShow, onClose }: CombatTrackerProps) {
   const { combat } = model
   const { rows, notInCombat } = trackerRows(model)
   // Dragging a row or a whole Group by its Grip (ADR-0018); the players' strip changes only on the drop.
@@ -50,7 +52,10 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onShow
   const draggedGroup = drag.dragged && 'groupId' in drag.dragged ? drag.dragged.groupId : null
   const activeKey = rows.find((r) => r.active)?.key ?? null
   const trackerRef = useRef<HTMLElement>(null)
-  useActiveRowInView(trackerRef, activeKey, rows.length)
+  const [clicked, setClicked] = useState<{ row: HTMLElement; selection: Selection; activeKey: string | null } | null>(null)
+  // The Details are the clicked row's until something else is selected; a turn change shows the new turn's row instead.
+  const clickedRow = clicked && detailsShow && clicked.selection === selection && clicked.activeKey === activeKey ? clicked.row : null
+  useRowInView(trackerRef, activeKey, rows.length, clickedRow)
   const row = (r: TrackerRow, inTurnOrder: boolean, list: TrackerRow[]) => {
     const c = r.combatant
     const key = c && inTurnOrder ? `row:${c.id}` : null
@@ -71,7 +76,9 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onShow
         dispatch={dispatch}
         onSelect={(e) => {
           const modifiers = clickModifiers(e)
-          setSelection(selectRow(r, selection, list, modifiers))
+          const next = selectRow(r, selection, list, modifiers)
+          setSelection(next)
+          setClicked({ row: e.currentTarget, selection: next, activeKey })
           if (r.tokenId && !modifiers.toggle && !modifiers.range) onShowToken(r.tokenId)
           // A monster whose Token is on another Map: its Map opens, so the Token shows selected there.
           const open = c && mapToOpen(c, model.openMapId)
@@ -126,34 +133,52 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onShow
 }
 
 /**
- * Keeps the active row in view where the rows overflow and the tracker scrolls: at a turn change, and when what is under the
- * tracker takes room from it, as a section of the Turn box that opens does. Not once the DM scrolled away from it.
+ * Keeps one row in view where the rows overflow and the tracker scrolls: the active one, at a turn change and when what is under
+ * the tracker takes room from it, as a section of the Turn box that opens does; or `clickedRow` while its Details do. Not once
+ * the DM scrolled away from it.
  */
-function useActiveRowInView(trackerRef: RefObject<HTMLElement>, activeKey: string | null, rowCount: number) {
-  /** Whether the row was whole in view when the tracker last scrolled or changed height. */
-  const inView = useRef(true)
-  const show = () => {
-    trackerRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' })
-    inView.current = true
+function useRowInView(trackerRef: RefObject<HTMLElement>, activeKey: string | null, rowCount: number, clickedRow: HTMLElement | null) {
+  /** Whether each was whole in view when the DM last scrolled, or shown since. */
+  const inView = useRef({ active: true, clicked: true })
+  const clicked = useRef<HTMLElement | null>(null)
+  /** Where `show` last scrolled to: that is not the DM scrolling away. */
+  const shownAt = useRef<number | null>(null)
+  const rowOf = (which: 'active' | 'clicked') => (which === 'clicked' ? clicked.current : trackerRef.current?.querySelector('[aria-current="step"]'))
+  const show = (which: 'active' | 'clicked') => {
+    rowOf(which)?.scrollIntoView?.({ block: 'nearest' })
+    inView.current[which] = true
+    shownAt.current = trackerRef.current?.scrollTop ?? null
   }
-  useEffect(() => {
-    if (activeKey) show()
+  useLayoutEffect(() => {
+    if (activeKey) show('active')
   }, [activeKey, rowCount])
+  // In the same frame as the Details: the row never jumps. Once they go, the active row is back where the click took it from.
+  useLayoutEffect(() => {
+    const before = clicked.current
+    clicked.current = clickedRow
+    if (clickedRow) show('clicked')
+    else if (before && inView.current.active) show('active')
+  }, [clickedRow])
   useEffect(() => {
     const tracker = trackerRef.current
-    if (!tracker || !activeKey) return
+    if (!tracker) return
     let height = tracker.clientHeight
     const scrolled = () => {
       // The browser can scroll as the height changes; the observer below then decides.
-      if (tracker.clientHeight !== height) return
-      const row = tracker.querySelector('[aria-current="step"]')?.getBoundingClientRect()
+      if (tracker.clientHeight !== height || tracker.scrollTop === shownAt.current) return
       const [head, foot] = ['.tracker-header', '.tracker-foot'].map((at) => tracker.querySelector(at)?.getBoundingClientRect())
-      inView.current = !!row && !!head && !!foot && row.top >= head.bottom - 1 && row.bottom <= foot.top + 1
+      const [top, bottom] = [head?.bottom ?? 0, foot?.top ?? tracker.getBoundingClientRect().bottom]
+      const whole = (row?: Element | null) => {
+        const box = row?.getBoundingClientRect()
+        return !!box && box.top >= top - 1 && box.bottom <= bottom + 1
+      }
+      inView.current = { active: whole(rowOf('active')), clicked: whole(rowOf('clicked')) }
     }
     const observer = new ResizeObserver(() => {
       if (tracker.clientHeight === height) return
       height = tracker.clientHeight
-      if (inView.current) show()
+      const kept = clicked.current ? 'clicked' : 'active'
+      if (inView.current[kept]) show(kept)
     })
     observer.observe(tracker)
     tracker.addEventListener('scroll', scrolled)
@@ -161,7 +186,7 @@ function useActiveRowInView(trackerRef: RefObject<HTMLElement>, activeKey: strin
       observer.disconnect()
       tracker.removeEventListener('scroll', scrolled)
     }
-  }, [activeKey])
+  }, [])
 }
 
 /**
@@ -411,16 +436,15 @@ interface TrackerRowItemProps {
   lineProps?: LineProps
   dispatch: Dispatch
   /** A click, with its Ctrl/Shift modifiers for selecting several rows. */
-  onSelect: (e: MouseEvent) => void
+  onSelect: (e: MouseEvent<HTMLElement>) => void
   /** Set for rows in the turn order: pressing its Grip drags it. */
   onGrip?: (e: ReactPointerEvent) => void
 }
 
 /**
  * One row; a click anywhere on it, its controls included, selects it. One line with the initiative (Combat only), image or
- * colour and name, AC, and HP with its ±HP box; under it a monster's six saves, its reaction and its
- * Friendly mark. A PC has no saves, so its
- * reaction goes on its one line. Condition chips go beside those where there is room, else below (#389). A row not in the
+ * colour and name, AC, and HP with its ±HP box; under it a monster's six saves, its reaction, its Friendly mark and, on
+ * hover, a + for a Condition. A PC and the Lair have no saves, so theirs go on their one line. Condition chips go beside those where there is room, else below (#389). A row not in the
  * turn order offers Add to combat, in the reaction's place.
  */
 function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
@@ -454,14 +478,7 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
             {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <UserIcon size={14} /> : r.kind === 'lair' ? <CastleTurretIcon size={14} /> : null}
           </span>
         )}
-        <span className="row-who">
-          <span className="row-name">{r.name}</span>
-          {c && combat && (
-            <ConditionsBoxButton className="small icon row-add-condition" iconOnly combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
-              <PlusIcon size={12} />
-            </ConditionsBoxButton>
-          )}
-        </span>
+        <span className="row-name">{r.name}</span>
         {c?.isNew && (
           <span className="row-new" title="Placed during Combat, so it joined by itself with a rolled initiative. Goes once you change it">
             new
@@ -477,9 +494,15 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
           <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
         )}
       </div>
-      {(r.saves || canJoin || (c && c.reactionUsed !== null)) && (
+      {(r.saves || canJoin || c) && (
         <div className="tracker-row-foot">
           {r.saves && <SavesLine saves={r.saves} />}
+          {/* Its room is always there, so nothing moves under the pointer when it shows. */}
+          {c && combat && (
+            <ConditionsBoxButton className="small icon row-add-condition" iconOnly combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
+              <PlusIcon size={12} />
+            </ConditionsBoxButton>
+          )}
           {c && c.reactionUsed !== null && (
             <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
           )}

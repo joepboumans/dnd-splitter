@@ -11,5 +11,14 @@ export const apart = (a: Box, b: Box) => right(a) <= b.x || right(b) <= a.x || b
 /** Whether `a` lies whole in `b`. */
 export const inside = (a: Box, b: Box) => a.x >= b.x && a.y >= b.y && right(a) <= right(b) && bottom(a) <= bottom(b)
 export const windowBox = (page: Page): Promise<Box> => page.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight }))
+/** A Theme role's colour as the browser computes it, to compare with. */
+export const themeColour = (page: Page, role: string): Promise<string> =>
+  page.evaluate((role) => {
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.color = `var(--${role})`
+    const { color } = getComputedStyle(probe)
+    probe.remove()
+    return color
+  }, role)
 /** Whether `place`, or something in it, is on top at a page point. */
 export const onTopAt = (place: Locator, at: { x: number; y: number }) => place.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), at)

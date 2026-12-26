@@ -1,7 +1,8 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { apart, bottom, box, inside, onTopAt, right, windowBox } from './boxes'
+import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
 import { combatColumn, combatColumnCard, openTurnSection, panelButton, selectedDetails, selectedDetailsBox, setDetailsWidth, turnBar, turnBox, turnSection, turnSectionBar, detailsTab } from './dmPanels'
-import { mapFollowed, resizeDm, settled, withApp } from './electronApp'
+import { DRAGON, dragon, features, goblin, row, setTable, tracker, turnTo } from './dragonFight'
+import { mapFollowed, settled, withApp } from './electronApp'
 import { combatantsOf, dispatch, onScreen } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -12,54 +13,20 @@ const shot = async (dm: Page, name: string) => {
   if (shots) await dm.screenshot({ path: `${shots}/${name}.png` })
 }
 
-const long = 'Melee Weapon Attack: +17 to hit, reach 15 ft., one target. Hit: 21 (2d10 + 10) piercing damage. '.repeat(3)
-const features = (what: string, count: number) => Array.from({ length: count }, (_, i) => ({ name: `${what} ${i + 1}`, text: long }))
-const dragon = {
-  id: 'dragon', name: 'Ancient Red Dragon', size: 'gargantuan' as const, ac: 22, hp: 546, speed: '40 ft., climb 40 ft., fly 80 ft.',
-  abilities: { str: 30, dex: 10, con: 29, int: 18, wis: 15, cha: 23 },
-  traits: features('Trait', 4),
-  actions: features('Action', 5),
-  legendaryActions: features('Legend', 3),
-  lairActions: [{ name: 'Magma Eruption', text: 'Magma erupts from a point on the ground, creating a 20-foot-radius sphere of heat. ' + long }, ...features('Quake', 1)],
-}
-const goblin = { id: 'goblin', name: 'Goblin', size: 'small' as const, ac: 15, hp: 7, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 }, traits: features('Knack', 1), actions: features('Stab', 1) }
+/** The Dragon with more Traits, and a lair action to place. */
+const elder = { ...dragon, traits: features('Trait', 4), lairActions: [{ name: 'Magma Eruption', text: 'Magma erupts from a point on the ground, creating a 20-foot-radius sphere of heat.' }, ...features('Quake', 1)] }
+const scout = { ...goblin, traits: features('Knack', 1), actions: features('Stab', 1) }
 
-const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
 const rows = (dm: Page) => tracker(dm).locator('.tracker-row')
-const row = (dm: Page, name: string) => tracker(dm).getByRole('listitem', { name, exact: true })
 const who = (dm: Page) => turnBox(dm).getByRole('region', { name: 'Whose turn' })
 const linesOf = (section: Locator) => section.locator('.turn-line')
-/** A Theme colour as the page draws it. */
-const role = (dm: Page, name: string) =>
-  dm.evaluate((name) => {
-    const probe = document.body.appendChild(document.createElement('i'))
-    probe.style.color = `var(--${name})`
-    const { color } = getComputedStyle(probe)
-    probe.remove()
-    return color
-  }, name)
 
 /** A Dragon with a Lair, six Goblins and Aria, a PC without a Character Sheet, in Combat. */
-async function fight(app: ElectronApplication, dm: Page, [width, height]: readonly [number, number] = [1280, 800]) {
-  await resizeDm(app, dm, width, height)
-  await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Lair' }), [...solidPng(1200, 800, [60, 90, 60])])
-  await dispatch(dm, { type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
-  await expect(dm.locator('.map-tabs')).toContainText('Lair')
-  await mapFollowed(dm)
-  await dispatch(dm, { type: 'addToken', statBlock: dragon, at: { x: 700, y: 200 } })
-  for (let i = 0; i < 6; i++) await dispatch(dm, { type: 'addToken', statBlock: goblin, at: { x: 625 + 50 * i, y: 525 } })
-  await dispatch(dm, { type: 'addPc', name: 'Aria' })
+async function fight(app: ElectronApplication, dm: Page, size: readonly [number, number] = [1280, 800]) {
+  const scouts = Array.from({ length: 6 }, (_, i) => ({ statBlock: scout, at: { x: 625 + 50 * i, y: 525 } }))
+  await setTable(app, dm, size, [{ statBlock: elder, at: { x: 700, y: 200 } }, ...scouts], ['Aria'])
   await dispatch(dm, { type: 'startCombat' })
   await expect(turnBox(dm)).toBeVisible()
-}
-
-async function turnTo(dm: Page, name: string) {
-  for (let i = 0; i < 20 && !(await who(dm).textContent())!.includes(name); i++) {
-    const before = (await who(dm).textContent())!
-    await dm.getByRole('button', { name: 'Next turn' }).click()
-    await expect(who(dm)).not.toHaveText(before)
-  }
-  await expect(who(dm)).toContainText(name)
 }
 
 const expectOpen = async (dm: Page, open: Record<string, boolean>) => {
@@ -73,8 +40,8 @@ const expectOpen = async (dm: Page, open: Record<string, boolean>) => {
 test('Traits, Legendary and Lair are bars with a count that open on a click, and which are open follows the turn and the DM', () =>
   withApp(async (app, dm) => {
     await fight(app, dm)
-    await turnTo(dm, 'Dragon')
-    await expect(linesOf(turnSection(dm, 'Actions'))).toHaveCount(5)
+    await turnTo(dm, DRAGON)
+    await expect(linesOf(turnSection(dm, 'Actions'))).toHaveCount(6)
     await expect(turnSection(dm, 'Actions').locator('h4 button')).toHaveCount(0)
     await expectOpen(dm, { Traits: false, Legendary: false, Lair: false })
 
@@ -91,10 +58,10 @@ test('Traits, Legendary and Lair are bars with a count that open on a click, and
       expect(right(b) - right(number), name).toBeLessThan(14)
       expect(arrow.width, name).toBeGreaterThan(6)
       if (colour) {
-        await expect(bar).toHaveCSS('background-color', await role(dm, colour))
-        await expect(bar.locator('.fold-count')).toHaveCSS('color', await role(dm, 'bg'))
+        await expect(bar).toHaveCSS('background-color', await themeColour(dm, colour))
+        await expect(bar.locator('.fold-count')).toHaveCSS('color', await themeColour(dm, 'bg'))
         expect(b.width).toBeGreaterThan(all.width - 20)
-      } else await expect(bar.locator('.fold-count')).toHaveCSS('color', await role(dm, 'accent'))
+      } else await expect(bar.locator('.fold-count')).toHaveCSS('color', await themeColour(dm, 'accent'))
       boxes.push(b)
     }
     for (const [i, b] of boxes.entries()) for (const other of boxes.slice(i + 1)) expect(apart(b, other)).toBe(true)
@@ -120,9 +87,9 @@ test('Traits, Legendary and Lair are bars with a count that open on a click, and
     await expect(detailsTab(dm)).toHaveText('Goblin 1')
     await dm.keyboard.press('Escape')
     await expectOpen(dm, { Traits: true, Legendary: false, Lair: true })
-    await turnTo(dm, 'Goblin')
+    await turnTo(dm, 'Goblin 1')
     await expectOpen(dm, { Traits: true, Legendary: false, Lair: true })
-    await turnTo(dm, 'Dragon')
+    await turnTo(dm, DRAGON)
     await turnSectionBar(dm, 'Traits').click()
     await turnSectionBar(dm, 'Lair').click()
     await expectOpen(dm, { Traits: false, Legendary: false, Lair: false })
@@ -136,7 +103,7 @@ test('Traits, Legendary and Lair are bars with a count that open on a click, and
     await turnTo(dm, 'Lair')
     await expectOpen(dm, { Legendary: false, Lair: true })
     await shot(dm, 'lair-turn')
-    await turnTo(dm, 'Dragon')
+    await turnTo(dm, DRAGON)
     await expectOpen(dm, { Traits: false, Legendary: false, Lair: false })
     await turnTo(dm, 'Aria')
     await expectOpen(dm, { Legendary: true, Lair: false })
@@ -145,16 +112,15 @@ test('Traits, Legendary and Lair are bars with a count that open on a click, and
 test('a line in a section that was folded shows its full text, which goes with its section, and places its area', () =>
   withApp(async (app, dm) => {
     await fight(app, dm)
-    await turnTo(dm, 'Dragon')
+    await turnTo(dm, DRAGON)
     const lair = await openTurnSection(dm, 'Lair')
     const fullText = dm.getByRole('dialog', { name: 'Magma Eruption' })
     const line = lair.getByRole('button', { name: /^Magma Eruption/ })
-    // The scroll that brings the lines into view closes a full text, so again if it ended after the click.
-    await expect(async () => {
-      if (!(await fullText.isVisible())) await line.click()
-      await dm.waitForTimeout(100)
-      await expect(fullText).toBeVisible({ timeout: 100 })
-    }).toPass()
+    // The scroll that brings the lines into view closes a full text, so first let the page hear of it, which it does as it draws.
+    await expect.poll(async () => inside(await box(line), await box(turnBox(dm).locator('.turn-lines')))).toBe(true)
+    await dm.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))))
+    await line.click()
+    await expect(fullText).toBeVisible()
     await expect(fullText).toContainText('Magma erupts from a point on the ground')
     expect(inside(await box(fullText), await windowBox(dm))).toBe(true)
     await shot(dm, 'full-text')
@@ -175,7 +141,7 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
   test(`with the Combat Tracker closed during Combat a small bar keeps the turn, at ${size.join('x')}`, () =>
     withApp(async (app, dm) => {
       await fight(app, dm, size)
-      await turnTo(dm, 'Dragon')
+      await turnTo(dm, DRAGON)
       await expect(turnBar(dm)).toHaveCount(0)
       await dm.keyboard.press('t')
       await expect(tracker(dm)).toHaveCount(0)
@@ -191,8 +157,8 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
       expect(column.height).toBeLessThan(60)
       expect(inside(all, column)).toBe(true)
       await expect(combatColumnCard(dm)).toHaveCSS('border-radius', '12px')
-      await expect(bar).toHaveCSS('background-color', await role(dm, 'accent-soft'))
-      await expect(name).toHaveCSS('color', await role(dm, 'text'))
+      await expect(bar).toHaveCSS('background-color', await themeColour(dm, 'accent-soft'))
+      await expect(name).toHaveCSS('color', await themeColour(dm, 'text'))
       const parts = await Promise.all([previous, bar.locator('.turn-bar-who'), next, open].map(box))
       for (const [i, part] of parts.entries()) {
         expect(inside(part, all), `part ${i}`).toBe(true)
@@ -258,7 +224,7 @@ test('the small bar cuts a long name short, and keeps its buttons, at the column
     await setDetailsWidth(dm, 280)
     await fight(app, dm)
     await dispatch(dm, { type: 'addPc', name: 'Bartholomew Featherstonehaugh the Third of Waterdeep' })
-    await turnTo(dm, 'Bartholomew')
+    await turnTo(dm, 'Bartholomew Featherstonehaugh the Third of Waterdeep')
     await dm.keyboard.press('t')
     const [bar, name] = [turnBar(dm), turnBar(dm).locator('.turn-bar-name')]
     await expect(name).toContainText('Bartholomew')
@@ -286,7 +252,7 @@ test('the turn order keeps at least three rows whole in view at 1280x800, whatev
       const all = await Promise.all((await rows(dm).all()).map(box))
       return all.filter((r) => r.y >= bottom(head) - 1 && bottom(r) <= foot.y + 1).length
     }
-    await turnTo(dm, 'Dragon')
+    await turnTo(dm, DRAGON)
     expect(await whole(), 'folded').toBeGreaterThanOrEqual(3)
     for (const name of ['Traits', 'Legendary', 'Lair'] as const) await openTurnSection(dm, name)
     expect(await whole(), 'all open').toBeGreaterThanOrEqual(3)
@@ -301,7 +267,7 @@ for (const width of [280, 340])
     withApp(async (app, dm) => {
       await setDetailsWidth(dm, width)
       await fight(app, dm)
-      await turnTo(dm, 'Dragon')
+      await turnTo(dm, DRAGON)
       const before = (await box(who(dm))).height
       const [dragon1] = await combatantsOf(dm, [await dm.evaluate(() => new Promise<string>((done) => {
         const stop = window.dndSplitter.onDmModel((m) => (stop(), done(m.tokens.find((t) => t.name.startsWith('Ancient'))!.id)))

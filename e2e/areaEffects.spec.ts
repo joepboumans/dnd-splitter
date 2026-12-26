@@ -16,6 +16,9 @@ const adultRedDragon: StatBlock = {
   actions: [{ name: 'Fire Breath (Recharge 5–6)', text: 'The dragon exhales fire in a 60-foot cone. Each creature in that area must make a DC 21 Dexterity saving throw, taking 63 (18d6) fire damage on a failed save.' }],
 }
 
+/** With more Actions than a short window has room for, whatever its frame and the fonts. */
+const busyDragon: StatBlock = { ...adultRedDragon, actions: [...adultRedDragon.actions!, ...Array.from({ length: 15 }, (_, i) => ({ name: `Claw ${i + 1}`, text: 'It scratches.' }))] }
+
 /** Puts the dragon on a revealed Map, Sends it, starts Combat and places Fire Breath straight above it. */
 async function placeFireBreath(app: ElectronApplication, dm: Page) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -111,7 +114,7 @@ test("the Turn box shows the active monster's actions under the Combat Tracker, 
         if (area.ok) await api.dispatch({ type: 'setRevealed', areaIds: [area.result.createdId!], revealed: true })
         await api.dispatch({ type: 'addToken', statBlock: dragon, at: { x: 385, y: 455 } })
       },
-      { bytes: png, dragon: adultRedDragon },
+      { bytes: png, dragon: busyDragon },
     )
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
@@ -165,9 +168,9 @@ test("the Turn box shows the active monster's actions under the Combat Tracker, 
       const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
       win.unmaximize()
       win.setFullScreen(false)
-      win.setSize(1280, 280)
+      win.setSize(1280, 400)
     })
-    await expect.poll(() => dm.evaluate(() => window.outerHeight)).toBe(280)
+    await expect.poll(() => dm.evaluate(() => window.outerHeight)).toBe(400)
     await expect.poll(() => turnBox.locator('.turn-lines').evaluate((lines) => lines.scrollHeight > lines.clientHeight)).toBe(true)
     const short = (await turnBox.boundingBox())!
     const foot = await dm.evaluate(() => innerHeight)

@@ -10,7 +10,8 @@ export interface CombatTabs {
   selected: string | null
 }
 
-export const atFirst: CombatTabs = { tab: 'turn', selected: null }
+/** The turn's tab, as the app starts. */
+export const NOTHING_SELECTED: CombatTabs = { tab: 'turn', selected: null }
 
 /** What the Details show, by its Token, PC or, for the Lair, Combatant. */
 export const detailId = (view: DetailView): string => (view.kind === 'token' ? view.token.id : view.kind === 'pc' ? view.pc.id : view.combatant.id)
@@ -20,7 +21,8 @@ export const detailName = (view: DetailView): string => (view.kind === 'token' ?
 
 /**
  * The tabs after a change of the selection or of Combat: something else selected shows its Details, nothing selected the
- * turn. The same thing selected leaves the tab, so a drag of the selected Token does, as does a turn change.
+ * turn. The same thing selected leaves the tab, so a press that drags the selected Token does, as does a turn change; a click on
+ * it is a pick of its tab ({@link pickTab}).
  */
 export function followSelection(tabs: CombatTabs, view: DetailView | null, inCombat: boolean): CombatTabs {
   const selected = view && detailId(view)
@@ -28,11 +30,11 @@ export function followSelection(tabs: CombatTabs, view: DetailView | null, inCom
   return tab === tabs.tab && selected === tabs.selected ? tabs : { tab, selected }
 }
 
-/** The DM's click on a tab, or on a Combat Tracker row, which always shows its Details. */
+/** The DM's click on a tab, or on a Combat Tracker row or a Token on the Map, which always shows its Details, selected already or not. */
 export const pickTab = (tabs: CombatTabs, tab: CombatTab): CombatTabs => ({ ...tabs, tab })
 
-/** What shows, given which of the two there is, and whether both have a tab: only while both are there. */
-export function lowerPart(tabs: CombatTabs, there: { turn: boolean; details: boolean }): { shows: CombatTab | null; tabs: boolean } {
-  if (there.turn && there.details) return { shows: tabs.tab, tabs: true }
-  return { shows: there.turn ? 'turn' : there.details ? 'details' : null, tabs: false }
+/** What shows, given which of the two there is, and whether there are tabs to pick from: only while both are there. */
+export function lowerPart(tabs: CombatTabs, there: { turn: boolean; details: boolean }): { shows: CombatTab | null; tabbed: boolean } {
+  if (there.turn && there.details) return { shows: tabs.tab, tabbed: true }
+  return { shows: there.turn ? 'turn' : there.details ? 'details' : null, tabbed: false }
 }

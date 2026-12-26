@@ -16,10 +16,13 @@ const shots = process.env.E2E_SHOTS
 const shot = async (dm: Page, name: string) => {
   if (shots) await dm.screenshot({ path: `${shots}/${name}.png` })
 }
-/** How wide the column can be in a window of each size, its frame included. */
-const WIDEST = [[1280, 800, 365], [1920, 1080, 685]] as const
-
 const width = async (dm: Page) => (await box(tracker(dm))).width
+/** How wide the column can be on this page, which is narrower than its window by the frame: 10 px of Map before the Hotbar, in the middle. */
+const widestNow = async (dm: Page) => {
+  const [card, bar, innerWidth] = [await box(combatColumnCard(dm)), await box(hotbar(dm)), await dm.evaluate(() => window.innerWidth)]
+  const edges = card.x + card.width - (await width(dm))
+  return Math.floor((innerWidth - bar.width) / 2 - 10 - edges)
+}
 const mapAt = async (dm: Page) => {
   await mapFollowed(dm)
   return onScreen(dm, [{ x: 0, y: 0 }, { x: 1200, y: 800 }])
@@ -45,14 +48,16 @@ async function expectClearOfHotbar(dm: Page, { middle = true } = {}) {
   }).toEqual({ gap: true, middle: true, whole: true })
 }
 
-for (const [w, h, widest] of WIDEST)
-  test(`the Combat column starts at 340 px, is dragged from 280 to ${widest} px in a ${w}x${h} window without moving the Map, and keeps its width after a restart`, async () => {
+for (const [w, h] of [[1280, 800], [1920, 1080]])
+  test(`the Combat column starts at 340 px, is dragged from 280 px until just before the Hotbar in a ${w}x${h} window without moving the Map, and keeps its width after a restart`, async () => {
     const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-column-'))
     // As the version before left it: the Combat Tracker's own width, which is not this one's.
     writeFileSync(join(userData, 'settings.json'), JSON.stringify({ tourSeen: true, panelWidths: { rightPanel: 330, libraryDrawer: 400, notesDrawer: 0, combatTracker: 600 } }))
+    let widest = 0
     try {
       await withApp(async (app, dm) => {
         await fight(app, dm, w, h)
+        widest = await widestNow(dm)
         expect(await width(dm)).toBe(340)
         expect((await box(turnBox(dm))).width).toBe(340)
         await expect(combatColumnResizer(dm)).toHaveAttribute('aria-valuemax', String(widest))
@@ -107,9 +112,9 @@ for (const [w, h, widest] of WIDEST)
 
 test('a smaller window narrows the Combat column on screen, clear of the Hotbar, and it gets its chosen width back with the room', async () => {
   const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-column-'))
-  const at = async (app: ElectronApplication, dm: Page, size: [number, number], expected: number) => {
+  const at = async (app: ElectronApplication, dm: Page, size: [number, number], expected: number | 'widest') => {
     await resizeDm(app, dm, ...size)
-    await expect.poll(() => width(dm), { message: size.join('x') }).toBe(expected)
+    await expect.poll(async () => (await width(dm)) - (expected === 'widest' ? await widestNow(dm) : expected), { message: size.join('x') }).toBe(0)
     await expectClearOfHotbar(dm, { middle: size[0] >= 1280 })
   }
   try {
@@ -117,18 +122,18 @@ test('a smaller window narrows the Combat column on screen, clear of the Hotbar,
       await fight(app, dm, 1920, 1080)
       await dragEdge(dm, 260)
       await expect.poll(() => width(dm)).toBe(600)
-      await at(app, dm, [1280, 800], 365)
+      await at(app, dm, [1280, 800], 'widest')
       await shot(dm, 'narrowed-1280')
       await at(app, dm, [1000, 700], 280)
       // Trying the edge where there is no more room is not a choice, nor is moving it and putting it back.
-      await at(app, dm, [1280, 800], 365)
+      await at(app, dm, [1280, 800], 'widest')
       await dragEdge(dm, 200)
       await at(app, dm, [1920, 1080], 600)
-      await at(app, dm, [1280, 800], 365)
+      await at(app, dm, [1280, 800], 'widest')
     }, userData)
     await withApp(async (app, dm) => {
       await expect(turnBox(dm)).toBeVisible()
-      await at(app, dm, [1280, 800], 365)
+      await at(app, dm, [1280, 800], 'widest')
       await at(app, dm, [1920, 1080], 600)
     }, userData)
   } finally {
@@ -169,12 +174,13 @@ test('nothing in the Turn box or the Details overlaps or is cut at 280, 340 px a
     const cut = (l: Locator) => l.evaluate((e) => e.scrollWidth > e.clientWidth + 1)
     const name = row(dm, DRAGON).locator('.row-name')
     const line = turnSection(dm, 'Actions').locator('.turn-line-text').first()
-    for (const to of [280, 340, 685]) {
+    const widest = await widestNow(dm)
+    for (const to of [280, 340, widest]) {
       await dragEdge(dm, to - (await width(dm)))
       await expect.poll(() => width(dm)).toBe(to)
       for (const section of ['Traits', 'Legendary', 'Lair'] as const) await openTurnSection(dm, section)
       expect(await wrong(turnBox(dm)), `Turn box at ${to}`).toEqual([])
-      if (to !== 340) expect([await cut(name), await cut(line)], `the Dragon's name and first Action at ${to}`).toEqual(to === 685 ? [false, false] : [true, true])
+      if (to !== 340) expect([await cut(name), await cut(line)], `the Dragon's name and first Action at ${to}`).toEqual(to === widest ? [false, false] : [true, true])
       await shot(dm, `turn-${to}`)
       await row(dm, 'Goblin 1').locator('.row-name').click()
       await expect(detailsTab(dm)).toHaveText('Goblin 1')

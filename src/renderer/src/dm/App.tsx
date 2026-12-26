@@ -277,7 +277,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click Traits, Legendary or Lair in the Turn box', action: 'Open or fold that section; the number is how many lines it has. It stays so on later turns, except that Legendary opens by itself on a turn without Actions or Combat options, such as that of a PC without a Character Sheet, and Lair on the Lair\'s turn' },
       { keys: 'Click a line in the Turn box', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and show its Details under the Combat Tracker, during Combat in a tab beside the turn\'s: its Stat Block, initiative, Conditions and counters. A Token under a panel or out of the window comes into the middle of the Map you can see' },
-      { keys: 'Click a Token (Select)', action: 'Show its Details there too, also with the Combat Tracker closed. Pressing or dragging the Token that is selected already leaves the open tab as it is' },
+      { keys: 'Click a Token (Select)', action: 'Show its Details there too, selected already or not, also with the Combat Tracker closed. Dragging the Token that is selected already leaves the open tab as it is' },
       { keys: 'Click a tab under the Combat Tracker (in Combat)', action: 'Show the turn, on the tab of the Combatant whose turn it is, or the Details, on that of the one selected; its ✕ deselects. The tabs are there while something is selected; with the Combat Tracker closed there are only the Details' },
       { keys: 'Click Name, colour, hide, delete (Details, in Combat)', action: 'Open or fold those controls and Move to Map…, or a PC\'s name, colour and Remove PC. Folded at first; it stays as you leave it. Outside Combat they are always open' },
       { keys: 'Click a bar in a PC\'s Character Sheet (Details)', action: 'Open or fold that section; the number is how many there are in it. Abilities and saves and Attacks are open at first, Skills, Class features, Feats, Spells and Not read are folded. It stays as you leave it, for every PC, in and out of Combat, while the app runs' },
@@ -555,6 +555,9 @@ export function App() {
     [pinsHere, dispatch, closeShownNote],
   )
 
+  const detail = model ? detailView(model, selection) : null
+  const [combatTabs, pickCombatTab] = useCombatTabs(detail, !!model?.combat)
+
   // Map view lifecycle.
   useEffect(() => {
     const view = new MapView(hostRef.current!, {
@@ -576,6 +579,9 @@ export function App() {
       },
       onTokenSelect(tokenId) {
         setSelection(selectToken(tokenId))
+      },
+      onTokenClick() {
+        pickCombatTab('details')
       },
       onStackPicker(items, at) {
         setStackPicker({ items, at })
@@ -635,7 +641,7 @@ export function App() {
       unsubscribers.forEach((u) => u())
       view.destroy()
     }
-  }, [dispatch, setSelection, arrange])
+  }, [dispatch, setSelection, arrange, pickCombatTab])
 
   useEffect(() => {
     viewRef.current?.setTool(tool)
@@ -999,6 +1005,7 @@ export function App() {
     <PanelResizer
       panel={panel}
       width={widths[panel]}
+      chosen={panels.widths[panel]}
       max={widest[panel]}
       onResize={(width) => arrange((now) => resizePanel(now, panel, width))}
       onCommit={(width) => void api.setPanelWidth(panel, width)}
@@ -1028,10 +1035,8 @@ export function App() {
     else setOpenDialog((open) => (open === place ? null : place))
   }
 
-  const detail = model ? detailView(model, selection) : null
   const whoseTurn = useMemo(() => model && turnBox(model), [model])
   const [folds, foldSection] = useTurnFolds(whoseTurn)
-  const [combatTabs, pickCombatTab] = useCombatTabs(detail, !!model?.combat)
   // With the Combat Tracker closed the Turn bar has the turn, so then there are only the Details.
   const lower = lowerPart(combatTabs, { turn: panels.tracker.open && !!whoseTurn, details: !!detail })
   /** What the Details fold during Combat, open or not: as the DM left it, while the app runs. */
@@ -1082,11 +1087,12 @@ export function App() {
                 onPcFromSheet={() => importSheet(() => api.importCharacterSheet(null))}
                 onGroup={groupSelected}
                 canGroup={groupableCombatants(model, selection).length >= 2}
+                detailsShow={lower.shows === 'details'}
                 onClose={() => arrange(closeTracker)}
               />}
               {!panels.tracker.open && whoseTurn && <TurnBar turn={whoseTurn} onTurn={turn} onOpenTracker={() => arrange(openTracker)} />}
               {/* Under the tracker: whose turn it is, the Details of what is selected, or both in tabs. Under the Turn bar only the Details. */}
-              {lower.tabs && whoseTurn && detail && <CombatTabBar open={combatTabs.tab} active={whoseTurn.active} selected={detailName(detail)} onPick={pickCombatTab} onDeselect={() => setSelection(emptySelection)} />}
+              {lower.tabbed && whoseTurn && detail && <CombatTabBar open={combatTabs.tab} active={whoseTurn.active} selected={detailName(detail)} onPick={pickCombatTab} onDeselect={() => setSelection(emptySelection)} />}
               <PlaceEffectContext.Provider value={placeEffect}>
                 {lower.shows === 'details' && detail && (
                   <div className="details">
@@ -1097,7 +1103,7 @@ export function App() {
                       dispatch={dispatch}
                       importSheet={importSheet}
                       onClose={() => setSelection(emptySelection)}
-                      tabbed={lower.tabs}
+                      tabbed={lower.tabbed}
                       unfolded={detailsUnfolded}
                       onFold={() => setDetailsUnfolded(!detailsUnfolded)}
                       sheetFolds={sheetFolds}
@@ -1280,6 +1286,7 @@ export function App() {
           onPick={(item) => {
             setStackPicker(null)
             setSelection(matchPicked(item, { token: selectToken, marker: selectMarker }))
+            if (item.kind === 'token') pickCombatTab('details')
           }}
           onClose={() => setStackPicker(null)}
         />
