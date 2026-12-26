@@ -10,8 +10,16 @@ const SCALE = 2
 
 interface Clip { x: number; y: number; width: number; height: number }
 
-/** A window as it is painted now, as a PNG, in device pixels. Playwright's own screenshots wait for the fonts, which these tests hold back. */
+/**
+ * A window as it is painted now, with every change made so far, as a PNG, in device pixels. Playwright's own screenshots wait
+ * for the fonts, which these tests hold back; but `capturePage` gives the last frame painted, which can be from before a zoom.
+ */
 async function painted(app: ElectronApplication, page: 'dm.html' | 'player.html'): Promise<string> {
+  // Drawn, and that frame handed over to be painted: the second frame after it starts once it was.
+  await app.windows().find((w) => w.url().includes(page))!.evaluate(async () => {
+    await window.__mapDrawn!()
+    for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+  })
   return app.evaluate(async ({ BrowserWindow }, page) => {
     const window = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().includes(page))!
     return (await window.webContents.capturePage()).toPNG().toString('base64')

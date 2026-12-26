@@ -8,7 +8,7 @@ import { api } from '../api'
 import { ringsReach } from '../render/concentrationRing'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
-import { INK, strokeEdged, type Line } from '../render/edgedLine'
+import { circle, INK, strokeEdged, type Line } from '../render/edgedLine'
 import { paceFrames } from '../render/frames'
 import { arrowhead, dashSegments, edgeSteps, lineFrom, segmentsIn, tickedDashes, ticksFrom } from '../render/geometry'
 import { mapColour, setMapColours } from '../render/mapColours'
@@ -872,8 +872,8 @@ export class MapView {
         drawPath(d, line.points, { colour, width: 2 * px, edge: LINE_EDGE_PX * px, short: 0, clear: line.path.clear, px })
         continue
       }
-      const draw = () => {
-        if (line.radius !== undefined) d.circle(first.x, first.y, line.radius)
+      const draw = (over: boolean) => {
+        if (line.radius !== undefined) circle(d, first.x, first.y, line.radius, over)
         else if (line.closed) d.poly(line.points.flatMap((p) => [p.x, p.y]))
         else {
           d.moveTo(first.x, first.y)
