@@ -20,6 +20,9 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   what fails and what it tried.
 - **The core set** is 20 tests tagged `@core`, one or two for each part of the app, that show the app still works. It
   takes about a minute on one screen and stays that long: a new core test replaces an old one.
+- **Tests tagged `@local` don't run in the pipeline**, which has no graphics card and a 1920×1080 screen: they count
+  frames of an animation, judge an edge or a letter to the pixel, take a screenshot during a drag, or need a bigger screen. The summary of its run lists them.
+  Run them yourself when you change what they cover. A new test gets this tag only when it can't pass there.
 - **The pipeline tries a failed test once more**, and lists the ones that needed it under "Flaky" in the summary of its
   run. Add a new one to the known flaky tests below. Local runs try once.
 

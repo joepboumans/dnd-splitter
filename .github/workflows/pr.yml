@@ -39,7 +39,7 @@ jobs:
       # Each shard's failures are news, also when another one failed first.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -86,8 +86,8 @@ jobs:
         run: |
           npx playwright merge-reports --reporter=json blobs
           node scripts/e2e-summary.mjs report.json >> "$GITHUB_STEP_SUMMARY"
-          if grep -rq "tag: '@gpu'" e2e; then
-            { echo '### Left out: needs a graphics card'; echo; npx playwright test --list --grep @gpu | grep '›' | sed 's/^ */- /'; } >> "$GITHUB_STEP_SUMMARY"
+          if grep -rq "tag: '@local'" e2e; then
+            { echo '### Left out: run these on your own computer'; echo; npx playwright test --list --grep @local | grep '›' | sed 's/^ */- /'; } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Every shard passed
         run: test "${{ needs.e2e-shard.result }}" = success

@@ -122,7 +122,7 @@ async function tokensNamed(dm: Page, labels: string[]) {
   )
 }
 
-test('Token Labels, names, distances and turns left are in the app’s fonts on both screens, and long ones fit (#425)', () =>
+test('Token Labels, names, distances and turns left are in the app’s fonts on both screens, and long ones fit (#425)', { tag: '@local' }, () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await openNarrowCombatTracker(dm)

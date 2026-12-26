@@ -728,6 +728,8 @@ test('a card glows around itself for 1.4 s, green as its health gets better and 
       const [strong, weak] = flash === 'flash-worse' ? [0, 1] : [1, 0]
       for (const p of seen) expect(p[strong] - p[weak], hex(p)).toBeGreaterThan(70)
       await releaseGlow(card('Ogre'))
+      // What is left of this glow fades over the start of the next one.
+      await settled(player)
     }
   }))
 
