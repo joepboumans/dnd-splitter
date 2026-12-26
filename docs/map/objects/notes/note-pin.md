@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-21 2ef0fcd
+status: verified: 2026-12-26 fe89dc8
 title: Note Pin
 entity: src/core/session/index.ts
 description: "A Note pinned to a spot on the Map; DM-only unless shown as a Handout (#317)."
@@ -27,11 +27,11 @@ shows as missing.
 - Looks (#429): a slip of paper with a folded corner (`Slip` in `NotePins.tsx`), in the Theme's `gold` and the
   `accent-ink` that reads on it; the two swapped while shown to players, grey and dashed when missing. Its square stays 28 px.
 - A click opens its Note in the Reading window, Ctrl+click or Keep open in its split button in a window that is kept open
-  (`openPin` in `App.tsx`). In the interface "Pin" means only this: a window is "kept open" (#394).
+  (`openPin`, `src/renderer/src/dm/App.tsx:434`; `src/renderer/src/dm/NotePins.tsx:129`, `:192`, `:207`). In the interface "Pin" means only this: a window is "kept open" (#394).
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.
 
-Citations: `src/core/types.ts:965`; `src/core/session/state.ts:170`, `:172`; `src/core/session/index.ts:132`, `:493`, `:869`,
-`:875`, `:882`, `:887`; `src/core/notePins.ts:2`, `:5`, `:11`.
+Citations: `src/core/types.ts:975`; `src/core/session/state.ts:176`, `:178`; `src/core/session/index.ts:131`, `:493`, `:643`, `:867`,
+`:873`, `:880`, `:885`; `src/renderer/src/dm/NotePins.tsx:12`; `src/renderer/src/dm/styles.css:964`, `:971`, `:993`; `src/core/notePins.ts:2`, `:5`, `:11`.
 
 ## Connected to
 

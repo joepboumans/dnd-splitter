@@ -425,7 +425,8 @@ _Avoid_: Page, document, entry
 
 **Notes drawer**:
 The drawer on the DM View for the Notes folder: a folder tree and the open Note. The search Ctrl+Space opens floats
-over the whole DM View, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. It sits docked at the side of the Map, or floats over the Map where the DM drags it. Docked it takes about
+over the whole DM View, over Notes and the Library, and opens what it finds in an Item window, not in this drawer. It sits
+docked at the side of the Map, or floats over the Map where the DM drags it. Docked it takes about
 half the window, and less while the Combat column and a tool's options need the room (ADR-0038). The open Note
 is one live view: it reads rendered and the DM edits it in place.
 _Avoid_: Notes panel, sidebar, journal
