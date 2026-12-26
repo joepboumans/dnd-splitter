@@ -2,7 +2,7 @@
 // Texture, and an edge line in the selection colour with a dark edge once selected. On a light Map, where lines are hard to see.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { EffectMarkerInput, Point } from '../src/core/types'
-import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { followSends, mapFollowed, markersFullSize, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { combatantsOf, dark, dispatch, is, onScreen, pictureRound, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -31,6 +31,8 @@ async function arena(app: ElectronApplication, dm: Page, revealedTo = 1120) {
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width), { timeout: 20_000 }).toBe(1120)
   await sentArrived()
   await mapFollowed(dm)
+  // A reading while one still grows would find its edge elsewhere.
+  await markersFullSize([dm, player])
   return {
     player,
     sentArrived,
@@ -74,7 +76,7 @@ test('an Effect Marker of any shape is strongest at its edge and fades inward, w
         for (const [shape, { inside }] of Object.entries(SHAPES)) {
           const what = `${look} ${shape}, ${screen}`
           const seen = async () => (await at(page, [6, 18, 30, 60].map(inside))).map((p) => strength(p, colour))
-          // Grown to its full size, and clear in the middle.
+          // Strongest at its edge, and clear in the middle.
           await expect.poll(async () => (await seen())[0], `strong at its edge, ${what}`).toBeGreaterThan(0.4)
           const [edge, near, far, middle] = await seen()
           expect(edge, what).toBeGreaterThan(near + 0.05)
