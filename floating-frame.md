@@ -4,8 +4,8 @@ Made by `e2e/floatingFramePictures.spec.ts` for #388 (spec #377), from the runni
 
 ## Choices to judge
 
-1. **Warnings only when pointed at.** "Players switch to it" and the reason nothing can be Sent show only while you point at the Unsent Changes count (sheet 08).
-2. **The Send box stands above the Hotbar at 1280** while the Combat column has its default width; there is no room beside it (sheet 02).
+1. **Two warnings always stand above the Send box, in amber**: that Send switches players to another Map, and that players are still off Table Scale while you are back at 1×. The reason nothing can be Sent still shows only while you point at the Unsent Changes count (sheet 08).
+2. **The Send box stands above the Hotbar at 1280** while the Combat column has its default width; there is no room beside it. A Map that is opened there is fitted above the Send box (sheets 02 and 11).
 3. **Panels give way to a tool's options.** Where both do not fit, the panel under the Dock and the Combat column get narrower: docked Notes at 1280 in Combat are 502 px instead of 632. The width you chose comes back when there is room (sheet 04).
 4. **Options move aside.** Next to a panel, a tool's options stand left of the Hotbar's middle (sheet 04).
 5. **An empty Project says "Nothing to Send yet"** where the Send box will be (sheet 09).
@@ -53,7 +53,7 @@ It stands where a tool's options stand.
 
 ## The Send box
 
-As a pill when players see everything, with Unsent Changes, off 1×, and its texts when you point at the count.
+As a pill when players see everything, with Unsent Changes, off 1×, with the warnings that always show, and its texts when you point at the count.
 
 ![The Send box](sheets/08-send-box.jpg)
 
