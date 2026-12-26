@@ -27,7 +27,7 @@ hidden Health Description also hides that a monster is Dead.
   five are the Combat column (ADR-0038): during Combat the Details have a tab beside the Turn box's while a Token, PC or Lair is
   selected (`combatTabs.ts` decides which is open and when there are tabs, held by `useCombatTabs.ts` in `App`), and the Turn bar stands in for a closed tracker during Combat. The Turn box (`src/core/turnBox.ts`) shows a PC's Combat
   options from its [Character Sheet](character-sheet.md) on its turn. Which of its sections are open is in
-  `src/core/turnFolds.ts` (pure), held by `useTurnFolds.ts` in `App`, so it outlives the Turn box; it is not saved.
+  `src/core/turnFolds.ts` (pure), held by `useTurnFolds.ts` in `App`, so it outlives the Turn box; it is not saved. Their bars are `FoldBar.tsx`, which a Character Sheet's sections share.
   The Round is only in the tracker's header and the Turn bar. When what is under the tracker takes room from it, the active row stays in view (`useActiveRowInView`).
   Outside Combat the tracker's header can rest all PCs (`restAllPcs`). A tracker row is one line of numbers and, for a
   monster, one with its saves and reaction (#389); the `.tracker-row` rules in `styles.css` decide what goes beside what.

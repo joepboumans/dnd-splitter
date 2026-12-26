@@ -1,5 +1,5 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react'
-import { CaretDownIcon, CaretUpIcon, CastleTurretIcon, CrownIcon, SwordIcon, UserIcon } from '@phosphor-icons/react'
+import { CastleTurretIcon, CrownIcon, SwordIcon, UserIcon } from '@phosphor-icons/react'
 import type { TurnBox as TurnBoxView, TurnBoxRow, TurnBoxSection } from '../../../core/turnBox'
 import { isOpen, turnKey, type FoldingSection, type TurnFolds } from '../../../core/turnFolds'
 import type { CombatantView } from '../../../core/types'
@@ -8,6 +8,7 @@ import { CombatOptionsView } from './CombatOptionsView'
 import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
 import { HpBox, HpReadout, LegendaryCounter, UsedTick } from './combatControls'
 import { usePopoverEscape } from './dialogs'
+import { FoldBar } from './FoldBar'
 import type { InterfaceIcon } from './keptLucideIcons'
 import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
@@ -94,16 +95,7 @@ function TurnBoxForTurn({ turn, folds, onFold, dispatch }: TurnBoxProps) {
                 {title === 'Actions' ? (
                   title
                 ) : (
-                  <button type="button" className="fold-bar" aria-expanded={open} title={open ? `Fold ${title}` : `Open ${title}`} onClick={() => fold(title)}>
-                    <span className="fold-title">
-                      {Icon && <Icon size={13} />}
-                      {title}
-                    </span>{' '}
-                    <span className="fold-count">
-                      {section.rows.filter((r) => r.kind === 'feature').length}
-                      {open ? <CaretUpIcon size={10} weight="bold" /> : <CaretDownIcon size={10} weight="bold" />}
-                    </span>
-                  </button>
+                  <FoldBar title={title} count={section.rows.filter((r) => r.kind === 'feature').length} open={open} onFold={() => fold(title)} Icon={Icon} />
                 )}
                 {title === 'Lair' && turn.lair?.lair && (
                   <UsedTick label="Used this round" name={turn.lair.name} used={turn.lair.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />
