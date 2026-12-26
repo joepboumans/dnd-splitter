@@ -44,7 +44,7 @@ Citations: `src/core/library.ts:26`, `:36`, `:52`, `:383`, `:560`, `:612`, `:687
 
 ## If you change this
 
-- **Hits:** [`docs/library-schema.md`](../../../library-schema.md), every [Converter](converter.md), `StatBlockView.tsx` and the Stat Block
+- **Hits:** [`docs/library-schema.md`](../../../library-schema.md), every [Converter](converter.md), `StatBlockView.tsx`, `QuickSearch.tsx` and the Stat Block
   editor, `sameStatBlock` (duplicate rule), saved Projects' `statBlocks`, `src/core/library.test.ts`.
 - **Does not hit:** Tokens already placed.
 
