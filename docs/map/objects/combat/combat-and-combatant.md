@@ -51,7 +51,7 @@ Citations: `src/core/combat.ts:38`, `:64`, `:86`, `:95`, `:187`, `:245`, `:259`;
 
 | Surface | Role |
 |---|---|
-| DM View | Start combat screen, Combat Tracker, Turn box |
+| DM View | Start combat screen, Combat Tracker, Turn box, Turn bar |
 | Table View window | Turn Order Strip |
 
 ## See

@@ -40,8 +40,6 @@ async function fight(app: ElectronApplication, dm: Page, width: number, height: 
     type: 'startCombat', tokenIds: fighting, pcIds: pcs.slice(0, 3), lair: true, groups: [{ tokenIds: goblins.slice(0, 3), initiative: 13 }], initiatives: { [ancient]: 7 },
   })
   const [goblin1, , , dragon1] = await combatantsOf(dm, fighting)
-  await dispatch(dm, { type: 'addCondition', combatantId: goblin1, condition: 'poisoned' })
-  await dispatch(dm, { type: 'addCondition', combatantId: dragon1, condition: 'prone' })
   for (let i = 0; i < 8 && !(await row(dm, 'Ancient Red Dragon 1').getAttribute('aria-current')); i++) {
     const active = () => tracker(dm).locator('[aria-current="step"]').getAttribute('aria-label')
     const before = await active()
@@ -50,7 +48,14 @@ async function fight(app: ElectronApplication, dm: Page, width: number, height: 
   }
   await expect(row(dm, 'Ancient Red Dragon 1')).toHaveAttribute('aria-current', 'step')
   await expect(turnBox(dm)).toBeVisible()
-  return { goblins, ancient, goblin1, dragon1 }
+  return { ancient, goblin1, dragon1 }
+}
+
+/** Goblin 1 Poisoned and the Dragon Prone. */
+async function twoConditions(dm: Page, { goblin1, dragon1 }: { goblin1: string; dragon1: string }) {
+  await dispatch(dm, { type: 'addCondition', combatantId: goblin1, condition: 'poisoned' })
+  await dispatch(dm, { type: 'addCondition', combatantId: dragon1, condition: 'prone' })
+  await expect(row(dm, 'Ancient Red Dragon 1').locator('.condition-chip')).toBeVisible()
 }
 
 async function widen(dm: Page, width: number) {
@@ -97,7 +102,7 @@ const part = (line: Locator, what: string) => box(line.locator(what))
 
 test('with 8 Combatants on a dragon’s turn at 1280x800, rows are short and still show the saves', () =>
   withApp(async (app, dm) => {
-    await fight(app, dm, 1280, 800)
+    const ids = await fight(app, dm, 1280, 800)
     await widen(dm, 340)
 
     // One line of numbers in their order, the saves and the reaction under it.
@@ -126,65 +131,65 @@ test('with 8 Combatants on a dragon’s turn at 1280x800, rows are short and sti
     expect((await box(aria)).height).toBeLessThanOrEqual(32)
     expect(sameLine(await part(aria, '.row-name'), await part(aria, '.used-tick'))).toBe(true)
 
-    // Seven of the eight rows start within the room the tracker has once the Turn box folds (#390).
+    // With the Turn box folded, seven rows are at least partly between the tracker's header and its turn buttons.
     const rows = tracker(dm).getByRole('list', { name: 'Turn order' }).locator('.tracker-row')
     await expect(rows).toHaveCount(8)
-    expect((await box(rows.nth(6))).y - (await box(rows.nth(0))).y).toBeLessThan(330)
+    await tracker(dm).evaluate((e) => e.scrollTo(0, 0))
+    const [top, foot] = [bottom(await box(dm.locator('.tracker-header'))), (await box(dm.locator('.tracker-foot'))).y]
+    const at = await Promise.all((await rows.all()).map(box))
+    expect(at.filter((b) => bottom(b) > top && b.y < foot).length, JSON.stringify({ top, foot, at })).toBeGreaterThanOrEqual(7)
     await shot(dm, 'dragon-turn-340')
+    await twoConditions(dm, ids)
+    await shot(dm, 'dragon-turn-340-conditions')
   }))
 
-test('nothing on a row overlaps or is cut but a long name, at 280 px, 340 px and wide', () =>
-  withApp(async (app, dm) => {
-    const { ancient, goblin1, dragon1 } = await fight(app, dm, 1910, 1070)
-    const inOrder = ['Lair', 'Goblin 1', 'Goblin 2', 'Goblin 3', 'Ancient Red Dragon 1', 'Aria', 'Bram', 'Zaso']
-    await dm.getByText('Not in combat (2)').click()
-    const everyRow = async (width: number) => {
+for (const width of [280, 340, 600])
+  test(`nothing on a row overlaps or is cut but a long name, at ${width} px`, () =>
+    withApp(async (app, dm) => {
+      const { ancient, goblin1, dragon1 } = await fight(app, dm, 1910, 1070)
+      await twoConditions(dm, { goblin1, dragon1 })
+      const names = ['Lair', 'Goblin 1', 'Goblin 2', 'Goblin 3', 'Ancient Red Dragon 1', 'Aria', 'Bram', 'Zaso', 'Goblin 4', 'Dora']
+      await dm.getByText('Not in combat (2)').click()
       await widen(dm, width)
-      for (const name of [...inOrder, 'Goblin 4', 'Dora']) {
-        await expectClear(dm, name)
-        // Under the pointer it also has its + for a Condition, without moving the rest.
-        const before = await box(row(dm, name))
-        await row(dm, name).hover()
-        await expectClear(dm, name)
-        expect((await box(row(dm, name))).height, name).toBe(before.height)
+      const everyRow = async () => {
+        for (const name of names) {
+          await expectClear(dm, name)
+          // Under the pointer it also has its + for a Condition, without moving the rest.
+          const before = await box(row(dm, name))
+          await row(dm, name).hover()
+          await expectClear(dm, name)
+          expect((await box(row(dm, name))).height, name).toBe(before.height)
+        }
+        expect(await tracker(dm).evaluate((e) => e.scrollWidth - e.clientWidth), 'nothing sideways').toBe(0)
       }
-      expect(await tracker(dm).evaluate((e) => e.scrollWidth - e.clientWidth), 'nothing sideways').toBe(0)
-    }
-    const besideTheSaves = async (name: string) => sameLine(await part(row(dm, name), '.used-tick'), await part(row(dm, name), '.condition-chips'))
+      await everyRow()
+      await shot(dm, `rows-${width}`)
+      // The numbers take one line, the saves and the reaction the next, and a Condition goes beside those only with room.
+      for (const name of ['Goblin 2', 'Ancient Red Dragon 1']) {
+        expect(sameLine(await part(row(dm, name), '.row-init'), await part(row(dm, name), '.hp-box')), name).toBe(true)
+        expect(sameLine(await part(row(dm, name), '.saves-line'), await part(row(dm, name), '.used-tick')), name).toBe(true)
+      }
+      const ancientRow = row(dm, 'Ancient Red Dragon 1')
+      expect(sameLine(await part(ancientRow, '.used-tick'), await part(ancientRow, '.condition-chips')), 'Prone beside the saves').toBe(width === 600)
+      if (width === 600) expect((await box(ancientRow)).height).toBeLessThanOrEqual(46)
 
-    await everyRow(280)
-    // Even here the numbers take one line and the saves and the reaction one.
-    for (const name of ['Goblin 2', 'Ancient Red Dragon 1']) {
-      expect(sameLine(await part(row(dm, name), '.row-init'), await part(row(dm, name), '.hp-box')), name).toBe(true)
-      expect(sameLine(await part(row(dm, name), '.saves-line'), await part(row(dm, name), '.used-tick')), name).toBe(true)
-    }
-    await shot(dm, 'rows-280')
-    await everyRow(340)
-    await shot(dm, 'rows-340')
-    expect(await besideTheSaves('Ancient Red Dragon 1'), 'no room for Prone').toBe(false)
-    await everyRow(600)
-    await shot(dm, 'rows-600')
-    expect(await besideTheSaves('Ancient Red Dragon 1'), 'room for Prone').toBe(true)
-    expect((await box(row(dm, 'Ancient Red Dragon 1'))).height).toBeLessThanOrEqual(46)
-
-    // The fullest rows there are: many Conditions, a spell, temporary HP, Friendly and new.
-    for (const condition of ['blinded', 'charmed', 'frightened', 'restrained'] as const) {
-      await dispatch(dm, { type: 'addCondition', combatantId: goblin1, condition })
-      await dispatch(dm, { type: 'addCondition', combatantId: dragon1, condition })
-    }
-    await dispatch(dm, { type: 'addCondition', combatantId: dragon1, custom: { name: 'Marked by the very old and very angry Queen of the Fey' } })
-    await dispatch(dm, { type: 'setConcentration', combatantId: dragon1, spell: 'Protection from Evil and Good' })
-    await dispatch(dm, { type: 'setHp', tokenId: ancient, hp: { temp: 100 } })
-    await dispatch(dm, { type: 'setFriendly', combatantId: dragon1, friendly: true })
-    const late = await dispatch(dm, { type: 'addToken', statBlock: { ...dragon, id: 'drake', name: 'Dragon' }, at: { x: 300, y: 200 } })
-    await dispatch(dm, { type: 'setHp', tokenId: late, hp: { temp: 100 } })
-    inOrder.push('Dragon 1')
-    await expect(row(dm, 'Dragon 1')).toBeVisible()
-    for (const width of [280, 340, 600]) {
-      await everyRow(width)
+      // The fullest rows there are: many Conditions, a spell, temporary HP, Friendly and new.
+      for (const condition of ['blinded', 'charmed', 'frightened', 'restrained'] as const) {
+        await dispatch(dm, { type: 'addCondition', combatantId: goblin1, condition })
+        await dispatch(dm, { type: 'addCondition', combatantId: dragon1, condition })
+      }
+      await dispatch(dm, { type: 'addCondition', combatantId: dragon1, custom: { name: 'Marked by the very old and very angry Queen of the Fey' } })
+      await dispatch(dm, { type: 'setConcentration', combatantId: dragon1, spell: 'Protection from Evil and Good' })
+      await dispatch(dm, { type: 'setHp', tokenId: ancient, hp: { temp: 100 } })
+      await dispatch(dm, { type: 'setFriendly', combatantId: dragon1, friendly: true })
+      const late = await dispatch(dm, { type: 'addToken', statBlock: { ...dragon, id: 'drake', name: 'Dragon' }, at: { x: 300, y: 200 } })
+      names.push('Dragon 1')
+      await expect(row(dm, 'Dragon 1').locator('.row-new')).toBeVisible()
+      await everyRow()
+      await dispatch(dm, { type: 'setHp', tokenId: late, hp: { temp: 100 } })
+      await everyRow()
       await shot(dm, `full-rows-${width}`)
-    }
-  }))
+    }))
 
 test('on its short row a PC keeps its reaction and Condition, a Combatant sitting out joins, and + is there for the keyboard', () =>
   withApp(async (app, dm) => {

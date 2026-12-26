@@ -62,7 +62,10 @@ import { aboveHotbar, selectedAreas, shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/tableZoom'
 import { arrowMove } from './arrowKeys'
+import { turnBox } from '../../../core/turnBox'
+import { TurnBar } from './TurnBar'
 import { TurnBox } from './TurnBox'
+import { useTurnFolds } from './useTurnFolds'
 import { MapTabs } from './MapTabs'
 import { SendBox } from './SendBox'
 import { intakeMessage, ResolveDuplicatesDialog } from './ResolveDuplicates'
@@ -249,7 +252,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Combat',
     rows: [
-      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat from its header; once you close it, it stays closed. The Combat Tracker button on the Dock does the same' },
+      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat from its header; once you close it, it stays closed. The Combat Tracker button on the Dock does the same. Closed during Combat it leaves a small bar with whose turn it is, Previous and Next turn, and a button that opens it again' },
       { keys: 'Start combat', action: 'Opens the Start combat screen: every Token (seen or not) and PC takes part unless unticked (a Token at 0 HP starts unticked), sorted highest initiative first; monsters are pre-rolled (Reroll rolls again), PCs\' initiative is typed. The Lair is a row at 20 (losing ties) when there are lair actions; untick it to leave it out. Add PC at the bottom adds a PC to the Project, ticked. Begin starts Round 1 in the order shown; the unticked wait under Not in combat, each with Add to combat' },
       { keys: 'Tab / Shift+Tab (Start combat)', action: 'Move down / up the initiative boxes; leaving a box moves its row to its place only if you changed its initiative' },
       { keys: 'Enter (Start combat)', action: 'In an initiative box: leave it, moving its row to its place if you changed it (as Tab or a click elsewhere does). In Add PC: add the PC' },
@@ -264,9 +267,10 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Short rest / Long rest (a PC)', action: 'In the Details of a PC with a Character Sheet, below its Combat options: a short rest restores the Charges the sheet says come back then, and a warlock\'s spell slots when no other class gives slots; a long rest restores those, the long rest features and every spell slot. Anything else, such as dawn, you restore by hand. Prepared spells stay ticked. A greyed-out rest has nothing to restore' },
       { keys: 'Rest all PCs (the tent in the Combat Tracker\'s header)', action: 'Outside Combat, with a PC that has a Character Sheet: a short or long rest for all of them, as one Undo step' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
-      { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box under the Combat Tracker shows the new turn, with the Combat options of a PC that has a Character Sheet; with something selected its Details stay there instead' },
+      { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot, or on the small bar while that is closed, does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box under the Combat Tracker shows the new turn, with the Combat options of a PC that has a Character Sheet; with something selected its Details stay there instead' },
       { keys: 'Shift+N', action: 'Previous turn, as ‹ beside the Next turn button does' },
       { keys: 'Move a monster in its turn', action: 'Paths, drags and arrow-key steps add up in the readout above its Token ("Moved 35 ft"), counting every second diagonal as 10 ft; it starts at 0 as its turn (or its Group\'s) starts, and Previous turn or Ctrl+Z bring the count back. A move in another Combatant\'s turn does not count, so the readout shows it apart ("not its turn: 20 ft"). Players never see it' },
+      { keys: 'Click Traits, Legendary or Lair in the Turn box', action: 'Open or fold that section; the number is how many lines it has. It stays so on later turns, except that Legendary opens by itself on a turn without Actions or Combat options, such as that of a PC without a Character Sheet, and Lair on the Lair\'s turn' },
       { keys: 'Click a line in the Turn box', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
       { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and show its Details under the Combat Tracker, in the Turn box\'s place: its Stat Block, initiative, Conditions and counters. A Token under a panel or out of the window comes into the middle of the Map you can see' },
       { keys: 'Click a Token (Select)', action: 'Show its Details there too, also with the Combat Tracker closed' },
@@ -1018,6 +1022,8 @@ export function App() {
   }
 
   const detail = model ? detailView(model, selection) : null
+  const whoseTurn = useMemo(() => model && turnBox(model), [model])
+  const [folds, foldSection] = useTurnFolds(whoseTurn)
   const above = model ? aboveHotbar(model, selection, tool, selectedWith === tool) : null
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
   const casterName = caster ? caster.name || caster.label : null
@@ -1062,7 +1068,8 @@ export function App() {
                 canGroup={groupableCombatants(model, selection).length >= 2}
                 onClose={() => arrange(closeTracker)}
               />}
-              {/* Under the tracker: the Details of what is selected, else whose turn it is. */}
+              {!panels.tracker.open && whoseTurn && <TurnBar turn={whoseTurn} onTurn={turn} onOpenTracker={() => arrange(openTracker)} />}
+              {/* Under the tracker: the Details of what is selected, else whose turn it is. Under the Turn bar only the Details. */}
               <PlaceEffectContext.Provider value={placeEffect}>
                 {detail ? (
                   <div className="details">
@@ -1076,7 +1083,7 @@ export function App() {
                     />
                   </div>
                 ) : (
-                  <TurnBox model={model} dispatch={dispatch} />
+                  panels.tracker.open && whoseTurn && <TurnBox turn={whoseTurn} folds={folds} onFold={foldSection} dispatch={dispatch} />
                 )}
               </PlaceEffectContext.Provider>
             </div>

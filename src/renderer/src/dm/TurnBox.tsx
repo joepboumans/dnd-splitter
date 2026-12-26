@@ -1,7 +1,8 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react'
-import { CastleTurretIcon, CrownIcon, SwordIcon, UserIcon } from '@phosphor-icons/react'
-import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow, type TurnBoxSection } from '../../../core/turnBox'
-import type { CombatantView, DmViewModel } from '../../../core/types'
+import { CaretDownIcon, CaretUpIcon, CastleTurretIcon, CrownIcon, SwordIcon, UserIcon } from '@phosphor-icons/react'
+import type { TurnBox as TurnBoxView, TurnBoxRow, TurnBoxSection } from '../../../core/turnBox'
+import { isOpen, turnKey, type FoldingSection, type TurnFolds } from '../../../core/turnFolds'
+import type { CombatantView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { CombatOptionsView } from './CombatOptionsView'
 import { CHIP_CLASS, chipText, ConcentratingChip, endsText } from './ConditionsEditor'
@@ -13,16 +14,22 @@ import { PlaceButtons } from './StatBlockView'
 
 /**
  * The Turn box under the Combat Tracker during Combat, while nothing with Details is selected (ADR-0024, ADR-0038): the active Combatant at its
- * top, then its Actions and Traits (a PC's Combat options, when it has a Character Sheet) and every Legendary and Lair action stacked, one line each; it scrolls inside when
- * longer than the Combat column leaves room for. The active Combatant's part (Who, Actions, Traits, Combat options) reads as one accent card;
+ * top, then its Actions and Traits (a PC's Combat options, when it has a Character Sheet) and every Legendary and Lair action stacked, one line each; all but the
+ * Actions fold to a bar with their count (#390). It scrolls inside when longer than the Combat column leaves room for. The active Combatant's part (Who, Actions, Traits, Combat options) reads as one accent card;
  * Legendary and Lair, which apply on every turn, follow a divider under heading bars in their own colour (#227). Live,
  * like the Combat Tracker: it is drawn from every model as it arrives.
  */
-export function TurnBox({ model, dispatch }: { model: DmViewModel; dispatch: Dispatch }) {
-  const turn = turnBox(model)
-  if (!turn) return null
+export function TurnBox(props: TurnBoxProps) {
   // Keyed by the turn, so an open pop-over closes when the turn changes.
-  return <TurnBoxForTurn key={`${turn.round}:${turn.active.id}`} turn={turn} dispatch={dispatch} />
+  return <TurnBoxForTurn key={turnKey(props.turn)} {...props} />
+}
+
+interface TurnBoxProps {
+  turn: TurnBoxView
+  folds: TurnFolds
+  /** A click on the bar of a section that folds. */
+  onFold: (title: FoldingSection) => void
+  dispatch: Dispatch
 }
 
 /** Each section's class, which styles it, and its heading's icon. */
@@ -43,19 +50,31 @@ interface Popover {
 }
 
 /** The Turn box for one turn: the Who on top, the lines under it. */
-function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispatch }) {
+function TurnBoxForTurn({ turn, folds, onFold, dispatch }: TurnBoxProps) {
   const [popover, setPopover] = useState<Popover | null>(null)
   usePopoverEscape(() => setPopover(null), popover !== null)
   const toggle = (key: string, line: HTMLElement) => {
     if (popover?.key === key) return setPopover(null)
     setPopover({ key, line: line.getBoundingClientRect() })
   }
+  // The section the DM opens scrolls into view: at the box's lower edge its lines would open out of sight.
+  const linesRef = useRef<HTMLDivElement>(null)
+  const [opened, setOpened] = useState<FoldingSection | null>(null)
+  useLayoutEffect(() => {
+    if (opened) linesRef.current?.querySelector(`[aria-label="${opened}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [opened])
+  const fold = (title: FoldingSection) => {
+    // The lines below move, so a line's full text closes first.
+    setPopover(null)
+    setOpened(isOpen(folds, title) ? null : title)
+    onFold(title)
+  }
   return (
     <div className="turn-box" role="region" aria-label="Turn box">
       <section className={`turn-who ${turn.active.kind}`} aria-label="Whose turn">
         <Who turn={turn} dispatch={dispatch} />
       </section>
-      <div className="turn-lines" onScroll={() => setPopover(null)}>
+      <div className="turn-lines" ref={linesRef} onScroll={() => setPopover(null)}>
         {turn.pc?.sheet && (
           // A spell opening here moves the lines below, so a line's full text closes first.
           <div className="turn-options" onClick={() => setPopover(null)}>
@@ -63,18 +82,32 @@ function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispa
           </div>
         )}
         {turn.sections.map((section) => {
-          const { className, Icon } = SECTIONS[section.title]
+          const { title } = section
+          const { className, Icon } = SECTIONS[title]
+          const open = isOpen(folds, title)
           return (
-            <section key={section.title} className={`turn-section ${className}`} aria-label={section.title}>
+            <section key={title} className={`turn-section ${className}`} aria-label={title}>
               <h4>
-                {Icon && <Icon size={13} />}
-                {section.title}
-                {section.title === 'Lair' && turn.lair?.lair && (
+                {title === 'Actions' ? (
+                  title
+                ) : (
+                  <button type="button" className="fold-bar" aria-expanded={open} title={open ? `Fold ${title}` : `Open ${title}`} onClick={() => fold(title)}>
+                    <span className="fold-title">
+                      {Icon && <Icon size={13} />}
+                      {title}
+                    </span>{' '}
+                    <span className="fold-count">
+                      {section.rows.filter((r) => r.kind === 'feature').length}
+                      {open ? <CaretUpIcon size={10} weight="bold" /> : <CaretDownIcon size={10} weight="bold" />}
+                    </span>
+                  </button>
+                )}
+                {title === 'Lair' && turn.lair?.lair && (
                   <UsedTick label="Used this round" name={turn.lair.name} used={turn.lair.lair.used} onChange={(used) => dispatch({ type: 'setLairUsed', used })} />
                 )}
               </h4>
-              {section.rows.map((row, i) => (
-                <Row key={i} row={row} rowKey={`${section.title}-${i}`} popover={popover} onToggle={toggle} dispatch={dispatch} />
+              {open && section.rows.map((row, i) => (
+                <Row key={i} row={row} rowKey={`${title}-${i}`} popover={popover} onToggle={toggle} dispatch={dispatch} />
               ))}
             </section>
           )

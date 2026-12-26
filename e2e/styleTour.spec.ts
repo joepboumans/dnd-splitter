@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeNotes, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions, readUnsent, sendBox } from './dmPanels'
+import { areasList, closeNotes, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions, panelButton, readUnsent, sendBox, turnBar } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -301,6 +301,7 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
   const turnBox = dm.getByRole('region', { name: 'Turn box' })
   await stop('combat', turnBox, stay, stay)
   await stop('turn-box-full-text', turnBox.getByRole('dialog'), () => turnBox.locator('.turn-line-text').first().click())
+  await stop('turn-bar', turnBar(dm), () => panelButton(dm, 'Combat Tracker').click(), () => panelButton(dm, 'Combat Tracker').click())
   await stop('conditions-box', dialog('Add a Condition to Goblin 1'), async () => {
     if (!(await detail.isVisible())) await row('Goblin 1').click()
     await openConditionsBox(dm, 'Goblin 1')

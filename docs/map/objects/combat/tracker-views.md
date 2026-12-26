@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-25 2052499
+status: verified: 2026-12-26 43228c2
 title: Combat Tracker and Turn Order Strip
 entity: src/core/session/combatViews.ts
 description: "The views built from combat state for each screen (ADR-0014, 0015, 0027, 0039)."
@@ -23,16 +23,18 @@ hidden Health Description also hides that a monster is Dead.
 ## Shape
 
 - `combatView`, `combatConditions`, `tokenConditions`, `playerTokenWithMarks`, `stripView`, `healthMark`.
-- DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `Details.tsx`, `StartCombatDialog.tsx`. The first three are
-  the Combat column (ADR-0038): the Details take the Turn box's place while a Token, PC or Lair is selected. The Turn box
-  (`src/core/turnBox.ts`) shows a PC's Combat options from its [Character Sheet](character-sheet.md) on its turn.
+- DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `Details.tsx`, `TurnBar.tsx`, `StartCombatDialog.tsx`. The first
+  four are the Combat column (ADR-0038): the Details take the Turn box's place while a Token, PC or Lair is selected, and
+  the Turn bar stands in for a closed tracker during Combat. The Turn box (`src/core/turnBox.ts`) shows a PC's Combat
+  options from its [Character Sheet](character-sheet.md) on its turn. Which of its sections are open is in
+  `src/core/turnFolds.ts` (pure), held by `useTurnFolds.ts` in `App`, so it outlives the Turn box; it is not saved.
   Outside Combat the tracker's header can rest all PCs (`restAllPcs`). A tracker row is one line of numbers and, for a
   monster, one with its saves and reaction (#389); the `.tracker-row` rules in `styles.css` decide what goes beside what.
 - Players, in `src/renderer/src/player/`: `stripLayout.ts` places the cards (`handLayout`), `stripLook.ts` decides colours,
   sizes and names (`SIZES`, `raisedName`), `strip.ts` draws them and `cardFlashes.ts` flashes them.
 
 Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:189`, `:242`; `src/core/combat.ts:218`;
-`src/core/turnBox.ts:47`; `src/core/session/combat.ts:301`; `src/renderer/src/player/stripLayout.ts:56`; `stripLook.ts:18`, `:246`;
+`src/core/turnBox.ts:47`; `src/core/turnFolds.ts:24`; `src/core/session/combat.ts:301`; `src/renderer/src/player/stripLayout.ts:56`; `stripLook.ts:18`, `:246`;
 `strip.ts:166`; `cardFlashes.ts:15`.
 
 ## Connected to
@@ -46,15 +48,16 @@ Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:
 ## If you change this
 
 - **Hits:** `CombatView` / `TurnOrderStripView` in `src/core/types.ts`, the DM and player components above,
-  `src/core/turnOrderStripSession.test.ts`, `e2e/turnOrderStrip.spec.ts`, `e2e/turnOrderStripPictures.spec.ts` (the DM's
-  pictures of the Strip), `e2e/trackerRows.spec.ts` (the tracker's rows at 280 px, 340 px and wide).
+  `src/core/turnFolds.test.ts`, `e2e/combatColumn.spec.ts`, `e2e/trackerRows.spec.ts` (the rows at 280 px, 340 px and wide),
+  `e2e/turnBoxFolds.spec.ts`, `src/core/turnOrderStripSession.test.ts`, `e2e/turnOrderStrip.spec.ts`, `e2e/turnOrderStripPictures.spec.ts` (the DM's
+  pictures of the Strip).
 - **Does not hit:** Combat rules or saved state.
 
 ## Surfaces
 
 | Surface | Role |
 |---|---|
-| DM View | Combat Tracker, Turn box, Details |
+| DM View | Combat Tracker, Turn box, Turn bar, Details |
 | Table View window | Turn Order Strip |
 
 ## See

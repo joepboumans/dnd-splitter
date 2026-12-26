@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { bottom, box, right } from './boxes'
-import { combatColumn, combatColumnResizer, selectedDetails, selectedDetailsBox, turnBox } from './dmPanels'
+import { combatColumn, combatColumnResizer, openTurnSection, selectedDetails, selectedDetailsBox, turnBar, turnBox } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen } from './pixels'
 import { solidPng } from './pngFixture'
@@ -132,8 +132,10 @@ for (const size of SIZES)
       await dispatch(dm, { type: 'startCombat' })
       const lines = turnBox(dm).locator('.turn-lines')
 
-      // Both too long: half each, each with its own scroll.
+      // Both too long, with every section open: half each, each with its own scroll.
       await turnTo(dm, 'Dragon 1')
+      for (const name of ['Traits', 'Legendary', 'Lair'] as const) await openTurnSection(dm, name)
+      await lines.evaluate((e) => e.scrollTo(0, 0))
       expect(await scrolls(lines)).toBe(true)
       expect(await scrolls(tracker(dm))).toBe(true)
       await expectColumn(dm, turnBox(dm))
@@ -210,7 +212,7 @@ test('the Map tabs stand right of the Combat column, and at the left edge while 
     expect(await atLeftEdge()).toBe(true)
     await shot(dm, 'closed')
 
-    // With the tracker closed a selected Token still shows its Details, and Combat its Turn box: the column is only that.
+    // With the tracker closed a selected Token still shows its Details, and Combat whose turn it is: the column is only that.
     await dm.mouse.click(token.x, token.y)
     await expect(selectedDetails(dm)).toContainText('Dragon 1')
     await expect(tracker(dm)).toHaveCount(0)
@@ -221,7 +223,8 @@ test('the Map tabs stand right of the Combat column, and at the left edge while 
     await expect(combatColumn(dm)).toHaveCount(0)
     expect(await atLeftEdge()).toBe(true)
     await dispatch(dm, { type: 'startCombat' })
-    await expect(turnBox(dm)).toBeVisible()
+    await expect(turnBar(dm)).toBeVisible()
+    await expect(turnBox(dm)).toHaveCount(0)
     await expect(tracker(dm)).toHaveCount(0)
     expect(await beside()).toBe(true)
 
@@ -229,9 +232,9 @@ test('the Map tabs stand right of the Combat column, and at the left edge while 
     const width = (await box(combatColumn(dm))).width
     const handle = await box(combatColumnResizer(dm))
     expect(Math.abs(handle.x + handle.width / 2 - right(await box(combatColumn(dm))))).toBeLessThan(3)
-    await dm.mouse.move(handle.x + handle.width / 2, handle.y + 60)
+    await dm.mouse.move(handle.x + handle.width / 2, handle.y + 20)
     await dm.mouse.down()
-    await dm.mouse.move(handle.x + handle.width / 2 - 100, handle.y + 60, { steps: 4 })
+    await dm.mouse.move(handle.x + handle.width / 2 - 100, handle.y + 20, { steps: 4 })
     await dm.mouse.up()
     await expect.poll(async () => (await box(combatColumn(dm))).width).toBeCloseTo(width - 100, 0)
     expect(await beside()).toBe(true)

@@ -288,8 +288,8 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     const lair = box.getByRole('region', { name: 'Lair' })
     await expect(legendary.locator('h4')).toHaveCSS('background-color', gold)
     await expect(lair.locator('h4')).toHaveCSS('background-color', heading)
-    await expect(legendary.locator('h4 svg')).toBeVisible()
-    await expect(lair.locator('h4 svg')).toBeVisible()
+    await expect(legendary.locator('.fold-title svg')).toBeVisible()
+    await expect(lair.locator('.fold-title svg')).toBeVisible()
     await expect(legendary).toHaveCSS('border-top-style', 'solid')
     await expect(lair).toHaveCSS('border-top-style', 'none')
     // On the Lair's own turn, its Who wears the castle in the heading colour, still parted from the Legendary below; a

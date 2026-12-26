@@ -377,18 +377,27 @@ _Avoid_: Ally, neutral, companion
 The list at the top of the Combat column on the DM View, with a row for every Token and PC, at all times. During Combat it
 is the turn order, with the Round in its header and Previous and Next turn at its foot (ADR-0015, ADR-0033, ADR-0038).
 A row is one line with initiative, name, AC and HP; under it a monster has its six saves and its reaction.
+Closed during Combat, it leaves the Turn bar.
 _Avoid_: Tracker Bar, initiative list, Tokens list
 
 **Turn box**:
 The box under the Combat Tracker in the Combat column during Combat that shows what the DM can do this turn: the active
 Combatant, its Actions and Traits, one line each, or for a PC its Combat options, and every Legendary and Lair action,
-one line each. The Details take its place while something is selected; a turn change never selects anything (ADR-0024,
+one line each. Traits, Legendary and Lair fold to a bar with their count; the DM opens them, and Legendary opens by itself
+on a turn without Actions or Combat options, Lair on the Lair's turn. The Details take its place while something is selected; a turn change never selects anything (ADR-0024,
 ADR-0038).
 _Avoid_: Turn banner, turn card, action bar
 
+**Turn bar**:
+The small bar at the top of the Combat column during Combat while the Combat Tracker is closed: whose turn it is, Previous
+and Next turn, and a button that opens the tracker. The Turn box is closed with the tracker; the Details still open, under
+the bar (ADR-0038).
+_Avoid_: Mini tracker, turn banner
+
 **Combat column**:
 The one panel on the left of the DM View: the Combat Tracker, and under it the Turn box or the Details. With the Combat
-Tracker closed it holds only the lower part, and goes when there is none (ADR-0038).
+Tracker closed it holds the Details of what is selected, under the Turn bar during Combat, and goes when there is neither
+(ADR-0038).
 _Avoid_: Left panel, sidebar
 
 **Details**:
