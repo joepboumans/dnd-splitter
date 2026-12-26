@@ -165,7 +165,7 @@ function pointsOf({ picture, c }: Awaited<ReturnType<typeof tokenOn>>) {
   return picture.where((p, x, y) => is(p, C.turn, 0) && Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y) > ring + 3)
 }
 
-test('a selected Token has four corner brackets outside all its rings, on the DM View only (#426)', () =>
+test('a selected Token has four corner brackets outside all its rings, on the DM View only (#426)', { tag: '@local' }, () =>
   withApp(async (app, dm) => {
     const centre = { x: 210, y: 210 }
     const { player, ids } = await scene(app, dm, 420, 420, [{ size: 'medium', at: centre, colour: PICKED }], 0)

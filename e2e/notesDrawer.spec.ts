@@ -6,7 +6,7 @@ import { libraryDrawer, notesDrawer, openNotes, panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the DM opens a Note as one live view, follows a wikilink, types a heading, ticks a task and saves only what changed (#298)', async () => {
+test('the DM opens a Note as one live view, follows a wikilink, types a heading, ticks a task and saves only what changed (#298)', { tag: '@core' }, async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
   mkdirSync(join(folder, 'NPCs'))
   writeFileSync(join(folder, 'Session 1.md'), '# Session 1\n\nThe party meets [[Bob the Barkeep|Bob]] at the inn.\n')

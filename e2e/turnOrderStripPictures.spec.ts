@@ -253,7 +253,7 @@ const LARGER: Record<string, StripSize[]> = { five: [2], fourteen: [1.5, 2], twe
 
 for (const screen of SCREENS)
   for (const [name, { turn }] of Object.entries(FIGHTS))
-    test(`Turn Order Strip pictures at ${sizeOf(screen)}: ${name}`, async () => {
+    test(`Turn Order Strip pictures at ${sizeOf(screen)}: ${name}`, { tag: '@pictures' }, async () => {
       test.skip(!shots, 'needs E2E_SHOTS')
       test.setTimeout(170_000)
       const folder = join(shots!, sizeOf(screen))
@@ -367,7 +367,7 @@ const SHEETS: Record<string, Sheet> = {
   },
 }
 
-test('Turn Order Strip pictures: contact sheets', async () => {
+test('Turn Order Strip pictures: contact sheets', { tag: '@pictures' }, async () => {
   test.skip(!shots, 'needs E2E_SHOTS')
   test.setTimeout(170_000)
   await withApp(async (_app, dm) => expect(await drawSheets(dm, shots!, SHEETS)).toEqual([]))

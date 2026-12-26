@@ -34,6 +34,15 @@ export function playwright(args, options) {
   return run('sh', ['scripts/playwright.sh', ...args], options)
 }
 
+/**
+ * The arguments that leave tests out of a run in which no spec is named: always the picture tours, which draw for the DM
+ * to look at and judge nothing (#469), and on GitHub's runners the tests that can't pass there (docs/agents/e2e.md).
+ */
+export function leftOut(args) {
+  if (args.some((arg) => arg.includes('.spec'))) return []
+  return [`--grep-invert=${process.env.CI ? '@pictures|@local' : '@pictures'}`]
+}
+
 /** Says why nothing happens yet, while other runs hold every place. */
 export const sayWaiting = () => console.log('Other e2e runs on this computer hold every place; waiting for one…')
 
@@ -55,7 +64,8 @@ function runHidden(args, { env = {}, stdio } = {}) {
     return run('powershell.exe', script, { env: { ...env, E2E_HIDDEN: '1', HIDDEN_DESKTOP_COMMAND: command }, stdio })
   }
   if (process.platform !== 'linux') throw new Error('Hidden e2e tests run on Linux and Windows only')
-  const screen = ['-a', '-s', '-screen 0 1920x1080x24', 'sh', 'scripts/with-window-manager.sh']
+  // One pixel higher than the tests' largest window: Chromium makes a window exactly as big as the screen a pixel smaller.
+  const screen = ['-a', '-s', '-screen 0 1920x1081x24', 'sh', 'scripts/with-window-manager.sh']
   return run('xvfb-run', [...screen, 'sh', 'scripts/playwright.sh', ...args], { env: { ...env, E2E_HIDDEN: '1' }, stdio })
 }
 

@@ -16,7 +16,7 @@ const pressEscapeOn = async (app: ElectronApplication, page: string) =>
 
 const focusedPage = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.webContents.getURL() ?? '')
 
-test('Escape on a Fullscreen Table View window drops it to Windowed, and the Table Display dropdown puts it back', () =>
+test('Escape on a Fullscreen Table View window drops it to Windowed, and the Table Display dropdown puts it back', { tag: '@local' }, () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Escape test' }), png)

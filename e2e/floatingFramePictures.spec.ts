@@ -66,7 +66,7 @@ async function eightInCombat(dm: Page) {
 for (const size of SIZES) {
   const at = size.join('x')
   const part = (title: string, body: (app: ElectronApplication, dm: Page, save: (name: string) => Promise<void>) => Promise<void>, empty = false) =>
-    test(`floating frame pictures at ${at}: ${title}`, async () => {
+    test(`floating frame pictures at ${at}: ${title}`, { tag: '@pictures' }, async () => {
       test.skip(!shots, 'needs E2E_SHOTS')
       const folder = join(shots!, at)
       mkdirSync(folder, { recursive: true })
@@ -228,7 +228,7 @@ const SHEETS: Record<string, Sheet> = {
   '11-tour-sample': tour('sample', 'with the sample Map'),
 }
 
-test('floating frame pictures: contact sheets', async () => {
+test('floating frame pictures: contact sheets', { tag: '@pictures' }, async () => {
   test.skip(!shots, 'needs E2E_SHOTS')
   await withApp(async (_app, dm) => expect(await drawSheets(dm, shots!, SHEETS)).toEqual([]))
 })

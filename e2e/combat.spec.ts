@@ -7,7 +7,7 @@ import { solidPng } from './pngFixture'
 /** Leaves the field in use by a click on nothing, which keeps what is selected; one on the bare Map would not. */
 const leaveField = (tracker: Locator) => tracker.locator('.tracker-round').click()
 
-test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the Details, damage, Undo, Esc', () =>
+test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the Details, damage, Undo, Esc', { tag: '@core' }, () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]

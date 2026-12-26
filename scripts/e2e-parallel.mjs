@@ -5,9 +5,10 @@
 import { closeSync, mkdirSync, openSync, rmSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { build, playwright, playwrightHidden, sayWaiting } from './hidden-screen.mjs'
+import { build, leftOut, playwright, playwrightHidden, sayWaiting } from './hidden-screen.mjs'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
+const extra = process.argv.slice(2)
 const shards = Number(process.env.E2E_SHARDS || 12)
 const blobs = 'test-results/blobs'
 rmSync(blobs, { recursive: true, force: true })
@@ -17,7 +18,7 @@ mkdirSync('test-results', { recursive: true })
 const running = []
 for (let i = 1; i <= shards; i++) {
   const log = openSync(`test-results/shard-${i}.log`, 'w')
-  const args = ['test', `--shard=${i}/${shards}`, '--reporter=blob', `--output=test-results/shard-${i}`, ...process.argv.slice(2)]
+  const args = ['test', `--shard=${i}/${shards}`, '--reporter=blob', `--output=test-results/shard-${i}`, ...leftOut(extra), ...extra]
   const options = {
     env: { PLAYWRIGHT_BLOB_OUTPUT_FILE: `${blobs}/shard-${i}.zip` },
     stdio: ['ignore', log, log],

@@ -227,7 +227,7 @@ async function keepZooming(dm: Page, at: Point) {
   return () => dm.evaluate(() => clearInterval((window as unknown as { zooming: number }).zooming))
 }
 
-test('while the DM zooms a Map with very many hidden Areas their ticks wait and their outlines stay; a few Areas keep their ticks (#364)', () =>
+test('while the DM zooms a Map with very many hidden Areas their ticks wait and their outlines stay; a few Areas keep their ticks (#364)', { tag: '@local' }, () =>
   withApp(async (app, dm) => {
     await paleMap(app, dm)
     /** Hides cells of 20 to a row, by number. */
@@ -414,7 +414,7 @@ test('the Table View rectangle has heavy corners, a thick top and its text in a 
     await check(C.zoomed, 'zoomed')
   }))
 
-test('the placer and a Ping have a dark edge on both screens (#428)', () =>
+test('the placer and a Ping have a dark edge on both screens (#428)', { tag: '@local' }, () =>
   withApp(async (app, dm) => {
     await paleMap(app, dm)
     const all = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1400, y: 700 } }] })

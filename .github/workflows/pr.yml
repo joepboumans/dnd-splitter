@@ -1,0 +1,93 @@
+# Tests every PR, drafts and PRs into integration branches included: lint, typecheck, unit tests and the full e2e suite
+# (#469). Agents run only a part of the e2e suite on the owner's PC (docs/agents/e2e.md), so this is where all of it runs.
+# GitHub-hosted runners only: self-hosted runners on a public repo can be taken over by fork PRs.
+name: PR
+
+on: pull_request
+
+# A newer push makes the older run worthless.
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Lint, typecheck, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  e2e-shard:
+    name: E2E ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Each shard's failures are news, also when another one failed first.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install the hidden screen
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends xvfb xauth openbox x11-utils libgl1-mesa-dri libegl1 libgles2
+      # The global timeout ends a stuck run while it can still report what failed.
+      - name: E2E tests
+        run: npm run test:e2e:hidden -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=list,blob --global-timeout=1200000
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-${{ matrix.shard }}
+          path: blob-report
+          retention-days: 7
+
+  # One check that says how the whole suite went, however many shards there are.
+  e2e:
+    name: E2E suite
+    needs: e2e-shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blob-*
+          path: blobs
+          merge-multiple: true
+      - name: Summary
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: report.json
+        run: |
+          npx playwright merge-reports --reporter=json blobs
+          node scripts/e2e-summary.mjs report.json >> "$GITHUB_STEP_SUMMARY"
+          if grep -rq "tag: '@local'" e2e; then
+            { echo '### Left out: run these on your own computer'; echo; npx playwright test --list --grep @local | grep '›' | sed 's/^ */- /'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Every shard passed
+        run: test "${{ needs.e2e-shard.result }}" = success

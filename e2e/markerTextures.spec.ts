@@ -1187,7 +1187,9 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
 
     // Another texture keeps the colour, and Original takes only that off.
     await texture('Thunder').selectOption('Poison')
+    await expect(texture('Thunder').locator('option:checked')).toHaveText('Poison')
     await original('Thunder').click()
+    await expect(original('Thunder')).toBeDisabled()
     await texture('Thunder').selectOption('Fire')
     await looks('thunder', isRed, 'in its original colour')
 

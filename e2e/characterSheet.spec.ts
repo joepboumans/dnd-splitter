@@ -453,7 +453,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     await expect(options.locator('button[aria-expanded]')).toHaveCount(0)
   }))
 
-test('the button next to Add PC makes a PC from a sheet, named after the character, and shows it', () =>
+test('the button next to Add PC makes a PC from a sheet, named after the character, and shows it', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     const tracker = await openTracker(dm)
     await tracker.getByTitle('Add a PC to the Project; during Combat they join it').click()

@@ -118,7 +118,7 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     await expect(libraryDrawer(dm)).toBeVisible()
   }))
 
-test('a right-click turns a Map Piece, during a drag too as one undo step; a right-drag pans; I and C do nothing (#345)', () =>
+test('a right-click turns a Map Piece, during a drag too as one undo step; a right-drag pans; I and C do nothing (#345)', { tag: '@local' }, () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const { pieces, markerRotations } = await watchModel(dm)

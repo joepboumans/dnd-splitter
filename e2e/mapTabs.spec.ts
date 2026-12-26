@@ -69,7 +69,7 @@ test('during Combat the DM moves a Token to the other Map from its menu, and its
     await expect(tab('Cave')).toHaveAttribute('aria-selected', 'true')
   }))
 
-test('the DM adds a second Map from its tab row, Sends it, and the Table View window shows it (ADR-0029)', () =>
+test('the DM adds a second Map from its tab row, Sends it, and the Table View window shows it (ADR-0029)', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]

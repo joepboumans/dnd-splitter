@@ -14,7 +14,7 @@ async function openSampleLibrary(dm: Page) {
   return library
 }
 
-test('the sample Library opens on the right, under the Dock, searchable, with a sectioned Stat Block', () =>
+test('the sample Library opens on the right, under the Dock, searchable, with a sectioned Stat Block', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     const library = await openSampleLibrary(dm)
     const drawer = await library.boundingBox()
@@ -159,7 +159,7 @@ test('Reload downloads a URL image, shrinks it to a WebP in images/ and points t
   }
 })
 
-test('the DM creates, edits, duplicates and deletes Stat Blocks in the Library', () =>
+test('the DM creates, edits, duplicates and deletes Stat Blocks in the Library', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     const library = await openSampleLibrary(dm)
     const folder = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')

@@ -3,7 +3,7 @@ import { closeLibrary, openAreas, openLibrary, openOnThisMap, closeOnThisMap, se
 import { clickMap, mapFit, openNarrowCombatTracker, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('a Token placed from the Library in a hidden Area reaches the Table View window only after reveal and Send', () =>
+test('a Token placed from the Library in a hidden Area reaches the Table View window only after reveal and Send', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     // The Map is fitted to the view when it arrives, so let the view come up, with the Combat Tracker and Library open, first.
     await expect(dm.locator('.map-host canvas')).toBeVisible()

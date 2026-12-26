@@ -47,7 +47,7 @@ test('every Table View window setting fits the dialog, at its default width and 
     })
     expect(await overflow()).toEqual({ sticking: [], scrolls: false })  }))
 
-test('the DM can show and hide the Table View window, and its X hides it in Windowed', () =>
+test('the DM can show and hide the Table View window, and its X hides it in Windowed', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
@@ -91,7 +91,7 @@ test('the DM can show and hide the Table View window, and its X hides it in Wind
     await expect(send).toHaveCount(0)
   }))
 
-test('Enter Sends, even with a button focused, which it does not press again', () =>
+test('Enter Sends, even with a button focused, which it does not press again', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     await importGridMap(dm, 'Enter Sends')
     await dm.evaluate(async () => {
