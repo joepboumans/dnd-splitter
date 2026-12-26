@@ -34,6 +34,9 @@ So every UI test asserts the **looks** of what it changes, as well as its behavi
 - **The Map's pictures** are the same for what is drawn on the Map, on both screens, a light and a dark Map and every
   ready-made Theme: `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/forgedMapPictures.spec.ts` (3 to 8 minutes). Look
   at the contact sheets in `<folder>/sheets`. When you add something drawn on the Map, put it in one of its scenes.
+- **The floating frame's pictures** are the same for the DM View's fixed panels: every place, Combat with 8 Combatants, each tool's
+  options, the Send box, an empty Project and the guided tour, at both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/floatingFramePictures.spec.ts` (2 minutes).
 - **The Turn Order Strip's pictures** are the same for the Strip on the Table View window: fights of 5, 14 and 20
   Combatants and one with Groups, on every edge, flipped, upright and turned:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/turnOrderStripPictures.spec.ts` (2 minutes). When you change what a
