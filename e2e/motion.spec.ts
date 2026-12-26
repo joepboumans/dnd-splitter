@@ -176,6 +176,8 @@ for (const reduced of [false, true])
             await expect(box, what).toBeVisible()
             expect(await opacity(box), what).toBe(1)
           } else await expectOpening(box)
+          // The editor draws its menus far off screen until it has measured where they go.
+          await expect(box, what).toBeInViewport()
           const first = (await box.boundingBox())!
           const times = await box.evaluate((el) => el.getAnimations().map((a) => {
             const { duration } = a.effect!.getTiming()
