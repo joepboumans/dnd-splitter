@@ -260,11 +260,11 @@ The point an Effect Marker is measured from: the centre of a sphere, the tip of 
 _Avoid_: Anchor, pivot
 
 **Spell search**:
-The fuzzy search in the Library drawer's Spells tab, over every Spell, built-in and the Library's own, with the Spells filters. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031).
+The fuzzy search in the Library drawer's Spells tab, over every Spell, built-in and the Library's own, with the Spells filters. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031). Search all (Ctrl+Space) finds Spells by name only, and places them the same way.
 _Avoid_: Spell picker, spell browser, quick find
 
 **Recent Spells**:
-The Spells most recently placed from the Spell search, most recent first, kept per Project (at most 10). With the Spell search empty, they are listed first.
+The Spells most recently placed from the Spell search or from Search all, most recent first, kept per Project (at most 10). With the Spell search empty, they are listed first.
 _Avoid_: History, favourites
 
 ## Combat
@@ -425,7 +425,7 @@ _Avoid_: Page, document, entry
 
 **Notes drawer**:
 The drawer on the DM View for the Notes folder: a folder tree and the open Note. The search Ctrl+Space opens floats
-over the whole DM View, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. It sits docked at the side of the Map, or floats over the Map where the DM drags it. Docked it takes about
+over the whole DM View, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. Ctrl+Enter there, or Place on its row, places a Stat Block or Spell on the Map. It sits docked at the side of the Map, or floats over the Map where the DM drags it. Docked it takes about
 half the window, and less while the Combat column and a tool's options need the room (ADR-0038). The open Note
 is one live view: it reads rendered and the DM edits it in place.
 _Avoid_: Notes panel, sidebar, journal

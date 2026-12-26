@@ -41,7 +41,7 @@ Citations: `src/core/library.ts:89`, `:958`, `:994`, `:1010`, `:1055`, `:1065`; 
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/LibrarySpellsTab.tsx`, `SpellEditor.tsx`, every converter's spell import and export,
+- **Hits:** `src/renderer/src/dm/LibrarySpellsTab.tsx`, `SpellEditor.tsx`, `QuickSearch.tsx`, every converter's spell import and export,
   `src/core/spells.test.ts`, `src/core/librarySpells.test.ts`.
 - **Does not hit:** Effect Markers already placed, except that they follow its `texture`; deleting it leaves them theirs.
 
@@ -49,7 +49,7 @@ Citations: `src/core/library.ts:89`, `:958`, `:994`, `:1010`, `:1055`, `:1065`; 
 
 | Surface | Role |
 |---|---|
-| DM View | Spell search, Spells tab, Spell editor |
+| DM View | Spell search, Spells tab, Spell editor, Search all (finds, opens and places it) |
 
 ## See
 

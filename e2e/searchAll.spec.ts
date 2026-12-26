@@ -30,7 +30,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
 
       // Top to bottom: the title, the instructions, the search box with the switch inside its right end.
       const title = await box.getByRole('heading', { name: 'Search all' }).boundingBox()
-      const hint = await box.getByText('Enter opens in a floating window · Shift+Enter in the panel · Tab switches Headings / All text').boundingBox()
+      const hint = await box.getByText('Enter opens in a floating window · Shift+Enter in the panel · Ctrl+Enter places · Tab switches Headings / All text').boundingBox()
       const field = await box.locator('.note-search-box').boundingBox()
       const input = await search.boundingBox()
       const toggle = await box.getByRole('group', { name: 'Search in' }).boundingBox()

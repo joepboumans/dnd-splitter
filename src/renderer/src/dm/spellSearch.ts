@@ -32,8 +32,12 @@ export function pickSheetSpell(spell: Spell, casterPcId: string, from: Tool, onS
   return { effect: effect.concentration || !onSheet ? effect : { ...effect, concentration: onSheet }, casterTokenId: null, casterPcId, returnTo: from }
 }
 
-/** The tool Esc goes back to for a Spell picked now: the active one, or while placing already, the one before that. */
+/**
+ * The tool Esc goes back to for a Spell picked now: the active one, or while placing already, the one before that.
+ * Select while placing a Stat Block, as picking the Spell ends that and leaves Place Token nothing to place.
+ */
 export function toolBeforePlacing(tool: Tool, placing: PlacingEffect | null): Tool {
+  if (tool === 'token') return 'select'
   return tool === 'area' ? (placing?.returnTo ?? 'select') : tool
 }
 
