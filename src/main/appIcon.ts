@@ -1,4 +1,4 @@
-import { nativeImage } from 'electron'
+import { nativeImage, type NativeImage } from 'electron'
 import icoPath from '../../build/icon.ico?asset'
 import pngPath from '../../build/icon.png?asset'
 
@@ -6,5 +6,7 @@ import pngPath from '../../build/icon.png?asset'
 export const windowIcon = process.platform === 'win32' ? icoPath : pngPath
 
 /** The logo for the tray. Linux trays get the picture as it is, so it is scaled down here. */
-export const trayIcon = () =>
-  process.platform === 'win32' ? icoPath : nativeImage.createFromPath(pngPath).resize({ width: 64, height: 64, quality: 'best' })
+export function trayIcon(): NativeImage {
+  const icon = nativeImage.createFromPath(windowIcon)
+  return process.platform === 'win32' ? icon : icon.resize({ width: 64, height: 64, quality: 'best' })
+}

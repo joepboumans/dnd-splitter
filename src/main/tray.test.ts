@@ -1,3 +1,4 @@
+import type { NativeImage } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { openTray } from './tray'
 
@@ -11,10 +12,18 @@ vi.mock('electron', () => ({
 }))
 
 describe('the tray icon', () => {
-  it('leaves the app running on a desktop with no tray', () => {
+  it.each([
+    ['on a desktop with no tray', () => ({}) as NativeImage],
+    [
+      'when its picture cannot be loaded',
+      () => {
+        throw new Error('no picture')
+      },
+    ],
+  ])('leaves the app running %s', (_when, loadIcon) => {
     const log = vi.fn()
 
-    expect(openTray('icon.png', { showDmView: () => {}, quit: () => {} }, log)).toBeNull()
+    expect(openTray(loadIcon, { showDmView: () => {}, quit: () => {} }, log)).toBeNull()
 
     expect(log).toHaveBeenCalledOnce()
   })

@@ -445,7 +445,7 @@ sequenceDiagram
   Store-->>Main: bytes or nothing
   Main->>Session: Session.load(bytes) when present
   Main->>Library: takeInProject(session.libraryItems()) when a file was reopened (ADR-0025, ADR-0036): adds the Custom Conditions, Stat Blocks and lair actions the Library lacks in one write, holds clashes
-  Main->>Main: register IPC, create DM window, placeTableViewWindow()
+  Main->>Main: register IPC, create DM window, openTray(), placeTableViewWindow()
   Note over Player: The Table View window starts Hidden.<br/>Nothing is shown until the DM opens it.
   DM->>Main: app:ready after the DM renderer starts
   Main-->>DM: broadcast(): model:dm and app:status

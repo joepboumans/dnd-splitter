@@ -1130,7 +1130,7 @@ app.whenReady().then(() => {
   registerCharacterSheetIpc()
   registerOpen5eIpc()
   createDmWindow()
-  const tray = openTray(trayIcon(), { showDmView, quit: () => dmWindow?.close() }, console.error)
+  const tray = openTray(trayIcon, { showDmView, quit: () => dmWindow?.close() }, console.error)
   app.on('will-quit', () => tray?.destroy())
   placeTableViewWindow()
   updates.start(settings.checkForUpdates)

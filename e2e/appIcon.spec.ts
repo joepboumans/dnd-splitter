@@ -6,6 +6,13 @@ import { solidPng } from './pngFixture'
 const clickMenu = (app: ElectronApplication, label: string) =>
   app.evaluate((_electron, label) => globalThis.__appTray!.menu.items.find((item) => item.label === label)!.click(), label)
 
+/** The d20's yellow front face, in the middle of the logo. */
+function expectYellowFace([r, g, b]: number[], where: string) {
+  expect(r, where).toBeGreaterThan(230)
+  expect(g, where).toBeGreaterThan(180)
+  expect(b, where).toBeLessThan(110)
+}
+
 /** Shows the Table View window, which needs a Map. */
 async function openTableView(app: ElectronApplication, dm: Page) {
   const png = [...solidPng(140, 140, [60, 90, 60])]
@@ -27,6 +34,21 @@ test('the tray icon and its Show DM View bring the DM View back to the front', (
       await bringBack()
       await expect.poll(state).toEqual({ minimized: false, maximized: true, focused: true })
     }
+  }))
+
+test('the tray icon is the logo', () =>
+  withApp(async (app) => {
+    const { width, height, middle } = await app.evaluate(() => {
+      const icon = globalThis.__appTray!.icon
+      const { width, height } = icon.getSize()
+      const at = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4
+      return { width, height, middle: [...icon.toBitmap({ scaleFactor: 1 }).subarray(at, at + 4)] }
+    })
+    expect(width).toBeGreaterThanOrEqual(16)
+    expect(height).toBe(width)
+    const [b, g, r, alpha] = middle
+    expectYellowFace([r, g, b], 'tray')
+    expect(alpha).toBeGreaterThan(250)
   }))
 
 test('Quit in the tray menu closes the app, a shown Table View window too', () =>
@@ -57,11 +79,7 @@ test('the DM View and the Table View window carry the logo in the taskbar', () =
     await openTableView(app, dm)
     for (const page of ['dm.html', 'player.html']) {
       const handle = await (await browserWindowShowing(app, page)).evaluate((w) => String(w!.getNativeWindowHandle().readUInt32LE(0)))
-      const [r, g, b] = taskbarIconColour(handle).split(',').map(Number)
-      // The d20's yellow front face.
-      expect(r, page).toBeGreaterThan(230)
-      expect(g, page).toBeGreaterThan(180)
-      expect(b, page).toBeLessThan(110)
+      expectYellowFace(taskbarIconColour(handle).split(',').map(Number), page)
     }
   })
 })
