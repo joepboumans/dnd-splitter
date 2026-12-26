@@ -26,7 +26,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
   opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Details are
   open, in the Turn box's place, while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
-- Where each is: the Combat column (`CombatTracker.tsx`, under it `TurnBox.tsx` or `Details.tsx`) on the left, the Map tabs right of
+- Where each is: the Combat column (`CombatTracker.tsx`, under it `TurnBox.tsx` or `Details.tsx`; `TurnBar.tsx` for a closed tracker in Combat) on the left, the Map tabs right of
   it, the Dock (`Dock.tsx`) at the top right with what it opens under it, the Hotbar at the bottom centre and the Send box
   (`SendBox.tsx`) at the bottom right. None covers another: `widestPanels` in `panelArrangement.ts` narrows the Combat column and
   what is under the Dock where a tool's options need the room. `e2e/frameFits.spec.ts` checks every combination.
@@ -48,7 +48,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - The first click of a double-click can open a panel under the pointer. So after a press on the Map the panels let clicks
   through until the pointer moves or `DOUBLE_CLICK_MS` has passed (`awaitSecondClick` in `MapView`).
 - Both use the free area: `src/renderer/src/dm/freeArea.ts` lists the fixed panels and the edge each takes its room from
-  (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar. A new or moved fixed panel changes that list.
+  (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that list.
 - Theme applied from settings (`applyTheme`).
 
 Citations: `src/renderer/src/dm/App.tsx:79`, `:310`, `:316`, `:410`, `:611`, `:750`, `:859`, `:939`, `:1020`;

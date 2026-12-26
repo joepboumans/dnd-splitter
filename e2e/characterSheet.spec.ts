@@ -7,7 +7,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
-import { closeLibrary, openLibrary, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions } from './dmPanels'
+import { closeLibrary, openLibrary, openTurnSection, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, panClear, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -992,6 +992,7 @@ test('a caster’s spells fit the Turn box, which scrolls inside, and one opened
 
     // A Legendary line's full text does not stay behind when a spell opens and moves that line.
     // Scrolled there first: a scroll that ends after the click closes the full text.
+    await openTurnSection(dm, 'Legendary')
     await lines.evaluate((e) => new Promise((done) => {
       e.scrollTo(0, e.scrollHeight)
       requestAnimationFrame(() => requestAnimationFrame(done))
@@ -1473,6 +1474,7 @@ test('Place in the Turn box puts a PC’s spell at the mouse once a monster’s 
 
     // A line's full text, open in the Turn box, closes too, so it does not take the Esc.
     const fullText = dm.getByRole('dialog', { name: 'Detect' })
+    await openTurnSection(dm, 'Legendary')
     // Again when Playwright's scroll to it ends after the click, which closes it.
     await expect(async () => {
       if (!(await fullText.isVisible())) await turnBoxOf(dm).getByRole('button', { name: /^Detect/ }).click()

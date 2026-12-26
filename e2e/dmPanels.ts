@@ -142,15 +142,30 @@ export async function selectFirstEffectMarker(dm: Page, label: string): Promise<
 
 // ---- The Combat column
 
-/** The panel on the left: the Combat Tracker, and under it the Turn box or the Details. */
+/** The panel on the left: the Combat Tracker, or during Combat the Turn bar when that is closed, and under it the Turn box or the Details. */
 export const combatColumn = (dm: Page): Locator => dm.getByRole('region', { name: 'Combat column', exact: true })
 /** The card in it that has the panel's look. */
 export const combatColumnCard = (dm: Page): Locator => dm.locator('.combat-column-card')
 /** Its right edge, which the DM drags. */
 export const combatColumnResizer = (dm: Page): Locator => dm.getByRole('separator', { name: 'Resize the Combat column' })
 
-/** The Turn box: there during Combat while nothing with Details is selected. */
+/** The Turn box: there during Combat with the Combat Tracker open, while nothing with Details is selected. */
 export const turnBox = (dm: Page): Locator => dm.getByRole('region', { name: 'Turn box', exact: true })
+/** A section of it. Traits, Legendary and Lair fold to their bar (#390). */
+export const turnSection = (dm: Page, name: 'Actions' | 'Traits' | 'Legendary' | 'Lair'): Locator => turnBox(dm).getByRole('region', { name, exact: true })
+/** The button on the bar of a section that folds: its name, how many lines it has, and `aria-expanded`. */
+export const turnSectionBar = (dm: Page, name: 'Traits' | 'Legendary' | 'Lair'): Locator => turnSection(dm, name).locator('h4 button[aria-expanded]')
+/** Opens a section that is folded, and returns it. */
+export async function openTurnSection(dm: Page, name: 'Traits' | 'Legendary' | 'Lair'): Promise<Locator> {
+  const bar = turnSectionBar(dm, name)
+  await expect(bar).toBeVisible()
+  if ((await bar.getAttribute('aria-expanded')) !== 'true') await bar.click()
+  await expect(bar).toHaveAttribute('aria-expanded', 'true')
+  return turnSection(dm, name)
+}
+
+/** The small bar that is left during Combat with the Combat Tracker closed: whose turn it is, Previous and Next turn. */
+export const turnBar = (dm: Page): Locator => dm.getByRole('region', { name: 'Turn bar', exact: true })
 
 /** The Details of the selected Token, PC or Lair; open while there is one. */
 export const selectedDetails = (dm: Page): Locator => dm.getByRole('region', { name: 'Details', exact: true })
