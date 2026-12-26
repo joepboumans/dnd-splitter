@@ -345,6 +345,7 @@ part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder,
     await pickFile(app, pdf)
     await detail.getByRole('button', { name: 'Import sheet…' }).click()
   }, stay)
+  await sheet.getByRole('button', { name: /^Spells/ }).click()
   for (const [name, part] of [
     ['character-sheet', sheet.getByRole('heading', { name: 'Brannor Vale' })],
     ['character-sheet-spells', sheet.getByRole('region', { name: 'Spells' })],

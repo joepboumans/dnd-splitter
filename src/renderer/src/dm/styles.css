@@ -270,8 +270,8 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .turn-section { padding: 2px 10px 4px; }
 .turn-section h4 { height: 22px; margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 8px; align-items: center; }
 .turn-section h4 .used-tick { text-transform: none; letter-spacing: 0; }
-/* A section that folds (#390): the button is its whole heading, the title left and the count right. The Lair's Used lies on it, right after the title. */
-.turn-section h4:has(> .fold-bar) { display: grid; grid-template-columns: auto auto 1fr; column-gap: 6px; }
+/* A section that folds, here (#390) and in a PC's Character Sheet (#393): the button is its whole heading, the title left and the count right. The Lair's Used lies on it, right after the title. */
+h4:has(> .fold-bar) { display: grid; grid-template-columns: auto auto 1fr; column-gap: 6px; }
 .fold-bar { grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .fold-bar:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .fold-bar + .used-tick { grid-area: 1 / 2; align-self: center; }
@@ -504,10 +504,15 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .sheet-button, .pc-from-sheet { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
 .pc-from-sheet { margin-top: 6px; }
 .pc-character-sheet .ended-notice { margin: 0; }
-.sheet-source, .character-sheet { overflow-wrap: anywhere; }
+.pc-character-sheet { overflow-wrap: anywhere; }
 .rest-buttons button { display: inline-flex; align-items: center; gap: 4px; }
 /* A long sheet's scrollbar narrows the window: the PC's name box gives way instead of sticking out. */
 .pc-details > .field { min-width: 0; }
+/* Its sections fold to bars, close together so that they fit under the open ones. */
+.character-sheet .sb-section { margin-top: 4px; }
+.character-sheet .sb-section h4 { height: 24px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-chip); background: var(--panel-2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.character-sheet .fold-bar { padding: 0 8px; }
+.cs-section-body { padding: 4px 0 6px; }
 .character-sheet h3 { margin: 0; font-size: 19px; color: var(--heading); }
 .cs-class { margin: 0; }
 .stat-block .cs-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }

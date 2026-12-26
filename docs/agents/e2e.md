@@ -64,6 +64,10 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/turnOrderStripPictures.spec.ts` (2 minutes). When you change what a
   card shows, put it on one of its fighters.
 
+- **The Character Sheet's pictures** are the same for a PC's Character Sheet in the Details: a PC with a full sheet, one without and
+  one whose PDF changed, in and out of Combat, at both sizes with the column 340 px wide:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
+
 ## Writing a UI test
 
 1. **Red first.** Write the test, run it on the code without your change, and watch it fail on the DM's symptom.

@@ -190,6 +190,17 @@ export async function unfoldDetails(dm: Page): Promise<void> {
 /** The box the Details are in, which has their width and scrolls. */
 export const selectedDetailsBox = (dm: Page): Locator => dm.locator('.details')
 
+/** A section of the Character Sheet in a PC's Details, which folds to a bar (#393). */
+export type SheetSectionName = 'Abilities and saves' | 'Attacks' | 'Skills' | 'Class features' | 'Feats' | 'Spells' | 'Not read'
+export const sheetSection = (dm: Page, name: SheetSectionName): Locator => selectedDetails(dm).getByRole('article').getByRole('region', { name, exact: true })
+/** The button on its bar: its name, how many there are in it, and `aria-expanded`. */
+export const sheetSectionBar = (dm: Page, name: SheetSectionName): Locator => sheetSection(dm, name).locator('h4 button[aria-expanded]')
+/** Opens a section that is folded, and returns it. */
+export async function openSheetSection(dm: Page, name: SheetSectionName): Promise<Locator> {
+  await opened(sheetSectionBar(dm, name), sheetSection(dm, name).locator(':scope > :not(h4)'))
+  return sheetSection(dm, name)
+}
+
 /** Makes the Details `width` px wide, open or not, as dragging the Combat column's edge does. */
 export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'combatTracker', width)
 

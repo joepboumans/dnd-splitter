@@ -22,6 +22,7 @@ import { RestButtons } from './RestButtons'
 import { StatBlockView } from './StatBlockView'
 import { UnsentTag } from './UnsentTag'
 import { useBusy } from './useBusy'
+import type { SheetFolds } from './useSheetFolds'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
 export interface DetailsProps {
@@ -36,10 +37,12 @@ export interface DetailsProps {
   /** Whether the DM opened what is folded during Combat, and the click that does. */
   unfolded: boolean
   onFold: () => void
+  /** Which sections of a PC's Character Sheet are open, in and out of Combat. */
+  sheetFolds: SheetFolds
 }
 
 /** The selected Token, PC or Lair: a PC's Combat options, the controls a Combat Tracker row has no room for, then a monster's Stat Block. */
-export function Details({ model, view, dispatch, importSheet, onClose, tabbed, unfolded, onFold }: DetailsProps) {
+export function Details({ model, view, dispatch, importSheet, onClose, tabbed, unfolded, onFold, sheetFolds }: DetailsProps) {
   const combatant = view.combatant
   const kind = { token: '', pc: 'PC', lair: 'Lair' }[view.kind]
   const unsent = view.kind === 'token' && model.unsent.tokenIds.includes(view.token.id)
@@ -64,7 +67,7 @@ export function Details({ model, view, dispatch, importSheet, onClose, tabbed, u
       {view.kind === 'pc' && (
         <>
           <PcDetails model={model} pc={view.pc} inCombat={!!combatant} dispatch={dispatch} fold={fold} />
-          <PcCharacterSheet pc={view.pc} dispatch={dispatch} importSheet={importSheet} />
+          <PcCharacterSheet pc={view.pc} dispatch={dispatch} importSheet={importSheet} sheetFolds={sheetFolds} />
         </>
       )}
       {view.kind === 'lair' && view.combatant.lair && <LairList lair={view.combatant.lair} />}
@@ -229,7 +232,7 @@ function useSheetChange({ id, sheet }: PcView): SheetChange {
 }
 
 /** A PC's Character Sheet (#277), with the buttons that import it and ticks for its prepared spells; players never see it. */
-function PcCharacterSheet({ pc, dispatch, importSheet }: { pc: PcView } & Pick<DetailsProps, 'dispatch' | 'importSheet'>) {
+function PcCharacterSheet({ pc, dispatch, importSheet, sheetFolds }: { pc: PcView } & Pick<DetailsProps, 'dispatch' | 'importSheet' | 'sheetFolds'>) {
   const { sheet } = pc
   const change = useSheetChange(pc)
   const changed = change === 'changed'
@@ -273,6 +276,7 @@ function PcCharacterSheet({ pc, dispatch, importSheet }: { pc: PcView } & Pick<D
       <CharacterSheetView
         pcName={pc.name}
         sheet={sheet}
+        folds={sheetFolds}
         prepared={pc.tracking?.prepared ?? []}
         onPrepare={(spell, prepared) => void dispatch({ type: 'setSpellPrepared', pcId: pc.id, spell, prepared })}
       />

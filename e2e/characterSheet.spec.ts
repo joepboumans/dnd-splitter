@@ -7,7 +7,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
-import { clearSelection, closeLibrary, openLibrary, openTurnSection, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions, detailsTab } from './dmPanels'
+import { clearSelection, closeLibrary, openLibrary, openSheetSection, openTurnSection, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions, detailsTab } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, panClear, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -124,7 +124,8 @@ test('a sheet imported from a PC’s Details shows the whole Character Sheet the
       ['AC', '18'], ['HP max', '45'], ['Speed', '30 ft'], ['Initiative', '−1'], ['Proficiency', '+3'], ['Passive Perception', '17'],
     ])
 
-    // Abilities with saves, and skills; proficiencies are marked.
+    // Abilities with saves, and skills; proficiencies are marked. All but the saves and attacks are folded at first (sheetFolds.spec.ts).
+    for (const name of ['Skills', 'Class features', 'Feats', 'Spells'] as const) await openSheetSection(dm, name)
     const abilities = sheet.getByRole('table', { name: 'Abilities and saves' })
     await expect(abilities.getByRole('row', { name: /^Wis/ })).toHaveText('Wis18+4●+7')
     await expect(abilities.getByRole('row', { name: /^Wis/ }).getByRole('img', { name: 'proficient' })).toBeVisible()
@@ -191,9 +192,10 @@ test('a sheet imported from a PC’s Details shows the whole Character Sheet the
       await dm.screenshot({ path: `${shots}/character-sheet-window.png` })
     }
 
-    // Read-only but for the ticks of the spells to prepare, and Undo takes it off again.
+    // Read-only but for the ticks of the spells to prepare, beside its six bars, and Undo takes it off again.
     await expect(sheet.locator('input, textarea')).toHaveCount(0)
-    await expect(sheet.getByRole('button')).toHaveCount(4)
+    await expect(sheet.locator('button:not(.fold-bar)')).toHaveCount(4)
+    await expect(sheet.locator('.fold-bar')).toHaveCount(6)
     await expect(folded.getByRole('button')).toHaveCount(4)
     await dm.keyboard.press('Control+z')
     await expect(sheet).toHaveCount(0)
@@ -323,7 +325,7 @@ test('a caster’s spells are small buttons by level under their casting time, a
     const missing = options.getByRole('status')
     await expect(missing).toHaveText('1 spell is missing here: the sheet gives no casting time for it. See Spells in the Character Sheet.')
     // The whole list stays in the sheet below.
-    const list = sheetOf(dm).getByRole('region', { name: 'Spells' })
+    const list = await openSheetSection(dm, 'Spells')
     for (const name of ['Mending', 'Identify (R)', 'Tiny Hut (R)', 'Planar Binding', 'Silence', 'Hold Person', 'Counterspell']) await expect(list).toContainText(name)
 
     // Looks at the narrowest and the default width: small, inside, apart, in the Theme's colours.
@@ -513,7 +515,7 @@ test('a sheet from a path the app does not follow says its changes cannot be che
     await expect(notice).toHaveCSS('color', await role(dm, 'muted'))
     const importer = detail.locator('.pc-character-sheet')
     await expectInside(importer, notice)
-    await expectTidy(importer, importer.getByRole('button').or(importer.locator('.sheet-source')).or(sheetOf(dm)))
+    await expectTidy(importer, importer.locator(':scope > .row button').or(importer.locator('.sheet-source')).or(sheetOf(dm)))
     if (shots) await detail.screenshot({ path: `${shots}/sheet-not-followed.png` })
 
     await answerDialog(app, pdf)
@@ -553,7 +555,7 @@ test('the Details say when the PDF changed since the import, and Re-import repla
     expect((await asked(app)).times).toBe(0)
     await expect(sheetOf(dm).getByRole('region', { name: 'Feats' })).toHaveCount(0)
     await expect(notice).toHaveCount(0)
-    const unread = sheetOf(dm).getByRole('region', { name: 'Not read' })
+    const unread = await openSheetSection(dm, 'Not read')
     await expect(unread).toContainText('Feat Name N')
     await expectTidy(sheetOf(dm), unread.getByRole('listitem'))
     if (shots) await unread.screenshot({ path: `${shots}/sheet-unread.png` })
@@ -672,7 +674,7 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     const options = optionsOf(dm)
     const part = (name: string) => options.getByRole('region', { name, exact: true })
-    const list = sheetOf(dm).locator('details')
+    const list = (await openSheetSection(dm, 'Spells')).locator('details')
     const summary = list.locator('summary')
     const tick = (name: string) => list.getByRole('button', { name, exact: true })
     await expect(summary).toHaveText('Can prepare (60) · 0 ticked')
@@ -796,7 +798,7 @@ test('a sheet imported before a spell had a key lists what the PC can prepare wi
     await answerDialog(app, old)
     await dm.evaluate(() => window.dndSplitter.openProject())
     await row(dm, 'Bran').click()
-    const list = sheetOf(dm).locator('details')
+    const list = (await openSheetSection(dm, 'Spells')).locator('details')
     await expect(list.locator('summary')).toHaveText('Can prepare (4)')
     await list.locator('summary').click()
     await expect(list.getByText('Shield of Faith')).toBeVisible()
