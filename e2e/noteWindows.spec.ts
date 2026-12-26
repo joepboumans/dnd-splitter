@@ -18,11 +18,12 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       // The Map is fitted beside the open Notes drawer, so its pins stay clear of the drawer when it opens again.
       await openNotes(dm)
+      // Bob's pin is below the Note windows and its own window left of the drawer, also on a 1920x1080 screen.
       await dm.evaluate(
         async (png) => {
           await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' })
           await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Cave.md', x: 150, y: 100 })
-          await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Bob.md', x: 450, y: 300 })
+          await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Bob.md', x: 300, y: 360 })
         },
         png,
       )

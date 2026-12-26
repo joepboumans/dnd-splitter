@@ -25,6 +25,8 @@ async function hoverGoblin(dm: Page, editor: Locator): Promise<Locator> {
   await editor.getByRole('link', { name: 'Goblin', exact: true }).hover()
   const card = dm.locator('.note-library-preview')
   await expect(card).toContainText('Armor Class')
+  // It is put in its place a moment after it shows.
+  await expect.poll(async () => (await cardLook(card)).inside).toBe(true)
   return card
 }
 

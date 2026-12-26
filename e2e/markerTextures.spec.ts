@@ -1315,6 +1315,8 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
     await save.click()
     await expect(editor).toBeHidden()
 
+    // At its usual width the Library covers the right marker on a 1920x1080 screen.
+    await setLibraryWidth(dm, 280)
     // Two markers of the Spell, and one that only shares its damage type.
     await place({ ...fireball, damageType: 'thunder', spellId: 'green-boom', label: '' })
     await place({ ...fireball, origin: others, sizeFt: 10, damageType: 'thunder', spellId: 'green-boom', label: '' })
@@ -1466,10 +1468,16 @@ test('all ten built-in Marker Textures work for a damage type, in their own colo
     }
     const lightness = (pixels: number[][]) => pixels.reduce((sum, p) => sum + Math.max(...p), 0) / pixels.length
 
+    const black = (pixels: number[][]) => pixels.filter((p) => Math.max(...p) < 40).length / pixels.length
     await choose()
     await dm.waitForTimeout(1200)
     await textureClock([dm, player], 1000)
-    const first = await read('original')
+    // Without a graphics card the textures take longer to be there; Darkness is the last to be drawn in full.
+    let first = await read('original')
+    await expect.poll(async () => {
+      first = await read('original')
+      return Math.min(...screens.map((screen) => black(first[screen][8])))
+    }, 'Darkness is black on both screens').toBeGreaterThan(0.4)
     await choose(BLUE)
     const blue = await read('blue')
     for (const screen of screens) {
@@ -1484,8 +1492,6 @@ test('all ten built-in Marker Textures work for a damage type, in their own colo
         expect(Math.abs(lightness(after) - lightness(before)), `${name} as light as before, ${screen}`).toBeLessThan(70)
       })
       const [darkness, smoke] = [first[screen][8], first[screen][9]]
-      const black = (pixels: number[][]) => pixels.filter((p) => Math.max(...p) < 40).length / pixels.length
-      expect(black(darkness), `Darkness is black, ${screen}`).toBeGreaterThan(0.4)
       // Its two rings next to the boundary are its core; past those are the wisps.
       const core = (pixels: number[][]) => lightness(pixels.slice(0, 96))
       expect(core(blue[screen][8]), `its core stays as black in a colour, ${screen}`).toBeLessThan(core(darkness) + 8)
@@ -1728,6 +1734,8 @@ test('a default put back stays when the DM opens an older Project with another c
     }
 
     const library = await openLibraryTab(dm, 'Textures')
+    // At its usual width it covers the Spell's marker on a 1920x1080 screen.
+    await setLibraryWidth(dm, 280)
     await library.getByRole('button', { name: 'Reload Library' }).click()
     const back = library.getByRole('button', { name: 'Back to default for Thunder' })
     const edit = library.getByRole('form', { name: 'Edit Boom' })

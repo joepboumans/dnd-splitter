@@ -154,8 +154,10 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('start-combat')
       await icon(start.getByRole('button', { name: 'Group (G)' }), 'link-simple')
       await start.getByRole('button', { name: /^Begin/ }).click()
-      // Whatever is still selected keeps its Details in the Turn box's place.
-      if (await selectedDetails(dm).isVisible()) await dm.keyboard.press('Escape')
+      // Aria is still selected, which keeps its Details in the Turn box's place.
+      await expect(start).toHaveCount(0)
+      await expect(selectedDetails(dm)).toBeVisible()
+      await dm.keyboard.press('Escape')
       await expect(dm.getByRole('region', { name: 'Turn box' })).toBeVisible()
       await icon(tracker.getByRole('button', { name: 'Group', exact: true }), 'link-simple')
       await clean('combat')
