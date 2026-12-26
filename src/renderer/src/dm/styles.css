@@ -539,7 +539,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 /* The combat tracker (ADR-0013). */
 /* The Combat Tracker (ADR-0015): tops the Combat column; one row per Token and PC, the turn order during Combat. With few rows
    it keeps room for its header's menus, which drop inside it. The row of the turn scrolls clear of the header and the turn buttons. */
-.combat-tracker { display: flex; flex-direction: column; min-height: min(340px, 40vh); overflow-y: auto; scroll-padding: 48px 0 60px; background: var(--panel); }
+.combat-tracker { display: flex; flex-direction: column; min-height: min(340px, 40vh); overflow-y: auto; scroll-padding: 48px 0 60px; background: var(--panel); container: tracker / inline-size; }
 .combat-tracker .ended-notice { margin: 0 8px 6px; }
 /* One row (ADR-0033), down to the tracker's narrowest 280 px. Sticky, so the menus below drop inside it. */
 .tracker-header { display: flex; align-items: center; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; background: var(--panel); }
@@ -551,7 +551,8 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .tracker-round { font-weight: 600; white-space: nowrap; }
 .tracker-rows { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 3px; }
 .tracker-empty { margin: 8px; }
-.tracker-row { padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--radius-chip); background: var(--panel-2); cursor: pointer; user-select: none; }
+/* Short rows (#389): a line of numbers, then the saves, the reaction and the Conditions side by side as far as they fit. */
+.tracker-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 1px 5px 2px; border: 1px solid var(--line); border-radius: var(--radius-chip); background: var(--panel-2); cursor: pointer; user-select: none; }
 .tracker-row:hover { border-color: var(--muted); }
 .tracker-row.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: var(--accent-soft); }
 .tracker-row.selected { outline: 2px solid var(--gold); outline-offset: 1px; }
@@ -583,9 +584,17 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .drag-grip:active { cursor: grabbing; }
 .tracker-row.lair .chip-face, .tracker-row.lair .row-name { color: var(--heading); }
 .tracker-row.pc .row-name { font-style: italic; }
-.tracker-row .saves-line { margin: 2px 0 0; color: var(--muted); }
-.tracker-row .condition-chips { margin-left: 0; }
-.tracker-row-main { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tracker-row .saves-line { margin: 0; font-size: 11px; line-height: 1.4; letter-spacing: -0.2px; color: var(--muted); }
+.tracker-row .condition-chips { margin: 1px 0; }
+.tracker-row .condition-chip { line-height: 1.3; }
+.tracker-row .chip-remove { display: inline-flex; }
+/* It wraps only where the name would be all but gone: at 280 px with temporary HP or "new". */
+.tracker-row-main { flex: 1 0 100%; min-width: 0; min-height: 24px; display: flex; align-items: center; gap: 0 5px; flex-wrap: wrap; }
+/* A PC has no saves: what else its row has goes on its one line, as long as its name keeps some room. */
+.tracker-row.pc .tracker-row-main { flex: 1 1 140px; }
+.tracker-row .hp-box { width: 40px; padding: 1px 4px; }
+.row-who { flex: 1 1 44px; min-width: 0; display: flex; align-items: center; }
+.row-who .row-name { flex: 1; }
 .tracker-row.new { border-color: var(--gold); }
 .row-new { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-ink); background: var(--gold); border-radius: var(--radius-chip); padding: 0 4px; }
 
@@ -616,8 +625,17 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .row-init { width: 24px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
 .row-name { flex: 1 1 56px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-ac { font-size: 12px; white-space: nowrap; color: var(--muted); }
-.tracker-row-foot { display: flex; align-items: center; gap: 6px; }
-.tracker-row-foot .used-tick { margin: 2px 0 0 auto; }
+.tracker-row-foot { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.tracker-row-foot .saves-line { flex: 0 1 auto; min-width: 0; }
+.tracker-row-foot > button.small { font-size: 11px; line-height: 1.3; padding: 1px 3px; }
+/* Near the narrowest column, with its scroll bar, a dragon's numbers still fit their one line and its saves theirs. */
+@container tracker (max-width: 310px) {
+  .tracker-row-main { column-gap: 3px; }
+  .tracker-row .row-init { width: 18px; }
+  .tracker-row .chip-face { width: 20px; height: 20px; }
+  .tracker-row .saves-line { font-size: 10.5px; letter-spacing: -0.4px; }
+  .tracker-row-foot { column-gap: 4px; }
+}
 .not-in-combat { border-top: 1px solid var(--line); }
 .not-in-combat > summary { cursor: pointer; padding: 6px 8px; color: var(--muted); font-size: 12px; }
 .chip-face { width: 24px; height: 24px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--chip); color: var(--muted); flex: none; }
@@ -704,15 +722,17 @@ button.toggle.concentration[aria-pressed='true'] { background: var(--concentrati
 .conditions-box-step { display: flex; flex-direction: column; gap: 6px; }
 .conditions-box-duration { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-control); }
 :is(.map-box, .conditions-box-duration) input[type='number'].rounds { flex: none; width: 76px; }
-/* A Combat Tracker row's +: there on hover, selection or keyboard focus; its space is always kept. */
-/* Its 24 px (with the gap) come off .row-name's basis, so a row wraps exactly as it did without it. */
-button.row-add-condition { opacity: 0; flex: none; width: 18px; height: 18px; padding: 0; }
-.tracker-row:hover .row-add-condition, .tracker-row.selected .row-add-condition, .tracker-row:focus-within .row-add-condition, .row-add-condition[aria-expanded='true'] { opacity: 1; }
+/* A Combat Tracker row's +: there on hover, selection or keyboard focus, taking its room from the name only (.row-who), so
+   nothing else on the row moves. Until then it is an unseen 1 px, so Tab still finds it. */
+button.row-add-condition { opacity: 0; flex: none; width: 1px; height: 18px; padding: 0; border-width: 0; overflow: hidden; }
+.row-add-condition svg { flex: none; }
+:is(.tracker-row:is(:hover, .selected, :focus-within) .row-add-condition, .row-add-condition[aria-expanded='true']) { opacity: 1; width: 18px; margin-left: 5px; border-width: 1px; }
 .ended-notice { margin: 4px 0; padding: 4px 6px; border-radius: var(--radius-chip); background: var(--notice-bg); border-left: 3px solid var(--gold); font-size: 12px; }
 .hp-fields { gap: 8px; }
 .hp-field { display: flex; flex-direction: column; gap: 2px; }
 .hp-field input { width: 64px; }
 .saves-line strong { color: var(--heading); }
+.saves-line .save { white-space: nowrap; }
 /* A chip like the legendary pips: gold while free, dimmed and struck through once used. */
 .used-tick { font-size: 11px; line-height: 1.3; padding: 0 5px; border: 1px solid var(--gold); border-radius: var(--radius-round); background: transparent; white-space: nowrap; }
 /* Outranks the shared pressed-toggle fill: a used chip is struck through, not filled. */

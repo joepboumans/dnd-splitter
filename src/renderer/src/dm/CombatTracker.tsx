@@ -381,13 +381,17 @@ interface TrackerRowItemProps {
 }
 
 /**
- * One row; a click anywhere on it, its controls included, selects it. Initiative (Combat only), image or colour and name, AC, HP with its ±HP box, the six saves, Condition
- * chips, and reaction and legendary pips. A row not in the turn order offers Add to combat.
+ * One row; a click anywhere on it, its controls included, selects it. One line with the initiative (Combat only), image or
+ * colour and name, AC, and HP with its ±HP box; under it a monster's six saves, its reaction and its
+ * Friendly mark. A PC has no saves, so its
+ * reaction goes on its one line. Condition chips go beside those where there is room, else below (#389). A row not in the
+ * turn order offers Add to combat, in the reaction's place.
  */
 function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup, hidden, inGapGroup, lineProps, dispatch, onSelect, onGrip }: TrackerRowItemProps) {
   const addPcToCombat = useAddPcToCombat(dispatch)
   const imageUrl = useTokenImageUrl(r.token?.imageId ?? null)
   const c = r.combatant
+  const canJoin = !!combat && !c
   const classes = ['tracker-row', r.kind, inGroup && 'in-group', r.inActiveTurn && 'turn', r.active && 'active', r.dead && 'dead', c?.isNew && 'new', selected && 'selected', lifted && 'lifted', hidden && 'drag-hidden', inGapGroup && 'in-gap-group']
     .filter(Boolean)
     .join(' ')
@@ -414,12 +418,14 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
             {imageUrl ? <img src={imageUrl} alt="" /> : r.kind === 'pc' ? <UserIcon size={14} /> : r.kind === 'lair' ? <CastleTurretIcon size={14} /> : null}
           </span>
         )}
-        <span className="row-name">{r.name}</span>
-        {c && combat && (
-          <ConditionsBoxButton className="small icon row-add-condition" iconOnly combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
-            <PlusIcon size={12} />
-          </ConditionsBoxButton>
-        )}
+        <span className="row-who">
+          <span className="row-name">{r.name}</span>
+          {c && combat && (
+            <ConditionsBoxButton className="small icon row-add-condition" iconOnly combatant={c} combat={combat} fiveEIcons={fiveEIcons} dispatch={dispatch}>
+              <PlusIcon size={12} />
+            </ConditionsBoxButton>
+          )}
+        </span>
         {c?.isNew && (
           <span className="row-new" title="Placed during Combat, so it joined by itself with a rolled initiative. Goes once you change it">
             new
@@ -434,22 +440,22 @@ function TrackerRowItem({ row: r, combat, fiveEIcons, selected, lifted, inGroup,
         {r.tokenId && (
           <HpBox tokenId={r.tokenId} name={r.name} dispatch={dispatch} />
         )}
-        {c?.kind === 'monster' && !inGroup && c.friendly && <FriendlyMark />}
-        {combat && !c && (
-          <button
-            className="small"
-            title={r.tokenId ? 'Roll its initiative and put it in the turn order' : 'Put it in the turn order; type its initiative'}
-            onClick={() => (r.tokenId ? dispatch({ type: 'addToCombat', tokenIds: [r.tokenId] }) : addPcToCombat(r.pcId!))}
-          >
-            Add to combat
-          </button>
-        )}
       </div>
-      {(r.saves || (c && c.reactionUsed !== null)) && (
+      {(r.saves || canJoin || (c && c.reactionUsed !== null)) && (
         <div className="tracker-row-foot">
           {r.saves && <SavesLine saves={r.saves} />}
           {c && c.reactionUsed !== null && (
             <UsedTick label="Reaction used" name={c.name} used={c.reactionUsed} onChange={(used) => dispatch({ type: 'setReactionUsed', combatantId: c.id, used })} />
+          )}
+          {c?.kind === 'monster' && !inGroup && c.friendly && <FriendlyMark />}
+          {canJoin && (
+            <button
+              className="small"
+              title={r.tokenId ? 'Roll its initiative and put it in the turn order' : 'Put it in the turn order; type its initiative'}
+              onClick={() => (r.tokenId ? dispatch({ type: 'addToCombat', tokenIds: [r.tokenId] }) : addPcToCombat(r.pcId!))}
+            >
+              Add to combat
+            </button>
           )}
         </div>
       )}

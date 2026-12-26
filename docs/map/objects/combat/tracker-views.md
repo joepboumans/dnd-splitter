@@ -26,7 +26,8 @@ hidden Health Description also hides that a monster is Dead.
 - DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `Details.tsx`, `StartCombatDialog.tsx`. The first three are
   the Combat column (ADR-0038): the Details take the Turn box's place while a Token, PC or Lair is selected. The Turn box
   (`src/core/turnBox.ts`) shows a PC's Combat options from its [Character Sheet](character-sheet.md) on its turn.
-  Outside Combat the tracker's header can rest all PCs (`restAllPcs`).
+  Outside Combat the tracker's header can rest all PCs (`restAllPcs`). A tracker row is one line of numbers and, for a
+  monster, one with its saves and reaction (#389); the `.tracker-row` rules in `styles.css` decide what goes beside what.
 - Players, in `src/renderer/src/player/`: `stripLayout.ts` places the cards (`handLayout`), `stripLook.ts` decides colours,
   sizes and names (`SIZES`, `raisedName`), `strip.ts` draws them and `cardFlashes.ts` flashes them.
 
@@ -46,7 +47,7 @@ Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:
 
 - **Hits:** `CombatView` / `TurnOrderStripView` in `src/core/types.ts`, the DM and player components above,
   `src/core/turnOrderStripSession.test.ts`, `e2e/turnOrderStrip.spec.ts`, `e2e/turnOrderStripPictures.spec.ts` (the DM's
-  pictures of the Strip).
+  pictures of the Strip), `e2e/trackerRows.spec.ts` (the tracker's rows at 280 px, 340 px and wide).
 - **Does not hit:** Combat rules or saved state.
 
 ## Surfaces
