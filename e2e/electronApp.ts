@@ -176,6 +176,8 @@ export async function clickMap(dm: Page, x: number, y: number, options?: Paramet
 
 /** The page point of the bare Map that is furthest from any panel over it and from the window's edges (#383). */
 export async function barePoint(dm: Page): Promise<{ x: number; y: number }> {
+  // Just after a click on the Map the panels let clicks through, so none would count as over it (MapView's awaitSecondClick).
+  await expect(dm.locator('.map-host.awaits-second-click')).toHaveCount(0)
   return dm.evaluate(() => {
     const step = 20
     const bare: { x: number; y: number }[] = []
