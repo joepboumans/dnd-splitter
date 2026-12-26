@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, FogEdge, Point } from '../src/core/types'
-import { openAreas, openFile, openTableViewSettings } from './dmPanels'
+import { openAreas, openFile, openTableViewSettings, readUnsent } from './dmPanels'
 import { followSends, mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { pixelsAt, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
@@ -360,7 +360,7 @@ test('the Fog Edge and Backdrop menu opens from the Table View settings dialog, 
     await panel.getByRole('slider', { name: 'Softness' }).press('End')
     await expect(panel.getByText('0.50').first()).toBeVisible()
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
-    await expect(dm.getByRole('region', { name: 'Send box' })).toContainText('Fog Edge')
+    await expect(await readUnsent(dm)).toContainText('Fog Edge')
     const spot = await playerSpot(player)
     const seen = async () => (await pixelsAt(player, dm, [spot(inside)]))[0][1]
     expect(await seen()).toBeGreaterThanOrEqual(MAP_AT_LEAST)
@@ -464,7 +464,7 @@ test('during Combat the Fog Edge and Backdrop menu sits above the Send box, and 
     const menu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
     await menu.getByRole('slider', { name: 'Softness' }).press('End')
     const sendBox = dm.getByRole('region', { name: 'Send box' })
-    await expect(sendBox).toContainText('Fog Edge')
+    await expect(await readUnsent(dm)).toContainText('Fog Edge')
     if (shots) await dm.screenshot({ path: `${shots}/combat-fog-edge-menu.png` })
 
     // Top to bottom in the Map's right-hand column: the menu, the Send box; the Turn box is left of both.

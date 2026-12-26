@@ -47,6 +47,23 @@ export async function pickEffectMarkerTool(dm: Page, name: MarkerToolName): Prom
 /** The options of the tool in hand; a selected Effect Marker's Map box can have their place. */
 export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area'): Locator => aboveHotbar(dm).getByRole('region', { name: `${tool} options`, exact: true })
 
+// ---- The Send box
+
+/** The box at the bottom right: the Unsent Changes, Revert, Send (or Show Table View) and the Table Zoom. */
+export const sendBox = (dm: Page): Locator => dm.getByRole('region', { name: 'Send box' })
+
+/** Points at the count of Unsent Changes, and returns the text that then says what they are, or why they can't be Sent. */
+export async function readUnsent(dm: Page): Promise<Locator> {
+  await sendBox(dm).locator('.send-box-count').hover()
+  return shown(sendBox(dm).getByRole('tooltip'))
+}
+
+/** The Table Zoom in the Send box: a step out, the zoom now (a click goes back to Table Scale) and a step in. */
+export const tableZoom = (dm: Page) => {
+  const group = sendBox(dm).getByRole('group', { name: 'Table Zoom' })
+  return { group, out: group.getByRole('button', { name: 'Zoom out' }), now: group.locator('.table-zoom-now'), in: group.getByRole('button', { name: 'Zoom in' }) }
+}
+
 // ---- What opens beside the Map
 
 /** The buttons that open and close a part of the DM View; `aria-pressed` says whether it is open. */

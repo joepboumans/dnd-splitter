@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { selectedDetails } from './dmPanels'
+import { readUnsent, selectedDetails } from './dmPanels'
 import { browserWindowShowing, clickMap, showTableViewWindow, startCombat, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -111,7 +111,7 @@ test('the DM adds a second Map from its tab row, Sends it, and the Table View wi
     expect(await shownMapId()).toBe(tavernId)
 
     // The Send box warns that players switch; Send shows them the Cave.
-    await expect(dm.getByRole('region', { name: 'Send box' })).toContainText('Cave was never Sent: players switch to it.')
+    await expect(await readUnsent(dm)).toHaveText('Cave was never Sent: players switch to it.')
     await send.click()
     await expect.poll(shownMapId).not.toBe(tavernId)
     await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width ?? null)).toBe(420)
@@ -133,7 +133,7 @@ test('the DM adds a second Map from its tab row, Sends it, and the Table View wi
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
     await tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Goblin 1', exact: true }).locator('.row-name').click()
     await expect(tab('Tavern')).toHaveAttribute('aria-selected', 'true')
-    await expect(dm.getByRole('region', { name: 'Send box' })).toContainText('Unsent: players switch to Tavern.')
+    await expect(await readUnsent(dm)).toContainText('Unsent: players switch to Tavern.')
 
     // Delete asks first, counting what goes with the Map.
     await tabs.getByRole('button', { name: 'Tavern menu' }).click()

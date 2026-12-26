@@ -62,7 +62,10 @@ for (const size of SIZES)
       expect(new Set(tops).size, 'one row').toBe(1)
       // The right panel and the Send box leave the middle of the smaller window no room for it.
       const window = await windowBox(dm)
-      if (size[0] > 1280) expect(Math.abs(middle(await box(hotbar(dm))) - window.width / 2)).toBeLessThan(1)
+      // In the bigger one it is in the middle, or as near as the Send box's room (426 px beside the right panel) allows.
+      const bar = await box(hotbar(dm))
+      const nearest = Math.min(window.width / 2, (await box(rightPanel(dm))).x - 426 - bar.width / 2)
+      if (size[0] > 1280) expect(Math.abs(middle(bar) - nearest)).toBeLessThan(1)
       await expect(hotbar(dm)).toHaveCSS('background-color', 'rgb(24, 24, 37)')
       await expect(hotbar(dm)).toHaveCSS('border-top-left-radius', '12px')
       for (const icon of await hotbar(dm).locator('button > svg').all()) expect((await box(icon)).width).toBe(20)

@@ -60,7 +60,6 @@ import type { ResizablePanel } from '../../../shared/panelWidths'
 import { aboveHotbar, shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/tableZoom'
-import { zoomWarning } from './zoomWarning'
 import { arrowMove } from './arrowKeys'
 import { TurnBox } from './TurnBox'
 import { MapTabs } from './MapTabs'
@@ -81,7 +80,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'General',
     rows: [
-      { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
+      { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo, like the first button in the Hotbar at the bottom of the Map (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo, like the button beside it (in a text field, its typing first)' },
       { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
@@ -141,8 +140,8 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'Table View rectangle and Table Zoom',
     rows: [
       { keys: 'Arrow keys', action: 'Move the selected Tokens or Effect Marker one Square; with nothing selected, pan the view; in the Table View tool, nudge the Table View rectangle' },
-      { keys: '+ / = and -', action: 'Step the Table Zoom to the next notch' },
-      { keys: '0', action: 'Back to Table Scale (1×); so does a click on the Table Zoom warning at the top of the Send box' },
+      { keys: '+ / = and -', action: 'Step the Table Zoom to the next notch, as + and − in the Send box do' },
+      { keys: '0', action: 'Back to Table Scale (1×); so does a click on the Table Zoom in the Send box, which is amber when it is not 1×' },
       { keys: 'Wheel (Table View tool)', action: 'Over the Table View rectangle: change the Table Zoom, snapping to notches; hold Shift for no snapping' },
       { keys: 'Drag (Table View tool)', action: 'Move the Table View rectangle; snaps to whole Squares at Table Scale' },
     ],
@@ -983,7 +982,6 @@ export function App() {
     if (needsDisplayPick) setOpenDialog('tableViewSettings')
   }, [needsDisplayPick])
 
-  const warning = model?.map ? zoomWarning(model.tableViewRect.zoom, model.tableZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
   const above = model ? aboveHotbar(model, selection, tool, selectedWith === tool) : null
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
@@ -1097,11 +1095,10 @@ export function App() {
                   <SendBox
                     model={model}
                     status={status}
-                    zoomWarning={warning}
                     onSend={send}
                     onRevert={() => void revertToPlayers()}
                     onShowTableViewWindow={() => void api.showTableViewWindow()}
-                    onTableScale={() => dispatch({ type: 'zoomTableViewRect', zoom: 1 })}
+                    onZoom={(zoom) => dispatch({ type: 'zoomTableViewRect', zoom })}
                   />
                 )}
               </div>

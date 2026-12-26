@@ -11,9 +11,10 @@ bottom centre holds undo and redo, then the tools. The options of the tool in ha
 of the Effect Marker you just selected. The tool rail on the left opens the Combat Tracker, Library, Notes, Table View
 settings, File and Help. The Combat column beside it holds the Combat Tracker, with the Details of the selected Token or
 PC under it, or during Combat whose turn it is. The Map tabs are right of it. The Send box at the bottom right holds
-Revert and Send. The right panel shows the selected Areas, otherwise the lists of Areas and Effect Markers. Hover an icon
-to see its name, shortcut and how to use it. The **Help** button (? icon) at the bottom of the rail, or the `?` key,
-lists every shortcut and mouse control; Esc, `?` again or a click outside closes it.
+Revert, Send and the Table Zoom, amber when it is not 1×. The right panel shows the selected Areas, otherwise the lists
+of Areas and Effect Markers. Hover an icon to see its name, shortcut and how to use it. The **Help** button (? icon) at
+the bottom of the rail, or the `?` key, lists every shortcut and mouse control; Esc, `?` again or a click outside closes
+it.
 
 1. Open the **File** dialog (folder icon) and use **Import Map…** to load a PNG or JPG, or a Dungeondraft `.dd2vtt`
    file. The app reads the Grid Calibration from a `.dd2vtt` file. Then pick where to save the Project. The app
@@ -95,9 +96,9 @@ lists every shortcut and mouse control; Esc, `?` again or a click outside closes
 8. In the Table View settings, pick the Table Display or Windowed and press **Show Table View**. Then press **Send to
    table** whenever players should see your changes. Apart from Effect Markers, the Ruler, Pings, Combat and
    the Theme, the Table View window changes only on Send. It stays black until the first Send, and goes black again when you open a Project or import a
-   Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes, and the Areas
-   list tags Areas that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and
-   leaves Effect Markers as they are.
+   Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes; point at the
+   count to read what they are. The Areas list tags Areas that players can't see yet as *unsent*. **Revert** puts your
+   screen back to what players see and leaves Effect Markers as they are.
 
 9. **Library** (books icon in the tool rail, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
    Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,

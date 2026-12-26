@@ -90,7 +90,7 @@ textarea { font-family: inherit; border-radius: var(--radius-control); }
 /* A Handout's outline is laid out as the card on the Table View, in the card's own font. */
 .handout-card :is(h1, h2, h3, h4, h5, h6, .note-embed-title) { font-family: inherit; }
 /* Numbers that stand by themselves. */
-input[type='number'], input.hp-box, .hp-readout, .row-init, .row-ac, .zoom-value, .fog-edge-menu .suffix, .charge-number, .sb-abilities td, .cs-stats dd, .cs-abilities td, .cs-skills li > span:last-child { font-family: var(--font-number); }
+input[type='number'], input.hp-box, .hp-readout, .row-init, .row-ac, .zoom-value, .table-zoom-now, .fog-edge-menu .suffix, .charge-number, .sb-abilities td, .cs-stats dd, .cs-abilities td, .cs-skills li > span:last-child { font-family: var(--font-number); }
 /* A hint too long for its field ends in an ellipsis, not halfway a letter. */
 input:placeholder-shown { text-overflow: ellipsis; }
 /* A number field's placeholder is a word (Init), cut short in the wider number font. */
@@ -148,17 +148,26 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .map-box-grid > span:nth-child(odd) { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .map-box-grid select { width: 100%; }
 /* The Map's right-hand column (ADR-0033): the Fog Edge and Backdrop menu at the top, the Send box at the
-   bottom. The menu shrinks to the room the Send box leaves, however tall that is, so nothing on the Map overlaps. Clicks pass through to the Map between. */
-.map-corner { position: absolute; top: 10px; right: 10px; bottom: 10px; z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
-.map-corner > * { pointer-events: auto; }
+   bottom. The menu shrinks to the room the Send box leaves, so nothing on the Map overlaps. Clicks pass through to the Map between. */
+.map-corner { position: absolute; top: 10px; left: 10px; right: 10px; bottom: 10px; z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.map-corner > * { pointer-events: auto; max-width: 100%; }
 .send-box-slot { flex: none; margin-top: auto; }
-/* The Send box (ADR-0033): bottom-right on the Map; a pill when players see everything. */
-.send-box { width: 280px; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: var(--radius-window); box-shadow: var(--shadow-menu); }
-.send-box.pill { width: auto; flex-direction: row; align-items: center; gap: 6px; padding: 4px 10px; border-color: var(--line); border-radius: var(--radius-round); }
-.send-box .zoom-badge { align-self: flex-start; }
-.send-box-calm { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.send-box-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 6px; }
-.send-box-actions button:not(.icon) { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+/* The Send box (SendBox.tsx, ADR-0038): one line at the bottom right, a pill when players see everything. Its widest text sets
+   CORNER in hotbarPlace.ts. In a room narrower than that line it wraps. */
+.send-box { position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; padding: 6px; font-size: 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: var(--radius-window); box-shadow: var(--shadow-menu); white-space: nowrap; }
+.send-box.pill { padding: 3px 6px 3px 10px; border-color: var(--line); border-radius: var(--radius-round); }
+.send-box button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 8px; font-size: 12px; }
+.send-box button.icon { padding: 5px; }
+.send-box-calm { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+/* The count, and above the box what it stands for while it is pointed at or has the focus. */
+.send-box .send-box-count { padding: 6px 4px; border-color: transparent; background: transparent; cursor: help; }
+.send-box-count strong { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+.send-box-detail { display: none; position: absolute; left: -1px; right: -1px; bottom: calc(100% + 9px); padding: 8px 10px; white-space: normal; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-menu); pointer-events: none; }
+.send-box-count:is(:hover, :focus) + .send-box-detail { display: block; }
+.table-zoom { display: inline-flex; align-items: center; margin-left: 2px; padding-left: 4px; border-left: 1px solid var(--line); }
+.table-zoom button { padding: 5px 4px; border-color: transparent; background: transparent; }
+.table-zoom .table-zoom-now { width: 50px; padding: 2px 0; font-size: 13px; }
+.table-zoom .table-zoom-now.zoomed { color: var(--amber); border-color: var(--amber); }
 /* The Fog Edge and Backdrop menu: at the top of the Map's right-hand column, so the DM sees the Fog Edge change. */
 .fog-edge-menu { flex: 0 1 auto; min-height: 0; width: 300px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-box); }
 .fog-edge-menu > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
@@ -292,8 +301,7 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .player-visibility { width: 28px; padding: 2px 0; display: inline-flex; align-items: center; justify-content: center; }
 .player-visibility.hidden { color: var(--muted); }
 .zoom-value { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
-.zoom-value.zoomed, .zoom-badge { color: var(--amber); }
-.zoom-badge { align-self: center; font-size: 12px; padding: 2px 8px; border: 1px solid var(--amber); border-radius: var(--radius-round); white-space: nowrap; background: transparent; }
+.zoom-value.zoomed { color: var(--amber); }
 .inverse-tag { font-size: 11px; padding: 0 6px; border-radius: var(--radius-round); border: 1px dashed currentColor; color: var(--muted); white-space: nowrap; }
 .unsent-tag { font-size: 11px; padding: 0 6px; border-radius: var(--radius-round); color: var(--accent-ink); background: var(--gold); white-space: nowrap; }
 /* Not a Theme role: a fixed dark edge keeps any Token or Marker colour visible on every Theme. */
@@ -974,7 +982,7 @@ button, select, summary, label.button, .theme-choice, .tracker-row, .turn-line, 
   transition: color var(--motion-press), background-color var(--motion-press), border-color var(--motion-press), opacity var(--motion-press);
 }
 /* A dialog's backdrop is there at once: fading it too would flash the DM View when one dialog opens another. */
-.hotbar-menu, .map-tab-menu, .token-menu, .stack-picker, .tracker-menu-body, .map-box-popup, .turn-popover,
+.hotbar-menu, .map-tab-menu, .token-menu, .send-box-detail, .stack-picker, .tracker-menu-body, .map-box-popup, .turn-popover,
 .conditions-box, .fog-edge-menu, .feature-picker, .tour-bubble, .cm-tooltip-autocomplete, .modal, .note-search, .library-drawer, .notes-drawer {
   animation: opening var(--motion-open) ease-out;
 }

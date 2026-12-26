@@ -4,8 +4,8 @@
 export const HOTBAR_WIDTH = 489
 /** The gap between the Hotbar and the room's edges (px); styles.css sets the same on `.hotbar-place`. */
 const MARGIN = 10
-/** What the Map's right-hand column takes: its widest box, the Fog Edge and Backdrop menu, and its margin (px). */
-const CORNER = 310
+/** What the Map's right-hand column takes: its widest box, the Send box with its longest texts, and a margin on both sides (px). */
+const CORNER = 426
 
 /**
  * The middle of the Hotbar, in px from the left edge of `area`, the room between the panels: the middle of the window,

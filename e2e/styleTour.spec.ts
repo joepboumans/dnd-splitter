@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions } from './dmPanels'
+import { areasList, closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions, readUnsent, sendBox } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -315,6 +315,7 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
 
   // ---- the Table View window
   await stop('send-box-unsent', button('Send to table'), () => showTableViewWindow(dm), stay)
+  await stop('send-box-unsent-text', sendBox(dm).getByRole('tooltip'), () => readUnsent(dm), () => dm.mouse.move(5, 400))
   await stop('send-box-all-sent', dm.locator('.send-box-calm'), () => button('Send to table').click(), stay)
   await step('table-view-window', async () => {
     const table = await windowFor(app, 'player.html')

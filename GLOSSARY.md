@@ -47,7 +47,7 @@ Vault, Settings, File and Help. What they open appears under it or floats (ADR-0
 _Avoid_: Menu bar, top bar, Tool Rail
 
 **Send box**:
-The box that floats in the Map's bottom-right corner on the DM View: how many Unsent Changes there are and what they are, with Send and Revert, or why Send can't be used. Undo and Redo are in the Hotbar. It shrinks to a small pill when players see everything (ADR-0033). Players never see it.
+The box at the bottom right of the DM View, one line (ADR-0038): how many Unsent Changes there are, Revert, Send, and the Table Zoom, which is amber when it is not 1×. Pointing at the count shows what the Unsent Changes are, or why they can't be Sent. With the Table View window hidden, Show Table View is in Send's place. When players see everything it shrinks to a pill that keeps the Table Zoom. Undo and Redo are in the Hotbar. Players never see it.
 _Avoid_: Send bar, top bar, toolbar, status box
 
 **Theme**:
