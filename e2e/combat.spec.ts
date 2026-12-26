@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { areasList, combatColumnResizer, openEffectMarkers, openOnThisMap, selectedDetails } from './dmPanels'
+import { areasList, combatColumnResizer, openEffectMarkers, openOnThisMap, selectedDetails, detailsTab } from './dmPanels'
 import { openConditionsBox, showTableViewWindow, startCombat, windowFor, withApp, tick } from './electronApp'
 import { drawingIn, phosphor } from './icons'
 import { solidPng } from './pngFixture'
@@ -56,7 +56,7 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
     await dm.keyboard.press('n')
     await expect.poll(activeName).not.toBe(first)
     const who = dm.getByRole('region', { name: 'Turn box' }).getByRole('region', { name: 'Whose turn' })
-    await expect(panel.getByRole('heading', { level: 2 })).toContainText('Aria')
+    await expect(detailsTab(dm)).toHaveText('Aria')
     await dm.keyboard.press('Escape')
     await expect(who).toContainText((await activeName())!)
 
@@ -169,7 +169,7 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
     await leaveField(tracker)
     await dm.keyboard.press('n')
     await expect(tracker.getByRole('status')).toHaveText(`Ended: Stunned on ${active}`)
-    await expect(row.getByRole('heading', { level: 2 })).toContainText(active)
+    await expect(detailsTab(dm)).toHaveText(active)
     await dm.keyboard.press('Escape')
     await expect(who).toContainText(other)
     await expect(activeRow.getByRole('list', { name: `Conditions on ${active}` }).getByRole('listitem')).toHaveText([/^Hexed/])
@@ -226,7 +226,7 @@ test('reaction ticks, legendary actions and one Lair that two NPCs with lair act
     await expect(turnOrder.getByRole('listitem', { name: 'Knight 1', exact: true }).getByRole('button', { name: 'Reaction used: Knight 1' })).toHaveAttribute('aria-pressed', 'true')
     // A Stat Block without reactions still has a reaction tick.
     await pick('Lich 1')
-    await expect(panel.getByRole('heading', { level: 2 })).toContainText('Lich 1')
+    await expect(detailsTab(dm)).toHaveText('Lich 1')
     await expect(panel.getByRole('button', { name: 'Reaction used: Lich 1' })).toHaveAttribute('aria-pressed', 'false')
     // So does a PC, on its row; the Details show the same tick.
     const ariaTick = turnOrder.getByRole('listitem', { name: 'Aria', exact: true }).getByRole('button', { name: 'Reaction used: Aria' })

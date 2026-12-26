@@ -117,7 +117,7 @@ flowchart TB
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
     dmWindows["NoteWindows<br/>Note windows over the DM Map:<br/>a Note, or a Library item (#337)"]
-    dmPanels["On this Map, selected Areas, Library drawer, Notes drawer, Combat column<br/>(Combat Tracker or Turn bar, Turn box or Details), Send box"]
+    dmPanels["On this Map, selected Areas, Library drawer, Notes drawer, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
     dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
 

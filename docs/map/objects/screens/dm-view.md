@@ -25,8 +25,9 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
 - What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
   opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Details are
-  open, in the Turn box's place, while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
-- Where each is: the Combat column (`CombatTracker.tsx`, under it `TurnBox.tsx` or `Details.tsx`; `TurnBar.tsx` for a closed tracker in Combat) on the left, the Map tabs right of
+  there while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`), during Combat in a tab
+  beside the turn's (`src/renderer/src/dm/combatTabs.ts`, pure, held by `useCombatTabs.ts`).
+- Where each is: the Combat column (`CombatTracker.tsx`, under it `TurnBox.tsx` or `Details.tsx`, with `CombatTabBar.tsx` while there are both; `TurnBar.tsx` for a closed tracker in Combat) on the left, the Map tabs right of
   it, the Dock (`Dock.tsx`) at the top right with what it opens under it, the Hotbar at the bottom centre and the Send box
   (`SendBox.tsx`) at the bottom right. None covers another: `widestPanels` in `panelArrangement.ts` narrows the Combat column and
   what is under the Dock where a tool's options need the room. `e2e/frameFits.spec.ts` checks every combination.

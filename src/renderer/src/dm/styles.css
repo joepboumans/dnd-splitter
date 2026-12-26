@@ -235,6 +235,22 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .turn-bar-who { flex: 1; min-width: 0; line-height: 1.25; }
 .turn-bar-who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .turn-bar-name { font-family: var(--font-heading); font-weight: 700; }
+/* The turn's tab and the Details', while there are both (#391). A short name keeps its whole width and a long one takes the
+   rest, on two lines when it needs them. */
+.combat-tabs { min-width: 0; display: flex; gap: 2px; padding: 4px 6px 0; background: var(--bg); }
+.combat-tab { flex: 1 1 0; min-width: 0; max-width: max-content; display: flex; align-items: center; border-radius: var(--radius-control) var(--radius-control) 0 0; border-top: 2px solid transparent; color: var(--muted); }
+.combat-tab.open { background: var(--accent-soft); border-top-color: var(--accent); color: var(--text); }
+.combat-tab button { border: 0; background: none; color: inherit; }
+.combat-tab button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.combat-tab > [role='tab'] { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 5px; padding: 3px 8px 5px; font-size: 12px; line-height: 15px; text-align: left; }
+.combat-tab > [role='tab']:hover { color: var(--text); }
+.combat-tab svg { flex: none; }
+.combat-tab-name { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: clip; overflow-wrap: break-word; }
+.combat-tab-close { flex: none; display: inline-flex; padding: 4px; }
+.combat-tabs + .details .panel-body { padding-top: 8px; }
+/* What the Details fold during Combat: a quiet line. */
+.details-fold { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none; color: var(--muted); font-size: 12px; text-align: left; }
+.details-fold:hover { color: var(--text); }
 /* The Details, in the Turn box's place: they scroll whole. */
 .details { min-height: 0; overflow-y: auto; background: var(--panel); }
 .details > .panel { border-bottom: 0; }

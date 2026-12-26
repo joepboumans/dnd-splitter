@@ -383,8 +383,8 @@ _Avoid_: Tracker Bar, initiative list, Tokens list
 The box under the Combat Tracker in the Combat column during Combat that shows what the DM can do this turn: the active
 Combatant, its Actions and Traits, one line each, or for a PC its Combat options, and every Legendary and Lair action,
 one line each. Traits, Legendary and Lair fold to a bar with their count; the DM opens them, and Legendary opens by itself
-on a turn without Actions or Combat options, Lair on the Lair's turn. The Details take its place while something is selected; a turn change never selects anything (ADR-0024,
-ADR-0038).
+on a turn without Actions or Combat options, Lair on the Lair's turn. While something is selected it shares its place
+with the Details, each in a tab; a turn change changes neither the selection nor the open tab (ADR-0024, ADR-0038).
 _Avoid_: Turn banner, turn card, action bar
 
 **Turn bar**:
@@ -394,14 +394,16 @@ the bar (ADR-0038).
 _Avoid_: Mini tracker, turn banner
 
 **Combat column**:
-The one panel on the left of the DM View: the Combat Tracker, and under it the Turn box or the Details. With the Combat
+The one panel on the left of the DM View: the Combat Tracker, and under it the Turn box or the Details,
+during Combat in two tabs while there are both. With the Combat
 Tracker closed it holds the Details of what is selected, under the Turn bar during Combat, and goes when there is neither
 (ADR-0038).
 _Avoid_: Left panel, sidebar
 
 **Details**:
 The part of the Combat column for the selected Token or Combatant: its full Stat Block, or a PC's Character Sheet, and the
-controls a row has no room for. It takes the Turn box's place until the DM deselects (ADR-0038).
+controls a row has no room for. During Combat it has a tab beside the turn's until the DM deselects, and folds the name,
+colour, hide, delete and move to a bar (ADR-0038).
 _Avoid_: Detail window (the window it replaced), selection panel, Combatant panel, expanded row
 
 **Start combat screen**:

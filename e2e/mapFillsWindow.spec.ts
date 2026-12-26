@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { bottom, box, right as rightOf, type Box } from './boxes'
-import { closeLibrary, closeNotes, combatColumn, combatColumnResizer, hotbar, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, onThisMapResizer, closeOnThisMap, pickTool, sendBox, sendWarning, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox } from './dmPanels'
+import { closeLibrary, closeNotes, combatColumn, combatColumnResizer, hotbar, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, onThisMapResizer, closeOnThisMap, pickTool, sendBox, sendWarning, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox, detailsTab } from './dmPanels'
 import { mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -281,7 +281,7 @@ test('a click on the row of a Token on another Map opens that Map with the Token
     await setDetailsWidth(dm, 280)
     await row(dm, 'Goblin 1').click()
     await expect(dm.locator('.map-tab.open')).toContainText('Demo')
-    await expect(selectedDetails(dm)).toContainText('Goblin 1')
+    await expect(detailsTab(dm)).toHaveText('Goblin 1')
     await expect.poll(async () => {
       const t = await tokenBox(dm, 25, 125)
       const column = await box(combatColumn(dm))

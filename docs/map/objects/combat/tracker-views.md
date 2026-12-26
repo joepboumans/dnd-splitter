@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-26 43228c2
+status: verified: 2026-12-26 00edc15
 title: Combat Tracker and Turn Order Strip
 entity: src/core/session/combatViews.ts
 description: "The views built from combat state for each screen (ADR-0014, 0015, 0027, 0039)."
@@ -23,9 +23,9 @@ hidden Health Description also hides that a monster is Dead.
 ## Shape
 
 - `combatView`, `combatConditions`, `tokenConditions`, `playerTokenWithMarks`, `stripView`, `healthMark`.
-- DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `Details.tsx`, `TurnBar.tsx`, `StartCombatDialog.tsx`. The first
-  four are the Combat column (ADR-0038): the Details take the Turn box's place while a Token, PC or Lair is selected, and
-  the Turn bar stands in for a closed tracker during Combat. The Turn box (`src/core/turnBox.ts`) shows a PC's Combat
+- DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `Details.tsx`, `TurnBar.tsx`, `CombatTabBar.tsx`, `StartCombatDialog.tsx`. The first
+  five are the Combat column (ADR-0038): during Combat the Details have a tab beside the Turn box's while a Token, PC or Lair is
+  selected (`combatTabs.ts` decides which is open and when there are tabs, held by `useCombatTabs.ts` in `App`), and the Turn bar stands in for a closed tracker during Combat. The Turn box (`src/core/turnBox.ts`) shows a PC's Combat
   options from its [Character Sheet](character-sheet.md) on its turn. Which of its sections are open is in
   `src/core/turnFolds.ts` (pure), held by `useTurnFolds.ts` in `App`, so it outlives the Turn box; it is not saved.
   Outside Combat the tracker's header can rest all PCs (`restAllPcs`).
@@ -47,7 +47,7 @@ Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:
 ## If you change this
 
 - **Hits:** `CombatView` / `TurnOrderStripView` in `src/core/types.ts`, the DM and player components above,
-  `src/core/turnFolds.test.ts`, `e2e/combatColumn.spec.ts`, `e2e/turnBoxFolds.spec.ts`, `src/core/turnOrderStripSession.test.ts`, `e2e/turnOrderStrip.spec.ts`, `e2e/turnOrderStripPictures.spec.ts` (the DM's
+  `src/core/turnFolds.test.ts`, `src/renderer/src/dm/combatTabs.test.ts`, `e2e/combatTabs.spec.ts`, `e2e/combatColumn.spec.ts`, `e2e/turnBoxFolds.spec.ts`, `src/core/turnOrderStripSession.test.ts`, `e2e/turnOrderStrip.spec.ts`, `e2e/turnOrderStripPictures.spec.ts` (the DM's
   pictures of the Strip).
 - **Does not hit:** Combat rules or saved state.
 

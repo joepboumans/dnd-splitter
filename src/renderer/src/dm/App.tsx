@@ -63,8 +63,11 @@ import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/tableZoom'
 import { arrowMove } from './arrowKeys'
 import { turnBox } from '../../../core/turnBox'
+import { CombatTabBar } from './CombatTabBar'
+import { detailId, detailName, lowerPart } from './combatTabs'
 import { TurnBar } from './TurnBar'
 import { TurnBox } from './TurnBox'
+import { useCombatTabs } from './useCombatTabs'
 import { useTurnFolds } from './useTurnFolds'
 import { MapTabs } from './MapTabs'
 import { SendBox } from './SendBox'
@@ -267,14 +270,16 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Short rest / Long rest (a PC)', action: 'In the Details of a PC with a Character Sheet, below its Combat options: a short rest restores the Charges the sheet says come back then, and a warlock\'s spell slots when no other class gives slots; a long rest restores those, the long rest features and every spell slot. Anything else, such as dawn, you restore by hand. Prepared spells stay ticked. A greyed-out rest has nothing to restore' },
       { keys: 'Rest all PCs (the tent in the Combat Tracker\'s header)', action: 'Outside Combat, with a PC that has a Character Sheet: a short or long rest for all of them, as one Undo step' },
       { keys: 'Place a Token in Combat', action: 'It joins at once with a rolled initiative, marked new until you change it' },
-      { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot, or on the small bar while that is closed, does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box under the Combat Tracker shows the new turn, with the Combat options of a PC that has a Character Sheet; with something selected its Details stay there instead' },
+      { keys: 'N', action: 'Next turn, as the Next turn button at the Combat Tracker\'s foot, or on the small bar while that is closed, does (Dead monsters are skipped; after the last turn a new Round starts). The Turn box under the Combat Tracker shows the new turn, with the Combat options of a PC that has a Character Sheet; with something selected the open tab stays open, and only the turn\'s tab changes' },
       { keys: 'Shift+N', action: 'Previous turn, as ‹ beside the Next turn button does' },
       { keys: 'Move a monster in its turn', action: 'Paths, drags and arrow-key steps add up in the readout above its Token ("Moved 35 ft"), counting every second diagonal as 10 ft; it starts at 0 as its turn (or its Group\'s) starts, and Previous turn or Ctrl+Z bring the count back. A move in another Combatant\'s turn does not count, so the readout shows it apart ("not its turn: 20 ft"). Players never see it' },
       { keys: 'Click Traits, Legendary or Lair in the Turn box', action: 'Open or fold that section; the number is how many lines it has. It stays so on later turns, except that Legendary opens by itself on a turn without Actions or Combat options, such as that of a PC without a Character Sheet, and Lair on the Lair\'s turn' },
       { keys: 'Click a line in the Turn box', action: 'Show its full text; click it again to close it. Place on a line places its area from that Combatant\'s Token' },
-      { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and show its Details under the Combat Tracker, in the Turn box\'s place: its Stat Block, initiative, Conditions and counters. A Token under a panel or out of the window comes into the middle of the Map you can see' },
-      { keys: 'Click a Token (Select)', action: 'Show its Details there too, also with the Combat Tracker closed' },
-      { keys: 'Click a PC\'s mark (on its row or in its Details)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row' },
+      { keys: 'Click a Combat Tracker row', action: 'Select it (a monster\'s Token, as a click on the Map) and show its Details under the Combat Tracker, during Combat in a tab beside the turn\'s: its Stat Block, initiative, Conditions and counters. A Token under a panel or out of the window comes into the middle of the Map you can see' },
+      { keys: 'Click a Token (Select)', action: 'Show its Details there too, also with the Combat Tracker closed. Pressing or dragging the Token that is selected already leaves the open tab as it is' },
+      { keys: 'Click a tab under the Combat Tracker (in Combat)', action: 'Show the turn, on the tab of the Combatant whose turn it is, or the Details, on that of the one selected; its ✕ deselects. The tabs are there while something is selected; with the Combat Tracker closed there are only the Details' },
+      { keys: 'Click Name, colour, hide, delete (Details, in Combat)', action: 'Open or fold those controls and Move to Map…, or a PC\'s name, colour and Remove PC. Folded at first; it stays as you leave it. Outside Combat they are always open' },
+      { keys: 'Click a PC\'s mark (on its row or in its Details)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row. In Combat the one in the Details is under Name, colour, remove' },
       { keys: '+ on a Combat Tracker row, or + Condition… in the Details', action: 'Open the Conditions box for that Combatant: type to filter Concentrating, the 5e conditions, your Custom Conditions and its Tags; typed text that matches none is offered as a Tag (DM only) first, then as a new Custom Condition' },
       { keys: '↑/↓ and Enter (Conditions box)', action: 'Highlight an entry and choose it, then pick how long and press Enter to put it on. Choosing one already on (ticked) takes it off, and Ctrl+Z puts it back; choosing Concentrating while it is on asks for the spell and how long again and replaces the mark' },
       { keys: 'Esc (Conditions box)', action: 'Close it, or from how long back to the list; with the Fog Edge and Backdrop menu open it closes only the box. A click outside closes it too' },
@@ -282,7 +287,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Group header\'s grip (⋮⋮)', action: 'Moves the whole Group as one block (it shows as its header with +N members while dragged); members keep their order and shared initiative. Groups are never merged by dragging: use Group (G)' },
       { keys: 'Ctrl-click / Shift-click a row', action: 'Select several monster rows (Shift: every row between); the Details show the one clicked' },
       { keys: 'G', action: 'Group: join the selected monsters into a Group, which rolls initiative once (d20 + their average modifier). Each member still takes its own turn; Ungroup on its header splits it. Groups end with Combat' },
-      { keys: 'Esc / click empty Map', action: 'Deselect: the Details close, and during Combat the Turn box is back in their place' },
+      { keys: 'Esc / click empty Map', action: 'Deselect: the Details close, and during Combat the turn shows again' },
       { keys: '5 / +5 in the HP box, Enter', action: 'Damage (5 or -5; temp HP soaks it first) or heal (+5) a monster, on its row or in its Details; in or out of Combat' },
     ],
     notes: ['Tracker changes never wait for Send, and Ctrl+Z undoes them like any other edit.'],
@@ -778,7 +783,7 @@ export function App() {
 
   /**
    * Next (1) or Previous (-1) turn. The selection stays as it is: the Turn box shows the new turn, or the Details
-   * stay on what the DM selected (ADR-0024).
+   * stay on what the DM selected, with the new turn in the tab beside them (ADR-0024, #391).
    */
   const turn = useCallback((step: 1 | -1) => void dispatch({ type: step === 1 ? 'nextTurn' : 'previousTurn' }), [dispatch])
 
@@ -1024,6 +1029,11 @@ export function App() {
   const detail = model ? detailView(model, selection) : null
   const whoseTurn = useMemo(() => model && turnBox(model), [model])
   const [folds, foldSection] = useTurnFolds(whoseTurn)
+  const [combatTabs, pickCombatTab] = useCombatTabs(detail, !!model?.combat)
+  // With the Combat Tracker closed the Turn bar has the turn, so then there are only the Details.
+  const lower = lowerPart(combatTabs, { turn: panels.tracker.open && !!whoseTurn, details: !!detail })
+  /** What the Details fold during Combat, open or not: as the DM left it, while the app runs. */
+  const [detailsUnfolded, setDetailsUnfolded] = useState(false)
   const above = model ? aboveHotbar(model, selection, tool, selectedWith === tool) : null
   const caster = model?.tokens.find((t) => t.id === spellCaster(selection, model.combat))
   const casterName = caster ? caster.name || caster.label : null
@@ -1059,7 +1069,10 @@ export function App() {
                 model={model}
                 dispatch={dispatch}
                 selection={selection}
-                setSelection={setSelection}
+                setSelection={(next) => {
+                  setSelection(next)
+                  pickCombatTab('details')
+                }}
                 onShowToken={(tokenId) => setShownToken({ tokenId })}
                 onTurn={turn}
                 onStartCombat={startCombat}
@@ -1069,22 +1082,25 @@ export function App() {
                 onClose={() => arrange(closeTracker)}
               />}
               {!panels.tracker.open && whoseTurn && <TurnBar turn={whoseTurn} onTurn={turn} onOpenTracker={() => arrange(openTracker)} />}
-              {/* Under the tracker: the Details of what is selected, else whose turn it is. Under the Turn bar only the Details. */}
+              {/* Under the tracker: whose turn it is, the Details of what is selected, or both in tabs. Under the Turn bar only the Details. */}
+              {lower.tabs && whoseTurn && detail && <CombatTabBar open={combatTabs.tab} active={whoseTurn.active} selected={detailName(detail)} onPick={pickCombatTab} onDeselect={() => setSelection(emptySelection)} />}
               <PlaceEffectContext.Provider value={placeEffect}>
-                {detail ? (
+                {lower.shows === 'details' && detail && (
                   <div className="details">
                     <Details
-                      key={detail.kind === 'token' ? detail.token.id : detail.kind === 'pc' ? detail.pc.id : detail.combatant.id}
+                      key={detailId(detail)}
                       model={model}
                       view={detail}
                       dispatch={dispatch}
                       importSheet={importSheet}
                       onClose={() => setSelection(emptySelection)}
+                      tabbed={lower.tabs}
+                      unfolded={detailsUnfolded}
+                      onFold={() => setDetailsUnfolded(!detailsUnfolded)}
                     />
                   </div>
-                ) : (
-                  panels.tracker.open && whoseTurn && <TurnBox turn={whoseTurn} folds={folds} onFold={foldSection} dispatch={dispatch} />
                 )}
+                {lower.shows === 'turn' && whoseTurn && <TurnBox turn={whoseTurn} folds={folds} onFold={foldSection} dispatch={dispatch} />}
               </PlaceEffectContext.Provider>
             </div>
             {resizer('combatTracker')}

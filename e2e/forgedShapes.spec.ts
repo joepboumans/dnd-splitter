@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, combatColumnCard, effectMarkersButton, effectMarkersMenu, fileDialog, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, selectedDetails } from './dmPanels'
+import { closeNotes, combatColumnCard, effectMarkersButton, effectMarkersMenu, fileDialog, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, selectedDetails, clearSelection } from './dmPanels'
 import { clickMap, openConditionsBox, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -119,7 +119,7 @@ test('text, headings and names, and numbers are drawn in the three fonts the app
     expect(spare).toBeGreaterThan(-1)
     if (shots) await dm.screenshot({ path: join(shots, 'forged-combat-1280.png') })
     // Deselected, the Turn box is back in the Details' place.
-    await detail.getByRole('button', { name: 'Clear selection' }).click()
+    await clearSelection(dm).click()
     await expectFont(dm, dm.locator('.turn-name'), HEADING)
   }))
 

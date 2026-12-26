@@ -149,7 +149,7 @@ export const combatColumnCard = (dm: Page): Locator => dm.locator('.combat-colum
 /** Its right edge, which the DM drags. */
 export const combatColumnResizer = (dm: Page): Locator => dm.getByRole('separator', { name: 'Resize the Combat column' })
 
-/** The Turn box: there during Combat with the Combat Tracker open, while nothing with Details is selected. */
+/** The Turn box: there during Combat with the Combat Tracker open, while the turn's tab is open or nothing with Details is selected. */
 export const turnBox = (dm: Page): Locator => dm.getByRole('region', { name: 'Turn box', exact: true })
 /** A section of it. Traits, Legendary and Lair fold to their bar (#390). */
 export const turnSection = (dm: Page, name: 'Actions' | 'Traits' | 'Legendary' | 'Lair'): Locator => turnBox(dm).getByRole('region', { name, exact: true })
@@ -167,8 +167,25 @@ export async function openTurnSection(dm: Page, name: 'Traits' | 'Legendary' | '
 /** The small bar that is left during Combat with the Combat Tracker closed: whose turn it is, Previous and Next turn. */
 export const turnBar = (dm: Page): Locator => dm.getByRole('region', { name: 'Turn bar', exact: true })
 
-/** The Details of the selected Token, PC or Lair; open while there is one. */
+/** The Details of the selected Token, PC or Lair; open while there is one, unless the turn's tab is. */
 export const selectedDetails = (dm: Page): Locator => dm.getByRole('region', { name: 'Details', exact: true })
+
+/** The tabs under the Combat Tracker: there during Combat while something with Details is selected (#391). */
+export const combatTabs = (dm: Page): Locator => dm.getByRole('tablist', { name: 'Turn and Details', exact: true })
+/** The active Combatant's, which shows the Turn box. */
+export const turnTab = (dm: Page): Locator => combatTabs(dm).getByRole('tab').first()
+/** What is selected, which shows its Details. */
+export const detailsTab = (dm: Page): Locator => combatTabs(dm).getByRole('tab').last()
+/** The ✕ that deselects: on the Details' tab, or in their own title without tabs. */
+export const clearSelection = (dm: Page): Locator => combatColumn(dm).getByRole('button', { name: 'Clear selection' })
+
+/** The bar in the Details that folds the name, colour, hide, delete and move during Combat; not there outside it. */
+export const detailsFold = (dm: Page): Locator => selectedDetails(dm).locator('.details-fold')
+/** Opens it when it is folded. */
+export async function unfoldDetails(dm: Page): Promise<void> {
+  if ((await detailsFold(dm).getAttribute('aria-expanded')) !== 'true') await detailsFold(dm).click()
+  await expect(detailsFold(dm)).toHaveAttribute('aria-expanded', 'true')
+}
 
 /** The box the Details are in, which has their width and scrolls. */
 export const selectedDetailsBox = (dm: Page): Locator => dm.locator('.details')

@@ -13,7 +13,7 @@ import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
 
 /**
- * The Turn box under the Combat Tracker during Combat, while nothing with Details is selected (ADR-0024, ADR-0038): the active Combatant at its
+ * The Turn box under the Combat Tracker during Combat, while the turn's tab is open or nothing with Details is selected (ADR-0024, ADR-0038): the active Combatant at its
  * top, then its Actions and Traits (a PC's Combat options, when it has a Character Sheet) and every Legendary and Lair action stacked, one line each; all but the
  * Actions fold to a bar with their count (#390). It scrolls inside when longer than the Combat column leaves room for. The active Combatant's part (Who, Actions, Traits, Combat options) reads as one accent card;
  * Legendary and Lair, which apply on every turn, follow a divider under heading bars in their own colour (#227). Live,
@@ -41,7 +41,7 @@ const SECTIONS: Record<TurnBoxSection['title'], { className: string; Icon?: Inte
 }
 
 /** The Who's icon, as in the Combat Tracker's rows. */
-const WHO_ICONS: Record<CombatantView['kind'], InterfaceIcon> = { monster: SwordIcon, pc: UserIcon, lair: CastleTurretIcon }
+export const WHO_ICONS: Record<CombatantView['kind'], InterfaceIcon> = { monster: SwordIcon, pc: UserIcon, lair: CastleTurretIcon }
 
 /** An open pop-over: which line, and where on the page that is. */
 interface Popover {

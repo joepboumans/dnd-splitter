@@ -7,7 +7,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
-import { closeLibrary, openLibrary, openTurnSection, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions } from './dmPanels'
+import { clearSelection, closeLibrary, openLibrary, openTurnSection, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions, detailsTab } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, panClear, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -536,7 +536,7 @@ test('the Details say when the PDF changed since the import, and Re-import repla
     writeFileSync(pdf, await characterSheetPdf({ fields: { 'Character Level': '7', 'Class and Levels': 'Cleric (Light Domain) 7' }, omit: [/^Feat /] }))
     const later = Date.now() / 1000 + 5
     utimesSync(pdf, later, later)
-    await detail.getByRole('button', { name: 'Clear selection' }).click()
+    await clearSelection(dm).click()
     await row(dm, 'Bran').click()
     await expect(notice).toHaveText('brannor.pdf changed since this import. Re-import to read it again.')
     await expect(notice).toHaveCSS('background-color', await role(dm, 'notice-bg'))
@@ -569,7 +569,7 @@ test('a moved PDF is no error; Re-import then asks for it, and a failed import l
 
     const moved = join(folder, 'brannor level 6.pdf')
     renameSync(pdf, moved)
-    await detail.getByRole('button', { name: 'Clear selection' }).click()
+    await clearSelection(dm).click()
     await row(dm, 'Bran').click()
     await expect(sheetOf(dm)).toContainText('Level 6')
     await expect(detail.getByRole('status')).toHaveCount(0)
@@ -624,7 +624,7 @@ test('players see nothing of a sheet, and no window can name the PDF main reads'
     await expect(player.getByRole('list', { name: 'Turn Order Strip' }).getByRole('listitem')).toHaveCount(1)
     await expect.poll(() => player.evaluate(() => (window as unknown as { seen: string[] }).seen.at(-1))).toContain('"Bran"')
     // It is Bran's turn, so the Turn box has the Combat options, for the DM only.
-    await selectedDetails(dm).getByRole('button', { name: 'Clear selection' }).click()
+    await clearSelection(dm).click()
     await expect(turnOptionsOf(dm)).toContainText('Guidance')
     const seen = await player.evaluate(() => (window as unknown as { seen: string[] }).seen.join('\n'))
     expect(seen).not.toMatch(/sheet|\.pdf|Brannor|Tiefling|Cleric|Guidance/i)
@@ -831,7 +831,7 @@ async function fightWithBran(app: ElectronApplication, dm: Page) {
   await answerDialog(app, pdf)
   await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
   await expect(sheetOf(dm)).toBeVisible()
-  await selectedDetails(dm).getByRole('button', { name: 'Clear selection' }).click()
+  await clearSelection(dm).click()
   await expect(selectedDetails(dm)).toHaveCount(0)
   await startCombat(dm)
 }
@@ -892,7 +892,7 @@ test('on a PC’s turn the Turn box shows its Combat options, with Legendary and
 
     // The Details have the same.
     expect(await partsOf(optionsOf(dm))).toEqual(inTurnBox)
-    await selectedDetails(dm).getByRole('button', { name: 'Clear selection' }).click()
+    await clearSelection(dm).click()
     await expect(slots(options)).toHaveAccessibleName('Spent 1st level spell slots: 1 of 4')
 
     // A PC without a Character Sheet, a monster and the Lair look as they did.
@@ -1462,7 +1462,7 @@ test('Place in the Turn box puts a PC’s spell at the mouse once a monster’s 
     const options = turnOptionsOf(dm)
     await turnTo(dm, 'Bran')
     await row(dm, 'Wyrm 1').click()
-    await expect(selectedDetails(dm)).toContainText('Wyrm 1')
+    await expect(detailsTab(dm)).toHaveText('Wyrm 1')
     await dm.keyboard.press('Escape')
     const place = options.getByRole('button', { name: 'Place Burning Hands' })
     await expectInside(options, place)
@@ -1575,7 +1575,7 @@ test('a PC is marked Concentrating by placing a concentration Spell from its she
     }, times)
     await nextTurn(1)
     // In the Turn box too, on Bran's turn, once he is deselected.
-    await selectedDetails(dm).getByRole('button', { name: 'Clear selection' }).click()
+    await clearSelection(dm).click()
     const inTurnBox = turnOptionsOf(dm)
     await inTurnBox.getByRole('button', { name: 'Invisibility', exact: true }).click()
     const there = inTurnBox.getByRole('button', { name: 'Concentrate on Invisibility' })

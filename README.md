@@ -116,8 +116,8 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
 11. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
     sheet…** in its Details, or press **PC from sheet…** under Add PC to make a PC from the PDF; during Combat that
     PC joins it, with the cursor in its initiative box. Players never see any of it. The Details then show the PC's
-    Combat options first, in and out of Combat, and the rest of the Character Sheet below them. On the PC's turn, with
-    nothing selected, the Turn box under the Combat Tracker shows the same Combat options, above any Legendary and Lair actions.
+    Combat options first, in and out of Combat, and the rest of the Character Sheet below them. On the PC's turn
+    the Turn box under the Combat Tracker shows the same Combat options, above any Legendary and Lair actions.
     - **Charges.** The Combat options are the PC's spell slots, actions, bonus actions, reactions and other limited-use
       features, each with its Charges and when they come back. Up to 6 Charges are round pips: click one to spend, click the
       last filled one to restore it. More than 6 are a number of what is left, with − and + and a box to type in. Spent

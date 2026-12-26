@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, inside, onTopAt, right, windowBox } from './boxes'
-import { combatColumn, combatColumnCard, openTurnSection, panelButton, selectedDetails, selectedDetailsBox, turnBar, turnBox, turnSection, turnSectionBar } from './dmPanels'
+import { combatColumn, combatColumnCard, openTurnSection, panelButton, selectedDetails, selectedDetailsBox, turnBar, turnBox, turnSection, turnSectionBar, detailsTab } from './dmPanels'
 import { mapFollowed, resizeDm, withApp } from './electronApp'
 import { dispatch, onScreen } from './pixels'
 import { solidPng } from './pngFixture'
@@ -117,7 +117,7 @@ test('Traits, Legendary and Lair are bars with a count that open on a click, and
 
     // The DM's choice stays: on later turns, and while the Details are in the Turn box's place.
     await row(dm, 'Goblin 1').locator('.row-name').click()
-    await expect(selectedDetails(dm)).toContainText('Goblin 1')
+    await expect(detailsTab(dm)).toHaveText('Goblin 1')
     await dm.keyboard.press('Escape')
     await expectOpen(dm, { Traits: true, Legendary: false, Lair: true })
     await turnTo(dm, 'Goblin')
