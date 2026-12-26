@@ -1,5 +1,6 @@
 import { MapPinIcon } from '@phosphor-icons/react'
 import { useContext, useEffect, useMemo, useState } from 'react'
+import { spellTitle } from '../../../core/spells'
 import { api } from '../api'
 import { firstHits, headingsOf, hitKind, placeableOf, searchNotes, type PlaceableEntry, type SearchHit, type SearchableNote } from './noteMatch'
 import { useEscape } from './dialogs'
@@ -54,6 +55,9 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
     const notes = paths.map((path) => read.get(path) ?? { path, headings: [] })
     return firstHits(searchNotes(query, notes, inText, library.entries))
   }, [paths, read, query, inText, library.entries])
+  const spells = useMemo(() => library.entries.flatMap((e) => (e.kind === 'Spell' ? [e.spell] : [])), [library.entries])
+  /** What a row is called; a Spell as the Library drawer shows it, with its source when another has the same name. */
+  const titleOf = (hit: SearchHit) => (!('entry' in hit) ? nameOf(hit.path) : hit.entry.kind === 'Spell' ? spellTitle(hit.entry.spell, spells) : hit.entry.name)
   const picked = Math.min(at, hits.length - 1)
   const pick = (hit: SearchHit, inDrawer = false) => {
     onClose()
@@ -129,6 +133,7 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
       <ul className="list" role="listbox" id="note-search-hits" aria-label="Found">
         {hits.map((hit, i) => {
           const entry = placeableOf(hit)
+          const title = titleOf(hit)
           return (
             <li
               key={'entry' in hit ? `@${hit.entry.kind}:${hit.entry.id}` : `${hit.path}#${hit.heading ?? ''}:${hit.line ?? ''}`}
@@ -139,11 +144,14 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => pick(hit, e.shiftKey)}
             >
+              <span className="note-search-name">{title}</span>
+              <span className="note-search-where muted">{'entry' in hit ? '' : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>
+              <span className="note-search-kind muted">{hitKind(hit)}</span>
               {entry && (
                 <button
                   className="icon small"
-                  aria-label={`Place ${entry.name}`}
-                  title={`Place ${entry.name} (Ctrl+Enter)\nThen click the Map. Esc cancels.`}
+                  aria-label={`Place ${title}`}
+                  title={`Place ${title} (Ctrl+Enter)\nThen click the Map. Esc cancels.`}
                   onClick={(e) => {
                     // Not a click on the row, which opens the item.
                     e.stopPropagation()
@@ -153,9 +161,6 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
                   <MapPinIcon size={14} />
                 </button>
               )}
-              <span className="note-search-name">{'entry' in hit ? hit.entry.name : nameOf(hit.path)}</span>
-              <span className="note-search-where muted">{'entry' in hit ? '' : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>
-              <span className="note-search-kind muted">{hitKind(hit)}</span>
             </li>
           )
         })}

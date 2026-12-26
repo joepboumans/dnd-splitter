@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { box, inside, right, windowBox, type Box } from './boxes'
-import { closeLibrary, libraryDrawer, openLibrary, pickTool, selectedDetails, toolButton } from './dmPanels'
-import { clickMap, openNarrowCombatTracker, resizeDm, settled, withApp } from './electronApp'
+import { closeLibrary, libraryDrawer, openLibrary, openNotes, openTableViewSettings, pickTool, selectedDetails, toolButton } from './dmPanels'
+import { clickMap, mapPoint, openNarrowCombatTracker, resizeDm, settled, startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -26,8 +26,10 @@ async function searchFor(dm: Page, query: string, first = query) {
 interface Placed {
   tokens: string[]
   markers: string[]
+  sizes: number[]
   origins: { x: number; y: number }[]
   recent: readonly string[]
+  ruler: boolean
 }
 
 /** A 700 x 700 Map; `placed` reads what is on it, and the Recent Spells. */
@@ -36,11 +38,28 @@ async function arena(dm: Page) {
   await dm.evaluate(async (bytes) => {
     const api = window.dndSplitter
     const seen = window as unknown as { placed: Placed }
-    api.onDmModel((m) => (seen.placed = { tokens: m.tokens.map((t) => t.name), markers: m.effectMarkers.filter((e) => !e.placer).map((e) => e.label), origins: m.effectMarkers.map((e) => e.origin), recent: m.recentSpells }))
+    api.onDmModel((m) => (seen.placed = { tokens: m.tokens.map((t) => t.name), markers: m.effectMarkers.filter((e) => !e.placer).map((e) => e.label), sizes: m.effectMarkers.map((e) => e.sizeFt), origins: m.effectMarkers.map((e) => e.origin), recent: m.recentSpells, ruler: !!m.ruler }))
     await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
     await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
   }, [...solidPng(700, 700, [40, 60, 40])])
   return { placed: () => dm.evaluate(() => (window as unknown as { placed: Placed }).placed) }
+}
+
+/** Puts a Mage on the Map, not selected. */
+async function addMage(dm: Page, x: number, y: number) {
+  await dm.evaluate((at) => window.dndSplitter.dispatch({ type: 'addToken', statBlock: { id: 'mage', name: 'Mage', size: 'medium', ac: 12, hp: 40, speed: '30 ft.' }, at }), { x, y })
+}
+
+/** Waits until every Command the DM View sent so far is done: the Token added here comes after them. */
+async function afterEveryCommand(dm: Page, placed: () => Promise<Placed>) {
+  await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addToken', statBlock: { id: 'last', name: 'Last', size: 'medium', ac: 10, hp: 1, speed: '30 ft.' }, at: { x: 665, y: 665 } }))
+  await expect.poll(async () => (await placed()).tokens).toContain('Last 1')
+}
+
+/** How far the last placed Effect Marker starts from a point of the Map, in Squares. */
+async function squaresFrom(placed: () => Promise<Placed>, x: number, y: number) {
+  const origin = (await placed()).origins.at(-1)!
+  return Math.hypot(origin.x - x, origin.y - y) / 70
 }
 
 // The button and the key (#343) do the same: `place` is how the DM asks for it on the picked row.
@@ -65,8 +84,11 @@ for (const [way, place] of WAYS) {
       await expect.poll(placed).toMatchObject({ tokens: ['Goblin 1'] })
       await dm.keyboard.press('Escape')
       await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
-      await clickMap(dm, 455, 455)
-      await expect.poll(placed).toMatchObject({ tokens: ['Goblin 1'] })
+      // The next click on the Map selects the Goblin, and nothing more is placed.
+      await clickMap(dm, 245, 245)
+      await expect(selectedDetails(dm)).toContainText('Goblin')
+      await afterEveryCommand(dm, placed)
+      expect((await placed()).tokens).toEqual(['Goblin 1', 'Last 1'])
     }))
 }
 
@@ -75,7 +97,7 @@ for (const [way, place] of WAYS) {
     withApp(async (_app, dm) => {
       const { placed } = await arena(dm)
       // A built-in Spell. The caster is the selected Token.
-      await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addToken', statBlock: { id: 'mage', name: 'Mage', size: 'medium', ac: 12, hp: 40, speed: '30 ft.' }, at: { x: 105, y: 385 } }))
+      await addMage(dm, 105, 385)
       await expect.poll(placed).toMatchObject({ tokens: ['Mage 1'] })
       await clickMap(dm, 105, 385)
       await expect(selectedDetails(dm)).toContainText('Mage')
@@ -90,7 +112,20 @@ for (const [way, place] of WAYS) {
       await expect(libraryDrawer(dm)).toHaveCount(0)
       await dm.keyboard.press('Escape')
       await expect(toolButton(dm, 'Ruler')).toHaveAttribute('aria-pressed', 'true')
+      // The mouse measures again on the Map, and nothing is placed.
+      const [from, to] = [await mapPoint(dm, 245, 175), await mapPoint(dm, 455, 175)]
+      await dm.mouse.move(from.x, from.y)
+      await dm.mouse.down()
+      await dm.mouse.move(to.x, to.y, { steps: 4 })
+      await dm.mouse.up()
+      await expect.poll(async () => (await placed()).ruler).toBe(true)
+      await afterEveryCommand(dm, placed)
       expect(await placed()).toMatchObject({ markers: [], recent: [] })
+      // The Mage casts again.
+      await pickTool(dm, 'Select')
+      await clickMap(dm, 105, 385)
+      await expect(selectedDetails(dm)).toContainText('Mage')
+      await pickTool(dm, 'Ruler')
 
       await searchFor(dm, 'Burning Hands')
       await place(dm, 'Burning Hands')
@@ -98,10 +133,136 @@ for (const [way, place] of WAYS) {
       await clickMap(dm, 455, 385)
       await expect.poll(placed).toMatchObject({ markers: ['Burning Hands'], recent: ['Burning Hands'] })
       // The cone starts at the Mage, not at the mouse.
-      const [origin] = (await placed()).origins
-      expect(Math.hypot(origin.x - 105, origin.y - 385)).toBeLessThanOrEqual(71)
+      expect(await squaresFrom(placed, 105, 385)).toBeLessThanOrEqual(1.01)
     }))
 }
+
+test('in Combat with nothing selected, a Spell from Search all starts at the Token whose turn it is (#343)', () =>
+  withApp(async (_app, dm) => {
+    const { placed } = await arena(dm)
+    await addMage(dm, 105, 385)
+    await expect.poll(placed).toMatchObject({ tokens: ['Mage 1'] })
+    await startCombat(dm)
+    await expect(selectedDetails(dm)).toHaveCount(0)
+    await searchFor(dm, 'Burning Hands')
+    await dm.keyboard.press('Control+Enter')
+    await expect(searchBox(dm)).toHaveCount(0)
+    await clickMap(dm, 455, 385)
+    await expect.poll(placed).toMatchObject({ markers: ['Burning Hands'] })
+    expect(await squaresFrom(placed, 105, 385)).toBeLessThanOrEqual(1.01)
+  }))
+
+test('placing from Search all while placing starts over with the new item, and one Esc ends it (#343)', () =>
+  withApp(async (_app, dm) => {
+    const { placed } = await arena(dm)
+    const start = async (name: string) => {
+      await searchFor(dm, name)
+      await dm.keyboard.press('Control+Enter')
+      await expect(searchBox(dm)).toHaveCount(0)
+    }
+    const inHand = (tool: 'Select' | 'Ruler') => expect(toolButton(dm, tool)).toHaveAttribute('aria-pressed', 'true')
+    /** What is being placed, as the options above the Hotbar say it. */
+    const placing = (options: 'Place Token' | 'Place Area') => expect(dm.getByRole('region', { name: `${options} options` })).toBeVisible()
+
+    // A Spell over a Stat Block: Esc goes to Select, not to placing Tokens with nothing to place.
+    await start('Goblin')
+    await placing('Place Token')
+    await start('Fireball')
+    await placing('Place Area')
+    await dm.keyboard.press('Escape')
+    await inHand('Select')
+    await start('Goblin')
+    await placing('Place Token')
+    await start('Fireball')
+    await placing('Place Area')
+    await clickMap(dm, 245, 245)
+    await expect.poll(placed).toMatchObject({ tokens: [], markers: ['Fireball'] })
+    await dm.keyboard.press('Escape')
+    await inHand('Select')
+
+    // A Stat Block over a Spell.
+    await start('Fireball')
+    await placing('Place Area')
+    await start('Goblin')
+    await placing('Place Token')
+    await clickMap(dm, 525, 525)
+    await expect.poll(placed).toMatchObject({ tokens: ['Goblin 1'], markers: ['Fireball'] })
+    await dm.keyboard.press('Escape')
+    await inHand('Select')
+
+    // A Spell over a Spell: Esc goes to the tool used before the first.
+    await pickTool(dm, 'Ruler')
+    await start('Fireball')
+    await placing('Place Area')
+    await start('Burning Hands')
+    await dm.keyboard.press('Escape')
+    await inHand('Ruler')
+    await afterEveryCommand(dm, placed)
+    expect(await placed()).toMatchObject({ tokens: ['Goblin 1', 'Last 1'], markers: ['Fireball'] })
+  }))
+
+for (const [name, open] of [['Library', openLibrary], ['Notes', openNotes]] as const) {
+  test(`with the ${name} drawer open, placing from Search all leaves it open; Esc ends the placing first, then closes it (#343)`, () =>
+    withApp(async (_app, dm) => {
+      const { placed } = await arena(dm)
+      const drawer = await open(dm)
+      await searchFor(dm, 'Goblin')
+      await dm.keyboard.press('Control+Enter')
+      await expect(searchBox(dm)).toHaveCount(0)
+      await expect(drawer).toBeVisible()
+      await clickMap(dm, 105, 245)
+      await expect.poll(placed).toMatchObject({ tokens: ['Goblin 1'] })
+      await dm.keyboard.press('Escape')
+      await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+      await expect(drawer).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(drawer).toHaveCount(0)
+    }))
+}
+
+for (const [kind, item] of [['Stat Block', 'Goblin'], ['Spell', 'Fireball']]) {
+  test(`placing a ${kind} from Search all closes the Fog Edge and Backdrop menu, so one Esc ends the placing (#343)`, () =>
+    withApp(async (_app, dm) => {
+      await arena(dm)
+      await (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
+      const menu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
+      await expect(menu).toBeVisible()
+      await searchFor(dm, item)
+      await dm.keyboard.press('Control+Enter')
+      await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
+      await expect(menu).toHaveCount(0)
+      await dm.keyboard.press('Escape')
+      await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    }))
+}
+
+test('two Spells with one name show their source in Search all, as in the Library, and Place says which (#343)', () =>
+  withApp(async (_app, dm) => {
+    const { placed } = await arena(dm)
+    await dm.evaluate(async () => {
+      await window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Zorb Burst', shape: 'sphere', size: 20, source: 'XPHB' } })
+      await window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Zorb Burst', shape: 'sphere', size: 10, source: 'Homebrew' } })
+    })
+    // The Library is read again when its drawer closes.
+    await openLibrary(dm)
+    await closeLibrary(dm)
+    await searchFor(dm, 'zorb burst', 'Zorb Burst')
+    const search = searchBox(dm)
+    const options = search.getByRole('option')
+    await expect(options).toHaveCount(2)
+    for (const title of ['Zorb Burst · XPHB', 'Zorb Burst · Homebrew']) {
+      const row = options.filter({ hasText: title })
+      const name = row.getByText(title, { exact: true })
+      await expect(name).toBeVisible()
+      expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await expect(row.getByRole('button', { name: `Place ${title}`, exact: true })).toBeVisible()
+    }
+    await settled(dm)
+    if (shots) await search.screenshot({ path: `${shots}/search-place-same-name.png` })
+    await search.getByRole('button', { name: 'Place Zorb Burst · Homebrew', exact: true }).click()
+    await clickMap(dm, 245, 245)
+    await expect.poll(placed).toMatchObject({ markers: ['Zorb Burst'], sizes: [10], recent: ['Zorb Burst'] })
+  }))
 
 test('a Note, Image, Lair Actions or Condition has no Place in Search all, and Ctrl+Enter leaves the search open; Esc cancels placing also when a Note had the cursor (#343)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-search-place-e2e-'))
@@ -156,7 +317,7 @@ test('a Note, Image, Lair Actions or Condition has no Place in Search all, and C
   }
 })
 
-test('Place in Search all looks like the Library’s, first in its row, with every name lined up, long ones cut short, at 1280x800 (#343)', async () => {
+test('Place in Search all looks like the Library’s, last in its row, with every name and kind lined up, long names cut short, at 1280x800 (#343)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-search-place-e2e-'))
   writeFileSync(join(folder, 'Goblin plans.md'), '# Ambush\n')
   try {
@@ -191,7 +352,7 @@ test('Place in Search all looks like the Library’s, first in its row, with eve
       const checkRows = async () => {
         const list = await box(search.getByRole('listbox', { name: 'Found' }))
         const rows = await options.all()
-        const seen: { row: Box; name: Box; place: boolean }[] = []
+        const seen: { row: Box; name: Box; kind: Box; place: boolean }[] = []
         for (const option of rows) {
           const row = await box(option)
           const name = await box(option.locator('.note-search-name'))
@@ -204,12 +365,16 @@ test('Place in Search all looks like the Library’s, first in its row, with eve
           if (placeable) {
             const at = await box(place)
             expect(inside(at, row)).toBe(true)
-            expect(right(at)).toBeLessThanOrEqual(name.x)
+            expect(right(kind)).toBeLessThanOrEqual(at.x)
+            expect(right(row) - right(at)).toBeLessThan(10)
           }
-          seen.push({ row, name, place: placeable })
+          // The name is first, flush left.
+          expect(name.x - row.x).toBeLessThan(10)
+          seen.push({ row, name, kind, place: placeable })
         }
-        for (const [i, { row, name }] of seen.entries()) {
-          // Every name starts at the same place, with a Place before it or not, and every row is as tall.
+        for (const [i, { row, name, kind }] of seen.entries()) {
+          // Every name starts and every kind ends at the same place, with a Place after it or not, and every row is as tall.
+          expect(Math.abs(right(kind) - right(seen[0].kind))).toBeLessThan(0.5)
           expect(name.x).toBeCloseTo(seen[0].name.x, 0)
           expect(row.height).toBeCloseTo(seen[0].row.height, 0)
           if (i > 0) expect(row.y).toBeGreaterThanOrEqual(seen[i - 1].row.y + seen[i - 1].row.height - 0.5)

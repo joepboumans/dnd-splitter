@@ -115,6 +115,10 @@ describe('placing a spell from a Character Sheet', () => {
     // An area from a Stat Block goes back to Select.
     expect(toolBeforePlacing('area', { effect: areaEffectOfSpell(burningHands), casterTokenId: 'token-mage' })).toBe('select')
   })
+
+  it('goes back to Select when picked while placing a Stat Block, which picking the Spell ends', () => {
+    expect(toolBeforePlacing('token', null)).toBe('select')
+  })
 })
 
 describe('a Spell search result', () => {

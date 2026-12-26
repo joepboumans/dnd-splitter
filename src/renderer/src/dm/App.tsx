@@ -743,9 +743,19 @@ export function App() {
 
   /** Place on a row of Search all (#343): what the Library drawer's Place does. */
   const placeSearched = (entry: PlaceableEntry) => {
-    if (entry.kind === 'Spell') return placeSpell(entry.spell)
-    const statBlock = library?.statBlocks.find((s) => s.id === entry.id)
-    if (statBlock) void placeFromLibrary(statBlock)
+    // As opening the drawer does, or the first Esc would close that menu and not end the placing.
+    arrange((now) => (now.panel === 'fogEdge' ? closePanel(now) : now))
+    switch (entry.kind) {
+      case 'Spell':
+        return placeSpell(entry.spell)
+      case 'Stat Block': {
+        const statBlock = library?.statBlocks.find((s) => s.id === entry.id)
+        if (statBlock) void placeFromLibrary(statBlock)
+        return
+      }
+      default:
+        entry satisfies never
+    }
   }
 
   // Drop selections that no longer exist (after undo, delete or opening another Project).
