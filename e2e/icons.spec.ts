@@ -3,20 +3,21 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, effectMarkersButton, effectMarkersMenu, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openTableViewSettings, toolButton, toolOptions, toolRail } from './dmPanels'
-import { openConditionsBox, putCondition, settled, showTableViewWindow, withApp } from './electronApp'
+import { closeNotes, effectMarkersButton, effectMarkersMenu, hotbar, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openTableViewSettings, toolButton, toolOptions, dock } from './dmPanels'
+import { openConditionsBox, panClear, putCondition, settled, showTableViewWindow, withApp } from './electronApp'
 import { drawingIn, iconFaults, phosphor } from './icons'
 import { pickFile } from './notionExport'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
 
-test('the Tool Rail and the Send box wear the Phosphor icons the DM approved, with Select and Cone still Lucide in a matching line (#419)', () =>
+test('the Hotbar, the Dock and the Send box wear the Phosphor icons the DM approved, with Select and Cone still Lucide in a matching line (#419)', () =>
   withApp(async (_app, dm) => {
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Crypt' }), png)
-    const rail = toolRail(dm)
     const approved = {
+      Undo: 'arrow-u-up-left',
+      Redo: 'arrow-u-up-right',
       'Table View': 'corners-out',
       Path: 'footprints',
       Polygon: 'polygon',
@@ -25,13 +26,14 @@ test('the Tool Rail and the Send box wear the Phosphor icons the DM approved, wi
       Fog: 'cloud-fog',
       Ping: 'broadcast',
       Ruler: 'ruler',
+      'On this Map': 'stack',
       'Combat Tracker': 'sword',
       Library: 'books',
       Notes: 'notebook',
       'Table View settings': 'sliders-horizontal',
     }
     for (const [name, icon] of Object.entries(approved)) {
-      const button = rail.getByRole('button', { name, exact: true })
+      const button = hotbar(dm).or(dock(dm)).getByRole('button', { name, exact: true })
       expect(await drawingIn(button), name).toBe(await phosphor(icon))
       expect((await button.locator('svg').boundingBox())!.width, name).toBe(20)
     }
@@ -40,12 +42,12 @@ test('the Tool Rail and the Send box wear the Phosphor icons the DM approved, wi
     await expect(select).toHaveClass(/lucide-mouse-pointer-2/)
     await expect(select).toHaveAttribute('stroke-width', '1.5')
 
-    // The Effect Markers menu, and the rail button showing the one picked.
+    // The Effect Markers menu, and its button showing the one picked.
     await effectMarkersButton(dm).click()
     const menu = effectMarkersMenu(dm)
     for (const [name, icon] of Object.entries({ Sphere: 'circle', Line: 'minus', Cube: 'cube' }))
       expect(await drawingIn(menu.getByRole('menuitemradio', { name, exact: true })), name).toBe(await phosphor(icon))
-    if (shots) await dm.screenshot({ path: `${shots}/icons-rail.png` })
+    if (shots) await dm.screenshot({ path: `${shots}/icons-hotbar.png` })
     await dm.keyboard.press('Escape')
     await pickEffectMarkerTool(dm, 'Cone')
     const cone = effectMarkersButton(dm).locator('svg')
@@ -55,7 +57,6 @@ test('the Tool Rail and the Send box wear the Phosphor icons the DM approved, wi
     await showTableViewWindow(dm)
     const sendBox = dm.getByRole('region', { name: 'Send box' })
     expect(await drawingIn(sendBox.getByRole('button', { name: 'Send to table' }))).toBe(await phosphor('paper-plane-tilt'))
-    expect(await drawingIn(sendBox.getByRole('button', { name: 'Undo' }))).toBe(await phosphor('arrow-u-up-left'))
     expect(await iconFaults(dm)).toEqual([])
   }))
 
@@ -91,7 +92,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
         },
         { png, notes },
       )
-      // The Combat Tracker, the Detail window, and an Effect Marker's box with hide and delete.
+      // The Combat Tracker, the Details, and an Effect Marker's box with hide and delete.
       const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
       await expect(tracker).toBeVisible()
       await icon(tracker.getByRole('button', { name: 'Start combat' }), 'sword')
@@ -111,7 +112,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('effect-marker-box')
       await dm.keyboard.press('Escape')
 
-      // The right panel: a selected Area, the Fog brush's steps, and turning a Map Piece.
+      // Under the Dock and above the Hotbar: a selected Area, the Fog brush's steps, and turning a Map Piece.
       await selectArea(dm, 'Tomb')
       await icon(selectedArea(dm).getByRole('button', { name: 'Clear selection' }), 'x')
       await clean('selected-area')
@@ -153,6 +154,10 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('start-combat')
       await icon(start.getByRole('button', { name: 'Group (G)' }), 'link-simple')
       await start.getByRole('button', { name: /^Begin/ }).click()
+      // Aria is still selected, which keeps its Details in the Turn box's place.
+      await expect(start).toHaveCount(0)
+      await expect(selectedDetails(dm)).toBeVisible()
+      await dm.keyboard.press('Escape')
       await expect(dm.getByRole('region', { name: 'Turn box' })).toBeVisible()
       await icon(tracker.getByRole('button', { name: 'Group', exact: true }), 'link-simple')
       await clean('combat')
@@ -194,7 +199,8 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('notes-tree-folded')
       await closeNotes(dm)
 
-      // A Note window, and the two dialogs on the rail.
+      // A Note window, and the two dialogs from the Dock.
+      await panClear(dm, 500, 500)
       await dm.getByRole('button', { name: 'Note Pin Crypt' }).click()
       const noteWindow = dm.getByRole('dialog', { name: 'Note window Crypt' })
       await icon(noteWindow.getByRole('button', { name: 'Light the torches' }), 'check')

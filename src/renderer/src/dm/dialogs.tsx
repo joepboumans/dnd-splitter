@@ -192,7 +192,7 @@ export function FileDialog({
   /** Runs an action that may switch Project or Notes folder, asking first about unsaved Note edits. */
   switchProject: (action: () => Promise<DispatchResponse>) => Promise<DispatchResponse>
   onChooseNotesFolder: () => Promise<DispatchResponse>
-  /** Opens Appearance, which lives here rather than on the Tool Rail (ADR-0033). */
+  /** Opens Appearance, which lives here rather than on the Dock (ADR-0033). */
   onAppearance: () => void
   onClose: () => void
 }) {

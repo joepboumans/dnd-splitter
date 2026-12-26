@@ -51,9 +51,14 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   frame included; the second needs a screen at least that big. It judges nothing itself, and fails only when it can't
   reach a screen: that picture is called `…-FAILED-…`. Without `E2E_SHOTS` it is skipped. When you add a screen, menu or
   dialog, add a stop for it.
+- **Whether the panels fit**: `e2e/frameFits.spec.ts` opens every tool's options beside everything under the Dock, in and out of
+  Combat, with the longest texts, and fails when one panel covers another or cuts off a text. A new fixed panel goes in its list.
 - **The Map's pictures** are the same for what is drawn on the Map, on both screens, a light and a dark Map and every
   ready-made Theme: `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/forgedMapPictures.spec.ts` (3 to 8 minutes). Look
   at the contact sheets in `<folder>/sheets`. When you add something drawn on the Map, put it in one of its scenes.
+- **The floating frame's pictures** are the same for the DM View's fixed panels: every place, Combat with 8 Combatants, each tool's
+  options, the Send box, an empty Project and the guided tour, at both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/floatingFramePictures.spec.ts` (2 minutes).
 - **The Turn Order Strip's pictures** are the same for the Strip on the Table View window: fights of 5, 14 and 20
   Combatants and one with Groups, on every edge, flipped, upright and turned:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/turnOrderStripPictures.spec.ts` (2 minutes). When you change what a
@@ -82,8 +87,8 @@ Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in 
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
 images. Reach the tools and their options, the Library, Notes, File, Table View settings, the Areas and Effect Markers
-lists and the Details of a selected Token through `e2e/dmPanels.ts`, never by naming the Tool Rail, the right panel or
-the Detail window: when one of those moves, only that file changes. A spec about one of them itself may name it.
+lists and the Details of a selected Token through `e2e/dmPanels.ts`, never by naming the Hotbar, the Dock, what is under
+it or the Combat column: when one of those moves, only that file changes. A spec about one of them itself may name it.
 
 ## Waiting
 

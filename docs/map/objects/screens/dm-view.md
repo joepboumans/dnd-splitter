@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-25 f7fe642
+status: verified: 2026-12-26 5e50e1b
 title: DM View
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -10,7 +10,7 @@ description: "The DM window: full Map and all controls."
 
 # DM View
 
-The DM's window: the whole Open Map, the tool rail, panels and drawers (`App` in `src/renderer/src/dm/App.tsx`,
+The DM's window: the whole Open Map, and over it the Combat column, Map tabs, Dock, Hotbar and Send box (`App` in `src/renderer/src/dm/App.tsx`,
 loaded from `dm.html`).
 
 ## Why this shape
@@ -18,39 +18,49 @@ loaded from `dm.html`).
 It holds no Project state of its own. It sends Commands over IPC and draws the `DmViewModel` that main broadcasts
 after each one (not after each step of a marker or Ruler drag, which only players need), so a crash or reload loses
 nothing. Only drag previews are local, and they use the same `grid.ts` as Session so they match what is stored. No top
-bar (ADR-0033): tools sit on the rail.
+bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 
 ## Shape
 
 - `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
 - What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
-  opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Detail window is
-  open while the selection has something to show in it (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
+  opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Details are
+  open, in the Turn box's place, while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
+- Where each is: the Combat column (`CombatTracker.tsx`, under it `TurnBox.tsx` or `Details.tsx`) on the left, the Map tabs right of
+  it, the Dock (`Dock.tsx`) at the top right with what it opens under it, the Hotbar at the bottom centre and the Send box
+  (`SendBox.tsx`) at the bottom right. None covers another: `widestPanels` in `panelArrangement.ts` narrows the Combat column and
+  what is under the Dock where a tool's options need the room. `e2e/frameFits.spec.ts` checks every combination.
 - Keyboard handler in `App.tsx`, with the help overlay's list above it (`HELP_SECTIONS`); the tool rows in that list come
-  from the rail (`toolHelp` in `src/renderer/src/dm/help.ts`).
-- Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`. Map Pieces and Calibrate
-  (`MAP_SETUP_TOOLS`) are off the rail, in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
-- Those two are only used with their options in view: a drawer opening in the right panel's place goes back to Select,
-  and picking them asks first when the drawer it closes has unsaved edits (`showRightPanel`).
+  from the tools' own list (`toolHelp` in `src/renderer/src/dm/help.ts`).
+- Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`, drawn by `src/renderer/src/dm/Hotbar.tsx`
+  after Undo and Redo. Map Pieces and Calibrate (`MAP_SETUP_TOOLS`) are not in the Hotbar but in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
+- One thing at a time sits right above the Hotbar: the options of the tool in hand, or the Map box of an Effect
+  Marker selected after it (`aboveHotbar` in `src/renderer/src/dm/contextPanel.ts`). A tool without a button in the Hotbar
+  (`hasHotbarButton`) keeps its options there. No drawer takes its place.
+- Where the Hotbar goes between the panels: `src/renderer/src/dm/hotbarPlace.ts`. It is centred with padding, never with
+  a CSS transform: that would move its fixed menu.
 - Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
   `src/renderer/src/dm/escape.ts` says what it does, and with focus in a drawer it closes the drawer. Every way to leave
   a drawer asks through `leaveDrawer`.
-- When a panel or a resize of the window changes the Map's column, `MapView` (`onHostResize`) fits the Map again until
-  the DM pans or zooms; then the view keeps its place in the column (`src/renderer/src/dm/stableView.ts`). A press on
-  the Map holds it still until the drag ends, or after a click until `DOUBLE_CLICK_MS` has passed (`settleView`, #216).
+- The Map fills the window (`.map-host`) and the panels lie over it in `.frame`, which lets clicks between them through
+  (ADR-0038). No panel moves the Map. `MapView` fits it when it opens and when the window changes size, until the DM pans
+  or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).
+- The first click of a double-click can open a panel under the pointer. So after a press on the Map the panels let clicks
+  through until the pointer moves or `DOUBLE_CLICK_MS` has passed (`awaitSecondClick` in `MapView`).
+- Both use the free area: `src/renderer/src/dm/freeArea.ts` lists the fixed panels and the edge each takes its room from
+  (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar. A new or moved fixed panel changes that list.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:76`, `:306`, `:312`, `:405`, `:601`, `:732`, `:737`, `:847`, `:924`, `:974`;
-`src/renderer/src/dm/panelArrangement.ts:10`, `:54`, `:63`; `src/renderer/src/dm/usePanelArrangement.ts:20`, `:28`, `:37`;
-`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:24`;
-`src/renderer/src/dm/MapTabs.tsx:150`; `src/main/index.ts:391`, `:117`;
-`src/renderer/src/dm/MapView.ts:56`, `:470`, `:500`, `:515`, `:558`; `src/renderer/src/dm/stableView.ts:16`, `:24`,
-`:32`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`;
-`src/core/types.ts:975`.
+Citations: `src/renderer/src/dm/App.tsx:79`, `:310`, `:316`, `:410`, `:611`, `:750`, `:859`, `:939`, `:1020`;
+`src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:125`; `src/renderer/src/dm/usePanelArrangement.ts:21`, `:33`, `:35`;
+`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:25`;
+`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:391`, `:117`;
+`src/renderer/src/dm/MapView.ts:98`, `:496`, `:506`, `:558`, `:983`; `src/renderer/src/dm/freeArea.ts:21`, `:52`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`, `:99`;
+`src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:985`.
 
 ## Connected to
 
-- **owns:** panels, drawers, tools, local drag previews.
+- **owns:** panels, drawers, tools, the guided tour (`tourSteps.ts`, which names each control it points at), local drag previews.
 - **owned-by:** main (the DM window).
 - **joins:** [Session](../project/session.md) through `api.dispatch` (`src/shared/api.ts:238`); [Theme](theme.md).
 - **looks-like-but-is-not:** the [Table View window](table-view-window.md), which draws from a different model.
@@ -71,4 +81,5 @@ Citations: `src/renderer/src/dm/App.tsx:76`, `:306`, `:312`, `:405`, `:601`, `:7
 ## See
 
 - Source: [`src/renderer/src/dm/App.tsx`](../../../../src/renderer/src/dm/App.tsx)
-- As built: [ADR-0033](../../../adr/0033-a-dm-screen-without-a-top-bar.md)
+- As built: [ADR-0033](../../../adr/0033-a-dm-screen-without-a-top-bar.md), and the places of its panels in
+  [ADR-0038](../../../adr/0038-the-map-fills-the-window.md)

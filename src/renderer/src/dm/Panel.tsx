@@ -1,7 +1,7 @@
 import { XIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 
-/** One section of the right panel. `onClose` adds a button that clears the selection. */
+/** One section of what opens under the Dock or above the Hotbar, or of the Details. `onClose` adds a button that clears the selection. */
 export function Panel({ title, label, onClose, children }: { title: ReactNode; label: string; onClose?: () => void; children: ReactNode }) {
   return (
     <section className="panel" aria-label={label}>

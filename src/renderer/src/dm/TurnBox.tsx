@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react'
+import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { CastleTurretIcon, CrownIcon, SwordIcon, UserIcon } from '@phosphor-icons/react'
 import { turnBox, type TurnBox as TurnBoxView, type TurnBoxRow, type TurnBoxSection } from '../../../core/turnBox'
 import type { CombatantView, DmViewModel } from '../../../core/types'
@@ -12,9 +12,9 @@ import { PlaceEffectContext } from './placeEffect'
 import { PlaceButtons } from './StatBlockView'
 
 /**
- * The Turn box floating in the Map's top-right corner during Combat (ADR-0024, ADR-0033): the active Combatant at its
+ * The Turn box under the Combat Tracker during Combat, while nothing with Details is selected (ADR-0024, ADR-0038): the active Combatant at its
  * top, then its Actions and Traits (a PC's Combat options, when it has a Character Sheet) and every Legendary and Lair action stacked, one line each; it scrolls inside when
- * longer than the Map leaves room for. The active Combatant's part (Who, Actions, Traits, Combat options) reads as one accent card;
+ * longer than the Combat column leaves room for. The active Combatant's part (Who, Actions, Traits, Combat options) reads as one accent card;
  * Legendary and Lair, which apply on every turn, follow a divider under heading bars in their own colour (#227). Live,
  * like the Combat Tracker: it is drawn from every model as it arrives.
  */
@@ -36,11 +36,10 @@ const SECTIONS: Record<TurnBoxSection['title'], { className: string; Icon?: Inte
 /** The Who's icon, as in the Combat Tracker's rows. */
 const WHO_ICONS: Record<CombatantView['kind'], InterfaceIcon> = { monster: SwordIcon, pc: UserIcon, lair: CastleTurretIcon }
 
-/** An open pop-over: which line, and where on the page it shows. */
+/** An open pop-over: which line, and where on the page that is. */
 interface Popover {
   key: string
-  top: number
-  left: number
+  line: DOMRect
 }
 
 /** The Turn box for one turn: the Who on top, the lines under it. */
@@ -49,8 +48,7 @@ function TurnBoxForTurn({ turn, dispatch }: { turn: TurnBoxView; dispatch: Dispa
   usePopoverEscape(() => setPopover(null), popover !== null)
   const toggle = (key: string, line: HTMLElement) => {
     if (popover?.key === key) return setPopover(null)
-    const rect = line.getBoundingClientRect()
-    setPopover({ key, top: rect.bottom + 2, left: rect.left })
+    setPopover({ key, line: line.getBoundingClientRect() })
   }
   return (
     <div className="turn-box" role="region" aria-label="Turn box">
@@ -163,11 +161,24 @@ function Row({
       <button type="button" className="turn-line-text" aria-expanded={open} title={`${feature.name}: click for its full text`}>
         <b>{feature.name}</b> <span className="muted">{summary}</span>
       </button>
-      {open && (
-        <div className="turn-popover" role="dialog" aria-label={feature.name} style={{ top: popover.top, left: popover.left }}>
-          <b>{feature.name}.</b> {feature.text}
-        </div>
-      )}
+      {open && <FullText line={popover.line} name={feature.name} text={feature.text} />}
+    </div>
+  )
+}
+
+/** A line's full text: under the line, or above it where there is more room, and scrolling where it is longer than that. */
+function FullText({ line, name, text }: { line: DOMRect; name: string; text: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const { style, offsetHeight } = ref.current!
+    const [above, below] = [line.top - 10, window.innerHeight - line.bottom - 10]
+    if (offsetHeight <= below || below >= above) style.top = `${line.bottom + 2}px`
+    else style.bottom = `${window.innerHeight - line.top + 2}px`
+    style.maxHeight = `${Math.max(above, below)}px`
+  }, [line])
+  return (
+    <div ref={ref} className="turn-popover" role="dialog" aria-label={name} style={{ left: line.left }}>
+      <b>{name}.</b> {text}
     </div>
   )
 }

@@ -17,7 +17,17 @@ function InverseTag() {
   )
 }
 
-export function AreasListPanel({ model, dispatch, setSelection }: { model: DmViewModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
+/** "On this Map" (GLOSSARY), under the Dock: the Areas and Effect Markers lists. */
+export function OnThisMap({ width, ...lists }: { width: number; model: DmViewModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
+  return (
+    <section className="dock-card on-this-map" aria-label="On this Map" style={{ width }}>
+      <AreasListPanel {...lists} />
+      <EffectMarkersListPanel {...lists} />
+    </section>
+  )
+}
+
+function AreasListPanel({ model, dispatch, setSelection }: { model: DmViewModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
   return (
     <Panel title={`Areas (${model.areas.filter((a) => a.revealed).length}/${model.areas.length} revealed)`} label="Areas">
       {model.areas.length === 0 && <p className="muted small">Draw an Area with the Polygon or Rectangle tool. New Areas start hidden.</p>}
@@ -62,7 +72,7 @@ function HiddenFromPlayersToggle({ marker, dispatch }: { marker: EffectMarkerVie
   )
 }
 
-export function EffectMarkersListPanel({ model, dispatch, setSelection }: { model: DmViewModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
+function EffectMarkersListPanel({ model, dispatch, setSelection }: { model: DmViewModel; dispatch: Dispatch; setSelection: (selection: Selection) => void }) {
   return (
     <Panel title={`Effect Markers (${model.effectMarkers.length})`} label="Effect Markers">
       {model.effectMarkers.length === 0 && <p className="muted small">Use the Sphere, Cone, Line or Cube tool (M) to place an Effect Marker.</p>}

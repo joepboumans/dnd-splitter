@@ -77,7 +77,7 @@ test('Token marks: the DM sees the turn ring, both screens show Wounds live, pla
     await expect.poll(() => labels(dm)).toEqual(['Graphics', 'Graphics', 'hpRing', 'label', 'marks', 'wounds'])
     await expect.poll(() => labels(player)).toEqual(['Graphics', 'Graphics', 'label', 'marks', 'wounds'])
 
-    // Outside Combat a kill reaches players on Send; the Health toggle is in the Token's detail window.
+    // Outside Combat a kill reaches players on Send; the Health toggle is in the Token's Details.
     await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).getByText('Goblin 1').click()
     await expect(goblin1.getByRole('button', { name: 'Hide the Health Description of Goblin 1' })).toHaveText(/Bloodied/)
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).fill('-4')

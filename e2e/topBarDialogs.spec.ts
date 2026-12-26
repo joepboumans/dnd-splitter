@@ -1,7 +1,7 @@
 import { renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { fileDialog, panelButton, rightPanel, tableViewSettingsDialog } from './dmPanels'
+import { closeOnThisMap, fileDialog, openOnThisMap, panelButton, tableViewSettingsDialog } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -10,9 +10,10 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
 
-    // Project files live behind the Tool Rail's File button, not in the sidebar; the window title carries the
+    // Project files live behind the Dock's File button, not in On this Map; the window title carries the
     // Project's name and save status (ADR-0033).
-    await expect(rightPanel(dm).getByRole('button', { name: 'Save as…' })).toHaveCount(0)
+    await expect((await openOnThisMap(dm)).getByRole('button', { name: 'Save as…' })).toHaveCount(0)
+    await closeOnThisMap(dm)
     await expect(dm).toHaveTitle('Dialog test — All changes saved')
 
     const file = fileDialog(dm)
@@ -50,7 +51,12 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
       await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } }))
       await expect(dm).toHaveTitle(/^Dialog test — Autosave failed/)
       await expect(dm.getByRole('alert')).toContainText('Autosave failed')
-      await expect(dot).toHaveCount(1)
+      // A red dot in the button's top right corner.
+      await expect(dot).toHaveCSS('background-color', 'rgb(243, 139, 168)')
+      const [d, b] = [(await dot.boundingBox())!, (await panelButton(dm, 'File').boundingBox())!]
+      expect([d.width, d.height]).toEqual([8, 8])
+      expect(b.x + b.width - d.x - d.width).toBeLessThan(6)
+      expect(d.y - b.y).toBeLessThan(6)
     } finally {
       rmSync(unsaved)
       renameSync(`${unsaved}-aside`, unsaved)
@@ -62,8 +68,10 @@ test('the Table View settings button opens its dialog', () =>
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
 
-    await expect(rightPanel(dm).getByRole('button', { name: 'Show Table View' })).toHaveCount(0)
-    await expect(rightPanel(dm).getByRole('group', { name: 'Grid' })).toHaveCount(0)
+    const lists = await openOnThisMap(dm)
+    await expect(lists.getByRole('button', { name: 'Show Table View' })).toHaveCount(0)
+    await expect(lists.getByRole('group', { name: 'Grid' })).toHaveCount(0)
+    await closeOnThisMap(dm)
 
     const settings = tableViewSettingsDialog(dm)
     await panelButton(dm, 'Table View settings').click()

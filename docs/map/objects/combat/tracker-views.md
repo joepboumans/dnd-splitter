@@ -23,7 +23,8 @@ hidden Health Description also hides that a monster is Dead.
 ## Shape
 
 - `combatView`, `combatConditions`, `tokenConditions`, `playerTokenWithMarks`, `stripView`, `healthMark`.
-- DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `DetailWindow.tsx`, `StartCombatDialog.tsx`. The Turn box
+- DM: `src/renderer/src/dm/CombatTracker.tsx`, `TurnBox.tsx`, `Details.tsx`, `StartCombatDialog.tsx`. The first three are
+  the Combat column (ADR-0038): the Details take the Turn box's place while a Token, PC or Lair is selected. The Turn box
   (`src/core/turnBox.ts`) shows a PC's Combat options from its [Character Sheet](character-sheet.md) on its turn.
   Outside Combat the tracker's header can rest all PCs (`restAllPcs`).
 - Players, in `src/renderer/src/player/`: `stripLayout.ts` places the cards (`handLayout`), `stripLook.ts` decides colours,
@@ -52,7 +53,7 @@ Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:
 
 | Surface | Role |
 |---|---|
-| DM View | Combat Tracker, Turn box, Detail window |
+| DM View | Combat Tracker, Turn box, Details |
 | Table View window | Turn Order Strip |
 
 ## See

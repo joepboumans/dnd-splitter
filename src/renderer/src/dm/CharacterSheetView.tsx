@@ -1,4 +1,4 @@
-// A PC's Character Sheet (#277) as the DM reads it in the Detail window: read-only but for the ticks of its prepared
+// A PC's Character Sheet (#277) as the DM reads it in the Details: read-only but for the ticks of its prepared
 // spells, laid out like a Stat Block. Its spell slots and limited-use features are in the Combat options instead
 // (CombatOptionsView.tsx).
 import { attackLine, byLevel, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'

@@ -109,13 +109,15 @@ flowchart TB
   rendererApi["renderer/src/api.ts<br/>window.dndSplitter"]
 
   subgraph dm["DM renderer (src/renderer/src/dm)"]
-    dmMain["main.tsx to App<br/>keyboard, dialogs, Tool Rail"]
-    dmArrangement["panelArrangement<br/>what is open where: drawers, right panel,<br/>Combat Tracker, Detail window, their widths"]
-    dmMap["MapView + tools<br/>Pixi scene, pointer input, previews, Paths"]
+    dmMain["main.tsx to App<br/>keyboard, dialogs, Dock"]
+    dmHotbar["Hotbar, hotbarPlace<br/>Undo, Redo and the tools; above them the tool's options<br/>or the selected Effect Marker's Map box"]
+    dmArrangement["panelArrangement<br/>what is open where: under the Dock,<br/>Combat Tracker, their widths, none over another"]
+    dmMap["MapView + tools<br/>Pixi scene over the whole window, pointer input, previews, Paths"]
+    dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
     dmWindows["NoteWindows<br/>Note windows over the DM Map:<br/>a Note, or a Library item (#337)"]
-    dmPanels["panels, Library drawer, Notes drawer, Combat Tracker,<br/>Turn box, Send box, Map box, Detail window"]
+    dmPanels["On this Map, selected Areas, Library drawer, Notes drawer, Combat column<br/>(Combat Tracker, Turn box or Details), Send box"]
     dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
 
@@ -138,12 +140,16 @@ flowchart TB
 
   dmMain --> dmMap
   dmMain --> dmArrangement
+  dmArrangement --> dmHotbar
+  dmMain --> dmFreeArea
+  dmMap --> dmFreeArea
   dmMain --> dmPins
   dmPins --> dmMap
   dmPins --> dmHandouts
   dmMain --> dmWindows
   dmWindows --> dmNotes
   dmWindows -- "Library item cards and editors" --> dmPanels
+  dmMain --> dmHotbar
   dmMain --> dmPanels
   dmPanels --> dmNotes
   dmMain --> rendererApi
@@ -278,7 +284,7 @@ flowchart LR
   note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that editLibrary() has LibraryStore make.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts;<br/>setMarkerTexture, chooseKeptUpload, createSpell and updateSpell do so with the Marker Texture.<br/>library:edit deleteCustomCondition and deleteSpell have the Session keep the icon or Marker Texture<br/>for what is already placed. library:choose-folder gives the Session the new Library's icons and Marker Textures.<br/>Open5e progress, import-files-picked and library:intake<br/>(what opening a Project added, ADR-0036) are main-to-renderer events.<br/>library:resolve-clashes sends only choices; LibraryStore holds the clashes."]
   note -.-> handlers
 
-  sheetNote["Character Sheets (#277): sheet:import (a PC id, or null for a new PC) asks for the PDF in main's dialog;<br/>sheet:reimport reads the PDF the PC's stored sheet names, or asks when it is not there;<br/>both read it in main, then dispatch importCharacterSheet and changed().<br/>sheet:changed compares the PDF's modified time with the import, when the PC's Detail window opens.<br/>No window ever gives main a path, so importCharacterSheet is refused over dm:dispatch.<br/>A stored path may come from someone else's Project: only a local .pdf is followed;<br/>for any other, sheet:changed answers not-followed and the Detail window tells the DM."]
+  sheetNote["Character Sheets (#277): sheet:import (a PC id, or null for a new PC) asks for the PDF in main's dialog;<br/>sheet:reimport reads the PDF the PC's stored sheet names, or asks when it is not there;<br/>both read it in main, then dispatch importCharacterSheet and changed().<br/>sheet:changed compares the PDF's modified time with the import, when the PC's Details open.<br/>No window ever gives main a path, so importCharacterSheet is refused over dm:dispatch.<br/>A stored path may come from someone else's Project: only a local .pdf is followed;<br/>for any other, sheet:changed answers not-followed and the Details tell the DM."]
   sheetNote -.-> handlers
   themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status for the DM View. The Table View window gets the chosen Theme<br/>on its own channel, app:theme (#422, ADR-0037), apart from model:player and Send: never saved in the Project,<br/>an Unsent Change or an Undo step."]
   themeNote -.-> handlers
@@ -416,8 +422,8 @@ sequenceDiagram
   Tokens and Table View rectangle. Combat reaches players only for Tokens they see, so a Condition never gives away a
   hidden Token. Effect Markers on other Maps never reach players. Deleting the shown Map leaves it up, with the Effect
   Markers it had then, until the next Send.
-- Send sends the open Map. When players see another Map, the Send box warns "Unsent: players switch to Cave.", and
-  that switch counts as one Unsent Change.
+- Send sends the open Map. When players see another Map, "Send switches players to Cave." stands above the Send box in amber,
+  and that switch counts as one Unsent Change.
 - Diagonal, resolution and Turn Order Strip edge come from the current `display`, so Table Scale changes take effect
   at once. The Table View rectangle position and Table Zoom still wait for Send.
 - The Table View window draws, bottom to top: Backdrop, Map Pieces, Grid, Tokens, Fog, Effect Markers, then the parts of
@@ -758,7 +764,7 @@ modules.
 ### renderer-dm (`src/renderer/src/dm`)
 
 The DM View: a React app around the Pixi `MapView`, the tool system, panels, dialogs, Library drawer, Combat
-Tracker, Turn box and Detail window. It edits the Session by dispatching commands. Library calls come from the
+Tracker, Turn box and Details. It edits the Session by dispatching commands. Library calls come from the
 Library drawer, its Conditions tab (`LibraryConditionsTab.tsx`: Condition Icon uploads, descriptions, deleting a Custom
 Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures and their colours, `BuiltInTextureFields.tsx`) and the Spell editor (a Spell's own, with the same `BuiltInTextureFields.tsx`; uploads in both with
 `TextureSheet.tsx`), the Conditions box (saving a new Custom Condition) and choosing a Library folder.
@@ -795,7 +801,7 @@ what stands still in one, Cold's crystals (#450), only once for all colours; an 
 into frames there. What the Theme colours on the Map is asked for by role as it is drawn, with `mapColour` (`mapColours.ts`, #422); each window sets them with `setMapColours` and draws again.
 Text on the Map takes `MAP_FONT`, or `MAP_NUMBER_FONT` for a number by itself (`mapFonts.ts`, #425); each window waits for
 `mapFontsReady` before it draws anything. A line or ring that needs a dark edge, to show on a light Map, is stroked with
-`strokeEdged` (`edgedLine.ts`, #428).
+`strokeEdged` (`edgedLine.ts`, #428); a circle stroked over another takes `circle` from there, so no gap shows where they start (#377).
 
 - **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
   `InverseRegion`, `grownExtent`, `mapColour`, `mapFontsReady`, `strokeEdged`.

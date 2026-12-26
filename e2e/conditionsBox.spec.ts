@@ -26,7 +26,7 @@ async function fight(dm: Page) {
   return { row: (name: string) => turnOrder.getByRole('listitem', { name, exact: true }) }
 }
 
-test('the Conditions box opens beside a Combat Tracker row’s + or the Detail window’s button, and gives focus back', () =>
+test('the Conditions box opens beside a Combat Tracker row’s + or the Details’ button, and gives focus back', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const { row } = await fight(dm)
@@ -48,7 +48,7 @@ test('the Conditions box opens beside a Combat Tracker row’s + or the Detail w
     const viewport = dm.viewportSize() ?? (await dm.evaluate(() => ({ width: innerWidth, height: innerHeight })))
     expect(b.y + b.height).toBeLessThanOrEqual(viewport.height)
     await expect(dm.locator('.modal-backdrop')).toHaveCount(0)
-    // The + opens only the box: it neither selects the row nor opens its Detail window.
+    // The + opens only the box: it neither selects the row nor opens its Details.
     await expect(row('Goblin 2')).not.toHaveClass(/\bselected\b/)
     await expect(selectedDetails(dm)).toHaveCount(0)
     await shot(dm, 'box-from-tracker-row')
@@ -69,7 +69,7 @@ test('the Conditions box opens beside a Combat Tracker row’s + or the Detail w
     await dm.getByRole('complementary', { name: 'Combat Tracker' }).dispatchEvent('scroll')
     await expect(box).toHaveCount(0)
 
-    // The calmer Detail window: chips and one + Condition… button.
+    // The calmer Details: chips and one + Condition… button.
     await row('Goblin 1').locator('.row-name').click()
     const detail = selectedDetails(dm)
     await expect(detail.getByRole('button', { name: '+ Condition…' })).toBeVisible()

@@ -4,7 +4,7 @@ import { openConditionsBox, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /**
- * A new Map with two Goblins in Combat, all revealed; returns the detail window of the Goblin whose turn it is, opened. Importing
+ * A new Map with two Goblins in Combat, all revealed; returns the Details of the Goblin whose turn it is, opened. Importing
  * into a Project with Maps adds a Map (ADR-0029), so any earlier Combat ends first.
  */
 async function newFight(dm: Page, name: string) {

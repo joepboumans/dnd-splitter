@@ -323,3 +323,37 @@ test('an Effect Marker gives away no marks of a Token that is hidden or under Fo
     expect(bareFogged.points.filter((p) => apart(bareFogged.at(p), overFogged.at(p)) < 6).length, 'the fogged Token without the marker on the DM View').toBe(0)
     expect(inMarks(bareHidden).filter((p) => apart(bareHidden.at(p), overHidden.at(p)) > 6).length, 'tinted marks of the hidden Token on the DM View').toBe(0)
   }))
+
+test('the rings round a Token are whole: nothing under them shows where a circle starts and ends (#377)', () =>
+  withApp(async (app, dm) => {
+    const { player, sentArrived } = await arena(app, dm)
+    const tokens = [160, 420, 680].flatMap((x) => [{ x: x + 0.3, y: 160.6 }, { x, y: 460 }])
+    await fight(dm, player, sentArrived, tokens.map((at) => ({ at })))
+    // Out from the middle of a Large Token on the DM View, well inside each ring's own colour (see `markRings`).
+    const rings = [
+      { label: 'hpRing', from: 77, to: 80, colour: '#3ccf5a', of: tokens },
+      { label: 'concentrating', from: 88, to: 101, colour: '#24489a', of: tokens },
+      { label: 'turn', from: 112, to: 116, colour: '#f9e2af', of: tokens.slice(0, 1) },
+    ]
+    // Each ring by itself, as graphics cards then show a gap most often, and turned, which brings its start to other pixels.
+    for (const { label, from, to, colour, of } of rings)
+      for (const turn of [0, 0.225, 0.236, 0.247, 0.258, 0.269]) {
+        await dm.evaluate(([label, turn]) => {
+          for (const token of window.__tokenLayer!.view.children)
+            for (const part of token.children) {
+              part.visible = part.label === label
+              if (part.visible) part.rotation = turn as number
+            }
+        }, [label, turn])
+        for (const [i, token] of of.entries()) {
+          const seen = await near(dm, dm, token, 125)
+          const start = seen.points.filter((p) => {
+            const m = seen.onMap(p.x, p.y)
+            const [r, angle] = [Math.hypot(m.x - token.x, m.y - token.y), Math.atan2(m.y - token.y, m.x - token.x) - turn]
+            return r > from && r < to && Math.abs(angle) < 0.1
+          })
+          expect(start.length, `${label} of Token ${i + 1}`).toBeGreaterThan(20)
+          expect.soft(start.map(seen.at).filter((p) => !is(p, colour, 6)), `${label} of Token ${i + 1} turned ${turn}`).toEqual([])
+        }
+      }
+  }))

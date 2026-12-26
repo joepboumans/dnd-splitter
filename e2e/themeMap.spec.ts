@@ -235,6 +235,7 @@ test('lines, the selection, the placer, a Ping and the Table View rectangle take
 test('while the DM drags a Map colour only the DM View follows; the table gets the colour the drag ends on (#423)', () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await openNarrowCombatTracker(dm)
     // An own Theme that does not dim the Map behind a dialog, so its colours can be read while the editor is open.
     await dm.evaluate((colours) => window.dndSplitter.setAppearance({ themeName: 'Mine', custom: [{ name: 'Mine', mode: 'dark', colours }] }), { ...DARK.colours, backdrop: 'rgba(0, 0, 0, 0)' })
     await dm.evaluate(async (bytes) => {

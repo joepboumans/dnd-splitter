@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useEscape } from './dialogs'
 
-/** Where a rail button's menu opens: to its right, downwards, or upwards in the window's lower half so it stays on screen. */
-export function menuPlacement(button: { top: number; bottom: number; right: number }, windowHeight: number): CSSProperties {
-  const left = button.right + 6
-  return button.top > windowHeight / 2 ? { bottom: windowHeight - button.bottom, left } : { top: button.top, left }
+/** Room for the widest menu and a gap beside it (px); styles.css sets its widest on `.hotbar-menu`. */
+const MENU_ROOM = 168
+
+/** Where a Hotbar button's menu opens: upwards, ending where the button ends, inside the window. */
+export function menuPlacement(button: { top: number; right: number }, window: { width: number; height: number }): CSSProperties {
+  return { bottom: window.height - button.top + 6, right: Math.min(window.width - button.right, window.width - MENU_ROOM) }
 }
 
 /**
- * A rail button that opens a menu to its right (ADR-0033). The menu is fixed-positioned, so the rail never clips it;
- * picking an entry, a click outside it or Esc closes it.
+ * A Hotbar button that opens a menu above it (ADR-0038). The menu is fixed-positioned, so nothing clips it; no box
+ * around the Hotbar may have a transform, which would move it off its place. Picking an entry, a click outside it or Esc closes it.
  */
-export function RailMenu({
+export function HotbarMenu({
   label,
   title,
   active,
@@ -33,17 +35,17 @@ export function RailMenu({
     return () => document.removeEventListener('pointerdown', onPointer)
   }, [at])
   return (
-    <div ref={ref} className="rail-menu-host">
+    <div ref={ref} className="hotbar-menu-host">
       <button
         className={`icon${active || at ? ' active' : ''}`}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={!!at}
         title={title}
-        onClick={(e) => setAt(at ? null : menuPlacement(e.currentTarget.getBoundingClientRect(), innerHeight))}
+        onClick={(e) => setAt(at ? null : menuPlacement(e.currentTarget.getBoundingClientRect(), { width: innerWidth, height: innerHeight }))}
       >
         {icon}
-        <span className="rail-menu-corner" />
+        <span className="hotbar-menu-corner" />
       </button>
       {at && (
         <Menu label={label} at={at} close={() => setAt(null)}>
@@ -58,7 +60,7 @@ export function RailMenu({
 function Menu({ label, at, close, children }: { label: string; at: CSSProperties; close: () => void; children: (close: () => void) => ReactNode }) {
   useEscape(close)
   return (
-    <div className="rail-menu" role="menu" aria-label={label} style={at}>
+    <div className="hotbar-menu" role="menu" aria-label={label} style={at}>
       {children(close)}
     </div>
   )

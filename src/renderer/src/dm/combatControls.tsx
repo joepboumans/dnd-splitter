@@ -1,4 +1,4 @@
-// The small controls the Combat Tracker's rows and the detail window share (ADR-0013, ADR-0015): HP box, initiative,
+// The small controls the Combat Tracker's rows and the Details share (ADR-0013, ADR-0015): HP box, initiative,
 // HP readout, health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
 import { EyeIcon, EyeSlashIcon, HandshakeIcon, UserIcon, XIcon } from '@phosphor-icons/react'
 import { createContext, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react'
@@ -31,7 +31,7 @@ export function PcName({ pc, dispatch }: { pc: { id: string; name: string }; dis
 /** The PC whose initiative box takes focus when it is next drawn: one just put in the Combat by Add to combat. App provides it. */
 export const FocusInitiativeContext = createContext<MutableRefObject<string | null>>({ current: null })
 
-/** Add to combat for a PC: it joins, then its initiative box (in the detail window) takes the cursor. */
+/** Add to combat for a PC: it joins, then its initiative box (in the Details) takes the cursor. */
 export function useAddPcToCombat(dispatch: Dispatch) {
   const focusInitiativeOf = useContext(FocusInitiativeContext)
   return (pcId: string) => {
@@ -130,7 +130,7 @@ export function HealthToggle({ tokenId, name, health, hidden, dispatch }: { toke
 }
 
 /**
- * The Friendly switch (ADR-0027) of a monster in its detail window, or icon-only on a Group header: players see its Turn Order Strip card in the
+ * The Friendly switch (ADR-0027) of a monster in its Details, or icon-only on a Group header: players see its Turn Order Strip card in the
  * friendly green. Setting a Group member's sets its Group's.
  */
 export function FriendlyToggle({ name, friendly, iconOnly = false, onChange }: { name: string; friendly: boolean; iconOnly?: boolean; onChange: (friendly: boolean) => void }) {

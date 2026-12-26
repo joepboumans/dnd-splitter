@@ -1,4 +1,4 @@
-// Short rest and Long rest (#439): for one PC in its Detail window, or for all in the Combat Tracker outside Combat.
+// Short rest and Long rest (#439): for one PC in its Details, or for all in the Combat Tracker outside Combat.
 import { CoffeeIcon, MoonIcon } from '@phosphor-icons/react'
 import { restRestores, type Rest } from '../../../core/sheetTracking'
 import type { PcView } from '../../../core/types'

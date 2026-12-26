@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { ResizablePanel } from '../src/shared/panelWidths'
 
-// Where things are on the DM View: the one file that names the Tool Rail, the right panel, the drawers and the Detail
-// window, so a layout change moves them here and not in every spec (#377, #382). A spec about one of those panels itself
+// Where things are on the DM View: the one file that names the Hotbar, the Dock and what opens under it, the drawers and the
+// Combat column, so a layout change moves them here and not in every spec (#377, #382). A spec about one of those panels itself
 // may still name it.
 //
 // `open…` does nothing when it is open already, and waits until it shows; after closing it another way, assert that it is
@@ -14,17 +14,23 @@ import type { ResizablePanel } from '../src/shared/panelWidths'
 export type ToolName = 'Select' | 'Table View' | 'Path' | 'Polygon' | 'Rectangle' | 'Edit corners' | 'Fog' | 'Ping' | 'Ruler'
 export type MarkerToolName = 'Sphere' | 'Cone' | 'Line' | 'Cube'
 
-/** The Tool Rail: the tools and, under them, the DM View's own buttons. */
-export const toolRail = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Tools' })
+/** The Hotbar at the bottom centre: Undo and Redo, then the tools. */
+export const hotbar = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Hotbar' })
+
+export const undoButton = (dm: Page): Locator => hotbar(dm).getByRole('button', { name: 'Undo', exact: true })
+export const redoButton = (dm: Page): Locator => hotbar(dm).getByRole('button', { name: 'Redo', exact: true })
+
+/** What sits right above the Hotbar, one thing at a time: a tool's options or the selected Effect Marker's Map box. */
+export const aboveHotbar = (dm: Page): Locator => dm.locator('.above-hotbar')
 
 /** A tool's button; `aria-pressed` says whether it is in hand. */
-export const toolButton = (dm: Page, name: ToolName): Locator => toolRail(dm).getByRole('button', { name, exact: true })
+export const toolButton = (dm: Page, name: ToolName): Locator => hotbar(dm).getByRole('button', { name, exact: true })
 
 /** Takes a tool in hand by its button. */
 export const pickTool = (dm: Page, name: ToolName): Promise<void> => toolButton(dm, name).click()
 
 /** The Effect Markers button; its title starts with the active Effect Marker tool's name ("Cone · …"). */
-export const effectMarkersButton = (dm: Page): Locator => toolRail(dm).getByRole('button', { name: 'Effect Markers', exact: true })
+export const effectMarkersButton = (dm: Page): Locator => hotbar(dm).getByRole('button', { name: 'Effect Markers', exact: true })
 
 /** The menu the Effect Markers button opens. */
 export const effectMarkersMenu = (dm: Page): Locator => dm.getByRole('menu', { name: 'Effect Markers' })
@@ -35,14 +41,40 @@ export async function pickEffectMarkerTool(dm: Page, name: MarkerToolName): Prom
   await effectMarkersMenu(dm).getByRole('menuitemradio', { name, exact: true }).click()
 }
 
-/** The options of the tool in hand, which show while nothing it edits is selected. */
-export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area'): Locator => inRightPanel(dm, `${tool} options`)
+/** The options of the tool in hand; a selected Effect Marker's Map box can have their place. */
+export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area'): Locator => aboveHotbar(dm).getByRole('region', { name: `${tool} options`, exact: true })
 
-// ---- What opens beside the Map
+// ---- The Send box
+
+/** The box at the bottom right: the Unsent Changes, Revert, Send (or Show Table View) and the Table Zoom. */
+export const sendBox = (dm: Page): Locator => dm.getByRole('region', { name: 'Send box' })
+
+/** What stands open above the Send box, in amber: that Send switches players to another Map, or that they are still off Table Scale. */
+export const sendWarning = (dm: Page): Locator => dm.locator('.send-box-warning')
+
+/** Points at the count of Unsent Changes, and returns the text that then says what they are, or why they can't be Sent. */
+export async function readUnsent(dm: Page): Promise<Locator> {
+  await sendBox(dm).locator('.send-box-count').hover()
+  return shown(sendBox(dm).getByRole('tooltip'))
+}
+
+/** The Table Zoom in the Send box: a step out, the zoom now (a click goes back to Table Scale) and a step in. */
+export const tableZoom = (dm: Page) => {
+  const group = sendBox(dm).getByRole('group', { name: 'Table Zoom' })
+  return { group, out: group.getByRole('button', { name: 'Zoom out' }), now: group.locator('.table-zoom-now'), in: group.getByRole('button', { name: 'Zoom in' }) }
+}
+
+// ---- The Dock, and what opens from it
+
+/** The row of buttons at the top right. */
+export const dock = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Dock' })
+
+/** The place under the Dock, whatever is open there, one thing at a time; no box while nothing is. Floating Notes are not in it. */
+export const underDock = (dm: Page): Locator => dm.locator('.under-dock')
 
 /** The buttons that open and close a part of the DM View; `aria-pressed` says whether it is open. */
-export const panelButton = (dm: Page, name: 'Combat Tracker' | 'Library' | 'Notes' | 'Table View settings' | 'File' | 'Help'): Locator =>
-  toolRail(dm).getByRole('button', { name, exact: true })
+export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | 'Library' | 'Notes' | 'Table View settings' | 'File' | 'Help'): Locator =>
+  dock(dm).getByRole('button', { name, exact: true })
 
 export const libraryDrawer = (dm: Page): Locator => dm.getByRole('complementary', { name: 'Library' })
 export const openLibrary = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Library'), libraryDrawer(dm))
@@ -69,55 +101,65 @@ export const openHelp = (dm: Page): Promise<Locator> => opened(panelButton(dm, '
 
 // ---- The Areas and Effect Markers lists, and a selected Area
 
-/** The right panel. Only to say what it does not hold, or about the panel itself. */
-export const rightPanel = (dm: Page): Locator => dm.locator('.sidebar')
-/** Makes the right panel `width` px wide, shown or not, as dragging its edge does. */
-export const setRightPanelWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'rightPanel', width)
+/** "On this Map", with both lists. */
+export const onThisMap = (dm: Page): Locator => dm.getByRole('region', { name: 'On this Map', exact: true })
+/** Opens it from the Dock; over a selected Area too, whose details come back when it closes. */
+export const openOnThisMap = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'On this Map'), onThisMap(dm))
+/** Closes it by its button. */
+export const closeOnThisMap = (dm: Page): Promise<void> => closed(panelButton(dm, 'On this Map'), onThisMap(dm))
+/** The left edge of "On this Map" or a selected Area's details, which the DM drags. */
+export const onThisMapResizer = (dm: Page): Locator => dm.getByRole('separator', { name: 'Resize what is under the Dock' })
 
-const inRightPanel = (dm: Page, region: string): Locator => rightPanel(dm).getByRole('region', { name: region, exact: true })
+export const areasList = (dm: Page): Locator => onThisMap(dm).getByRole('region', { name: 'Areas', exact: true })
+export const effectMarkersList = (dm: Page): Locator => onThisMap(dm).getByRole('region', { name: 'Effect Markers', exact: true })
 
-export const areasList = (dm: Page): Locator => inRightPanel(dm, 'Areas')
-export const effectMarkersList = (dm: Page): Locator => inRightPanel(dm, 'Effect Markers')
-
-/**
- * The list of Areas, or of Effect Markers, once it shows. For now they only wait: nothing opens a list, it shows by
- * itself while nothing has its place. Call it again after something took that place (a selected Area, a tool's options, a
- * drawer) and went.
- */
-export const openAreas = (dm: Page): Promise<Locator> => shown(areasList(dm))
-export const openEffectMarkers = (dm: Page): Promise<Locator> => shown(effectMarkersList(dm))
+/** The list of Areas, or of Effect Markers. It covers the top right of the Map: `closeOnThisMap` before using the Map there. */
+export const openAreas = async (dm: Page): Promise<Locator> => (await openOnThisMap(dm), shown(areasList(dm)))
+export const openEffectMarkers = async (dm: Page): Promise<Locator> => (await openOnThisMap(dm), shown(effectMarkersList(dm)))
 
 /** The one selected Area: its name, Reveal, rename, Shapes. */
-export const selectedArea = (dm: Page): Locator => inRightPanel(dm, 'Selected Area')
+export const selectedArea = (dm: Page): Locator => underDock(dm).getByRole('region', { name: 'Selected Area', exact: true })
 /** The selected Areas, when there are several. */
-export const selectedAreas = (dm: Page): Locator => inRightPanel(dm, 'Selected Areas')
+export const selectedAreas = (dm: Page): Locator => underDock(dm).getByRole('region', { name: 'Selected Areas', exact: true })
 
-/** Selects an Area from the list, and returns where it shows. */
+/** Selects an Area from the list, and returns where it shows. The list comes back once nothing is selected. */
 export async function selectArea(dm: Page, name: string): Promise<Locator> {
   await (await openAreas(dm)).getByText(name, { exact: true }).click()
   return shown(selectedArea(dm))
 }
 
-/** Selects the one Effect Marker with `label` in its row of the list; fails when there are more. Its options are in the Map box. */
+/** Selects the one Effect Marker with `label` in its row of the list; fails when there are more. Its options are in the Map box. The list closes again, off the Map. */
 export async function selectEffectMarker(dm: Page, label: string): Promise<void> {
   await (await openEffectMarkers(dm)).getByText(label).click()
+  await closeOnThisMap(dm)
 }
 
 /** Selects the first Effect Marker with `label` in its row, where the label can be there more than once. */
 export async function selectFirstEffectMarker(dm: Page, label: string): Promise<void> {
   await (await openEffectMarkers(dm)).getByText(label).first().click()
+  await closeOnThisMap(dm)
 }
 
-// ---- The Details of what is selected
+// ---- The Combat column
 
-/** The Details of the selected Token, PC or Lair (the Detail window); open while there is one. */
-export const selectedDetails = (dm: Page): Locator => dm.getByRole('region', { name: 'Detail window' })
+/** The panel on the left: the Combat Tracker, and under it the Turn box or the Details. */
+export const combatColumn = (dm: Page): Locator => dm.getByRole('region', { name: 'Combat column', exact: true })
+/** The card in it that has the panel's look. */
+export const combatColumnCard = (dm: Page): Locator => dm.locator('.combat-column-card')
+/** Its right edge, which the DM drags. */
+export const combatColumnResizer = (dm: Page): Locator => dm.getByRole('separator', { name: 'Resize the Combat column' })
+
+/** The Turn box: there during Combat while nothing with Details is selected. */
+export const turnBox = (dm: Page): Locator => dm.getByRole('region', { name: 'Turn box', exact: true })
+
+/** The Details of the selected Token, PC or Lair; open while there is one. */
+export const selectedDetails = (dm: Page): Locator => dm.getByRole('region', { name: 'Details', exact: true })
 
 /** The box the Details are in, which has their width and scrolls. */
-export const selectedDetailsBox = (dm: Page): Locator => dm.locator('.detail-window')
+export const selectedDetailsBox = (dm: Page): Locator => dm.locator('.details')
 
-/** Makes the Details `width` px wide, open or not, as dragging their edge does. */
-export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'detailWindow', width)
+/** Makes the Details `width` px wide, open or not, as dragging the Combat column's edge does. */
+export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'combatTracker', width)
 
 // ----
 

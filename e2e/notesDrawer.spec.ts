@@ -65,7 +65,7 @@ test('the Notes drawer pops out over the Map, moves, docks again when dropped on
       await notesButton.click()
       const drawer = notesDrawer(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
-      // Docked: the Notes take the right panel's place.
+      // Docked: the Notes are under the Dock.
       await expect(drawer).toHaveClass(/docked/)
 
       // Picking a Note keeps the tree (#308); it folds to a thin bar and opens again from there.
@@ -109,8 +109,12 @@ test('the Notes drawer pops out over the Map, moves, docks again when dropped on
       await dm.mouse.down()
       await dm.mouse.move(width - 4, at.y, { steps: 5 })
       await expect(dm.getByText('Drop to dock')).toBeVisible()
+      const zone = (await dm.getByText('Drop to dock').boundingBox())!
       await dm.mouse.up()
       await expect(drawer).toHaveClass(/docked/)
+      // The zone was where the drawer now is.
+      const docked = (await drawer.boundingBox())!
+      for (const side of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(zone[side] - docked[side]), side).toBeLessThanOrEqual(2)
       await expect(dm.getByText('Drop to dock')).toHaveCount(0)
 
       await drawer.getByRole('button', { name: 'Close Notes' }).click()

@@ -51,7 +51,7 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       await search.press('Enter')
       const spellWin = dm.getByRole('dialog', { name: 'Note window Searing Fan' })
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('Cone')
-      const host = (await dm.locator('.map-host').boundingBox())!
+      const host = (await dm.locator('.map-gap').boundingBox())!
       const win = (await spellWin.boundingBox())!
       expect(Math.abs(win.x + win.width / 2 - (host.x + host.width / 2))).toBeLessThan(40)
       await expect(libraryDrawer(dm)).toHaveCount(0)

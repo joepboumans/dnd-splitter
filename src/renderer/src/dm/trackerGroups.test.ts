@@ -90,7 +90,7 @@ describe('Group rows in the Combat Tracker (ADR-0015)', () => {
 })
 
 describe('selecting several rows (ADR-0015)', () => {
-  it('Ctrl-click adds monster rows to the selection; the detail window shows the row clicked last', () => {
+  it('Ctrl-click adds monster rows to the selection; the Details show the row clicked last', () => {
     const one = selectRow(g1, selectToken('w1'), rows, { toggle: true, range: false })
     expect([g1, g2, w1].map((r) => isRowSelected(one, r))).toEqual([true, false, true])
     expect(detailView(model, one)).toMatchObject({ kind: 'token', token: { id: 'g1' } })

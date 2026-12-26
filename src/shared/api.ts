@@ -95,7 +95,7 @@ export interface AppStatus {
   resolutionOverride: Resolution | null
   /** The unit the DM types the Table Display's diagonal in. */
   diagonalUnit: DiagonalUnit
-  /** How wide the DM dragged the right panel and the Library drawer; the same for every Project. */
+  /** How wide the DM dragged the panels; the same for every Project. */
   panelWidths: PanelWidths
   /** Whether the Notes drawer is docked or floating, and where it floats (#299); the same for every Project. */
   notesPane: NotesPane

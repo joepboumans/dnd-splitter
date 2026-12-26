@@ -10,8 +10,16 @@ const SCALE = 2
 
 interface Clip { x: number; y: number; width: number; height: number }
 
-/** A window as it is painted now, as a PNG, in device pixels. Playwright's own screenshots wait for the fonts, which these tests hold back. */
+/**
+ * A window as it is painted now, with every change made so far, as a PNG, in device pixels. Playwright's own screenshots wait
+ * for the fonts, which these tests hold back; but `capturePage` gives the last frame painted, which can be from before a zoom.
+ */
 async function painted(app: ElectronApplication, page: 'dm.html' | 'player.html'): Promise<string> {
+  // Drawn, and that frame handed over to be painted: the second frame after it starts once it was.
+  await app.windows().find((w) => w.url().includes(page))!.evaluate(async () => {
+    await window.__mapDrawn!()
+    for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
+  })
   return app.evaluate(async ({ BrowserWindow }, page) => {
     const window = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().includes(page))!
     return (await window.webContents.capturePage()).toPNG().toString('base64')
@@ -167,12 +175,21 @@ test('Token Labels, names, distances and turns left are in the app’s fonts on 
       expect(wide.box.x, `a wide label on ${url}`).toBeGreaterThan(wideToken.x + wideToken.width * 0.06)
       expect(wide.box.x + wide.box.width).toBeLessThan(wideToken.x + wideToken.width * 0.94)
 
-      // The turns left stand inside their badge's outline.
+      // The turns left stand inside their badge's outline. The DM zooms in on them first: at the fitted zoom their figures can
+      // be too small to tell the fonts apart.
+      if (page === dm) {
+        const badges = await between(dm, { x: 175, y: 70 }, { x: 455, y: 350 })
+        await dm.mouse.move(badges.x + badges.width / 2, badges.y + badges.height / 2)
+        await dm.mouse.wheel(0, -300)
+        await expect.poll(async () => (await between(dm, { x: 175, y: 70 }, { x: 455, y: 350 })).width).toBeGreaterThan(badges.width * 1.2)
+        await mapFollowed(dm)
+      }
       for (const [i, turns] of ['27', '274'].entries()) {
         const inside = await page.evaluate((i) => {
           const { left, top } = document.querySelector('canvas')!.getBoundingClientRect()
           const badge = window.__tokenLayer!.view.children[i].getChildByLabel('turnsLeft', true)!.children[0].getBounds()
-          const line = badge.height * 0.08
+          // Half a pixel more, so none of the outline is read where the badge falls between pixels.
+          const line = badge.height * 0.08 + 0.5
           return { x: left + badge.x + line, y: top + badge.y + line, width: badge.width - 2 * line, height: badge.height - 2 * line }
         }, i)
         const number = await ink(dm, await painted(app, url), inside, turns, { light: false, round: true })

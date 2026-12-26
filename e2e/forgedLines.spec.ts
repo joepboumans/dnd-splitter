@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Point } from '../src/core/types'
 import { pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
-import { followSends, mapFollowed, openNarrowCombatTracker, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { followSends, mapFollowed, openNarrowCombatTracker, panClear, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dark, dispatch, is, onScreen, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -11,13 +11,19 @@ const PALE: [number, number, number] = [236, 226, 200]
 /** The Theme's colours in Default (#364). */
 const C = { revealed: '#a6e3a1', hidden: '#f38ba8', path: '#89b4fa', tableView: '#94e2d5', zoomed: '#fab387', placer: '#89b4fa', selection: '#cba6f7' }
 
-/** Tinted at least half as strongly as `hex`, as a pixel a thin line only partly covers is; the Map and dark edge, both nearly grey, are not. */
-function tinted(pixel: number[], hex: string) {
+/** How strongly a pixel is tinted as `hex` is: 1 for the colour itself, about the share of a pixel that a thin line covers, near 0 for greys. */
+function tintOf(pixel: number[], hex: string) {
   const tint = (c: number[]) => c.map((v) => v - (c[0] + c[1] + c[2]) / 3)
   const [own, full] = [tint(pixel), tint(rgb(hex))]
   const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-  return dot(own, full) > dot(full, full) / 2
+  return dot(own, full) / dot(full, full)
 }
+
+/** Tinted at least half as strongly as `hex`, as a pixel a thin line only partly covers is; the Map and dark edge, both nearly grey, are not. */
+const tinted = (pixel: number[], hex: string) => tintOf(pixel, hex) > 0.5
+
+/** How thick a line across a row of pixels is, wherever it lies between them: its partly covered pixels count for their share. The Map's own tint, under a quarter, does not count. */
+const thicknessOf = (row: number[][], hex: string) => Math.round(row.map((p) => tintOf(p, hex)).filter((t) => t > 0.25).reduce((a, b) => a + b, 0))
 
 /** The pixels within `reach` of a page point, along `step`: across a line, what it is made of. */
 async function across(page: Page, dm: Page, at: Point, step: Point, reach = 8) {
@@ -237,13 +243,13 @@ test('while the DM zooms a Map with very many hidden Areas their ticks wait and 
         },
         [from, to],
       )
-    /** The ticks under the top of cell 110, in the middle, and how many pixels thick that top is. */
+    /** The ticks under the top of cell 110, in the middle, and how many pixels thick that top's line is. */
     const cell = async () => {
       const [a, b] = await onScreen(dm, [{ x: 707, y: 357 }, { x: 763, y: 357 }])
       const row = await pixelsAt(dm, dm, Array.from({ length: Math.floor(b.x - a.x) - 12 }, (_, i) => ({ x: a.x + 6 + i, y: a.y + 5 })))
       // Clear of the ticks, which are below it.
       const line = await across(dm, dm, { x: (a.x + b.x) / 2, y: a.y - 2 }, { x: 0, y: 1 }, 3)
-      return { ticks: bits(row, C.hidden), outline: line.filter((p) => tinted(p, C.hidden)).length }
+      return { ticks: bits(row, C.hidden), outline: thicknessOf(line, C.hidden) }
     }
     const [at] = await onScreen(dm, [{ x: 700, y: 350 }])
 
@@ -272,6 +278,7 @@ test('while the DM zooms a Map with very many hidden Areas their ticks wait and 
 
 test('the Path ends in an arrowhead along its last stretch, on the DM View only (#428)', () =>
   withApp(async (app, dm) => {
+    await openNarrowCombatTracker(dm)
     await paleMap(app, dm)
     const all = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1400, y: 700 } }] })
     await dispatch(dm, { type: 'setRevealed', areaIds: [all], revealed: true })
@@ -314,9 +321,9 @@ test('the Path ends in an arrowhead along its last stretch, on the DM View only 
 
 test('a Path being drawn has its arrowhead too, along the stretch to the mouse (#428)', () =>
   withApp(async (app, dm) => {
-    await paleMap(app, dm)
-    // The first Token opens the Combat Tracker, which moves the Map.
+    // The first Token would open the Combat Tracker over the Map.
     await openNarrowCombatTracker(dm)
+    await paleMap(app, dm)
     const all = await dispatch(dm, { type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 1400, y: 700 } }] })
     await dispatch(dm, { type: 'setRevealed', areaIds: [all], revealed: true })
     await dispatch(dm, { type: 'addToken', statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.', colour: '#5b8c3a' }, at: { x: 175, y: 175 } })
@@ -333,6 +340,8 @@ test('a Path being drawn has its arrowhead too, along the stretch to the mouse (
     }
     await click({ x: 175, y: 175 })
     await expect(selectedDetails(dm)).toContainText('Goblin 1')
+    // All of the Path clear of the Details, which opened over the Map.
+    await panClear(dm, 385, 315)
     await dm.keyboard.press('w')
     await expect(toolButton(dm, 'Path')).toHaveAttribute('aria-pressed', 'true')
 

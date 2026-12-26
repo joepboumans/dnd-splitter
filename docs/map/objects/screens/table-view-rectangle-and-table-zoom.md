@@ -48,7 +48,7 @@ Citations: `src/core/session/state.ts:84`, `:220`; `src/core/types.ts:320`–`:3
 
 | Surface | Role |
 |---|---|
-| DM View | the Table View tool, arrow-key nudges |
+| DM View | the Table View tool, arrow-key nudges, the Table Zoom in the Send box |
 | Table View window | draws through it |
 
 ## See

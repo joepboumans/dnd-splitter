@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
-import { helpDialog, notesDrawer, openNotes, panelButton } from './dmPanels'
+import { helpDialog, hotbar, notesDrawer, openNotes, panelButton } from './dmPanels'
 import { settled, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -312,7 +312,10 @@ test('while an export imports the box shows how far it is, out of the way, and t
       expect(textBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height)
       expect(textBox.y + textBox.height).toBeLessThan(boxBox.y + boxBox.height)
       expect(boxBox.y).toBeGreaterThan(view.height * 0.7)
-      expect(boxBox.y + boxBox.height).toBeLessThan(view.height)
+      // Right above the Hotbar.
+      const bar_ = (await hotbar(dm).boundingBox())!
+      expect(bar_.y - boxBox.y - boxBox.height).toBeGreaterThanOrEqual(8)
+      expect(bar_.y - boxBox.y - boxBox.height).toBeLessThanOrEqual(20)
       expect(boxBox.width).toBeLessThanOrEqual(480)
       await expect(box).toHaveCSS('background-color', await themeColour(dm, '--panel'))
       if (shots) await dm.screenshot({ path: `${shots}/progress.png` })

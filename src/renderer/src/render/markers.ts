@@ -1,7 +1,7 @@
 import { CanvasSource, Container, Graphics, Text, Texture, type Mesh } from 'pixi.js'
 import { growthOf, grownMarker } from '../../../core/effectMarkers'
 import type { EffectMarkerView } from '../../../core/types'
-import { strokeEdged } from './edgedLine'
+import { circle, strokeEdged } from './edgedLine'
 import { mapColour } from './mapColours'
 import { MAP_FONT } from './mapFonts'
 import { inwardFade } from './markerBand'
@@ -46,7 +46,7 @@ export function drawMarkers(layer: Container, markers: EffectMarkerView[], pixel
     }
     const g = new Graphics()
     layer.addChild(g)
-    const outline = () => (marker.kind === 'sphere' ? g.circle(marker.origin.x, marker.origin.y, marker.radiusPx ?? 0) : g.poly(marker.outline.flatMap((p) => [p.x, p.y])))
+    const outline = (over = false) => (marker.kind === 'sphere' ? circle(g, marker.origin.x, marker.origin.y, marker.radiusPx ?? 0, over) : g.poly(marker.outline.flatMap((p) => [p.x, p.y])))
     const width = Math.max(2, pixelsPerSquare * 0.04)
     // As clear on one hidden from players: its dark edge would show through a paler line.
     if (selected) strokeEdged(g, width * 0.8, { draw: outline, color: mapColour('map-selection'), width: width * 1.5 })

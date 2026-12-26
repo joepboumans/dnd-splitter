@@ -1,4 +1,4 @@
-// The Turn box floating on the Map during Combat: what the DM can do this turn (ADR-0024, ADR-0033). Pure: the DM
+// The Turn box under the Combat Tracker during Combat: what the DM can do this turn (ADR-0024, ADR-0038). Pure: the DM
 // View draws it.
 import type { StatBlock, StatBlockFeature } from './library'
 import type { CombatantView, ConditionView, DmViewModel, PcView } from './types'

@@ -2,8 +2,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Point } from '../src/core/types'
 import { selectedDetails, toolButton } from './dmPanels'
-import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
-import { combatantsOf, dark, dispatch, hex, is as isNear, onScreen, pictureRound, type Picture } from './pixels'
+import { followSends, mapFollowed, openNarrowCombatTracker, panClear, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { combatantsOf, dark, dispatch, hex, is as isNear, onScreen, pictureRound, rgb, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -14,6 +14,14 @@ const BLUE = '#285ac8'
 const PICKED = '#a0522d'
 /** The spec's colours (#364), and those of health, the same in every Theme. */
 const C = { body: '#1e1e2e', turn: '#f9e2af', selection: '#cba6f7', healthy: '#3ccf5a', hurt: '#f0a020', blood: '#c81e1e' }
+
+/** The dark edge of a line, #11111b at 85%, as it is over the pale Map. */
+const EDGE = rgb(MAP).map((v, i) => 0.15 * v + 0.85 * rgb('#11111b')[i])
+/** Whether a pixel is one of two colours or a mix of only those, each channel at most `by` off. */
+const blendOf = (pixel: number[], a: number[], b: number[], by = 24) => {
+  const along = pixel.reduce((sum, v, i) => sum + (v - b[i]) * (a[i] - b[i]), 0) / a.reduce((sum, v, i) => sum + (v - b[i]) ** 2, 0)
+  return along >= 0 && along <= 1 && pixel.every((v, i) => Math.abs(v - b[i] - along * (a[i] - b[i])) <= by)
+}
 
 /** Closer than the other specs take it: these colours are of plain, wide parts. */
 const is = (pixel: number[], colour: string, by = 6) => isNear(pixel, colour, by)
@@ -143,6 +151,9 @@ const select = async (dm: Page, centre: Point) => {
   const [at] = await onScreen(dm, [centre])
   await dm.mouse.click(at.x, at.y)
   await expect(selectedDetails(dm)).toContainText('Ogre 1')
+  // The Details opened over the Map (#383). Here the Turn box and the Details, which have a Token's colours, are out of
+  // every picture of the Token.
+  await panClear(dm, centre.x, centre.y, { x: 960, y: 565 })
   // Off the Map, so nothing is under the mouse.
   await dm.mouse.move(5, 5)
   await mapFollowed(dm)
@@ -181,11 +192,12 @@ test('a selected Token has four corner brackets outside all its rings, on the DM
       const corners = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)]
       expect(corners.reduce((a, b) => a + b, 0)).toBe(found.length)
       expect(Math.min(...corners)).toBeGreaterThan(Math.max(...corners) * 0.7)
-      // A dark edge outside them.
+      // A dark edge right outside them. Where the line ends between two pixels, the first one beside it is a blend of the line
+      // and that edge, with nothing of the Map between them, and the edge is on the second.
       const right = Math.max(...found.map(({ x }) => x))
       const arm = found.filter(({ x }) => x > right - 1).map(({ y }) => y).sort((a, b) => b - a)
-      const beside = token.picture.at(token.c.x + right + 1, token.c.y + arm[Math.floor(arm.length / 2)])
-      expect(dark(beside), `the edge of a bracket: ${hex(beside)}`).toBe(true)
+      const beside = [1, 2].map((off) => token.picture.at(token.c.x + right + off, token.c.y + arm[Math.floor(arm.length / 2)]))
+      expect(dark(beside[0]) || (blendOf(beside[0], rgb(C.selection), EDGE) && dark(beside[1])), `the edge of a bracket: ${beside.map(hex)}`).toBe(true)
       // The points are inside them.
       for (const p of pointsOf(token)) expect(Math.max(Math.abs(p.x - token.c.x), Math.abs(p.y - token.c.y))).toBeLessThan(nearest)
       expect(nearest).toBeGreaterThan(last)
@@ -289,6 +301,8 @@ test('a Path being drawn starts at its Token’s edge and leaves its label alone
     await select(dm, centre)
     await dm.keyboard.press('w')
     await expect(toolButton(dm, 'Path')).toHaveAttribute('aria-pressed', 'true')
+    // Further up, so the Path goes down to its waypoint clear of the tool's options above the Hotbar.
+    await panClear(dm, centre.x, centre.y, { x: 960, y: 360 })
     // Clear of the band, which the brackets do not reach either.
     const inside = async () => {
       const { picture, c, px } = await tokenOn(dm, dm, centre, 34)

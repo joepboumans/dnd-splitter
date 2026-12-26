@@ -1048,7 +1048,7 @@ export interface UnsentChanges {
   otherMapShown: boolean
   /** Areas whose Shapes, Inverse flag or Reveal State differ from the last Send, or that are new. Area names never reach players, so renames do not count. */
   areaIds: string[]
-  /** Areas deleted since the last Send; counted but not listed, since they are gone from the sidebar. */
+  /** Areas deleted since the last Send; counted but not listed, since they are gone from On this Map. */
   removed: number
   /** Tokens that are new, or that players would see change (moved, relabelled, recoloured, hidden or shown). */
   tokenIds: string[]

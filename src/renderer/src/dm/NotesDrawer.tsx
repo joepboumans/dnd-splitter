@@ -48,7 +48,7 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
 }
 
 /**
- * The Notes drawer (#272) over the Project's Notes folder: docked as a wide pane in place of the right panel, or
+ * The Notes drawer (#272) over the Project's Notes folder: docked as a wide pane under the Dock (ADR-0038), or
  * popped out as a window floating over the Map (#299). The file tree (NotesTree, #308) sits in a column that folds
  * to a thin bar; the open Note is one live view (#298; links open in the drawer, with back and forward), with Open in
  * Obsidian.

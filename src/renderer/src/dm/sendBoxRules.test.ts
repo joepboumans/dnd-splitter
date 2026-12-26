@@ -23,14 +23,14 @@ const maps = [
   { id: 'tavern', name: 'Tavern' },
   { id: 'cave', name: 'Cave' },
 ] as DmViewModel['maps']
-const model = (unsent: Partial<UnsentChanges>, shownMapId: string | null = 'tavern') =>
-  ({ map: {}, maps, openMapId: 'tavern', shownMapId, unsent: { ...none, ...unsent } }) as unknown as DmViewModel
+const model = (unsent: Partial<UnsentChanges>, shownMapId: string | null = 'tavern', zoom: { live: number; sent: number | null } = { live: 1, sent: 1 }) =>
+  ({ map: {}, maps, openMapId: 'tavern', shownMapId, unsent: { ...none, ...unsent }, tableViewRect: { zoom: zoom.live }, tableZoom: { sent: zoom.sent } }) as unknown as DmViewModel
 const shown = { tableViewWindowShown: true }
 const hidden = { tableViewWindowShown: false }
 
 describe('the Send box', () => {
-  it('is not there without a Map', () => {
-    expect(sendBoxState({ ...model({}), map: null }, shown)).toBeNull()
+  it('says there is nothing to Send without a Map', () => {
+    expect(sendBoxState({ ...model({}), map: null }, shown)).toEqual({ kind: 'empty', heading: 'Nothing to Send yet' })
   })
 
   it('counts the Unsent Changes and says what they are, ready to Send or Revert', () => {
@@ -38,6 +38,7 @@ describe('the Send box', () => {
       kind: 'ready',
       heading: '2 Unsent Changes',
       detail: 'Unsent: 2 Tokens.',
+      warnings: [],
       canRevert: true,
     })
   })
@@ -48,6 +49,21 @@ describe('the Send box', () => {
 
   it('says players switch to the open Map when they see another', () => {
     expect(sendBoxState(model({ count: 1, otherMapShown: true }, 'cave'), shown)).toMatchObject({ detail: 'Unsent: players switch to Tavern.' })
+  })
+
+  it('warns that Send switches players to another Map, also one never Sent and with the Table View window hidden', () => {
+    for (const unsent of [{ count: 1, otherMapShown: true }, { count: 1, nothingSent: true }])
+      for (const status of [shown, hidden]) expect(sendBoxState(model(unsent, 'cave'), status)).toMatchObject({ warnings: ['Send switches players to Tavern.'] })
+    expect(sendBoxState(model({ count: 1, nothingSent: true }, null), shown)).toMatchObject({ warnings: [] })
+  })
+
+  it('warns that players are still off Table Scale once the Table Zoom itself no longer does', () => {
+    const warnings = (live: number, sent: number | null, status = shown) => sendBoxState(model({ count: 1, tableViewRect: true }, 'tavern', { live, sent }), status)
+    for (const status of [shown, hidden]) expect(warnings(1, 1 / 4, status)).toMatchObject({ warnings: ['Players are still at ¼×, not Table Scale.'] })
+    expect(warnings(1 / 2, 1 / 4)).toMatchObject({ warnings: [] })
+    expect(warnings(1, 1)).toMatchObject({ warnings: [] })
+    expect(warnings(1, null)).toMatchObject({ warnings: [] })
+    expect(sendBoxState(model({ count: 2, otherMapShown: true }, 'cave', { live: 1, sent: 1 / 2 }), shown)).toMatchObject({ warnings: ['Send switches players to Tavern.', 'Players are still at ½×, not Table Scale.'] })
   })
 
   it('cannot Revert before anything was Sent', () => {
@@ -63,6 +79,7 @@ describe('the Send box', () => {
       kind: 'hidden',
       heading: '3 Unsent Changes',
       detail: 'The Table View window is hidden, so nothing can be Sent.',
+      warnings: [],
       canRevert: true,
     })
     expect(sendBoxState(model({}), null)).toMatchObject({ kind: 'hidden', heading: 'No Unsent Changes', canRevert: false })

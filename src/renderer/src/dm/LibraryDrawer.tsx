@@ -31,7 +31,7 @@ const TABS: { tab: LibraryTab; label: string }[] = [
 ]
 
 /**
- * The Library (ADR-0011) in a drawer on the right of the DM View, over the right panel (ADR-0015), so placed Tokens
+ * The Library (ADR-0011) in a drawer under the Dock of the DM View (ADR-0038), so placed Tokens
  * show up in the Combat Tracker as they land, with Reload and the choice of folder. Its tabs (ADR-0031): the Stat
  * Blocks, where Place starts placing Tokens of one on the Map; every Spell, where Place starts placing one; the Lair
  * Actions, which Add to Lair copies into the Project; the Conditions, with their Condition Icons (ADR-0032); and the

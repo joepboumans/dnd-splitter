@@ -3,12 +3,12 @@ import { helpDialog, libraryDrawer, openLibrary, panelButton, selectArea } from 
 import { showTableViewWindow, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the help opens from the rail and with ?, and ? closes it again', () =>
+test('the help opens from the Dock and with ?, and ? closes it again', () =>
   withApp(async (_app, dm) => {
     const help = helpDialog(dm)
     const button = panelButton(dm, 'Help')
 
-    // The help button is not a tool: the rail still has its tools, and Select stays the active one.
+    // The help button is not a tool: the Hotbar still has its tools, and Select stays the active one.
     await button.click()
     await expect(help).toBeVisible()
     for (const section of ['Tools', 'General', 'Table View rectangle and Table Zoom', 'Areas', 'Effect Markers', 'Tokens', 'Combat', 'View', 'Table View window']) {
@@ -70,7 +70,7 @@ test('a dialog draws above the Combat Tracker header, the Map tabs, the Library 
     await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeVisible()
     await openLibrary(dm)
     await expect(libraryDrawer(dm)).toBeVisible()
-    // The Library takes the right panel's place, so the Map and its Turn box make room instead of covering it.
+    // The Library opens under the Dock, clear of the Turn box.
     const drawerLeft = (await libraryDrawer(dm).boundingBox())!.x
     const turnBox = (await dm.locator('.turn-box').boundingBox())!
     expect(turnBox.x + turnBox.width).toBeLessThanOrEqual(drawerLeft)

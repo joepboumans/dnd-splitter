@@ -29,16 +29,16 @@ async function arena(app: ElectronApplication, dm: Page, { colour = [40, 60, 40]
     },
     { bytes: png, revealed },
   )
-  return screens(app, dm, 700, 700)
+  return screens(app, dm, 700)
 }
 
-async function screens(app: ElectronApplication, dm: Page, width: number, height: number) {
+async function screens(app: ElectronApplication, dm: Page, width: number) {
   await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'fitTableViewRectToMap' }))
   await showTableViewWindow(dm)
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(width)
-  let { onPage } = await mapFit(dm, width, height)
+  const { onPage } = await mapFit(dm)
   /** Where a Map point is on the Table View window, which shows the whole Map unturned. */
   const onPlayer = async (x: number, y: number) => {
     const { mapRect, scale, zoom, display, size } = await player.evaluate(() => {
@@ -52,10 +52,6 @@ async function screens(app: ElectronApplication, dm: Page, width: number, height
   return {
     player,
     onPage: (x: number, y: number) => onPage(x, y),
-    /** Measures the Map again, after the detail window opened or closed beside it. */
-    fitAgain: async () => {
-      ({ onPage } = await mapFit(dm, width, height))
-    },
     onPlayer,
     moveTo,
     tool: (name: ToolName) => toolButton(dm, name),
@@ -303,7 +299,7 @@ test('Ruler: Esc while aiming a Spell or an Effect Marker keeps it, and it stays
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await openNarrowCombatTracker(dm)
-    const { drag, moveTo, tool, playersSee, onPage, remove, both, fitAgain } = await arena(app, dm)
+    const { drag, moveTo, tool, playersSee, onPage, remove, both } = await arena(app, dm)
     await dm.evaluate(async () => {
       const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 8, speed: '30 ft.' } as const
       await window.dndSplitter.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
@@ -336,7 +332,6 @@ test('Ruler: Esc while aiming a Spell or an Effect Marker keeps it, and it stays
     await dm.mouse.click(onPage(105, 105).x, onPage(105, 105).y)
     await expect(selectedDetails(dm)).toBeVisible()
     await expect(remove).toBeHidden()
-    await fitAgain()
     await drag([105, 105], [245, 385])
     // Its red, faded until Sent, in the band along its left edge.
     const tokenAt = async () => (await both([[213, 385]]))[0][0]
@@ -358,7 +353,7 @@ test('Ruler: over the demo Map and its Tokens, at each angle', () =>
       const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 8, speed: '30 ft.' } as const
       for (const [x, y] of [[260, 300], [620, 260], [500, 580], [380, 300]]) await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x, y } })
     }, png)
-    const { drag, playersSee, remove, shot, both } = await screens(app, dm, 1200, 800)
+    const { drag, playersSee, remove, shot, both } = await screens(app, dm, 1200)
     for (const [name, from, to, feet] of [
       ['tokens-between', [260, 300], [620, 260], 45],
       ['tokens-diagonal', [260, 300], [500, 580], 50],

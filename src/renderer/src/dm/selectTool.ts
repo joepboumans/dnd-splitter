@@ -3,7 +3,7 @@ import type { CombatantView, Command } from '../../../core/types'
 export interface Selection {
   areaIds: string[]
   markerId: string | null
-  /** The selected Token, the one the detail window shows; left out when none is. */
+  /** The selected Token, the one the Details show; left out when none is. */
   tokenId?: string | null
   /**
    * Two or more Tokens selected together with Ctrl/Shift-click on Combat Tracker rows (ADR-0015), `tokenId` among them;

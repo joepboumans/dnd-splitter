@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppStatus } from '../../../shared/api'
 import type { NotesPane } from '../../../shared/notesPane'
 import type { PanelWidths } from '../../../shared/panelWidths'
-import { closeDrawer, initialArrangement, placeNotes, rightPlace, toggleDrawer as toggled, type Drawer, type PanelArrangement } from './panelArrangement'
+import { initialArrangement, placeNotes, toggleDrawer as toggled, toggleOnThisMap as toggledOnThisMap, openFogEdge as openedFogEdge, type Drawer, type PanelArrangement } from './panelArrangement'
 
 /**
  * Holds the DM View's panel arrangement, and follows the widths and Notes place the app remembers (`status`). `leave`
- * asks about unsaved edits in `drawer`, the open one, before it closes; false when the DM stays in it.
+ * asks about unsaved edits in `drawer`, the open one, before it closes; false when the DM stays in it. `widthsKnown` once the
+ * remembered widths are in `panels`.
  */
 export function usePanelArrangement(status: AppStatus | null, leave: (drawer: Drawer | null) => Promise<boolean>) {
   const [panels, arrange] = useState<PanelArrangement>(initialArrangement)
@@ -15,9 +16,12 @@ export function usePanelArrangement(status: AppStatus | null, leave: (drawer: Dr
   panelsRef.current = panels
 
   // Each status is a new object, so follow the values only: a drag is not reset.
+  const [widthsKnown, setWidthsKnown] = useState(false)
   const savedWidths = status && JSON.stringify(status.panelWidths)
   useEffect(() => {
-    if (savedWidths) arrange((now) => ({ ...now, widths: JSON.parse(savedWidths) as PanelWidths }))
+    if (!savedWidths) return
+    arrange((now) => ({ ...now, widths: JSON.parse(savedWidths) as PanelWidths }))
+    setWidthsKnown(true)
   }, [savedWidths])
   const savedNotesPane = status && JSON.stringify(status.notesPane)
   useEffect(() => {
@@ -26,20 +30,18 @@ export function usePanelArrangement(status: AppStatus | null, leave: (drawer: Dr
 
   /** Asks about unsaved edits in the open drawer, before it closes; false when the DM stays in it. */
   const leaveDrawer = useCallback(() => leave(panelsRef.current.drawer), [leave])
-  /** Opens or closes a drawer (L, J, the rail, its ✕, Esc); leaving one with unsaved edits asks first. */
-  const toggleDrawer = useCallback(
-    async (drawer: Drawer) => {
-      if (await leaveDrawer()) arrange((now) => toggled(now, drawer))
+  /** Arranges the panels as `next` says; asks first when that closes an open drawer. */
+  const rearrange = useCallback(
+    async (next: (now: PanelArrangement) => PanelArrangement) => {
+      const now = panelsRef.current
+      if (next(now).drawer === now.drawer || (await leaveDrawer())) arrange(next)
     },
     [leaveDrawer],
   )
-  /** Closes the drawer in the right panel's place, asking first about unsaved edits in it; false when the DM stays in it. */
-  const showRightPanel = useCallback(async () => {
-    if (rightPlace(panelsRef.current) === 'rightPanel') return true
-    if (!(await leaveDrawer())) return false
-    arrange(closeDrawer)
-    return true
-  }, [leaveDrawer])
+  /** Opens or closes a drawer: L, J, the Dock, its ✕, Esc. */
+  const toggleDrawer = useCallback((drawer: Drawer) => rearrange((now) => toggled(now, drawer)), [rearrange])
+  const toggleOnThisMap = useCallback(() => rearrange(toggledOnThisMap), [rearrange])
+  const openFogEdge = useCallback(() => rearrange(openedFogEdge), [rearrange])
 
-  return { panels, panelsRef, arrange, leaveDrawer, toggleDrawer, showRightPanel }
+  return { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer, toggleOnThisMap, openFogEdge }
 }

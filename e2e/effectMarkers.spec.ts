@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { effectMarkersButton, effectMarkersList, openEffectMarkers, pickEffectMarkerTool, toolButton, toolOptions } from './dmPanels'
+import { effectMarkersButton, underDock, openEffectMarkers, pickEffectMarkerTool, toolButton, toolOptions } from './dmPanels'
 import { browserWindowShowing, mapFit, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -34,8 +34,8 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     await dm.mouse.move(to.x, to.y, { steps: 4 })
     await dm.mouse.up()
     await expect(selected.getByText('Cone', { exact: true })).toBeVisible()
-    // The Map box edits it, so the right panel keeps what it showed.
-    await expect(effectMarkersList(dm)).toBeVisible()
+    // The Map box edits it, so it opens nothing under the Dock.
+    await expect(underDock(dm)).toBeHidden()
     await expect(size).toHaveValue('20')
     await expect(selected.getByRole('spinbutton').nth(1)).toHaveValue('45')
 
@@ -52,7 +52,7 @@ test('an Effect Marker is dragged out from its Origin; a click places the defaul
     await expect(size).toHaveValue('15')
     await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Cone · /)
 
-    // Each creation is one undo step: the new marker goes, so the panel falls back to the Cone tool's options.
+    // Each creation is one undo step: the new marker goes, so the Cone tool's options take its Map box's place.
     await dm.getByRole('button', { name: 'Undo' }).click()
     await expect(toolOptions(dm, 'Cone')).toBeVisible()
 

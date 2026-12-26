@@ -54,7 +54,7 @@ for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and 
         { path: folder, png: markedMap(), mark: MARK },
       )
       await expect(dm.getByRole('group', { name: 'Handout Cave' })).toBeVisible()
-      const fit = await mapFit(dm, 600, 400)
+      const fit = await mapFit(dm)
       const onMark = { tip: 'mark', card: 'mark' }
       await expect.poll(() => underPin(dm), { message: 'as placed' }).toEqual(onMark)
 

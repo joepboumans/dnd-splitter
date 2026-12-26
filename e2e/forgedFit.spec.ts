@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
-import { libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, pickTool, rightPanel, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setRightPanelWidth, toolOptions } from './dmPanels'
+import { aboveHotbar, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, pickTool, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setLibraryWidth, toolOptions } from './dmPanels'
 import { resizeDm, startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -30,7 +30,7 @@ async function pastRight(inner: Locator, outer: Locator): Promise<number> {
 
 const tops = async (all: Locator) => new Set(await all.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))).size
 
-/** The two highest scores have the longest text a score can have; the notes make a Detail window scroll, which costs it room. */
+/** The two highest scores have the longest text a score can have; the notes make the Details scroll, which costs it room. */
 const TITAN: StatBlock = {
   id: 'titan', name: 'Titan', size: 'gargantuan', ac: 25, hp: 600, speed: '50 ft.',
   abilities: { str: 30, dex: 30, con: 11, int: 9, wis: 8, cha: 27 },
@@ -62,7 +62,7 @@ const abilityCells = (statBlock: Locator) =>
     }),
   )
 
-test('the Table View tool’s four rotations stay inside the right panel, in one row (#420)', () =>
+test('the Table View tool’s four rotations stay inside its options, in one row (#420)', () =>
   withApp(async (app, dm) => {
     await titanOnAMap(dm)
     await pickTool(dm, 'Table View')
@@ -74,9 +74,12 @@ test('the Table View tool’s four rotations stay inside the right panel, in one
       expect(await pastRight(turns.last(), options.locator('.panel-body'))).toBeLessThan(0.5)
       await save(dm, `rotation-${size}`)
     })
-    // The narrowest panel has no room for one row.
-    await setRightPanelWidth(dm, 280)
-    await expect(rightPanel(dm)).toHaveCSS('width', '280px')
+    // The least room there is for them, between wide panels: 280 px.
+    await resizeDm(app, dm, 1280, 800)
+    await setLibraryWidth(dm, 700)
+    await openLibrary(dm)
+    await expect.poll(async () => (await aboveHotbar(dm).boundingBox())!.width).toBeLessThanOrEqual(290)
+    await save(dm, 'rotation-narrowest')
     for (const turn of await turns.all()) expect(await pastRight(turn, options.locator('.panel-body'))).toBeLessThan(0.5)
   }))
 
@@ -125,7 +128,7 @@ test('ability modifiers stand all beside or all under their scores, inside their
   }
 })
 
-test('the narrowest Detail window shows its whole HP row: HP, Max and Temp together, under the ±HP box (#420)', () =>
+test('the narrowest Details show their whole HP row: HP, Max and Temp together, under the ±HP box (#420)', () =>
   withApp(async (app, dm) => {
     await titanOnAMap(dm)
     await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name: 'Titan 1', exact: true }).click()

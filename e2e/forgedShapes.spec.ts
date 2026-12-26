@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, selectedDetails } from './dmPanels'
+import { closeNotes, combatColumnCard, effectMarkersButton, effectMarkersMenu, fileDialog, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, selectedDetails } from './dmPanels'
 import { clickMap, openConditionsBox, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -93,12 +93,11 @@ test('text, headings and names, and numbers are drawn in the three fonts the app
     await expectFont(dm, statBlock.getByRole('heading', { name: 'Actions' }), HEADING)
     await expectFont(dm, row.locator('.row-name'), HEADING)
     await expectFont(dm, dm.locator('.map-tab-name'), HEADING)
-    await expectFont(dm, dm.locator('.turn-name'), HEADING)
 
     await expectFont(dm, row.locator('.hp-readout'), NUMBER)
     await expectFont(dm, row.locator('.row-init'), NUMBER)
     await expectFont(dm, row.locator('.row-ac'), NUMBER)
-    // At the Detail window's narrowest, the wider numbers stay inside their own columns.
+    // At the Details' narrowest, the wider numbers stay inside their own columns.
     const abilities = statBlock.getByRole('table', { name: 'Ability scores' }).getByRole('cell')
     await expect(abilities).toHaveCount(6)
     for (const cell of await abilities.all()) {
@@ -119,6 +118,9 @@ test('text, headings and names, and numbers are drawn in the three fonts the app
     })
     expect(spare).toBeGreaterThan(-1)
     if (shots) await dm.screenshot({ path: join(shots, 'forged-combat-1280.png') })
+    // Deselected, the Turn box is back in the Details' place.
+    await detail.getByRole('button', { name: 'Clear selection' }).click()
+    await expectFont(dm, dm.locator('.turn-name'), HEADING)
   }))
 
 test('names in lists, and the titles of drawers and boxes, are in the heading font too (#418)', () =>
@@ -253,7 +255,7 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
       }
       await expect(tracker.getByRole('button', { name: 'Next turn' })).toHaveCSS('box-shadow', 'none')
 
-      // A menu of the tracker, and one of the Tool Rail.
+      // A menu of the tracker, and one of the Hotbar.
       await tracker.getByLabel('Add PC', { exact: true }).click()
       const trackerMenu = tracker.locator('.tracker-menu[open] .tracker-menu-body')
       // "Init" is a word: in the wide number font its box would cut it short.
@@ -268,9 +270,9 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
       await expect(railMenu).toHaveCSS('box-shadow', shadow(0, 9, 30))
       await dm.keyboard.press('Escape')
 
-      const turnBox = dm.getByRole('region', { name: 'Turn box' })
-      await expect(turnBox).toHaveCSS('border-radius', '12px')
-      await expect(turnBox).toHaveCSS('box-shadow', shadow(0, 9, 30))
+      const column = combatColumnCard(dm)
+      await expect(column).toHaveCSS('border-radius', '12px')
+      await expect(column).toHaveCSS('box-shadow', shadow(0, 12, 42))
       await expect(await openFile(dm)).toHaveCSS('border-radius', '12px')
       if (shots) await dm.screenshot({ path: join(shots, `forged-dialog-${await dm.locator('html').evaluate((e) => getComputedStyle(e).colorScheme)}.png`) })
     }

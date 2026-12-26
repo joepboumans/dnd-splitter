@@ -1,5 +1,5 @@
-// The Fog Edge and Backdrop menu, opened from the Table View settings dialog. It sits at the top of the Map's right-hand
-// column, above the Turn box, and dims nothing, so the DM sees the Fog Edge change.
+// The Fog Edge and Backdrop menu, opened from the Table View settings dialog. It opens under
+// the Dock and dims nothing, so the DM sees the Fog Edge change.
 import { XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { FOG_EDGE_RANGES, FOG_EDGE_STYLES, fogEdgeNumbersOf, type FogEdgeNumber } from '../../../core/fogEdge'
@@ -8,6 +8,9 @@ import type { Dispatch } from '../../../shared/api'
 import { ColourField, RangeField } from './fields'
 import { Panel } from './Panel'
 import { UnsentTag } from './UnsentTag'
+
+/** Its width (px), which the DM cannot change. */
+export const FOG_EDGE_MENU_WIDTH = 300
 
 const STYLE_NAMES: Record<FogEdgeStyle, string> = { plain: 'Plain', ragged: 'Ragged', curling: 'Curling mist', tendrils: 'Tendrils' }
 
@@ -31,7 +34,7 @@ export function FogEdgeMenu({
   onClose: () => void
 }) {
   return (
-    <div className="fog-edge-menu" role="dialog" aria-label="Fog Edge and Backdrop">
+    <div className="fog-edge-menu" style={{ width: FOG_EDGE_MENU_WIDTH }} role="dialog" aria-label="Fog Edge and Backdrop">
       <header>
         <h2>Fog Edge and Backdrop</h2>
         <button className="icon small" onClick={onClose} title="Close (Esc)" aria-label="Close">

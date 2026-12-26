@@ -1,6 +1,6 @@
-// The Combat Tracker's rules (ADR-0015): what its rows show, and what the Detail window beside it shows, which also
-// decides whether that window is open (`detailView`). Whether the Combat Tracker is open, and whether the Detail window
-// floats, is in panelArrangement.ts. CombatTracker.tsx and DetailWindow.tsx only draw what these say.
+// The Combat Tracker's rules (ADR-0015): what its rows show, and what the Details under it show, which also
+// decides whether they are open (`detailView`). Whether the Combat Tracker is open is in panelArrangement.ts.
+// CombatTracker.tsx and Details.tsx only draw what these say.
 import { sixSaves, type Hp, type Save } from '../../../core/combat'
 import type { Dragged, DragRow, Drop } from '../../../core/dragOrder'
 import type { CombatantView, Command, DmViewModel, GroupView, PcView, TokenView } from '../../../core/types'
@@ -105,7 +105,7 @@ export function trackerRows(model: TrackerModel): { rows: TrackerRow[]; notInCom
 /**
  * A click on a row: selects its Token (as a click on the Map does), its PC, or the Lair. Ctrl/Shift-click on a monster
  * row (ADR-0015) selects several monster rows, from `selection`, over `rows` (in their order), to Group them; the
- * detail window shows the row clicked.
+ * Details show the row clicked.
  */
 export function selectRow(row: TrackerRow, selection?: Selection, rows: TrackerRow[] = [], modifiers?: ClickModifiers): Selection {
   const single = selectCombatant({ id: row.combatant?.id ?? '', tokenId: row.tokenId, pcId: row.pcId })
@@ -147,13 +147,13 @@ export function dropCommand(dragged: Dragged, drop: Drop): Command {
   return { type: 'moveCombatant', combatantId: dragged.rowId, toIndex: drop.toIndex, groupId: drop.groupId }
 }
 
-/** What the detail window shows: the selected Token, PC or Lair, with its Combatant during Combat. */
+/** What the Details show: the selected Token, PC or Lair, with its Combatant during Combat. */
 export type DetailView =
   | { kind: 'token'; token: TokenView; combatant: CombatantView | null }
   | { kind: 'pc'; pc: PcView; combatant: CombatantView | null }
   | { kind: 'lair'; combatant: CombatantView }
 
-/** The detail window for the selection (ADR-0015), or null to close it: nothing it shows is selected. */
+/** The Details for the selection (ADR-0038), or null to close them: nothing they show is selected. */
 export function detailView(model: TrackerModel, selection: Selection): DetailView | null {
   const combatants = model.combat?.combatants ?? []
   const token = selection.tokenId ? model.tokens.find((t) => t.id === selection.tokenId) : undefined
