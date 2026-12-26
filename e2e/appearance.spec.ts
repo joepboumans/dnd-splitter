@@ -35,7 +35,7 @@ async function withSettings(settings: object, body: (userData: string) => Promis
 
 const rootVar = (dm: Page, role: string) => dm.evaluate((role) => getComputedStyle(document.documentElement).getPropertyValue(`--${role}`).trim(), role)
 
-test('the DM picks a ready-made Theme, customises it, exports and imports Theme files, and keeps them across a restart', async () => {
+test('the DM picks a ready-made Theme, customises it, exports and imports Theme files, and keeps them across a restart', { tag: '@core' }, async () => {
   const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
   const exported = join(userData, 'Mine.theme.json')
   const partial = join(userData, 'partial.theme.json')

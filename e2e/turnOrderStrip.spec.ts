@@ -1081,7 +1081,7 @@ test('a Strip card reads each Condition as "icon Name · N", with the bare Condi
     await expect(strip.getByText('✦')).toHaveCount(0)
   }))
 
-test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays there when the Table View rectangle turns', () =>
+test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays there when the Table View rectangle turns', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     const { player, strip } = await goblins(app, dm, 3)
     await expect(strip).toHaveCount(0)

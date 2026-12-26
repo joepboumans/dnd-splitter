@@ -34,6 +34,15 @@ export function playwright(args, options) {
   return run('sh', ['scripts/playwright.sh', ...args], options)
 }
 
+/**
+ * The arguments that leave tests out of a run in which no spec is named: always the picture tours, which draw for the DM
+ * to look at and judge nothing (#469), and on GitHub's runners the tests that need a graphics card.
+ */
+export function leftOut(args) {
+  if (args.some((arg) => arg.includes('.spec'))) return []
+  return [`--grep-invert=${process.env.CI ? '@pictures|@gpu' : '@pictures'}`]
+}
+
 /** Says why nothing happens yet, while other runs hold every place. */
 export const sayWaiting = () => console.log('Other e2e runs on this computer hold every place; waiting for one…')
 

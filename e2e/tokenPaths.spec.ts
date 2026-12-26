@@ -24,7 +24,7 @@ async function mapWithGoblin(dm: Page) {
   await showTableViewWindow(dm)
 }
 
-test('a Path planned for a Goblin shows its feet, and on Send players see the Goblin travel it', () =>
+test('a Path planned for a Goblin shows its feet, and on Send players see the Goblin travel it', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     await mapWithGoblin(dm)
     const player = await windowFor(app, 'player.html')

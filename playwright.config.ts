@@ -8,5 +8,7 @@ export default defineConfig({
   workers: 1,
   // Sharded runs (npm run test:e2e:parallel) split by test rather than by file, so the shards finish together.
   fullyParallel: true,
+  // Only the PR pipeline tries a failed test again, and its summary lists the ones that needed it (#469).
+  retries: process.env.CI ? 1 : 0,
   reporter: 'list',
 })

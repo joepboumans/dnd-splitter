@@ -25,7 +25,7 @@ const SIZES = [
 /** One part of the tour, at each size. The parts are separate tests, so they can run side by side. */
 const part = (letter: string, title: string, body: (t: Tour) => Promise<void>, withProject = true) => {
   for (const [width, height] of SIZES)
-    test(`style tour ${letter} at ${width}x${height}: ${title}`, async () => {
+    test(`style tour ${letter} at ${width}x${height}: ${title}`, { tag: '@pictures' }, async () => {
       test.skip(!shots, 'needs E2E_SHOTS')
       test.setTimeout(170_000)
       const pictures = join(shots!, `${width}x${height}`)

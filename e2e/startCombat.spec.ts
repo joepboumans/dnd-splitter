@@ -3,7 +3,7 @@ import { panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the Start combat screen: sorted by initiative, untick, type a PC initiative with Tab, Add PC, Group, Begin; Add to combat; a placed Token joins as new', () =>
+test('the Start combat screen: sorted by initiative, untick, type a PC initiative with Tab, Add PC, Group, Begin; Add to combat; a placed Token joins as new', { tag: '@core' }, () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]

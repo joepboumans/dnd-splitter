@@ -3,7 +3,7 @@ import { effectMarkersButton, effectMarkersList, openEffectMarkers, pickEffectMa
 import { browserWindowShowing, mapFit, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('an Effect Marker is dragged out from its Origin; a click places the default size', () =>
+test('an Effect Marker is dragged out from its Origin; a click places the default size', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     // The Map is fitted to the view on import, so let the window finish maximizing first.
     const dmWindow = await browserWindowShowing(app, 'dm.html')

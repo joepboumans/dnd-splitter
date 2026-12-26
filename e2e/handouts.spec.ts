@@ -21,7 +21,7 @@ const centreOf = async (el: Locator) => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2, width: b.width }
 }
 
-test('Handouts: the DM shows a Note and an image; after Send players see both cards at their pins, upright like the Token Labels and over Fog; resize, moving the card, Hide and the pin\'s eye go through Send (#319, #324)', async () => {
+test('Handouts: the DM shows a Note and an image; after Send players see both cards at their pins, upright like the Token Labels and over Fog; resize, moving the card, Hide and the pin\'s eye go through Send (#319, #324)', { tag: '@core' }, async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-handouts-e2e-'))
   writeFileSync(join(folder, 'Portrait.png'), solidPng(200, 300, [200, 40, 40]))
   writeFileSync(
