@@ -169,6 +169,8 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
       await everywhere('Combat')
       await save(dm, `longest-combat-${size[0]}`)
       await setDetailsWidth(dm, 300)
+      // That leaves room for it beside the Hotbar, where it goes a frame after the column.
+      await expect.poll(async () => (await box(sendBox(dm))).y + 10 > (await box(hotbar(dm))).y).toBe(true)
       await everywhere('a narrow Combat column')
     }))
 
