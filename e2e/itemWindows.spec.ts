@@ -136,6 +136,8 @@ test('the next item replaces the Reading window at the same place and size; Keep
     expect(await win(dm, 'Bob').boundingBox()).toEqual(moved)
     await expect(keepOpen(win(dm, 'Inn'))).toHaveAttribute('aria-pressed', 'false')
     await expect(keepOpen(win(dm, 'Inn'))).not.toHaveCSS('background-color', accent)
+    // To the front first: on a 1920x1080 screen Inn covers its Close button (a free spot comes with #395).
+    await search(dm, 'Bob')
     await win(dm, 'Bob').getByRole('button', { name: 'Close' }).click()
 
     // A double click on the title bar keeps it, a second one does not let it go.
