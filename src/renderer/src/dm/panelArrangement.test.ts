@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeTracker, initialArrangement, openDrawer, openFogEdge, openTracker, placeNotes, resizePanel, selectAreas, shownWidths, toggleDrawer, toggleOnThisMap, toggleTracker, trackerAfterModel, underDock } from './panelArrangement'
+import { closeTracker, initialArrangement, openDrawer, openFogEdge, openTracker, placeNotes, resizePanel, showSelectedAreas, shownWidths, toggleDrawer, toggleOnThisMap, toggleTracker, trackerAfterModel, underDock } from './panelArrangement'
 
 const FLOATING = { floating: true, float: { x: 100, y: 100, w: 500, h: 400 } }
 const DOCKED = { ...FLOATING, floating: false }
@@ -40,28 +40,28 @@ describe('what is open under the Dock', () => {
 
 describe('a selected Area', () => {
   it('shows under the Dock until it is deselected', () => {
-    const area = selectAreas(initialArrangement, true)
+    const area = showSelectedAreas(initialArrangement, true)
     expect(underDock(area)).toBe('area')
-    expect(underDock(selectAreas(area, false))).toBeNull()
+    expect(underDock(showSelectedAreas(area, false))).toBeNull()
   })
 
   it('covers what is open there, which comes back when it is deselected', () => {
     for (const open of [lists, library, notes, fogEdge]) {
-      const over = selectAreas(open, true)
+      const over = showSelectedAreas(open, true)
       expect(underDock(over)).toBe('area')
       expect(over.drawer).toBe(open.drawer)
-      expect(selectAreas(over, false)).toEqual(open)
+      expect(showSelectedAreas(over, false)).toEqual(open)
     }
   })
 
   it('gives way to what a button brings in front of it, and shows again when that closes', () => {
-    const front = toggleDrawer(selectAreas(library, true), 'library')
+    const front = toggleDrawer(showSelectedAreas(library, true), 'library')
     expect(underDock(front)).toBe('library')
     expect(underDock(toggleDrawer(front, 'library'))).toBe('area')
-    const list = toggleOnThisMap(selectAreas(lists, true))
+    const list = toggleOnThisMap(showSelectedAreas(lists, true))
     expect(underDock(list)).toBe('onThisMap')
     expect(underDock(toggleOnThisMap(list))).toBe('area')
-    expect(underDock(selectAreas(list, true))).toBe('area')
+    expect(underDock(showSelectedAreas(list, true))).toBe('area')
   })
 })
 
@@ -75,13 +75,13 @@ describe('the popped-out Notes', () => {
   })
 
   it('close by their button also with a selected Area under the Dock', () => {
-    const area = selectAreas(floating, true)
+    const area = showSelectedAreas(floating, true)
     expect(toggleDrawer(area, 'notes').drawer).toBeNull()
     expect(underDock(toggleDrawer(area, 'notes'))).toBe('area')
   })
 
   it('take the place under the Dock when they are docked, and leave it when they pop out', () => {
-    for (const other of [toggleOnThisMap(floating), openFogEdge(floating), selectAreas(floating, true)]) expect(underDock(placeNotes(other, DOCKED))).toBe('notes')
+    for (const other of [toggleOnThisMap(floating), openFogEdge(floating), showSelectedAreas(floating, true)]) expect(underDock(placeNotes(other, DOCKED))).toBe('notes')
     expect(underDock(placeNotes(notes, FLOATING))).toBeNull()
   })
 
@@ -92,7 +92,7 @@ describe('the popped-out Notes', () => {
   })
 
   it('stay where they are when the app says again where they float', () => {
-    const area = selectAreas(notes, true)
+    const area = showSelectedAreas(notes, true)
     expect(underDock(placeNotes(area, notes.notesPane))).toBe('area')
   })
 })

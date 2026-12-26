@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nameWithShortcut, RAIL_GROUPS, railToolInfo, toolForKey } from './rail'
+import { nameWithShortcut, RAIL_GROUPS, toolInfo, toolForKey } from './rail'
 
 describe('tool shortcuts', () => {
   it('M picks Sphere from any other tool', () => {
@@ -28,7 +28,7 @@ describe('tool shortcuts', () => {
     expect(toolForKey('f', 'select')).toBe('fogRectangle')
     expect(toolForKey('f', 'fogRectangle')).toBe('fogBrush')
     expect(toolForKey('f', 'fogBrush')).toBe('fogRectangle')
-    expect(nameWithShortcut(railToolInfo('fogBrush'))).toBe('Fog (F)')
+    expect(nameWithShortcut(toolInfo('fogBrush'))).toBe('Fog (F)')
   })
 
   it('I and C pick no tool', () => {
@@ -41,7 +41,7 @@ describe('tool shortcuts', () => {
   })
 })
 
-describe('the rail', () => {
+describe('the Hotbar’s tools', () => {
   it('holds only the tools for play: Map Pieces and Calibrate are on the Map tab menu', () => {
     expect(RAIL_GROUPS.map((group) => group.map((t) => t.name))).toEqual([
       ['Select', 'Table View', 'Path'],
@@ -50,14 +50,14 @@ describe('the rail', () => {
       ['Ping', 'Ruler'],
       ['Sphere', 'Cone', 'Line', 'Cube'],
     ])
-    expect(railToolInfo('pieces').name).toBe('Map Pieces')
-    expect(railToolInfo('calibrate').name).toBe('Calibrate')
+    expect(toolInfo('pieces').name).toBe('Map Pieces')
+    expect(toolInfo('calibrate').name).toBe('Calibrate')
   })
 })
 
 describe('tool names with shortcut', () => {
   it('give the tool name and shortcut', () => {
-    expect(nameWithShortcut(railToolInfo('rectangle'))).toBe('Rectangle (B)')
-    expect(nameWithShortcut(railToolInfo('cube'))).toBe('Cube (M)')
+    expect(nameWithShortcut(toolInfo('rectangle'))).toBe('Rectangle (B)')
+    expect(nameWithShortcut(toolInfo('cube'))).toBe('Cube (M)')
   })
 })

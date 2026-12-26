@@ -7,7 +7,7 @@ import { SIZE_NAMES } from '../StatBlockView'
 import { drawsNewArea, drawTarget } from '../contextPanel'
 import type { Selection } from '../selectTool'
 import type { Placing } from '../tools'
-import { drawsShape, isFogTool, railToolInfo, type Tool } from '../tools/rail'
+import { drawsShape, isFogTool, toolInfo, type Tool } from '../tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from '../tools/fog'
 import { DrawTarget } from './AreaPanels'
 import { CalibrationOptions, MapPiecesOptions } from './MapPieceOptions'
@@ -50,7 +50,7 @@ export function ToolPanel({
   fogBrushFt,
   setFogBrushFt,
 }: ToolPanelProps) {
-  const info = railToolInfo(tool)
+  const info = toolInfo(tool)
   return (
     <Panel title={info.name} label={`${info.name} options`}>
       {tool === 'token' && (

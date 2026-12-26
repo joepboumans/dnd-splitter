@@ -467,7 +467,7 @@ test('during Combat the Fog Edge and Backdrop menu sits above the Send box, and 
     await expect(await readUnsent(dm)).toContainText('Fog Edge')
     if (shots) await dm.screenshot({ path: `${shots}/combat-fog-edge-menu.png` })
 
-    // Top to bottom in the Map's right-hand column: the menu, the Send box; the Turn box is left of both.
+    // Top to bottom at the right edge, under the Dock: the menu, the Send box; the Turn box is left of both.
     const [m, t, s] = [(await menu.boundingBox())!, (await turnBox.boundingBox())!, (await sendBox.boundingBox())!]
     expect(m.y + m.height).toBeLessThanOrEqual(s.y)
     expect(t.x + t.width).toBeLessThanOrEqual(Math.min(m.x, s.x))

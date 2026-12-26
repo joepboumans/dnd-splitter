@@ -62,6 +62,8 @@ export function PanelResizer({ panel, width, max, onResize, onCommit }: { panel:
         e.preventDefault()
         e.stopPropagation()
         const next = Math.min(max, draggedPanelWidth(panel, width, dx))
+        // As wide as there is room for: the wider width the DM chose stays, for when there is (ADR-0038).
+        if (next === width) return
         keyed.current = next
         onResize(next)
       }}

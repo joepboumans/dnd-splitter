@@ -1,9 +1,11 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { IPC, type AppStatus } from '../src/shared/api'
+import { apart, box, inside, windowBox, type Box } from './boxes'
 import {
-  aboveHotbar, effectMarkersButton, effectMarkersMenu, hotbar, openAreas, openEffectMarkers, openLibrary, openNotes, pickEffectMarkerTool, pickTool, redoButton, selectArea, selectedArea,
-  selectEffectMarker, toolButton, toolOptions, dock, undoButton, type MarkerToolName, type ToolName,
+  aboveHotbar, effectMarkersButton, effectMarkersMenu, hotbar, openAreas, openEffectMarkers, openLibrary, openNotes, panelButton, pickEffectMarkerTool, pickTool, redoButton, selectArea, selectedArea,
+  selectEffectMarker, toolButton, toolOptions, dock, undoButton, combatColumn, sendBox, setDetailsWidth, type MarkerToolName, type ToolName,
 } from './dmPanels'
-import { barePoint, mapFollowed, resizeDm, showTableViewWindow, startCombat, unsent, withApp } from './electronApp'
+import { barePoint, browserWindowShowing, mapFollowed, resizeDm, showTableViewWindow, startCombat, unsent, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -13,14 +15,13 @@ const shots = process.env.E2E_SHOTS
 const SIZES = [[1280, 800], [1910, 1070]] as const
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' } as const
 
-type Box = { x: number; y: number; width: number; height: number }
-const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
 const middle = (b: Box) => b.x + b.width / 2
-const apart = (a: Box, b: Box) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
-const windowBox = (dm: Page): Promise<Box> => dm.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight }))
-const inside = (a: Box, b: Box) => a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width && a.y + a.height <= b.y + b.height
 
-const sendBox = (dm: Page) => dm.getByRole('region', { name: 'Send box' })
+/** Opens the Combat Tracker, and so the Combat column. */
+async function panelTracker(dm: Page) {
+  await panelButton(dm, 'Combat Tracker').click()
+  await expect(combatColumn(dm)).toBeVisible()
+}
 const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
 const mapBox = (dm: Page) => dm.getByRole('region', { name: 'Selected Effect Marker' })
 
@@ -70,6 +71,40 @@ for (const size of SIZES)
       await expect(toolButton(dm, 'Select')).toHaveCSS('background-color', 'rgb(203, 166, 247)')
 
       if (shots) await dm.screenshot({ path: `${shots}/hotbar-${size[0]}.png` })
+    }))
+
+for (const [width, height, rows] of [[1280, 800, 1], [1910, 1070, 1], [760, 800, 2]] as const)
+  test(`a message and the update notice stand right above a Hotbar of ${rows} row${rows > 1 ? 's' : ''} in a ${width}x${height} window, over nothing of it`, () =>
+    withApp(async (app, dm) => {
+      await openMap(app, dm, [width, height])
+      if (rows > 1) {
+        await setDetailsWidth(dm, 440)
+        await panelTracker(dm)
+      }
+      const rowsNow = () => hotbar(dm).getByRole('button').evaluateAll((all) => new Set(all.map((b) => b.getBoundingClientRect().top)).size)
+      await expect.poll(rowsNow).toBe(rows)
+      // What the updates and a failed save send the DM View.
+      const status = await dm.evaluate(() => new Promise<AppStatus>((done) => {
+        const stop = window.dndSplitter.onStatus((s) => (stop(), done(s)))
+        window.dndSplitter.ready()
+      }))
+      await (await browserWindowShowing(app, 'dm.html')).evaluate((w, { channel, status }) => w!.webContents.send(channel, status), {
+        channel: IPC.status, status: { ...status, updateReady: '9.9.9', lastError: 'The Project could not be saved: the disk is full' },
+      })
+      const [toast, notice] = [dm.getByRole('alert'), dm.locator('.update-notice')]
+      await expect(toast).toContainText('the disk is full')
+      await expect(notice).toContainText('Update ready')
+      const [t, n, bar, whole] = [await box(toast), await box(notice), await box(hotbar(dm)), await windowBox(dm)]
+      if (shots) await dm.screenshot({ path: `${shots}/messages-${width}.png` })
+      for (const [what, b] of [['the message', t], ['the notice', n]] as const) {
+        expect(inside(b, whole), `${what} is whole`).toBe(true)
+        // Clear of the Hotbar, and near it.
+        expect(bar.y - b.y - b.height, what).toBeGreaterThanOrEqual(8)
+        expect(bar.y - b.y - b.height, what).toBeLessThanOrEqual(20)
+      }
+      expect(Math.abs(middle(t) - whole.width / 2)).toBeLessThan(1)
+      expect(n.x).toBe(10)
+      expect(await toast.evaluate((el) => el.contains(document.elementFromPoint(innerWidth / 2, el.getBoundingClientRect().top + 5)))).toBe(true)
     }))
 
 test('Undo and Redo work from the Hotbar, also when nothing is unsent, and are not in the Send box', () =>

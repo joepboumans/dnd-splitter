@@ -42,7 +42,7 @@ import { FOG_EDGE_MENU_WIDTH, FogEdgeMenu } from './FogEdgeMenu'
 import { freeAreaNow } from './freeArea'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { detailView, groupableCombatants } from './combatTrackerRules'
-import { closePanel, closeTracker, openDrawer, openTracker, placeNotes, resizePanel, selectAreas as showSelectedAreas, shownWidths, toggleTracker, trackerAfterModel, underDock, widestPanels, type Drawer } from './panelArrangement'
+import { closePanel, closeTracker, openDrawer, openTracker, placeNotes, resizePanel, showSelectedAreas, shownWidths, toggleTracker, trackerAfterModel, underDock, UNDER_DOCK_WIDTH, widestPanels, type Drawer } from './panelArrangement'
 import { usePanelArrangement } from './usePanelArrangement'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
@@ -66,7 +66,7 @@ import { TurnBox } from './TurnBox'
 import { MapTabs } from './MapTabs'
 import { SendBox } from './SendBox'
 import { intakeMessage, ResolveDuplicatesDialog } from './ResolveDuplicates'
-import { hotbarPlace } from './hotbarPlace'
+import { hotbarPlace, MARGIN } from './hotbarPlace'
 import { sendBoxState } from './sendBoxRules'
 
 /** The Library drawer's tab for each kind a Library reference names. */
@@ -142,7 +142,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Arrow keys', action: 'Move the selected Tokens or Effect Marker one Square; with nothing selected, pan the view; in the Table View tool, nudge the Table View rectangle' },
       { keys: '+ / = and -', action: 'Step the Table Zoom to the next notch, as + and − in the Send box do' },
-      { keys: '0', action: 'Back to Table Scale (1×); so does a click on the Table Zoom in the Send box, which is amber when it is not 1×' },
+      { keys: '0', action: 'Back to Table Scale (1×); so does a click on the Table Zoom in the Send box, which is amber when it is not 1×. While players are still at another zoom, the Send box says so in amber until you Send' },
       { keys: 'Wheel (Table View tool)', action: 'Over the Table View rectangle: change the Table Zoom, snapping to notches; hold Shift for no snapping' },
       { keys: 'Drag (Table View tool)', action: 'Move the Table View rectangle; snaps to whole Squares at Table Scale' },
     ],
@@ -154,7 +154,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Double-click a Map tab', action: 'Rename the Map; Enter keeps the name, Esc cancels' },
       { keys: '▾ or right-click a Map tab', action: 'Its menu: Rename, Map Pieces… and Calibrate… (each opens that Map and shows its options above the Hotbar; Esc or another tool leaves), Move left, Move right, Delete (asks first; a Project keeps at least one Map)' },
       { keys: '+ (after the tabs), or Import Map', action: 'Add a Map to this Project from an image or .dd2vtt; it opens' },
-      { keys: 'Send on another Map', action: 'Point at the count in the Send box to read that players switch to <Map>; Send shows them the open Map' },
+      { keys: 'Send on another Map', action: 'Shows players the open Map; until then the Send box says in amber that Send switches players to it' },
       { keys: 'Click a Combat Tracker row on another Map', action: 'Open the Map its Token is on' },
       { keys: 'Right-click a Token (Select), or Move to Map… in its Details', action: 'Move to Map: the Token goes to the middle of that Map\'s Table View rectangle, keeping its HP, Conditions and place in Combat; players see it after Send' },
     ],
@@ -177,7 +177,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click on several Tokens or Effect Markers (Select)', action: 'Stack picker: pick the one you mean from the list (click a row, or ↑/↓ and Enter; Esc closes it). Tokens are listed first. A drag there moves the top-most one' },
       { keys: 'Alt+click (Select)', action: 'Pick the Effect Marker under a Token; Alt+drag moves it' },
       { keys: 'Shift-click (Select)', action: 'Select several Areas' },
-      { keys: 'Double-click (Select)', action: 'Reveal or hide an Area' },
+      { keys: 'Double-click (Select)', action: 'Reveal or hide an Area, also where its details open under the pointer' },
       { keys: 'Click (Polygon)', action: 'Add a corner at a Grid corner; click the first corner, double-click or press Enter to finish' },
       { keys: 'Shift-click (Polygon)', action: 'Place a corner Off-Grid' },
       { keys: 'Shift-drag (Edit corners)', action: 'Move a corner Off-Grid' },
@@ -217,7 +217,7 @@ const HELP_SECTIONS: HelpSection[] = [
         action: 'The moving outline of every Effect Marker of a damage type: any built-in one, or Your upload, which stays in the list while you use a built-in one. ↺ goes back to the default and deletes the upload',
         detail: 'The default stays, also when you open an older Project with another texture for that damage type.',
       },
-      { keys: 'Click an Effect Marker in the list', action: 'Select it; its controls show above the Hotbar until you take another tool, whose options then show there' },
+      { keys: 'Click an Effect Marker in the list', action: 'Select it; its controls show above the Hotbar until you take another tool, whose options then show there. During Map Pieces, Calibrate, Place Token and Place Area their options stay there instead' },
       { keys: 'Drag an Effect Marker (Select)', action: 'Move it; Shift: Off-Grid' },
       { keys: 'Drag end handle / edge', action: 'Resize and turn an Effect Marker (a Sphere by its edge)' },
       { keys: 'Place (a Token\'s Stat Block)', action: 'Place an action\'s or spell\'s area as a labelled Effect Marker, coloured by damage type. Cones and lines start at the Token and point at the mouse; spheres and cubes follow it. Click drops it, Esc cancels' },
@@ -287,7 +287,7 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'View',
     rows: [
       { keys: 'Wheel', action: 'Zoom your own view (unless the Table View tool is over the Table View rectangle)' },
-      { keys: 'Drag empty space / right-drag', action: 'Pan your view. Until you pan or zoom, the whole Map is fitted between the panels when it opens and when the app window changes size' },
+      { keys: 'Drag empty space / right-drag', action: 'Pan your view. The whole Map is fitted between the panels when it opens and when the app window changes size, until you pan or zoom, or a click on a Combat Tracker row brings its Token into sight' },
       { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat column, or what is open under the Dock, wider or narrower (280-700 px, the Notes up to 1600, as far as the others leave room; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
     ],
   },
@@ -639,9 +639,11 @@ export function App() {
     if (shownToken) viewRef.current?.showToken(shownToken.tokenId)
   }, [shownToken])
   // The panels a new Map comes with (the Combat Tracker, at the width the app remembers) are drawn.
+  // The Hotbar and the Send box follow the room between them a moment later, so wait for that.
   useLayoutEffect(() => {
-    if (model && widthsKnown) viewRef.current?.panelsDrawn()
-  }, [model, widthsKnown])
+    const room = mapAreaRef.current?.getBoundingClientRect()
+    if (model && widthsKnown && room?.left === mapArea.left && room.width === mapArea.width) viewRef.current?.panelsDrawn()
+  }, [model, widthsKnown, mapArea])
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
   useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
@@ -979,9 +981,9 @@ export function App() {
   const areas = model ? selectedAreas(model, selection) : []
   const place = underDock(panels)
   const under = (place === 'fogEdge' && !model?.map) || (place === 'area' && !areas.length) ? null : place
-  const underPanel: ResizablePanel | null = under === 'library' ? 'libraryDrawer' : under === 'notes' ? 'notesDrawer' : under === 'area' || under === 'onThisMap' ? 'rightPanel' : null
+  const underPanel: ResizablePanel | null = under && UNDER_DOCK_WIDTH[under]
   /** The px it takes of the room between the panels, with its margin. */
-  const underTakes = under ? Math.min(10 + (underPanel ? widths[underPanel] : FOG_EDGE_MENU_WIDTH), mapArea.width) : 0
+  const underTakes = under ? Math.min(MARGIN + (underPanel ? widths[underPanel] : FOG_EDGE_MENU_WIDTH), mapArea.width) : 0
   const resizer = (panel: ResizablePanel) => (
     <PanelResizer
       panel={panel}
@@ -1083,7 +1085,7 @@ export function App() {
         )}
         <div className="map-area" ref={mapAreaRef}>
           <div className="map-gap">
-            <MapTabs model={model} dispatch={dispatch} right={Math.max(10 + DOCK_WIDTH, underTakes)} onAddMap={() => void api.importMap().then(report)} onSetUp={(mapId, tool) => void setUpMap(mapId, tool)} />
+            <MapTabs model={model} dispatch={dispatch} right={Math.max(MARGIN + DOCK_WIDTH, underTakes)} onAddMap={() => void api.importMap().then(report)} onSetUp={(mapId, tool) => void setUpMap(mapId, tool)} />
             {!model?.map && (
               <div className="empty">
                 <p>No Map yet.</p>
@@ -1156,7 +1158,7 @@ export function App() {
                 )}
               </div>
               <div className="send-box-slot">
-                {model && (
+                {model && <div className="send-box-stack">
                   <SendBox
                     model={model}
                     status={status}
@@ -1165,7 +1167,7 @@ export function App() {
                     onShowTableViewWindow={() => void api.showTableViewWindow()}
                     onZoom={(zoom) => dispatch({ type: 'zoomTableViewRect', zoom })}
                   />
-                )}
+                </div>}
               </div>
             </div>
           </div>

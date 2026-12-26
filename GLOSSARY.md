@@ -29,11 +29,11 @@ Discarding all Unsent Changes so the DM View matches what players see again. Rev
 _Avoid_: Reset, discard, rollback
 
 **Map box**:
-A small box right above the Hotbar on the DM View, holding the controls of the thing selected on the Map, such as an Effect Marker. It shows only while that thing is selected and closes with ✕, Esc or a click on empty Map. Taking another tool shows that tool's options there instead: one thing at a time, what the DM did last. Its pop-ups open above it. Players never see it.
+A small box right above the Hotbar on the DM View, holding the controls of the thing selected on the Map, such as an Effect Marker. It shows only while that thing is selected and closes with ✕, Esc or a click on empty Map. Taking another tool shows that tool's options there instead: one thing at a time, what the DM did last. Map Pieces and Calibrate light no button in the Hotbar, so they keep their options there whatever the DM selects. Its pop-ups open above it. Players never see it.
 _Avoid_: Popup, toolbar, HUD, floating panel, bar
 
 **Free area**:
-What the fixed panels leave uncovered of the Map, which fills the whole window of the DM View. The Map is fitted to it, and a click on a Combat Tracker row brings its Token into it. Floating windows don't count (ADR-0038).
+What the fixed panels leave uncovered of the Map, which fills the whole window of the DM View. The Map is fitted to it, and a click on a Combat Tracker row brings its Token into it. The Send box counts when it stands above the Hotbar. Floating windows don't count (ADR-0038).
 _Avoid_: Map column, visible area, viewport
 
 **Hotbar**:
@@ -52,7 +52,7 @@ The lists of the open Map's Areas and Effect Markers, opened from the Dock.
 _Avoid_: Right panel (its old place), sidebar, layers
 
 **Send box**:
-The box at the bottom right of the DM View, one line (ADR-0038): how many Unsent Changes there are, Revert, Send, and the Table Zoom, which is amber when it is not 1×. Pointing at the count shows what the Unsent Changes are, or why they can't be Sent. With the Table View window hidden, Show Table View is in Send's place. When players see everything it shrinks to a pill that keeps the Table Zoom, and without a Map to one that says there is nothing to Send yet. Undo and Redo are in the Hotbar. Players never see it.
+The box at the bottom right of the DM View, one line (ADR-0038): how many Unsent Changes there are, Revert, Send, and the Table Zoom, which is amber when it is not 1×. Pointing at the count shows what the Unsent Changes are, or why they can't be Sent. Two warnings always stand above it in amber: that Send switches players to another Map, and that players are still off Table Scale while the DM is back at 1×. With the Table View window hidden, Show Table View is in Send's place. When players see everything it shrinks to a pill that keeps the Table Zoom, and without a Map to one that only says there is nothing to Send yet, with no Table Zoom and no Show Table View. Undo and Redo are in the Hotbar. Players never see it.
 _Avoid_: Send bar, top bar, toolbar, status box
 
 **Theme**:
@@ -425,7 +425,8 @@ _Avoid_: Page, document, entry
 
 **Notes drawer**:
 The drawer on the DM View for the Notes folder: a folder tree and the open Note. The search Ctrl+Space opens floats
-over the whole DM View, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. It sits docked at the side of the Map, or floats over the Map where the DM drags it. The open Note
+over the whole DM View, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. It sits docked at the side of the Map, or floats over the Map where the DM drags it. Docked it takes about
+half the window, and less while the Combat column and a tool's options need the room (ADR-0038). The open Note
 is one live view: it reads rendered and the DM edits it in place.
 _Avoid_: Notes panel, sidebar, journal
 

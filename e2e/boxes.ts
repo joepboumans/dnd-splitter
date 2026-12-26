@@ -1,0 +1,15 @@
+import type { Locator, Page } from '@playwright/test'
+
+// Where things are drawn on a page, and whether they keep clear of each other: what the looks assertions of the panels share.
+
+export type Box = { x: number; y: number; width: number; height: number }
+
+export const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
+export const right = (b: Box) => b.x + b.width
+export const bottom = (b: Box) => b.y + b.height
+export const apart = (a: Box, b: Box) => right(a) <= b.x || right(b) <= a.x || bottom(a) <= b.y || bottom(b) <= a.y
+/** Whether `a` lies whole in `b`. */
+export const inside = (a: Box, b: Box) => a.x >= b.x && a.y >= b.y && right(a) <= right(b) && bottom(a) <= bottom(b)
+export const windowBox = (page: Page): Promise<Box> => page.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight }))
+/** Whether `place`, or something in it, is on top at a page point. */
+export const onTopAt = (place: Locator, at: { x: number; y: number }) => place.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), at)

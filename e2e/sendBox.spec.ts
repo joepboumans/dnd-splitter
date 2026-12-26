@@ -1,5 +1,6 @@
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { combatColumn, dock, hotbar, openNotes, pickTool, readUnsent, sendBox, setDetailsWidth, tableZoom, underDock } from './dmPanels'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { apart, box, inside, windowBox } from './boxes'
+import { aboveHotbar, combatColumn, dock, hotbar, openLibrary, openNotes, pickTool, readUnsent, sendBox, sendWarning, setDetailsWidth, tableZoom, underDock } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, showTableViewWindow, startCombat, unsent, windowFor, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -11,11 +12,6 @@ const AMBER = 'rgb(250, 179, 135)'
 const PANEL = 'rgb(24, 24, 37)'
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' } as const
 
-type Box = { x: number; y: number; width: number; height: number }
-const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
-const apart = (a: Box, b: Box) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
-const inside = (a: Box, b: Box) => a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width && a.y + a.height <= b.y + b.height
-const windowBox = (dm: Page): Promise<Box> => dm.evaluate(() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight }))
 
 async function openMap(app: ElectronApplication, dm: Page, [width, height]: readonly [number, number] = [1280, 800]) {
   await resizeDm(app, dm, width, height)
@@ -157,7 +153,7 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
         // A tool's options stand above the Hotbar.
         await pickTool(dm, 'Table View')
         await expectOneLine(dm, `${what}, with options`)
-        expect(apart(await box(sendBox(dm)), await box(dm.locator('.above-hotbar'))), `${what}: clear of the options`).toBe(true)
+        expect(apart(await box(sendBox(dm)), await box(aboveHotbar(dm))), `${what}: clear of the options`).toBe(true)
         await pickTool(dm, 'Select')
       }
       await everywhere('hidden')
@@ -172,6 +168,62 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
       // That leaves room for it beside the Hotbar, where it goes a frame after the column.
       await expect.poll(async () => (await box(sendBox(dm))).y + 10 > (await box(hotbar(dm))).y).toBe(true)
       await everywhere('a narrow Combat column')
+    }))
+
+for (const size of [[1280, 800], [1910, 1070]] as const)
+  test(`the Send box of a ${size.join('x')} window says in amber, without pointing, that players are off Table Scale and that Send switches them to another Map`, () =>
+    withApp(async (app, dm) => {
+      await openMap(app, dm, size)
+      await showTableViewWindow(dm)
+      const send = sendBox(dm).getByRole('button', { name: 'Send to table' })
+      const warning = sendWarning(dm)
+      /** It stands right above the Send box, as wide, whole, in amber, with nothing over it and over no panel; the box stays one line. */
+      const standsOpen = async (text: string, what: string) => {
+        await dm.mouse.move(size[0] / 2, 300)
+        await expect(sendBox(dm).getByRole('tooltip'), what).toHaveCount(0)
+        await expect(warning, what).toHaveText(text)
+        await expect(warning, what).toHaveCSS('color', AMBER)
+        await expect(warning, what).toHaveCSS('background-color', PANEL)
+        await expectOneLine(dm, what)
+        const [w, own] = [await box(warning), await box(sendBox(dm))]
+        expect(Math.abs(w.x - own.x) + Math.abs(w.width - own.width), `${what}: as wide as the box`).toBeLessThan(1)
+        expect(own.y - w.y - w.height, `${what}: right above it`).toBeCloseTo(8, 0)
+        expect(await warning.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), `${what}: whole`).toBe(true)
+        expect(await warning.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), { x: w.x + w.width / 2, y: w.y + w.height / 2 }), `${what}: on top`).toBe(true)
+        for (const panel of [hotbar(dm), dock(dm), aboveHotbar(dm), underDock(dm), combatColumn(dm)]) if (await panel.isVisible()) expect(apart(w, await box(panel)), `${what}: clear of the panels`).toBe(true)
+      }
+      const everywhere = async (text: string, name: string) => {
+        await standsOpen(text, name)
+        await save(dm, `${name}-${size[0]}`)
+        await pickTool(dm, 'Table View')
+        await standsOpen(text, `${name}, with options`)
+        await openLibrary(dm)
+        await standsOpen(text, `${name}, with options and the Library`)
+        await save(dm, `${name}-library-${size[0]}`)
+        await dm.keyboard.press('l')
+        await pickTool(dm, 'Select')
+      }
+      await tableZoom(dm).out.click()
+      await send.click()
+      await expect(unsent(dm)).toHaveText('Players see everything')
+      await expect(warning).toHaveCount(0)
+      await expect(tableZoom(dm).now).toHaveCSS('color', AMBER)
+      await tableZoom(dm).now.click()
+      const zoom = 'Players are still at ½×, not Table Scale.'
+      await everywhere(zoom, 'players-off-scale')
+
+      // Another Map, at Table Scale: both at once, also in Combat, and what is unsent can still be read.
+      await dispatch(dm, { type: 'addToken', statBlock: goblin, at: { x: 625, y: 375 } })
+      await startCombat(dm)
+      await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Rooftops of the Merchant Quarter' }), [...solidPng(1200, 800, [60, 90, 60])])
+      const both = `Send switches players to Rooftops of the Merchant Quarter.${zoom}`
+      await everywhere(both, 'switches-players')
+      const text = await box(await readUnsent(dm))
+      expect(text.y + text.height).toBeLessThanOrEqual((await box(warning)).y)
+      await expect(warning).toHaveText(both)
+      await send.click()
+      await expect(unsent(dm)).toHaveText('Players see everything')
+      await expect(warning).toHaveCount(0)
     }))
 
 test('the Table Zoom in the Send box steps, goes back to 1× and is amber when off Table Scale, also in the pill; Enter, 0, + and - work after it', () =>
@@ -206,7 +258,8 @@ test('the Table Zoom in the Send box steps, goes back to 1× and is amber when o
     await zoom.now.click()
     await isAmber('1×', false)
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
-    await expect(await readUnsent(dm)).toHaveText('Unsent: Table View. Players are still at ⅓×, not Table Scale.')
+    await expect(await readUnsent(dm)).toHaveText('Unsent: Table View.')
+    await expect(sendWarning(dm)).toHaveText('Players are still at ⅓×, not Table Scale.')
     await expect.poll(playersZoom).toBeCloseTo(1 / 3)
     await sendBox(dm).getByRole('button', { name: 'Send to table' }).click()
     await expect.poll(playersZoom).toBe(1)

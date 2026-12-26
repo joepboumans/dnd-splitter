@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { Session } from '../src/core'
+import { box } from './boxes'
 import { dock, helpDialog, hotbar, openHelp, panelButton, sendBox } from './dmPanels'
 import { resizeDm, settled, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
@@ -67,8 +68,6 @@ test('Start with the sample Map opens a new unsaved Project with the Map, one Ar
     { firstStart: true },
   ))
 
-type Box = { x: number; y: number; width: number; height: number }
-const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
 const shots = process.env.E2E_SHOTS
 
 /** Each step's title, what it points at on an empty Project and with the sample, and what its text says of that place. */

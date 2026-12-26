@@ -6,7 +6,8 @@ import { sendBoxState } from './sendBoxRules'
 
 /**
  * The Send box (GLOSSARY, ADR-0038), one line at the bottom right: the count of Unsent Changes, which says what they are
- * (or why they can't be Sent) when pointed at, then Revert, Send and the Table Zoom. A pill when players see everything, or without a Map.
+ * (or why they can't be Sent) when pointed at, then Revert, Send and the Table Zoom. What the DM must not miss stands open above it.
+ * A pill when players see everything, or without a Map.
  */
 export function SendBox({
   model,
@@ -35,6 +36,14 @@ export function SendBox({
       </section>
     )
   return (
+    <>
+    {state.warnings.length > 0 && (
+      <div className="send-box-warning" role="status">
+        {state.warnings.map((warning) => (
+          <p key={warning}>{warning}</p>
+        ))}
+      </div>
+    )}
     <section className="send-box" aria-label="Send box">
       <button className="send-box-count" aria-describedby="send-box-detail">
         <strong>{state.heading}</strong>
@@ -56,6 +65,7 @@ export function SendBox({
       )}
       {zoom}
     </section>
+    </>
   )
 }
 

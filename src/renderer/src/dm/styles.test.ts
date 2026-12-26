@@ -39,6 +39,7 @@ describe('styles.css', () => {
       'above-hotbar': 'comes with the tool in hand',
       panel: 'comes with the tool in hand',
       'send-box': 'always there',
+      'send-box-warning': 'comes with what is unsent',
       'combat-column-card': 'always there, or comes with a selection on the Map',
       'map-tabs': 'always there',
       'note-preview': 'a hover card',

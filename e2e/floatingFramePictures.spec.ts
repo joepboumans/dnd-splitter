@@ -175,9 +175,13 @@ for (const size of SIZES) {
     await expect(unsent(dm)).toHaveText('Players see everything')
     await away()
     await save('send-pill-off-1x')
+    await tableZoom(dm).in.click()
+    await expect(tableZoom(dm).now).toHaveText('1×')
+    await away()
+    await save('send-players-off-1x')
     await dm.getByRole('tab', { name: 'Cellar', exact: true }).click()
     await expect(unsent(dm)).toHaveText(/Unsent Change/)
-    await readUnsent(dm)
+    await away()
     await save('send-other-map')
     await dm.getByRole('tab', { name: 'Ruined hall', exact: true }).click()
     // Everything that can be unsent at once.
@@ -215,8 +219,9 @@ const SHEETS: Record<string, Sheet> = {
   '06-tools-1920x1080': tools('1920x1080'),
   '07-map-box': sheet('The Map box of a selected Effect Marker', [['map-box', 'Map box']]),
   '08-send-box': sheet('The Send box', [
-    ['send-pill', 'A pill: players see everything'], ['send-pill-off-1x', 'A pill, off 1×'], ['send-off-1x', 'Unsent Changes, off 1×'], ['send-longest', 'Its longest text, pointed at'],
-    ['send-hidden', 'Why nothing can be Sent, pointed at'], ['send-other-map', '“Players switch to…”, pointed at'],
+    ['send-pill', 'A pill: players see everything'], ['send-pill-off-1x', 'A pill, off 1×'], ['send-players-off-1x', 'Back at 1×, but players are not yet'], ['send-other-map', 'Send switches players to another Map'],
+    ['send-off-1x', 'Unsent Changes, off 1×'], ['send-longest', 'Its longest text, pointed at'],
+    ['send-hidden', 'Why nothing can be Sent, pointed at'],
   ]),
   '09-empty-project': sheet('An empty Project', [['empty-project', 'Empty']]),
   '10-tour-empty': tour('empty', 'on an empty Project'),

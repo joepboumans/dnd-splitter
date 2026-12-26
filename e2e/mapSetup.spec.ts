@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
-import { fileDialog, hotbar, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock } from './dmPanels'
+import { onTopAt } from './boxes'
+import { aboveHotbar, fileDialog, hotbar, libraryDrawer, notesDrawer, openEffectMarkers, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -162,11 +163,10 @@ test('a right-click turns a Map Piece, during a drag too as one undo step; a rig
 
     // During a drag: the preview turns at once, and one Undo takes back the move and the turn.
     const selection = [203, 166, 247] // Default's
-    /** Whether the thin selection line runs down here: at most a page pixel to either side, wherever it falls between two. */
+    /** Whether the selection line runs down here: 3 px wide, it covers the whole of the pixel this point is in. */
     const isSelected = async (x: number, y: number) => {
       const at = onPage(x, y)
-      for (const dx of [0, -1, 1]) if ((await dmPixel(dm, { x: at.x + dx, y: at.y })).every((c, i) => Math.abs(c - selection[i]) < 40)) return true
-      return false
+      return (await dmPixel(dm, { x: Math.floor(at.x), y: at.y })).every((c, i) => Math.abs(c - selection[i]) < 40)
     }
     await dm.mouse.move(middle.x, middle.y)
     await dm.mouse.down()
@@ -287,6 +287,26 @@ test('Map Pieces…, Calibrate… and Add Map Piece leave the Library open with 
     await kept()
   }))
 
+test('an Effect Marker picked in On this Map leaves the options of Map Pieces and Calibrate, which light no button, in sight (#345)', () =>
+  withApp(async (_app, dm) => {
+    const { panel, setUp } = await hall(dm)
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 350, y: 210 }, sizeFt: 10, label: 'Haze' } }))
+    const mapBox = dm.getByRole('region', { name: 'Selected Effect Marker' })
+    for (const tool of ['Map Pieces', 'Calibrate'] as const) {
+      await setUp(`${tool}…`)
+      await (await openEffectMarkers(dm)).getByText('Haze').click()
+      await expect(panel(tool)).toBeVisible()
+      await expect(mapBox).toHaveCount(0)
+      if (shots) await dm.screenshot({ path: `${shots}/marker-picked-in-${tool.replace(' ', '-')}.png` })
+      // Back in Select its controls are there; a tool with a button gives them its place, as before.
+      await pickTool(dm, 'Select')
+      await expect(mapBox).toBeVisible()
+    }
+    await pickTool(dm, 'Polygon')
+    await (await openEffectMarkers(dm)).getByText('Haze').click()
+    await expect(mapBox).toBeVisible()
+  }))
+
 test('Add Map Piece leaves the Notes drawer open with its unsaved Note (#385)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-map-setup-e2e-'))
   writeFileSync(join(folder, 'Inn.md'), '# Inn\n\nWarm.\n')
@@ -319,7 +339,7 @@ test('opening the Library or the Notes drawer, docked or floating, keeps Map Pie
       await expect(select, what).toHaveAttribute('aria-pressed', 'false')
       // The middle of its title is on top.
       const title = (await panel(tool).getByRole('heading', { name: tool }).boundingBox())!
-      expect(await dm.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.above-hotbar'), [title.x + 10, title.y + title.height / 2]), what).toBe(true)
+      expect(await onTopAt(aboveHotbar(dm), { x: title.x + 10, y: title.y + title.height / 2 }), what).toBe(true)
     }
     for (const tool of ['Map Pieces', 'Calibrate'] as const) {
       await setUp(`${tool}…`)

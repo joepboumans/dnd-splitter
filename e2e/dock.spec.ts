@@ -2,9 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { apart, bottom, box, right } from './boxes'
 import {
   aboveHotbar, areasList, combatColumn, dock, effectMarkersList, fileDialog, helpDialog, hotbar, libraryDrawer, notesDrawer, onThisMap, openAreas, openLibrary, openNotes, openOnThisMap,
-  openTableViewSettings, panelButton, pickTool, selectArea, selectedArea, selectedAreas, tableViewSettingsDialog, toolOptions, underDock,
+  openTableViewSettings, panelButton, pickTool, selectArea, selectedArea, selectedAreas, sendBox, tableViewSettingsDialog, toolOptions, underDock,
 } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen } from './pixels'
@@ -19,15 +20,9 @@ const ACCENT = 'rgb(203, 166, 247)'
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' } as const
 const NAMES = ['On this Map', 'Combat Tracker', 'Library', 'Notes', 'Table View settings', 'File', 'Help'] as const
 
-type Box = { x: number; y: number; width: number; height: number }
-const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
-const right = (b: Box) => b.x + b.width
-const bottom = (b: Box) => b.y + b.height
-const apart = (a: Box, b: Box) => right(a) <= b.x || right(b) <= a.x || bottom(a) <= b.y || bottom(b) <= a.y
 const inner = (dm: Page) => dm.evaluate(() => ({ width: innerWidth, height: innerHeight }))
 const tabs = (dm: Page) => dm.locator('.map-tabs')
 const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
-const sendBox = (dm: Page) => dm.getByRole('region', { name: 'Send box' })
 const fogEdgeMenu = (dm: Page) => dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
 const question = (dm: Page) => dm.getByRole('alertdialog')
 const shot = async (dm: Page, name: string) => void (shots && (await dm.screenshot({ path: `${shots}/${name}.png` })))

@@ -98,7 +98,8 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    table** whenever players should see your changes. Apart from Effect Markers, the Ruler, Pings, Combat and
    the Theme, the Table View window changes only on Send. It stays black until the first Send, and goes black again when you open a Project or import a
    Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes; point at the
-   count to read what they are. The Areas list tags Areas that players can't see yet as *unsent*. **Revert** puts your
+   count to read what they are. Above it stands in amber when Send switches players to another Map, or when players are
+   still off Table Scale. The Areas list tags Areas that players can't see yet as *unsent*. **Revert** puts your
    screen back to what players see and leaves Effect Markers as they are.
 
 9. **Library** (books icon in the Dock, or L) opens a drawer under the Dock that lists your monsters and NPCs as Stat

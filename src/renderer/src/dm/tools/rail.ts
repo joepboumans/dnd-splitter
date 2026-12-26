@@ -93,12 +93,17 @@ export const MAP_SETUP_TOOLS = [
 
 export type MapSetupTool = (typeof MAP_SETUP_TOOLS)[number]['tool']
 
-const OFF_RAIL: ToolInfo[] = [PLACE_TOKEN, PLACE_AREA, ...MAP_SETUP_TOOLS]
+const OFF_HOTBAR: ToolInfo[] = [PLACE_TOKEN, PLACE_AREA, ...MAP_SETUP_TOOLS]
+
+/** Whether a button in the Hotbar lights up while the tool is in hand. */
+export function hasHotbarButton(tool: Tool): boolean {
+  return !OFF_HOTBAR.some((t) => t.tool === tool)
+}
 
 /** What a tool is called and how to use it, in the Hotbar or not. */
-export function railToolInfo(tool: Tool): ToolInfo {
+export function toolInfo(tool: Tool): ToolInfo {
   if (isFogTool(tool)) return FOG_INFO
-  return [...ALL_TOOLS, ...OFF_RAIL].find((t) => t.tool === tool)!
+  return [...ALL_TOOLS, ...OFF_HOTBAR].find((t) => t.tool === tool)!
 }
 
 /** The tool's name with its shortcut key, e.g. "Rectangle (B)". */

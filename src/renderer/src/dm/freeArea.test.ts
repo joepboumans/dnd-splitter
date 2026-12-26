@@ -23,6 +23,11 @@ describe('the free area at 1280x800', () => {
     expect(freeArea(laptop, [tabs(0), dock(1280), hotbar(742)], FIT_ROOM)).toEqual({ x: 0, y: 58, width: 1280, height: 684 })
   })
 
+  it('ends at the Send box where that stands above the Hotbar', () => {
+    const sendBox: Cover = { edge: 'bottom', box: { x: 860, y: 690, width: 410, height: 42 } }
+    expect(freeArea(laptop, [tabs(452), dock(1280), hotbar(742), sendBox, column(800)], FIT_ROOM)).toEqual({ x: 452, y: 58, width: 828, height: 632 })
+  })
+
   it('ends at what is open under the Dock, and starts at the Combat column', () => {
     expect(freeArea(laptop, [tabs(0), dock(1280), under(1280, 800)], FIT_ROOM)).toEqual({ x: 0, y: 58, width: 940, height: 742 })
     expect(freeArea(laptop, [tabs(452), dock(1280), under(1280, 800, 380), column(800)], FIT_ROOM)).toEqual({ x: 452, y: 58, width: 438, height: 742 })

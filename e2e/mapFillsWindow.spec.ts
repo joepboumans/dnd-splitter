@@ -1,5 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { closeLibrary, closeNotes, combatColumn, combatColumnResizer, hotbar, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, closeOnThisMap, pickTool, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox } from './dmPanels'
+import { bottom, box, right as rightOf, type Box } from './boxes'
+import { closeLibrary, closeNotes, combatColumn, combatColumnResizer, hotbar, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, onThisMapResizer, closeOnThisMap, pickTool, sendBox, sendWarning, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox } from './dmPanels'
 import { mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -13,9 +14,6 @@ const MAP = { width: 1200, height: 800, colour: [60, 90, 60] as [number, number,
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' } as const
 const SIZES = [[1280, 800], [1910, 1070]] as const
 
-type Box = { x: number; y: number; width: number; height: number }
-const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
-const right_ = (b: Box) => b.x + b.width
 const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
 const tabs = (dm: Page) => dm.locator('.map-tabs')
 const row = (dm: Page, name: string) => tracker(dm).getByRole('listitem').filter({ hasText: name })
@@ -49,9 +47,12 @@ async function mapNow(dm: Page) {
 /** What the panels on each side leave of the window, read from their boxes. */
 async function uncovered(dm: Page, { left, right }: { left?: Locator; right?: Locator } = {}): Promise<Box> {
   const [t, d, h] = [await box(tabs(dm)), await box(dock(dm)), await box(hotbar(dm))]
-  const x = left ? right_(await box(left)) : 0
+  // Where the Send box has no room beside the Hotbar it stands above it.
+  const s = await box(sendBox(dm))
+  const foot = bottom(s) <= h.y ? ((await sendWarning(dm).isVisible()) ? (await box(sendWarning(dm))).y : s.y) : h.y
+  const x = left ? rightOf(await box(left)) : 0
   const y = Math.max(t.y + t.height, d.y + d.height)
-  return { x, y, width: (right ? (await box(right)).x : await dm.evaluate(() => innerWidth)) - x, height: h.y - y }
+  return { x, y, width: (right ? (await box(right)).x : await dm.evaluate(() => innerWidth)) - x, height: foot - y }
 }
 
 function expectInside(inner: Box, outer: Box) {
@@ -102,7 +103,7 @@ for (const size of SIZES)
 
         await openOnThisMap(dm)
         await stays('On this Map open')
-        await dragBy(dm, dm.getByRole('separator', { name: 'Resize what is under the Dock' }), -60)
+        await dragBy(dm, onThisMapResizer(dm), -60)
         await expect.poll(async () => (await box(onThisMap(dm))).width).toBeCloseTo(390, 0)
         await stays('On this Map wider')
         await closeOnThisMap(dm)
@@ -203,6 +204,25 @@ for (const size of SIZES)
       expect((await mapNow(dm)).map).toEqual(zoomed.map)
     }))
 
+test('a Map that opens with the Combat column is fitted clear of the Send box, which that column puts above the Hotbar', () =>
+  withApp(async (app, dm) => {
+    await openMap(app, dm, [1280, 800])
+    await addGoblin(dm, 625, 375)
+    await expect(tracker(dm)).toBeVisible()
+    await dm.keyboard.press('t')
+    await expect(tracker(dm)).toHaveCount(0)
+    // It opens at the same moment as the Map, at its default width.
+    await dm.keyboard.press('t')
+    await importMap(dm, 'Cellar')
+    await expect(tabs(dm)).toContainText('Cellar')
+    expect(bottom(await box(sendBox(dm)))).toBeLessThanOrEqual((await box(hotbar(dm))).y)
+    // Players see nothing yet; only a Map that was Sent makes Send switch them.
+    await expectFitted(dm, await uncovered(dm, { left: combatColumn(dm) }))
+    const { map } = await mapNow(dm)
+    expect(bottom(map)).toBeLessThan((await box(sendBox(dm))).y)
+    if (shots) await dm.screenshot({ path: `${shots}/fitted-send-box-above-hotbar.png` })
+  }))
+
 /** Where a Token of one Square is on the page, its rings left out. */
 async function tokenBox(dm: Page, x: number, y: number): Promise<Box> {
   await mapFollowed(dm)
@@ -288,8 +308,8 @@ test('clicks, wheels and drags between the panels reach the Map; those on a pane
     for (const panel of [dock(dm), hotbar(dm), tracker(dm), selectedDetailsBox(dm), onThisMap(dm), tabs(dm)]) {
       const b = await box(panel)
       const at = { x: b.x + b.width - 12, y: b.y + b.height - 6 }
-      expect(await topAt(dm, at)).not.toBe('CANVAS')
       await dm.mouse.move(at.x, at.y)
+      expect(await topAt(dm, at)).not.toBe('CANVAS')
       await dm.mouse.wheel(0, 200)
       await dm.mouse.down()
       await dm.mouse.move(at.x - 8, at.y - 3, { steps: 3 })
@@ -339,7 +359,7 @@ test('a Token pressed where its Details open stays under the pointer, and lands 
     await dm.mouse.down()
     // The press opens the Details, under the pointer.
     await expect(selectedDetails(dm)).toContainText('Goblin 1')
-    expect(await topAt(dm, over)).not.toBe('CANVAS')
+    await expect.poll(() => topAt(dm, over)).not.toBe('CANVAS')
     await toggleTrackerMidDrag(dm)
     await dm.mouse.move(over.x, over.y, { steps: 4 })
     await dm.mouse.move(to.x, to.y, { steps: 6 })
@@ -394,7 +414,7 @@ test('dialogs lie above every panel', () =>
       await dm.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
     }
-    const fixed = [dock(dm), hotbar(dm), tabs(dm), tracker(dm), selectedDetailsBox(dm), dm.getByRole('region', { name: 'Send box' })]
+    const fixed = [dock(dm), hotbar(dm), tabs(dm), tracker(dm), selectedDetailsBox(dm), sendBox(dm)]
     await aboveAll(() => openFile(dm), [...fixed, onThisMap(dm)])
     await aboveAll(() => openHelp(dm), [...fixed, onThisMap(dm)])
     await openLibrary(dm)

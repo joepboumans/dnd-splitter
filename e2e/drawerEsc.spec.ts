@@ -152,6 +152,48 @@ test('an unsaved Library draft is asked about by Esc, L, J, the Dock and the ✕
     await expect(question).toHaveCount(0)
   }))
 
+test('every kind of unsaved draft in the Library is asked about before it closes; Cancel keeps it (#345)', () =>
+  withApp(async (app, dm) => {
+    await arena(dm)
+    const texture = join(await app.evaluate(({ app }) => app.getPath('userData')), 'Thunder.png')
+    writeFileSync(texture, solidPng(140, 140, [60, 60, 90]))
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
+    }, texture)
+    const { library, question } = drawers(dm)
+    await dm.keyboard.press('l')
+    const tab = (name: string) => library.getByRole('tab', { name }).click()
+    const asks = async (what: string) => {
+      await panelButton(dm, 'Library').click()
+      await expect(question, what).toContainText('The Library has edits you have not saved')
+      await question.getByRole('button', { name: 'Cancel' }).click()
+      await expect(question).toHaveCount(0)
+      await expect(library).toBeVisible()
+    }
+    for (const [on, name, field] of [['Stat Blocks', 'New Feature Template', 'Template name'], ['Spells', 'New Spell', 'Name'], ['Lair Actions', 'New Lair Actions', 'Name']]) {
+      await tab(on)
+      await library.getByRole('button', { name }).click()
+      const editor = library.getByRole('form', { name })
+      await editor.getByRole('textbox', { name: field, exact: true }).fill('Half done')
+      await asks(name)
+      await expect(editor.getByRole('textbox', { name: field, exact: true })).toHaveValue('Half done')
+      await editor.getByRole('button', { name: 'Cancel' }).click()
+    }
+    await tab('Textures')
+    await library.getByRole('button', { name: 'Upload the texture for Thunder' }).click()
+    const picked = library.getByRole('group', { name: 'New texture for Thunder' })
+    await expect(picked).toBeVisible()
+    await asks('a Texture')
+    await expect(picked).toBeVisible()
+    await picked.getByRole('button', { name: 'Cancel' }).click()
+    // An editor left as it was asks nothing.
+    await tab('Stat Blocks')
+    await library.getByRole('button', { name: 'New Stat Block' }).click()
+    await panelButton(dm, 'Library').click()
+    await expect(library).toBeHidden()
+    await expect(question).toHaveCount(0)
+  }))
+
 test('opening a Note over an unsaved Library draft asks once: Cancel keeps both the draft and the Note window', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-drawer-esc-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')

@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-25 f7fe642
+status: verified: 2026-12-26 5e50e1b
 title: DM View
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -35,7 +35,8 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`, drawn by `src/renderer/src/dm/Hotbar.tsx`
   after Undo and Redo. Map Pieces and Calibrate (`MAP_SETUP_TOOLS`) are not in the Hotbar but in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
 - One thing at a time sits right above the Hotbar: the options of the tool in hand, or the Map box of an Effect
-  Marker selected after it (`aboveHotbar` in `src/renderer/src/dm/contextPanel.ts`). No drawer takes its place.
+  Marker selected after it (`aboveHotbar` in `src/renderer/src/dm/contextPanel.ts`). A tool without a button in the Hotbar
+  (`hasHotbarButton`) keeps its options there. No drawer takes its place.
 - Where the Hotbar goes between the panels: `src/renderer/src/dm/hotbarPlace.ts`. It is centred with padding, never with
   a CSS transform: that would move its fixed menu.
 - Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
@@ -44,16 +45,18 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - The Map fills the window (`.map-host`) and the panels lie over it in `.frame`, which lets clicks between them through
   (ADR-0038). No panel moves the Map. `MapView` fits it when it opens and when the window changes size, until the DM pans
   or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).
+- The first click of a double-click can open a panel under the pointer. So after a press on the Map the panels let clicks
+  through until the pointer moves or `DOUBLE_CLICK_MS` has passed (`awaitSecondClick` in `MapView`).
 - Both use the free area: `src/renderer/src/dm/freeArea.ts` lists the fixed panels and the edge each takes its room from
-  (`FIXED_PANELS`), and measures them as drawn. A new or moved fixed panel changes that list.
+  (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar. A new or moved fixed panel changes that list.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:76`, `:306`, `:312`, `:405`, `:601`, `:732`, `:737`, `:847`, `:924`, `:974`;
-`src/renderer/src/dm/panelArrangement.ts:10`, `:54`, `:63`; `src/renderer/src/dm/usePanelArrangement.ts:20`, `:28`, `:37`;
-`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:24`;
-`src/renderer/src/dm/MapTabs.tsx:150`; `src/main/index.ts:391`, `:117`;
-`src/renderer/src/dm/MapView.ts` (`fitMap`, `panelsDrawn`, `showToken`); `src/renderer/src/dm/freeArea.ts`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`;
-`src/core/types.ts:975`.
+Citations: `src/renderer/src/dm/App.tsx:79`, `:310`, `:316`, `:410`, `:611`, `:750`, `:859`, `:939`, `:1020`;
+`src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:125`; `src/renderer/src/dm/usePanelArrangement.ts:21`, `:33`, `:35`;
+`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:25`;
+`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:391`, `:117`;
+`src/renderer/src/dm/MapView.ts:98`, `:496`, `:506`, `:558`, `:983`; `src/renderer/src/dm/freeArea.ts:21`, `:52`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`, `:99`;
+`src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:985`.
 
 ## Connected to
 

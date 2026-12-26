@@ -3,13 +3,16 @@
 // usePanelArrangement.ts holds it, App.tsx draws it.
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, maxPanelWidth, MIN_PANEL_WIDTH, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
-import { OPTIONS_ROOM } from './hotbarPlace'
+import { MARGIN, OPTIONS_ROOM } from './hotbarPlace'
 
 /** The drawers the Dock opens (ADR-0033); the Notes can also float. */
 export type Drawer = 'library' | 'notes'
 
 /** What can be open under the Dock (GLOSSARY), one thing at a time (ADR-0038). */
 export type UnderDock = 'area' | 'onThisMap' | 'fogEdge' | Drawer
+
+/** The remembered width each has; the Fog Edge and Backdrop menu has one of its own, which the DM can't change. */
+export const UNDER_DOCK_WIDTH: Record<UnderDock, ResizablePanel | null> = { area: 'rightPanel', onThisMap: 'rightPanel', library: 'libraryDrawer', notes: 'notesDrawer', fogEdge: null }
 
 export interface PanelArrangement {
   /** The open drawer, one at a time. */
@@ -47,7 +50,7 @@ export function underDock(now: PanelArrangement): UnderDock | null {
 const inFront = (now: PanelArrangement): PanelArrangement => ({ ...now, area: now.area && 'behind' })
 
 /** Areas were selected, or nothing of the kind is any more: their details cover what is open, and give it back. */
-export function selectAreas(now: PanelArrangement, selected: boolean): PanelArrangement {
+export function showSelectedAreas(now: PanelArrangement, selected: boolean): PanelArrangement {
   return { ...now, area: selected ? 'front' : null }
 }
 
@@ -112,8 +115,8 @@ export function resizePanel(now: PanelArrangement, panel: ResizablePanel, width:
   return { ...now, widths: { ...now.widths, [panel]: width } }
 }
 
-/** What the Combat column takes beside its own width: its margin and border; and what is under the Dock: its margin (px). */
-const [COLUMN_EDGES, UNDER_MARGIN] = [12, 10]
+/** What the Combat column takes beside its own width: its margin and border (px). */
+const COLUMN_EDGES = 12
 
 /**
  * How wide each panel can be at most in a `windowWidth` wide window with `room` px right of the Combat column, so none covers
@@ -121,12 +124,12 @@ const [COLUMN_EDGES, UNDER_MARGIN] = [12, 10]
  */
 export function widestPanels(windowWidth: number, room: number): PanelWidths {
   const within = (panel: ResizablePanel, most: number) => Math.max(MIN_PANEL_WIDTH, Math.min(maxPanelWidth(panel), most))
-  const under = room - OPTIONS_ROOM - UNDER_MARGIN
+  const under = room - OPTIONS_ROOM - MARGIN
   return {
     rightPanel: within('rightPanel', under),
     libraryDrawer: within('libraryDrawer', under),
     notesDrawer: within('notesDrawer', under),
-    combatTracker: within('combatTracker', windowWidth - COLUMN_EDGES - MIN_PANEL_WIDTH - UNDER_MARGIN - OPTIONS_ROOM),
+    combatTracker: within('combatTracker', windowWidth - COLUMN_EDGES - MIN_PANEL_WIDTH - MARGIN - OPTIONS_ROOM),
   }
 }
 

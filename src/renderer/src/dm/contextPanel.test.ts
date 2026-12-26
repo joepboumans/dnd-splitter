@@ -72,6 +72,10 @@ describe('what sits right above the Hotbar', () => {
     expect(aboveHotbar(model, selectMarker('gone'), 'cone', true)).toEqual({ kind: 'tool', tool: 'cone' })
   })
 
+  it('the options of a tool without a Hotbar button, which nothing else shows to be in hand, also once an Effect Marker is selected', () => {
+    for (const tool of ['pieces', 'calibrate', 'token', 'area'] as const) expect(aboveHotbar(model, selectMarker('fireball'), tool, true)).toEqual({ kind: 'tool', tool })
+  })
+
   it('the options of a tool taken in hand after an Effect Marker was selected', () => {
     for (const tool of ['polygon', 'cone', 'calibrate', 'pieces', 'tableViewRect', 'fogRectangle', 'token', 'area'] as const) expect(aboveHotbar(model, selectMarker('fireball'), tool)).toEqual({ kind: 'tool', tool })
   })

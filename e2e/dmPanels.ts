@@ -49,6 +49,9 @@ export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pie
 /** The box at the bottom right: the Unsent Changes, Revert, Send (or Show Table View) and the Table Zoom. */
 export const sendBox = (dm: Page): Locator => dm.getByRole('region', { name: 'Send box' })
 
+/** What stands open above the Send box, in amber: that Send switches players to another Map, or that they are still off Table Scale. */
+export const sendWarning = (dm: Page): Locator => dm.locator('.send-box-warning')
+
 /** Points at the count of Unsent Changes, and returns the text that then says what they are, or why they can't be Sent. */
 export async function readUnsent(dm: Page): Promise<Locator> {
   await sendBox(dm).locator('.send-box-count').hover()
@@ -104,8 +107,8 @@ export const onThisMap = (dm: Page): Locator => dm.getByRole('region', { name: '
 export const openOnThisMap = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'On this Map'), onThisMap(dm))
 /** Closes it by its button. */
 export const closeOnThisMap = (dm: Page): Promise<void> => closed(panelButton(dm, 'On this Map'), onThisMap(dm))
-/** Makes "On this Map" and a selected Area's details `width` px wide, shown or not, as dragging their edge does. */
-export const setOnThisMapWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'rightPanel', width)
+/** The left edge of "On this Map" or a selected Area's details, which the DM drags. */
+export const onThisMapResizer = (dm: Page): Locator => dm.getByRole('separator', { name: 'Resize what is under the Dock' })
 
 export const areasList = (dm: Page): Locator => onThisMap(dm).getByRole('region', { name: 'Areas', exact: true })
 export const effectMarkersList = (dm: Page): Locator => onThisMap(dm).getByRole('region', { name: 'Effect Markers', exact: true })
@@ -141,6 +144,8 @@ export async function selectFirstEffectMarker(dm: Page, label: string): Promise<
 
 /** The panel on the left: the Combat Tracker, and under it the Turn box or the Details. */
 export const combatColumn = (dm: Page): Locator => dm.getByRole('region', { name: 'Combat column', exact: true })
+/** The card in it that has the panel's look. */
+export const combatColumnCard = (dm: Page): Locator => dm.locator('.combat-column-card')
 /** Its right edge, which the DM drags. */
 export const combatColumnResizer = (dm: Page): Locator => dm.getByRole('separator', { name: 'Resize the Combat column' })
 

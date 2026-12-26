@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { pickTool, readUnsent, tableZoom, toolOptions } from './dmPanels'
+import { pickTool, readUnsent, sendWarning, tableZoom, toolOptions } from './dmPanels'
 import { barePoint, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -44,7 +44,8 @@ test('the DM zooms the Table View window away from Table Scale and back, with th
     await dm.keyboard.press('0')
     await expect(zoom.now).toHaveText('1×')
     await expect(zoom.now).not.toHaveCSS('color', amber)
-    await expect(await readUnsent(dm)).toHaveText(/^Unsent: .*\. Players are still at .*×, not Table Scale\.$/)
+    await expect(await readUnsent(dm)).toHaveText(/^Unsent: .*\.$/)
+    await expect(sendWarning(dm)).toHaveText(/^Players are still at .*×, not Table Scale\.$/)
     await send.click()
     await expect.poll(playersZoom).toBe(1)
   }))

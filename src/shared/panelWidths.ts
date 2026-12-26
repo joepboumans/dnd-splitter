@@ -30,8 +30,8 @@ export function clampPanelWidth(width: number, panel?: ResizablePanel): number {
 
 /**
  * The width of `panel` after the DM dragged its inner edge `dx` CSS pixels to the right from where it was
- * `startWidth` wide. What the Dock opens has its inner edge is their left one, so they widen when dragged
- * left; the Combat column's is its right one.
+ * `startWidth` wide. The inner edge of what the Dock opens is its left one, so it gets wider when
+ * dragged left; the Combat column's is its right one.
  */
 export function draggedPanelWidth(panel: ResizablePanel, startWidth: number, dx: number): number {
   return clampPanelWidth(ON_THE_RIGHT.has(panel) ? startWidth - dx : startWidth + dx, panel)

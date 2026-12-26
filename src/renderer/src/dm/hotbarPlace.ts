@@ -1,9 +1,9 @@
 // Where the Hotbar (GLOSSARY), and what sits right above it, stands at the foot of the room between the panels. Pure.
 
 /** The Hotbar's width with every tool in one row (px); what is above it gets the same width where there is room. */
-export const HOTBAR_WIDTH = 489
-/** The gap between the Hotbar and the room's edges (px); styles.css sets the same on `.hotbar-place`. */
-const MARGIN = 10
+const HOTBAR_WIDTH = 489
+/** The gap between a panel and the edges of the room it is in (px); styles.css sets the same on `.hotbar-place` and `.map-corner`. */
+export const MARGIN = 10
 /** The least width of what is above the Hotbar (px): its controls need it. */
 const MIN_OPTIONS = 280
 /** The least room they need between the panels at both sides (px), margins included. */

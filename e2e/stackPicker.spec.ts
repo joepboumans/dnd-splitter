@@ -11,7 +11,7 @@ const isBlue = (rgb: number[]) => rgb.every((v, i) => Math.abs(v - BLUE[i]) <= 3
  * A 700 x 700 Map of 70 px Squares, revealed where `revealed` says, with a 20 ft Fireball centred on the first Goblin
  * (or (350, 350) with none) and
  * Large blue Goblins placed Off-Grid at `goblins`, in that order (so the last is top-most). Returns where a
- * Map point is on the page now: the Map is fitted again as the Combat Tracker or the Details opens beside it.
+ * Map point is on the page now: the DM can have panned.
  */
 async function crowd(app: Parameters<Parameters<typeof withApp>[0]>[0], dm: Page, goblins: { x: number; y: number }[], revealed = { from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }) {
   const dmWindow = await browserWindowShowing(app, 'dm.html')

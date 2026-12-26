@@ -1,6 +1,6 @@
 import type { AreaView, Command, DmViewModel, EffectMarkerView, ShapeInput } from '../../../core/types'
 import type { Selection } from './selectTool'
-import type { Tool } from './tools/rail'
+import { hasHotbarButton, type Tool } from './tools/rail'
 
 /** The Area a Shape drawn with Polygon or Rectangle goes into: the one selected Area, else none (a new Area). */
 function shapeTarget<A extends { id: string }>(areas: A[], selectedAreaIds: string[]): A | undefined {
@@ -35,11 +35,11 @@ export type AboveHotbar = { kind: 'marker'; marker: EffectMarkerView } | { kind:
 
 /**
  * The one thing that sits right above the Hotbar (ADR-0038), if any: what the DM did last, so the options of the tool in
- * hand, or the selected Effect Marker's Map box if that was selected with this tool in hand (`selectedWithTool`). Select has
- * no options.
+ * hand, or the selected Effect Marker's Map box if that was selected with this tool in hand (`selectedWithTool`). A
+ * tool without a Hotbar button keeps its options, as nothing else shows that it is in hand (#345). Select has no options.
  */
 export function aboveHotbar(model: Pick<DmViewModel, 'effectMarkers'>, selection: Selection, tool: Tool, selectedWithTool = false): AboveHotbar | null {
   const marker = model.effectMarkers.find((m) => m.id === selection.markerId)
-  if (marker && (tool === 'select' || selectedWithTool)) return { kind: 'marker', marker }
+  if (marker && (tool === 'select' || (selectedWithTool && hasHotbarButton(tool)))) return { kind: 'marker', marker }
   return tool === 'select' ? null : { kind: 'tool', tool }
 }

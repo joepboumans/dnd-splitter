@@ -5,7 +5,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import type { StatBlock } from '../src/core/library'
 import {
   aboveHotbar, combatColumn, libraryDrawer, notesDrawer, onThisMap, openEffectMarkers, openLibrary, openNotes, openOnThisMap, openTableViewSettings, pickEffectMarkerTool, pickTool,
-  selectArea, selectedArea, selectedDetails, setDetailsWidth, tableZoom, toolOptions, turnBox, underDock,
+  selectArea, selectedArea, selectedDetails, sendBox, sendWarning, setDetailsWidth, tableZoom, toolOptions, turnBox, underDock,
 } from './dmPanels'
 import { mapFollowed, resizeDm, settled, showTableViewWindow, startCombat, unsent, withApp } from './electronApp'
 import { dispatch } from './pixels'
@@ -55,7 +55,7 @@ async function eightInCombat(dm: Page) {
 const wrong = (dm: Page): Promise<string[]> =>
   dm.evaluate(() => {
     const wrong: string[] = []
-    const panels = ['.combat-column-card', '.map-tabs', '.dock', '.under-dock', '.hotbar', '.above-hotbar', '.send-box'].flatMap((at) => {
+    const panels = ['.combat-column-card', '.map-tabs', '.dock', '.under-dock', '.hotbar', '.above-hotbar', '.send-box-warning', '.send-box'].flatMap((at) => {
       const el = document.querySelector<HTMLElement>(at)
       const box = el?.getBoundingClientRect()
       return el && box && box.width && box.height ? [{ at, el, box }] : []
@@ -195,6 +195,31 @@ for (const size of SIZES)
             await save(dm, `fits-map-box-${slug(under)}${combat ? '-combat' : ''}-${size[0]}`)
           }),
         ))
+
+for (const size of SIZES)
+  test(`with every warning above the Send box, no fixed panel of a ${size.join('x')} window covers another in Combat, and nothing is cut off`, () =>
+    withNotes((notes) =>
+      withApp(async (app, dm) => {
+        await openFullProject(app, dm, size, notes)
+        await eightInCombat(dm)
+        // Players see this Map off Table Scale, and the DM opens one with a long name at Table Scale.
+        await showTableViewWindow(dm)
+        await sendBox(dm).getByRole('button', { name: 'Send to table' }).click()
+        await dm.getByRole('tab', { name: 'Rooftops of the Merchant Quarter', exact: true }).click()
+        await expect(sendWarning(dm)).toContainText('Send switches players to Rooftops of the Merchant Quarter.')
+        await expect(sendWarning(dm)).toContainText('Players are still at 0.15×, not Table Scale.')
+        await dispatch(dm, { type: 'addArea', name: LONG, shapes: [{ kind: 'rectangle', from: { x: 5, y: 100 }, to: { x: 50, y: 200 } }] })
+        for (const [under, place, open] of UNDER) {
+          await pickTool(dm, 'Select')
+          await open(dm)
+          if (under !== 'nothing') await expect(place(dm)).toBeVisible()
+          await expectFits(dm, under)
+          await pickTool(dm, 'Fog')
+          await expectFits(dm, `${under}, with Fog`)
+          await save(dm, `fits-warnings-${slug(under)}-${size[0]}`)
+        }
+      }),
+    ))
 
 test('at 1280x800 the panels keep clear of each other however wide the DM drags them', () =>
   withNotes((notes) =>

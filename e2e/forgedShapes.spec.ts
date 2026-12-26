@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, selectedDetails } from './dmPanels'
+import { closeNotes, combatColumnCard, effectMarkersButton, effectMarkersMenu, fileDialog, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, selectedDetails } from './dmPanels'
 import { clickMap, openConditionsBox, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -270,7 +270,7 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
       await expect(railMenu).toHaveCSS('box-shadow', shadow(0, 9, 30))
       await dm.keyboard.press('Escape')
 
-      const column = dm.locator('.combat-column-card')
+      const column = combatColumnCard(dm)
       await expect(column).toHaveCSS('border-radius', '12px')
       await expect(column).toHaveCSS('box-shadow', shadow(0, 12, 42))
       await expect(await openFile(dm)).toHaveCSS('border-radius', '12px')

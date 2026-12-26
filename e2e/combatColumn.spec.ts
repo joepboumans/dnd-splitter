@@ -1,4 +1,5 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { bottom, box, right } from './boxes'
 import { combatColumn, combatColumnResizer, selectedDetails, selectedDetailsBox, turnBox } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen } from './pixels'
@@ -19,10 +20,6 @@ const dragon = {
 }
 const rat = { id: 'rat', name: 'Rat', size: 'tiny' as const, ac: 10, hp: 1, speed: '20 ft.' }
 
-type Box = { x: number; y: number; width: number; height: number }
-const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
-const right = (b: Box) => b.x + b.width
-const bottom = (b: Box) => b.y + b.height
 const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
 const tabs = (dm: Page) => dm.locator('.map-tabs')
 const row = (dm: Page, name: string) => tracker(dm).getByRole('listitem', { name, exact: true })

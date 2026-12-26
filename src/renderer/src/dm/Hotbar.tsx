@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BoundingBoxIcon, BroadcastIcon, CloudFogIcon, CornersOutIcon, CrosshairSimpleIcon, FootprintsIcon, GridNineIcon, ImagesIcon, MapPinIcon, PolygonIcon, RulerIcon, ShapesIcon, SquareIcon } from '@phosphor-icons/react'
 import { isFogTool, isMarkerTool, MARKER_ICONS, MARKER_NAMES, nameWithShortcut, RAIL_GROUPS, type Tool, type ToolInfo } from './tools/rail'
 import { type InterfaceIcon, SelectIcon } from './keptLucideIcons'
@@ -78,8 +78,15 @@ export function Hotbar({
   onUndo: () => void
   onRedo: () => void
 }) {
+  const ref = useRef<HTMLElement>(null)
+  // In a narrow room it takes two rows: what stands above it in the window (messages, the update notice) follows, in styles.css.
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => ref.current && document.documentElement.style.setProperty('--hotbar-height', `${ref.current.offsetHeight}px`))
+    observer.observe(ref.current!)
+    return () => observer.disconnect()
+  }, [])
   return (
-    <nav className="hotbar" aria-label="Hotbar">
+    <nav ref={ref} className="hotbar" aria-label="Hotbar">
       <div className="hotbar-group">
         <button className="icon" aria-label="Undo" disabled={!canUndo} onClick={onUndo} title="Undo (Ctrl+Z)">
           <ArrowUUpLeftIcon size={20} />

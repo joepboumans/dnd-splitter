@@ -91,6 +91,12 @@ function drawPath(g: Graphics, path: Point[], { colour, width, edge, short, clea
   return arrow.line
 }
 
+/**
+ * How long after a press on the Map a second one can still make it a double-click (ms): Windows' default of 500, and some for a
+ * busy computer, on which the press is handled late.
+ */
+const DOUBLE_CLICK_MS = 600
+
 /** Panning the DM's own view: a right-drag anywhere, or a left-drag the active Tool declined. */
 interface Pan {
   startScreen: Point
@@ -172,6 +178,8 @@ export class MapView {
   private toShow: string | null = null
   /** The last press on the Map, in page coordinates: it stays a click until the pointer is dragged. */
   private press = { at: { x: 0, y: 0 }, dragged: false }
+  /** Runs while the panels let clicks through; see `awaitSecondClick`. */
+  private secondClickTimer: ReturnType<typeof setTimeout> | null = null
   /** What `drawMarkerLayer` last drew, so pointer moves that change nothing do not rebuild it. */
   private drawnMarkersKey: string | null = null
   /** Whether Effect Markers animate (#285). */
@@ -269,6 +277,7 @@ export class MapView {
     const signal = this.listeners.signal
     window.addEventListener('blur', () => this.pointerLost(), { signal })
     for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, (e) => e.key === 'Shift' && this.shiftChanged(type === 'keydown'), { signal })
+    window.addEventListener('pointermove', (e) => this.secondClickTimer !== null && pastDragThreshold(this.press.at, { x: e.clientX, y: e.clientY }) && this.noSecondClick(), { signal, capture: true })
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.pointerLost(), { signal })
     this.app.canvas.addEventListener('lostpointercapture', () => this.pointerLost(), { signal })
     this.app.ticker.add((t) => {
@@ -293,6 +302,7 @@ export class MapView {
     this.resizeObserver?.disconnect()
     this.listeners.abort()
     if (this.zoomTimer !== null) clearTimeout(this.zoomTimer)
+    this.noSecondClick()
     delete window.__dmMapSettled
     delete window.__mapDrawn
     this.readout.remove()
@@ -922,6 +932,7 @@ export class MapView {
       return
     }
     this.press = { at: { x: e.clientX, y: e.clientY }, dragged: false }
+    if (e.button === 0) this.awaitSecondClick()
     if (e.button === 0 && this.tool.press(input)) this.held = true
     else this.pan = { startScreen: input.screen, startPos: { x: this.world.position.x, y: this.world.position.y }, click: e.button === 0 ? 'primary' : e.button === 2 ? 'secondary' : null, shift: e.shiftKey, alt: e.altKey, mapPoint: input.map }
     this.drawMarkerLayer()
@@ -963,6 +974,22 @@ export class MapView {
     }
     else if (held) this.tool.release(input)
     this.drawOverlays()
+  }
+
+  /**
+   * The first click of a double-click can open or move a panel under the pointer: an Area's details, or a Token's. The second one is
+   * for the Map all the same, so for as long as it can come, and the pointer stays in its place, the panels let clicks through.
+   */
+  private awaitSecondClick() {
+    this.noSecondClick()
+    this.host.classList.add('awaits-second-click')
+    this.secondClickTimer = setTimeout(() => this.noSecondClick(), DOUBLE_CLICK_MS)
+  }
+
+  private noSecondClick() {
+    if (this.secondClickTimer !== null) clearTimeout(this.secondClickTimer)
+    this.secondClickTimer = null
+    this.host.classList.remove('awaits-second-click')
   }
 
   /** Shift pressed or let go: the Tool sees it as a move where the pointer is, e.g. the Fog tool's outline colour. */
