@@ -25,6 +25,8 @@ Map now fills the whole window. Everything else floats on it, and folds before i
   [How do the Vault, Notes, Stat Block and Settings windows float?](https://github.com/joepboumans/dnd-splitter/issues/355).
 - **Panels never move the Map.** Opening, closing, dragging or resizing one leaves the Map where it is. Fitting the Map
   or jumping to a Token uses the free area between the Combat column, the Dock and the Hotbar.
+- **The Combat column's right edge** can be dragged from 280 px until just before the Hotbar
+  ([#392](https://github.com/joepboumans/dnd-splitter/issues/392)).
 - **The window arrangement is saved in the Project file**, so a Project prepared on one computer opens the same on
   another. It is not a Project change: no Undo, no Unsent Change, and players never see it. Panel widths and the Theme
   stay per computer, as they suit a screen and not a Project.

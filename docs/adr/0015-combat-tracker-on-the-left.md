@@ -26,6 +26,9 @@ _Amended by [#389](https://github.com/joepboumans/dnd-splitter/issues/389): rows
 ±HP box share one line; a monster's saves and reaction go under it, with the Conditions beside them where there is room, else
 below. A PC has no saves and takes one line._
 
+_Amended by [#392](https://github.com/joepboumans/dnd-splitter/issues/392): the tracker's width is the Combat column's, dragged from 280 px until just
+before the Hotbar, no longer to 700 px._
+
 The Tracker Bar made the DM Screen tidy, but it showed too little in play: no initiative, no saves, and the DM had to
 open each monster to see anything. The DM needs to see whose turn it is, the turn order and every monster's key numbers
 at once, and still read the active monster's Stat Block without losing the turn order.

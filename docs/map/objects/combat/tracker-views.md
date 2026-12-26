@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-26 00edc15
+status: verified: 2026-12-26 be2c334
 title: Combat Tracker and Turn Order Strip
 entity: src/core/session/combatViews.ts
 description: "The views built from combat state for each screen (ADR-0014, 0015, 0027, 0039)."
@@ -28,7 +28,8 @@ hidden Health Description also hides that a monster is Dead.
   selected (`combatTabs.ts` decides which is open and when there are tabs, held by `useCombatTabs.ts` in `App`), and the Turn bar stands in for a closed tracker during Combat. The Turn box (`src/core/turnBox.ts`) shows a PC's Combat
   options from its [Character Sheet](character-sheet.md) on its turn. Which of its sections are open is in
   `src/core/turnFolds.ts` (pure), held by `useTurnFolds.ts` in `App`, so it outlives the Turn box; it is not saved. Their bars are `FoldBar.tsx`, which a Character Sheet's sections share.
-  The Round is only in the tracker's header and the Turn bar. When what is under the tracker takes room from it, the active row stays in view (`useActiveRowInView`).
+  The Round is only in the tracker's header and the Turn bar. When what is under the tracker takes room from it, the row the DM clicked, else the active row, stays in view (`useRowInView`).
+  A row's + for a Condition always keeps its place, unseen until hover, selection or focus.
   Outside Combat the tracker's header can rest all PCs (`restAllPcs`). A tracker row is one line of numbers and, for a
   monster, one with its saves and reaction (#389); the `.tracker-row` rules in `styles.css` decide what goes beside what.
 - Players, in `src/renderer/src/player/`: `stripLayout.ts` places the cards (`handLayout`), `stripLook.ts` decides colours,

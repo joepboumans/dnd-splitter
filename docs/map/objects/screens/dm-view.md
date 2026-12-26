@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-26 5e50e1b
+status: verified: 2026-12-26 be2c334
 title: DM View
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -52,11 +52,11 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that list.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:79`, `:310`, `:316`, `:410`, `:611`, `:750`, `:859`, `:939`, `:1020`;
-`src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:125`; `src/renderer/src/dm/usePanelArrangement.ts:21`, `:33`, `:35`;
+Citations: `src/renderer/src/dm/App.tsx:86`, `:321`, `:327`, `:421`, `:628`, `:767`, `:876`, `:956`, `:558`;
+`src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:126`; `src/renderer/src/dm/usePanelArrangement.ts:21`, `:33`, `:35`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:25`;
-`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:391`, `:117`;
-`src/renderer/src/dm/MapView.ts:98`, `:496`, `:506`, `:558`, `:983`; `src/renderer/src/dm/freeArea.ts:21`, `:52`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`, `:99`;
+`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:405`, `:122`;
+`src/renderer/src/dm/MapView.ts:98`, `:496`, `:506`, `:558`, `:983`; `src/renderer/src/dm/freeArea.ts:24`, `:56`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`, `:99`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:985`.
 
 ## Connected to
