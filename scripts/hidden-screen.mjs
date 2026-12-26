@@ -64,7 +64,8 @@ function runHidden(args, { env = {}, stdio } = {}) {
     return run('powershell.exe', script, { env: { ...env, E2E_HIDDEN: '1', HIDDEN_DESKTOP_COMMAND: command }, stdio })
   }
   if (process.platform !== 'linux') throw new Error('Hidden e2e tests run on Linux and Windows only')
-  const screen = ['-a', '-s', '-screen 0 1920x1080x24', 'sh', 'scripts/with-window-manager.sh']
+  // One pixel higher than the tests' largest window: Chromium makes a window exactly as big as the screen a pixel smaller.
+  const screen = ['-a', '-s', '-screen 0 1920x1081x24', 'sh', 'scripts/with-window-manager.sh']
   return run('xvfb-run', [...screen, 'sh', 'scripts/playwright.sh', ...args], { env: { ...env, E2E_HIDDEN: '1' }, stdio })
 }
 

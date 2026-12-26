@@ -26,7 +26,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 ## Running
 
 - `npm run test:e2e:hidden -- e2e/<name>.spec.ts` runs the named specs on a hidden screen, so the DM's own windows
-  keep their focus. It works on Linux (a 1920×1080 Xvfb screen; needs `xvfb` and `openbox`) and on Windows (a separate
+  keep their focus. It works on Linux (a 1920×1081 Xvfb screen; needs `xvfb` and `openbox`) and on Windows (a separate
   desktop as big as the real one; needs nothing extra). Write tests that fit 1920×1080: a DM's laptop is no bigger.
 - `npm run test:e2e:parallel` runs the whole suite in 12 shards, each on its own hidden screen, 4 at a time (6 to
   10 minutes; `E2E_SHARDS=<n>` to change the count). Each shard's own output is in `test-results/shard-<n>.log`.
