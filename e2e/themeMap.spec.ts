@@ -125,7 +125,7 @@ test('the Theme colours the Map on both screens at once, without Send, an Unsent
     await expect(field).toHaveValue(TODAY.token)
   }))
 
-test('lines, the selection, the placer, a Ping and the Table View rectangle take the Theme’s colours (#422)', () =>
+test('lines, the selection, the placer, a Ping and the Table View rectangle take the Theme’s colours (#422)', { tag: '@local' }, () =>
   withApp(
     async (app, dm) => {
       await expect(dm.locator('.map-host canvas')).toBeVisible()

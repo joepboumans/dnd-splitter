@@ -39,7 +39,7 @@ async function ctrlClick(dm: Page, x: number, y: number) {
   await dm.keyboard.up('ControlOrMeta')
 }
 
-test('Ping: Ctrl+click Goblin 1 in the Polygon tool shows the Ping on both screens and leaves the tool as it was', () =>
+test('Ping: Ctrl+click Goblin 1 in the Polygon tool shows the Ping on both screens and leaves the tool as it was', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     const { player, onPage, tool, dmPings, playerPings } = await arena(app, dm)
     await tool('Polygon').click()

@@ -33,14 +33,21 @@ export async function withApp(body: (app: ElectronApplication, dm: Page) => Prom
 }
 
 /**
+ * Drawing without a graphics card, with Mesa: a frame of the Map takes it about 50 ms, where Electron's own SwiftShader
+ * took over 250 and tests timed out (#469).
+ */
+const MESA = { env: { LIBGL_ALWAYS_SOFTWARE: '1', GALLIUM_DRIVER: 'llvmpipe' }, args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl'] }
+
+/**
  * The display the app's windows open on. Normally the same backend as `npm start` (ADR 0007): Wayland on WSL,
  * XWayland on native Linux Wayland desktops. With `E2E_HIDDEN=1` (`npm run test:e2e:hidden`) the
  * tests never take the desktop's focus or cursor. On Linux they then run inside `xvfb-run` and the windows open on its
  * invisible X screen; Wayland is cut off there so Electron can't reach the real desktop. On Windows the tests already
- * run on a hidden desktop, which the app inherits. Either way, WSL draws on the GPU.
+ * run on a hidden desktop, which the app inherits. Either way, WSL draws on the GPU, and GitHub's runners, which have
+ * none, draw with Mesa.
  */
 function displayForTests(): { env: Record<string, string>; args: string[] } {
-  const gpu = currentGpuSetup()
+  const gpu = process.env.CI && process.platform === 'linux' ? MESA : currentGpuSetup()
   const env = { ...process.env, ...gpu.env } as Record<string, string>
   if (process.env.E2E_HIDDEN !== '1' || process.platform === 'win32') {
     const display = currentElectronDisplaySetup()

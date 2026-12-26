@@ -4,7 +4,7 @@ import { openConditionsBox, showTableViewWindow, startCombat, windowFor, withApp
 import { drawingIn, phosphor } from './icons'
 import { solidPng } from './pngFixture'
 
-test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the detail window, damage, Undo, Esc', () =>
+test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the detail window, damage, Undo, Esc', { tag: '@core' }, () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]

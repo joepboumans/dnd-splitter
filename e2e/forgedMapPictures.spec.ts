@@ -264,7 +264,7 @@ const holdStill = (page: Page, now: number | null) =>
 for (const [width, height] of SIZES)
   for (const map of MAPS)
     for (const [scene, { build, live, closeUps }] of Object.entries(SCENES))
-      test(`Forged Map pictures at ${width}x${height}: ${scene} on a ${map} Map`, async () => {
+      test(`Forged Map pictures at ${width}x${height}: ${scene} on a ${map} Map`, { tag: '@pictures' }, async () => {
         test.skip(!shots, 'needs E2E_SHOTS')
         test.setTimeout(170_000)
         const folder = join(shots!, `${width}x${height}`)
@@ -346,7 +346,7 @@ const SHEETS: Record<string, Sheet> = {
   },
 }
 
-test('Forged Map pictures: contact sheets', async () => {
+test('Forged Map pictures: contact sheets', { tag: '@pictures' }, async () => {
   test.skip(!shots, 'needs E2E_SHOTS')
   test.setTimeout(170_000)
   await withApp(async (_app, dm) => expect(await drawSheets(dm, shots!, SHEETS)).toEqual([]))

@@ -24,7 +24,7 @@ async function mapWithGoblin(dm: Page) {
   await showTableViewWindow(dm)
 }
 
-test('a Path planned for a Goblin shows its feet, and on Send players see the Goblin travel it', () =>
+test('a Path planned for a Goblin shows its feet, and on Send players see the Goblin travel it', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     await mapWithGoblin(dm)
     const player = await windowFor(app, 'player.html')
@@ -276,7 +276,7 @@ test('players glimpse a Token crossing from Fog to Fog, and DM edits and another
     expectOnlySeenInHall(frames, MAGENTA)
   }))
 
-test('a Token travelling out of Fog along the Map edge shows neither past that edge nor by its Ping until it is out', () =>
+test('a Token travelling out of Fog along the Map edge shows neither past that edge nor by its Ping until it is out', { tag: '@local' }, () =>
   withApp(async (app, dm) => {
     // Half of it is past the bottom of the Map, where there is no Fog.
     const { player, ids } = await hallWith(app, dm, [{ at: { x: 60, y: 695 }, colour: MAGENTA, offGrid: true }])
@@ -299,7 +299,7 @@ test('a Token travelling out of Fog along the Map edge shows neither past that e
     expect(frames.some((f) => f.pings === 1)).toBe(true)
   }))
 
-test('a Token travelling half past the Map edge inside the Shape of a revealed Inverse Area shows only once it is out', () =>
+test('a Token travelling half past the Map edge inside the Shape of a revealed Inverse Area shows only once it is out', { tag: '@local' }, () =>
   withApp(async (app, dm) => {
     const { player, ids } = await hallWith(app, dm, [{ at: { x: 60, y: 695 }, colour: MAGENTA, offGrid: true }], { inverse: true })
     const [id] = ids

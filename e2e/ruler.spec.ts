@@ -81,7 +81,7 @@ const isWhite = (c: number[]) => Math.min(...c) > 225
 const brightness = (c: number[]) => c[0] + c[1] + c[2]
 const ruler = (ax: number, ay: number, bx: number, by: number, feet: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by }, feet })
 
-test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selected in Select, with its ✕ on the DM View only', () =>
+test('Ruler: players watch it grow over Fog as the DM drags; let go, it is selected in Select, with its ✕ on the DM View only', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     const { player, moveTo, both, tool, playersSee, remove, onPage, shot } = await arena(app, dm, { revealed: false })
     await dm.keyboard.press('r')

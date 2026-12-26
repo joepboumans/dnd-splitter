@@ -4,15 +4,37 @@ The DM judges the app by what the screen shows. A test that only finds text stay
 v1.2, green tests shipped a full-width light hover card, clipped search rows, missing Handout images and a 0 px icon.
 So every UI test asserts the **looks** of what it changes, as well as its behaviour.
 
+## What to run when
+
+The full suite is too slow for the owner's PC, which all worktrees share, so it runs on GitHub, on every push to a PR.
+
+| When | Run |
+|---|---|
+| While working | the spec in hand: `npm run test:e2e:hidden -- e2e/<name>.spec.ts` |
+| Once, before opening the PR | `npm run test:e2e:core`, and the specs you touched or that cover the same screens |
+| After opening the PR | nothing: wait for its pipeline (`.github/workflows/pr.yml`), which runs everything |
+| The pipeline is red | only the failed specs; fix them and push |
+| The owner asks for a full local run | `npm run test:e2e:parallel` |
+
+- **The agent that opened the PR gets its pipeline green.** After three failed attempts it stops and tells the owner
+  what fails and what it tried.
+- **The core set** is 20 tests tagged `@core`, one or two for each part of the app, that show the app still works. It
+  takes about a minute on one screen and stays that long: a new core test replaces an old one.
+- **Tests tagged `@local` don't run in the pipeline**, which has no graphics card and a 1920×1080 screen: they count
+  frames of an animation, judge an edge or a letter to the pixel, take a screenshot during a drag, or need a bigger
+  screen. `escapeWindowed.spec.ts` waits for #472. The summary of its run lists them. Run them yourself when you change
+  what they cover. A new test gets this tag only when it can't pass there.
+- **The pipeline tries a failed test once more**, and lists the ones that needed it under "Flaky" in the summary of its
+  run. Add a new one to the known flaky tests below. Local runs try once.
+
 ## Running
 
 - `npm run test:e2e:hidden -- e2e/<name>.spec.ts` runs the named specs on a hidden screen, so the DM's own windows
-  keep their focus. It works on Linux (a 1920×1080 Xvfb screen; needs `xvfb` and `openbox`) and on Windows (a separate
+  keep their focus. It works on Linux (a 1920×1081 Xvfb screen; needs `xvfb` and `openbox`) and on Windows (a separate
   desktop as big as the real one; needs nothing extra). Write tests that fit 1920×1080: a DM's laptop is no bigger.
-- `npm run test:e2e:parallel` runs the whole suite in 12 shards, each on its own hidden screen, 4 at a time (about
-  4 minutes; `E2E_SHARDS=<n>` to change the count). Each shard's own output is in `test-results/shard-<n>.log`.
-  Run it after merging into an integration branch and before marking a PR ready. While working, run the specs you
-  touched and the ones covering the same screens with `test:e2e:hidden`.
+- `npm run test:e2e:parallel` runs the whole suite in 12 shards, each on its own hidden screen, 4 at a time (6 to
+  10 minutes; `E2E_SHARDS=<n>` to change the count). Each shard's own output is in `test-results/shard-<n>.log`.
+- The picture tours below are tagged `@pictures`. They run only when you name their spec, never in a full run.
 - Within one screen, specs run one at a time (`workers: 1`): each launches the app, and two apps on one screen take
   each other's focus.
 - All hidden runs on this computer, from every worktree, share 4 places (`E2E_APPS=<n>` to change it; #455). A run that
@@ -83,3 +105,5 @@ Any other failure is real.
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", `arrowKeys.spec.ts`: "in the Table View tool the
   arrow keys nudge…" and `motion.spec.ts`: "a control responds to hover and press in 80 ms", each seen once or twice
   beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
+- `motion.spec.ts`: "what opens inside a panel, a dialog or a drawer opens in 180 ms…", once in the PR pipeline, whose
+  drawing is slow (#469)

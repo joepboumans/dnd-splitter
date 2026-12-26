@@ -3,7 +3,7 @@ import { selectedArea } from './dmPanels'
 import { mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('a reveal on the DM View reaches the Table View window only after Send', () =>
+test('a reveal on the DM View reaches the Table View window only after Send', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
 
     // Set up a Project through the DM View's command channel (the file dialogs can't be driven here).

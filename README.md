@@ -169,7 +169,8 @@ npm run dev          # run with hot reload
 npm test             # unit tests (Vitest)
 npm run typecheck
 npm run lint         # ESLint (needs Node 20+)
-npm run test:e2e     # builds, then the Playwright Electron smoke test
+npm run test:e2e     # builds, then the whole Playwright Electron suite
+npm run test:e2e:core  # about a minute: the tests that show the app still works, on a hidden screen
 npm run dist:linux   # AppImage in release/
 npm run dist:win     # NSIS installer in release/ (build on Windows)
 ```
@@ -177,6 +178,10 @@ npm run dist:win     # NSIS installer in release/ (build on Windows)
 `dist:*` never publishes. On Windows, `dist:win` needs Developer Mode or an admin shell, because electron-builder
 extracts an archive that holds symlinks. The logo as supplied is `build/logo.png`; after changing it, run
 `npm run icons` to make `build/icon.png` (Linux) and `build/icon.ico` (Windows) from it.
+
+### Pull requests
+
+`.github/workflows/pr.yml` runs lint, typecheck, the unit tests and the full e2e suite on every push to a PR.
 
 ### Releasing
 

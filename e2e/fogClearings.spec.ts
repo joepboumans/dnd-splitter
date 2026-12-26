@@ -21,7 +21,7 @@ async function seenByPlayers(player: Page, dm: Page): Promise<{ middle: number; 
 // Each look at the Table View window is a full screenshot, a few seconds on Xvfb.
 test.setTimeout(180_000)
 
-test('on a Map with no Areas the Fog tool clears a gap players see after Send; Shift+drag fogs it back and Undo clears it again', () =>
+test('on a Map with no Areas the Fog tool clears a gap players see after Send; Shift+drag fogs it back and Undo clears it again', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(MAP.width, MAP.height, PALE)]
