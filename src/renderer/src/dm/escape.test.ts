@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { areaEffectOfSpell, spellCatalogue } from '../../../core/areaEffects'
-import { afterEscape, escapeCloses } from './escape'
+import { afterEscape, escapeCloses, escapeTakenBy } from './escape'
 import { emptySelection, selectAreas, selectMarker, selectPc, selectRuler, selectToken } from './selectTool'
 import { pickSpell } from './spellSearch'
 
@@ -24,6 +24,22 @@ describe('Esc', () => {
     expect(afterEscape('pieces', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('calibrate', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })
+  })
+
+  it('goes to the Map from the Map, to nobody from a text field outside the drawers, and to the drawer from inside one', () => {
+    const idle = { busy: false, placing: false }
+    expect(escapeTakenBy('map', idle)).toBe('map')
+    expect(escapeTakenBy('field', idle)).toBeNull()
+    expect(escapeTakenBy('drawer', idle)).toBe('drawer')
+    // The browser clears it first; the next Esc is the drawer's.
+    expect(escapeTakenBy('filled search', idle)).toBeNull()
+  })
+
+  it('goes to the Map from inside a drawer while the DM places something picked there or drags on the Map, never from another text field', () => {
+    for (const now of [{ busy: true, placing: false }, { busy: false, placing: true }]) {
+      for (const focus of ['map', 'drawer', 'filled search'] as const) expect(escapeTakenBy(focus, now)).toBe('map')
+      expect(escapeTakenBy('field', now)).toBeNull()
+    }
   })
 
   const states = [true, false].flatMap((reading) => [true, false].map((panel) => ({ reading, panel })))

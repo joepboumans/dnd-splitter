@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { closeNotes, libraryDrawer, notesDrawer, openFile, openNotes } from './dmPanels'
+import { closeNotes, hotbar, libraryDrawer, notesDrawer, openFile, openNotes } from './dmPanels'
 import { mapFollowed, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -250,7 +250,7 @@ test('Esc on the Map closes the Reading window and never a kept one, asking firs
     await expect(windows(dm)).toHaveCount(2)
   }))
 
-test('a link opens in the same window with Back, Ctrl+click in one that is kept open, a Library reference beside the Note, kept open; Notes save (#318, #394)', () =>
+test('a link opens in the same window with Back, Ctrl+click in one that is kept open, a Library reference in one of its own, kept open; Notes save (#318, #394)', () =>
   withPins(async (dm, folder) => {
     await pin(dm, 'Cave').click()
     const [cave, inn] = [win(dm, 'Cave'), win(dm, 'Inn')]
@@ -265,7 +265,7 @@ test('a link opens in the same window with Back, Ctrl+click in one that is kept 
     await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
     await expect(keepOpen(goblin)).toHaveAttribute('aria-pressed', 'true')
     await expect(keepOpen(cave)).toHaveAttribute('aria-pressed', 'false')
-    if (shots) await dm.screenshot({ path: join(shots, 'library-reference-beside.png') })
+    if (shots) await dm.screenshot({ path: join(shots, 'library-reference.png') })
     await goblin.getByRole('button', { name: 'Close' }).click()
 
     await text(cave).getByRole('link', { name: 'Inn' }).click({ modifiers: ['Control'] })
@@ -302,6 +302,126 @@ test('a link opens in the same window with Back, Ctrl+click in one that is kept 
     await expect(drawerEditor).toContainText('Drawer.')
   }))
 
+test('Esc after the button or text with the focus is gone still belongs to its window, not the Map: Save, a link, Alt+Left, Back and Edit (#394)', () =>
+  withPins(async (dm) => {
+    const [cave, inn, bob, goblin] = ['Cave', 'Inn', 'Bob', 'Goblin'].map((name) => win(dm, name))
+    /** Esc closes `host`, and leaves the Reading window. */
+    const escCloses = async (host: Locator) => {
+      await dm.keyboard.press('Escape')
+      await expect(host).toHaveCount(0)
+      await expect(bob).toBeVisible()
+    }
+    await search(dm, 'Bob')
+    await expect(heading(bob)).toHaveText('Bob')
+
+    // Save, which is off once it has saved.
+    await search(dm, 'Cave', 'Shift+Enter')
+    await type(cave, 'Dark.')
+    const save = cave.getByRole('button', { name: 'Save' })
+    await save.click()
+    await expect(save).toBeDisabled()
+    await escCloses(cave)
+
+    // A link followed from the text, then Alt+Left from the text, each of which shows another text.
+    await search(dm, 'Cave', 'Shift+Enter')
+    await text(cave).locator('.cm-line').last().click()
+    await text(cave).getByRole('link', { name: 'Inn' }).click()
+    await expect(heading(inn)).toHaveText('The Inn')
+    await escCloses(inn)
+    await search(dm, 'Cave', 'Shift+Enter')
+    await text(cave).getByRole('link', { name: 'Inn' }).click()
+    await expect(heading(inn)).toHaveText('The Inn')
+    await text(inn).locator('.cm-line').last().click()
+    await dm.keyboard.press('Alt+ArrowLeft')
+    await expect(heading(cave)).toHaveText('The Cave')
+    await escCloses(cave)
+
+    // Back, off at the first Note.
+    await search(dm, 'Cave', 'Shift+Enter')
+    await text(cave).getByRole('link', { name: 'Inn' }).click()
+    await inn.getByRole('button', { name: 'Back' }).click()
+    await expect(cave.getByRole('button', { name: 'Back' })).toBeDisabled()
+    await escCloses(cave)
+
+    // Edit, gone once the editor shows: Esc goes back to the card, and a second Esc closes the window.
+    await search(dm, 'Goblin', 'Shift+Enter')
+    await goblin.getByRole('button', { name: 'Edit Goblin' }).click()
+    await expect(goblin.getByRole('form', { name: 'Edit Goblin' })).toBeVisible()
+    await dm.keyboard.press('Escape')
+    await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
+    await expect(bob).toBeVisible()
+    await escCloses(goblin)
+
+    // The focus the DM took out of a window stays out, also when what had it goes: Esc is then the Map's.
+    await search(dm, 'Cave', 'Shift+Enter')
+    await type(cave, 'Wet.')
+    await save.focus()
+    await hotbar(dm).getByRole('button', { name: 'Select', exact: true }).click()
+    await dm.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await dm.keyboard.press('Control+s')
+    await expect(save).toBeDisabled()
+    await dm.keyboard.press('Escape')
+    await expect(bob).toHaveCount(0)
+    await expect(cave).toBeVisible()
+  }))
+
+test('renaming or deleting a Note in the tree saves the unsaved edits its Item window has first, and is called off when they are not saved (#394)', () =>
+  withPins(async (dm, folder) => {
+    const drawer = await openNotes(dm)
+    const tree = drawer.getByRole('list', { name: 'Notes folder' })
+    const rename = async (from: string, to: string) => {
+      await tree.getByRole('button', { name: from, exact: true }).click({ button: 'right' })
+      await dm.getByRole('menuitem', { name: 'Rename' }).click()
+      await dm.keyboard.press('Control+a')
+      await dm.keyboard.type(to)
+      await dm.keyboard.press('Enter')
+    }
+    const read = (path: string) => (existsSync(join(folder, path)) ? readFileSync(join(folder, path), 'utf8') : null)
+    await pin(dm, 'Bob').click()
+    await type(win(dm, 'Bob'), 'Owes 5 gp.')
+
+    await rename('Bob', 'Rob')
+    await expect.poll(() => read('Rob.md')).toBe('# Bob\nOwes 5 gp.')
+    await expect(text(win(dm, 'Rob'))).toContainText('Owes 5 gp.')
+
+    // Changed on disk too: the save asks, and Cancel there leaves the Note where it is and the edits in the window.
+    await type(win(dm, 'Rob'), ' Paid.')
+    writeFileSync(join(folder, 'Rob.md'), '# Rob\n')
+    const question = dm.getByRole('alertdialog')
+    await rename('Rob', 'Bob')
+    await expect(question).toContainText('changed elsewhere')
+    await question.getByRole('button', { name: 'Cancel' }).click()
+    await expect(text(win(dm, 'Rob'))).toContainText('Owes 5 gp. Paid.')
+    expect(read('Bob.md')).toBeNull()
+    expect(read('Rob.md')).toBe('# Rob\n')
+
+    // Deleted: what was typed goes with it to .trash, where Undo brings it back from. Another Note's edits stay unsaved.
+    await search(dm, 'Inn', 'Shift+Enter')
+    await type(win(dm, 'Inn'), 'Full.')
+    await tree.getByRole('button', { name: 'Rob', exact: true }).focus()
+    await dm.keyboard.press('Delete')
+    await question.getByRole('button', { name: 'Delete' }).click()
+    await question.getByRole('button', { name: 'Save over them' }).click()
+    await expect.poll(() => read('.trash/Rob.md')).toBe('# Bob\nOwes 5 gp. Paid.')
+    await expect(win(dm, 'Rob')).toHaveCount(0)
+    expect(read('Inn.md')).toBe(NOTES['Inn.md'])
+    await expect(text(win(dm, 'Inn'))).toContainText('Full.')
+  }))
+
+test('deleting the Note open in the Notes drawer saves its unsaved edits first, so .trash has them (#394)', () =>
+  withPins(async (dm, folder) => {
+    const drawer = await openNotes(dm)
+    const bob = drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Bob', exact: true })
+    await bob.click()
+    await expect(heading(drawer)).toHaveText('Bob')
+    await type(drawer, 'Owes 5 gp.')
+    await bob.focus()
+    await dm.keyboard.press('Delete')
+    await dm.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+    await expect.poll(() => existsSync(join(folder, '.trash', 'Bob.md'))).toBe(true)
+    expect(readFileSync(join(folder, '.trash', 'Bob.md'), 'utf8')).toBe('# Bob\nOwes 5 gp.')
+  }))
+
 test('a Note Pin’s split button: Open here, Show to players and Keep open, three icons of one size side by side (#394)', () =>
   withPins(async (dm) => {
     await pin(dm, 'Bob').hover()
@@ -328,4 +448,9 @@ test('a Note Pin’s split button: Open here, Show to players and Keep open, thr
     await dm.getByRole('button', { name: 'Open Cave here' }).click()
     await expect(keepOpen(win(dm, 'Cave'))).toHaveAttribute('aria-pressed', 'false')
     await expect(windows(dm)).toHaveCount(2)
+    // Ctrl+click on it keeps the window open, as on the pin itself.
+    await win(dm, 'Cave').getByRole('button', { name: 'Close' }).click()
+    await pin(dm, 'Cave').hover()
+    await dm.getByRole('button', { name: 'Open Cave here' }).click({ modifiers: ['Control'] })
+    await expect(keepOpen(win(dm, 'Cave'))).toHaveAttribute('aria-pressed', 'true')
   }))

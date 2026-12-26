@@ -4,6 +4,7 @@ import { createContext } from 'react'
 import type { AreaEffect } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
 import type { LibraryEntry } from '../../../core/libraryRefs'
+import type { OpenHow } from './itemWindowList'
 import type { Tool } from './tools/rail'
 
 /**
@@ -27,10 +28,10 @@ export const PlaceSheetSpellContext = createContext<PlaceSheetSpell | null>(null
 /** The Library's own Spells (ADR-0022), so a Spellcasting feature or a Character Sheet naming one gets a "place" button for it. */
 export const LibrarySpellsContext = createContext<readonly Spell[]>([])
 
-/** What Library references in Notes (#327) name, and opening one in an Item window (#337): kept open beside the Note, or in the Reading window. */
+/** What Library references in Notes (#327) name, and opening one in an Item window (#337): from a Note in one that is kept open, from Search all with Enter in the Reading window. */
 export interface LibraryRefs {
   entries: readonly LibraryEntry[]
-  open: (entry: LibraryEntry, keep: boolean) => void
+  open: (entry: LibraryEntry, how: Pick<OpenHow, 'keep'>) => void
 }
 export const LibraryRefsContext = createContext<LibraryRefs>({ entries: [], open: () => {} })
 

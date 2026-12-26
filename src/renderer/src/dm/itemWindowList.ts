@@ -64,7 +64,7 @@ function cascade(ws: ItemWindow[], at: Point): Point {
 const shows = (w: ItemWindow, what: OpenItem) => ('path' in what ? !w.item && currentNote(w.history) === what.path : w.item?.kind === what.kind && w.item.id === what.id)
 
 /** The window that shows `path`, other than window `than`. */
-export const otherWindowOf = (ws: ItemWindow[], path: string | null, than: number): ItemWindow | undefined => (path === null ? undefined : ws.find((w) => w.id !== than && shows(w, { path })))
+const otherWindowOf = (ws: ItemWindow[], path: string | null, than: number): ItemWindow | undefined => (path === null ? undefined : ws.find((w) => w.id !== than && shows(w, { path })))
 
 export interface OpenHow {
   /** Where a new window goes; one already there moves it down and to the right. */
@@ -116,17 +116,46 @@ export const moveItemWindow = (ws: ItemWindow[], id: number, at: Point): ItemWin
 export const resizeItemWindow = (ws: ItemWindow[], id: number, size: Size): ItemWindow[] =>
   ws.some((w) => w.id === id && (w.size.width !== size.width || w.size.height !== size.height)) ? change(ws, id, { size }) : ws
 
-/** Moves one window through its history (a link followed, Back, Forward); a Note open in another window brings that one to the front instead. */
+/**
+ * Where a step (a link followed, Back, Forward) takes window `win`: Back and Forward go past the Notes other windows show.
+ * When every Note that way is open in another window, that window (`front`) comes to the front instead.
+ */
+export function stepOf(ws: ItemWindow[], win: ItemWindow, step: (h: NoteHistory) => NoteHistory): { history: NoteHistory } | { front: number } {
+  let history = step(win.history)
+  const front = otherWindowOf(ws, currentNote(history), win.id)
+  while (otherWindowOf(ws, currentNote(history), win.id)) {
+    const next = step(history)
+    if (next === history) return { front: front!.id }
+    history = next
+  }
+  return { history }
+}
+
+/** Moves one window through its history, or brings the window that shows the Note to the front (`stepOf`). */
 export function stepItemWindow(ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory, target?: NoteTarget): ItemWindow[] {
   const from = ws.find((w) => w.id === id)
   if (!from) return ws
-  const history = step(from.history)
-  const other = otherWindowOf(ws, currentNote(history), id)
-  return other ? toFront(ws, other.id, target && { heading: target }) : change(ws, id, { history, heading: target })
+  const to = stepOf(ws, from, step)
+  return 'front' in to ? toFront(ws, to.front, target && { heading: target }) : change(ws, id, { history: to.history, heading: target })
 }
 
-/** After a Note or folder moved from `from` to `to` (into `.trash` when deleted); a window left with no Note closes. */
-export const moveInItemWindows = (ws: ItemWindow[], from: string, to: string): ItemWindow[] =>
-  ws
-    .map((w) => ({ ...w, history: inTrash(to) ? removeFromHistory(w.history, from) : moveInHistory(w.history, from, to) }))
-    .filter((w) => w.item || currentNote(w.history) !== null)
+/**
+ * After a Note or folder moved from `from` to `to` (into `.trash` when deleted). A window whose Note was deleted goes back to
+ * the nearest earlier Note that no other window shows; one left with no Note closes.
+ */
+export function moveInItemWindows(ws: ItemWindow[], from: string, to: string): ItemWindow[] {
+  if (!inTrash(to)) return ws.map((w) => ({ ...w, history: moveInHistory(w.history, from, to) }))
+  let left = ws.map((w) => ({ ...w, history: removeFromHistory(w.history, from) }))
+  for (const { id, history } of ws) {
+    const win = left.find((w) => w.id === id)!
+    if (win.item || currentNote(win.history) === currentNote(history)) continue
+    let { at } = win.history
+    while (at >= 0 && otherWindowOf(left, win.history.paths[at], id)) at--
+    left = change(left, id, { history: { ...win.history, at } })
+  }
+  return left.filter((w) => w.item || currentNote(w.history) !== null)
+}
+
+/** After window `id`'s Library item was saved: it may have another id (a built-in Spell saved as a Library copy). */
+export const showSavedItem = (ws: ItemWindow[], id: number, itemId: string): ItemWindow[] =>
+  ws.map((w) => (w.id === id && w.item ? { ...w, item: { ...w.item, id: itemId } } : w))

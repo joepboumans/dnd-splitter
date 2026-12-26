@@ -30,7 +30,7 @@ import type { Placing } from './tools'
 import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, PlaceSheetSpellContext, type LibraryRefs, type PlaceEffect, type PlaceSheetSpell, type PlacingEffect } from './placeEffect'
 import { AnimationsContext } from './animations'
 import { NO_TEXTURES, SpellTexturesContext } from './SpellEditor'
-import { afterEscape, escapeCloses } from './escape'
+import { afterEscape, escapeCloses, escapeTakenBy, type EscFocus } from './escape'
 import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, toolBeforePlacing } from './spellSearch'
 import { SelectedAreas } from './panels/AreaPanels'
 import { OnThisMap } from './panels/ListPanels'
@@ -54,7 +54,7 @@ import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { ItemWindows, useItemWindows } from './ItemWindows'
-import { ITEM_WINDOW_ROOM, moveInItemWindows, type NoteTarget } from './itemWindowList'
+import { ITEM_WINDOW_ROOM, moveInItemWindows, type OpenHow } from './itemWindowList'
 import { EMPTY_HISTORY, currentNote } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import type { ResizablePanel } from '../../../shared/panelWidths'
@@ -103,12 +103,12 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Right-click › Add files here… (Notes tree)', action: 'Pick files on the computer and copy them into that folder; Ctrl+Z in the tree takes them back' },
       { keys: 'Right-click › Import from Notion… (Notes tree)', action: 'Copy the pages of a Notion export (a “Markdown & CSV” zip) into a folder of the Notes folder, as Notes; importing again updates them and asks about those you changed too' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
-      { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in an Item window beside the Note, kept open. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
+      { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in an Item window in the middle of the Map, kept open. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
       { keys: 'Click an Embed / ↑ ↓ onto its line (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame, or the arrow keys reaching its line, show the ![[…]] you wrote, to change it, with the Embed still drawn under it' },
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
       { keys: 'Click / Ctrl+click / drag / right-click a Note Pin', action: 'Open its Note in the Reading window, beside the pin when there was none yet (or bring the Note’s window to the front) / open it in a window that is kept open / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
-      { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (the Reading window), the eye (Show to players / Hide, after Send, like the Item window\'s) and Keep open (a window that is kept open). Show closes the Note\'s window' },
-      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. The window you last used is on top. Drag its title bar to move it, its corner to resize it; the buttons go Back and Forward, Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ work over a Note' },
+      { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (the Reading window; Ctrl+click a window that is kept open), the eye (Show to players / Hide, after Send, like the Item window\'s) and Keep open (a window that is kept open). Show closes the Note\'s window' },
+      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. The window you last used is on top. Drag its title bar to move it, its corner to resize it; the buttons go Back and Forward (past Notes open in another window), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ work over a Note' },
       { keys: 'Keep open or double-click the title bar (Item window)', action: 'Keep the window: the next item then opens beside it, and Esc on the Map leaves it. Click Keep open again to let the next item replace it' },
       { keys: 'Esc (Item window)', action: 'Close the Item window that has focus, kept open or not (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card' },
       { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first. A new window opens down and to the right of one already in its place' },
@@ -227,7 +227,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Drag (Ruler)', action: 'Measure a distance; each end snaps to the nearest Square centre, corner or edge midpoint. Every second diagonal Square counts 10 ft, and a started Square counts whole; players see it at once, over Fog too, with a bar every 15 ft. Shift: Off-Grid, in a straight line to 0.1 ft. Then you are back in Select with the Ruler selected; a new one replaces it' },
       { keys: 'Drag its end / its line (Select)', action: 'Change its length and direction (click the Ruler first to select it) / move all of it in half Squares. Shift: Off-Grid' },
-      { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, and an unselected one once it has nothing else to do and no drawer to close; opening another Map also removes it' },
+      { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, and an unselected one once it has nothing else to do and no Reading window or drawer to close; opening another Map also removes it' },
     ],
   },
   {
@@ -374,7 +374,7 @@ export function App() {
   const noteNavigation = useNoteNavigation(ask)
   const { leave: leaveNote, replace: replaceNotes } = noteNavigation
   const itemWindows = useItemWindows(ask)
-  const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, reading: readingWindowOpen, closeByEsc } = itemWindows
+  const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, readingWindowOpen, closeByEsc, saveNotes: saveItemWindows } = itemWindows
   /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
   const [projectSwitches, setProjectSwitches] = useState(0)
   /**
@@ -432,7 +432,7 @@ export function App() {
   useEffect(() => void api.watchNotes(JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
   /** Opens a pin's Note: a new Item window goes beside the pin, inside the free area. */
   const openPin = useCallback(
-    (pin: NotePin, keep: boolean) => {
+    (pin: NotePin, { keep }: Pick<OpenHow, 'keep'>) => {
       const s = mapView?.toScreen(pin) ?? { x: 0, y: 0 }
       const { x: left, y: top, width, height } = freeAreaNow()
       const right = left + width
@@ -450,7 +450,7 @@ export function App() {
   }, [])
   /** Opens a Note the search found: in the Reading window, or one that is kept open. */
   const openSearchedNote = useCallback(
-    (path: string, target: NoteTarget | undefined, keep: boolean) => openItem({ path }, { at: middleOfMap(), keep, target }),
+    (path: string, how: Pick<OpenHow, 'keep' | 'target'>) => openItem({ path }, { at: middleOfMap(), ...how }),
     [openItem, middleOfMap],
   )
   const statusRef = useRef(status)
@@ -673,7 +673,7 @@ export function App() {
   const libraryRefs = useMemo<LibraryRefs>(
     () => ({
       entries: library ? libraryEntries(library) : [],
-      open: (entry, keep) => openItem({ kind: entry.kind, id: entry.id }, { at: middleOfMap(), keep }),
+      open: (entry, { keep }) => openItem({ kind: entry.kind, id: entry.id }, { at: middleOfMap(), keep }),
     }),
     [library, openItem, middleOfMap],
   )
@@ -785,8 +785,15 @@ export function App() {
         if (!target.closest('.cm-editor') && !openDialogRef.current) noteEditors.save()
         return
       }
+      // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
+      const busy = !!viewRef.current?.hasWorkInProgress()
       // A contenteditable is the Notes editor (CodeMirror), which keeps its keys.
-      if (target.closest('input, textarea, select, [contenteditable="true"]') && !undoOnSlider && !closesFogEdge && !inDrawer) return
+      const inField = !!target.closest('input, textarea, select, [contenteditable="true"]')
+      // A search field with text in it is cleared first, by the browser.
+      const filledSearch = target.matches('input[type=search]') && !!(target as HTMLInputElement).value
+      const escFocus: EscFocus = inDrawer ? (filledSearch ? 'filled search' : 'drawer') : inField && !closesFogEdge ? 'field' : 'map'
+      const escTakenBy = escapeTakenBy(escFocus, { busy, placing: toolRef.current === 'token' || toolRef.current === 'area' })
+      if (esc ? !escTakenBy : inField && !undoOnSlider) return
       // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
       if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
@@ -802,14 +809,8 @@ export function App() {
         // Here, not in the menu, so dialogs over it and text fields get their Esc first.
         arrange(closePanel)
       } else if (esc) {
-        // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
-        const busy = !!viewRef.current?.hasWorkInProgress()
         const drawingPath = toolRef.current === 'path' && busy
-        const placing = toolRef.current === 'token' || toolRef.current === 'area'
-        // Inside a drawer Esc is about the drawer, unless the DM is placing something picked in it or mid-drag on the Map.
-        if (inDrawer && !busy && !placing) {
-          // A search field with text in it is cleared first, by the browser.
-          if (target.matches('input[type=search]') && (target as HTMLInputElement).value) return
+        if (inDrawer && escTakenBy === 'drawer') {
           if (!closeLinkPreview(inDrawer) && panelsRef.current.drawer) void toggleDrawer(panelsRef.current.drawer)
           return
         }
@@ -1091,6 +1092,7 @@ export function App() {
                       ask={ask}
                       onClose={() => void toggleDrawer('notes')}
                       onError={setError}
+                      onBeforeMove={saveItemWindows}
                       onMoved={(from, to) => {
                         void dispatch({ type: 'moveNotePins', from, to })
                         setItemWindows((ws) => moveInItemWindows(ws, from, to))

@@ -3,7 +3,7 @@ import { api } from '../api'
 import { firstHits, headingsOf, hitKind, searchNotes, type SearchHit, type SearchableNote } from './noteMatch'
 import { useEscape } from './dialogs'
 import { LibraryRefsContext } from './placeEffect'
-import type { NoteTarget } from './itemWindowList'
+import type { OpenHow } from './itemWindowList'
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
@@ -17,8 +17,8 @@ let inTextMode = false
  * searchable at once, headings and text as they come.
  */
 export function QuickSearch({ onPickNote, onClose }: {
-  /** Opens `path` (in a window that is kept open when `keep`, Shift+Enter), at the heading or line (from 1) the hit was. */
-  onPickNote: (path: string, at: NoteTarget | undefined, keep: boolean) => void
+  /** Opens `path` (in a window that is kept open when `keep`, Shift+Enter), at the heading or line (from 1) the hit was (`target`). */
+  onPickNote: (path: string, how: Pick<OpenHow, 'keep' | 'target'>) => void
   onClose: () => void
 }) {
   const library = useContext(LibraryRefsContext)
@@ -53,8 +53,8 @@ export function QuickSearch({ onPickNote, onClose }: {
   const picked = Math.min(at, hits.length - 1)
   const pick = (hit: SearchHit, keep: boolean) => {
     onClose()
-    if ('entry' in hit) library.open(hit.entry, keep)
-    else onPickNote(hit.path, hit.line ? { line: hit.line } : hit.heading !== undefined ? { name: hit.heading } : undefined, keep)
+    if ('entry' in hit) library.open(hit.entry, { keep })
+    else onPickNote(hit.path, { target: hit.line ? { line: hit.line } : hit.heading !== undefined ? { name: hit.heading } : undefined, keep })
   }
   const setMode = (text: boolean) => {
     inTextMode = text

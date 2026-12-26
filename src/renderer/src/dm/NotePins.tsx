@@ -5,6 +5,7 @@ import { pinLabel, pinMissing } from '../../../core/notePins'
 import type { Command, NotePin, Point } from '../../../core/types'
 import { api } from '../api'
 import { HandoutOutline, useHandoutContent } from './HandoutOutline'
+import type { OpenHow } from './itemWindowList'
 import type { MapView } from './MapView'
 
 /** The slip of paper a pin is drawn as, its top right corner folded over (#429), with an icon on it. */
@@ -21,7 +22,7 @@ const Slip = ({ children }: { children: ReactNode }) => (
 /**
  * The open Map's Note Pins (#317), drawn in HTML over the DM Map; never on the Table View window. Dropping a Note or image
  * from the Notes tree on the Map pins it there; dragging a pin moves it, right-clicking unpins it. A click without a
- * drag calls `onOpen` (the Reading window, #394; kept open with Ctrl); hovering shows a split button of icons: Open here,
+ * drag calls `onOpen` (the Reading window, #394; kept open with Ctrl, as on Open here); hovering shows a split button of icons: Open here,
  * Show to players / Hide, and Keep open. A shown pin's Handout (#319) is drawn as its card's outline, at its own spot
  * (#324): dragging the card moves only the card, dragging the pin only the pin.
  */
@@ -36,7 +37,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   squarePx: number
   dispatch: (command: Command) => unknown
   /** Opens the pin's Note, in a window that is kept open when `keep`. */
-  onOpen: (pin: NotePin, keep: boolean) => void
+  onOpen: (pin: NotePin, how: Pick<OpenHow, 'keep'>) => void
   /** The eye showed the pin's Note to players. */
   onShow: (pin: NotePin) => void
   /** Every file the shown Handouts read, for the DM View to watch for changes on disk. */
@@ -125,7 +126,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
     }
     const up = (ev: PointerEvent) => {
       if (at) dispatch({ type: card ? 'moveHandout' : 'moveNotePin', pinId: pin.id, x: at.x, y: at.y })
-      else if (!card) onOpen(pin, ev.ctrlKey || ev.metaKey)
+      else if (!card) onOpen(pin, { keep: ev.ctrlKey || ev.metaKey })
     }
     // Fired after pointerup and pointercancel alike, since the pin or card holds the pointer.
     const end = () => {
@@ -188,7 +189,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
               </span>
               {!missing && (
                 <span className="pin-split" role="group" aria-label="Open">
-                  <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in the Reading window over the Map" onClick={() => onOpen(pin, false)}>
+                  <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in the Reading window over the Map; Ctrl+click to keep it open" onClick={(e) => onOpen(pin, { keep: e.ctrlKey || e.metaKey })}>
                     <PictureInPictureIcon size={14} />
                   </button>
                   {pin.handout ? (
@@ -203,7 +204,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
                       <EyeIcon size={14} />
                     </button>
                   )}
-                  <button className="pin-split-side" aria-label={`Keep ${label} open`} title="Keep open: here, in a window that the next item does not replace" onClick={() => onOpen(pin, true)}>
+                  <button className="pin-split-side" aria-label={`Keep ${label} open`} title="Keep open: here, in a window that the next item does not replace" onClick={() => onOpen(pin, { keep: true })}>
                     <PushPinIcon size={14} />
                   </button>
                 </span>

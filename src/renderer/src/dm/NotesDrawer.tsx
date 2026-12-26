@@ -6,7 +6,7 @@ import { inTrash } from '../../../core/notePins'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { leaveUnsaved, type Ask } from './dialogs'
-import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
+import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory, removeFromHistory, under, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
 import { NotesTree } from './NotesTree'
 import { useFloatingDrawer } from './useFloatingDrawer'
@@ -53,13 +53,15 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
  * to a thin bar; the open Note is one live view (#298; links open in the drawer, with back and forward), with Open in
  * Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, onImportNotion, filesAdded, onFilesAdded, width, pane, onPane, onSearch }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, onBeforeMove, onMoved, onChooseFolder, onImportNotion, filesAdded, onFilesAdded, width, pane, onPane, onSearch }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
   ask: Ask
   onClose: () => void
   onError: (message: string) => void
+  /** Saves the Item windows' unsaved Note edits before a move, or only those of `deleted` before that Note or folder is deleted; false when that failed. */
+  onBeforeMove: (deleted?: string) => Promise<boolean>
   /** A Note or folder moved, or was deleted (`to` in `.trash`), so Note Pins follow it. */
   onMoved: (from: string, to: string) => void
   /** Picks another Notes folder, asking first about unsaved edits. */
@@ -88,6 +90,9 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   const { text, setDraft, loaded, dirty, save, viewLoads, reload } = useNoteFile(current, folder, onError)
   useEffect(() => setUnsaved(dirty ? save : null), [dirty, save, setUnsaved])
   const onEditorFocus = useLastNoteEditor(save)
+  // The tree may save twice in one action: the second time with nothing left to save.
+  const saveNow = useRef(save)
+  saveNow.current = save
   // An outside change reloads the view at its top.
   useEffect(() => setHeading(null), [viewLoads])
 
@@ -164,8 +169,9 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
             onError={onError}
             refresh={refresh}
             filesAdded={filesAdded}
-            // A move reloads the open Note (it may move, or have its links rewritten), so save its edits first rather than drop them.
-            beforeMove={save}
+            // A move reloads the open Note (it may move, or have its links rewritten), so save its edits first rather than drop them; the Item windows' likewise.
+            beforeMove={async () => (await saveNow.current()) && onBeforeMove()}
+            beforeDelete={async (path) => (!current || !under(current, path) || (await saveNow.current())) && onBeforeMove(path)}
             afterMove={(from, to) => {
               onMoved(from, to)
               replace((h) => (inTrash(to) ? removeFromHistory(h, from) : moveInHistory(h, from, to)))

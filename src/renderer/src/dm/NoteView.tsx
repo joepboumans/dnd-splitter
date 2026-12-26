@@ -113,7 +113,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   const followAtCursor = (v: EditorView) => {
     const link = linkAt(v.state, v.state.selection.main.head)
     const entry = link?.kind === 'library' && libraryItem(link)
-    if (entry) return (latest.current.libraryRefs.open(entry, true), true)
+    if (entry) return (latest.current.libraryRefs.open(entry, { keep: true }), true)
     const to = link && resolveLink(link, path, known())
     if (!link || !to) return false
     follow(to, link.heading)
@@ -141,7 +141,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
       open: (link, to) => follow(to, link.heading),
       openNew: onFollowLinkInNew && ((link, to) => openElsewhere(to) || latest.current.onFollowLinkInNew?.(to, link.heading)),
       library: libraryItem,
-      openLibrary: (entry) => latest.current.libraryRefs.open(entry, true),
+      openLibrary: (entry) => latest.current.libraryRefs.open(entry, { keep: true }),
     }
     const readNote = (file: string) => api.readNote(file).then((r) => (r.ok ? r.value : null))
     const v = new EditorView({
@@ -160,7 +160,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           open: follow,
           create: (to) => latest.current.onCreateNote(to),
           library: () => latest.current.libraryRefs.entries,
-          openLibrary: (entry) => latest.current.libraryRefs.open(entry, true),
+          openLibrary: (entry) => latest.current.libraryRefs.open(entry, { keep: true }),
         }),
         noteTables(links),
         livePreview(links),

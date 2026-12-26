@@ -13,7 +13,7 @@ import { SpellDetails } from './LibrarySpellsTab'
 import { SpellEditor } from './SpellEditor'
 import { StatBlockEditor } from './StatBlockEditor'
 import { leaveUnsaved, type Ask } from './dialogs'
-import { back, currentNote, forward, openInHistory, type NoteHistory } from './noteHistory'
+import { back, currentNote, forward, openInHistory, under, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
 import {
   closedByEsc,
@@ -21,9 +21,10 @@ import {
   keepItemWindow,
   moveItemWindow,
   openItemWindow,
-  otherWindowOf,
   resizeItemWindow,
+  showSavedItem,
   stepItemWindow,
+  stepOf,
   toggleKept,
   type ItemWindow,
   type LibraryItem,
@@ -31,6 +32,7 @@ import {
   type OpenHow,
   type OpenItem,
 } from './itemWindowList'
+import { useKeptFocus } from './keptFocus'
 import { closeLinkPreview } from './noteEmbeds'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
@@ -79,8 +81,14 @@ export function useItemWindows(ask: Ask) {
   const close = useCallback((id: number) => closeWhere((w) => w.id === id), [closeWhere])
   /** Closes the windows showing `path` (#329), once it is shown to players. */
   const closeNote = useCallback((path: string) => closeWhere((w) => !w.item && currentNote(w.history) === path), [closeWhere])
+  /** Saves the Notes with unsaved edits, or only those `within` a Note or folder, asking nothing but what a save asks; false when one is not saved. */
+  const saveNotes = useCallback(async (within?: string) => {
+    const edited = windowsRef.current.filter((w) => !w.item && unsaved.current.has(w.id) && (within === undefined || under(currentNote(w.history)!, within)))
+    const save = saveAll(edited.map((w) => unsaved.current.get(w.id)!))
+    return !!save && save()
+  }, [])
   /** Whether Esc on the Map has a window to close. */
-  const reading = useCallback(() => closedByEsc(windowsRef.current, null) !== null, [])
+  const readingWindowOpen = useCallback(() => closedByEsc(windowsRef.current, null) !== null, [])
   /** Esc inside window `inside`, or on the Map (null). */
   const closeByEsc = useCallback(
     (inside: number | null) => {
@@ -94,14 +102,14 @@ export function useItemWindows(ask: Ask) {
     async (id: number, to: (h: NoteHistory) => NoteHistory, target?: NoteTarget) => {
       const win = windowsRef.current.find((w) => w.id === id)
       if (!win) return false
-      const elsewhere = otherWindowOf(windowsRef.current, currentNote(to(win.history)), id)
-      if (!elsewhere && unsaved.current.has(id) && !(await leaveUnsaved(ask, UNSAVED, unsaved.current.get(id)!))) return false
+      const leaves = 'history' in stepOf(windowsRef.current, win, to)
+      if (leaves && unsaved.current.has(id) && !(await leaveUnsaved(ask, UNSAVED, unsaved.current.get(id)!))) return false
       setWindows((ws) => stepItemWindow(ws, id, to, target))
       return true
     },
     [ask],
   )
-  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, reading, closeByEsc, step }
+  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, readingWindowOpen, closeByEsc, step }
 }
 type ItemWindowsState = ReturnType<typeof useItemWindows>
 
@@ -117,7 +125,8 @@ function useUnsaved(unsaved: Unsaved, id: number, dirty: boolean, save: (() => P
 
 /**
  * The frame of an Item window: its place, size and stacking, its title bar and Esc. Dragging the bar moves it, a double
- * click on it keeps it open. It takes the focus when it opens or comes to the front, so Esc reaches it.
+ * click on it keeps it open. It takes the focus when it opens or comes to the front, and keeps it when the button or text
+ * that had it goes (`useKeptFocus`), so Esc reaches it.
  */
 function WindowFrame({ win, state, name, title, dirty, box, historyInput, before, actions, onEsc, children }: {
   win: ItemWindow
@@ -148,6 +157,7 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
     observer.observe(el)
     return () => observer.disconnect()
   }, [box, id, setWindows])
+  const { onFocus, onBlur } = useKeptFocus(box)
   const used = () => setWindows((ws) => focusItemWindow(ws, id))
   return (
     <section
@@ -159,6 +169,8 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
       style={{ left: win.at.x, top: win.at.y, width: win.size.width, height: win.size.height, zIndex: z }}
       onPointerDownCapture={used}
       onFocusCapture={used}
+      onFocus={onFocus}
+      onBlur={onBlur}
       onKeyDown={(e) => {
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
         if (e.key !== 'Escape' || e.defaultPrevented) return
@@ -251,7 +263,7 @@ export function ItemWindows({ state, folder, library, onLibraryChange, ask, onEr
         w.item ? (
           <LibraryWindowBox key={w.id} win={w} item={w.item} library={library} ask={ask} state={state} onLibraryChange={onLibraryChange} />
         ) : (
-        <ItemWindowBox
+        <NoteWindowBox
           key={w.id}
           win={w}
           folder={folder}
@@ -268,7 +280,7 @@ export function ItemWindows({ state, folder, library, onLibraryChange, ask, onEr
   )
 }
 
-function ItemWindowBox({ win, folder, paths, state, onError, onCreated, onFilesAdded, headerActions }: {
+function NoteWindowBox({ win, folder, paths, state, onError, onCreated, onFilesAdded, headerActions }: {
   win: ItemWindow
   folder: string | null
   paths: string[] | null
@@ -378,7 +390,7 @@ function LibraryWindowBox({ win, item, library, ask, state, onLibraryChange }: {
   /** After a Save: the Library changed, and the item may have a new id (a built-in Spell saved as a Library copy). */
   const saved = (changed: LibraryView, id: string) => {
     onLibraryChange(changed)
-    state.setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, item: { kind: item.kind, id } } : w)))
+    state.setWindows((ws) => showSavedItem(ws, win.id, id))
     back()
   }
   const name = entry?.name ?? item.id

@@ -7,6 +7,7 @@ import {
   moveInItemWindows,
   openItemWindow,
   resizeItemWindow,
+  showSavedItem,
   stepItemWindow,
   toggleKept,
   topItemWindow,
@@ -154,6 +155,41 @@ describe('the Item windows', () => {
     ws = stepItemWindow(ws, 1, (h) => openInHistory(h, 'Inn.md'))
     ws = read(ws, 'Cave.md')
     expect(shown(stepItemWindow(ws, 1, back))).toEqual(['Inn.md', 'Bob.md', 'Cave.md'])
+  })
+
+  it('Back and Forward go past a Note open in another window to the next one, so they are never stuck on it', () => {
+    let ws = kept('Cave.md')
+    for (const path of ['Bob.md', 'Inn.md']) ws = stepItemWindow(ws, 1, (h) => openInHistory(h, path))
+    ws = read(ws, 'Bob.md', { keep: true })
+    ws = stepItemWindow(ws, 1, back)
+    expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
+    expect(shown(stepItemWindow(ws, 1, forward))).toEqual(['Inn.md', 'Bob.md'])
+    // With only that one left to go back to, its window comes to the front.
+    const end = read(stepItemWindow(kept('Bob.md'), 1, (h) => openInHistory(h, 'Inn.md')), 'Bob.md', { keep: true })
+    expect(top(stepItemWindow(focusItemWindow(end, 1), 1, back))).toBe('Bob.md')
+  })
+
+  it('a window whose Note is deleted goes back to the nearest earlier Note no other window shows, else closes', () => {
+    /** Each window went from its first Note to its last. */
+    const walked = (...walks: string[][]) =>
+      walks.reduce<ItemWindow[]>((ws, [first, ...rest]) => {
+        const opened = read(ws, first, { keep: true })
+        const { id } = topItemWindow(opened)!
+        return rest.reduce((now, path) => stepItemWindow(now, id, (h) => openInHistory(h, path)), opened)
+      }, [])
+    const deleted = (ws: ItemWindow[], path: string) => shown(moveInItemWindows(ws, path, `.trash/${path}`))
+    expect(deleted(walked(['Bob.md', 'Cave.md']), 'Cave.md')).toEqual(['Bob.md'])
+    expect(deleted(walked(['Inn.md', 'Bob.md', 'Cave.md'], ['Bob.md']), 'Cave.md')).toEqual(['Inn.md', 'Bob.md'])
+    expect(deleted(walked(['Bob.md', 'Cave.md'], ['Bob.md']), 'Cave.md')).toEqual(['Bob.md'])
+    // Two windows that lose their Notes with one folder do not both go back to the same one.
+    expect(deleted(walked(['Bob.md', 'Old/Cave.md'], ['Bob.md', 'Old/Inn.md']), 'Old')).toEqual(['Bob.md'])
+  })
+
+  it('a Library item saved under another id stays in its window', () => {
+    const ws = openItemWindow(kept('Cave.md'), spell, { at })
+    const after = showSavedItem(ws, 2, 'copy-1')
+    expect(after[1]).toEqual({ ...ws[1], item: { kind: 'Spell', id: 'copy-1' } })
+    expect(after[0]).toBe(ws[0])
   })
 
   it('follows a renamed Note and closes the window of a deleted one, never a Library item’s', () => {
