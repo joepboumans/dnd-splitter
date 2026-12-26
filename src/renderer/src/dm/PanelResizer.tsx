@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { draggedPanelWidth, maxPanelWidth, MIN_PANEL_WIDTH, type ResizablePanel } from '../../../shared/panelWidths'
+import { draggedPanelWidth, MIN_PANEL_WIDTH, type ResizablePanel } from '../../../shared/panelWidths'
 
 const LABELS: Record<ResizablePanel, string> = {
   rightPanel: 'Resize what is under the Dock',
@@ -12,9 +12,9 @@ const KEY_STEP = 20
 
 /**
  * The drag handle on a panel's inner edge (ADR-0014). The panel follows the pointer while dragging (`onResize`); the
- * width is remembered once the DM lets go (`onCommit`), of the pointer or of an arrow key.
+ * width, at most `max` for the other panels' sake, is remembered once the DM lets go (`onCommit`), of the pointer or of an arrow key.
  */
-export function PanelResizer({ panel, width, onResize, onCommit }: { panel: ResizablePanel; width: number; onResize: (width: number) => void; onCommit: (width: number) => void }) {
+export function PanelResizer({ panel, width, max, onResize, onCommit }: { panel: ResizablePanel; width: number; max: number; onResize: (width: number) => void; onCommit: (width: number) => void }) {
   const drag = useRef<{ x: number; width: number; last: number } | null>(null)
   const end = () => {
     if (!drag.current) return
@@ -38,7 +38,7 @@ export function PanelResizer({ panel, width, onResize, onCommit }: { panel: Resi
       aria-label={LABELS[panel]}
       aria-valuenow={width}
       aria-valuemin={MIN_PANEL_WIDTH}
-      aria-valuemax={maxPanelWidth(panel)}
+      aria-valuemax={max}
       tabIndex={0}
       title="Drag to make the panel wider or narrower"
       onPointerDown={(e) => {
@@ -49,7 +49,7 @@ export function PanelResizer({ panel, width, onResize, onCommit }: { panel: Resi
       }}
       onPointerMove={(e) => {
         if (!drag.current) return
-        const next = draggedPanelWidth(panel, drag.current.width, e.clientX - drag.current.x)
+        const next = Math.min(max, draggedPanelWidth(panel, drag.current.width, e.clientX - drag.current.x))
         if (next === drag.current.last) return
         drag.current.last = next
         onResize(next)
@@ -61,7 +61,7 @@ export function PanelResizer({ panel, width, onResize, onCommit }: { panel: Resi
         if (!dx) return
         e.preventDefault()
         e.stopPropagation()
-        const next = draggedPanelWidth(panel, width, dx)
+        const next = Math.min(max, draggedPanelWidth(panel, width, dx))
         keyed.current = next
         onResize(next)
       }}

@@ -3,12 +3,12 @@ import { helpDialog, libraryDrawer, openLibrary, panelButton, selectArea } from 
 import { showTableViewWindow, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the help opens from the rail and with ?, and ? closes it again', () =>
+test('the help opens from the Dock and with ?, and ? closes it again', () =>
   withApp(async (_app, dm) => {
     const help = helpDialog(dm)
     const button = panelButton(dm, 'Help')
 
-    // The help button is not a tool: the rail still has its tools, and Select stays the active one.
+    // The help button is not a tool: the Hotbar still has its tools, and Select stays the active one.
     await button.click()
     await expect(help).toBeVisible()
     for (const section of ['Tools', 'General', 'Table View rectangle and Table Zoom', 'Areas', 'Effect Markers', 'Tokens', 'Combat', 'View', 'Table View window']) {

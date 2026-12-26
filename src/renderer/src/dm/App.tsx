@@ -42,7 +42,7 @@ import { FOG_EDGE_MENU_WIDTH, FogEdgeMenu } from './FogEdgeMenu'
 import { freeAreaNow } from './freeArea'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { detailView, groupableCombatants } from './combatTrackerRules'
-import { closePanel, closeTracker, openDrawer, openTracker, placeNotes, resizePanel, selectAreas as showSelectedAreas, shownWidths, toggleTracker, trackerAfterModel, underDock, type Drawer } from './panelArrangement'
+import { closePanel, closeTracker, openDrawer, openTracker, placeNotes, resizePanel, selectAreas as showSelectedAreas, shownWidths, toggleTracker, trackerAfterModel, underDock, widestPanels, type Drawer } from './panelArrangement'
 import { usePanelArrangement } from './usePanelArrangement'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
@@ -154,7 +154,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Double-click a Map tab', action: 'Rename the Map; Enter keeps the name, Esc cancels' },
       { keys: '▾ or right-click a Map tab', action: 'Its menu: Rename, Map Pieces… and Calibrate… (each opens that Map and shows its options above the Hotbar; Esc or another tool leaves), Move left, Move right, Delete (asks first; a Project keeps at least one Map)' },
       { keys: '+ (after the tabs), or Import Map', action: 'Add a Map to this Project from an image or .dd2vtt; it opens' },
-      { keys: 'Send on another Map', action: 'The Send box says players switch to <Map>; Send shows players the open Map' },
+      { keys: 'Send on another Map', action: 'Point at the count in the Send box to read that players switch to <Map>; Send shows them the open Map' },
       { keys: 'Click a Combat Tracker row on another Map', action: 'Open the Map its Token is on' },
       { keys: 'Right-click a Token (Select), or Move to Map… in its Details', action: 'Move to Map: the Token goes to the middle of that Map\'s Table View rectangle, keeping its HP, Conditions and place in Combat; players see it after Send' },
     ],
@@ -288,7 +288,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Wheel', action: 'Zoom your own view (unless the Table View tool is over the Table View rectangle)' },
       { keys: 'Drag empty space / right-drag', action: 'Pan your view. Until you pan or zoom, the whole Map is fitted between the panels when it opens and when the app window changes size' },
-      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat column, or what is open under the Dock, wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
+      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat column, or what is open under the Dock, wider or narrower (280-700 px, the Notes up to 1600, as far as the others leave room; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
     ],
   },
   {
@@ -788,7 +788,7 @@ export function App() {
   const send = useCallback(() => {
     // Enter Sends only when the Send box offers Send.
     const model = modelRef.current
-    if (model && sendBoxState(model, statusRef.current)?.kind === 'ready') dispatch({ type: 'send' })
+    if (model && sendBoxState(model, statusRef.current).kind === 'ready') dispatch({ type: 'send' })
   }, [dispatch])
 
   /** The Project undo or redo. While a Path is being drawn, undo takes back its last waypoint instead (ADR-0026). */
@@ -973,7 +973,8 @@ export function App() {
       window.removeEventListener('resize', resized)
     }
   }, [])
-  const widths = shownWidths(panels, windowWidth)
+  const widths = shownWidths(panels, windowWidth, mapArea.width)
+  const widest = widestPanels(windowWidth, mapArea.width)
   // What shows under the Dock: the Fog Edge and Backdrop menu and an Area need their Map.
   const areas = model ? selectedAreas(model, selection) : []
   const place = underDock(panels)
@@ -985,6 +986,7 @@ export function App() {
     <PanelResizer
       panel={panel}
       width={widths[panel]}
+      max={widest[panel]}
       onResize={(width) => arrange((now) => resizePanel(now, panel, width))}
       onCommit={(width) => void api.setPanelWidth(panel, width)}
     />

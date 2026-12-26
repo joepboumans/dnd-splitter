@@ -6,6 +6,8 @@ export const HOTBAR_WIDTH = 489
 const MARGIN = 10
 /** The least width of what is above the Hotbar (px): its controls need it. */
 const MIN_OPTIONS = 280
+/** The least room they need between the panels at both sides (px), margins included. */
+export const OPTIONS_ROOM = MIN_OPTIONS + 2 * MARGIN
 /** What the Send box takes at the right with its longest texts, and a margin on both sides (px). */
 const CORNER = 426
 
@@ -28,7 +30,8 @@ export function hotbarPlace(windowWidth: number, area: { left: number; width: nu
  * Where a tool's options or a Map box stand above a Hotbar with its middle at `middle`, in a `width` px wide room of which
  * what is open under the Dock takes `under` px at the right: over that middle, or as near as fits, and narrower where it must, clear of
  * the Send box too. `beside` is false where that is not possible: then the Dock's column, with the Send box, ends above them.
- * In too little room they reach out to the left.
+ * What is under the Dock leaves them their room (`widestPanels` in panelArrangement.ts); only in a window too small for that do they
+ * reach out to the left.
  */
 export function optionsPlace(middle: number, width: number, under: number): { beside: boolean; left: number; width: number } {
   const besideSendBox = width - CORNER + MARGIN

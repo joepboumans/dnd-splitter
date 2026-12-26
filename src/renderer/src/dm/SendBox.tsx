@@ -6,7 +6,7 @@ import { sendBoxState } from './sendBoxRules'
 
 /**
  * The Send box (GLOSSARY, ADR-0038), one line at the bottom right: the count of Unsent Changes, which says what they are
- * (or why they can't be Sent) when pointed at, then Revert, Send and the Table Zoom. A pill when players see everything.
+ * (or why they can't be Sent) when pointed at, then Revert, Send and the Table Zoom. A pill when players see everything, or without a Map.
  */
 export function SendBox({
   model,
@@ -24,15 +24,14 @@ export function SendBox({
   onZoom: (zoom: number) => void
 }) {
   const state = sendBoxState(model, status)
-  if (!state) return null
   const zoom = <TableZoom model={model} onZoom={onZoom} />
-  if (state.kind === 'pill')
+  if (state.kind === 'pill' || state.kind === 'empty')
     return (
       <section className="send-box pill" aria-label="Send box">
         <span className="send-box-calm">
-          <CheckIcon size={14} /> {state.heading}
+          {state.kind === 'pill' && <CheckIcon size={14} />} {state.heading}
         </span>
-        {zoom}
+        {state.kind === 'pill' && zoom}
       </section>
     )
   return (

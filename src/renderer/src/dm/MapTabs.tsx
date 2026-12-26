@@ -108,7 +108,7 @@ function MapTab({
           title={`${tab.name}${shown ? '\nPlayers see this Map.' : ''}\nClick to open, double-click to rename, right-click for its menu`}
         >
           {shown && <EyeIcon size={14} aria-hidden />}
-          {tab.name}
+          <span className="cut-short">{tab.name}</span>
         </button>
       )}
       <button className="icon map-tab-menu-button" aria-label={`${tab.name} menu`} aria-expanded={menuOpen} onClick={() => onMenu(!menuOpen)}>

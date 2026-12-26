@@ -6,17 +6,18 @@ import { switchTo } from './mapTabRules'
 
 /**
  * What the Send box (GLOSSARY) shows: ready to Send the Unsent Changes, why they can't be Sent (the Table View window is
- * hidden), or a pill when players see everything. Null without a Map: then there is no Send box.
+ * hidden), or a pill when players see everything, or while there is no Map to Send.
  */
 export type SendBoxState =
   | { kind: 'ready' | 'hidden'; heading: string; detail: string; canRevert: boolean }
   | { kind: 'pill'; heading: string }
+  | { kind: 'empty'; heading: string }
 
 export function sendBoxState(
   model: Pick<DmViewModel, 'map' | 'unsent' | 'maps' | 'openMapId' | 'shownMapId' | 'tableViewRect' | 'tableZoom'>,
   status: Pick<AppStatus, 'tableViewWindowShown'> | null,
-): SendBoxState | null {
-  if (!model.map) return null
+): SendBoxState {
+  if (!model.map) return { kind: 'empty', heading: 'Nothing to Send yet' }
   const { count, nothingSent } = model.unsent
   const heading = count === 0 ? 'No Unsent Changes' : `${count} Unsent Change${count === 1 ? '' : 's'}`
   const canRevert = !nothingSent && count > 0

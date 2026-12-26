@@ -6,7 +6,8 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 
 ## Using it
 
-The Map fills the DM View's window, and the panels lie over it; opening one never moves the Map. The Hotbar at the
+The Map fills the DM View's window, and the panels lie over it, never over each other; opening one never moves the Map.
+Drag a panel's inner edge to make it wider or narrower, as far as the others leave room. The Hotbar at the
 bottom centre holds undo and redo, then the tools. The options of the tool in hand show right above it, or the controls
 of the Effect Marker you just selected. The Dock at the top right has a button for On this Map (the lists of Areas and Effect
 Markers), the Combat Tracker, Library, Notes, Table View settings, File and Help. On this Map, the Library and the Notes

@@ -29,8 +29,8 @@ const shown = { tableViewWindowShown: true }
 const hidden = { tableViewWindowShown: false }
 
 describe('the Send box', () => {
-  it('is not there without a Map', () => {
-    expect(sendBoxState({ ...model({}), map: null }, shown)).toBeNull()
+  it('says there is nothing to Send without a Map', () => {
+    expect(sendBoxState({ ...model({}), map: null }, shown)).toEqual({ kind: 'empty', heading: 'Nothing to Send yet' })
   })
 
   it('counts the Unsent Changes and says what they are, ready to Send or Revert', () => {

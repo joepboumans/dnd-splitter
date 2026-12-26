@@ -47,7 +47,7 @@ test('the Hotbar, the Dock and the Send box wear the Phosphor icons the DM appro
     const menu = effectMarkersMenu(dm)
     for (const [name, icon] of Object.entries({ Sphere: 'circle', Line: 'minus', Cube: 'cube' }))
       expect(await drawingIn(menu.getByRole('menuitemradio', { name, exact: true })), name).toBe(await phosphor(icon))
-    if (shots) await dm.screenshot({ path: `${shots}/icons-rail.png` })
+    if (shots) await dm.screenshot({ path: `${shots}/icons-hotbar.png` })
     await dm.keyboard.press('Escape')
     await pickEffectMarkerTool(dm, 'Cone')
     const cone = effectMarkersButton(dm).locator('svg')
@@ -197,7 +197,7 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('notes-tree-folded')
       await closeNotes(dm)
 
-      // A Note window, and the two dialogs on the rail.
+      // A Note window, and the two dialogs from the Dock.
       await panClear(dm, 500, 500)
       await dm.getByRole('button', { name: 'Note Pin Crypt' }).click()
       const noteWindow = dm.getByRole('dialog', { name: 'Note window Crypt' })

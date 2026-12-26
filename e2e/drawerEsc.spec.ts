@@ -115,7 +115,7 @@ test('Esc while aiming a Spell picked from the Library cancels the aim, and the 
     }
   }))
 
-test('an unsaved Library draft is asked about by Esc, L, J, the rail and the ✕; Cancel keeps it', () =>
+test('an unsaved Library draft is asked about by Esc, L, J, the Dock and the ✕; Cancel keeps it', () =>
   withApp(async (_app, dm) => {
     await arena(dm)
     const { library, notes, question } = drawers(dm)

@@ -8,11 +8,13 @@ export interface TourStep {
 export const TOUR: TourStep[] = [
   { at: '.dock [aria-label="File"]', title: 'Start with a Map', text: 'Import a Map image or a .dd2vtt here, or open a saved Project. File → Open sample brings this tour’s Map back.' },
   { at: '.map-gap', title: 'This is your DM View', text: 'You see the whole Map, hidden Areas too. Players never see this window.' },
-  { at: '.hotbar', title: 'Tools', text: 'Draw Areas, reveal them, place Effect Markers and move the Table View rectangle. Each tool has a key; hover to see it. Map Pieces… and Calibrate… are in the ▾ menu on a Map’s tab.' },
+  { at: '.hotbar', title: 'The Hotbar: your tools', text: 'Undo and Redo, then the tools: draw Areas, reveal them, place Effect Markers and move the Table View rectangle. Hover one to see its key. Its options show right above it. Map Pieces… and Calibrate… are in the ▾ menu on a Map’s tab.' },
+  { at: '.dock', title: 'The Dock', text: 'These buttons open and close the rest. What they open lies over the Map and never moves it. On this Map, the first one, lists its Areas and Effect Markers.' },
   { at: '.dock [aria-label="Table View settings"]', title: 'The Table View window', text: 'Show it on the monitor lying on the table.' },
-  { at: '.send-box', title: 'Nothing shows until you Send', text: 'Change as much as you like; players only see it when you Send. Revert throws your changes away.' },
+  { at: '.send-box', title: 'The Send box', text: 'Change as much as you like; players only see it when you Send. Point at the count to read what is unsent. Revert throws your changes away. The Table Zoom is here too, amber when it is not 1×.' },
   { at: '.dock [aria-label="Library"]', title: 'Monsters', text: 'Search the Library and place monsters as Tokens.' },
-  { at: '.dock [aria-label="Combat Tracker"]', title: 'Combat', text: 'Start combat from the Combat Tracker: initiative, HP, Conditions and turns.' },
+  // The Combat Tracker itself once it is open, as it is with the sample.
+  { at: '.combat-tracker, .dock [aria-label="Combat Tracker"]', title: 'Combat', text: 'The Combat Tracker opens on the left: initiative, HP, Conditions and turns. Start combat from its header. Under it are the Details of what you select, or whose turn it is.' },
   { at: '.dock [aria-label="Help"]', title: 'Lost?', text: 'Every shortcut is listed under Help (?). You can take this tour again from there.' },
 ]
 

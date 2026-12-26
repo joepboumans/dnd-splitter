@@ -41,6 +41,8 @@ Map now fills the whole window. Everything else floats on it, and folds before i
 
 ## Consequences
 
+- No fixed panel covers another at 1280×800. Where they would, what is open under the Dock and the Combat column are narrower
+  than the DM made them, for as long as the other is there.
 - A panel can open over a Token the DM is looking at, until they pan.
 - A Project file holds the names of the Notes and Library items that were open. Whoever gets the file can read them.
 - The Project file's format goes up, so older versions of the app cannot open Projects saved by this one.

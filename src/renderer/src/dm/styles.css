@@ -137,12 +137,15 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .above-hotbar { margin-bottom: 8px; }
 .above-hotbar.beside { position: absolute; bottom: 100%; }
 .above-hotbar > .panel { pointer-events: auto; max-height: 50vh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-window); background: var(--panel); box-shadow: var(--shadow-box); }
+/* They fit in the least width there is for them, 280 px. */
+.above-hotbar .field { flex-wrap: wrap; }
+.above-hotbar > .panel .field > span:first-child { min-width: 80px; }
 /* A Map box: the controls of what is selected on the Map. Its pop-ups open above it. */
 .map-box { pointer-events: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-box); }
 .map-box-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .map-box .field > span:first-child { min-width: 0; }
 .map-box input[type='number'] { width: 60px; }
-.map-box-label { width: 100px; flex: 1; min-width: 100px; }
+.map-box input.map-box-label { width: 100px; flex: 1; min-width: 100px; }
 .map-box-duration { position: relative; display: inline-flex; align-items: center; gap: 6px; }
 .map-box-popup { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 20; width: 340px; padding: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-menu); }
 .map-box-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; align-items: center; }
@@ -170,10 +173,10 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 /* The Send box (SendBox.tsx, ADR-0038): one line at the bottom right, a pill when players see everything. Its widest text sets
    CORNER in hotbarPlace.ts. In a room narrower than that line it wraps. */
 .send-box { position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; padding: 6px; font-size: 12px; background: var(--panel); border: 1px solid var(--amber); border-radius: var(--radius-window); box-shadow: var(--shadow-menu); white-space: nowrap; }
-.send-box.pill { padding: 3px 6px 3px 10px; border-color: var(--line); border-radius: var(--radius-round); }
+.send-box.pill { min-height: 30px; padding: 3px 6px 3px 10px; border-color: var(--line); border-radius: var(--radius-round); }
 .send-box button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 8px; font-size: 12px; }
 .send-box button.icon { padding: 5px; }
-.send-box-calm { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.send-box-calm { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; color: var(--muted); }
 /* The count, and above the box what it stands for while it is pointed at or has the focus. */
 .send-box .send-box-count { padding: 6px 4px; border-color: transparent; background: transparent; cursor: help; }
 .send-box-count strong { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
@@ -193,10 +196,14 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 /* The Map tabs (ADR-0029, ADR-0038): one per Map, in a bar over the Map, right of the Combat column or at the left edge without one.
    Its greatest width is set in MapTabs.tsx: clear of the Dock and of what is open under it. */
 .map-tabs { flex: none; width: fit-content; display: flex; align-items: center; gap: 4px; margin: 10px 10px 0; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-window); background: var(--panel); box-shadow: var(--shadow-box); flex-wrap: wrap; position: relative; z-index: 5; }
+/* No Map yet. */
+.map-tabs:empty { display: none; }
 .map-tab { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; box-sizing: border-box; height: 32px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--bg); }
 .map-tab.open { background: var(--panel-2); border-color: var(--muted); }
 .map-tab button { border: none; border-radius: var(--radius-card); background: transparent; }
-.map-tab-name { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-tab-name { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 220px; }
+/* A name beside an icon, too long for its place: it ends in "…", which a flex box itself does not do. */
+.cut-short { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-tab.open .map-tab-name { font-weight: 600; }
 .map-tab-name svg { flex: none; color: var(--accent); }
 .map-tab-rename { width: 160px; margin: 2px 4px; }
@@ -760,6 +767,9 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .notes-drawer { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: var(--panel); }
 /* Above the Hotbar and the Send box, so the drawer's pickers and hints that reach out over the Map are never covered (#313). */
 .notes-drawer.docked { position: relative; z-index: 11; }
+/* The Note keeps more than half of a narrow drawer. */
+.notes-drawer.docked:has(> .notes-tree-col) { grid-template-columns: min(240px, 45%) minmax(0, 1fr); }
+.notes-drawer.docked > .notes-tree-col { width: auto; }
 /* Rounded with it: clipping them would cut off those pickers too. */
 .notes-drawer.docked > .notes-header { border-radius: var(--radius-window) var(--radius-window) 0 0; }
 .notes-drawer.docked > .notes-tree-col { border-bottom-left-radius: var(--radius-window); }
@@ -778,12 +788,13 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .notes-body > * { max-width: 720px; margin: 0 auto; }
 .notes-dock-hint { position: fixed; top: 68px; right: 10px; bottom: 68px; max-width: calc(100vw - 20px); border-radius: var(--radius-window); z-index: 59; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-weight: 600; pointer-events: none; }
 .notes-tree li { padding: 0; }
-.notes-entry { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 3px 6px; border: none; background: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes-entry { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 3px 6px; border: none; background: none; text-align: left; }
 .notes-entry svg { flex: none; }
 .notes-entry[aria-current='page'] { font-weight: 600; color: var(--gold); }
 .notes-tree-bar { grid-column: 1; width: 36px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0; background: var(--bg); border-right: 1px solid var(--line); cursor: pointer; }
 .notes-tree-bar:hover { background: var(--panel-2); }
 .notes-tree-head { gap: 2px; }
+.notes-drawer.docked .notes-tree-head { flex-wrap: wrap; }
 .notes-tree-head .library-folder { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notes-tree { flex: 1; min-height: 40px; }
 .notes-tree li { border-radius: var(--radius-chip); }

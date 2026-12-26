@@ -193,9 +193,9 @@ part('C', 'Map boxes, menus and the Details', async ({ onPage, dm, stop, detail,
     const p = await onPage(720, 400)
     await dm.mouse.click(p.x, p.y, { button: 'right' })
   })
-  await stop('detail-window-goblin', detail, () => row('Goblin 1').click(), stay)
+  await stop('details-goblin', detail, () => row('Goblin 1').click(), stay)
   await stop('menu-move-to-map', dm.getByRole('menu', { name: 'Move to Map' }), () => detail.getByRole('button', { name: 'Move to Map…' }).click())
-  await stop('detail-window-dragon', detail.getByText('Ancient Red Dragon').first(), () => row('Ancient Red Dragon 1').click())
+  await stop('details-dragon', detail.getByText('Ancient Red Dragon').first(), () => row('Ancient Red Dragon 1').click())
   await stop('stack-picker', dm.getByRole('listbox', { name: 'Stack picker' }), async () => {
     await dm.evaluate(async () => {
       const library = await window.dndSplitter.loadLibrary()
@@ -334,7 +334,7 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
 
 part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder, stop, step, dialog, detail, notes, row, tracker }) => {
   // ---- Character Sheet
-  await stop('detail-window-pc', detail.getByRole('button', { name: 'Import sheet…' }), () => row('Aria').click(), stay)
+  await stop('details-pc', detail.getByRole('button', { name: 'Import sheet…' }), () => row('Aria').click(), stay)
   const sheet = detail.getByRole('article', { name: 'Character Sheet of Aria' })
   await stop('combat-options', detail.getByRole('region', { name: 'Combat options of Aria' }), async () => {
     const pdf = join(folder, 'aria.pdf')

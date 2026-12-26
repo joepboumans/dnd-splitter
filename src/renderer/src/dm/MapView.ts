@@ -734,6 +734,8 @@ export class MapView {
     const { tableViewRect } = this.model
     this.drawAreaLines(px)
     const g = this.outlines.clear()
+    // Without a Map there is nothing for it to lie on.
+    this.tableViewRectG.visible = this.tableViewRectLabel.visible = !!this.model.map
 
     // The selected Map Piece, while a tool that acts on Map Pieces is active (ADR-0017).
     const piece = this.toolId === 'pieces' || this.toolId === 'calibrate' ? this.model.map?.pieces.find((p) => p.id === this.selection.mapPieceId) : undefined

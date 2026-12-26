@@ -110,7 +110,7 @@ flowchart TB
   subgraph dm["DM renderer (src/renderer/src/dm)"]
     dmMain["main.tsx to App<br/>keyboard, dialogs, Dock"]
     dmHotbar["Hotbar, hotbarPlace<br/>Undo, Redo and the tools; above them the tool's options<br/>or the selected Effect Marker's Map box"]
-    dmArrangement["panelArrangement<br/>what is open where: under the Dock,<br/>Combat Tracker, their widths"]
+    dmArrangement["panelArrangement<br/>what is open where: under the Dock,<br/>Combat Tracker, their widths, none over another"]
     dmMap["MapView + tools<br/>Pixi scene over the whole window, pointer input, previews, Paths"]
     dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
@@ -419,7 +419,7 @@ sequenceDiagram
   Tokens and Table View rectangle. Combat reaches players only for Tokens they see, so a Condition never gives away a
   hidden Token. Effect Markers on other Maps never reach players. Deleting the shown Map leaves it up, with the Effect
   Markers it had then, until the next Send.
-- Send sends the open Map. When players see another Map, the Send box says "Unsent: players switch to Cave.", and
+- Send sends the open Map. When players see another Map, pointing at the Send box's count says "Unsent: players switch to Cave.", and
   that switch counts as one Unsent Change.
 - Diagonal, resolution and Turn Order Strip edge come from the current `display`, so Table Scale changes take effect
   at once. The Table View rectangle position and Table Zoom still wait for Send.

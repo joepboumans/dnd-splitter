@@ -380,7 +380,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           }}
         >
           {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
-          {e.folder || !/\.md$/i.test(e.path) ? nameOf(e.path) : shownName(e.path)}
+          <span className="cut-short">{e.folder || !/\.md$/i.test(e.path) ? nameOf(e.path) : shownName(e.path)}</span>
         </button>
       </li>,
     )

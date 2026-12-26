@@ -139,16 +139,31 @@ describe('when the Combat Tracker opens and closes', () => {
 
 describe('how wide the panels are', () => {
   it('starts at the default widths, with the Notes about half the window', () => {
-    expect(shownWidths(initialArrangement, 1920)).toEqual({ rightPanel: 330, libraryDrawer: 380, notesDrawer: 960, combatTracker: 440 })
+    expect(shownWidths(initialArrangement, 1920, 1468)).toEqual({ rightPanel: 330, libraryDrawer: 380, notesDrawer: 960, combatTracker: 440 })
   })
 
   it('resizes one panel and leaves the others, open or not', () => {
     const resized = resizePanel(initialArrangement, 'libraryDrawer', 500)
-    expect(shownWidths(resized, 1920)).toEqual({ rightPanel: 330, libraryDrawer: 500, notesDrawer: 960, combatTracker: 440 })
+    expect(shownWidths(resized, 1920, 1468)).toEqual({ rightPanel: 330, libraryDrawer: 500, notesDrawer: 960, combatTracker: 440 })
     expect(resized.drawer).toBeNull()
   })
 
   it('keeps the width the DM dragged the Notes to, whatever the window', () => {
-    expect(shownWidths(resizePanel(initialArrangement, 'notesDrawer', 700), 1920).notesDrawer).toBe(700)
+    expect(shownWidths(resizePanel(initialArrangement, 'notesDrawer', 700), 1920, 1468).notesDrawer).toBe(700)
+  })
+
+  it('narrows what is open under the Dock where a tool\'s options need the room beside the Combat column', () => {
+    // 1264 px inside a 1280 px window; the column takes 452 with its margin and border.
+    expect(shownWidths(initialArrangement, 1264, 812).notesDrawer).toBe(502)
+    expect(shownWidths(resizePanel(initialArrangement, 'libraryDrawer', 700), 1264, 812).libraryDrawer).toBe(502)
+    // With the column closed there is room for half the window.
+    expect(shownWidths(initialArrangement, 1264, 1264).notesDrawer).toBe(632)
+  })
+
+  it('stops the Combat column where the least of what is under the Dock and of the options still fit beside it', () => {
+    const wide = resizePanel(initialArrangement, 'combatTracker', 700)
+    expect(shownWidths(wide, 1264, 602).combatTracker).toBe(662)
+    expect(shownWidths(wide, 1264, 590).notesDrawer).toBe(280)
+    expect(shownWidths(wide, 1920, 1208).combatTracker).toBe(700)
   })
 })

@@ -10,7 +10,7 @@ description: "The DM window: full Map and all controls."
 
 # DM View
 
-The DM's window: the whole Open Map, the Hotbar, panels and drawers (`App` in `src/renderer/src/dm/App.tsx`,
+The DM's window: the whole Open Map, and over it the Combat column, Map tabs, Dock, Hotbar and Send box (`App` in `src/renderer/src/dm/App.tsx`,
 loaded from `dm.html`).
 
 ## Why this shape
@@ -26,6 +26,10 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
   opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Details are
   open, in the Turn box's place, while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
+- Where each is: the Combat column (`CombatTracker.tsx`, under it `TurnBox.tsx` or `Details.tsx`) on the left, the Map tabs right of
+  it, the Dock (`Dock.tsx`) at the top right with what it opens under it, the Hotbar at the bottom centre and the Send box
+  (`SendBox.tsx`) at the bottom right. None covers another: `widestPanels` in `panelArrangement.ts` narrows the Combat column and
+  what is under the Dock where a tool's options need the room. `e2e/frameFits.spec.ts` checks every combination.
 - Keyboard handler in `App.tsx`, with the help overlay's list above it (`HELP_SECTIONS`); the tool rows in that list come
   from the tools' own list (`toolHelp` in `src/renderer/src/dm/help.ts`).
 - Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`, drawn by `src/renderer/src/dm/Hotbar.tsx`
@@ -53,7 +57,7 @@ Citations: `src/renderer/src/dm/App.tsx:76`, `:306`, `:312`, `:405`, `:601`, `:7
 
 ## Connected to
 
-- **owns:** panels, drawers, tools, local drag previews.
+- **owns:** panels, drawers, tools, the guided tour (`tourSteps.ts`, which names each control it points at), local drag previews.
 - **owned-by:** main (the DM window).
 - **joins:** [Session](../project/session.md) through `api.dispatch` (`src/shared/api.ts:238`); [Theme](theme.md).
 - **looks-like-but-is-not:** the [Table View window](table-view-window.md), which draws from a different model.
@@ -74,4 +78,5 @@ Citations: `src/renderer/src/dm/App.tsx:76`, `:306`, `:312`, `:405`, `:601`, `:7
 ## See
 
 - Source: [`src/renderer/src/dm/App.tsx`](../../../../src/renderer/src/dm/App.tsx)
-- As built: [ADR-0033](../../../adr/0033-a-dm-screen-without-a-top-bar.md)
+- As built: [ADR-0033](../../../adr/0033-a-dm-screen-without-a-top-bar.md), and the places of its panels in
+  [ADR-0038](../../../adr/0038-the-map-fills-the-window.md)

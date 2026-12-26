@@ -29,6 +29,8 @@ So every UI test asserts the **looks** of what it changes, as well as its behavi
   frame included; the second needs a screen at least that big. It judges nothing itself, and fails only when it can't
   reach a screen: that picture is called `…-FAILED-…`. Without `E2E_SHOTS` it is skipped. When you add a screen, menu or
   dialog, add a stop for it.
+- **Whether the panels fit**: `e2e/frameFits.spec.ts` opens every tool's options beside everything under the Dock, in and out of
+  Combat, with the longest texts, and fails when one panel covers another or cuts off a text. A new fixed panel goes in its list.
 - **The Map's pictures** are the same for what is drawn on the Map, on both screens, a light and a dark Map and every
   ready-made Theme: `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/forgedMapPictures.spec.ts` (3 to 8 minutes). Look
   at the contact sheets in `<folder>/sheets`. When you add something drawn on the Map, put it in one of its scenes.

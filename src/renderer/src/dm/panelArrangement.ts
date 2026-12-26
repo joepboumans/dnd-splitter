@@ -2,7 +2,8 @@
 // the tracker show, and so whether they are open, follows the selection (`detailView` in combatTrackerRules.ts). Pure;
 // usePanelArrangement.ts holds it, App.tsx draws it.
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
-import { DEFAULT_PANEL_WIDTHS, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
+import { DEFAULT_PANEL_WIDTHS, maxPanelWidth, MIN_PANEL_WIDTH, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
+import { OPTIONS_ROOM } from './hotbarPlace'
 
 /** The drawers the Dock opens (ADR-0033); the Notes can also float. */
 export type Drawer = 'library' | 'notes'
@@ -111,7 +112,31 @@ export function resizePanel(now: PanelArrangement, panel: ResizablePanel, width:
   return { ...now, widths: { ...now.widths, [panel]: width } }
 }
 
-/** The widths to draw in a `windowWidth` wide window: the Notes drawer is about half of it until the DM resizes it. */
-export function shownWidths({ widths }: PanelArrangement, windowWidth: number): PanelWidths {
-  return { ...widths, notesDrawer: notesDrawerWidth(widths.notesDrawer, windowWidth) }
+/** What the Combat column takes beside its own width: its margin and border; and what is under the Dock: its margin (px). */
+const [COLUMN_EDGES, UNDER_MARGIN] = [12, 10]
+
+/**
+ * How wide each panel can be at most in a `windowWidth` wide window with `room` px right of the Combat column, so none covers
+ * another: what is under the Dock leaves a tool's options their room, and the column leaves room for the least of both.
+ */
+export function widestPanels(windowWidth: number, room: number): PanelWidths {
+  const within = (panel: ResizablePanel, most: number) => Math.max(MIN_PANEL_WIDTH, Math.min(maxPanelWidth(panel), most))
+  const under = room - OPTIONS_ROOM - UNDER_MARGIN
+  return {
+    rightPanel: within('rightPanel', under),
+    libraryDrawer: within('libraryDrawer', under),
+    notesDrawer: within('notesDrawer', under),
+    combatTracker: within('combatTracker', windowWidth - COLUMN_EDGES - MIN_PANEL_WIDTH - UNDER_MARGIN - OPTIONS_ROOM),
+  }
+}
+
+/**
+ * The widths to draw: those the DM chose, the Notes drawer about half the window until they do, as far as there is room
+ * ({@link widestPanels}). The chosen ones are kept, for when there is.
+ */
+export function shownWidths({ widths }: PanelArrangement, windowWidth: number, room: number): PanelWidths {
+  const chosen = { ...widths, notesDrawer: notesDrawerWidth(widths.notesDrawer, windowWidth) }
+  const widest = widestPanels(windowWidth, room)
+  const shown = (panel: ResizablePanel) => Math.min(chosen[panel], widest[panel])
+  return { rightPanel: shown('rightPanel'), libraryDrawer: shown('libraryDrawer'), notesDrawer: shown('notesDrawer'), combatTracker: shown('combatTracker') }
 }
