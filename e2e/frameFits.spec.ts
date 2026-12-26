@@ -178,7 +178,7 @@ for (const size of SIZES)
             await pickTool(dm, 'Select')
 
             if (combat) {
-              await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem').filter({ hasText: `${LONG} 1` }).first().click()
+              await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem').filter({ hasText: `${LONG} 1` }).first().locator('.row-name').click()
               await expect(selectedDetails(dm)).toBeVisible()
               await pickTool(dm, 'Table View')
               await expectFits(dm, `${under}, with the Details`)
