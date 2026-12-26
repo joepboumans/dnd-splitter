@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { libraryDrawer, openNotes } from './dmPanels'
+import { openNotes } from './dmPanels'
 import { showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -53,13 +53,13 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
       await link.click()
       await expect(dm.getByRole('dialog', { name: 'Item window Goblin' }).getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
 
-      // A reference inside an Embed opens its item too, a Condition; Open in drawer selects it on the Library's tab and closes the window.
+      // A reference inside an Embed opens its item too, a Condition, in a window of its own beside the Goblin's, both kept open.
       await editor.locator('.cm-lp-embed a[data-library]', { hasText: 'Prone' }).click()
       const prone = dm.getByRole('dialog', { name: 'Item window Prone' })
       await expect(prone.getByLabel('Prone Condition')).toContainText('A 5e condition.')
-      await prone.getByRole('button', { name: 'Open in drawer' }).click()
-      await expect(libraryDrawer(dm).locator('tr[aria-current="true"]')).toContainText('Prone')
-      await expect(prone).toHaveCount(0)
+      await expect(dm.getByRole('dialog', { name: 'Item window Goblin' })).toBeVisible()
+      await expect(prone.getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'true')
+      await prone.getByRole('button', { name: 'Close' }).click()
       await dm.getByRole('dialog', { name: 'Item window Goblin' }).getByRole('button', { name: 'Close' }).click()
 
       // An Embed shows the whole card, read-only; one no longer in the Library says so.

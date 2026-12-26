@@ -13,12 +13,12 @@ let inTextMode = false
 /**
  * Search all (Ctrl+Space, #294, #330, #332): a box floating in the middle of the DM View, fuzzy over Note names and
  * headings and the Library's items by name, and with All text (Tab, #328) over the Notes' lines too; ↑/↓ to move,
- * Enter to open in an Item window (Shift+Enter in the Notes or Library drawer), Esc or a click outside to close. Lists nothing until something is typed, and at most 50 hits. Notes are listed and read once each time it opens: names are
+ * Enter to open in the Reading window (Shift+Enter in one that is kept open, #394), Esc or a click outside to close. Lists nothing until something is typed, and at most 50 hits. Notes are listed and read once each time it opens: names are
  * searchable at once, headings and text as they come.
  */
 export function QuickSearch({ onPickNote, onClose }: {
-  /** Opens `path` (in the Notes drawer when `inDrawer`, Shift+Enter), at the heading or line (from 1) the hit was. */
-  onPickNote: (path: string, at: NoteTarget | undefined, inDrawer: boolean) => void
+  /** Opens `path` (in a window that is kept open when `keep`, Shift+Enter), at the heading or line (from 1) the hit was. */
+  onPickNote: (path: string, at: NoteTarget | undefined, keep: boolean) => void
   onClose: () => void
 }) {
   const library = useContext(LibraryRefsContext)
@@ -51,10 +51,10 @@ export function QuickSearch({ onPickNote, onClose }: {
     return firstHits(searchNotes(query, notes, inText, library.entries))
   }, [paths, read, query, inText, library.entries])
   const picked = Math.min(at, hits.length - 1)
-  const pick = (hit: SearchHit, inDrawer = false) => {
+  const pick = (hit: SearchHit, keep: boolean) => {
     onClose()
-    if ('entry' in hit) library.open(hit.entry, inDrawer)
-    else onPickNote(hit.path, hit.line ? { line: hit.line } : hit.heading !== undefined ? { name: hit.heading } : undefined, inDrawer)
+    if ('entry' in hit) library.open(hit.entry, keep)
+    else onPickNote(hit.path, hit.line ? { line: hit.line } : hit.heading !== undefined ? { name: hit.heading } : undefined, keep)
   }
   const setMode = (text: boolean) => {
     inTextMode = text
@@ -81,7 +81,7 @@ export function QuickSearch({ onPickNote, onClose }: {
     <div className="note-search-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
     <div className="note-search" role="dialog" aria-labelledby="note-search-title">
       <h2 id="note-search-title">Search all</h2>
-      <p className="muted small">Enter opens in a floating window · Shift+Enter in the panel · Tab switches Headings / All text</p>
+      <p className="muted small">Enter opens in the Reading window · Shift+Enter keeps it open · Tab switches Headings / All text</p>
       <div className="note-search-box">
         <input
           autoFocus
@@ -122,7 +122,7 @@ export function QuickSearch({ onPickNote, onClose }: {
             aria-selected={i === picked}
             className={i === picked ? 'selected' : undefined}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => pick(hit, e.shiftKey)}
+            onClick={(e) => pick(hit, e.shiftKey || e.ctrlKey || e.metaKey)}
           >
             <span className="note-search-name">{'entry' in hit ? hit.entry.name : nameOf(hit.path)}</span>
             <span className="note-search-where muted">{'entry' in hit ? '' : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>

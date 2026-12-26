@@ -6,8 +6,15 @@ import { EMPTY_HISTORY, currentNote, moveInHistory, openInHistory, removeFromHis
 /** Where to scroll an opened Note: a heading by name, or a line (from 1) the search found. */
 export type NoteTarget = { name: string } | { line: number }
 
-/** The room a new Item window takes in the Map host: its default size (`.item-window`, 440×360) and a margin. */
-export const ITEM_WINDOW_ROOM = { width: 460, height: 380 }
+interface Size {
+  width: number
+  height: number
+}
+
+const DEFAULT_SIZE: Size = { width: 440, height: 360 }
+
+/** The room a new Item window takes in the Map host: its size and a margin. */
+export const ITEM_WINDOW_ROOM: Size = { width: DEFAULT_SIZE.width + 20, height: DEFAULT_SIZE.height + 20 }
 
 /** A Library item an Item window shows (#337). */
 export interface LibraryItem {
@@ -15,33 +22,38 @@ export interface LibraryItem {
   id: string
 }
 
+/** What to open: a Note or image by its path, or a Library item. */
+export type OpenItem = { path: string } | LibraryItem
+
 /**
- * An Item window (#318): one Note floating over the DM Map, with its own back/forward through the links followed in it;
- * or one Library item (#337), when `item` is set (its history is then empty).
+ * An Item window (#318, #394): one Note floating over the DM Map, with its own back/forward through the links followed in
+ * it; or one Library item (#337), when `item` is set (its history is then empty).
  */
 export interface ItemWindow {
   id: number
   history: NoteHistory
   item?: LibraryItem
+  /** Kept open. The one window that is not is the Reading window, which the next opened item replaces. */
+  kept: boolean
   /** Its top left corner in the Map host, in pixels. */
   at: Point
-  /** Stacking order: the highest is on top. Kept apart from the list's order so a window's DOM never moves (that would drop the editor's focus). */
+  size: Size
+  /** Stacking order: the highest, the one last used, is on top. Kept apart from the list's order so a window's DOM never moves (that would drop the editor's focus). */
   z: number
   /** The heading the link that opened it names, or the line (from 1) the search found, to scroll to: a new object each time. */
   heading?: NoteTarget
 }
 
 const topZ = (ws: ItemWindow[]) => Math.max(0, ...ws.map((w) => w.z))
+const change = (ws: ItemWindow[], id: number, to: Partial<ItemWindow>) => ws.map((w) => (w.id === id ? { ...w, ...to } : w))
+/** On top even when it was already: a new `z` tells its window to take the focus. */
+const toFront = (ws: ItemWindow[], id: number, to: Partial<ItemWindow> = {}) => change(ws, id, { ...to, z: topZ(ws) + 1 })
 
 export const topItemWindow = (ws: ItemWindow[]): ItemWindow | undefined => ws.find((w) => w.z === topZ(ws))
 
-export const focusItemWindow = (ws: ItemWindow[], id: number): ItemWindow[] =>
-  ws.find((w) => w.id === id)?.z === topZ(ws) ? ws : ws.map((w) => (w.id === id ? { ...w, z: topZ(ws) + 1 } : w))
+/** The DM used window `id`: it comes on top. */
+export const focusItemWindow = (ws: ItemWindow[], id: number): ItemWindow[] => (topItemWindow(ws)?.id === id ? ws : toFront(ws, id))
 
-/**
- * Opens `path` in a new window at `at`, or brings the window already showing it to the top: one window per Note. Either
- * scrolls to `heading` (or a line), when given.
- */
 /** `at`, or moved down and to the right past every open window's corner, so a new window never hides one exactly. */
 function cascade(ws: ItemWindow[], at: Point): Point {
   let next = at
@@ -49,27 +61,69 @@ function cascade(ws: ItemWindow[], at: Point): Point {
   return next
 }
 
-export function openItemWindow(ws: ItemWindow[], path: string, at: Point, heading?: string | { line: number }): ItemWindow[] {
-  const scroll = typeof heading === 'string' ? (heading ? { heading: { name: heading } } : {}) : heading ? { heading } : {}
-  const open = ws.find((w) => currentNote(w.history) === path)
-  if (open) return focusItemWindow(ws, open.id).map((w) => (w.id === open.id ? { ...w, ...scroll } : w))
-  const id = Math.max(0, ...ws.map((w) => w.id)) + 1
-  return [...ws, { id, history: openInHistory(EMPTY_HISTORY, path), at: cascade(ws, at), z: topZ(ws) + 1, ...scroll }]
+const shows = (w: ItemWindow, what: OpenItem) => ('path' in what ? !w.item && currentNote(w.history) === what.path : w.item?.kind === what.kind && w.item.id === what.id)
+
+/** The window that shows `path`, other than window `than`. */
+export const otherWindowOf = (ws: ItemWindow[], path: string | null, than: number): ItemWindow | undefined => (path === null ? undefined : ws.find((w) => w.id !== than && shows(w, { path })))
+
+export interface OpenHow {
+  /** Where a new window goes; one already there moves it down and to the right. */
+  at: Point
+  /** Open it in a window that is kept open. */
+  keep?: boolean
+  /** The heading or line to scroll a Note to. */
+  target?: NoteTarget
+  /** The windows with unsaved edits, which are never replaced. */
+  unsaved?: ReadonlySet<number>
 }
 
-/** Opens a Library item in a new window at `at`, or brings the window already showing it to the top: one window per item. */
-export function openLibraryWindow(ws: ItemWindow[], item: LibraryItem, at: Point): ItemWindow[] {
-  const open = ws.find((w) => w.item?.kind === item.kind && w.item.id === item.id)
-  if (open) return focusItemWindow(ws, open.id)
-  const id = Math.max(0, ...ws.map((w) => w.id)) + 1
-  return [...ws, { id, history: EMPTY_HISTORY, item, at: cascade(ws, at), z: topZ(ws) + 1 }]
+/**
+ * Opens an item (#394). One window per item: one already open comes to the front, and stays kept or not unless `keep`. Else
+ * the item replaces the Reading window's, at its place and size. With `keep`, or without a Reading window, it opens in a
+ * new window at `at`; a Reading window with unsaved edits stays as it is, kept open from then on.
+ */
+export function openItemWindow(ws: ItemWindow[], what: OpenItem, { at, keep = false, target, unsaved }: OpenHow): ItemWindow[] {
+  const scroll = target && { heading: target }
+  const open = ws.find((w) => shows(w, what))
+  if (open) return toFront(ws, open.id, { ...scroll, kept: open.kept || keep })
+  const reading = keep ? undefined : ws.find((w) => !w.kept)
+  const replaced = reading && !unsaved?.has(reading.id) ? reading : undefined
+  const opened: ItemWindow = {
+    // A replaced window's successor is a new one, so nothing of the last item (its scroll, its Edit) stays in it.
+    id: Math.max(0, ...ws.map((w) => w.id)) + 1,
+    ...('path' in what ? { history: openInHistory(EMPTY_HISTORY, what.path) } : { history: EMPTY_HISTORY, item: { kind: what.kind, id: what.id } }),
+    kept: keep,
+    at: replaced?.at ?? cascade(ws, at),
+    size: replaced?.size ?? DEFAULT_SIZE,
+    z: topZ(ws) + 1,
+    ...scroll,
+  }
+  if (replaced) return ws.map((w) => (w === replaced ? opened : w))
+  return [...(reading ? keepItemWindow(ws, reading.id) : ws), opened]
 }
 
-export const closeItemWindow = (ws: ItemWindow[], id: number): ItemWindow[] => ws.filter((w) => w.id !== id)
+/** Keep open: the next item opens beside this window. */
+export const keepItemWindow = (ws: ItemWindow[], id: number): ItemWindow[] => change(ws, id, { kept: true })
 
-/** Moves one window through its history (a link followed, Back, Forward). */
-export const stepItemWindow = (ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory): ItemWindow[] =>
-  ws.map((w) => (w.id === id ? { ...w, history: step(w.history) } : w))
+/** The Keep open button: keeps the Reading window; a kept window becomes the Reading window, and the one there was is kept. */
+export const toggleKept = (ws: ItemWindow[], id: number): ItemWindow[] => ws.map((w) => (w.id === id ? { ...w, kept: !w.kept } : w.kept ? w : { ...w, kept: true }))
+
+/** The window Esc closes: the one with the focus (`inside`), kept open or not; from the Map (null) the Reading window. */
+export const closedByEsc = (ws: ItemWindow[], inside: number | null): number | null => ws.find((w) => (inside === null ? !w.kept : w.id === inside))?.id ?? null
+
+export const moveItemWindow = (ws: ItemWindow[], id: number, at: Point): ItemWindow[] => change(ws, id, { at })
+
+export const resizeItemWindow = (ws: ItemWindow[], id: number, size: Size): ItemWindow[] =>
+  ws.some((w) => w.id === id && (w.size.width !== size.width || w.size.height !== size.height)) ? change(ws, id, { size }) : ws
+
+/** Moves one window through its history (a link followed, Back, Forward); a Note open in another window brings that one to the front instead. */
+export function stepItemWindow(ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory, target?: NoteTarget): ItemWindow[] {
+  const from = ws.find((w) => w.id === id)
+  if (!from) return ws
+  const history = step(from.history)
+  const other = otherWindowOf(ws, currentNote(history), id)
+  return other ? toFront(ws, other.id, target && { heading: target }) : change(ws, id, { history, heading: target })
+}
 
 /** After a Note or folder moved from `from` to `to` (into `.trash` when deleted); a window left with no Note closes. */
 export const moveInItemWindows = (ws: ItemWindow[], from: string, to: string): ItemWindow[] =>

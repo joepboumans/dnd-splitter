@@ -26,20 +26,23 @@ describe('Esc', () => {
     expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })
   })
 
-  it('takes the selected Ruler off first, then closes the open drawer, then takes the unselected Ruler off', () => {
-    for (const drawerOpen of [true, false]) expect(escapeCloses('select', 'select', selectRuler(), drawerOpen)).toBe('ruler')
+  const states = [true, false].flatMap((reading) => [true, false].map((panel) => ({ reading, panel })))
+
+  it('takes the selected Ruler off first, then closes the Reading window, then the open drawer, then takes the unselected Ruler off', () => {
+    for (const open of states) expect(escapeCloses('select', 'select', selectRuler(), open)).toBe('ruler')
     for (const tool of ['select', 'polygon'] as const) {
-      expect(escapeCloses(tool, tool, emptySelection, true)).toBe('opened')
-      expect(escapeCloses(tool, tool, emptySelection, false)).toBe('ruler')
+      for (const panel of [true, false]) expect(escapeCloses(tool, tool, emptySelection, { reading: true, panel })).toBe('reading')
+      expect(escapeCloses(tool, tool, emptySelection, { reading: false, panel: true })).toBe('opened')
+      expect(escapeCloses(tool, tool, emptySelection, { reading: false, panel: false })).toBe('ruler')
     }
   })
 
-  it('leaves the drawer and the Ruler while Esc leaves a tool or clears another selection', () => {
-    for (const drawerOpen of [true, false]) {
-      expect(escapeCloses('area', 'select', emptySelection, drawerOpen)).toBeNull()
-      expect(escapeCloses('area', 'select', selectRuler(), drawerOpen)).toBeNull()
-      expect(escapeCloses('ruler', 'select', emptySelection, drawerOpen)).toBeNull()
-      for (const selection of [caster, selectMarker('m1'), selectAreas(['a1']), selectPc('p1'), { ...emptySelection, tokenIds: ['t1', 't2'] }]) expect(escapeCloses('select', 'select', selection, drawerOpen)).toBeNull()
+  it('leaves the Reading window, the drawer and the Ruler while Esc leaves a tool or clears another selection', () => {
+    for (const open of states) {
+      expect(escapeCloses('area', 'select', emptySelection, open)).toBeNull()
+      expect(escapeCloses('area', 'select', selectRuler(), open)).toBeNull()
+      expect(escapeCloses('ruler', 'select', emptySelection, open)).toBeNull()
+      for (const selection of [caster, selectMarker('m1'), selectAreas(['a1']), selectPc('p1'), { ...emptySelection, tokenIds: ['t1', 't2'] }]) expect(escapeCloses('select', 'select', selection, open)).toBeNull()
     }
   })
 })

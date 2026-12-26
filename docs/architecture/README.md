@@ -116,7 +116,7 @@ flowchart TB
     dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
-    dmWindows["ItemWindows<br/>Item windows over the DM Map:<br/>a Note, or a Library item (#337)"]
+    dmWindows["ItemWindows, itemWindowList<br/>Item windows over the DM Map: a Note or a Library item;<br/>one Reading window, and those kept open (#394)"]
     dmPanels["On this Map, selected Areas, Library drawer, Notes drawer, Combat column<br/>(Combat Tracker, Turn box or Details), Send box"]
     dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
@@ -772,7 +772,8 @@ Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
   `ItemWindows.tsx` (Item windows over the Map, one per Note, with the Notes drawer's `NoteView` and `useNoteFile`; or
-  one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`),
+  one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`), whose rules are in
+  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394),
   `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and
   `MAP_SETUP_TOOLS` for Map Pieces and Calibrate, which open from the Map tab's menu).

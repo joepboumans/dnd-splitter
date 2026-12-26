@@ -6,7 +6,7 @@ import { closeNotes, notesDrawer, openNotes } from './dmPanels'
 import { mapFollowed, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('Open in drawer and Show to players close the Item window; J opens and closes the Notes drawer, not while typing (#329)', async () => {
+test('Show to players closes the Item window, kept open or not; J opens and closes the Notes drawer, not while typing (#329)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-shown-once-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
   writeFileSync(join(folder, 'Bob.md'), '# Bob\n')
@@ -31,14 +31,11 @@ test('Open in drawer and Show to players close the Item window; J opens and clos
       const drawer = notesDrawer(dm)
       const drawerHeading = drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })
 
-      // Open in drawer in the window's header.
-      await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
-      await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
-      await expect(windows).toHaveCount(2)
-      await dm.getByRole('dialog', { name: 'Item window Cave' }).getByRole('button', { name: 'Open in drawer' }).click()
-      await expect(drawerHeading).toHaveText('The Cave')
+      await dm.getByRole('button', { name: 'Note Pin Bob' }).click({ modifiers: ['Control'] })
       await expect(windows).toHaveCount(1)
-      await expect(dm.getByRole('dialog', { name: 'Item window Bob' })).toBeVisible()
+      await openNotes(dm)
+      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Cave' }).click()
+      await expect(drawerHeading).toHaveText('The Cave')
 
       // J closes the drawer and opens it again.
       await dm.locator('body').press('j')
@@ -61,17 +58,11 @@ test('Open in drawer and Show to players close the Item window; J opens and clos
       await expect(windows).toHaveCount(0)
       await expect(dm.getByRole('group', { name: 'Handout Bob' })).toBeVisible()
 
-      // The pin's eye and its Open in drawer do the same while the window is open.
+      // The pin's eye does the same while the window is open.
       await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
       await expect(windows).toHaveCount(1)
       await dm.getByRole('button', { name: 'Note Pin Cave' }).hover()
       await dm.getByRole('button', { name: 'Show Cave to players' }).click()
-      await expect(windows).toHaveCount(0)
-      await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
-      await expect(windows).toHaveCount(1)
-      await dm.getByRole('button', { name: 'Note Pin Bob' }).hover()
-      await dm.getByRole('button', { name: 'Open Bob in the Notes drawer' }).click()
-      await expect(drawerHeading).toHaveText('Bob')
       await expect(windows).toHaveCount(0)
     })
   } finally {

@@ -194,7 +194,7 @@ test('every kind of unsaved draft in the Library is asked about before it closes
     await expect(question).toHaveCount(0)
   }))
 
-test('opening a Note over an unsaved Library draft asks once: Cancel keeps both the draft and the Item window', async () => {
+test('a Note opened from its pin beside an unsaved Library draft asks nothing and leaves the draft (#394)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-drawer-esc-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
   try {
@@ -204,23 +204,15 @@ test('opening a Note over an unsaved Library draft asks once: Cancel keeps both 
         await window.dndSplitter.dispatch({ type: 'setNotesFolder', path })
         await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Cave.md', x: 350, y: 350 })
       }, folder)
-      const { library, notes, question } = drawers(dm)
+      const { library, question } = drawers(dm)
       const cave = dm.getByRole('dialog', { name: 'Item window Cave' })
       await dm.keyboard.press('l')
       await library.getByRole('button', { name: 'New Stat Block' }).click()
       await library.getByRole('textbox', { name: 'Name', exact: true }).fill('Bugbear')
       await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
-      await cave.getByRole('button', { name: 'Open in drawer' }).click()
-      await question.getByRole('button', { name: 'Cancel' }).click()
-      await expect(cave).toBeVisible()
-      await expect(library.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Bugbear')
-
-      await cave.getByRole('button', { name: 'Open in drawer' }).click()
-      await question.getByRole('button', { name: 'Leave without saving' }).click()
-      await expect(notes.getByRole('heading', { name: 'The Cave' })).toBeVisible()
+      await expect(cave.getByRole('heading', { name: 'The Cave' })).toBeVisible()
       await expect(question).toHaveCount(0)
-      await expect(cave).toBeHidden()
-      await expect(library).toBeHidden()
+      await expect(library.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Bugbear')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

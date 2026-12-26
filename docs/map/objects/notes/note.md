@@ -29,6 +29,8 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   symlinks, wherever a file is written with content or opened in another app.
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
+- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, what Esc closes, stacking) and
+  `ItemWindows.tsx` (`useItemWindows`: every way to open or close one, asking about unsaved edits). They show Library items too.
 - Tables: `src/core/noteTables.ts`; panes: `src/shared/notesPane.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:285`;
@@ -44,8 +46,8 @@ Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:18
 ## If you change this
 
 - **Hits:** `src/main/notesStore.ts` path guards (security), the notes IPC channels in `src/shared/api.ts`,
-  `src/renderer/src/dm/NotesDrawer.tsx`, `NotesTree.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `src/main/notesStore.test.ts`,
-  `e2e/notesDrawer.spec.ts`, `e2e/noteFiles.spec.ts`.
+  `src/renderer/src/dm/NotesDrawer.tsx`, `NotesTree.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
+  `e2e/notesDrawer.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`.
 - **Does not hit:** the Project file's format (only the path is saved).
 
 ## Surfaces

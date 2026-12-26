@@ -55,7 +55,7 @@ Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:483`, `:529`, `:78
 
 | Surface | Role |
 |---|---|
-| DM View | Library drawer, imports, exports |
+| DM View | Library drawer, Item windows, imports, exports |
 | the Library folder | read and written by main; the DM may edit it by hand |
 | outside: hand edits | unknown fields are kept; a newer `schemaVersion` refuses the file |
 

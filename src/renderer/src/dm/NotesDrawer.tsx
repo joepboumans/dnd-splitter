@@ -53,7 +53,7 @@ export function useNoteNavigation(ask: Ask): NoteNavigation & { leave: () => Pro
  * to a thin bar; the open Note is one live view (#298; links open in the drawer, with back and forward), with Open in
  * Obsidian.
  */
-export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, onImportNotion, filesAdded, onFilesAdded, width, pane, onPane, onSearch, scrollTo }: {
+export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onChooseFolder, onImportNotion, filesAdded, onFilesAdded, width, pane, onPane, onSearch }: {
   /** The Project's Notes folder, to reload when the DM picks another. */
   folder: string | null
   notes: NoteNavigation
@@ -77,22 +77,19 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   onPane: (pane: NotesPane, save?: boolean) => void
   /** Opens the search (Ctrl+Space). */
   onSearch: () => void
-  /** The heading or line a search hit opened the Note at (Shift+Enter): a new object scrolls again. */
-  scrollTo?: NoteTarget | null
 }) {
   const { history, navigate, replace, setUnsaved } = notes
   const current = currentNote(history)
   const [entries, setEntries] = useState<NoteEntry[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
   const [vault, setVault] = useState(false)
-  /** The heading (or line, from the search) a link or the search asked for; a new object scrolls again. */
+  /** The heading a link asked for; a new object scrolls again. */
   const [heading, setHeading] = useState<NoteTarget | null>(null)
   const { text, setDraft, loaded, dirty, save, viewLoads, reload } = useNoteFile(current, folder, onError)
   useEffect(() => setUnsaved(dirty ? save : null), [dirty, save, setUnsaved])
   const onEditorFocus = useLastNoteEditor(save)
   // An outside change reloads the view at its top.
   useEffect(() => setHeading(null), [viewLoads])
-  useEffect(() => void (scrollTo && setHeading(scrollTo)), [scrollTo])
 
   const check = useCallback(<T,>(r: NotesResponse<T>): r is { ok: true; value: T } => {
     if (!r.ok) onError(r.error)

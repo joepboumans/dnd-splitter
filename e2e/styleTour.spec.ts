@@ -282,7 +282,8 @@ part('E', 'Notes', async ({ dm, stop, step, button, dialog, notes }) => {
     await dm.keyboard.press('Control+Space')
     await search.pressSequentially('goblin')
   }, stay)
-  await stop('library-window', dialog('Item window Goblin'), () => search.press('Enter'))
+  await stop('library-window', dialog('Item window Goblin'), () => search.press('Enter'), stay)
+  await stop('item-window-kept', dialog('Item window Goblin').getByRole('button', { name: 'Keep open', pressed: true }), () => dialog('Item window Goblin').getByRole('button', { name: 'Keep open' }).click())
 })
 
 part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app, dm, save, stop, step, tracker, button, dialog }) => {

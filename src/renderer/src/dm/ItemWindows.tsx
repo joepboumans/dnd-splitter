@@ -1,5 +1,5 @@
-import { ArrowLeftIcon, ArrowRightIcon, DotsSixIcon, FloppyDiskIcon, PencilSimpleIcon, SidebarSimpleIcon, XIcon } from '@phosphor-icons/react'
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react'
+import { ArrowLeftIcon, ArrowRightIcon, DotsSixIcon, FloppyDiskIcon, PencilSimpleIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from 'react'
 import { spellCatalogue } from '../../../core/areaEffects'
 import { libraryEntries } from '../../../core/libraryRefs'
 import { isImagePath } from '../../../core/noteLinks'
@@ -10,13 +10,27 @@ import { DescriptionField } from './LibraryConditionsTab'
 import { StatBlockDetails } from './LibraryDrawer'
 import { LairActionList, LairActionsEditor } from './LibraryLairActionsTab'
 import { SpellDetails } from './LibrarySpellsTab'
-import { LibraryRefsContext } from './placeEffect'
 import { SpellEditor } from './SpellEditor'
 import { StatBlockEditor } from './StatBlockEditor'
 import { leaveUnsaved, type Ask } from './dialogs'
 import { back, currentNote, forward, openInHistory, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
-import { closeItemWindow, focusItemWindow, openItemWindow, stepItemWindow, type LibraryItem, type ItemWindow, type NoteTarget } from './itemWindowList'
+import {
+  closedByEsc,
+  focusItemWindow,
+  keepItemWindow,
+  moveItemWindow,
+  openItemWindow,
+  otherWindowOf,
+  resizeItemWindow,
+  stepItemWindow,
+  toggleKept,
+  type ItemWindow,
+  type LibraryItem,
+  type NoteTarget,
+  type OpenHow,
+  type OpenItem,
+} from './itemWindowList'
 import { closeLinkPreview } from './noteEmbeds'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
@@ -37,54 +51,161 @@ function saveAll(saves: ((() => Promise<boolean>) | null)[]) {
   }
 }
 
-/** The DM View's Item windows (#318), and a check before a switch of Project or Notes folder drops their unsaved edits. */
+const unsavedIn = (w: ItemWindow) => (w.item ? unsavedItem(w.item.kind) : UNSAVED)
+
+/** The DM View's Item windows (#318, #394): what is open, and every way to open, change and close one that asks about unsaved edits. */
 export function useItemWindows(ask: Ask) {
   const [windows, setWindows] = useState<ItemWindow[]>([])
-  const dirty = useRef<Unsaved>(new Map())
-  const leave = useCallback(async () => {
-    if (dirty.current.size && !(await leaveUnsaved(ask, UNSAVED, saveAll([...dirty.current.values()])))) return false
-    dirty.current.clear()
-    return true
-  }, [ask])
+  const unsaved = useRef<Unsaved>(new Map())
+  /** Before a switch of Project or Notes folder, which closes them all; until it does, a window's edits still count as unsaved. */
+  const leave = useCallback(async () => !unsaved.current.size || leaveUnsaved(ask, UNSAVED, saveAll([...unsaved.current.values()])), [ask])
   const windowsRef = useRef(windows)
   windowsRef.current = windows
-  /** Closes the windows `shows` picks; one with unsaved edits asks first. False when the DM keeps it. */
+  const open = useCallback((what: OpenItem, how: Omit<OpenHow, 'unsaved'>) => {
+    const edited = new Set(unsaved.current.keys())
+    setWindows((ws) => openItemWindow(ws, what, { ...how, unsaved: edited }))
+  }, [])
+  /** Closes the windows `picked` picks; one with unsaved edits asks first. False when the DM keeps it. */
   const closeWhere = useCallback(
-    async (shows: (w: ItemWindow) => boolean, question: string) => {
-      const ids = windowsRef.current.filter(shows).map((w) => w.id)
-      const saves = ids.filter((id) => dirty.current.has(id)).map((id) => dirty.current.get(id)!)
-      if (saves.length && !(await leaveUnsaved(ask, question, saveAll(saves)))) return false
-      setWindows((ws) => ws.filter((w) => !ids.includes(w.id)))
+    async (picked: (w: ItemWindow) => boolean) => {
+      const closing = windowsRef.current.filter(picked)
+      const edited = closing.filter((w) => unsaved.current.has(w.id))
+      if (edited.length && !(await leaveUnsaved(ask, unsavedIn(edited[0]), saveAll(edited.map((w) => unsaved.current.get(w.id)!))))) return false
+      setWindows((ws) => ws.filter((w) => !closing.some((c) => c.id === w.id)))
       return true
     },
     [ask],
   )
-  /** Closes the windows showing `path` (#329), so a Note opened in the drawer is not shown twice. */
-  const closeNote = useCallback((path: string) => closeWhere((w) => !w.item && currentNote(w.history) === path, UNSAVED), [closeWhere])
-  /** Closes the window showing a Library item (#337), so it never has two editors. */
-  const closeItem = useCallback(
-    (item: LibraryItem) => closeWhere((w) => w.item?.kind === item.kind && w.item.id === item.id, unsavedItem(item.kind)),
-    [closeWhere],
+  const close = useCallback((id: number) => closeWhere((w) => w.id === id), [closeWhere])
+  /** Closes the windows showing `path` (#329), once it is shown to players. */
+  const closeNote = useCallback((path: string) => closeWhere((w) => !w.item && currentNote(w.history) === path), [closeWhere])
+  /** Whether Esc on the Map has a window to close. */
+  const reading = useCallback(() => closedByEsc(windowsRef.current, null) !== null, [])
+  /** Esc inside window `inside`, or on the Map (null). */
+  const closeByEsc = useCallback(
+    (inside: number | null) => {
+      const id = closedByEsc(windowsRef.current, inside)
+      if (id !== null) void close(id)
+    },
+    [close],
   )
-  return { windows, setWindows, dirty, leave, closeNote, closeItem }
+  /** Follows a link in window `id`, or goes Back or Forward, asking first about its unsaved edits unless another window shows that Note. */
+  const step = useCallback(
+    async (id: number, to: (h: NoteHistory) => NoteHistory, target?: NoteTarget) => {
+      const win = windowsRef.current.find((w) => w.id === id)
+      if (!win) return false
+      const elsewhere = otherWindowOf(windowsRef.current, currentNote(to(win.history)), id)
+      if (!elsewhere && unsaved.current.has(id) && !(await leaveUnsaved(ask, UNSAVED, unsaved.current.get(id)!))) return false
+      setWindows((ws) => stepItemWindow(ws, id, to, target))
+      return true
+    },
+    [ask],
+  )
+  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, reading, closeByEsc, step }
+}
+type ItemWindowsState = ReturnType<typeof useItemWindows>
+
+/** Holds window `id` as one with unsaved edits, with its `save`, while `dirty`. */
+function useUnsaved(unsaved: Unsaved, id: number, dirty: boolean, save: (() => Promise<boolean>) | null) {
+  // Before anything else can happen: an item opened next must not replace it.
+  useLayoutEffect(() => {
+    if (!dirty) return
+    unsaved.set(id, save)
+    return () => void unsaved.delete(id)
+  }, [dirty, save, unsaved, id])
 }
 
-/** Focus moves into an Item window when it opens or comes to the front (Map Pin, Search all), so Esc reaches it. */
-function useFocusOnTop(box: RefObject<HTMLElement | null>, z: number) {
+/**
+ * The frame of an Item window: its place, size and stacking, its title bar and Esc. Dragging the bar moves it, a double
+ * click on it keeps it open. It takes the focus when it opens or comes to the front, so Esc reaches it.
+ */
+function WindowFrame({ win, state, name, title, dirty, box, historyInput, before, actions, onEsc, children }: {
+  win: ItemWindow
+  state: ItemWindowsState
+  name: string
+  /** What resting on the name says. */
+  title: string
+  dirty: boolean
+  box: RefObject<HTMLElement>
+  historyInput?: ReturnType<typeof useHistoryInput>
+  /** In the title bar, before the name and after it. */
+  before?: ReactNode
+  actions?: ReactNode
+  /** Takes an Esc for something open in the window; false to let it close the window. */
+  onEsc: (box: HTMLElement) => boolean
+  children: ReactNode
+}) {
+  const { setWindows } = state
+  const { id, z, kept } = win
   useEffect(() => {
     const el = box.current
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
   }, [box, z])
+  // The corner is the browser's own (CSS `resize`), so follow the size it gives.
+  useEffect(() => {
+    const el = box.current!
+    const observer = new ResizeObserver(() => el.offsetWidth && setWindows((ws) => resizeItemWindow(ws, id, { width: el.offsetWidth, height: el.offsetHeight })))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [box, id, setWindows])
+  const used = () => setWindows((ws) => focusItemWindow(ws, id))
+  return (
+    <section
+      ref={box}
+      className="item-window"
+      tabIndex={-1}
+      role="dialog"
+      aria-label={`Item window ${name}`}
+      style={{ left: win.at.x, top: win.at.y, width: win.size.width, height: win.size.height, zIndex: z }}
+      onPointerDownCapture={used}
+      onFocusCapture={used}
+      onKeyDown={(e) => {
+        // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
+        if (e.key !== 'Escape' || e.defaultPrevented) return
+        e.stopPropagation()
+        if (!onEsc(e.currentTarget)) state.closeByEsc(id)
+      }}
+      {...historyInput}
+    >
+      <div
+        className="notes-header"
+        title={kept ? 'Drag to move' : 'Drag to move, double-click to keep open'}
+        onPointerDown={(e) => dragWindow(e, win, setWindows)}
+        onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && setWindows((ws) => keepItemWindow(ws, id))}
+      >
+        <DotsSixIcon size={16} className="muted" />
+        {before}
+        <strong className="item-window-title" title={title}>
+          {name}
+          {dirty && ' •'}
+        </strong>
+        {actions}
+        <button
+          className="toggle icon"
+          aria-label="Keep open"
+          aria-pressed={kept}
+          title={kept ? 'Kept open: click to let the next item replace it' : 'Keep open: the next item opens beside it, instead of in its place'}
+          onClick={() => setWindows((ws) => toggleKept(ws, id))}
+        >
+          <PushPinIcon size={16} weight={kept ? 'fill' : 'regular'} />
+        </button>
+        <button className="icon" aria-label="Close" title="Close" onClick={() => void state.close(id)}>
+          <XIcon size={16} />
+        </button>
+      </div>
+      {children}
+    </section>
+  )
 }
 
 /** Moves an Item window by its header, from a pointer down there. */
-function dragWindow(e: ReactPointerEvent, win: ItemWindow, setWindows: Dispatch<SetStateAction<ItemWindow[]>>) {
+function dragWindow(e: ReactPointerEvent, win: ItemWindow, setWindows: ItemWindowsState['setWindows']) {
   if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
   const el = e.currentTarget as HTMLElement
   el.setPointerCapture(e.pointerId)
   const dx = e.clientX - win.at.x
   const dy = e.clientY - win.at.y
-  const move = (ev: PointerEvent) => setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, at: { x: ev.clientX - dx, y: ev.clientY - dy } } : w)))
+  const move = (ev: PointerEvent) => setWindows((ws) => moveItemWindow(ws, win.id, { x: ev.clientX - dx, y: ev.clientY - dy }))
   // Fired after pointerup and pointercancel alike, since the header holds the pointer.
   const end = () => {
     el.removeEventListener('pointermove', move)
@@ -96,11 +217,12 @@ function dragWindow(e: ReactPointerEvent, win: ItemWindow, setWindows: Dispatch<
 
 /**
  * The Item windows floating over the DM Map: each shows one Note with the drawer's live view, moves by its header,
- * resizes by its corner and closes; links open in the same window (with Back and Forward), Ctrl+click in a new one.
+ * resizes by its corner and closes; links open in the same window (with Back and Forward), Ctrl+click in one that is kept
+ * open. The next opened item replaces the Reading window, the one that is not kept (`openItemWindow`).
  * Or one Library item (#337), its card and the Library drawer's editor. DM-only and never saved with the Project.
  */
-export function ItemWindows({ state, folder, library, onLibraryChange, ask, onOpenInDrawer, onError, onFilesAdded, headerActions }: {
-  state: ReturnType<typeof useItemWindows>
+export function ItemWindows({ state, folder, library, onLibraryChange, ask, onError, onFilesAdded, headerActions }: {
+  state: ItemWindowsState
   /** The Library, for the windows showing its items. */
   library: LibraryView | null
   /** The Library after an item was changed in a window. */
@@ -108,14 +230,13 @@ export function ItemWindows({ state, folder, library, onLibraryChange, ask, onOp
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
   ask: Ask
-  onOpenInDrawer: (path: string) => void
   onError: (message: string) => void
   /** Files were dropped or pasted into a Note (their paths), for the tree's Undo. */
   onFilesAdded: (paths: string[]) => void
   /** More buttons for a window's header, for the Note it shows (Show to players, #319). */
   headerActions?: (path: string) => ReactNode
 }) {
-  const { windows, setWindows, dirty } = state
+  const { windows } = state
   /** Null until listed: a Note view draws its links against the list it starts with. */
   const [paths, setPaths] = useState<string[] | null>(null)
   const refresh = useCallback(async () => {
@@ -128,17 +249,14 @@ export function ItemWindows({ state, folder, library, onLibraryChange, ask, onOp
     <div className="item-windows">
       {windows.map((w) =>
         w.item ? (
-          <LibraryWindowBox key={w.id} win={w} item={w.item} library={library} ask={ask} setWindows={setWindows} unsaved={dirty.current} onLibraryChange={onLibraryChange} />
+          <LibraryWindowBox key={w.id} win={w} item={w.item} library={library} ask={ask} state={state} onLibraryChange={onLibraryChange} />
         ) : (
         <ItemWindowBox
           key={w.id}
           win={w}
           folder={folder}
           paths={paths}
-          ask={ask}
-          setWindows={setWindows}
-          unsaved={dirty.current}
-          onOpenInDrawer={onOpenInDrawer}
+          state={state}
           onError={onError}
           onCreated={refresh}
           onFilesAdded={onFilesAdded}
@@ -150,15 +268,11 @@ export function ItemWindows({ state, folder, library, onLibraryChange, ask, onOp
   )
 }
 
-function ItemWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInDrawer, onError, onCreated, onFilesAdded, headerActions }: {
+function ItemWindowBox({ win, folder, paths, state, onError, onCreated, onFilesAdded, headerActions }: {
   win: ItemWindow
   folder: string | null
   paths: string[] | null
-  ask: Ask
-  setWindows: Dispatch<SetStateAction<ItemWindow[]>>
-  /** The windows with unsaved edits, which this one joins (with its save) and leaves. */
-  unsaved: Unsaved
-  onOpenInDrawer: (path: string) => void
+  state: ItemWindowsState
   onError: (message: string) => void
   onCreated: () => Promise<void>
   onFilesAdded: (paths: string[]) => void
@@ -169,69 +283,44 @@ function ItemWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
   const [heading, setHeading] = useState<NoteTarget | null>(null)
   useEffect(() => setHeading(null), [viewLoads])
   useEffect(() => setHeading(win.heading ?? null), [win.heading])
-  const dirtyRef = useRef(dirty)
-  dirtyRef.current = dirty
-  useEffect(() => {
-    if (!dirty) return
-    unsaved.set(win.id, save)
-    return () => void unsaved.delete(win.id)
-  }, [dirty, save, unsaved, win.id])
-  const leave = async () => !dirtyRef.current || leaveUnsaved(ask, UNSAVED, save)
-  const navigate = async (step: (h: NoteHistory) => NoteHistory) => {
-    if (!(await leave())) return false
-    setWindows((ws) => stepItemWindow(ws, win.id, step))
-    return true
-  }
-  const close = async () => (await leave()) && setWindows((ws) => closeItemWindow(ws, win.id))
+  useUnsaved(state.unsaved, win.id, dirty, save)
+  const navigate = (step: (h: NoteHistory) => NoteHistory, target?: NoteTarget) => state.step(win.id, step, target)
   const box = useRef<HTMLElement>(null)
   const historyInput = useHistoryInput(box, navigate)
-  const name = noteName(current)
   const onEditorFocus = useLastNoteEditor(save)
-  useFocusOnTop(box, win.z)
 
   return (
-    <section
-      ref={box}
-      className="item-window"
-      tabIndex={-1}
-      role="dialog"
-      aria-label={`Item window ${name}`}
-      style={{ left: win.at.x, top: win.at.y, zIndex: win.z }}
-      onPointerDownCapture={() => setWindows((ws) => focusItemWindow(ws, win.id))}
-      onKeyDown={(e) => {
-        // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
-        if (e.key !== 'Escape' || e.defaultPrevented) return
-        e.stopPropagation()
-        if (!closeLinkPreview(e.currentTarget)) void close()
-      }}
-      {...historyInput}
-    >
-      <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)}>
-        <DotsSixIcon size={16} className="muted" />
-        <button className="icon" aria-label="Back" disabled={win.history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
-          <ArrowLeftIcon size={16} />
-        </button>
-        <button className="icon" aria-label="Forward" disabled={win.history.at >= win.history.paths.length - 1} title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
-          <ArrowRightIcon size={16} />
-        </button>
-        <strong className="item-window-title" title={current}>
-          {name}
-          {dirty && ' •'}
-        </strong>
-        <span className="notes-header-fill" />
-        {headerActions?.(current)}
-        {!isImagePath(current) && (
-          <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
-            <FloppyDiskIcon size={14} /> Save
+    <WindowFrame
+      win={win}
+      state={state}
+      name={noteName(current)}
+      title={current}
+      dirty={dirty}
+      box={box}
+      historyInput={historyInput}
+      onEsc={closeLinkPreview}
+      before={
+        <>
+          <button className="icon" aria-label="Back" disabled={win.history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
+            <ArrowLeftIcon size={16} />
           </button>
-        )}
-        <button className="icon" aria-label="Open in drawer" title="Open in drawer" onClick={() => onOpenInDrawer(current)}>
-          <SidebarSimpleIcon mirrored size={16} />
-        </button>
-        <button className="icon" aria-label="Close" title="Close" onClick={() => void close()}>
-          <XIcon size={16} />
-        </button>
-      </div>
+          <button className="icon" aria-label="Forward" disabled={win.history.at >= win.history.paths.length - 1} title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
+            <ArrowRightIcon size={16} />
+          </button>
+        </>
+      }
+      actions={
+        <>
+          <span className="notes-header-fill" />
+          {headerActions?.(current)}
+          {!isImagePath(current) && (
+            <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
+              <FloppyDiskIcon size={14} /> Save
+            </button>
+          )}
+        </>
+      }
+    >
       <div className="item-window-body" onFocus={onEditorFocus}>
         {isImagePath(current) ? (
           <NoteImage path={current} />
@@ -247,8 +336,8 @@ function ItemWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
               heading={heading}
               onChange={setDraft}
               onSave={() => void save()}
-              onFollowLink={(path, name) => void navigate((h) => openInHistory(h, path)).then((ok) => ok && setHeading(name ? { name } : null))}
-              onFollowLinkInNew={(path, name) => setWindows((ws) => openItemWindow(ws, path, { x: win.at.x + 30, y: win.at.y + 30 }, name))}
+              onFollowLink={(path, name) => void navigate((h) => openInHistory(h, path), name ? { name } : undefined)}
+              onFollowLinkInNew={(path, name) => state.open({ path }, { at: { x: win.at.x + 30, y: win.at.y + 30 }, keep: true, target: name ? { name } : undefined })}
               onCreateNote={(path) =>
                 void api.createNote(path).then(async (r) => {
                   if (!r.ok) return onError(r.error)
@@ -262,7 +351,7 @@ function ItemWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
           )
         )}
       </div>
-    </section>
+    </WindowFrame>
   )
 }
 
@@ -270,39 +359,31 @@ function ItemWindowBox({ win, folder, paths, ask, setWindows, unsaved, onOpenInD
  * An Item window showing one Library item (#337): its card as the Library drawer shows it, and Edit for the drawer's
  * own editor; Save writes to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card.
  */
-function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibraryChange }: {
+function LibraryWindowBox({ win, item, library, ask, state, onLibraryChange }: {
   win: ItemWindow
   item: LibraryItem
   library: LibraryView | null
   ask: Ask
-  setWindows: Dispatch<SetStateAction<ItemWindow[]>>
-  unsaved: Unsaved
+  state: ItemWindowsState
   onLibraryChange: (library: LibraryView) => void
 }) {
-  const refs = useContext(LibraryRefsContext)
   const entry = useMemo(() => library && libraryEntries(library).find((e) => e.kind === item.kind && e.id === item.id), [library, item])
   const [editing, setEditing] = useState(false)
   /** The editor's draft differs from the saved item, whether typed or changed with a button. */
   const [changed, setChanged] = useState(false)
   const dirty = editing && changed
-  useEffect(() => {
-    if (!dirty) return
-    unsaved.set(win.id, null)
-    return () => void unsaved.delete(win.id)
-  }, [dirty, unsaved, win.id])
+  useUnsaved(state.unsaved, win.id, dirty, null)
   const leave = async () => !dirty || leaveUnsaved(ask, unsavedItem(item.kind))
   const back = () => (setEditing(false), setChanged(false))
-  const close = async () => (await leave()) && setWindows((ws) => closeItemWindow(ws, win.id))
   /** After a Save: the Library changed, and the item may have a new id (a built-in Spell saved as a Library copy). */
   const saved = (changed: LibraryView, id: string) => {
     onLibraryChange(changed)
-    setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, item: { kind: item.kind, id } } : w)))
+    state.setWindows((ws) => ws.map((w) => (w.id === win.id ? { ...w, item: { kind: item.kind, id } } : w)))
     back()
   }
   const name = entry?.name ?? item.id
   const edit = () => setEditing(true)
   const itemBox = useRef<HTMLElement>(null)
-  useFocusOnTop(itemBox, win.z)
 
   let body: ReactNode = <p className="muted small">Not in the Library any more.</p>
   if (library && entry?.kind === 'Stat Block') {
@@ -350,40 +431,26 @@ function LibraryWindowBox({ win, item, library, ask, setWindows, unsaved, onLibr
   }
 
   return (
-    <section
-      ref={itemBox}
-      className="item-window"
-      tabIndex={-1}
-      role="dialog"
-      aria-label={`Item window ${name}`}
-      style={{ left: win.at.x, top: win.at.y, zIndex: win.z }}
-      onPointerDownCapture={() => setWindows((ws) => focusItemWindow(ws, win.id))}
-      onKeyDown={(e) => {
-        // Esc: in Edit, back to the card; on the card, close as the X does.
-        if (e.key !== 'Escape' || e.defaultPrevented) return
-        e.stopPropagation()
+    <WindowFrame
+      win={win}
+      state={state}
+      name={name}
+      title={`${name} (${item.kind})`}
+      dirty={dirty}
+      box={itemBox}
+      // Esc: in Edit, back to the card; on the card, close as the X does.
+      onEsc={() => {
         if (editing) void leave().then((ok) => ok && back())
-        else void close()
+        return editing
       }}
+      actions={
+        <>
+          <span className="muted small">{item.kind}</span>
+          <span className="notes-header-fill" />
+        </>
+      }
     >
-      <div className="notes-header" title="Drag to move" onPointerDown={(e) => dragWindow(e, win, setWindows)}>
-        <DotsSixIcon size={16} className="muted" />
-        <strong className="item-window-title" title={`${name} (${item.kind})`}>
-          {name}
-          {dirty && ' •'}
-        </strong>
-        <span className="muted small">{item.kind}</span>
-        <span className="notes-header-fill" />
-        {entry && (
-          <button className="icon" aria-label="Open in drawer" title="Open in the Library drawer (closes this window)" onClick={() => refs.open(entry, true)}>
-            <SidebarSimpleIcon mirrored size={16} />
-          </button>
-        )}
-        <button className="icon" aria-label="Close" title="Close" onClick={() => void close()}>
-          <XIcon size={16} />
-        </button>
-      </div>
       <div className="item-window-body">{body}</div>
-    </section>
+    </WindowFrame>
   )
 }

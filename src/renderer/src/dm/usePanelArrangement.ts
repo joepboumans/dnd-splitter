@@ -43,5 +43,5 @@ export function usePanelArrangement(status: AppStatus | null, leave: (drawer: Dr
   const toggleOnThisMap = useCallback(() => rearrange(toggledOnThisMap), [rearrange])
   const openFogEdge = useCallback(() => rearrange(openedFogEdge), [rearrange])
 
-  return { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer, toggleOnThisMap, openFogEdge }
+  return { panels, panelsRef, widthsKnown, arrange, toggleDrawer, toggleOnThisMap, openFogEdge }
 }

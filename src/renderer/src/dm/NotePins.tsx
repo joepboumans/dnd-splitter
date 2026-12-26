@@ -1,4 +1,4 @@
-import { EyeIcon, EyeSlashIcon, FileTextIcon, ImageIcon, PictureInPictureIcon, SidebarSimpleIcon } from '@phosphor-icons/react'
+import { EyeIcon, EyeSlashIcon, FileTextIcon, ImageIcon, PictureInPictureIcon, PushPinIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { isImagePath } from '../../../core/noteLinks'
 import { pinLabel, pinMissing } from '../../../core/notePins'
@@ -21,11 +21,11 @@ const Slip = ({ children }: { children: ReactNode }) => (
 /**
  * The open Map's Note Pins (#317), drawn in HTML over the DM Map; never on the Table View window. Dropping a Note or image
  * from the Notes tree on the Map pins it there; dragging a pin moves it, right-clicking unpins it. A click without a
- * drag calls `onOpen` (an Item window, #318); hovering shows a split button of icons: Open here (`onOpen`), Show to
- * players / Hide, and Open in drawer. A shown pin's Handout (#319) is drawn as its card's outline, at its own spot
+ * drag calls `onOpen` (the Reading window, #394; kept open with Ctrl); hovering shows a split button of icons: Open here,
+ * Show to players / Hide, and Keep open. A shown pin's Handout (#319) is drawn as its card's outline, at its own spot
  * (#324): dragging the card moves only the card, dragging the pin only the pin.
  */
-export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onOpenInDrawer, onShow, onWatch }: {
+export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch, onOpen, onShow, onWatch }: {
   view: MapView | null
   /** The Notes folder, to list its Notes again when the DM picks another. */
   folder: string | null
@@ -35,8 +35,8 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   /** Map pixels per Square: a Handout is at least 2 Squares wide. */
   squarePx: number
   dispatch: (command: Command) => unknown
-  onOpen: (pin: NotePin) => void
-  onOpenInDrawer: (pin: NotePin) => void
+  /** Opens the pin's Note, in a window that is kept open when `keep`. */
+  onOpen: (pin: NotePin, keep: boolean) => void
   /** The eye showed the pin's Note to players. */
   onShow: (pin: NotePin) => void
   /** Every file the shown Handouts read, for the DM View to watch for changes on disk. */
@@ -123,9 +123,9 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
       at = { x: from.x + now.x - grab.x, y: from.y + now.y - grab.y }
       setDragging({ id: pin.id, card, at })
     }
-    const up = () => {
+    const up = (ev: PointerEvent) => {
       if (at) dispatch({ type: card ? 'moveHandout' : 'moveNotePin', pinId: pin.id, x: at.x, y: at.y })
-      else if (!card) onOpen(pin)
+      else if (!card) onOpen(pin, ev.ctrlKey || ev.metaKey)
     }
     // Fired after pointerup and pointercancel alike, since the pin or card holds the pointer.
     const end = () => {
@@ -172,7 +172,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
               role="button"
               aria-label={`Note Pin ${label}`}
               aria-description={pin.handout ? 'Shown to players' : undefined}
-              title={`${missing ? 'Not found: the Note was deleted' : pin.path}\nClick to open here · Drag to move · Right-click to unpin`}
+              title={`${missing ? 'Not found: the Note was deleted' : pin.path}\nClick to open here, Ctrl+click to keep it open · Drag to move · Right-click to unpin`}
               onPointerDown={drag(pin, false)}
               onContextMenu={(e) => {
                 e.preventDefault()
@@ -188,7 +188,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
               </span>
               {!missing && (
                 <span className="pin-split" role="group" aria-label="Open">
-                  <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in an Item window over the Map" onClick={() => onOpen(pin)}>
+                  <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in the Reading window over the Map" onClick={() => onOpen(pin, false)}>
                     <PictureInPictureIcon size={14} />
                   </button>
                   {pin.handout ? (
@@ -203,8 +203,8 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
                       <EyeIcon size={14} />
                     </button>
                   )}
-                  <button className="pin-split-side" aria-label={`Open ${label} in the Notes drawer`} title="Open in drawer" onClick={() => onOpenInDrawer(pin)}>
-                    <SidebarSimpleIcon mirrored size={14} />
+                  <button className="pin-split-side" aria-label={`Keep ${label} open`} title="Keep open: here, in a window that the next item does not replace" onClick={() => onOpen(pin, true)}>
+                    <PushPinIcon size={14} />
                   </button>
                 </span>
               )}

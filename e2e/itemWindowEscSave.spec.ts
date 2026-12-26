@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { notesDrawer } from './dmPanels'
+import { openNotes } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -35,14 +35,14 @@ async function typeIn(dm: Page, name: string, text: string) {
   return editor
 }
 
-test('Esc closes the Item window that has focus, after an open editor popup, asking first when unsaved; never from outside a window', async () => {
+test('Esc closes the Item window that has focus, after an open editor popup, asking first when unsaved; never a kept one from outside it', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-item-window-esc-e2e-'))
   try {
     await withApp(async (_app, dm) => {
       await setUp(dm, folder)
       writeFileSync(join(folder, 'Cave.md'), '# The Cave\n\nSee [[Bob]].\n')
       const windows = dm.getByRole('dialog', { name: /^Item window / })
-      await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
+      await dm.getByRole('button', { name: 'Note Pin Cave' }).click({ modifiers: ['Control'] })
       await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
       await expect(windows).toHaveCount(2)
 
@@ -65,7 +65,7 @@ test('Esc closes the Item window that has focus, after an open editor popup, ask
       await expect(windows).toHaveCount(1)
       expect(readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\n')
 
-      // Focus outside any window: Esc leaves the window open.
+      // Focus outside any window: Esc leaves the window that is kept open.
       await dm.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
       await dm.keyboard.press('Escape')
       await expect(windows).toHaveCount(1)
@@ -76,7 +76,7 @@ test('Esc closes the Item window that has focus, after an open editor popup, ask
       const preview = cave.locator('.note-preview')
       await expect(preview).toBeVisible()
       // Focus on a header button, no edits: Esc closes the preview, then the window without asking.
-      await cave.getByRole('button', { name: 'Open in drawer' }).focus()
+      await cave.getByRole('button', { name: 'Keep open' }).focus()
       await dm.keyboard.press('Escape')
       await expect(preview).toHaveCount(0)
       await expect(windows).toHaveCount(1)
@@ -125,16 +125,17 @@ test('leaving a Note with unsaved edits offers Save first: it saves and goes on,
       await expect(windows).toHaveCount(0)
       expect(readFileSync(join(folder, 'Cave.md'), 'utf8')).toBe('# The Cave\nDark.')
 
-      // Open in drawer closes the window (the hook's own check): Save saves it first.
+      // Show to players closes the window: Save saves it first.
       await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
       await typeIn(dm, 'Bob', 'Owes 5 gp.')
-      await dm.getByRole('dialog', { name: 'Item window Bob' }).getByRole('button', { name: 'Open in drawer' }).click()
+      await dm.getByRole('dialog', { name: 'Item window Bob' }).getByRole('button', { name: 'Show to players' }).click()
       await question.getByRole('button', { name: 'Save', exact: true }).click()
       await expect(windows).toHaveCount(0)
       await expect.poll(() => readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\nOwes 5 gp.')
 
       // The Notes drawer: opening another Note offers Save too.
-      const drawer = notesDrawer(dm)
+      const drawer = await openNotes(dm)
+      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Bob' }).click()
       const drawerEditor = drawer.getByRole('textbox', { name: 'Note text' })
       await expect(drawerEditor.getByRole('heading', { level: 1 })).toHaveText('Bob')
       await drawerEditor.locator('.cm-line').last().click()

@@ -18,12 +18,13 @@ export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection
 
 /**
  * What Esc takes off or closes, going from tool `from` to `to` with nothing in progress: nothing when it leaves a tool or
- * clears another selection; else the selected Ruler, then what is open under the Dock or the floating
- * Notes (`open`), then an unselected Ruler. A Map Piece does not
+ * clears another selection; else the selected Ruler, then the Reading window, then what is open under the Dock or the
+ * floating Notes (`panel`), then an unselected Ruler. A Map Piece does not
  * count: outside its own tools its selection does not show.
  */
-export function escapeCloses(from: Tool, to: Tool, selection: Selection, open: boolean): 'ruler' | 'opened' | null {
+export function escapeCloses(from: Tool, to: Tool, selection: Selection, open: { reading: boolean; panel: boolean }): 'ruler' | 'reading' | 'opened' | null {
   const { areaIds, markerId, pcId, combatantId } = selection
   if (from !== to || areaIds.length || markerId || selectedTokenIds(selection).length || pcId || combatantId) return null
-  return selection.ruler || !open ? 'ruler' : 'opened'
+  if (selection.ruler) return 'ruler'
+  return open.reading ? 'reading' : open.panel ? 'opened' : 'ruler'
 }

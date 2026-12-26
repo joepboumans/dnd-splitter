@@ -1,74 +1,164 @@
 import { describe, expect, it } from 'vitest'
 import { back, currentNote, forward, openInHistory } from './noteHistory'
-import { closeItemWindow, focusItemWindow, moveInItemWindows, openLibraryWindow, openItemWindow, stepItemWindow, topItemWindow, type ItemWindow } from './itemWindowList'
+import {
+  closedByEsc,
+  focusItemWindow,
+  keepItemWindow,
+  moveInItemWindows,
+  openItemWindow,
+  resizeItemWindow,
+  stepItemWindow,
+  toggleKept,
+  topItemWindow,
+  type ItemWindow,
+  type OpenHow,
+} from './itemWindowList'
 
 const at = { x: 10, y: 20 }
-const open = (...paths: string[]) => paths.reduce<ItemWindow[]>((ws, p) => openItemWindow(ws, p, at), [])
-const shown = (ws: ItemWindow[]) => ws.map((w) => currentNote(w.history))
+const goblin = { kind: 'Stat Block', id: 'g1' } as const
+const spell = { kind: 'Spell', id: 'g1' } as const
+const note = (path: string) => ({ path })
+/** Opens each Note in a window that is kept open. */
+const kept = (...paths: string[]) => paths.reduce<ItemWindow[]>((ws, p) => openItemWindow(ws, note(p), { at, keep: true }), [])
+const read = (ws: ItemWindow[], path: string, how: Partial<OpenHow> = {}) => openItemWindow(ws, note(path), { at, ...how })
+const shown = (ws: ItemWindow[]) => ws.map((w) => w.item?.id ?? currentNote(w.history))
+const top = (ws: ItemWindow[]) => shown([topItemWindow(ws)!])[0]
+const named = (ws: ItemWindow[], path: string) => ws.find((w) => currentNote(w.history) === path)!
 
-describe('the Item windows', () => {
-  it('opens one window per Note, where asked, the newest on top', () => {
-    const ws = open('Cave.md', 'Bob.md')
-    expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
-    expect(ws[0].at).toEqual(at)
-    expect(currentNote(topItemWindow(ws)!.history)).toBe('Bob.md')
+describe('what an open replaces', () => {
+  it('the next item takes the place, size and top of the Reading window, Notes and Library items alike', () => {
+    let ws = read(kept('Map key.md'), 'Cave.md', { at: { x: 300, y: 200 } })
+    ws = resizeItemWindow(ws, named(ws, 'Cave.md').id, { width: 500, height: 420 })
+    ws = focusItemWindow(ws, named(ws, 'Map key.md').id)
+    const cave = named(ws, 'Cave.md').id
+    for (const next of [note('Bob.md'), goblin, spell, note('Inn.md')]) {
+      ws = openItemWindow(ws, next, { at: { x: 700, y: 600 } })
+      expect(ws).toHaveLength(2)
+      expect(topItemWindow(ws)).toMatchObject({ kept: false, at: { x: 300, y: 200 }, size: { width: 500, height: 420 } })
+    }
+    expect(shown(ws)).toEqual(['Map key.md', 'Inn.md'])
+    // Another window to the DM View: nothing of the last item stays in it.
+    expect(topItemWindow(ws)!.id).not.toBe(cave)
+    expect(topItemWindow(ws)!.history.paths).toEqual(['Inn.md'])
   })
 
-  it('opens a new window down and to the right of one already where it was asked for, Notes and Library items alike', () => {
-    let ws = open('Cave.md', 'Bob.md')
-    ws = openLibraryWindow(ws, { kind: 'Spell', id: 'fireball' }, at)
-    ws = openItemWindow(ws, 'Inn.md', { x: 300, y: 300 })
+  it('never a window that is kept open: the next item opens beside it, in a new Reading window', () => {
+    const ws = read(keepItemWindow(read([], 'Cave.md'), 1), 'Bob.md')
+    expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
+    expect(ws.map((w) => w.kept)).toEqual([true, false])
+    expect(ws[1].at).not.toEqual(ws[0].at)
+  })
+
+  it('never a window with unsaved edits: it stays, kept open, and the next item opens beside it', () => {
+    const cave = read([], 'Cave.md')
+    const ws = read(cave, 'Bob.md', { unsaved: new Set([cave[0].id]) })
+    expect(ws[0]).toEqual({ ...cave[0], kept: true })
+    expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
+    // One Reading window at a time: the next one replaces Bob, with Cave saved or not.
+    expect(shown(read(ws, 'Inn.md'))).toEqual(['Cave.md', 'Inn.md'])
+  })
+
+  it('nothing when the item is opened to be kept open: the Reading window stays the Reading window', () => {
+    let ws = read(read([], 'Cave.md'), 'Bob.md', { keep: true })
+    expect(ws.map((w) => [currentNote(w.history), w.kept])).toEqual([['Cave.md', false], ['Bob.md', true]])
+    ws = read(ws, 'Inn.md')
+    expect(shown(ws)).toEqual(['Inn.md', 'Bob.md'])
+  })
+
+  it('nothing when the item is already open: its window comes to the front, where it is, at the heading or line asked for', () => {
+    let ws = read(kept('Cave.md', 'Bob.md'), 'Inn.md')
+    ws = openItemWindow(ws, note('Cave.md'), { at: { x: 500, y: 500 }, target: { name: 'Exits' } })
+    expect(shown(ws)).toEqual(['Cave.md', 'Bob.md', 'Inn.md'])
+    expect(top(ws)).toBe('Cave.md')
+    expect(ws[0]).toMatchObject({ at, kept: true, heading: { name: 'Exits' } })
+    expect(read(ws, 'Cave.md', { target: { line: 12 } })[0].heading).toEqual({ line: 12 })
+    // The same id in another kind is another item.
+    ws = openItemWindow(openItemWindow(ws, goblin, { at, keep: true }), spell, { at, keep: true })
+    ws = openItemWindow(ws, goblin, { at })
+    expect(ws).toHaveLength(5)
+    expect(topItemWindow(ws)!.item).toEqual(goblin)
+  })
+
+  it('opening the Reading window’s own item to keep it, keeps it', () => {
+    expect(read(read([], 'Cave.md'), 'Cave.md', { keep: true })).toMatchObject([{ kept: true }])
+  })
+
+  it('brings it to the front anew each time, so its window takes the focus also when it was on top', () => {
+    const ws = read([], 'Cave.md')
+    expect(read(ws, 'Cave.md')[0].z).toBeGreaterThan(ws[0].z)
+  })
+})
+
+describe('Keep open', () => {
+  it('a kept window can be let go: it is then the Reading window, and the one there was is kept', () => {
+    let ws = read(kept('Cave.md'), 'Bob.md')
+    ws = toggleKept(ws, named(ws, 'Cave.md').id)
+    expect(ws.map((w) => w.kept)).toEqual([false, true])
+    expect(toggleKept(ws, named(ws, 'Cave.md').id).map((w) => w.kept)).toEqual([true, true])
+  })
+
+  it('a double click on the title bar only ever keeps', () => {
+    const ws = kept('Cave.md')
+    expect(keepItemWindow(ws, ws[0].id).map((w) => w.kept)).toEqual([true])
+  })
+})
+
+describe('what Esc closes', () => {
+  const ws = read(kept('Cave.md', 'Bob.md'), 'Inn.md')
+
+  it('on the Map: the Reading window, also when a kept one is on top, and never a kept one', () => {
+    const cave = named(ws, 'Cave.md').id
+    expect(closedByEsc(focusItemWindow(ws, cave), null)).toBe(named(ws, 'Inn.md').id)
+    expect(closedByEsc(kept('Cave.md', 'Bob.md'), null)).toBeNull()
+    expect(closedByEsc([], null)).toBeNull()
+  })
+
+  it('inside a window: that window, kept open or not', () => {
+    for (const w of ws) expect(closedByEsc(ws, w.id)).toBe(w.id)
+  })
+})
+
+describe('the Item windows', () => {
+  it('a new window goes down and to the right of one already where it was asked for', () => {
+    let ws = kept('Cave.md', 'Bob.md')
+    ws = openItemWindow(ws, spell, { at, keep: true })
+    ws = read(ws, 'Inn.md', { at: { x: 300, y: 300 } })
     expect(ws.map((w) => w.at)).toEqual([at, { x: 40, y: 50 }, { x: 70, y: 80 }, { x: 300, y: 300 }])
   })
 
-  it('brings the open window to the top instead of opening a Note twice', () => {
-    const ws = openItemWindow(open('Cave.md', 'Bob.md'), 'Cave.md', { x: 500, y: 500 })
-    expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
-    expect(ws[0].at).toEqual(at)
-    expect(currentNote(topItemWindow(ws)!.history)).toBe('Cave.md')
-    expect(currentNote(topItemWindow(focusItemWindow(ws, ws[1].id))!.history)).toBe('Bob.md')
-  })
-
-  it('closes one window and keeps the others', () => {
-    const ws = open('Cave.md', 'Bob.md', 'Inn.md')
-    expect(shown(closeItemWindow(ws, ws[1].id))).toEqual(['Cave.md', 'Inn.md'])
-    expect(closeItemWindow(ws, ws[0].id).map((w) => w.id)).not.toContain(ws[0].id)
+  it('the one last used is on top', () => {
+    const ws = kept('Cave.md', 'Bob.md')
+    expect(top(ws)).toBe('Bob.md')
+    expect(top(focusItemWindow(ws, ws[0].id))).toBe('Cave.md')
   })
 
   it('gives each window its own back and forward through the links followed in it', () => {
-    let ws = open('Cave.md', 'Bob.md')
+    let ws = kept('Cave.md', 'Bob.md')
     const [cave, bob] = ws.map((w) => w.id)
-    ws = stepItemWindow(ws, cave, (h) => openInHistory(h, 'Inn.md'))
+    ws = stepItemWindow(ws, cave, (h) => openInHistory(h, 'Inn.md'), { name: 'Rooms' })
     expect(shown(ws)).toEqual(['Inn.md', 'Bob.md'])
+    expect(ws[0].heading).toEqual({ name: 'Rooms' })
     ws = stepItemWindow(ws, cave, back)
     expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
+    expect(ws[0].heading).toBeUndefined()
     expect(shown(stepItemWindow(ws, cave, forward))).toEqual(['Inn.md', 'Bob.md'])
     expect(stepItemWindow(ws, bob, back)[1].history).toEqual(ws[1].history)
   })
 
-  it('follows a renamed Note and closes the window of a deleted one', () => {
-    const ws = open('NPCs/Bob.md', 'Cave.md')
-    expect(shown(moveInItemWindows(ws, 'NPCs', 'People'))).toEqual(['People/Bob.md', 'Cave.md'])
-    expect(shown(moveInItemWindows(ws, 'Cave.md', '.trash/Cave.md'))).toEqual(['NPCs/Bob.md'])
-  })
-  it('opens at the heading a link names, also in the window already showing its Note', () => {
-    const ws = openItemWindow([], 'Cave.md', at, 'Exits')
-    expect(ws[0].heading).toEqual({ name: 'Exits' })
-    expect(openItemWindow(ws, 'Cave.md', at, 'Loot')[0].heading).toEqual({ name: 'Loot' })
-    expect(openItemWindow([], 'Cave.md', at)[0].heading).toBeUndefined()
-    expect(openItemWindow(ws, 'Cave.md', at, { line: 12 })[0].heading).toEqual({ line: 12 })
+  it('a link, or Back, to a Note open in another window brings that window to the front instead', () => {
+    let ws = kept('Cave.md', 'Bob.md')
+    ws = stepItemWindow(focusItemWindow(ws, 1), 1, (h) => openInHistory(h, 'Bob.md'), { name: 'Debts' })
+    expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
+    expect(top(ws)).toBe('Bob.md')
+    expect(ws[1].heading).toEqual({ name: 'Debts' })
+    ws = stepItemWindow(ws, 1, (h) => openInHistory(h, 'Inn.md'))
+    ws = read(ws, 'Cave.md')
+    expect(shown(stepItemWindow(ws, 1, back))).toEqual(['Inn.md', 'Bob.md', 'Cave.md'])
   })
 
-  it('opens one window per Library item beside the Item windows, and keeps it when Notes move', () => {
-    const goblin = { kind: 'Stat Block', id: 'g1' } as const
-    let ws = openLibraryWindow(open('Cave.md'), goblin, at)
-    ws = openLibraryWindow(ws, { kind: 'Spell', id: 'g1' }, at)
-    expect(ws.map((w) => w.item ?? currentNote(w.history))).toEqual(['Cave.md', goblin, { kind: 'Spell', id: 'g1' }])
-    ws = openLibraryWindow(ws, goblin, { x: 500, y: 500 })
-    expect(ws).toHaveLength(3)
-    expect(ws[1].at).toEqual({ x: 40, y: 50 })
-    expect(topItemWindow(ws)!.item).toEqual(goblin)
-    expect(openItemWindow(ws, 'Cave.md', at)).toHaveLength(3)
-    expect(moveInItemWindows(ws, 'Cave.md', '.trash/Cave.md').map((w) => w.item?.kind)).toEqual(['Stat Block', 'Spell'])
+  it('follows a renamed Note and closes the window of a deleted one, never a Library item’s', () => {
+    const ws = openItemWindow(kept('NPCs/Bob.md', 'Cave.md'), goblin, { at })
+    expect(shown(moveInItemWindows(ws, 'NPCs', 'People'))).toEqual(['People/Bob.md', 'Cave.md', 'g1'])
+    expect(shown(moveInItemWindows(ws, 'Cave.md', '.trash/Cave.md'))).toEqual(['NPCs/Bob.md', 'g1'])
   })
 })

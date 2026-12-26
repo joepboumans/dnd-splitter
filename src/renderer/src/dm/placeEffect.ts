@@ -27,10 +27,10 @@ export const PlaceSheetSpellContext = createContext<PlaceSheetSpell | null>(null
 /** The Library's own Spells (ADR-0022), so a Spellcasting feature or a Character Sheet naming one gets a "place" button for it. */
 export const LibrarySpellsContext = createContext<readonly Spell[]>([])
 
-/** What Library references in Notes (#327) name, and opening one in an Item window (#337), or in the Library drawer when `inDrawer`. */
+/** What Library references in Notes (#327) name, and opening one in an Item window (#337): kept open beside the Note, or in the Reading window. */
 export interface LibraryRefs {
   entries: readonly LibraryEntry[]
-  open: (entry: LibraryEntry, inDrawer?: boolean) => void
+  open: (entry: LibraryEntry, keep: boolean) => void
 }
 export const LibraryRefsContext = createContext<LibraryRefs>({ entries: [], open: () => {} })
 
