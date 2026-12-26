@@ -1,6 +1,7 @@
+import { MapPinIcon } from '@phosphor-icons/react'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
-import { firstHits, headingsOf, hitKind, searchNotes, type SearchHit, type SearchableNote } from './noteMatch'
+import { firstHits, headingsOf, hitKind, placeableOf, searchNotes, type PlaceableEntry, type SearchHit, type SearchableNote } from './noteMatch'
 import { useEscape } from './dialogs'
 import { LibraryRefsContext } from './placeEffect'
 import type { NoteTarget } from './noteWindowList'
@@ -11,14 +12,17 @@ const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/
 let inTextMode = false
 
 /**
- * Search all (Ctrl+Space, #294, #330, #332): a box floating in the middle of the DM View, fuzzy over Note names and
+ * Search all (Ctrl+Space, #294, #330, #332, #343): a box floating in the middle of the DM View, fuzzy over Note names and
  * headings and the Library's items by name, and with All text (Tab, #328) over the Notes' lines too; ↑/↓ to move,
- * Enter to open in a Note window (Shift+Enter in the Notes or Library drawer), Esc or a click outside to close. Lists nothing until something is typed, and at most 50 hits. Notes are listed and read once each time it opens: names are
- * searchable at once, headings and text as they come.
+ * Enter to open in a Note window (Shift+Enter in the Notes or Library drawer), Ctrl+Enter or the row's Place button to
+ * place a Stat Block or Spell, Esc or a click outside to close. Lists nothing until something is typed, and at most 50
+ * hits. Notes are listed and read once each time it opens: names are searchable at once, headings and text as they come.
  */
-export function QuickSearch({ onPickNote, onClose }: {
+export function QuickSearch({ onPickNote, onPlace, onClose }: {
   /** Opens `path` (in the Notes drawer when `inDrawer`, Shift+Enter), at the heading or line (from 1) the hit was. */
   onPickNote: (path: string, at: NoteTarget | undefined, inDrawer: boolean) => void
+  /** Starts placing a Library item, as its Place button in the Library drawer does. */
+  onPlace: (entry: PlaceableEntry) => void
   onClose: () => void
 }) {
   const library = useContext(LibraryRefsContext)
@@ -56,6 +60,10 @@ export function QuickSearch({ onPickNote, onClose }: {
     if ('entry' in hit) library.open(hit.entry, inDrawer)
     else onPickNote(hit.path, hit.line ? { line: hit.line } : hit.heading !== undefined ? { name: hit.heading } : undefined, inDrawer)
   }
+  const place = (entry: PlaceableEntry) => {
+    onClose()
+    onPlace(entry)
+  }
   const setMode = (text: boolean) => {
     inTextMode = text
     setInText(text)
@@ -69,7 +77,12 @@ export function QuickSearch({ onPickNote, onClose }: {
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const hit = hits[picked]
-      if (hit) pick(hit, e.shiftKey)
+      if (!hit) return
+      if (e.ctrlKey || e.metaKey) {
+        // Nothing to place: the search stays open.
+        const entry = placeableOf(hit)
+        if (entry) place(entry)
+      } else pick(hit, e.shiftKey)
     } else if (e.key === 'Tab') {
       e.preventDefault()
       setMode(!inText)
@@ -81,7 +94,7 @@ export function QuickSearch({ onPickNote, onClose }: {
     <div className="note-search-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
     <div className="note-search" role="dialog" aria-labelledby="note-search-title">
       <h2 id="note-search-title">Search all</h2>
-      <p className="muted small">Enter opens in a floating window · Shift+Enter in the panel · Tab switches Headings / All text</p>
+      <p className="muted small">Enter opens in a floating window · Shift+Enter in the panel · Ctrl+Enter places · Tab switches Headings / All text</p>
       <div className="note-search-box">
         <input
           autoFocus
@@ -114,21 +127,38 @@ export function QuickSearch({ onPickNote, onClose }: {
         </div>
       </div>
       <ul className="list" role="listbox" id="note-search-hits" aria-label="Found">
-        {hits.map((hit, i) => (
-          <li
-            key={'entry' in hit ? `@${hit.entry.kind}:${hit.entry.id}` : `${hit.path}#${hit.heading ?? ''}:${hit.line ?? ''}`}
-            id={`note-search-hit-${i}`}
-            role="option"
-            aria-selected={i === picked}
-            className={i === picked ? 'selected' : undefined}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => pick(hit, e.shiftKey)}
-          >
-            <span className="note-search-name">{'entry' in hit ? hit.entry.name : nameOf(hit.path)}</span>
-            <span className="note-search-where muted">{'entry' in hit ? '' : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>
-            <span className="note-search-kind muted">{hitKind(hit)}</span>
-          </li>
-        ))}
+        {hits.map((hit, i) => {
+          const entry = placeableOf(hit)
+          return (
+            <li
+              key={'entry' in hit ? `@${hit.entry.kind}:${hit.entry.id}` : `${hit.path}#${hit.heading ?? ''}:${hit.line ?? ''}`}
+              id={`note-search-hit-${i}`}
+              role="option"
+              aria-selected={i === picked}
+              className={i === picked ? 'selected' : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => pick(hit, e.shiftKey)}
+            >
+              {entry && (
+                <button
+                  className="icon small"
+                  aria-label={`Place ${entry.name}`}
+                  title={`Place ${entry.name} (Ctrl+Enter)\nThen click the Map. Esc cancels.`}
+                  onClick={(e) => {
+                    // Not a click on the row, which opens the item.
+                    e.stopPropagation()
+                    place(entry)
+                  }}
+                >
+                  <MapPinIcon size={14} />
+                </button>
+              )}
+              <span className="note-search-name">{'entry' in hit ? hit.entry.name : nameOf(hit.path)}</span>
+              <span className="note-search-where muted">{'entry' in hit ? '' : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>
+              <span className="note-search-kind muted">{hitKind(hit)}</span>
+            </li>
+          )
+        })}
       </ul>
       {!query.trim() ? (
         <p className="muted small">Type to search Notes, Stat Blocks, Spells, Lair Actions and Conditions</p>

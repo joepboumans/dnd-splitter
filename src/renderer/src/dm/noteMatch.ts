@@ -66,6 +66,11 @@ export type SearchHit = NoteHit | LibraryHit
 /** What a hit is, to label its row: a Note, an Image in the Notes folder, or the Library item's kind. */
 export const hitKind = (hit: SearchHit): 'Note' | 'Image' | LibraryKind => ('entry' in hit ? hit.entry.kind : isImagePath(hit.path) ? 'Image' : 'Note')
 
+/** A Library item that can be placed on the Map. */
+export type PlaceableEntry = Extract<LibraryEntry, { kind: 'Stat Block' | 'Spell' }>
+/** The item a hit's Place button places (#343); null for a hit that can't be placed. */
+export const placeableOf = (hit: SearchHit): PlaceableEntry | null => ('entry' in hit && (hit.entry.kind === 'Stat Block' || hit.entry.kind === 'Spell') ? hit.entry : null)
+
 /** Enough hits to pick from; the rest are a few more letters away. */
 const SHOWN = 50
 /** The first 50 hits to list, and how many more there are. */
