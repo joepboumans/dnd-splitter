@@ -14,14 +14,14 @@ async function openSampleLibrary(dm: Page) {
   return library
 }
 
-test('the sample Library opens on the right, over the right panel, searchable, with a sectioned Stat Block', () =>
+test('the sample Library opens on the right, under the Dock, searchable, with a sectioned Stat Block', () =>
   withApp(async (app, dm) => {
     const library = await openSampleLibrary(dm)
     const drawer = await library.boundingBox()
     const map = await dm.locator('.map-host').boundingBox()
     const viewport = dm.viewportSize() ?? (await dm.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })))
     expect(drawer!.x).toBeGreaterThan(map!.x)
-    expect(drawer!.x + drawer!.width).toBeCloseTo(viewport.width, 0)
+    expect(drawer!.x + drawer!.width).toBeCloseTo(viewport.width - 10, 0)
 
     await library.getByRole('searchbox', { name: 'Search the Library' }).fill('gob')
     await expect(library.locator('.library-list li')).toHaveCount(1)

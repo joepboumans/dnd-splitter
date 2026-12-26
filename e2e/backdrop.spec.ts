@@ -54,7 +54,8 @@ test('a revealed Inverse Area shows the Backdrop past the Map edge, in the colou
     await expect.poll(async () => near(await playerPixel(player, dm, 0.03, 0.5), [192, 48, 48]), { timeout: 10_000 }).toBe(true)
     expect(near(await playerPixel(player, dm, 0.97, 0.5), [192, 48, 48])).toBe(true)
 
-    // Reset samples the Map edge again.
+    // Reset samples the Map edge again. The list took the menu's place under the Dock.
+    await openMenu()
     await backdrop.getByRole('button', { name: 'Reset' }).click()
     await expect(backdrop.locator('input[type=color]')).toHaveValue('#3c5a3c')
   }))

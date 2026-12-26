@@ -1,8 +1,11 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { areasList, combatColumnResizer, openEffectMarkers, rightPanel, selectedDetails } from './dmPanels'
+import { areasList, combatColumnResizer, openEffectMarkers, openOnThisMap, selectedDetails } from './dmPanels'
 import { openConditionsBox, showTableViewWindow, startCombat, windowFor, withApp, tick } from './electronApp'
 import { drawingIn, phosphor } from './icons'
 import { solidPng } from './pngFixture'
+
+/** Leaves the field in use by a click on nothing, which keeps what is selected; one on the bare Map would not. */
+const leaveField = (tracker: Locator) => tracker.locator('.tracker-round').click()
 
 test('the Combat Tracker runs a Combat: Start, N moves the turn without opening the Details, damage, Undo, Esc', () =>
   withApp(async (_app, dm) => {
@@ -18,12 +21,12 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 105, y: 105 } })
       await api.dispatch({ type: 'addToken', statBlock: goblin, at: { x: 245, y: 105 } })
     }, png)
-    const sidebar = rightPanel(dm)
+    const lists = await openOnThisMap(dm)
 
     // The Combat Tracker opened by itself when the first Token was placed, and lists every Token outside Combat too.
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
     await expect(tracker.getByRole('list', { name: 'Tokens and PCs' }).getByRole('listitem', { name: 'Goblin 1', exact: true })).toBeVisible()
-    await expect(sidebar.getByRole('region', { name: 'Tokens' })).toHaveCount(0)
+    await expect(lists.getByRole('region', { name: 'Tokens' })).toHaveCount(0)
 
     // A PC kept in the Project joins every Combat, with no initiative until the DM types one.
     await tracker.getByTitle('Add a PC to the Project; during Combat they join it').click()
@@ -37,7 +40,7 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
     const pick = (name: string) => turnOrder.getByRole('listitem', { name, exact: true }).locator('.row-name').click()
     await expect(tracker.getByText('Round 1')).toBeVisible()
     await expect(turnOrder.getByRole('listitem')).toHaveCount(3)
-    await expect(sidebar.getByRole('list', { name: 'Turn order' })).toHaveCount(0)
+    await expect(lists.getByRole('list', { name: 'Turn order' })).toHaveCount(0)
 
     // A row opens its Details, where the initiative is typed.
     await pick('Aria')
@@ -49,7 +52,7 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
     // Combatant once nothing is selected, and until then the Details keep showing what was.
     const activeName = () => turnOrder.locator('[aria-current="step"]').getAttribute('aria-label')
     const first = await activeName()
-    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await leaveField(tracker)
     await dm.keyboard.press('n')
     await expect.poll(activeName).not.toBe(first)
     const who = dm.getByRole('region', { name: 'Turn box' }).getByRole('region', { name: 'Whose turn' })
@@ -64,7 +67,7 @@ test('the Combat Tracker runs a Combat: Start, N moves the turn without opening 
     await panel.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
     await expect(goblin1.getByText('2/7')).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Hide the Health Description of Goblin 1' })).toHaveText(/Bloodied/)
-    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await leaveField(tracker)
     await dm.keyboard.press('Control+z')
     await expect(goblin1.getByText('7/7')).toBeVisible()
 
@@ -163,7 +166,7 @@ test('Conditions: toggle one on with a duration; Next turn ends it with a notice
     const who = turnBox.getByRole('region', { name: 'Whose turn' })
     await expect(who).toContainText(active)
     await activeRow.locator('.row-name').click()
-    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await leaveField(tracker)
     await dm.keyboard.press('n')
     await expect(tracker.getByRole('status')).toHaveText(`Ended: Stunned on ${active}`)
     await expect(row.getByRole('heading', { level: 2 })).toContainText(active)

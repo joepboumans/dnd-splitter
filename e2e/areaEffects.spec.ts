@@ -131,16 +131,16 @@ test("the Turn box shows the active monster's actions under the Combat Tracker, 
     const actions = turnBox.getByRole('region', { name: 'Actions' })
     await expect(actions).toContainText('Fire Breath (Recharge 5–6) 63 (18d6) fire · DC 21 Dexterity')
 
-    // It is right under the Combat Tracker and as wide, left of the free Map. That starts right under the Map tabs.
+    // It is right under the Combat Tracker and as wide, left of the free Map and its tabs.
     const box = (await turnBox.boundingBox())!
     const mapBox = (await dm.locator('.map-gap').boundingBox())!
     const tabs = (await dm.locator('.map-tabs').boundingBox())!
     const above = (await dm.getByRole('complementary', { name: 'Combat Tracker' }).boundingBox())!
-    expect(mapBox.y).toBeCloseTo(tabs.y + tabs.height, 0)
     expect(box.width).toBeCloseTo(280, 0)
     expect(box.x).toBeCloseTo(above.x, 0)
     expect(Math.abs(box.y - (above.y + above.height))).toBeLessThan(1)
     expect(box.x + box.width).toBeLessThan(mapBox.x)
+    expect(box.x + box.width).toBeLessThan(tabs.x)
 
     // A click on the line shows its full text; a click on that closes it. The Turn box keeps its height.
     const popover = dm.getByRole('dialog', { name: 'Fire Breath (Recharge 5–6)' })

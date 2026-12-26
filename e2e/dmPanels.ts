@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { ResizablePanel } from '../src/shared/panelWidths'
 
-// Where things are on the DM View: the one file that names the Hotbar, the Tool Rail, the right panel, the drawers and the
+// Where things are on the DM View: the one file that names the Hotbar, the Dock and what opens under it, the drawers and the
 // Combat column, so a layout change moves them here and not in every spec (#377, #382). A spec about one of those panels itself
 // may still name it.
 //
@@ -22,9 +22,6 @@ export const redoButton = (dm: Page): Locator => hotbar(dm).getByRole('button', 
 
 /** What sits right above the Hotbar, one thing at a time: a tool's options or the selected Effect Marker's Map box. */
 export const aboveHotbar = (dm: Page): Locator => dm.locator('.above-hotbar')
-
-/** The Tool Rail on the left: the buttons that open panels and dialogs, until the Dock takes them (#386). */
-export const toolRail = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Tool Rail' })
 
 /** A tool's button; `aria-pressed` says whether it is in hand. */
 export const toolButton = (dm: Page, name: ToolName): Locator => hotbar(dm).getByRole('button', { name, exact: true })
@@ -47,11 +44,17 @@ export async function pickEffectMarkerTool(dm: Page, name: MarkerToolName): Prom
 /** The options of the tool in hand; a selected Effect Marker's Map box can have their place. */
 export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area'): Locator => aboveHotbar(dm).getByRole('region', { name: `${tool} options`, exact: true })
 
-// ---- What opens beside the Map
+// ---- The Dock, and what opens from it
+
+/** The row of buttons at the top right. */
+export const dock = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Dock' })
+
+/** The place under the Dock, whatever is open there, one thing at a time; no box while nothing is. Floating Notes are not in it. */
+export const underDock = (dm: Page): Locator => dm.locator('.under-dock')
 
 /** The buttons that open and close a part of the DM View; `aria-pressed` says whether it is open. */
-export const panelButton = (dm: Page, name: 'Combat Tracker' | 'Library' | 'Notes' | 'Table View settings' | 'File' | 'Help'): Locator =>
-  toolRail(dm).getByRole('button', { name, exact: true })
+export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | 'Library' | 'Notes' | 'Table View settings' | 'File' | 'Help'): Locator =>
+  dock(dm).getByRole('button', { name, exact: true })
 
 export const libraryDrawer = (dm: Page): Locator => dm.getByRole('complementary', { name: 'Library' })
 export const openLibrary = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Library'), libraryDrawer(dm))
@@ -78,42 +81,43 @@ export const openHelp = (dm: Page): Promise<Locator> => opened(panelButton(dm, '
 
 // ---- The Areas and Effect Markers lists, and a selected Area
 
-/** The right panel. Only to say what it does not hold, or about the panel itself. */
-export const rightPanel = (dm: Page): Locator => dm.locator('.sidebar')
-/** Makes the right panel `width` px wide, shown or not, as dragging its edge does. */
-export const setRightPanelWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'rightPanel', width)
+/** "On this Map", with both lists. */
+export const onThisMap = (dm: Page): Locator => dm.getByRole('region', { name: 'On this Map', exact: true })
+/** Opens it from the Dock; over a selected Area too, whose details come back when it closes. */
+export const openOnThisMap = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'On this Map'), onThisMap(dm))
+/** Closes it by its button. */
+export const closeOnThisMap = (dm: Page): Promise<void> => closed(panelButton(dm, 'On this Map'), onThisMap(dm))
+/** Makes "On this Map" and a selected Area's details `width` px wide, shown or not, as dragging their edge does. */
+export const setOnThisMapWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'rightPanel', width)
 
-const inRightPanel = (dm: Page, region: string): Locator => rightPanel(dm).getByRole('region', { name: region, exact: true })
+export const areasList = (dm: Page): Locator => onThisMap(dm).getByRole('region', { name: 'Areas', exact: true })
+export const effectMarkersList = (dm: Page): Locator => onThisMap(dm).getByRole('region', { name: 'Effect Markers', exact: true })
 
-export const areasList = (dm: Page): Locator => inRightPanel(dm, 'Areas')
-export const effectMarkersList = (dm: Page): Locator => inRightPanel(dm, 'Effect Markers')
-
-/**
- * The list of Areas, or of Effect Markers, once it shows. For now they only wait: nothing opens a list, it shows by
- * itself while nothing has its place. Call it again after something took that place (a selected Area, a drawer) and went.
- */
-export const openAreas = (dm: Page): Promise<Locator> => shown(areasList(dm))
-export const openEffectMarkers = (dm: Page): Promise<Locator> => shown(effectMarkersList(dm))
+/** The list of Areas, or of Effect Markers. It covers the top right of the Map: `closeOnThisMap` before using the Map there. */
+export const openAreas = async (dm: Page): Promise<Locator> => (await openOnThisMap(dm), shown(areasList(dm)))
+export const openEffectMarkers = async (dm: Page): Promise<Locator> => (await openOnThisMap(dm), shown(effectMarkersList(dm)))
 
 /** The one selected Area: its name, Reveal, rename, Shapes. */
-export const selectedArea = (dm: Page): Locator => inRightPanel(dm, 'Selected Area')
+export const selectedArea = (dm: Page): Locator => underDock(dm).getByRole('region', { name: 'Selected Area', exact: true })
 /** The selected Areas, when there are several. */
-export const selectedAreas = (dm: Page): Locator => inRightPanel(dm, 'Selected Areas')
+export const selectedAreas = (dm: Page): Locator => underDock(dm).getByRole('region', { name: 'Selected Areas', exact: true })
 
-/** Selects an Area from the list, and returns where it shows. */
+/** Selects an Area from the list, and returns where it shows. The list comes back once nothing is selected. */
 export async function selectArea(dm: Page, name: string): Promise<Locator> {
   await (await openAreas(dm)).getByText(name, { exact: true }).click()
   return shown(selectedArea(dm))
 }
 
-/** Selects the one Effect Marker with `label` in its row of the list; fails when there are more. Its options are in the Map box. */
+/** Selects the one Effect Marker with `label` in its row of the list; fails when there are more. Its options are in the Map box. The list closes again, off the Map. */
 export async function selectEffectMarker(dm: Page, label: string): Promise<void> {
   await (await openEffectMarkers(dm)).getByText(label).click()
+  await closeOnThisMap(dm)
 }
 
 /** Selects the first Effect Marker with `label` in its row, where the label can be there more than once. */
 export async function selectFirstEffectMarker(dm: Page, label: string): Promise<void> {
   await (await openEffectMarkers(dm)).getByText(label).first().click()
+  await closeOnThisMap(dm)
 }
 
 // ---- The Combat column

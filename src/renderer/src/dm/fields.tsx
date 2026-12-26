@@ -1,4 +1,4 @@
-// Form widgets shared by the DM View's right panel and its dialogs.
+// Form widgets shared by the DM View's panels and its dialogs.
 import { useEffect, useRef, useState } from 'react'
 
 /** Rounds to two decimals for display. */

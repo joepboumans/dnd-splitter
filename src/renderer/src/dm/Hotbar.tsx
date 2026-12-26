@@ -3,7 +3,7 @@ import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BoundingBoxIcon, BroadcastIcon, Cl
 import { isFogTool, isMarkerTool, MARKER_ICONS, MARKER_NAMES, nameWithShortcut, RAIL_GROUPS, type Tool, type ToolInfo } from './tools/rail'
 import { type InterfaceIcon, SelectIcon } from './keptLucideIcons'
 import { HotbarMenu } from './HotbarMenu'
-import { paddingAround } from './hotbarPlace'
+import { optionsPlace, paddingAround } from './hotbarPlace'
 
 const ICONS: Record<Tool, InterfaceIcon> = {
   select: SelectIcon,
@@ -119,12 +119,18 @@ export function Hotbar({
 
 /**
  * The foot of the room between the panels: the Hotbar, and right above it `above`, the one thing that sits there, if any.
- * `place` is where (hotbarPlace.ts) in that room, `width` px wide.
+ * `place` is where (hotbarPlace.ts) in that room, `width` px wide; what is open under the Dock takes `under` px of it.
  */
-export function HotbarPlace({ place, width, above, children }: { place: { beside: boolean; middle: number }; width: number; above: ReactNode; children: ReactNode }) {
+export function HotbarPlace({ place, width, under, above, children }: { place: { beside: boolean; middle: number }; width: number; under: number; above: ReactNode; children: ReactNode }) {
+  const padding = paddingAround(place.middle, width)
+  const options = optionsPlace(place.middle, width, under)
   return (
-    <div className={`hotbar-place${place.beside ? ' beside' : ''}`} style={paddingAround(place.middle, width)}>
-      {above && <div className="above-hotbar">{above}</div>}
+    <div className={`hotbar-place${place.beside ? ' beside' : ''}`} style={padding}>
+      {above && (
+        <div className={`above-hotbar${options.beside ? ' beside' : ''}`} style={{ width: options.width, ...(options.beside ? { left: options.left } : { marginLeft: options.left - padding.paddingLeft }) }}>
+          {above}
+        </div>
+      )}
       {children}
     </div>
   )

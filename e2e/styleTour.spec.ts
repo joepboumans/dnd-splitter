@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions } from './dmPanels'
+import { areasList, closeNotes, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -160,10 +160,11 @@ part('A', 'first start', async ({ dm, stop, dialog, button }) => {
   await stop('empty-project', button('Open a Project'), () => expect(dm.getByRole('dialog')).toHaveCount(0))
 }, false)
 
-part('B', 'tools and the right panel', async ({ onPage, dm, stop, dialog }) => {
-  await stop('dm-view', areasList(dm), stay)
+part('B', 'tools, the Dock and what opens under it', async ({ onPage, dm, stop, dialog }) => {
+  await stop('dm-view', dock(dm), stay)
+  await stop('on-this-map', areasList(dm), () => openAreas(dm), () => closeOnThisMap(dm))
 
-  // ---- The Hotbar, what is above it, and the right panel
+  // ---- The Hotbar, what is above it, and a selected Area
   await stop('menu-effect-markers', effectMarkersMenu(dm), () => effectMarkersButton(dm).click())
   const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-')
   for (const name of ['Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler'] as const)

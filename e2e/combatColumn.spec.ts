@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { combatColumn, combatColumnResizer, selectedDetails, selectedDetailsBox, toolRail, turnBox } from './dmPanels'
+import { combatColumn, combatColumnResizer, selectedDetails, selectedDetailsBox, turnBox } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen } from './pixels'
 import { solidPng } from './pngFixture'
@@ -60,7 +60,7 @@ async function turnTo(dm: Page, name: string) {
 async function expectColumn(dm: Page, lower: Locator) {
   const [column, top, foot, under, strip] = await Promise.all([combatColumn(dm), tracker(dm), dm.locator('.tracker-foot'), lower, tabs(dm)].map(box))
   const height = await dm.evaluate(() => innerHeight)
-  expect(right(await box(toolRail(dm))), 'right of the Tool Rail').toBeLessThanOrEqual(column.x)
+  expect(column.x, 'at the left edge').toBe(10)
   expect(column.y, 'top').toBeGreaterThan(0)
   expect(bottom(column), 'bottom').toBeLessThan(height)
   for (const part of [top, under]) {
@@ -195,12 +195,11 @@ test('the Map tabs stand right of the Combat column, and at the left edge while 
   withApp(async (app, dm) => {
     await lair(app, dm, [1280, 800], 1)
     const [token] = await onScreen(dm, [{ x: 600, y: 200 }])
-    const edge = right(await box(toolRail(dm)))
     const beside = async () => {
       const [column, strip] = [await box(combatColumn(dm)), await box(tabs(dm))]
       return strip.x > right(column) && strip.x < right(column) + 20
     }
-    const atLeftEdge = async () => (await box(tabs(dm))).x < edge + 20
+    const atLeftEdge = async () => (await box(tabs(dm))).x < 20
     await expect(tabs(dm)).toHaveCSS('background-color', PANEL)
     await expect(tabs(dm)).toHaveCSS('border-radius', '12px')
     expect(await beside()).toBe(true)

@@ -1,65 +1,102 @@
 import { describe, expect, it } from 'vitest'
-import { closeTracker, initialArrangement, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleDrawer, toggleTracker, trackerAfterModel } from './panelArrangement'
+import { closeTracker, initialArrangement, openDrawer, openFogEdge, openTracker, placeNotes, resizePanel, selectAreas, shownWidths, toggleDrawer, toggleOnThisMap, toggleTracker, trackerAfterModel, underDock } from './panelArrangement'
 
 const FLOATING = { floating: true, float: { x: 100, y: 100, w: 500, h: 400 } }
+const DOCKED = { ...FLOATING, floating: false }
+const library = toggleDrawer(initialArrangement, 'library')
+const notes = toggleDrawer(initialArrangement, 'notes')
+const lists = toggleOnThisMap(initialArrangement)
+const fogEdge = openFogEdge(initialArrangement)
+const floating = toggleDrawer(placeNotes(initialArrangement, FLOATING), 'notes')
 
-describe('what is on the right of the Map', () => {
-  it('is the right panel until a drawer opens', () => {
-    expect(rightPlace(initialArrangement)).toBe('rightPanel')
+describe('what is open under the Dock', () => {
+  it('is nothing until the DM opens something', () => {
+    expect(underDock(initialArrangement)).toBeNull()
   })
 
-  it('is the Library or the Notes in the right panel’s place, while that drawer is open', () => {
-    const library = toggleDrawer(initialArrangement, 'library')
-    expect(rightPlace(library)).toBe('libraryDrawer')
-    const notes = toggleDrawer(initialArrangement, 'notes')
-    expect(rightPlace(notes)).toBe('notesDrawer')
-    expect(rightPlace(toggleDrawer(notes, 'notes'))).toBe('rightPanel')
+  it('is "On this Map", a drawer or the Fog Edge and Backdrop menu, and a button closes what it opened', () => {
+    expect([lists, library, notes, fogEdge].map(underDock)).toEqual(['onThisMap', 'library', 'notes', 'fogEdge'])
+    expect(underDock(toggleOnThisMap(lists))).toBeNull()
+    expect(underDock(toggleDrawer(library, 'library'))).toBeNull()
   })
 
-  it('has one drawer at a time: opening one closes the other', () => {
-    const notes = toggleDrawer(toggleDrawer(initialArrangement, 'library'), 'notes')
-    expect(notes.drawer).toBe('notes')
-    expect(rightPlace(notes)).toBe('notesDrawer')
-    expect(toggleDrawer(notes, 'library').drawer).toBe('library')
-  })
-
-  it('closes a drawer by its own button or key, and gives the right panel back', () => {
-    const closed = toggleDrawer(toggleDrawer(initialArrangement, 'library'), 'library')
-    expect(closed.drawer).toBeNull()
-    expect(rightPlace(closed)).toBe('rightPanel')
+  it('is one thing at a time: opening one closes the other for good', () => {
+    const ways = [(now: typeof lists) => (underDock(now) === 'onThisMap' ? now : toggleOnThisMap(now)), openFogEdge, (now: typeof lists) => openDrawer(now, 'library'), (now: typeof lists) => openDrawer(now, 'notes')]
+    const places = ['onThisMap', 'fogEdge', 'library', 'notes']
+    for (const from of [lists, library, notes, fogEdge])
+      ways.forEach((open, i) => {
+        const now = open(from)
+        expect(underDock(now)).toBe(places[i])
+        // Nothing is waiting behind it.
+        const closed = i === 0 ? toggleOnThisMap(now) : i === 1 ? { ...now, panel: null } : toggleDrawer(now, places[i] as 'library' | 'notes')
+        expect(underDock(closed)).toBeNull()
+      })
   })
 
   it('keeps the Notes open when a Note opens in them', () => {
-    const notes = openDrawer(initialArrangement, 'notes')
     expect(openDrawer(notes, 'notes').drawer).toBe('notes')
-    expect(openDrawer(toggleDrawer(initialArrangement, 'library'), 'notes').drawer).toBe('notes')
+  })
+})
+
+describe('a selected Area', () => {
+  it('shows under the Dock until it is deselected', () => {
+    const area = selectAreas(initialArrangement, true)
+    expect(underDock(area)).toBe('area')
+    expect(underDock(selectAreas(area, false))).toBeNull()
   })
 
-  it('is the right panel beside floating Notes, which are still the open drawer', () => {
-    const floating = placeNotes(toggleDrawer(initialArrangement, 'notes'), FLOATING)
-    expect(rightPlace(floating)).toBe('rightPanel')
+  it('covers what is open there, which comes back when it is deselected', () => {
+    for (const open of [lists, library, notes, fogEdge]) {
+      const over = selectAreas(open, true)
+      expect(underDock(over)).toBe('area')
+      expect(over.drawer).toBe(open.drawer)
+      expect(selectAreas(over, false)).toEqual(open)
+    }
+  })
+
+  it('gives way to what a button brings in front of it, and shows again when that closes', () => {
+    const front = toggleDrawer(selectAreas(library, true), 'library')
+    expect(underDock(front)).toBe('library')
+    expect(underDock(toggleDrawer(front, 'library'))).toBe('area')
+    const list = toggleOnThisMap(selectAreas(lists, true))
+    expect(underDock(list)).toBe('onThisMap')
+    expect(underDock(toggleOnThisMap(list))).toBe('area')
+    expect(underDock(selectAreas(list, true))).toBe('area')
+  })
+})
+
+describe('the popped-out Notes', () => {
+  it('leave the place under the Dock free, and are still the open drawer', () => {
+    expect(underDock(floating)).toBeNull()
     expect(floating.drawer).toBe('notes')
-    expect(rightPlace(placeNotes(floating, { ...FLOATING, floating: false }))).toBe('notesDrawer')
+    expect(underDock(toggleOnThisMap(floating))).toBe('onThisMap')
+    expect(toggleOnThisMap(floating).drawer).toBe('notes')
+    expect(openFogEdge(floating).drawer).toBe('notes')
   })
 
-  it('closes floating Notes when the Library opens, and opens them floating again', () => {
-    const library = toggleDrawer(placeNotes(toggleDrawer(initialArrangement, 'notes'), FLOATING), 'library')
-    expect(library.drawer).toBe('library')
-    const again = toggleDrawer(library, 'notes')
-    expect(again.notesPane).toEqual(FLOATING)
-    expect(rightPlace(again)).toBe('rightPanel')
+  it('close by their button also with a selected Area under the Dock', () => {
+    const area = selectAreas(floating, true)
+    expect(toggleDrawer(area, 'notes').drawer).toBeNull()
+    expect(underDock(toggleDrawer(area, 'notes'))).toBe('area')
+  })
+
+  it('take the place under the Dock when they are docked, and leave it when they pop out', () => {
+    for (const other of [toggleOnThisMap(floating), openFogEdge(floating), selectAreas(floating, true)]) expect(underDock(placeNotes(other, DOCKED))).toBe('notes')
+    expect(underDock(placeNotes(notes, FLOATING))).toBeNull()
+  })
+
+  it('close when the Library opens, and open floating again', () => {
+    const now = toggleDrawer(floating, 'library')
+    expect(now.drawer).toBe('library')
+    expect(toggleDrawer(now, 'notes')).toMatchObject({ drawer: 'notes', notesPane: FLOATING })
+  })
+
+  it('stay where they are when the app says again where they float', () => {
+    const area = selectAreas(notes, true)
+    expect(underDock(placeNotes(area, notes.notesPane))).toBe('area')
   })
 })
 
-describe('the Fog Edge and Backdrop menu', () => {
-  it('opens and closes apart from the drawers', () => {
-    const open = setFogEdge(toggleDrawer(initialArrangement, 'library'), true)
-    expect(open.fogEdge).toBe(true)
-    expect(open.drawer).toBe('library')
-    expect(toggleDrawer(open, 'library').fogEdge).toBe(true)
-    expect(setFogEdge(open, false).fogEdge).toBe(false)
-  })
-})
 describe('when the Combat Tracker opens and closes', () => {
   it('starts closed on an empty Project', () => {
     expect(trackerAfterModel(initialArrangement, { tokenCount: 0 }).tracker.open).toBe(false)
@@ -91,12 +128,12 @@ describe('when the Combat Tracker opens and closes', () => {
     expect(trackerAfterModel(closeTracker(initialArrangement), { tokenCount: 1 }).tracker.open).toBe(false)
   })
 
-  it('leaves the drawer and the Fog Edge and Backdrop menu open, and they leave it open', () => {
-    const drawerFirst = toggleTracker(setFogEdge(toggleDrawer(initialArrangement, 'library'), true))
-    expect(drawerFirst).toMatchObject({ drawer: 'library', fogEdge: true, tracker: { open: true } })
-    expect(closeTracker(drawerFirst)).toMatchObject({ drawer: 'library', fogEdge: true, tracker: { open: false } })
-    expect(toggleDrawer(drawerFirst, 'notes').tracker.open).toBe(true)
-    expect(toggleDrawer(drawerFirst, 'library').tracker.open).toBe(true)
+  it('leaves what is open under the Dock alone, and that leaves it alone', () => {
+    const both = toggleTracker(library)
+    expect(underDock(both)).toBe('library')
+    expect(underDock(closeTracker(both))).toBe('library')
+    expect(toggleDrawer(both, 'notes').tracker.open).toBe(true)
+    expect(toggleOnThisMap(both).tracker.open).toBe(true)
   })
 })
 

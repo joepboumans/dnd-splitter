@@ -3,7 +3,7 @@ import { copyFileSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openEffectMarkers, selectedDetails } from './dmPanels'
+import { closeOnThisMap, openEffectMarkers, selectedDetails } from './dmPanels'
 import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { hex, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -219,12 +219,13 @@ test('a Project saved by v1.3.0 opens with its old default colours following the
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [filePath] })) as typeof dialog.showOpenDialog
     }, project)
     await dm.evaluate(() => window.dndSplitter.openProject())
-    await expect((await openEffectMarkers(dm)).getByRole('listitem')).toHaveCount(6)
     // Its Goblin is not the Library's; that is for another day.
     const duplicates = dm.getByRole('dialog', { name: 'Resolve duplicates' })
     await expect(duplicates).toBeVisible()
     await dm.keyboard.press('Escape')
     await expect(duplicates).toHaveCount(0)
+    await expect((await openEffectMarkers(dm)).getByRole('listitem')).toHaveCount(6)
+    await closeOnThisMap(dm)
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     const sentArrived = await followSends(app, player)

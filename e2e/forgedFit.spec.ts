@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
-import { libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, pickTool, rightPanel, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setRightPanelWidth, toolOptions } from './dmPanels'
+import { libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, pickTool, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setLibraryWidth, toolOptions } from './dmPanels'
 import { resizeDm, startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -75,8 +75,8 @@ test('the Table View tool’s four rotations stay inside its options, in one row
       await save(dm, `rotation-${size}`)
     })
     // The least room there is for them, between wide panels.
-    await setRightPanelWidth(dm, 700)
-    await expect(rightPanel(dm)).toHaveCSS('width', '700px')
+    await setLibraryWidth(dm, 700)
+    await expect(await openLibrary(dm)).toHaveCSS('width', '700px')
     for (const turn of await turns.all()) expect(await pastRight(turn, options.locator('.panel-body'))).toBeLessThan(0.5)
   }))
 

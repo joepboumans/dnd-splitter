@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { closeLibrary, openAreas, openLibrary, rightPanel, selectedDetails } from './dmPanels'
+import { closeLibrary, openAreas, openLibrary, openOnThisMap, closeOnThisMap, selectedDetails } from './dmPanels'
 import { clickMap, mapFit, openNarrowCombatTracker, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -26,12 +26,12 @@ test('a Token placed from the Library in a hidden Area reaches the Table View wi
     await dm.locator('.map-host canvas').click({ position: onCanvas(250, 260) })
     await dm.keyboard.press('Escape')
 
-    // The Token is listed in the Combat Tracker; the right panel has no Tokens list.
-    const sidebar = rightPanel(dm)
+    // The Token is listed in the Combat Tracker; On this Map has no Tokens list.
     const tokens = tracker.getByRole('list', { name: 'Tokens and PCs' })
     await expect(tokens.getByRole('listitem', { name: 'Goblin 1', exact: true })).toBeVisible()
-    await expect(sidebar.getByRole('region', { name: 'Tokens' })).toHaveCount(0)
     await closeLibrary(dm)
+    await expect((await openOnThisMap(dm)).getByRole('region', { name: 'Tokens' })).toHaveCount(0)
+    await closeOnThisMap(dm)
 
     // Sent while the Den is hidden: players see no Token.
     await showTableViewWindow(dm)

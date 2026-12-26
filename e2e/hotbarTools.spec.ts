@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { effectMarkersButton, hotbar, toolRail } from './dmPanels'
-import { barePoint, withApp } from './electronApp'
-import { solidPng } from './pngFixture'
+import { effectMarkersButton, hotbar } from './dmPanels'
+import { withApp } from './electronApp'
 
 test('the Hotbar shows each tool with a tooltip, and M cycles the Effect Marker tools', () =>
   withApp(async (_app, dm) => {
@@ -50,52 +49,4 @@ test('the Hotbar shows each tool with a tooltip, and M cycles the Effect Marker 
 
     // There is no top bar (ADR-0033).
     await expect(dm.locator('header.toolbar')).toHaveCount(0)
-  }))
-
-test('at 1280×800 the whole Tool Rail fits, Help included, and its app buttons work by mouse and by key', () =>
-  withApp(async (app, dm) => {
-    const png = [...solidPng(700, 700, [60, 90, 60])]
-    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Forest ruins' }), png)
-    await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
-      win.unmaximize()
-      win.setFullScreen(false)
-      win.setSize(1280, 800)
-    })
-    await expect.poll(() => dm.evaluate(() => window.outerWidth)).toBe(1280)
-
-    const rail = toolRail(dm)
-    const button = (name: string) => rail.getByRole('button', { name, exact: true })
-    await expect.poll(() => rail.evaluate((r) => r.scrollHeight - r.clientHeight)).toBe(0)
-    const help = await button('Help').boundingBox()
-    expect(help!.y + help!.height).toBeLessThanOrEqual(await dm.evaluate(() => window.innerHeight))
-
-    // The window title carries the Project's name and save status.
-    await expect(dm).toHaveTitle('Forest ruins — All changes saved')
-
-    // The Combat Tracker: its button and T.
-    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
-    const trackerOpen = await tracker.isVisible()
-    await button('Combat Tracker').click()
-    await expect(tracker).toBeVisible({ visible: !trackerOpen })
-    await dm.keyboard.press('t')
-    await expect(tracker).toBeVisible({ visible: trackerOpen })
-
-    // The Library: its button and L.
-    const library = dm.getByRole('complementary', { name: 'Library' })
-    await button('Library').click()
-    await expect(library).toBeVisible()
-    await expect(button('Library')).toHaveAttribute('aria-pressed', 'true')
-    const { x, y } = await barePoint(dm)
-    await dm.mouse.click(x, y)
-    await dm.keyboard.press('l')
-    await expect(library).toBeHidden()
-
-    // Table View settings and File open their dialogs.
-    await button('Table View settings').click()
-    await expect(dm.getByRole('dialog', { name: 'Table View settings' })).toBeVisible()
-    await dm.keyboard.press('Escape')
-    await button('File').click()
-    await expect(dm.getByRole('dialog', { name: 'File' })).toBeVisible()
-    await dm.keyboard.press('Escape')
   }))

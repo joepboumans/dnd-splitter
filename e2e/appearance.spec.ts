@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { IPC } from '../src/shared/api'
 import { READY_MADE_THEMES, THEME_ROLES } from '../src/shared/theme'
-import { fileDialog, openFile, toolRail } from './dmPanels'
+import { fileDialog, openFile, dock } from './dmPanels'
 import { resizeDm, settled, startCombat, tick, withApp } from './electronApp'
 import { contrast, rgba } from './pixels'
 import { solidPng } from './pngFixture'
@@ -126,7 +126,7 @@ test('a first start is in the Default Theme, with no other colours before it (#4
   withApp(async (app, dm) => {
     await expect(dm.locator('body')).toHaveCSS('background-color', DEFAULT_BG)
     await expect(dm.locator('body')).toHaveCSS('color', 'rgb(205, 214, 244)')
-    await expect(toolRail(dm)).toHaveCSS('background-color', 'rgb(24, 24, 37)')
+    await expect(dock(dm)).toHaveCSS('background-color', 'rgb(24, 24, 37)')
     await expect(dm.locator('html')).toHaveCSS('color-scheme', 'dark')
 
     // What shows before the page's script runs: the window's own background, then the style sheet's colours.

@@ -9,14 +9,15 @@ import { MAP_SETUP_TOOLS, type MapSetupTool } from './tools/rail'
 /**
  * The Map tabs above the Map (ADR-0029): one tab per Map of the Project, in order, with an eye on the shown Map's.
  * A click opens a Map, a double-click renames it, and its menu (▾ or right-click) sets it up (Map Pieces, Calibrate),
- * moves or deletes it. + adds a Map from an image file. The row is always there, so the Map below never changes height when the first Map arrives.
+ * moves or deletes it. + adds a Map from an image file. `right` is how many px of the room beside it the Dock, or what is open
+ * under it, takes: the tabs wrap before that.
  */
-export function MapTabs({ model, dispatch, onAddMap, onSetUp }: { model: DmViewModel | null; dispatch: Dispatch; onAddMap: () => void; onSetUp: (mapId: string, tool: MapSetupTool) => void }) {
+export function MapTabs({ model, dispatch, right, onAddMap, onSetUp }: { model: DmViewModel | null; dispatch: Dispatch; right: number; onAddMap: () => void; onSetUp: (mapId: string, tool: MapSetupTool) => void }) {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
   const maps = model?.maps ?? []
   return (
-    <div className="map-tabs" role="tablist" aria-label="Maps">
+    <div className="map-tabs" role="tablist" aria-label="Maps" style={{ maxWidth: `calc(100% - ${right + 20}px)` }}>
       {maps.map((tab) => (
         <MapTab
           key={tab.id}

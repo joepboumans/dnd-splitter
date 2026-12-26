@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import {
-  aboveHotbar, effectMarkersButton, effectMarkersMenu, hotbar, openAreas, openLibrary, openNotes, pickEffectMarkerTool, pickTool, redoButton, rightPanel, selectArea, selectedArea,
-  selectEffectMarker, toolButton, toolOptions, toolRail, undoButton, type MarkerToolName, type ToolName,
+  aboveHotbar, effectMarkersButton, effectMarkersMenu, hotbar, openAreas, openEffectMarkers, openLibrary, openNotes, pickEffectMarkerTool, pickTool, redoButton, selectArea, selectedArea,
+  selectEffectMarker, toolButton, toolOptions, dock, undoButton, type MarkerToolName, type ToolName,
 } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, showTableViewWindow, startCombat, unsent, withApp } from './electronApp'
 import { dispatch } from './pixels'
@@ -57,19 +57,16 @@ for (const size of SIZES)
       expect(await hotbar(dm).getByRole('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))).toEqual([
         'Undo', 'Redo', 'Select', 'Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler', 'Effect Markers',
       ])
-      await expectWhole(dm, [toolRail(dm), rightPanel(dm), sendBox(dm)])
+      await expectWhole(dm, [dock(dm), sendBox(dm)])
       const tops = await hotbar(dm).getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top))
       expect(new Set(tops).size, 'one row').toBe(1)
-      // The right panel and the Send box leave the middle of the smaller window no room for it.
       const window = await windowBox(dm)
-      if (size[0] > 1280) expect(Math.abs(middle(await box(hotbar(dm))) - window.width / 2)).toBeLessThan(1)
+      expect(Math.abs(middle(await box(hotbar(dm))) - window.width / 2)).toBeLessThan(1)
       await expect(hotbar(dm)).toHaveCSS('background-color', 'rgb(24, 24, 37)')
       await expect(hotbar(dm)).toHaveCSS('border-top-left-radius', '12px')
       for (const icon of await hotbar(dm).locator('button > svg').all()) expect((await box(icon)).width).toBe(20)
       await expect(toolButton(dm, 'Select')).toHaveCSS('background-color', 'rgb(203, 166, 247)')
 
-      // The Tool Rail keeps only what is not a tool.
-      expect(await toolRail(dm).getByRole('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))).toEqual(['Combat Tracker', 'Library', 'Notes', 'Table View settings', 'File', 'Help'])
       if (shots) await dm.screenshot({ path: `${shots}/hotbar-${size[0]}.png` })
     }))
 
@@ -85,7 +82,7 @@ test('Undo and Redo work from the Hotbar, also when nothing is unsent, and are n
     await dispatch(dm, { type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 600, y: 200 }, sizeFt: 10, label: 'Haze' } })
     // An Effect Marker reaches players live, so there is something to undo and nothing to Send.
     await expect(unsent(dm)).toHaveText('Players see everything')
-    const list = rightPanel(dm).getByRole('region', { name: 'Effect Markers' })
+    const list = await openEffectMarkers(dm)
     await expect(list).toContainText('Haze')
     await expect(redoButton(dm)).toBeDisabled()
     await undoButton(dm).click()
@@ -115,7 +112,7 @@ for (const size of SIZES)
     test(`each tool's options sit right above the Hotbar of a ${size.join('x')} window${combat ? ' in Combat' : ''}, clear of every panel`, () =>
       withApp(async (app, dm) => {
         await openMap(app, dm, size)
-        const others = [toolRail(dm), rightPanel(dm), sendBox(dm)]
+        const others = [dock(dm), sendBox(dm)]
         if (combat) {
           await dispatch(dm, { type: 'addToken', statBlock: goblin, at: { x: 625, y: 375 } })
           await startCombat(dm)
@@ -127,7 +124,6 @@ for (const size of SIZES)
           await take(dm)
           const options = toolOptions(dm, name)
           await expect(options.getByRole('heading', { name, exact: true })).toBeVisible()
-          await expect(rightPanel(dm).getByRole('region', { name: `${name} options` })).toHaveCount(0)
           const [above, bar, window] = [await box(aboveHotbar(dm)), await box(hotbar(dm)), await windowBox(dm)]
           expect(bar.y - above.y - above.height, `${name}: gap to the Hotbar`).toBe(8)
           expect(Math.abs(middle(above) - middle(bar)), `${name}: over the Hotbar's middle`).toBeLessThan(1)
@@ -189,7 +185,7 @@ test('one thing at a time sits above the Hotbar: the options of the tool just ta
     await dm.keyboard.press('Escape')
     await expect(aboveHotbar(dm)).toHaveCount(0)
 
-    // A selected Area has the right panel, so the options stay: they say where the next Shape goes, once.
+    // A selected Area has the place under the Dock, so the options stay: they say where the next Shape goes, once.
     await selectArea(dm, 'Crypt')
     await pickTool(dm, 'Rectangle')
     await expect(selectedArea(dm)).toBeVisible()

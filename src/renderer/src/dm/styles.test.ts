@@ -35,6 +35,7 @@ describe('styles.css', () => {
       'note-window': 'stands on the Map',
       'map-box': 'comes with a selection on the Map',
       hotbar: 'always there',
+      dock: 'always there',
       'above-hotbar': 'comes with the tool in hand',
       panel: 'comes with the tool in hand',
       'send-box': 'always there',

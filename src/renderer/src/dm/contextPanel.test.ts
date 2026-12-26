@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { AreaView, CombatantView, EffectMarkerView, TokenView } from '../../../core/types'
-import { aboveHotbar, drawsNewArea, drawTarget, panelView, shapeCommand } from './contextPanel'
-import { emptySelection, selectAreas, selectCombatant, selectMarker, selectToken } from './selectTool'
+import type { AreaView, EffectMarkerView, TokenView } from '../../../core/types'
+import { aboveHotbar, drawsNewArea, drawTarget, selectedAreas, shapeCommand } from './contextPanel'
+import { emptySelection, selectAreas, selectMarker, selectToken } from './selectTool'
 
 const area = (id: string, name: string): AreaView => ({ id, name, revealed: false, inverse: false, shapes: [] })
 const hall = area('hall', 'Entrance hall')
@@ -38,24 +38,15 @@ const boss: TokenView = {
 }
 const model = { areas: [hall, crypt], effectMarkers: [fireball], tokens: [boss] }
 
-describe('what the right panel shows', () => {
-  it('the Areas and Effect Markers lists with nothing selected', () => {
-    expect(panelView(model, emptySelection)).toEqual({ kind: 'lists' })
+describe('the selected Areas', () => {
+  it('are none with nothing, an Effect Marker or a Token selected', () => {
+    for (const selection of [emptySelection, selectMarker('fireball'), selectToken('boss')]) expect(selectedAreas(model, selection)).toEqual([])
   })
 
-  it('one selected Area, or several', () => {
-    expect(panelView(model, selectAreas(['crypt']))).toEqual({ kind: 'area', area: crypt })
-    expect(panelView(model, selectAreas(['hall', 'crypt']))).toEqual({ kind: 'areas', areas: [hall, crypt] })
-  })
-
-  it('the lists for a selected Effect Marker or Token, which show elsewhere', () => {
-    expect(panelView(model, selectMarker('fireball'))).toEqual({ kind: 'lists' })
-    expect(panelView(model, selectToken('boss'))).toEqual({ kind: 'lists' })
-  })
-
-  it('ignores selected ids that no longer exist', () => {
-    expect(panelView(model, selectAreas(['gone', 'hall']))).toEqual({ kind: 'area', area: hall })
-    expect(panelView(model, { areaIds: ['gone'], markerId: 'gone' })).toEqual({ kind: 'lists' })
+  it('are one or several, without those that no longer exist', () => {
+    expect(selectedAreas(model, selectAreas(['crypt']))).toEqual([crypt])
+    expect(selectedAreas(model, selectAreas(['hall', 'crypt']))).toEqual([hall, crypt])
+    expect(selectedAreas(model, selectAreas(['gone', 'hall']))).toEqual([hall])
   })
 })
 
@@ -83,55 +74,6 @@ describe('what sits right above the Hotbar', () => {
 
   it('the options of a tool taken in hand after an Effect Marker was selected', () => {
     for (const tool of ['polygon', 'cone', 'calibrate', 'pieces', 'tableViewRect', 'fogRectangle', 'token', 'area'] as const) expect(aboveHotbar(model, selectMarker('fireball'), tool)).toEqual({ kind: 'tool', tool })
-  })
-})
-
-describe('what the right panel shows during Combat', () => {
-  const combatant = (id: string, kind: CombatantView['kind'], tokenId: string | null): CombatantView => ({
-    id,
-    kind,
-    name: id,
-    initiative: 10,
-    tokenId,
-    mapId: null,
-    statBlock: null,
-    pcId: kind === 'pc' ? id : null,
-    active: false,
-    dead: false,
-    hp: null,
-    health: null,
-    healthHidden: false,
-  friendly: false,
-    reactionUsed: null,
-    legendary: null,
-    lair: null,
-    conditions: [],
-    concentrating: null,
-    groupId: null,
-    isNew: false,
-  })
-  const grukk = combatant('c-grukk', 'monster', 'boss')
-  const mira = combatant('c-mira', 'pc', null)
-  const lair = combatant('c-lair', 'lair', null)
-  const minion: TokenView = { ...boss, id: 'minion', name: 'Snik' }
-  const fighting = {
-    ...model,
-    tokens: [{ ...boss, combatantId: 'c-grukk' }, minion],
-    combat: { round: 1, groups: [], combatants: [grukk, mira, lair], ended: [], concentrationNotices: [] },
-  }
-
-  it('the lists with nothing selected: the turn order is in the Combat Tracker, not the right panel', () => {
-    expect(panelView(fighting, emptySelection)).toEqual({ kind: 'lists' })
-  })
-
-  it('the lists for a selected Token, PC or the Lair: they open the Details instead', () => {
-    for (const selection of [selectToken('boss'), selectToken('minion'), selectCombatant(mira), selectCombatant(lair)]) {
-      expect(panelView(fighting, selection)).toEqual({ kind: 'lists' })
-    }
-  })
-
-  it('a selected Area, as outside Combat', () => {
-    expect(panelView(fighting, selectAreas(['hall']))).toEqual({ kind: 'area', area: hall })
   })
 })
 

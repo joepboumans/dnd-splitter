@@ -1,5 +1,5 @@
 // What Esc does on the DM View once nothing open takes it: the tool it leaves, the selection it clears, and the Ruler or
-// drawer it closes. Pure; the keyboard handler is in App.tsx.
+// place under the Dock it closes. Pure; the keyboard handler is in App.tsx.
 import type { PlacingEffect } from './placeEffect'
 import { emptySelection, selectedTokenIds, type Selection } from './selectTool'
 import { MARKER_TOOLS, type Tool } from './tools/rail'
@@ -18,11 +18,12 @@ export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection
 
 /**
  * What Esc takes off or closes, going from tool `from` to `to` with nothing in progress: nothing when it leaves a tool or
- * clears another selection; else the selected Ruler, then the open drawer, then an unselected Ruler. A Map Piece does not
+ * clears another selection; else the selected Ruler, then what is open under the Dock or the floating
+ * Notes (`open`), then an unselected Ruler. A Map Piece does not
  * count: outside its own tools its selection does not show.
  */
-export function escapeCloses(from: Tool, to: Tool, selection: Selection, drawerOpen: boolean): 'ruler' | 'drawer' | null {
+export function escapeCloses(from: Tool, to: Tool, selection: Selection, open: boolean): 'ruler' | 'opened' | null {
   const { areaIds, markerId, pcId, combatantId } = selection
   if (from !== to || areaIds.length || markerId || selectedTokenIds(selection).length || pcId || combatantId) return null
-  return selection.ruler || !drawerOpen ? 'ruler' : 'drawer'
+  return selection.ruler || !open ? 'ruler' : 'opened'
 }

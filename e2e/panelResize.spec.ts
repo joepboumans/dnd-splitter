@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { closeLibrary, combatColumnResizer, libraryDrawer, openLibrary, rightPanel } from './dmPanels'
+import { closeLibrary, combatColumnResizer, libraryDrawer, openLibrary, openOnThisMap } from './dmPanels'
 import { mapPoint, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -17,7 +17,7 @@ async function dragBy(dm: Page, handle: Locator, dx: number) {
   await dm.mouse.up()
 }
 
-test('the right panel, the Library drawer and the Combat Tracker resize by their inner edge, within 280-700 px, and the app remembers it', () =>
+test('On this Map, the Library drawer and the Combat Tracker resize by their inner edge, within 280-700 px, and the app remembers it', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -43,8 +43,8 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
     const place = async () => [await mapPoint(dm, 0, 0), await mapPoint(dm, 700, 700)]
     const placed = await place()
 
-    const sidebar = rightPanel(dm)
-    const rightEdge = dm.getByRole('separator', { name: 'Resize the right panel' })
+    const sidebar = await openOnThisMap(dm)
+    const rightEdge = dm.getByRole('separator', { name: 'Resize what is under the Dock' })
     const startWidth = (await box(sidebar)).width
     await dragBy(dm, rightEdge, -150)
     await expect.poll(async () => (await box(sidebar)).width).toBeCloseTo(startWidth + 150, 0)
@@ -67,7 +67,7 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
 
     const drawer = await openLibrary(dm)
     await expect(drawer).toBeVisible()
-    // The drawer opens on the right, in the right panel's place, over the Map.
+    // The drawer opens under the Dock too, over the Map.
     expect(await place()).toEqual(placed)
     const libraryEdge = dm.getByRole('separator', { name: 'Resize the Library' })
     const drawerWidth = (await box(drawer)).width
@@ -88,7 +88,8 @@ test('the right panel, the Library drawer and the Combat Tracker resize by their
     // The widths are app settings: the DM View gets them back after a reload, as after a restart.
     await dm.reload()
     await expect(dm.locator('.map-host canvas')).toBeVisible()
-    await expect.poll(async () => (await box(rightPanel(dm))).width).toBe(440)
+    const again = await openOnThisMap(dm)
+    await expect.poll(async () => (await box(again)).width).toBe(440)
     await openLibrary(dm)
     await expect.poll(async () => (await box(libraryDrawer(dm))).width).toBeCloseTo(drawerWidth - 60, 0)
     await dm.locator('body').click({ position: { x: 5, y: 5 } })

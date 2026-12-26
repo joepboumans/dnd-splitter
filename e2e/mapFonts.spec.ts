@@ -167,7 +167,15 @@ test('Token Labels, names, distances and turns left are in the app’s fonts on 
       expect(wide.box.x, `a wide label on ${url}`).toBeGreaterThan(wideToken.x + wideToken.width * 0.06)
       expect(wide.box.x + wide.box.width).toBeLessThan(wideToken.x + wideToken.width * 0.94)
 
-      // The turns left stand inside their badge's outline.
+      // The turns left stand inside their badge's outline. The DM zooms in on them first: at the fitted zoom their figures can
+      // be too small to tell the fonts apart.
+      if (page === dm) {
+        const badges = await between(dm, { x: 175, y: 70 }, { x: 455, y: 350 })
+        await dm.mouse.move(badges.x + badges.width / 2, badges.y + badges.height / 2)
+        await dm.mouse.wheel(0, -300)
+        await expect.poll(async () => (await between(dm, { x: 175, y: 70 }, { x: 455, y: 350 })).width).toBeGreaterThan(badges.width * 1.2)
+        await mapFollowed(dm)
+      }
       for (const [i, turns] of ['27', '274'].entries()) {
         const inside = await page.evaluate((i) => {
           const { left, top } = document.querySelector('canvas')!.getBoundingClientRect()

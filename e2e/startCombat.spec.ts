@@ -88,7 +88,7 @@ test('the Start combat screen: sorted by initiative, untick, type a PC initiativ
     await expect(goblin4.getByText('new', { exact: true })).toHaveCount(0)
   }))
 
-test('with the Combat Tracker closed, the Tool Rail\'s Combat Tracker button and T reopen it for Start combat; Undo of End combat leaves it closed', () =>
+test('with the Combat Tracker closed, the Dock\'s Combat Tracker button and T reopen it for Start combat; Undo of End combat leaves it closed', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]

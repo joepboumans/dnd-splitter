@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
 import { libraryEntries, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
@@ -6,9 +7,8 @@ import type { Command, DmViewModel, FogEdge, NotePin, Point, ShapeInput } from '
 import { isImagePath } from '../../../core/noteLinks'
 import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { BooksIcon, FolderIcon, NotebookIcon, SlidersHorizontalIcon, SwordIcon } from '@phosphor-icons/react'
 import { MapView } from './MapView'
-import { ToolRail } from './ToolRail'
+import { Dock, DOCK_WIDTH, type DockPlace } from './Dock'
 import { Hotbar, HotbarPlace } from './Hotbar'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
@@ -32,16 +32,17 @@ import { AnimationsContext } from './animations'
 import { NO_TEXTURES, SpellTexturesContext } from './SpellEditor'
 import { afterEscape, escapeCloses } from './escape'
 import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, toolBeforePlacing } from './spellSearch'
-import { ContextPanel } from './panels/ContextPanel'
+import { SelectedAreas } from './panels/AreaPanels'
+import { OnThisMap } from './panels/ListPanels'
 import { ToolPanel } from './panels/ToolPanel'
 import { CombatTracker } from './CombatTracker'
 import { FocusInitiativeContext } from './combatControls'
 import { Details } from './Details'
-import { FogEdgeMenu } from './FogEdgeMenu'
+import { FOG_EDGE_MENU_WIDTH, FogEdgeMenu } from './FogEdgeMenu'
 import { freeAreaNow } from './freeArea'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { detailView, groupableCombatants } from './combatTrackerRules'
-import { closeTracker, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleTracker, trackerAfterModel, type Drawer } from './panelArrangement'
+import { closePanel, closeTracker, openDrawer, openTracker, placeNotes, resizePanel, selectAreas as showSelectedAreas, shownWidths, toggleTracker, trackerAfterModel, underDock, type Drawer } from './panelArrangement'
 import { usePanelArrangement } from './usePanelArrangement'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
@@ -57,7 +58,7 @@ import { NOTE_WINDOW_ROOM, moveInNoteWindows, openLibraryWindow, openNoteWindow,
 import { EMPTY_HISTORY, currentNote, openInHistory } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import type { ResizablePanel } from '../../../shared/panelWidths'
-import { aboveHotbar, shapeCommand } from './contextPanel'
+import { aboveHotbar, selectedAreas, shapeCommand } from './contextPanel'
 import { fromSquares } from '../../../core/grid'
 import { stepZoom } from '../../../core/tableZoom'
 import { zoomWarning } from './zoomWarning'
@@ -84,10 +85,10 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map. While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo, like the first button in the Hotbar at the bottom of the Map (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo, like the button beside it (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Library or Notes drawer, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
-      { keys: 'L', action: 'Open or close the Library (also its button on the Tool Rail)' },
-      { keys: 'J', action: 'Open or close the Notes drawer (also its button on the Tool Rail)' },
+      { keys: 'L', action: 'Open or close the Library under the Dock at the top right (also its button there). One thing at a time is open under the Dock; a selected Area covers it until you deselect it' },
+      { keys: 'J', action: 'Open or close the Notes drawer under the Dock (also its button there), or floating where you popped it out' },
       { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in a floating window (a Note window), Shift+Enter in the panel (the Notes or Library drawer), Esc or a click outside closes. Works while editing a Note too' },
       { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note or Library item in a Note window in the middle of the Map (bringing up the one already showing it) / in the Notes drawer, at the line for a text hit, or the Library drawer for a Library item' },
       { keys: 'Tab (search)', action: 'Switch the search between Headings and All text (text covers Notes only); the choice is kept for next time' },
@@ -173,7 +174,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Areas',
     rows: [
-      { keys: 'Click (Select)', action: 'Select an Area, Token, Effect Marker or the Ruler' },
+      { keys: 'Click (Select)', action: 'Select an Area, Token, Effect Marker or the Ruler. A selected Area shows its details under the Dock; On this Map, the first button there, lists every Area and Effect Marker' },
       { keys: 'Click on several Tokens or Effect Markers (Select)', action: 'Stack picker: pick the one you mean from the list (click a row, or ↑/↓ and Enter; Esc closes it). Tokens are listed first. A drag there moves the top-most one' },
       { keys: 'Alt+click (Select)', action: 'Pick the Effect Marker under a Token; Alt+drag moves it' },
       { keys: 'Shift-click (Select)', action: 'Select several Areas' },
@@ -249,7 +250,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Combat',
     rows: [
-      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat from its header; once you close it, it stays closed. The Combat Tracker button on the Tool Rail does the same' },
+      { keys: 'T', action: 'Open or close the Combat Tracker. It opens by itself when the first Token is placed and when you Start combat from its header; once you close it, it stays closed. The Combat Tracker button on the Dock does the same' },
       { keys: 'Start combat', action: 'Opens the Start combat screen: every Token (seen or not) and PC takes part unless unticked (a Token at 0 HP starts unticked), sorted highest initiative first; monsters are pre-rolled (Reroll rolls again), PCs\' initiative is typed. The Lair is a row at 20 (losing ties) when there are lair actions; untick it to leave it out. Add PC at the bottom adds a PC to the Project, ticked. Begin starts Round 1 in the order shown; the unticked wait under Not in combat, each with Add to combat' },
       { keys: 'Tab / Shift+Tab (Start combat)', action: 'Move down / up the initiative boxes; leaving a box moves its row to its place only if you changed its initiative' },
       { keys: 'Enter (Start combat)', action: 'In an initiative box: leave it, moving its row to its place if you changed it (as Tab or a click elsewhere does). In Add PC: add the PC' },
@@ -288,7 +289,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Wheel', action: 'Zoom your own view (unless the Table View tool is over the Table View rectangle)' },
       { keys: 'Drag empty space / right-drag', action: 'Pan your view. Until you pan or zoom, the whole Map is fitted between the panels when it opens and when the app window changes size' },
-      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat column, right panel or Library wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
+      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat column, or what is open under the Dock, wider or narrower (280-700 px; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
     ],
   },
   {
@@ -342,11 +343,6 @@ export function App() {
   const mapAreaRef = useRef<HTMLDivElement>(null)
   /** The window's width, which the docked Notes drawer takes about half of. */
   const [windowWidth, setWindowWidth] = useState(window.innerWidth)
-  useEffect(() => {
-    const measure = () => setWindowWidth(window.innerWidth)
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [])
   /** The Token a click on its Combat Tracker row brings into sight; a new object for each click. */
   const [shownToken, setShownToken] = useState<{ tokenId: string } | null>(null)
   /** The files last dropped or pasted into a Note, for the Notes tree's Undo (#326). */
@@ -420,7 +416,7 @@ export function App() {
     [ask, leaveNote],
   )
   /** What is open where, and how wide (panelArrangement.ts). */
-  const { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer } = usePanelArrangement(status, askToLeave)
+  const { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer, toggleOnThisMap, openFogEdge } = usePanelArrangement(status, askToLeave)
   const libraryOpen = panels.drawer === 'library'
   const noteHistoryRef = useRef(noteNavigation.history)
   noteHistoryRef.current = noteNavigation.history
@@ -512,7 +508,8 @@ export function App() {
     selectionRef.current = next
     setSelectionState(next)
     setSelectedWith(toolRef.current)
-  }, [])
+    arrange((now) => showSelectedAreas(now, next.areaIds.length > 0))
+  }, [arrange])
 
   const report = useCallback((response: DispatchResponse) => {
     if (!response.ok) setError(response.error)
@@ -719,7 +716,7 @@ export function App() {
           if (!closed) return
           setLibraryTab(LIBRARY_TAB[entry.kind])
           setRevealed({ ...entry })
-          if (panelsRef.current.drawer !== 'library') void toggleDrawer('library')
+          if (underDock(panelsRef.current) !== 'library') void toggleDrawer('library')
         })
       },
     }),
@@ -747,8 +744,6 @@ export function App() {
     const pruned = pruneSelection(selectionRef.current, model)
     if (pruned !== selectionRef.current) setSelection(pruned)
   }, [model, setSelection])
-
-  const onTheRight = rightPlace(panels)
 
   /** Map Pieces… or Calibrate… in a Map tab's menu (#345): opens that Map if needed, then the tool with its options. */
   const setUpMap = async (mapId: string, next: MapSetupTool) => {
@@ -848,9 +843,9 @@ export function App() {
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         projectUndo('redo')
-      } else if (esc && panelsRef.current.fogEdge && m?.map) {
+      } else if (esc && underDock(panelsRef.current) === 'fogEdge' && m?.map) {
         // Here, not in the menu, so dialogs over it and text fields get their Esc first.
-        arrange((now) => setFogEdge(now, false))
+        arrange(closePanel)
       } else if (esc) {
         // A Path being drawn is cancelled on its own, keeping its Token selected for another try.
         const busy = !!viewRef.current?.hasWorkInProgress()
@@ -871,9 +866,12 @@ export function App() {
         viewRef.current?.cancelDraft()
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
-        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!panelsRef.current.drawer)
+        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, !!panelsRef.current.panel || !!panelsRef.current.drawer)
         if (closes === 'ruler' && m?.ruler) dispatch({ type: 'clearRuler' })
-        if (closes === 'drawer' && panelsRef.current.drawer) void toggleDrawer(panelsRef.current.drawer)
+        if (closes === 'opened') {
+          if (panelsRef.current.panel) arrange(closePanel)
+          else if (panelsRef.current.drawer) void toggleDrawer(panelsRef.current.drawer)
+        }
         setTool(after.tool)
         setCalibrationPoints([])
         setSelection(after.selection)
@@ -947,7 +945,7 @@ export function App() {
     return () => clearTimeout(t)
   }, [error])
 
-  // A save error shows as a toast, and stays as a warning dot on the rail's File button (ADR-0033).
+  // A save error shows as a toast, and stays as a warning dot on the Dock's File button (ADR-0033).
   const saveError = status?.lastError ?? null
   useEffect(() => {
     if (saveError) setError(saveError)
@@ -964,9 +962,26 @@ export function App() {
     const observer = new ResizeObserver(measure)
     observer.observe(area)
     measure()
-    return () => observer.disconnect()
+    // At once: a resize fits the Map to what the panels leave (MapView.onHostResize), so they must be in place by then.
+    const resized = () =>
+      flushSync(() => {
+        setWindowWidth(window.innerWidth)
+        measure()
+      })
+    window.addEventListener('resize', resized)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', resized)
+    }
   }, [])
   const widths = shownWidths(panels, windowWidth)
+  // What shows under the Dock: the Fog Edge and Backdrop menu and an Area need their Map.
+  const areas = model ? selectedAreas(model, selection) : []
+  const place = underDock(panels)
+  const under = (place === 'fogEdge' && !model?.map) || (place === 'area' && !areas.length) ? null : place
+  const underPanel: ResizablePanel | null = under === 'library' ? 'libraryDrawer' : under === 'notes' ? 'notesDrawer' : under === 'area' || under === 'onThisMap' ? 'rightPanel' : null
+  /** The px it takes of the room between the panels, with its margin. */
+  const underTakes = under ? Math.min(10 + (underPanel ? widths[underPanel] : FOG_EDGE_MENU_WIDTH), mapArea.width) : 0
   const resizer = (panel: ResizablePanel) => (
     <PanelResizer
       panel={panel}
@@ -982,6 +997,22 @@ export function App() {
   useEffect(() => {
     if (needsDisplayPick) setOpenDialog('tableViewSettings')
   }, [needsDisplayPick])
+
+  const inDock: Record<DockPlace, boolean> = {
+    onThisMap: under === 'onThisMap',
+    tracker: panels.tracker.open,
+    library: under === 'library',
+    notes: under === 'notes' || (panels.drawer === 'notes' && panels.notesPane.floating),
+    tableViewSettings: openDialog === 'tableViewSettings',
+    file: openDialog === 'file',
+    help: openDialog === 'help',
+  }
+  const toggleInDock = (place: DockPlace) => {
+    if (place === 'onThisMap') void toggleOnThisMap()
+    else if (place === 'tracker') arrange(toggleTracker)
+    else if (place === 'library' || place === 'notes') void toggleDrawer(place)
+    else setOpenDialog((open) => (open === place ? null : place))
+  }
 
   const warning = model?.map ? zoomWarning(model.tableViewRect.zoom, model.tableZoom.sent) : null
   const detail = model ? detailView(model, selection) : null
@@ -1013,43 +1044,6 @@ export function App() {
         </div>
         {(model?.notesFolder || noteWindows.windows.length > 0) && <NoteWindows state={noteWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onOpenInDrawer={openInDrawer} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
         <div className="frame">
-        <ToolRail helpOpen={openDialog === 'help'} onHelp={toggleHelp}>
-          <button
-            className={`icon${panels.tracker.open ? ' active' : ''}`}
-            aria-label="Combat Tracker"
-            aria-pressed={panels.tracker.open}
-            disabled={!model}
-            onClick={() => arrange(toggleTracker)}
-            title={`Combat Tracker (T)\nEvery Token and PC; Start combat from its header`}
-          >
-            <SwordIcon size={20} />
-          </button>
-          <button
-            className={`icon${libraryOpen ? ' active' : ''}`}
-            aria-label="Library"
-            aria-pressed={libraryOpen}
-            onClick={() => void toggleDrawer('library')}
-            title={`Library (L)\nYour monsters and NPCs: search them, read their Stat Blocks and place them as Tokens`}
-          >
-            <BooksIcon size={20} />
-          </button>
-          <button
-            className={`icon${panels.drawer === 'notes' ? ' active' : ''}`}
-            aria-label="Notes"
-            aria-pressed={panels.drawer === 'notes'}
-            onClick={() => void toggleDrawer('notes')}
-            title={`Notes (J)\nYour Notes folder (an Obsidian vault works): read, edit and link Notes`}
-          >
-            <NotebookIcon size={20} />
-          </button>
-          <button className="icon" aria-label="Table View settings" disabled={!model} onClick={() => setOpenDialog('tableViewSettings')} title={`Table View settings\nShow or hide the Table View window, Table Display, grid overlays`}>
-            <SlidersHorizontalIcon size={20} />
-          </button>
-          <button className="icon" aria-label="File" onClick={() => setOpenDialog('file')} title={`File\nProject file: Import Map, Open, Save as, Appearance\n${saveStatusText(status)}`}>
-            <FolderIcon size={20} />
-            {saveError && <span className="warning-dot" aria-hidden />}
-          </button>
-        </ToolRail>
         {model && (panels.tracker.open || detail || model.combat) && (
           <section className="combat-column" aria-label="Combat column">
             <div className="combat-column-card" style={{ width: widths.combatTracker }}>
@@ -1088,10 +1082,79 @@ export function App() {
           </section>
         )}
         <div className="map-area" ref={mapAreaRef}>
-          <MapTabs model={model} dispatch={dispatch} onAddMap={() => void api.importMap().then(report)} onSetUp={(mapId, tool) => void setUpMap(mapId, tool)} />
           <div className="map-gap">
+            <MapTabs model={model} dispatch={dispatch} right={Math.max(10 + DOCK_WIDTH, underTakes)} onAddMap={() => void api.importMap().then(report)} onSetUp={(mapId, tool) => void setUpMap(mapId, tool)} />
+            {!model?.map && (
+              <div className="empty">
+                <p>No Map yet.</p>
+                <button className="primary" onClick={() => switchProject(api.importMap).then(report)}>
+                  Import a Map (PNG, JPG or .dd2vtt)
+                </button>
+                <button onClick={() => switchProject(api.openProject).then(report)}>Open a Project</button>
+              </div>
+            )}
             <div className="map-corner">
-              {panels.fogEdge && model?.map && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => arrange((now) => setFogEdge(now, false))} />}
+              <Dock open={inDock} onToggle={toggleInDock} ready={!!model} saveStatus={saveStatusText(status)} saveFails={!!saveError} />
+              {/* One thing at a time. A selected Area covers an open drawer, which stays as it is behind it, unsaved edits and all. */}
+              <div className={`under-dock${under === 'library' || under === 'notes' ? ' fills' : ''}`}>
+                {underPanel && resizer(underPanel)}
+                {model && under === 'area' && <SelectedAreas model={model} areas={areas} dispatch={dispatch} width={widths.rightPanel} onClose={() => setSelection(emptySelection)} />}
+                {model && under === 'onThisMap' && <OnThisMap model={model} dispatch={dispatch} setSelection={setSelection} width={widths.rightPanel} />}
+                {model && under === 'fogEdge' && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => arrange(closePanel)} />}
+                {libraryOpen && (
+                  <div className="drawer-place" hidden={under !== 'library'}>
+                    <LibraryDrawer
+                      onClose={() => void toggleDrawer('library')}
+                      tab={libraryTab}
+                      onTabChange={setLibraryTab}
+                      filters={libraryFilters}
+                      onFiltersChange={setLibraryFilters}
+                      spellFilters={spellFilters}
+                      onSpellFiltersChange={setSpellFilters}
+                      recentSpells={model?.recentSpells ?? []}
+                      casterName={casterName}
+                      onPlaceSpell={placeSpell}
+                      dispatch={dispatch}
+                      fiveEIcons={model?.fiveEIcons ?? {}}
+                      damageTypeTextures={model?.markerTextures.damageTypes ?? {}}
+                      onLibraryChange={libraryChanged}
+                      onDirtyChange={setLibraryUnsaved}
+                      onPlace={(s) => void placeFromLibrary(s)}
+                      placingId={placing?.statBlock.id ?? null}
+                      reveal={revealed}
+                      shared={library}
+                      width={widths.libraryDrawer}
+                    />
+                  </div>
+                )}
+                {panels.drawer === 'notes' && (
+                  <div className="drawer-place" hidden={!inDock.notes}>
+                    <NotesDrawer
+                      folder={model?.notesFolder ?? null}
+                      notes={noteNavigation}
+                      ask={ask}
+                      onClose={() => void toggleDrawer('notes')}
+                      onError={setError}
+                      onMoved={(from, to) => {
+                        void dispatch({ type: 'moveNotePins', from, to })
+                        setNoteWindows((ws) => moveInNoteWindows(ws, from, to))
+                      }}
+                      onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
+                      onImportNotion={() => setNotionImportOpen(true)}
+                      filesAdded={notesFilesAdded}
+                      onFilesAdded={(paths) => setNotesFilesAdded({ paths })}
+                      width={widths.notesDrawer}
+                      pane={panels.notesPane}
+                      onPane={(pane, save) => {
+                        arrange((now) => placeNotes(now, pane))
+                        if (save) void api.setNotesPane(pane)
+                      }}
+                      onSearch={() => setNoteSearch((n) => n + 1)}
+                      scrollTo={notesScrollTo}
+                    />
+                  </div>
+                )}
+              </div>
               <div className="send-box-slot">
                 {model && (
                   <SendBox
@@ -1106,19 +1169,11 @@ export function App() {
                 )}
               </div>
             </div>
-            {!model?.map && (
-              <div className="empty">
-                <p>No Map yet.</p>
-                <button className="primary" onClick={() => switchProject(api.importMap).then(report)}>
-                  Import a Map (PNG, JPG or .dd2vtt)
-                </button>
-                <button onClick={() => switchProject(api.openProject).then(report)}>Open a Project</button>
-              </div>
-            )}
           </div>
           <HotbarPlace
             place={hotbarPlace(windowWidth, mapArea)}
             width={mapArea.width}
+            under={underTakes}
             above={
               model && above?.kind === 'marker' ? (
                 <EffectMarkerBox key={above.marker.id} marker={above.marker} combat={model.combat} dispatch={dispatch} onClose={() => setSelection(emptySelection)} />
@@ -1148,62 +1203,6 @@ export function App() {
             <Hotbar tool={tool} onPick={setTool} canUndo={!!model?.canUndo} canRedo={!!model?.canRedo} onUndo={() => dispatch({ type: 'undo' })} onRedo={() => dispatch({ type: 'redo' })} />
           </HotbarPlace>
         </div>
-        {resizer(onTheRight)}
-        {/* One right panel: the Library takes the right panel's place while open, so the boxes on the Map make room (ADR-0033). */}
-        <div className="right-side">
-          <aside className="sidebar" hidden={onTheRight !== 'rightPanel'} style={{ width: widths.rightPanel }}>
-            {model && <ContextPanel model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} />}
-          </aside>
-          {libraryOpen && (
-              <LibraryDrawer
-                onClose={() => void toggleDrawer('library')}
-                tab={libraryTab}
-                onTabChange={setLibraryTab}
-                filters={libraryFilters}
-                onFiltersChange={setLibraryFilters}
-                spellFilters={spellFilters}
-                onSpellFiltersChange={setSpellFilters}
-                recentSpells={model?.recentSpells ?? []}
-                casterName={casterName}
-                onPlaceSpell={placeSpell}
-                dispatch={dispatch}
-                fiveEIcons={model?.fiveEIcons ?? {}}
-                damageTypeTextures={model?.markerTextures.damageTypes ?? {}}
-                onLibraryChange={libraryChanged}
-                onDirtyChange={setLibraryUnsaved}
-                onPlace={(s) => void placeFromLibrary(s)}
-                placingId={placing?.statBlock.id ?? null}
-                reveal={revealed}
-                shared={library}
-                width={widths.libraryDrawer}
-              />
-          )}
-          {panels.drawer === 'notes' && (
-            <NotesDrawer
-              folder={model?.notesFolder ?? null}
-              notes={noteNavigation}
-              ask={ask}
-              onClose={() => void toggleDrawer('notes')}
-              onError={setError}
-              onMoved={(from, to) => {
-                void dispatch({ type: 'moveNotePins', from, to })
-                setNoteWindows((ws) => moveInNoteWindows(ws, from, to))
-              }}
-              onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
-              onImportNotion={() => setNotionImportOpen(true)}
-              filesAdded={notesFilesAdded}
-              onFilesAdded={(paths) => setNotesFilesAdded({ paths })}
-              width={widths.notesDrawer}
-              pane={panels.notesPane}
-              onPane={(pane, save) => {
-                arrange((now) => placeNotes(now, pane))
-                if (save) void api.setNotesPane(pane)
-              }}
-              onSearch={() => setNoteSearch((n) => n + 1)}
-              scrollTo={notesScrollTo}
-            />
-          )}
-        </div>
         </div>
       </main>
       {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
@@ -1222,7 +1221,7 @@ export function App() {
           dispatch={dispatch}
           onFogEdge={() => {
             setOpenDialog(null)
-            arrange((now) => setFogEdge(now, true))
+            void openFogEdge()
           }}
           onClose={() => setOpenDialog(null)}
         />

@@ -65,7 +65,7 @@ export interface Settings {
   diagonalUnit: DiagonalUnit
   /** The Library folder (ADR-0011), or null before the first use sets up the sample Library. */
   libraryFolder: string | null
-  /** How wide the DM dragged the right panel and the Library drawer (ADR-0014). */
+  /** How wide the DM dragged the panels (ADR-0014). */
   panelWidths: PanelWidths
   /** The DM View's Theme and the DM's own Themes (#177): this computer's, not the Project's. */
   appearance: Appearance

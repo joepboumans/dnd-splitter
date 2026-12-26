@@ -29,7 +29,7 @@ describe('Esc', () => {
   it('takes the selected Ruler off first, then closes the open drawer, then takes the unselected Ruler off', () => {
     for (const drawerOpen of [true, false]) expect(escapeCloses('select', 'select', selectRuler(), drawerOpen)).toBe('ruler')
     for (const tool of ['select', 'polygon'] as const) {
-      expect(escapeCloses(tool, tool, emptySelection, true)).toBe('drawer')
+      expect(escapeCloses(tool, tool, emptySelection, true)).toBe('opened')
       expect(escapeCloses(tool, tool, emptySelection, false)).toBe('ruler')
     }
   })

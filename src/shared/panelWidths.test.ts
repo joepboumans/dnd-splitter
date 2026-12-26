@@ -20,7 +20,7 @@ describe('panel width', () => {
 })
 
 describe('dragging a panel by its inner edge', () => {
-  it('widens the right panel when its left edge is dragged left', () => {
+  it('widens what the Dock opens when its left edge is dragged left', () => {
     expect(draggedPanelWidth('rightPanel', 330, -50)).toBe(380)
   })
 

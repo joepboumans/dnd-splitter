@@ -54,7 +54,16 @@ export function RevealToggle({ area, dispatch }: { area: AreaView; dispatch: Dis
   )
 }
 
-export function AreaPanel({ model, area, dispatch, onClose }: { model: DmViewModel; area: AreaView; dispatch: Dispatch; onClose: () => void }) {
+/** The details of the selected Areas, under the Dock (ADR-0038). */
+export function SelectedAreas({ model, areas, dispatch, width, onClose }: { model: DmViewModel; areas: AreaView[]; dispatch: Dispatch; width: number; onClose: () => void }) {
+  return (
+    <div className="dock-card" style={{ width }}>
+      {areas.length === 1 ? <AreaPanel key={areas[0].id} model={model} area={areas[0]} dispatch={dispatch} onClose={onClose} /> : <AreasSelectionPanel areas={areas} dispatch={dispatch} onClose={onClose} />}
+    </div>
+  )
+}
+
+function AreaPanel({ model, area, dispatch, onClose }: { model: DmViewModel; area: AreaView; dispatch: Dispatch; onClose: () => void }) {
   const [renaming, setRenaming] = useState(false)
   const ask = useAsk()
   const title = renaming ? (
@@ -111,7 +120,7 @@ export function AreaPanel({ model, area, dispatch, onClose }: { model: DmViewMod
   )
 }
 
-export function AreasSelectionPanel({ areas, dispatch, onClose }: { areas: AreaView[]; dispatch: Dispatch; onClose: () => void }) {
+function AreasSelectionPanel({ areas, dispatch, onClose }: { areas: AreaView[]; dispatch: Dispatch; onClose: () => void }) {
   const areaIds = areas.map((a) => a.id)
   return (
     <Panel title={`${areas.length} Areas selected`} label="Selected Areas" onClose={onClose}>

@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { draggedPanelWidth, maxPanelWidth, MIN_PANEL_WIDTH, type ResizablePanel } from '../../../shared/panelWidths'
 
 const LABELS: Record<ResizablePanel, string> = {
-  rightPanel: 'Resize the right panel',
+  rightPanel: 'Resize what is under the Dock',
   libraryDrawer: 'Resize the Library',
   notesDrawer: 'Resize the Notes',
   combatTracker: 'Resize the Combat column',

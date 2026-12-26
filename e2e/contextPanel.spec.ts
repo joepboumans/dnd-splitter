@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { pickTool, rightPanel, toolOptions } from './dmPanels'
+import { openOnThisMap, pickTool, toolOptions, underDock } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the right panel shows the selected Areas, else the Areas and Effect Markers lists; the tool options show above the Hotbar', () =>
+test('On this Map shows the Areas and Effect Markers lists, and the selected Areas in their place; the tool options show above the Hotbar', () =>
   withApp(async (_app, dm) => {
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
@@ -14,8 +14,8 @@ test('the right panel shows the selected Areas, else the Areas and Effect Marker
       await api.dispatch({ type: 'addArea', name: 'Crypt', shapes: [{ kind: 'rectangle', from: { x: 350, y: 350 }, to: { x: 630, y: 630 } }] })
       await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'cone', origin: { x: 350, y: 70 }, sizeFt: 15, widthFt: 5 } })
     }, png)
-    const sidebar = rightPanel(dm)
-    const region = (name: string) => sidebar.getByRole('region', { name, exact: true })
+    await openOnThisMap(dm)
+    const region = (name: string) => underDock(dm).getByRole('region', { name, exact: true })
 
     // Select tool, nothing selected: both lists, with reveal toggles and Unsent tags on Areas.
     await expect(region('Areas')).toBeVisible()
@@ -69,7 +69,7 @@ test('the right panel shows the selected Areas, else the Areas and Effect Marker
     await areas.getByRole('button', { name: 'Clear selection' }).click()
     await expect(region('Areas').getByRole('button', { name: 'Reveal Old crypt' })).toBeVisible()
 
-    // An Effect Marker: its options and delete are in the Map box, the right panel keeps its lists.
+    // An Effect Marker: its options and delete are in the Map box, On this Map keeps its lists.
     await region('Effect Markers').getByText('Cone · 15 ft').click()
     const marker = dm.getByRole('region', { name: 'Selected Effect Marker' })
     await expect(marker.getByRole('spinbutton').first()).toHaveValue('15')
@@ -81,7 +81,7 @@ test('the right panel shows the selected Areas, else the Areas and Effect Marker
     await expect(marker).toHaveCount(0)
     await expect(region('Areas')).toBeVisible()
 
-    // Another tool: its options and hint, above the Hotbar; the right panel keeps its lists.
+    // Another tool: its options and hint, above the Hotbar; On this Map keeps its lists.
     await dm.getByRole('button', { name: 'Context panel menu' }).click()
     await dm.getByRole('menuitem', { name: 'Calibrate…' }).click()
     await expect(toolOptions(dm, 'Calibrate').getByText('Pixels per Square')).toBeVisible()

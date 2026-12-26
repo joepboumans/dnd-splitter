@@ -16,12 +16,11 @@ export const SIGHT_ROOM = 40
 
 /** The panels that take room, the most important first: a later one is left out when it would leave less than asked for. */
 const FIXED_PANELS: { at: string; edge: Cover['edge'] }[] = [
-  { at: '.rail', edge: 'left' },
   { at: '.map-tabs', edge: 'top' },
+  { at: '.dock', edge: 'top' },
   { at: '.hotbar', edge: 'bottom' },
-  { at: '.right-side', edge: 'right' },
+  { at: '.under-dock', edge: 'right' },
   { at: '.combat-column', edge: 'left' },
-  { at: '.fog-edge-menu', edge: 'right' },
 ]
 /** Boxes that take no room but can still lie over a Token: the Send box, and a tool's options or a Map box. */
 const LOOSE_BOXES = ['.send-box', '.above-hotbar']

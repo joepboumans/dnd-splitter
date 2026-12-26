@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppStatus } from '../../../shared/api'
 import type { NotesPane } from '../../../shared/notesPane'
 import type { PanelWidths } from '../../../shared/panelWidths'
-import { initialArrangement, placeNotes, toggleDrawer as toggled, type Drawer, type PanelArrangement } from './panelArrangement'
+import { initialArrangement, placeNotes, toggleDrawer as toggled, toggleOnThisMap as toggledOnThisMap, openFogEdge as openedFogEdge, type Drawer, type PanelArrangement } from './panelArrangement'
 
 /**
  * Holds the DM View's panel arrangement, and follows the widths and Notes place the app remembers (`status`). `leave`
@@ -30,13 +30,18 @@ export function usePanelArrangement(status: AppStatus | null, leave: (drawer: Dr
 
   /** Asks about unsaved edits in the open drawer, before it closes; false when the DM stays in it. */
   const leaveDrawer = useCallback(() => leave(panelsRef.current.drawer), [leave])
-  /** Opens or closes a drawer (L, J, the rail, its ✕, Esc); leaving one with unsaved edits asks first. */
-  const toggleDrawer = useCallback(
-    async (drawer: Drawer) => {
-      if (await leaveDrawer()) arrange((now) => toggled(now, drawer))
+  /** Arranges the panels as `next` says; asks first when that closes an open drawer. */
+  const rearrange = useCallback(
+    async (next: (now: PanelArrangement) => PanelArrangement) => {
+      const now = panelsRef.current
+      if (next(now).drawer === now.drawer || (await leaveDrawer())) arrange(next)
     },
     [leaveDrawer],
   )
+  /** Opens or closes a drawer: L, J, the Dock, its ✕, Esc. */
+  const toggleDrawer = useCallback((drawer: Drawer) => rearrange((now) => toggled(now, drawer)), [rearrange])
+  const toggleOnThisMap = useCallback(() => rearrange(toggledOnThisMap), [rearrange])
+  const openFogEdge = useCallback(() => rearrange(openedFogEdge), [rearrange])
 
-  return { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer }
+  return { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer, toggleOnThisMap, openFogEdge }
 }

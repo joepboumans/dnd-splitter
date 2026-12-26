@@ -10,7 +10,7 @@ const GREEN: [number, number, number] = [60, 90, 60]
 
 const isMapGreen = (rgb: number[]) => rgb.every((v, i) => Math.abs(v - GREEN[i]) <= 6)
 
-test('an Inverse Area made from the right panel reveals everything outside its Shapes, and is hit outside them', () =>
+test('an Inverse Area made from the tool\'s options reveals everything outside its Shapes, and is hit outside them', () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(MAP.width, MAP.height, GREEN)]
     await dm.evaluate(async (bytes) => {

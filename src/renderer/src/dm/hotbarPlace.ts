@@ -1,16 +1,18 @@
 // Where the Hotbar (GLOSSARY), and what sits right above it, stands at the foot of the room between the panels. Pure.
 
-/** The Hotbar's width with every tool in one row (px); styles.css gives what is above it the same width. */
+/** The Hotbar's width with every tool in one row (px); what is above it gets the same width where there is room. */
 export const HOTBAR_WIDTH = 489
 /** The gap between the Hotbar and the room's edges (px); styles.css sets the same on `.hotbar-place`. */
 const MARGIN = 10
-/** What the Map's right-hand column takes: its widest box, the Fog Edge and Backdrop menu, and its margin (px). */
+/** The least width of what is above the Hotbar (px): its controls need it. */
+const MIN_OPTIONS = 280
+/** What the Send box takes at the right: 20 px more than its width, and its margin (px). */
 const CORNER = 310
 
 /**
  * The middle of the Hotbar, in px from the left edge of `area`, the room between the panels: the middle of the window,
- * or as near as the panels allow. `beside`: there is also room for the Map's right-hand column (the Send box) next to
- * it; else that column ends above the Hotbar.
+ * or as near as the panels allow. `beside`: there is also room for the Send box next to
+ * it; else the Dock's column, with the Send box at its foot, ends above the Hotbar.
  */
 export function hotbarPlace(windowWidth: number, area: { left: number; width: number }): { beside: boolean; middle: number } {
   const half = HOTBAR_WIDTH / 2
@@ -20,6 +22,20 @@ export function hotbarPlace(windowWidth: number, area: { left: number; width: nu
   const to = area.width - half - (beside ? CORNER : MARGIN)
   // Too narrow for one row: it takes all the room there is.
   return { beside, middle: from > to ? area.width / 2 : Math.min(Math.max(wanted, from), to) }
+}
+
+/**
+ * Where a tool's options or a Map box stand above a Hotbar with its middle at `middle`, in a `width` px wide room of which
+ * what is open under the Dock takes `under` px at the right: over that middle, or as near as fits, and narrower where it must, clear of
+ * the Send box too. `beside` is false where that is not possible: then the Dock's column, with the Send box, ends above them.
+ * In too little room they reach out to the left.
+ */
+export function optionsPlace(middle: number, width: number, under: number): { beside: boolean; left: number; width: number } {
+  const besideSendBox = width - CORNER + MARGIN
+  const beside = besideSendBox >= MIN_OPTIONS + 2 * MARGIN
+  const room = Math.min(width - under, beside ? besideSendBox : width)
+  const wide = Math.max(MIN_OPTIONS, Math.min(HOTBAR_WIDTH, room - 2 * MARGIN))
+  return { beside, left: Math.min(Math.max(middle - wide / 2, MARGIN), room - MARGIN - wide), width: wide }
 }
 
 /** The side padding that puts `middle` in the middle of what is left of a `width` px wide box. */

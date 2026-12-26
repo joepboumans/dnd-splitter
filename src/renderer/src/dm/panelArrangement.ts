@@ -1,19 +1,24 @@
-// What is open where on the DM View, and how wide: the drawer in the right panel's place, the Combat Tracker and the Fog
-// Edge and Backdrop menu. What the Details under the tracker show, and so whether they are open, follows the selection
-// (`detailView` in combatTrackerRules.ts). Pure; usePanelArrangement.ts holds it, App.tsx draws it.
+// What is open where on the DM View, and how wide: what is under the Dock and the Combat Tracker. What the Details under
+// the tracker show, and so whether they are open, follows the selection (`detailView` in combatTrackerRules.ts). Pure;
+// usePanelArrangement.ts holds it, App.tsx draws it.
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 
-/** The drawers that open in the right panel's place (ADR-0033). */
+/** The drawers the Dock opens (ADR-0033); the Notes can also float. */
 export type Drawer = 'library' | 'notes'
+
+/** What can be open under the Dock (GLOSSARY), one thing at a time (ADR-0038). */
+export type UnderDock = 'area' | 'onThisMap' | 'fogEdge' | Drawer
 
 export interface PanelArrangement {
   /** The open drawer, one at a time. */
   drawer: Drawer | null
-  /** Where the Notes drawer sits when open: docked in the right panel's place, or floating over the Map. */
+  /** Where the Notes drawer sits when open: docked under the Dock, or floating over the Map. */
   notesPane: NotesPane
-  /** Whether the Fog Edge and Backdrop menu is open; it leaves the Map in use. */
-  fogEdge: boolean
+  /** What else is open under the Dock: "On this Map", or the Fog Edge and Backdrop menu. Never with a docked drawer. */
+  panel: 'onThisMap' | 'fogEdge' | null
+  /** Whether Areas are selected, whose details cover what is open there, or are behind what the DM opened after that. */
+  area: 'front' | 'behind' | null
   /** Whether the Combat Tracker is open, and whether the DM closed it, which keeps it closed until they open it again. */
   tracker: { open: boolean; closedByDm: boolean }
   /** The panels' widths, open or not: the app's remembered ones, or the one being dragged. */
@@ -23,33 +28,60 @@ export interface PanelArrangement {
 export const initialArrangement: PanelArrangement = {
   drawer: null,
   notesPane: DEFAULT_NOTES_PANE,
-  fogEdge: false,
+  panel: null,
+  area: null,
   tracker: { open: false, closedByDm: false },
   widths: DEFAULT_PANEL_WIDTHS,
 }
 
-/** L, J, a drawer's button, its ✕ and Esc: opens a closed drawer, in the other one's place, and closes an open one. */
+const docked = ({ drawer, notesPane }: PanelArrangement): Drawer | null => (drawer === 'notes' && notesPane.floating ? null : drawer)
+
+/** What shows under the Dock, if anything: what the DM did last. Floating Notes are not there. */
+export function underDock(now: PanelArrangement): UnderDock | null {
+  const opened = docked(now) ?? now.panel
+  return now.area && (now.area === 'front' || !opened) ? 'area' : opened
+}
+
+/** Brings what was just opened in front of a selected Area. */
+const inFront = (now: PanelArrangement): PanelArrangement => ({ ...now, area: now.area && 'behind' })
+
+/** Areas were selected, or nothing of the kind is any more: their details cover what is open, and give it back. */
+export function selectAreas(now: PanelArrangement, selected: boolean): PanelArrangement {
+  return { ...now, area: selected ? 'front' : null }
+}
+
+/** L, J, a drawer's button, its ✕ and Esc: closes a drawer that shows, else opens it, in the other one's place. */
 export function toggleDrawer(now: PanelArrangement, drawer: Drawer): PanelArrangement {
-  return { ...now, drawer: now.drawer === drawer ? null : drawer }
+  const shows = now.drawer === drawer && (docked(now) === null || underDock(now) === drawer)
+  return shows ? { ...now, drawer: null } : openDrawer(now, drawer)
 }
 
 export function openDrawer(now: PanelArrangement, drawer: Drawer): PanelArrangement {
-  return { ...now, drawer }
+  const next = { ...now, drawer }
+  return docked(next) ? inFront({ ...next, panel: null }) : next
+}
+
+const openPanel = (now: PanelArrangement, panel: 'onThisMap' | 'fogEdge'): PanelArrangement => inFront({ ...now, panel, drawer: docked(now) ? null : now.drawer })
+
+/** The Dock's "On this Map" button. */
+export function toggleOnThisMap(now: PanelArrangement): PanelArrangement {
+  return underDock(now) === 'onThisMap' ? closePanel(now) : openPanel(now, 'onThisMap')
+}
+
+export function openFogEdge(now: PanelArrangement): PanelArrangement {
+  return openPanel(now, 'fogEdge')
+}
+
+/** Closes "On this Map" or the Fog Edge and Backdrop menu. */
+export function closePanel(now: PanelArrangement): PanelArrangement {
+  return { ...now, panel: null }
 }
 
 /** Docks the Notes drawer or floats it over the Map, whether or not it is open. */
 export function placeNotes(now: PanelArrangement, notesPane: NotesPane): PanelArrangement {
-  return { ...now, notesPane }
-}
-
-export function setFogEdge(now: PanelArrangement, fogEdge: boolean): PanelArrangement {
-  return { ...now, fogEdge }
-}
-
-/** The one panel on the right of the Map: a docked drawer, else the right panel. */
-export function rightPlace({ drawer, notesPane }: PanelArrangement): 'rightPanel' | 'libraryDrawer' | 'notesDrawer' {
-  if (drawer === 'library') return 'libraryDrawer'
-  return drawer === 'notes' && !notesPane.floating ? 'notesDrawer' : 'rightPanel'
+  const next = { ...now, notesPane }
+  const docks = now.drawer === 'notes' && now.notesPane.floating && !notesPane.floating
+  return docks ? openDrawer(next, 'notes') : next
 }
 
 /**

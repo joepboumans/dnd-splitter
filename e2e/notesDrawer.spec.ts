@@ -65,7 +65,7 @@ test('the Notes drawer pops out over the Map, moves, docks again when dropped on
       await notesButton.click()
       const drawer = notesDrawer(dm)
       const tree = drawer.getByRole('list', { name: 'Notes folder' })
-      // Docked: the Notes take the right panel's place.
+      // Docked: the Notes are under the Dock.
       await expect(drawer).toHaveClass(/docked/)
 
       // Picking a Note keeps the tree (#308); it folds to a thin bar and opens again from there.

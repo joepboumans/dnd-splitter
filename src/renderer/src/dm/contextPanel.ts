@@ -2,11 +2,6 @@ import type { AreaView, Command, DmViewModel, EffectMarkerView, ShapeInput } fro
 import type { Selection } from './selectTool'
 import type { Tool } from './tools/rail'
 
-export type PanelView =
-  | { kind: 'area'; area: AreaView }
-  | { kind: 'areas'; areas: AreaView[] }
-  | { kind: 'lists' }
-
 /** The Area a Shape drawn with Polygon or Rectangle goes into: the one selected Area, else none (a new Area). */
 function shapeTarget<A extends { id: string }>(areas: A[], selectedAreaIds: string[]): A | undefined {
   return selectedAreaIds.length === 1 ? areas.find((a) => a.id === selectedAreaIds[0]) : undefined
@@ -30,14 +25,9 @@ export function shapeCommand(shape: ShapeInput, areas: { id: string }[], selecte
   return { type: 'addArea', name: `Area ${areas.length + 1}`, shapes: [shape], inverse }
 }
 
-/**
- * What the DM View's right panel shows: the selected Areas if there are any, else the Areas and Effect Markers lists. A
- * selected Token, PC or Lair is shown in the Details under the Combat Tracker instead (ADR-0038, `detailView`).
- */
-export function panelView(model: Pick<DmViewModel, 'areas'>, selection: Selection): PanelView {
-  const areas = model.areas.filter((a) => selection.areaIds.includes(a.id))
-  if (areas.length === 1) return { kind: 'area', area: areas[0] }
-  return areas.length > 1 ? { kind: 'areas', areas } : { kind: 'lists' }
+/** The selected Areas, whose details open under the Dock (ADR-0038). */
+export function selectedAreas(model: Pick<DmViewModel, 'areas'>, selection: Selection): AreaView[] {
+  return model.areas.filter((a) => selection.areaIds.includes(a.id))
 }
 
 /** What sits right above the Hotbar: a selected Effect Marker's Map box, or a tool's options. */

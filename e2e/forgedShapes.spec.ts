@@ -255,7 +255,7 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
       }
       await expect(tracker.getByRole('button', { name: 'Next turn' })).toHaveCSS('box-shadow', 'none')
 
-      // A menu of the tracker, and one of the Tool Rail.
+      // A menu of the tracker, and one of the Hotbar.
       await tracker.getByLabel('Add PC', { exact: true }).click()
       const trackerMenu = tracker.locator('.tracker-menu[open] .tracker-menu-body')
       // "Init" is a word: in the wide number font its box would cut it short.

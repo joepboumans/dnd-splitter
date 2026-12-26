@@ -8,12 +8,12 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 
 The Map fills the DM View's window, and the panels lie over it; opening one never moves the Map. The Hotbar at the
 bottom centre holds undo and redo, then the tools. The options of the tool in hand show right above it, or the controls
-of the Effect Marker you just selected. The tool rail on the left opens the Combat Tracker, Library, Notes, Table View
-settings, File and Help. The Combat column beside it holds the Combat Tracker, with the Details of the selected Token or
-PC under it, or during Combat whose turn it is. The Map tabs are right of it. The Send box at the bottom right holds
-Revert and Send. The right panel shows the selected Areas, otherwise the lists of Areas and Effect Markers. Hover an icon
-to see its name, shortcut and how to use it. The **Help** button (? icon) at the bottom of the rail, or the `?` key,
-lists every shortcut and mouse control; Esc, `?` again or a click outside closes it.
+of the Effect Marker you just selected. The Dock at the top right has a button for On this Map (the lists of Areas and Effect
+Markers), the Combat Tracker, Library, Notes, Table View settings, File and Help. On this Map, the Library and the Notes
+open under it, one at a time, and so do the details of the Area you select, until you deselect it. The Combat column on
+the left holds the Combat Tracker, with the Details of the selected Token or PC under it, or during Combat whose turn it
+is. The Map tabs are right of it. The Send box at the bottom right holds Revert and Send. Hover an icon to see its name,
+shortcut and how to use it. The **Help** button (? icon) at the end of the Dock, or the `?` key, lists every shortcut and mouse control; Esc, `?` again or a click outside closes it.
 
 1. Open the **File** dialog (folder icon) and use **Import Map…** to load a PNG or JPG, or a Dungeondraft `.dd2vtt`
    file. The app reads the Grid Calibration from a `.dd2vtt` file. Then pick where to save the Project. The app
@@ -35,7 +35,7 @@ lists every shortcut and mouse control; Esc, `?` again or a click outside closes
    Shapes join it. Otherwise each new Shape makes a new Area. New Areas start hidden. A hidden Area's outline has small
    ticks on the side it hides, and an Inverse Area's outline is dashed.
 4. In play, double-click an Area to reveal or hide it with the **Select** tool (S, the default). A single click only
-   selects. Shift-click selects several Areas so you can reveal them together from the right panel. Drag empty space
+   selects. Shift-click selects several Areas so you can reveal them together from the panel under the Dock. Drag empty space
    to pan.
    On a Map with lots of cover, clear Fog by hand instead with the **Fog** tool (F): drag a Grid-snapped rectangle,
    or press F again for the round **Fog brush** (drag to paint, click for one circle, `[` and `]` for its size).
@@ -99,7 +99,7 @@ lists every shortcut and mouse control; Esc, `?` again or a click outside closes
    list tags Areas that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and
    leaves Effect Markers as they are.
 
-9. **Library** (books icon in the tool rail, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
+9. **Library** (books icon in the Dock, or L) opens a drawer under the Dock that lists your monsters and NPCs as Stat
    Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
    laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button
    picks another Library folder; the app remembers it. Edit `library.json` in that folder by hand (see

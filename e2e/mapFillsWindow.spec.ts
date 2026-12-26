@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { closeLibrary, closeNotes, combatColumn, combatColumnResizer, hotbar, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, pickTool, rightPanel, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, toolRail, turnBox } from './dmPanels'
+import { closeLibrary, closeNotes, combatColumn, combatColumnResizer, hotbar, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, closeOnThisMap, pickTool, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox } from './dmPanels'
 import { mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -15,6 +15,7 @@ const SIZES = [[1280, 800], [1910, 1070]] as const
 
 type Box = { x: number; y: number; width: number; height: number }
 const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!
+const right_ = (b: Box) => b.x + b.width
 const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
 const tabs = (dm: Page) => dm.locator('.map-tabs')
 const row = (dm: Page, name: string) => tracker(dm).getByRole('listitem').filter({ hasText: name })
@@ -46,9 +47,11 @@ async function mapNow(dm: Page) {
 }
 
 /** What the panels on each side leave of the window, read from their boxes. */
-async function uncovered(dm: Page, { left, right }: { left: Locator; right: Locator }): Promise<Box> {
-  const [l, r, t, h] = [await box(left), await box(right), await box(tabs(dm)), await box(hotbar(dm))]
-  return { x: l.x + l.width, y: t.y + t.height, width: r.x - l.x - l.width, height: h.y - t.y - t.height }
+async function uncovered(dm: Page, { left, right }: { left?: Locator; right?: Locator } = {}): Promise<Box> {
+  const [t, d, h] = [await box(tabs(dm)), await box(dock(dm)), await box(hotbar(dm))]
+  const x = left ? right_(await box(left)) : 0
+  const y = Math.max(t.y + t.height, d.y + d.height)
+  return { x, y, width: (right ? (await box(right)).x : await dm.evaluate(() => innerWidth)) - x, height: h.y - y }
 }
 
 function expectInside(inner: Box, outer: Box) {
@@ -97,9 +100,13 @@ for (const size of SIZES)
         const stays = async (what: string) => expect(await mapNow(dm), what).toEqual(before)
         const resizer = (name: string) => dm.getByRole('separator', { name: `Resize the ${name}` })
 
-        await dragBy(dm, resizer('right panel'), -60)
-        await expect.poll(async () => (await box(rightPanel(dm))).width).toBeCloseTo(390, 0)
-        await stays('right panel wider')
+        await openOnThisMap(dm)
+        await stays('On this Map open')
+        await dragBy(dm, dm.getByRole('separator', { name: 'Resize what is under the Dock' }), -60)
+        await expect.poll(async () => (await box(onThisMap(dm))).width).toBeCloseTo(390, 0)
+        await stays('On this Map wider')
+        await closeOnThisMap(dm)
+        await stays('On this Map closed')
 
         await pickTool(dm, 'Fog')
         await expect(toolOptions(dm, 'Fog')).toBeVisible()
@@ -166,7 +173,7 @@ for (const size of SIZES)
   test(`the Map is fitted to what the panels leave free of a ${size.join('x')} window, until the DM pans or zooms`, () =>
     withApp(async (app, dm) => {
       await openMap(app, dm, size)
-      await expectFitted(dm, await uncovered(dm, { left: toolRail(dm), right: rightPanel(dm) }))
+      await expectFitted(dm, await uncovered(dm))
       if (shots) await dm.screenshot({ path: `${shots}/fitted-${size[0]}.png` })
 
       // A panel leaves the Map alone; the next size of the window fits it beside that panel.
@@ -223,7 +230,7 @@ for (const size of SIZES)
         for (const [name, [x, y]] of Object.entries(places)) {
           await row(dm, name).click()
           await expect(selectedDetails(dm)).toContainText(name)
-          const area = await uncovered(dm, { left: combatColumn(dm), right: drawer ? libraryDrawer(dm) : rightPanel(dm) })
+          const area = await uncovered(dm, { left: combatColumn(dm), right: drawer ? libraryDrawer(dm) : undefined })
           await expect.poll(async () => {
             const t = await tokenBox(dm, x, y)
             // One wider than the room there is stands in its middle.
@@ -274,10 +281,11 @@ test('clicks, wheels and drags between the panels reach the Map; those on a pane
     await expect.poll(async () => (await mapNow(dm)).map.width).toBeGreaterThan(1600)
     const before = await mapNow(dm)
 
+    await openOnThisMap(dm)
     // On the panels: no pan, no zoom, and the selection stays.
     await dm.mouse.click(middle.x, middle.y)
     await expect(selectedDetails(dm)).toContainText('Goblin 1')
-    for (const panel of [toolRail(dm), hotbar(dm), tracker(dm), selectedDetailsBox(dm), rightPanel(dm), tabs(dm)]) {
+    for (const panel of [dock(dm), hotbar(dm), tracker(dm), selectedDetailsBox(dm), onThisMap(dm), tabs(dm)]) {
       const b = await box(panel)
       const at = { x: b.x + b.width - 12, y: b.y + b.height - 6 }
       expect(await topAt(dm, at)).not.toBe('CANVAS')
@@ -290,14 +298,14 @@ test('clicks, wheels and drags between the panels reach the Map; those on a pane
       expect(await mapNow(dm)).toEqual(before)
     }
     // Each has a background of its own, so the Map does not show through.
-    for (const panel of [toolRail(dm), hotbar(dm), tracker(dm), selectedDetailsBox(dm), rightPanel(dm), tabs(dm)]) await expect(panel).toHaveCSS('background-color', 'rgb(24, 24, 37)')
+    for (const panel of [dock(dm), hotbar(dm), tracker(dm), selectedDetailsBox(dm), onThisMap(dm), tabs(dm)]) await expect(panel).toHaveCSS('background-color', 'rgb(24, 24, 37)')
 
     // Nor between two that touch.
     const [left, details] = [await box(tracker(dm)), await box(selectedDetailsBox(dm))]
     expect(details.y).toBeCloseTo(left.y + left.height, 1)
 
     // Between them, up to the resize edge of a panel and down to the Hotbar: the Map.
-    const gap = await uncovered(dm, { left: combatColumn(dm), right: rightPanel(dm) })
+    const gap = await uncovered(dm, { left: combatColumn(dm), right: onThisMap(dm) })
     const spots = [{ x: gap.x + 8, y: gap.y + 4 }, { x: gap.x + 8, y: gap.y + gap.height - 3 }, { x: gap.x + gap.width - 8, y: gap.y + gap.height / 2 }, { x: gap.x + gap.width - 8, y: gap.y + 4 }]
     for (const at of spots) expect(await topAt(dm, at), JSON.stringify(at)).toBe('CANVAS')
     // Past the shadows of the Combat column and of the Hotbar.
@@ -374,6 +382,7 @@ test('dialogs lie above every panel', () =>
     }
     await row(dm, 'Goblin 1').click()
     await expect(selectedDetails(dm)).toBeVisible()
+    await openOnThisMap(dm)
     const aboveAll = async (open: () => Promise<Locator>, panels: Locator[]) => {
       const boxes = await Promise.all(panels.map(box))
       const dialog = await open()
@@ -385,9 +394,9 @@ test('dialogs lie above every panel', () =>
       await dm.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
     }
-    const fixed = [toolRail(dm), hotbar(dm), tabs(dm), tracker(dm), selectedDetailsBox(dm), dm.getByRole('region', { name: 'Send box' })]
-    await aboveAll(() => openFile(dm), [...fixed, rightPanel(dm)])
-    await aboveAll(() => openHelp(dm), [...fixed, rightPanel(dm)])
+    const fixed = [dock(dm), hotbar(dm), tabs(dm), tracker(dm), selectedDetailsBox(dm), dm.getByRole('region', { name: 'Send box' })]
+    await aboveAll(() => openFile(dm), [...fixed, onThisMap(dm)])
+    await aboveAll(() => openHelp(dm), [...fixed, onThisMap(dm)])
     await openLibrary(dm)
     await aboveAll(startsCombat, [...fixed, libraryDrawer(dm)])
     await openNotes(dm)

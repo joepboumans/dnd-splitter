@@ -1,4 +1,4 @@
-/** The DM View's resizable side panels (ADR-0014, ADR-0015): app settings, not Project data. `combatTracker` is the whole Combat column. */
+/** The DM View's resizable side panels (ADR-0014, ADR-0015): app settings, not Project data. `combatTracker` is the whole Combat column, `rightPanel` "On this Map" and a selected Area's details, under the name settings files have had since the right panel. */
 export type ResizablePanel = 'rightPanel' | 'libraryDrawer' | 'notesDrawer' | 'combatTracker'
 
 const PANELS: ResizablePanel[] = ['rightPanel', 'libraryDrawer', 'notesDrawer', 'combatTracker']
@@ -30,7 +30,7 @@ export function clampPanelWidth(width: number, panel?: ResizablePanel): number {
 
 /**
  * The width of `panel` after the DM dragged its inner edge `dx` CSS pixels to the right from where it was
- * `startWidth` wide. The right panel's and the drawers' inner edge is their left one, so they widen when dragged
+ * `startWidth` wide. What the Dock opens has its inner edge is their left one, so they widen when dragged
  * left; the Combat column's is its right one.
  */
 export function draggedPanelWidth(panel: ResizablePanel, startWidth: number, dx: number): number {

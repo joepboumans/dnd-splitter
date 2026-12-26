@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
-import { fileDialog, hotbar, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, toolRail } from './dmPanels'
+import { fileDialog, hotbar, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -65,7 +65,7 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     }
     expect(bottom).toBeLessThanOrEqual(menuBox.y + menuBox.height)
     expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(await dm.evaluate(() => window.innerHeight))
-    const themeColour = await toolRail(dm).evaluate((el) => getComputedStyle(el).backgroundColor)
+    const themeColour = await dock(dm).evaluate((el) => getComputedStyle(el).backgroundColor)
     await expect(menu).toHaveCSS('background-color', themeColour)
     if (shots) await dm.screenshot({ path: `${shots}/map-tab-menu.png` })
 
