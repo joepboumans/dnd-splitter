@@ -376,6 +376,7 @@ _Avoid_: Ally, neutral, companion
 **Combat Tracker**:
 The list at the top of the Combat column on the DM View, with a row for every Token and PC, at all times. During Combat it
 is the turn order, with the Round in its header and Previous and Next turn at its foot (ADR-0015, ADR-0033, ADR-0038).
+A row is one line with initiative, name, AC and HP; under it a monster has its six saves and its reaction.
 Closed during Combat, it leaves the Turn bar.
 _Avoid_: Tracker Bar, initiative list, Tokens list
 
