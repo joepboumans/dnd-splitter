@@ -1469,17 +1469,28 @@ test('all ten built-in Marker Textures work for a damage type, in their own colo
     const lightness = (pixels: number[][]) => pixels.reduce((sum, p) => sum + Math.max(...p), 0) / pixels.length
 
     const black = (pixels: number[][]) => pixels.filter((p) => Math.max(...p) < 40).length / pixels.length
-    await choose()
-    await dm.waitForTimeout(1200)
+    type Reading = Awaited<ReturnType<typeof read>>
+    /**
+     * The finished picture: as `is` says, and the same twice in a row, as the clock stands still; a graphics card may
+     * keep changing a few pixels by one step. Without one the shaders can take over 10 s to compile; until then a reading
+     * takes seconds, fails, or shows markers half drawn.
+     */
+    const finished = async (what: string, is: (seen: Reading) => boolean) => {
+      let seen: Reading | undefined
+      await expect(async () => {
+        const before = seen
+        const now = (seen = await read(what))
+        expect(is(now), `${what} is drawn on both screens`).toBe(true)
+        const same = before && screens.every((screen) => now[screen].every((band, i) => changed(before[screen][i], band) < 0.5))
+        expect(same, `${what} is drawn in full`).toBe(true)
+      }).toPass({ timeout: 45_000, intervals: [0] })
+      return seen!
+    }
     await textureClock([dm, player], 1000)
-    // Without a graphics card the textures take longer to be there; Darkness is the last to be drawn in full.
-    let first = await read('original')
-    await expect.poll(async () => {
-      first = await read('original')
-      return Math.min(...screens.map((screen) => black(first[screen][8])))
-    }, 'Darkness is black on both screens').toBeGreaterThan(0.4)
+    await choose()
+    const first = await finished('original', (seen) => screens.every((screen) => black(seen[screen][8]) > 0.4))
     await choose(BLUE)
-    const blue = await read('blue')
+    const blue = await finished('blue', (seen) => screens.every((screen) => changed(first[screen][0], seen[screen][0]) > 5))
     for (const screen of screens) {
       names.forEach((name, i) => {
         const [before, after] = [first[screen][i], blue[screen][i]]
