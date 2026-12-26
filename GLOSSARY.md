@@ -29,13 +29,17 @@ Discarding all Unsent Changes so the DM View matches what players see again. Rev
 _Avoid_: Reset, discard, rollback
 
 **Map box**:
-A small box that floats centred at the bottom of the Map on the DM View, holding the controls of the thing selected on the Map, such as an Effect Marker. It covers the Map only while that thing is selected and closes with ✕, Esc or a click on empty Map. Its pop-ups open above it. When the Map's column is too narrow for it beside the Send box, it docks as a full-width strip under the Map instead. Only one Map box shows at a time. Players never see it.
+A small box right above the Hotbar on the DM View, holding the controls of the thing selected on the Map, such as an Effect Marker. It shows only while that thing is selected and closes with ✕, Esc or a click on empty Map. Taking another tool shows that tool's options there instead: one thing at a time, what the DM did last. Its pop-ups open above it. Players never see it.
 _Avoid_: Popup, toolbar, HUD, floating panel, bar
 
+**Free area**:
+What the fixed panels leave uncovered of the Map, which fills the whole window of the DM View. The Map is fitted to it, and a click on a Combat Tracker row brings its Token into it. Floating windows don't count (ADR-0038).
+_Avoid_: Map column, visible area, viewport
+
 **Hotbar**:
-The bar of tools at the bottom centre of the DM View, with Undo and Redo. The options of the tool in hand sit right above
-it. It takes the place of the Tool Rail in the floating layout (ADR-0038).
-_Avoid_: Tool Rail (the bar on the left it replaces), toolbar, action bar
+The bar at the bottom centre of the DM View with Undo and Redo, then the tools. The options of the tool in hand, or a
+Map box, sit right above it. When the panels leave too little room it moves aside or wraps (ADR-0038).
+_Avoid_: Tool Rail (the bar on the left, which only opens panels and dialogs until the Dock replaces it), toolbar, action bar
 
 **Dock**:
 The row of buttons at the top right of the DM View that open the Combat Tracker, the lists of what is on this Map, the
@@ -43,7 +47,7 @@ Vault, Settings, File and Help. What they open appears under it or floats (ADR-0
 _Avoid_: Menu bar, top bar, Tool Rail
 
 **Send box**:
-The box that floats in the Map's bottom-right corner on the DM View: how many Unsent Changes there are and what they are, with Send, Revert, Undo and Redo, or why Send can't be used. It shrinks to a small pill when players see everything (ADR-0033). Players never see it.
+The box at the bottom right of the DM View, one line (ADR-0038): how many Unsent Changes there are, Revert, Send, and the Table Zoom, which is amber when it is not 1×. Pointing at the count shows what the Unsent Changes are, or why they can't be Sent. With the Table View window hidden, Show Table View is in Send's place. When players see everything it shrinks to a pill that keeps the Table Zoom. Undo and Redo are in the Hotbar. Players never see it.
 _Avoid_: Send bar, top bar, toolbar, status box
 
 **Theme**:
@@ -272,7 +276,7 @@ _Avoid_: Creature, entity, unit
 
 **Character Sheet**:
 A copy of what a player's More Purple More Better sheet holds (stats, saves, skills, attacks, features and spells),
-attached to a PC so the DM can read it in its Detail window. The DM imports it from the sheet's PDF and imports it again
+attached to a PC so the DM can read it in its Details. The DM imports it from the sheet's PDF and imports it again
 when the player levels up; the Charges spent and the spells the DM ticked as prepared stay. Players never see it here;
 they keep their own sheets. It has no HP to track.
 _Avoid_: Stat Block (which is a monster's), character, PC sheet
@@ -365,30 +369,26 @@ Strip.
 _Avoid_: Ally, neutral, companion
 
 **Combat Tracker**:
-The list on the left of the DM View with a row for every Token and PC, at all times. During Combat it is the turn
-order, with the Round in its header and Previous and Next turn at its foot (ADR-0015, ADR-0033).
+The list at the top of the Combat column on the DM View, with a row for every Token and PC, at all times. During Combat it
+is the turn order, with the Round in its header and Previous and Next turn at its foot (ADR-0015, ADR-0033, ADR-0038).
 _Avoid_: Tracker Bar, initiative list, Tokens list
 
-**Detail window**:
-The window that opens right of the Combat Tracker for the selected Combatant or Token: its full Stat Block and the
-controls a row has no room for.
-_Avoid_: Combatant panel, expanded row
-
 **Turn box**:
-The box that floats in the Map's top-right corner on the DM View during Combat and shows what the DM can do this turn:
-the active Combatant, its Actions and Traits, one line each, or for a PC its Combat options, and every Legendary and Lair action, one line each. A turn change shows it
-instead of opening the Detail window (ADR-0024, ADR-0033).
+The box under the Combat Tracker in the Combat column during Combat that shows what the DM can do this turn: the active
+Combatant, its Actions and Traits, one line each, or for a PC its Combat options, and every Legendary and Lair action,
+one line each. The Details take its place while something is selected; a turn change never selects anything (ADR-0024,
+ADR-0038).
 _Avoid_: Turn banner, turn card, action bar
 
 **Combat column**:
-The one panel on the left of the DM View in the floating layout: the Combat Tracker, and under it the Turn box and the
-Details, one tab each (ADR-0038).
+The one panel on the left of the DM View: the Combat Tracker, and under it the Turn box or the Details. With the Combat
+Tracker closed it holds only the lower part, and goes when there is none (ADR-0038).
 _Avoid_: Left panel, sidebar
 
 **Details**:
-The tab under the Combat Tracker for the selected Token or Combatant: its full Stat Block and the controls a row has no
-room for. It takes the place of the Detail window in the floating layout (ADR-0038).
-_Avoid_: Detail window (the window it replaces), selection panel
+The part of the Combat column for the selected Token or Combatant: its full Stat Block, or a PC's Character Sheet, and the
+controls a row has no room for. It takes the Turn box's place until the DM deselects (ADR-0038).
+_Avoid_: Detail window (the window it replaced), selection panel, Combatant panel, expanded row
 
 **Start combat screen**:
 The dialog Start combat opens: who takes part, initiatives sorted highest first (monsters pre-rolled, PCs typed, the

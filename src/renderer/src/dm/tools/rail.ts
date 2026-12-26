@@ -2,10 +2,10 @@ import { CircleIcon, CubeIcon, MinusIcon } from '@phosphor-icons/react'
 import type { EffectKind } from '../../../../core/types'
 import { ConeIcon, type InterfaceIcon } from '../keptLucideIcons'
 
-/** A tool in the DM View's tool rail. Each Effect Marker kind is its own tool. */
+/** A tool in the DM View's Hotbar. Each Effect Marker kind is its own tool. */
 export type Tool = 'select' | 'tableViewRect' | 'path' | 'ping' | 'ruler' | 'polygon' | 'rectangle' | 'corners' | FogTool | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
 
-/** The Fog tool's two modes (ADR-0030): one rail button and key F, which switches between them. */
+/** The Fog tool's two modes (ADR-0030): one Hotbar button and key F, which switches between them. */
 export type FogTool = 'fogRectangle' | 'fogBrush'
 
 export interface ToolInfo {
@@ -16,17 +16,17 @@ export interface ToolInfo {
   hint: string
 }
 
-/** The Effect Marker tools, in rail order, which is also the order M cycles through them. */
+/** The Effect Marker tools, in Hotbar order, which is also the order M cycles through them. */
 export const MARKER_TOOLS: readonly EffectKind[] = ['sphere', 'cone', 'line', 'cube']
 
 export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone: 'Cone', line: 'Line', cube: 'Cube' }
 
-/** The icon for each kind of Effect Marker, on the rail and wherever a marker is listed. */
+/** The icon for each kind of Effect Marker, in the Hotbar and wherever a marker is listed. */
 export const MARKER_ICONS: Record<EffectKind, InterfaceIcon> = { sphere: CircleIcon, cone: ConeIcon, line: MinusIcon, cube: CubeIcon }
 
 const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Then it is back to Select with the new marker selected; hold Alt as you let go to keep the tool. To place a Spell, find it in the Spells tab of the Library (L). Esc returns to Select.'
 
-/** The Fog tool, on the rail as its Fog rectangle mode, the one it starts in. */
+/** The Fog tool, in the Hotbar as its Fog rectangle mode, the one it starts in. */
 const FOG_INFO: ToolInfo = {
   tool: 'fogRectangle',
   name: 'Fog',
@@ -34,7 +34,7 @@ const FOG_INFO: ToolInfo = {
   hint: 'Drag to clear Fog without an Area; Shift+drag brushes Fog back over Clearings (never over a revealed Area). Press F again to switch between Fog rectangle (snaps to the Grid) and Fog brush (a click clears one circle; [ and ] change its size).',
 }
 
-/** The rail's tools top to bottom, in groups: what the DM uses during play (ADR-0033). */
+/** The one list of tools (ADR-0038): the Hotbar's, left to right in groups, and their keys and help: what the DM uses during play (ADR-0033). */
 export const RAIL_GROUPS: ToolInfo[][] = [
   [
     { tool: 'select', name: 'Select', key: 's', hint: 'Click an Area, Token or Effect Marker to select it; Shift-click to select several. Double-click an Area to reveal/hide it. Drag to pan; drag a Token or Effect Marker to move it (Shift: Off-Grid). A click on several Tokens or Effect Markers opens the Stack picker; Alt+click picks the Effect Marker under a Token.' },
@@ -61,7 +61,7 @@ export const RAIL_GROUPS: ToolInfo[][] = [
 
 const ALL_TOOLS = RAIL_GROUPS.flat()
 
-/** Placing Tokens is not on the rail: it starts from a Stat Block in the Library and Esc ends it. */
+/** Placing Tokens is not in the Hotbar: it starts from a Stat Block in the Library and Esc ends it. */
 const PLACE_TOKEN: ToolInfo = {
   tool: 'token',
   name: 'Place Token',
@@ -70,7 +70,7 @@ const PLACE_TOKEN: ToolInfo = {
 }
 
 /**
- * Placing an area is not on the rail either: it starts from a "place" button on a Token's Stat Block (ADR-0013) or from
+ * Placing an area is not in the Hotbar either: it starts from a "place" button on a Token's Stat Block (ADR-0013) or from
  * a Spell placed from the Spell search in the Library drawer (ADR-0022, ADR-0031).
  */
 const PLACE_AREA: ToolInfo = {
@@ -80,7 +80,7 @@ const PLACE_AREA: ToolInfo = {
   hint: 'Cones and lines start at the Token that casts them and point at the mouse; everything else, and all from a PC’s Combat options, follows the mouse (Shift: Off-Grid). Click to drop it, then turn a cone or line by the handle at its end. Esc cancels, back to the tool you were using when you placed a Spell.',
 }
 
-/** Setting up a Map is not on the rail: both start from the ▾ menu on its Map tab, and Esc ends them (#345). */
+/** Setting up a Map is not in the Hotbar: both start from the ▾ menu on its Map tab, and Esc ends them (#345). */
 export const MAP_SETUP_TOOLS = [
   {
     tool: 'pieces',
@@ -93,14 +93,9 @@ export const MAP_SETUP_TOOLS = [
 
 export type MapSetupTool = (typeof MAP_SETUP_TOOLS)[number]['tool']
 
-/** Whether the tool sets up a Map, which it does with its options in the right panel. */
-export function isMapSetupTool(tool: Tool): tool is MapSetupTool {
-  return MAP_SETUP_TOOLS.some((t) => t.tool === tool)
-}
-
 const OFF_RAIL: ToolInfo[] = [PLACE_TOKEN, PLACE_AREA, ...MAP_SETUP_TOOLS]
 
-/** What a tool is called and how to use it, on the rail or not. */
+/** What a tool is called and how to use it, in the Hotbar or not. */
 export function railToolInfo(tool: Tool): ToolInfo {
   if (isFogTool(tool)) return FOG_INFO
   return [...ALL_TOOLS, ...OFF_RAIL].find((t) => t.tool === tool)!
@@ -123,11 +118,6 @@ export function isMarkerTool(tool: Tool): tool is EffectKind {
 /** Whether the tool draws Shapes, which go into the one selected Area or a new one. */
 export function drawsShape(tool: Tool): boolean {
   return tool === 'polygon' || tool === 'rectangle'
-}
-
-/** Whether the right panel shows the tool's own options even with a selection, because the tool never acts on it. */
-export function keepsOwnPanel(tool: Tool): boolean {
-  return tool === 'calibrate' || tool === 'pieces' || tool === 'tableViewRect' || tool === 'token' || tool === 'area' || isFogTool(tool)
 }
 
 /** The tool a shortcut key switches to, or null if the key is not a tool shortcut. */

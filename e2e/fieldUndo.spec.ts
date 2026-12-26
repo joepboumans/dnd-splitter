@@ -3,7 +3,7 @@ import { selectedDetails } from './dmPanels'
 import { openNarrowCombatTracker, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-/** A Map with two Goblins; returns a way to open one in the Detail window and the Detail window itself. */
+/** A Map with two Goblins; returns a way to open one in the Details and the Details themselves. */
 async function twoGoblins(dm: Page) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   const tracker = await openNarrowCombatTracker(dm)

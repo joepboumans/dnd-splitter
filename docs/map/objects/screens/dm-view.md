@@ -10,7 +10,7 @@ description: "The DM window: full Map and all controls."
 
 # DM View
 
-The DM's window: the whole Open Map, the tool rail, panels and drawers (`App` in `src/renderer/src/dm/App.tsx`,
+The DM's window: the whole Open Map, the Hotbar, panels and drawers (`App` in `src/renderer/src/dm/App.tsx`,
 loaded from `dm.html`).
 
 ## Why this shape
@@ -18,34 +18,37 @@ loaded from `dm.html`).
 It holds no Project state of its own. It sends Commands over IPC and draws the `DmViewModel` that main broadcasts
 after each one (not after each step of a marker or Ruler drag, which only players need), so a crash or reload loses
 nothing. Only drag previews are local, and they use the same `grid.ts` as Session so they match what is stored. No top
-bar (ADR-0033): tools sit on the rail.
+bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 
 ## Shape
 
 - `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
 - What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
-  opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Detail window is
-  open while the selection has something to show in it (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
+  opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Details are
+  open, in the Turn box's place, while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
 - Keyboard handler in `App.tsx`, with the help overlay's list above it (`HELP_SECTIONS`); the tool rows in that list come
-  from the rail (`toolHelp` in `src/renderer/src/dm/help.ts`).
-- Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`. Map Pieces and Calibrate
-  (`MAP_SETUP_TOOLS`) are off the rail, in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
-- Those two are only used with their options in view: a drawer opening in the right panel's place goes back to Select,
-  and picking them asks first when the drawer it closes has unsaved edits (`showRightPanel`).
+  from the tools' own list (`toolHelp` in `src/renderer/src/dm/help.ts`).
+- Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`, drawn by `src/renderer/src/dm/Hotbar.tsx`
+  after Undo and Redo. Map Pieces and Calibrate (`MAP_SETUP_TOOLS`) are not in the Hotbar but in each Map tab's menu (`src/renderer/src/dm/MapTabs.tsx`).
+- One thing at a time sits right above the Hotbar: the options of the tool in hand, or the Map box of an Effect
+  Marker selected after it (`aboveHotbar` in `src/renderer/src/dm/contextPanel.ts`). No drawer takes its place.
+- Where the Hotbar goes between the panels: `src/renderer/src/dm/hotbarPlace.ts`. It is centred with padding, never with
+  a CSS transform: that would move its fixed menu.
 - Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
   `src/renderer/src/dm/escape.ts` says what it does, and with focus in a drawer it closes the drawer. Every way to leave
   a drawer asks through `leaveDrawer`.
-- When a panel or a resize of the window changes the Map's column, `MapView` (`onHostResize`) fits the Map again until
-  the DM pans or zooms; then the view keeps its place in the column (`src/renderer/src/dm/stableView.ts`). A press on
-  the Map holds it still until the drag ends, or after a click until `DOUBLE_CLICK_MS` has passed (`settleView`, #216).
+- The Map fills the window (`.map-host`) and the panels lie over it in `.frame`, which lets clicks between them through
+  (ADR-0038). No panel moves the Map. `MapView` fits it when it opens and when the window changes size, until the DM pans
+  or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).
+- Both use the free area: `src/renderer/src/dm/freeArea.ts` lists the fixed panels and the edge each takes its room from
+  (`FIXED_PANELS`), and measures them as drawn. A new or moved fixed panel changes that list.
 - Theme applied from settings (`applyTheme`).
 
 Citations: `src/renderer/src/dm/App.tsx:76`, `:306`, `:312`, `:405`, `:601`, `:732`, `:737`, `:847`, `:924`, `:974`;
 `src/renderer/src/dm/panelArrangement.ts:10`, `:54`, `:63`; `src/renderer/src/dm/usePanelArrangement.ts:20`, `:28`, `:37`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:24`;
 `src/renderer/src/dm/MapTabs.tsx:150`; `src/main/index.ts:391`, `:117`;
-`src/renderer/src/dm/MapView.ts:56`, `:470`, `:500`, `:515`, `:558`; `src/renderer/src/dm/stableView.ts:16`, `:24`,
-`:32`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`;
+`src/renderer/src/dm/MapView.ts` (`fitMap`, `panelsDrawn`, `showToken`); `src/renderer/src/dm/freeArea.ts`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`;
 `src/core/types.ts:975`.
 
 ## Connected to

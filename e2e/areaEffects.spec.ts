@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { selectedDetails } from './dmPanels'
+import { readUnsent, selectedDetails } from './dmPanels'
 import { mapFit, mapPoint, openNarrowCombatTracker, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 import type { StatBlock } from '../src/core/library'
@@ -97,7 +97,7 @@ test("the DM gives a placed marker a duration like a Condition's: the end of a c
     await expect.poll(playersSee).toEqual([cone])
   }))
 
-test("the Turn box shows the active monster's actions in the Map's top-right corner, and its Place puts the area on the Map", () =>
+test("the Turn box shows the active monster's actions under the Combat Tracker, and its Place puts the area on the Map", () =>
   withApp(async (app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     await openNarrowCombatTracker(dm)
@@ -117,7 +117,6 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
     const player = await windowFor(app, 'player.html')
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(700)
-    // Measured before the Turn box opens: it floats over the Map, so the Map stays where it is on screen.
     const { onPage } = await mapFit(dm)
     const turnBox = dm.getByRole('region', { name: 'Turn box' })
     await expect(turnBox).toHaveCount(0)
@@ -132,22 +131,18 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
     const actions = turnBox.getByRole('region', { name: 'Actions' })
     await expect(actions).toContainText('Fire Breath (Recharge 5–6) 63 (18d6) fire · DC 21 Dexterity')
 
-    // It floats in the Map's top-right corner, 280 px wide, above the Send box, here a pill. The Map starts right under
-    // the Map tabs.
+    // It is right under the Combat Tracker and as wide, left of the free Map. That starts right under the Map tabs.
     const box = (await turnBox.boundingBox())!
-    const mapBox = (await dm.locator('.map-host').boundingBox())!
+    const mapBox = (await dm.locator('.map-gap').boundingBox())!
     const tabs = (await dm.locator('.map-tabs').boundingBox())!
+    const above = (await dm.getByRole('complementary', { name: 'Combat Tracker' }).boundingBox())!
     expect(mapBox.y).toBeCloseTo(tabs.y + tabs.height, 0)
     expect(box.width).toBeCloseTo(280, 0)
-    expect(box.y).toBeGreaterThan(mapBox.y)
-    expect(box.y).toBeLessThan(mapBox.y + 20)
-    expect(mapBox.x + mapBox.width - (box.x + box.width)).toBeGreaterThan(0)
-    expect(mapBox.x + mapBox.width - (box.x + box.width)).toBeLessThan(20)
-    const sendBox = dm.getByRole('region', { name: 'Send box' })
-    const pill = (await sendBox.boundingBox())!
-    expect(box.y + box.height).toBeLessThanOrEqual(pill.y)
+    expect(box.x).toBeCloseTo(above.x, 0)
+    expect(Math.abs(box.y - (above.y + above.height))).toBeLessThan(1)
+    expect(box.x + box.width).toBeLessThan(mapBox.x)
 
-    // A click on the line shows its full text over the Map; a click on that closes it. The Turn box keeps its height.
+    // A click on the line shows its full text; a click on that closes it. The Turn box keeps its height.
     const popover = dm.getByRole('dialog', { name: 'Fire Breath (Recharge 5–6)' })
     await actions.getByRole('button', { name: /^Fire Breath/ }).click()
     await expect(popover).toContainText('The dragon exhales fire in a 60-foot cone.')
@@ -157,7 +152,7 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
 
     // Place in the Turn box places the cone from the dragon's Token, as the Stat Block's does.
     await actions.getByRole('button', { name: 'Place Fire Breath' }).click()
-    const below = onPage(385, 650)
+    const below = onPage(385, 580)
     await dm.mouse.move(below.x, below.y, { steps: 2 })
     await dm.mouse.click(below.x, below.y)
     await expect(dm.getByRole('region', { name: 'Selected Effect Marker' })).toBeVisible()
@@ -165,21 +160,22 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
       { label: 'Fire Breath', kind: 'cone', rotation: 90 },
     ])
 
-    // On a short Map its lines scroll inside it, and it reaches down to just above the pill.
+    // In a short window its lines scroll inside it, and it reaches down to just above the window's foot.
     await app.evaluate(({ BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
       win.unmaximize()
       win.setFullScreen(false)
-      win.setSize(1280, 280)
+      win.setSize(1280, 320)
     })
-    await expect.poll(() => dm.evaluate(() => window.outerHeight)).toBe(280)
+    await expect.poll(() => dm.evaluate(() => window.outerHeight)).toBe(320)
     await expect.poll(() => turnBox.locator('.turn-lines').evaluate((lines) => lines.scrollHeight > lines.clientHeight)).toBe(true)
     const short = (await turnBox.boundingBox())!
-    const shortPill = (await sendBox.boundingBox())!
-    expect(short.y + short.height).toBeLessThanOrEqual(shortPill.y)
-    expect(short.y + short.height).toBeGreaterThan(shortPill.y - 20)
+    const foot = await dm.evaluate(() => innerHeight)
+    expect(short.y + short.height).toBeLessThan(foot)
+    expect(short.y + short.height).toBeGreaterThan(foot - 20)
 
-    // A long Unsent line wraps and makes the Send box taller; the Turn box still stops above it.
+    // With much unsent and off Table Scale, the Send box stays clear of it.
+    const sendBox = dm.getByRole('region', { name: 'Send box' })
     await dm.evaluate(async () => {
       const api = window.dndSplitter
       await api.dispatch({ type: 'addArea', name: 'Pit', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 70, y: 70 } }] })
@@ -187,9 +183,8 @@ test("the Turn box shows the active monster's actions in the Map's top-right cor
       await api.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
       await api.dispatch({ type: 'zoomTableViewRect', zoom: 0.5 })
     })
-    await expect(sendBox).toContainText('Calibration')
-    expect((await sendBox.locator('.small').boundingBox())!.height).toBeGreaterThan(20)
+    await expect(await readUnsent(dm)).toContainText('Calibration')
     const full = (await sendBox.boundingBox())!
-    const tall = (await turnBox.boundingBox())!
-    expect(tall.y + tall.height).toBeLessThanOrEqual(full.y)
+    expect(await turnBox.boundingBox()).toEqual(short)
+    expect(short.x + short.width).toBeLessThanOrEqual(full.x)
   }))

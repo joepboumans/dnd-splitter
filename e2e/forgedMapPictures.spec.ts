@@ -84,7 +84,7 @@ const SCENES: Record<string, Scene> = {
       await dispatch({ type: 'addNotePin', path: 'The Ruined Hall.md', ...px(11, 12) })
       await dispatch({ type: 'addNotePin', path: 'Bob.md', ...px(16, 12) })
       await dispatch({ type: 'send' })
-      // Room for the Detail window beside the Map, also on the small screen.
+      // Room for the Details beside the Map, also on the small screen.
       await dm.keyboard.press('t')
       await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeHidden()
       await click(selected)

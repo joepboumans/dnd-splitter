@@ -1,10 +1,9 @@
-// The selected Effect Marker's controls, in a Map box. Its duration (ADR-0013) is picked in a pop-up above the box.
+// The selected Effect Marker's controls, in a Map box (GLOSSARY) right above the Hotbar. Its duration (ADR-0013) is picked in a pop-up above the box.
 import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ClockIcon, EyeIcon, EyeSlashIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 import { useContext, useRef, useState, type RefObject } from 'react'
 import type { CombatView, EffectMarkerChanges, EffectMarkerView, TurnDuration } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { ColourField, DefaultColourButton, NumberField, TextField } from './fields'
-import { MapBox } from './MapBox'
 import { MapColoursContext } from './mapColoursContext'
 import { useCloseOutside } from './MoveToMap'
 import { MARKER_NAMES } from './tools/rail'
@@ -13,11 +12,11 @@ import { roundsUntil, wholeRounds } from './TurnDurationFields'
 const SIZE_LABEL = { sphere: 'Radius', cone: 'Length', line: 'Length', cube: 'Side' } as const
 const ORIGIN = { sphere: 'centre', cone: 'tip', line: 'start', cube: 'centre of one face' } as const
 
-export function EffectMarkerBox({ marker: m, combat, docked, dispatch, onClose }: { marker: EffectMarkerView; combat: CombatView | null; docked: boolean; dispatch: Dispatch; onClose: () => void }) {
+export function EffectMarkerBox({ marker: m, combat, dispatch, onClose }: { marker: EffectMarkerView; combat: CombatView | null; dispatch: Dispatch; onClose: () => void }) {
   const defaultColour = useContext(MapColoursContext)['map-marker']
   const update = (changes: EffectMarkerChanges) => dispatch({ type: 'updateEffectMarker', markerId: m.id, changes })
   return (
-    <MapBox label="Selected Effect Marker" docked={docked}>
+    <section className="map-box" aria-label="Selected Effect Marker">
       <div className="map-box-line">
         <ColourField value={m.colour ?? defaultColour} onCommit={(colour) => update({ colour })} />
         {m.colourPicked && <DefaultColourButton default="its Marker Texture’s or damage type’s colour, else the Theme’s" onClick={() => update({ colour: null })} />}
@@ -55,7 +54,7 @@ export function EffectMarkerBox({ marker: m, combat, docked, dispatch, onClose }
         )}
         {combat && <DurationButton marker={m} combat={combat} dispatch={dispatch} />}
       </div>
-    </MapBox>
+    </section>
   )
 }
 

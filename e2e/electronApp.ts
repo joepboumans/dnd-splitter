@@ -113,9 +113,8 @@ export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<vo
 }
 
 /**
- * Opens the Combat Tracker (ADR-0015), with it and the detail window at their narrowest, before a Map arrives: the Map
- * is then fitted to a canvas that placing a Token no longer narrows by the tracker's width, and the detail window docks
- * beside the Map instead of floating over it. Call it before `mapFit`.
+ * Opens the Combat Tracker (ADR-0015), with it and the Details at their narrowest, before a Map arrives: the Map is
+ * then fitted beside the tracker, which would otherwise open over it with the first Token.
  */
 export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
   await dm.evaluate(() => window.dndSplitter.setPanelWidth('combatTracker', 280))
@@ -146,35 +145,71 @@ export async function startCombat(dm: Page): Promise<void> {
 }
 
 /**
- * Where points of a `width` x `height` Map are on the DM View while the Map is fitted to the view (at 95%, centred),
- * as it stays until the DM pans or zooms: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
- * coordinates (`dm.mouse`). Measured once, when the Map has followed its column: it is fitted again when a panel or the
- * detail window opens or closes (#216), so expect that panel to show, then call this again (or use `mapPoint`).
+ * Where Map points are on the DM View now: `onCanvas` relative to the Map canvas (a locator's `position`), `onPage` in page
+ * coordinates (`dm.mouse`). Measured once, when the Map is at rest: no panel moves it (#383), so it holds until the DM
+ * pans or zooms, the window changes size, or a Combat Tracker row brings its Token into sight. A panel can lie over the
+ * point: open the panels first, and the next Map is fitted beside them.
  */
-export async function mapFit(dm: Page, width = 700, height = 700) {
+export async function mapFit(dm: Page) {
   await mapFollowed(dm)
-  const fit = await dm.evaluate(
-    ({ width, height }) => {
-      const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
-      const zoom = Math.min(canvas.width / width, canvas.height / height) * 0.95
-      return { left: canvas.left, top: canvas.top, zoom, x0: (canvas.width - width * zoom) / 2, y0: (canvas.height - height * zoom) / 2 }
-    },
-    { width, height },
-  )
+  const fit = await dm.evaluate(() => {
+    const canvas = document.querySelector('.map-host canvas')!.getBoundingClientRect()
+    const { view } = window.__tokenLayer!
+    const [from, one] = [view.toGlobal({ x: 0, y: 0 }), view.toGlobal({ x: 1, y: 1 })]
+    return { left: canvas.left, top: canvas.top, zoom: one.x - from.x, x0: from.x, y0: from.y }
+  })
   const onCanvas = (x: number, y: number) => ({ x: fit.x0 + x * fit.zoom, y: fit.y0 + y * fit.zoom })
   const onPage = (x: number, y: number) => ({ x: fit.left + onCanvas(x, y).x, y: fit.top + onCanvas(x, y).y })
   return { onCanvas, onPage }
 }
 
-/** Where a Map point is on the page now, while the Map is fitted (see `mapFit`). */
-export async function mapPoint(dm: Page, x: number, y: number, width = 700, height = 700) {
-  return (await mapFit(dm, width, height)).onPage(x, y)
+/** Where a Map point is on the page now (see `mapFit`). */
+export async function mapPoint(dm: Page, x: number, y: number) {
+  return (await mapFit(dm)).onPage(x, y)
 }
 
-/** Clicks a point of a fitted 700 x 700 Map, where the DM View shows it now. */
+/** Clicks a point of the Map, where the DM View shows it now. */
 export async function clickMap(dm: Page, x: number, y: number, options?: Parameters<Page['mouse']['click']>[2]) {
   const at = await mapPoint(dm, x, y)
   await dm.mouse.click(at.x, at.y, options)
+}
+
+/** The page point of the bare Map that is furthest from any panel over it and from the window's edges (#383). */
+export async function barePoint(dm: Page): Promise<{ x: number; y: number }> {
+  return dm.evaluate(() => {
+    const step = 20
+    const bare: { x: number; y: number }[] = []
+    const covered: { x: number; y: number }[] = []
+    for (let y = 0; y <= innerHeight; y += step) {
+      for (let x = 0; x <= innerWidth; x += step) (document.elementFromPoint(x, y)?.matches('.map-host canvas') ? bare : covered).push({ x, y })
+    }
+    const room = (p: { x: number; y: number }) => Math.min(p.x, p.y, innerWidth - p.x, innerHeight - p.y, ...covered.map((c) => Math.hypot(c.x - p.x, c.y - p.y)))
+    return bare.map((p) => ({ at: p, room: room(p) })).sort((a, b) => b.room - a.room)[0].at
+  })
+}
+
+/**
+ * Pans the Map as the DM does, with the right button, until a Map point is at the middle of the widest bare part of it,
+ * clear of every panel over it (#383), or at the page point `to`. Works in any tool and leaves the selection alone. Call it with the panels open,
+ * and measure Map points after it.
+ */
+export async function panClear(dm: Page, x: number, y: number, to?: { x: number; y: number }): Promise<void> {
+  const from = await barePoint(dm)
+  const clear = to ?? from
+  const [width, height] = await dm.evaluate(() => [innerWidth, innerHeight])
+  const within = (v: number, max: number) => Math.min(Math.max(v, 1), max - 2)
+  await expect(async () => {
+    const at = await mapPoint(dm, x, y)
+    const [dx, dy] = [Math.round(clear.x - at.x), Math.round(clear.y - at.y)]
+    if (dx || dy) {
+      await dm.mouse.move(from.x, from.y)
+      await dm.mouse.down({ button: 'right' })
+      await dm.mouse.move(within(from.x + dx, width), within(from.y + dy, height), { steps: 4 })
+      await dm.mouse.up({ button: 'right' })
+    }
+    const now = await mapPoint(dm, x, y)
+    expect(Math.hypot(now.x - clear.x, now.y - clear.y)).toBeLessThan(2)
+  }).toPass({ intervals: [0, 50, 100] })
 }
 
 /**
@@ -188,10 +223,8 @@ export async function tick(box: Locator, on = true): Promise<void> {
 }
 
 /**
- * Waits until the Map has followed its column (the detail window opening or closing moves the canvas), also when a
- * click holds that back for a double-click (#216): settled in two frames in a row, with the canvas in the same place.
- * It waits for the layout to change only once the change is under way, so expect the panel to show first. With a
- * mouse button down it never comes for a change made since the press: the Map takes that up on the release.
+ * Waits until the Map is at rest: as large as the window, fitted if it is to be, and in the same place two frames in a row.
+ * It waits for a change only once that is under way, so expect what the DM sees of it first.
  */
 export async function mapFollowed(dm: Page): Promise<void> {
   let last = ''
@@ -199,7 +232,9 @@ export async function mapFollowed(dm: Page): Promise<void> {
     const before = last
     last = await dm.evaluate(() => new Promise<string>((done) => requestAnimationFrame(() => {
       const { x, y, width, height } = document.querySelector('.map-host canvas')!.getBoundingClientRect()
-      done(window.__dmMapSettled?.() ? [x, y, width, height].join() : '')
+      const from = window.__tokenLayer?.view.toGlobal({ x: 0, y: 0 })
+      const to = window.__tokenLayer?.view.toGlobal({ x: 1000, y: 1000 })
+      done(window.__dmMapSettled?.() ? [x, y, width, height, from?.x, from?.y, to?.x].join() : '')
     })))
     return last !== '' && last === before
   }, { intervals: [0, 20, 50] }).toBe(true)
@@ -235,7 +270,7 @@ export async function settled(page: Page): Promise<void> {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
 }
 
-/** Opens the Conditions box for `name` from its Detail window's + Condition…, or from `opener`, and returns the box. */
+/** Opens the Conditions box for `name` from its Details' + Condition…, or from `opener`, and returns the box. */
 export async function openConditionsBox(dm: Page, name: string, opener?: Locator): Promise<Locator> {
   await (opener ?? selectedDetails(dm).getByRole('button', { name: '+ Condition…' })).click()
   const box = dm.getByRole('dialog', { name: `Add a Condition to ${name}` })
@@ -243,7 +278,7 @@ export async function openConditionsBox(dm: Page, name: string, opener?: Locator
   return box
 }
 
-/** Puts the Conditions box's entry `entry` on `name` until taken off, through its Detail window. */
+/** Puts the Conditions box's entry `entry` on `name` until taken off, through its Details. */
 export async function putCondition(dm: Page, name: string, entry: string): Promise<void> {
   const box = await openConditionsBox(dm, name)
   await box.getByRole('listbox', { name: 'Conditions to choose from' }).getByRole('option', { name: entry, exact: true }).click()

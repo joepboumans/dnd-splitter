@@ -16,7 +16,7 @@ export interface HelpSection {
 }
 
 /**
- * The tool shortcuts, read from the rail so a new tool shows up without editing the help. The Effect Marker tools
+ * The tool shortcuts, read from the Hotbar's list so a new tool shows up without editing the help. The Effect Marker tools
  * share M, so they are one row; the Fog tool's two modes share F.
  */
 export function toolHelp(): HelpRow[] {

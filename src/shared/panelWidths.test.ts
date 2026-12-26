@@ -28,9 +28,8 @@ describe('dragging a panel by its inner edge', () => {
     expect(draggedPanelWidth('libraryDrawer', 380, -50)).toBe(430)
   })
 
-  it('widens the Combat Tracker and the detail window, on the left side, when their right edge is dragged right', () => {
+  it('widens the Combat column, on the left side, when its right edge is dragged right', () => {
     expect(draggedPanelWidth('combatTracker', 440, 50)).toBe(490)
-    expect(draggedPanelWidth('detailWindow', 400, -50)).toBe(350)
   })
 
   it('stops at the narrowest and widest a panel can be', () => {
@@ -41,8 +40,8 @@ describe('dragging a panel by its inner edge', () => {
 })
 
 describe('panel widths read back from the settings file', () => {
-  it('gives the Combat Tracker and detail window their defaults when settings from before ADR-0015 lack them', () => {
-    expect(usablePanelWidths({ rightPanel: 520, libraryDrawer: 300 })).toEqual({ rightPanel: 520, libraryDrawer: 300, notesDrawer: 0, combatTracker: 440, detailWindow: 400 })
+  it('gives the Combat column its default when settings from before ADR-0015 lack it, and drops the detail window they had until ADR-0038', () => {
+    expect(usablePanelWidths({ rightPanel: 520, libraryDrawer: 300, detailWindow: 350 })).toEqual({ rightPanel: 520, libraryDrawer: 300, notesDrawer: 0, combatTracker: 440 })
   })
 })
 

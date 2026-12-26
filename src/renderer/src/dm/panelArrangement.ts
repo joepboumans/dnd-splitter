@@ -1,6 +1,6 @@
-// What is open where on the DM View, and how wide: the drawer in the right panel's place, the Combat Tracker, the Fog
-// Edge and Backdrop menu, and the Detail window's room. What the Detail window shows, and so whether it is open, follows
-// the selection (`detailView` in combatTrackerRules.ts). Pure; usePanelArrangement.ts holds it, App.tsx draws it.
+// What is open where on the DM View, and how wide: the drawer in the right panel's place, the Combat Tracker and the Fog
+// Edge and Backdrop menu. What the Details under the tracker show, and so whether they are open, follows the selection
+// (`detailView` in combatTrackerRules.ts). Pure; usePanelArrangement.ts holds it, App.tsx draws it.
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 
@@ -37,10 +37,6 @@ export function openDrawer(now: PanelArrangement, drawer: Drawer): PanelArrangem
   return { ...now, drawer }
 }
 
-export function closeDrawer(now: PanelArrangement): PanelArrangement {
-  return { ...now, drawer: null }
-}
-
 /** Docks the Notes drawer or floats it over the Map, whether or not it is open. */
 export function placeNotes(now: PanelArrangement, notesPane: NotesPane): PanelArrangement {
   return { ...now, notesPane }
@@ -50,7 +46,7 @@ export function setFogEdge(now: PanelArrangement, fogEdge: boolean): PanelArrang
   return { ...now, fogEdge }
 }
 
-/** The one panel on the right of the Map: a docked drawer, else the right panel. A drawer there hides the tool options. */
+/** The one panel on the right of the Map: a docked drawer, else the right panel. */
 export function rightPlace({ drawer, notesPane }: PanelArrangement): 'rightPanel' | 'libraryDrawer' | 'notesDrawer' {
   if (drawer === 'library') return 'libraryDrawer'
   return drawer === 'notes' && !notesPane.floating ? 'notesDrawer' : 'rightPanel'
@@ -86,15 +82,4 @@ export function resizePanel(now: PanelArrangement, panel: ResizablePanel, width:
 /** The widths to draw in a `windowWidth` wide window: the Notes drawer is about half of it until the DM resizes it. */
 export function shownWidths({ widths }: PanelArrangement, windowWidth: number): PanelWidths {
   return { ...widths, notesDrawer: notesDrawerWidth(widths.notesDrawer, windowWidth) }
-}
-
-/** The narrowest the Map gets for the Detail window; past that the window floats over it. */
-const MIN_MAP_WIDTH = 400
-
-/**
- * Whether the Detail window floats over the Map's left edge instead of pushing it: when docking it would leave the Map
- * narrower than {@link MIN_MAP_WIDTH}. `space` is the width the Map and a docked Detail window share.
- */
-export function detailFloats({ widths }: PanelArrangement, space: number): boolean {
-  return space - widths.detailWindow < MIN_MAP_WIDTH
 }

@@ -4,7 +4,6 @@ import type { Dispatch } from '../../../../shared/api'
 import { useAsk } from '../dialogs'
 import { Panel } from '../Panel'
 import { UnsentTag } from '../UnsentTag'
-import type { DrawTargetInfo } from './ContextPanel'
 
 /** Whether an Area covers inside its Shapes or, as an Inverse Area, everything outside them. */
 function Covers({ inverse, onChange }: { inverse: boolean; onChange: (inverse: boolean) => void }) {
@@ -22,9 +21,16 @@ function Covers({ inverse, onChange }: { inverse: boolean; onChange: (inverse: b
   )
 }
 
+/** Where a Shape drawn now goes, plus whether a new Area it creates is an Inverse Area. */
+export interface DrawTargetInfo {
+  text: string
+  newArea: boolean
+  inverse: boolean
+  setInverse: (inverse: boolean) => void
+}
+
 /** Where a Shape drawn now goes, while Polygon or Rectangle is active; a new Area can be made an Inverse Area. */
-export function DrawTarget({ target }: { target: DrawTargetInfo | null }) {
-  if (!target) return null
+export function DrawTarget({ target }: { target: DrawTargetInfo }) {
   return (
     <>
       <p className="small draw-target">{target.text}</p>
@@ -48,7 +54,7 @@ export function RevealToggle({ area, dispatch }: { area: AreaView; dispatch: Dis
   )
 }
 
-export function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { model: DmViewModel; area: AreaView; dispatch: Dispatch; drawTarget: DrawTargetInfo | null; onClose: () => void }) {
+export function AreaPanel({ model, area, dispatch, onClose }: { model: DmViewModel; area: AreaView; dispatch: Dispatch; onClose: () => void }) {
   const [renaming, setRenaming] = useState(false)
   const ask = useAsk()
   const title = renaming ? (
@@ -79,7 +85,6 @@ export function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { mode
         {model.unsent.areaIds.includes(area.id) && <UnsentTag />}
       </div>
       <Covers inverse={area.inverse} onChange={(inverse) => dispatch({ type: 'setAreaInverse', areaId: area.id, inverse })} />
-      <DrawTarget target={drawTarget} />
       <div className="row wrap">
         <button onClick={() => setRenaming(true)}>Rename</button>
         <button className="danger" onClick={async () => (await ask(`Delete the Area “${area.name}”? (Undo with Ctrl+Z)`, 'Delete')) && dispatch({ type: 'removeArea', areaId: area.id })}>
@@ -106,7 +111,7 @@ export function AreaPanel({ model, area, dispatch, drawTarget, onClose }: { mode
   )
 }
 
-export function AreasSelectionPanel({ areas, dispatch, drawTarget, onClose }: { areas: AreaView[]; dispatch: Dispatch; drawTarget: DrawTargetInfo | null; onClose: () => void }) {
+export function AreasSelectionPanel({ areas, dispatch, onClose }: { areas: AreaView[]; dispatch: Dispatch; onClose: () => void }) {
   const areaIds = areas.map((a) => a.id)
   return (
     <Panel title={`${areas.length} Areas selected`} label="Selected Areas" onClose={onClose}>
@@ -117,7 +122,6 @@ export function AreasSelectionPanel({ areas, dispatch, drawTarget, onClose }: { 
         </button>
         <button onClick={() => dispatch({ type: 'setRevealed', areaIds, revealed: false })}>Hide {areas.length}</button>
       </div>
-      <DrawTarget target={drawTarget} />
     </Panel>
   )
 }

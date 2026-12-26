@@ -12,7 +12,7 @@ import { PlaceSheetSpellContext } from './placeEffect'
 
 /**
  * Nothing when the PC has no Character Sheet, or one that gives it nothing to do in a fight. `label` names it to screen
- * readers: the Detail window and the Turn box can show one PC at once, each with its own open spell. `combatant` is the PC's
+ * readers: the Details and the Turn box show them, one at a time, each with its own open spell. `combatant` is the PC's
  * own in the Combat, if it is in one: a concentration spell can then mark it.
  */
 export function CombatOptionsView({ pc, combatant, dispatch, label = `Combat options of ${pc.name}` }: { pc: PcView; combatant?: CombatantView | null; dispatch: Dispatch; label?: string }) {

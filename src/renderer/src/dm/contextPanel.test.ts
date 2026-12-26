@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AreaView, CombatantView, EffectMarkerView, TokenView } from '../../../core/types'
-import { drawsNewArea, drawTarget, panelView, shapeCommand } from './contextPanel'
+import { aboveHotbar, drawsNewArea, drawTarget, panelView, shapeCommand } from './contextPanel'
 import { emptySelection, selectAreas, selectCombatant, selectMarker, selectToken } from './selectTool'
 
 const area = (id: string, name: string): AreaView => ({ id, name, revealed: false, inverse: false, shapes: [] })
@@ -39,48 +39,50 @@ const boss: TokenView = {
 const model = { areas: [hall, crypt], effectMarkers: [fireball], tokens: [boss] }
 
 describe('what the right panel shows', () => {
-  it('the Areas and Effect Markers lists in the Select tool with nothing selected', () => {
-    expect(panelView(model, emptySelection, 'select')).toEqual({ kind: 'lists' })
+  it('the Areas and Effect Markers lists with nothing selected', () => {
+    expect(panelView(model, emptySelection)).toEqual({ kind: 'lists' })
   })
 
-  it('one selected Area, ahead of the tool options', () => {
-    for (const tool of ['select', 'polygon', 'rectangle', 'corners', 'cone'] as const) {
-      expect(panelView(model, selectAreas(['crypt']), tool)).toEqual({ kind: 'area', area: crypt })
-    }
+  it('one selected Area, or several', () => {
+    expect(panelView(model, selectAreas(['crypt']))).toEqual({ kind: 'area', area: crypt })
+    expect(panelView(model, selectAreas(['hall', 'crypt']))).toEqual({ kind: 'areas', areas: [hall, crypt] })
   })
 
-  it('several selected Areas', () => {
-    expect(panelView(model, selectAreas(['hall', 'crypt']), 'select')).toEqual({ kind: 'areas', areas: [hall, crypt] })
-  })
-
-  it('what it shows with nothing selected for a selected Effect Marker, which the Map box edits', () => {
-    expect(panelView(model, selectMarker('fireball'), 'select')).toEqual({ kind: 'lists' })
-    expect(panelView(model, selectMarker('fireball'), 'sphere')).toEqual({ kind: 'tool', tool: 'sphere' })
-  })
-
-  it('the lists for a selected Token, whose details are in the detail window beside the Combat Tracker', () => {
-    expect(panelView(model, selectToken('boss'), 'select')).toEqual({ kind: 'lists' })
-  })
-
-  it('the Place Token options while placing, even with a Token selected', () => {
-    expect(panelView(model, selectToken('boss'), 'token')).toEqual({ kind: 'tool', tool: 'token' })
-  })
-
-  it('Calibrate and Table View rectangle options even with a selection, as those tools never act on it', () => {
-    const selection = { areaIds: ['hall'], markerId: 'fireball' }
-    expect(panelView(model, selection, 'calibrate')).toEqual({ kind: 'tool', tool: 'calibrate' })
-    expect(panelView(model, selection, 'tableViewRect')).toEqual({ kind: 'tool', tool: 'tableViewRect' })
+  it('the lists for a selected Effect Marker or Token, which show elsewhere', () => {
+    expect(panelView(model, selectMarker('fireball'))).toEqual({ kind: 'lists' })
+    expect(panelView(model, selectToken('boss'))).toEqual({ kind: 'lists' })
   })
 
   it('ignores selected ids that no longer exist', () => {
-    expect(panelView(model, selectAreas(['gone', 'hall']), 'select')).toEqual({ kind: 'area', area: hall })
-    expect(panelView(model, { areaIds: ['gone'], markerId: 'gone' }, 'select')).toEqual({ kind: 'lists' })
+    expect(panelView(model, selectAreas(['gone', 'hall']))).toEqual({ kind: 'area', area: hall })
+    expect(panelView(model, { areaIds: ['gone'], markerId: 'gone' })).toEqual({ kind: 'lists' })
+  })
+})
+
+describe('what sits right above the Hotbar', () => {
+  const marker = { kind: 'marker', marker: fireball }
+
+  it('nothing in the Select tool, whatever else is selected', () => {
+    for (const selection of [emptySelection, selectAreas(['hall']), selectToken('boss')]) expect(aboveHotbar(model, selection, 'select')).toBeNull()
   })
 
-  it("the active tool's options when nothing is selected in any other tool", () => {
-    for (const tool of ['tableViewRect', 'polygon', 'rectangle', 'corners', 'sphere', 'cone', 'line', 'cube', 'calibrate'] as const) {
-      expect(panelView(model, emptySelection, tool)).toEqual({ kind: 'tool', tool })
-    }
+  it("the active tool's options in any other tool, also with an Area or a Token selected", () => {
+    for (const tool of ['tableViewRect', 'polygon', 'rectangle', 'corners', 'fogBrush', 'sphere', 'cone', 'line', 'cube', 'calibrate', 'pieces', 'token'] as const)
+      for (const selection of [emptySelection, selectAreas(['hall']), selectToken('boss')]) expect(aboveHotbar(model, selection, tool)).toEqual({ kind: 'tool', tool })
+  })
+
+  it('the Map box of a selected Effect Marker in the Select tool', () => {
+    expect(aboveHotbar(model, selectMarker('fireball'), 'select')).toEqual(marker)
+    expect(aboveHotbar(model, selectMarker('gone'), 'select')).toBeNull()
+  })
+
+  it('the Map box of an Effect Marker selected with another tool in hand, until that marker is gone', () => {
+    expect(aboveHotbar(model, selectMarker('fireball'), 'cone', true)).toEqual(marker)
+    expect(aboveHotbar(model, selectMarker('gone'), 'cone', true)).toEqual({ kind: 'tool', tool: 'cone' })
+  })
+
+  it('the options of a tool taken in hand after an Effect Marker was selected', () => {
+    for (const tool of ['polygon', 'cone', 'calibrate', 'pieces', 'tableViewRect', 'fogRectangle', 'token', 'area'] as const) expect(aboveHotbar(model, selectMarker('fireball'), tool)).toEqual({ kind: 'tool', tool })
   })
 })
 
@@ -119,20 +121,17 @@ describe('what the right panel shows during Combat', () => {
   }
 
   it('the lists with nothing selected: the turn order is in the Combat Tracker, not the right panel', () => {
-    expect(panelView(fighting, emptySelection, 'select')).toEqual({ kind: 'lists' })
+    expect(panelView(fighting, emptySelection)).toEqual({ kind: 'lists' })
   })
 
-  it('the lists for a selected Token, PC or the Lair: they open the detail window instead', () => {
+  it('the lists for a selected Token, PC or the Lair: they open the Details instead', () => {
     for (const selection of [selectToken('boss'), selectToken('minion'), selectCombatant(mira), selectCombatant(lair)]) {
-      expect(panelView(fighting, selection, 'select')).toEqual({ kind: 'lists' })
+      expect(panelView(fighting, selection)).toEqual({ kind: 'lists' })
     }
   })
 
-  it('a selected Area, and tool options, as outside Combat', () => {
-    expect(panelView(fighting, selectAreas(['hall']), 'select')).toEqual({ kind: 'area', area: hall })
-    expect(panelView(fighting, selectMarker('fireball'), 'select')).toEqual({ kind: 'lists' })
-    expect(panelView(fighting, emptySelection, 'polygon')).toEqual({ kind: 'tool', tool: 'polygon' })
-    expect(panelView(fighting, selectToken('boss'), 'token')).toEqual({ kind: 'tool', tool: 'token' })
+  it('a selected Area, as outside Combat', () => {
+    expect(panelView(fighting, selectAreas(['hall']))).toEqual({ kind: 'area', area: hall })
   })
 })
 

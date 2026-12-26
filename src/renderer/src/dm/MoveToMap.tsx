@@ -79,7 +79,7 @@ export function TokenMenu({ state, model, dispatch, onClose }: { state: TokenMen
   )
 }
 
-/** Move to Map… in a Token's detail window: a button that drops down the other Maps. */
+/** Move to Map… in a Token's Details: a button that drops down the other Maps. */
 export function MoveToMapButton({ model, tokenId, dispatch }: { model: DmViewModel; tokenId: string; dispatch: Dispatch }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)

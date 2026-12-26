@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, FogEdge, Point } from '../src/core/types'
-import { openAreas, openFile, openTableViewSettings } from './dmPanels'
+import { openAreas, openFile, openTableViewSettings, readUnsent } from './dmPanels'
 import { followSends, mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { pixelsAt, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
@@ -302,7 +302,7 @@ test('Curling mist moves on the Table View window unless its speed is 0, and nev
     // On the DM View the Fog is a tint: about 113 to the Map's 230, so 170 tells them apart. Pixels on lines there
     // differ by up to 16 from one frame to the next with nothing going on, so two whole screenshots are not always the
     // same (#444).
-    const { onPage } = await mapFit(dm, MAP.width, MAP.height)
+    const { onPage } = await mapFit(dm)
     const onDm = await beforeAndAfter(dm, mistPoints((p) => onPage(p.x, p.y)))
     const tinted = onDm.filter(([before]) => before < 170).length
     expect(tinted, 'the points take in Fog').toBeGreaterThan(20)
@@ -336,7 +336,7 @@ test('the Fog Edge and Backdrop menu opens from the Table View settings dialog, 
     // 0.3 Square inside the outline is clear at the default softness, and half under Fog at the widest. A drag shows
     // that on the DM View before it is let go.
     const inside = { x: 560 + 21, y: 700 }
-    const { onPage } = await mapFit(dm, MAP.width, MAP.height)
+    const { onPage } = await mapFit(dm)
     const green = async () => (await pixelsAt(dm, dm, [onPage(inside.x, inside.y)]))[0][1]
     const clear = await green()
     const slider = (await panel.getByRole('slider', { name: 'Softness' }).boundingBox())!
@@ -360,7 +360,7 @@ test('the Fog Edge and Backdrop menu opens from the Table View settings dialog, 
     await panel.getByRole('slider', { name: 'Softness' }).press('End')
     await expect(panel.getByText('0.50').first()).toBeVisible()
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
-    await expect(dm.getByRole('region', { name: 'Send box' })).toContainText('Fog Edge')
+    await expect(await readUnsent(dm)).toContainText('Fog Edge')
     const spot = await playerSpot(player)
     const seen = async () => (await pixelsAt(player, dm, [spot(inside)]))[0][1]
     expect(await seen()).toBeGreaterThanOrEqual(MAP_AT_LEAST)
@@ -444,7 +444,7 @@ test('Esc goes to a dialog over the Fog Edge and Backdrop menu or the text field
 /** A screenshot for review goes here when FOG_EDGE_SCREENSHOTS names a folder. */
 const shots = process.env.FOG_EDGE_SCREENSHOTS
 
-test('during Combat the Fog Edge and Backdrop menu sits above the Turn box, and nothing on the Map overlaps', () =>
+test('during Combat the Fog Edge and Backdrop menu sits above the Send box, and nothing on the Map overlaps', () =>
   withApp(async (app, dm) => {
     await app.evaluate(({ BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
@@ -464,13 +464,13 @@ test('during Combat the Fog Edge and Backdrop menu sits above the Turn box, and 
     const menu = dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
     await menu.getByRole('slider', { name: 'Softness' }).press('End')
     const sendBox = dm.getByRole('region', { name: 'Send box' })
-    await expect(sendBox).toContainText('Fog Edge')
+    await expect(await readUnsent(dm)).toContainText('Fog Edge')
     if (shots) await dm.screenshot({ path: `${shots}/combat-fog-edge-menu.png` })
 
-    // Top to bottom in the Map's right-hand column: the menu, the Turn box, the Send box.
+    // Top to bottom in the Map's right-hand column: the menu, the Send box; the Turn box is left of both.
     const [m, t, s] = [(await menu.boundingBox())!, (await turnBox.boundingBox())!, (await sendBox.boundingBox())!]
-    expect(m.y + m.height).toBeLessThanOrEqual(t.y)
-    expect(t.y + t.height).toBeLessThanOrEqual(s.y)
+    expect(m.y + m.height).toBeLessThanOrEqual(s.y)
+    expect(t.x + t.width).toBeLessThanOrEqual(Math.min(m.x, s.x))
 
     // Enter still Sends with the menu open, and Esc closes it.
     await menu.getByRole('heading', { name: 'Fog Edge and Backdrop' }).click()

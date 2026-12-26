@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeDrawer, closeTracker, detailFloats, initialArrangement, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleDrawer, toggleTracker, trackerAfterModel } from './panelArrangement'
+import { closeTracker, initialArrangement, openDrawer, openTracker, placeNotes, resizePanel, rightPlace, setFogEdge, shownWidths, toggleDrawer, toggleTracker, trackerAfterModel } from './panelArrangement'
 
 const FLOATING = { floating: true, float: { x: 100, y: 100, w: 500, h: 400 } }
 
@@ -13,7 +13,7 @@ describe('what is on the right of the Map', () => {
     expect(rightPlace(library)).toBe('libraryDrawer')
     const notes = toggleDrawer(initialArrangement, 'notes')
     expect(rightPlace(notes)).toBe('notesDrawer')
-    expect(rightPlace(closeDrawer(notes))).toBe('rightPanel')
+    expect(rightPlace(toggleDrawer(notes, 'notes'))).toBe('rightPanel')
   })
 
   it('has one drawer at a time: opening one closes the other', () => {
@@ -96,36 +96,22 @@ describe('when the Combat Tracker opens and closes', () => {
     expect(drawerFirst).toMatchObject({ drawer: 'library', fogEdge: true, tracker: { open: true } })
     expect(closeTracker(drawerFirst)).toMatchObject({ drawer: 'library', fogEdge: true, tracker: { open: false } })
     expect(toggleDrawer(drawerFirst, 'notes').tracker.open).toBe(true)
-    expect(closeDrawer(drawerFirst).tracker.open).toBe(true)
+    expect(toggleDrawer(drawerFirst, 'library').tracker.open).toBe(true)
   })
 })
 
 describe('how wide the panels are', () => {
   it('starts at the default widths, with the Notes about half the window', () => {
-    expect(shownWidths(initialArrangement, 1920)).toEqual({ rightPanel: 330, libraryDrawer: 380, notesDrawer: 960, combatTracker: 440, detailWindow: 400 })
+    expect(shownWidths(initialArrangement, 1920)).toEqual({ rightPanel: 330, libraryDrawer: 380, notesDrawer: 960, combatTracker: 440 })
   })
 
   it('resizes one panel and leaves the others, open or not', () => {
     const resized = resizePanel(initialArrangement, 'libraryDrawer', 500)
-    expect(shownWidths(resized, 1920)).toEqual({ rightPanel: 330, libraryDrawer: 500, notesDrawer: 960, combatTracker: 440, detailWindow: 400 })
+    expect(shownWidths(resized, 1920)).toEqual({ rightPanel: 330, libraryDrawer: 500, notesDrawer: 960, combatTracker: 440 })
     expect(resized.drawer).toBeNull()
   })
 
   it('keeps the width the DM dragged the Notes to, whatever the window', () => {
     expect(shownWidths(resizePanel(initialArrangement, 'notesDrawer', 700), 1920).notesDrawer).toBe(700)
-  })
-})
-
-describe('whether the detail window floats over the Map', () => {
-  const detailAt = (width: number) => resizePanel(initialArrangement, 'detailWindow', width)
-
-  it('docks beside the Map while the Map keeps at least 400 px', () => {
-    expect(detailFloats(detailAt(400), 1000)).toBe(false)
-    expect(detailFloats(detailAt(400), 800)).toBe(false)
-  })
-
-  it('floats over the Map when docking would make the Map narrower than 400 px', () => {
-    expect(detailFloats(detailAt(400), 799)).toBe(true)
-    expect(detailFloats(detailAt(300), 500)).toBe(true)
   })
 })

@@ -6,22 +6,25 @@ physical minis fit the Grid. See `GLOSSARY.md` for vocabulary and `docs/adr/` fo
 
 ## Using it
 
-The DM View has three parts. The tool rail on the left holds the tools, Combat Tracker, Library, Notes, Table View
-settings, File and Help. The Send box at the bottom right of the Map holds undo and redo, Revert and Send. The right
-panel shows the selection if there is one, otherwise the active tool's options, otherwise the lists of Areas and
-Effect Markers. Hover a rail icon to see its name, shortcut and how to use it. The **Help** button (? icon) at the
-bottom of the rail, or the `?` key, lists every shortcut and mouse control; Esc, `?` again or a click outside closes
+The Map fills the DM View's window, and the panels lie over it; opening one never moves the Map. The Hotbar at the
+bottom centre holds undo and redo, then the tools. The options of the tool in hand show right above it, or the controls
+of the Effect Marker you just selected. The tool rail on the left opens the Combat Tracker, Library, Notes, Table View
+settings, File and Help. The Combat column beside it holds the Combat Tracker, with the Details of the selected Token or
+PC under it, or during Combat whose turn it is. The Map tabs are right of it. The Send box at the bottom right holds
+Revert, Send and the Table Zoom, amber when it is not 1×. The right panel shows the selected Areas, otherwise the lists
+of Areas and Effect Markers. Hover an icon to see its name, shortcut and how to use it. The **Help** button (? icon) at
+the bottom of the rail, or the `?` key, lists every shortcut and mouse control; Esc, `?` again or a click outside closes
 it.
 
 1. Open the **File** dialog (folder icon) and use **Import Map…** to load a PNG or JPG, or a Dungeondraft `.dd2vtt`
    file. The app reads the Grid Calibration from a `.dd2vtt` file. Then pick where to save the Project. The app
    autosaves everything to that `.dndsplit` file and reopens the last Project on launch. The dialog also has
    **Open…** and **Save as…**.
-2. Fit the Grid: open the ▾ menu on the Map's tab (or right-click the tab) and pick **Calibrate…**. Its options show in
-   the right panel; Esc goes back to Select. There are three ways to do it:
+2. Fit the Grid: open the ▾ menu on the Map's tab (or right-click the tab) and pick **Calibrate…**. Its options show
+   above the Hotbar; Esc goes back to Select. There are three ways to do it:
    - Type the battlemap's size in Squares, such as 21 × 27, and press **Fit Grid**. The larger number goes on the
      image's longer side.
-   - Type the pixels per Square and the offset in the tool's panel.
+   - Type the pixels per Square and the offset in the tool's options.
    - Click two Grid corners on the Map, enter how many Squares apart they are, and press **Apply**.
 
    To build a Map from several images, use **Add Map Piece…** in the File dialog, or **Map Pieces…** in the same tab
@@ -38,19 +41,19 @@ it.
    On a Map with lots of cover, clear Fog by hand instead with the **Fog** tool (F): drag a Grid-snapped rectangle,
    or press F again for the round **Fog brush** (drag to paint, click for one circle, `[` and `]` for its size).
    Shift+drag brushes Fog back over these **Clearings**; it never fogs a revealed Area. **Fog everything** in the
-   tool's panel removes them all. Clearings wait for Send like Reveal State.
+   tool's options removes them all. Clearings wait for Send like Reveal State.
    Both screens draw a **Fog Edge** along Areas and Clearings, always inside what is revealed. Each Map has its own:
    **Fog Edge and Backdrop…** in the **Table View settings** opens a menu over the Map to pick its style (Plain, Ragged,
    Curling mist or Tendrils), softness, reach, speed and density, and the Backdrop colour. It waits for Send too.
 5. Move the Table View rectangle with the **Table View** tool (V) or the arrow keys. Rotate it in the Table View
-   tool's options in the right panel. Set the Table Display's diagonal in inches or cm in the **Table View settings**
+   tool's options above the Hotbar. Set the Table Display's diagonal in inches or cm in the **Table View settings**
    (sliders icon). The default is 58 cm, about 23 inches. The app detects the Table Display's resolution in physical
    panel pixels, ignoring the OS display scaling. Type another resolution to override it, or press **Use detected** to
    go back. When the Table View window is Windowed, the app uses the typed resolution. These settings apply at once.
 6. Place Effect Markers with the **Sphere**, **Cone**, **Line** and **Cube** tools. M cycles through them. Drag from
    the Origin. The drag's length sets the size and its direction sets the rotation. Hold Shift to place the marker
    Off-Grid with free rotation. A click places a marker at the default size. To edit a marker, select it and use the
-   right panel. You can also:
+   box above the Hotbar. You can also:
    - drag it to move it, holding Shift to move it Off-Grid,
    - drag the handle at its far end, or a sphere's edge, to resize it and turn it about its Origin,
    - turn it with the ↺ and ↻ buttons or the degrees field in its box,
@@ -93,9 +96,9 @@ it.
 8. In the Table View settings, pick the Table Display or Windowed and press **Show Table View**. Then press **Send to
    table** whenever players should see your changes. Apart from Effect Markers, the Ruler, Pings, Combat and
    the Theme, the Table View window changes only on Send. It stays black until the first Send, and goes black again when you open a Project or import a
-   Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes, and the Areas
-   list tags Areas that players can't see yet as *unsent*. **Revert** puts your screen back to what players see and
-   leaves Effect Markers as they are.
+   Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes; point at the
+   count to read what they are. The Areas list tags Areas that players can't see yet as *unsent*. **Revert** puts your
+   screen back to what players see and leaves Effect Markers as they are.
 
 9. **Library** (books icon in the tool rail, or L) opens a drawer on the left that lists your monsters and NPCs as Stat
    Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
@@ -104,15 +107,15 @@ it.
    [docs/library-schema.md](docs/library-schema.md)), then press **Reload**. An image given as a web URL is
    downloaded, shrunk to 512 px and stored as WebP in the folder's `images/`, so the Library works offline.
 10. During Combat, put a Condition on a Combatant with the **+** on its Combat Tracker row, or **+ Condition…** in its
-    detail window. The Conditions box lists Concentrating, the 15 5e conditions, your Custom Conditions and the
+    Details. The Conditions box lists Concentrating, the 15 5e conditions, your Custom Conditions and the
     Combatant's Tags; type to filter it. Text that matches none is offered as a Tag (DM only) first, then as a new
     Custom Condition, which the Library keeps with its optional description. Pick how long it lasts, then press
     **Put on** or Enter. Choosing one already on takes it off; choosing Concentrating again replaces its mark.
 11. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
-    sheet…** in its detail window, or press **PC from sheet…** under Add PC to make a PC from the PDF; during Combat that
-    PC joins it, with the cursor in its initiative box. Players never see any of it. The detail window then shows the PC's
-    Combat options first, in and out of Combat, and the rest of the Character Sheet below them. On the PC's turn, the Turn
-    box in the Map's top-right corner shows the same Combat options, above any Legendary and Lair actions.
+    sheet…** in its Details, or press **PC from sheet…** under Add PC to make a PC from the PDF; during Combat that
+    PC joins it, with the cursor in its initiative box. Players never see any of it. The Details then show the PC's
+    Combat options first, in and out of Combat, and the rest of the Character Sheet below them. On the PC's turn, with
+    nothing selected, the Turn box under the Combat Tracker shows the same Combat options, above any Legendary and Lair actions.
     - **Charges.** The Combat options are the PC's spell slots, actions, bonus actions, reactions and other limited-use
       features, each with its Charges and when they come back. Up to 6 Charges are round pips: click one to spend, click the
       last filled one to restore it. More than 6 are a number of what is left, with − and + and a box to type in. Spent
@@ -134,8 +137,8 @@ it.
       Place button, such as Bless, has **Concentrate** among its details, which does the same. The mark replaces the one
       before, and ends by itself after a duration in rounds or minutes. The Combat Tracker then offers to remove the Effect
       Markers the PC placed for it.
-    - **Re-import.** The Project keeps a copy of the sheet, so it works without the PDF. When the PDF changed since, the window
-      says so; **Re-import** reads it again. A PDF on another computer is not checked for changes: the window says that too,
+    - **Re-import.** The Project keeps a copy of the sheet, so it works without the PDF. When the PDF changed since, the Details
+      say so; **Re-import** reads it again. A PDF on another computer is not checked for changes: the Details say that too,
       and Re-import asks for the file. A sheet imported before the app read all of this says that a Re-import fills in the
       rest.
 

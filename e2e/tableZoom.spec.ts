@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { pickTool, toolOptions } from './dmPanels'
-import { showTableViewWindow, windowFor, withApp } from './electronApp'
+import { pickTool, readUnsent, tableZoom, toolOptions } from './dmPanels'
+import { barePoint, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the DM zooms the Table View window away from Table Scale and back, with a warning while it is off (ADR 0009)', () =>
+test('the DM zooms the Table View window away from Table Scale and back, with the Table Zoom amber while it is off (ADR 0009)', () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(1400, 1400, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
@@ -17,13 +17,17 @@ test('the DM zooms the Table View window away from Table Scale and back, with a 
     await send.click()
     const playersZoom = () => player.evaluate(() => window.__playerModel?.tableViewRect.zoom)
     await expect.poll(playersZoom).toBe(1)
-    const badge = dm.locator('.zoom-badge')
-    await expect(badge).toHaveCount(0)
+    const zoom = tableZoom(dm)
+    const amber = 'rgb(250, 179, 135)'
+    await expect(zoom.now).toHaveText('1×')
+    await expect(zoom.now).not.toHaveCSS('color', amber)
 
-    // `-` steps out to the next notch; the warning shows before Send, and players see it only after.
-    await dm.locator('.map-host canvas').click({ position: { x: 5, y: 5 } })
+    // `-` steps out to the next notch; the Table Zoom is amber before Send, and players see it only after.
+    const { x, y } = await barePoint(dm)
+    await dm.mouse.click(x, y)
     await dm.keyboard.press('-')
-    await expect(badge).toHaveText('Table Zoom ½× · 0 for Table Scale')
+    await expect(zoom.now).toHaveText('½×')
+    await expect(zoom.now).toHaveCSS('color', amber)
     await expect.poll(playersZoom).toBe(1)
     await send.click()
     await expect.poll(playersZoom).toBe(0.5)
@@ -36,10 +40,11 @@ test('the DM zooms the Table View window away from Table Scale and back, with a 
     await send.click()
     await expect.poll(async () => player.evaluate(() => window.__playerModel?.tableViewRect.mapRect.height)).toBeCloseTo(1400, 0)
 
-    // `0` is back to Table Scale; the warning stays until that is Sent too.
+    // `0` is back to Table Scale; the Send box says players are not there until that is Sent too.
     await dm.keyboard.press('0')
-    await expect(badge).toHaveText(/^Players still at .* · Send for Table Scale$/)
+    await expect(zoom.now).toHaveText('1×')
+    await expect(zoom.now).not.toHaveCSS('color', amber)
+    await expect(await readUnsent(dm)).toHaveText(/^Unsent: .*\. Players are still at .*×, not Table Scale\.$/)
     await send.click()
     await expect.poll(playersZoom).toBe(1)
-    await expect(badge).toHaveCount(0)
   }))

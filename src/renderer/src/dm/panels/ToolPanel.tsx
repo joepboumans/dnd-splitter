@@ -1,15 +1,39 @@
 import { MinusIcon, PlusIcon } from '@phosphor-icons/react'
 import { isTableScale, MAX_TABLE_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../../core/tableZoom'
-import type { DmViewModel, Rotation } from '../../../../core/types'
+import type { DmViewModel, Point, Rotation } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
 import { Panel } from '../Panel'
 import { SIZE_NAMES } from '../StatBlockView'
-import { isFogTool, railToolInfo, type Tool } from '../tools/rail'
+import { drawsNewArea, drawTarget } from '../contextPanel'
+import type { Selection } from '../selectTool'
+import type { Placing } from '../tools'
+import { drawsShape, isFogTool, railToolInfo, type Tool } from '../tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from '../tools/fog'
-import type { ContextPanelProps, DrawTargetInfo } from './ContextPanel'
 import { DrawTarget } from './AreaPanels'
 import { CalibrationOptions, MapPiecesOptions } from './MapPieceOptions'
 
+export interface ToolPanelProps {
+  model: DmViewModel
+  dispatch: Dispatch
+  tool: Tool
+  selection: Selection
+  setSelection: (selection: Selection) => void
+  calibrationPoints: Point[]
+  onCalibrated: () => void
+  /** The Stat Block the Place Token tool places. */
+  placing: Placing | null
+  /** Whether the next Shape drawn creates an Inverse Area rather than a normal one. */
+  newAreaInverse: boolean
+  setNewAreaInverse: (inverse: boolean) => void
+  /** Add Map Piece (ADR-0017): picks an image or `.dd2vtt` and adds it to the Map. */
+  onAddMapPiece: () => void
+  setTool: (tool: Tool) => void
+  /** The Fog brush's radius in feet (ADR-0030). */
+  fogBrushFt: number
+  setFogBrushFt: (ft: number) => void
+}
+
+/** The options of the tool in hand, right above the Hotbar (ADR-0038). */
 export function ToolPanel({
   model,
   dispatch,
@@ -19,12 +43,13 @@ export function ToolPanel({
   calibrationPoints,
   onCalibrated,
   onAddMapPiece,
-  drawTarget,
+  newAreaInverse,
+  setNewAreaInverse,
   placing,
   setTool,
   fogBrushFt,
   setFogBrushFt,
-}: ContextPanelProps & { drawTarget: DrawTargetInfo | null }) {
+}: ToolPanelProps) {
   const info = railToolInfo(tool)
   return (
     <Panel title={info.name} label={`${info.name} options`}>
@@ -44,7 +69,16 @@ export function ToolPanel({
       ) : (
         <p className="muted small">{info.hint}</p>
       )}
-      <DrawTarget target={drawTarget} />
+      {drawsShape(tool) && (
+        <DrawTarget
+          target={{
+            text: drawTarget(model.areas, selection.areaIds),
+            newArea: drawsNewArea(model.areas, selection.areaIds),
+            inverse: newAreaInverse,
+            setInverse: setNewAreaInverse,
+          }}
+        />
+      )}
       {tool === 'tableViewRect' && <TableViewRectRotation model={model} dispatch={dispatch} />}
       {tool === 'tableViewRect' && <TableZoomOptions model={model} dispatch={dispatch} />}
       {tool === 'pieces' && <MapPiecesOptions model={model} dispatch={dispatch} selection={selection} setSelection={setSelection} onAddMapPiece={onAddMapPiece} />}

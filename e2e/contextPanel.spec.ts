@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { pickTool, rightPanel } from './dmPanels'
+import { pickTool, rightPanel, toolOptions } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the right panel shows the selection, else the tool options, else the Areas and Effect Markers lists', () =>
+test('the right panel shows the selected Areas, else the Areas and Effect Markers lists; the tool options show above the Hotbar', () =>
   withApp(async (_app, dm) => {
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
@@ -56,7 +56,8 @@ test('the right panel shows the selection, else the tool options, else the Areas
 
     // A drawing tool with an Area selected says where the next Shape goes.
     await pickTool(dm, 'Rectangle')
-    await expect(area.getByText('Adds a Shape to Old crypt.')).toBeVisible()
+    await expect(toolOptions(dm, 'Rectangle').getByText('Adds a Shape to Old crypt.')).toBeVisible()
+    await expect(area).toBeVisible()
 
     // Several Areas: bulk Reveal/Hide. Shift-click the Entrance hall on the Map, at map point (140, 105).
     await pickTool(dm, 'Select')
@@ -80,14 +81,15 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await expect(marker).toHaveCount(0)
     await expect(region('Areas')).toBeVisible()
 
-    // Nothing selected in another tool: that tool's options and hint.
+    // Another tool: its options and hint, above the Hotbar; the right panel keeps its lists.
     await dm.getByRole('button', { name: 'Context panel menu' }).click()
     await dm.getByRole('menuitem', { name: 'Calibrate…' }).click()
-    await expect(region('Calibrate options').getByText('Pixels per Square')).toBeVisible()
-    await expect(region('Calibrate options').getByText('1. Click a Grid corner on the Map.')).toBeVisible()
+    await expect(toolOptions(dm, 'Calibrate').getByText('Pixels per Square')).toBeVisible()
+    await expect(region('Areas')).toBeVisible()
+    await expect(toolOptions(dm, 'Calibrate').getByText('1. Click a Grid corner on the Map.')).toBeVisible()
 
     // Typing the battlemap's size in Squares fits the Grid: 700 px over 20 Squares is 35 px per Square.
-    const calibrate = region('Calibrate options')
+    const calibrate = toolOptions(dm, 'Calibrate')
     await expect(calibrate.getByText('Context panel is 10 × 10 Squares (700 × 700 px)')).toBeVisible()
     await calibrate.getByLabel('Map Squares across').fill('20')
     await calibrate.getByLabel('Map Squares down').fill('20')
@@ -97,10 +99,10 @@ test('the right panel shows the selection, else the tool options, else the Areas
     await dm.keyboard.press('Control+z')
     await expect(calibrate.getByText('Context panel is 10 × 10 Squares (700 × 700 px)')).toBeVisible()
     await dm.keyboard.press('v')
-    await region('Table View options').getByRole('button', { name: '90°' }).click()
-    await expect(region('Table View options').getByRole('button', { name: '90°' })).toHaveClass(/active/)
+    await toolOptions(dm, 'Table View').getByRole('button', { name: '90°' }).click()
+    await expect(toolOptions(dm, 'Table View').getByRole('button', { name: '90°' })).toHaveClass(/active/)
     await dm.keyboard.press('p')
-    await expect(region('Polygon options').getByText('Creates a new Area.')).toBeVisible()
+    await expect(toolOptions(dm, 'Polygon').getByText('Creates a new Area.')).toBeVisible()
     await dm.keyboard.press('m')
-    await expect(region('Sphere options')).toBeVisible()
+    await expect(toolOptions(dm, 'Sphere')).toBeVisible()
   }))

@@ -1,4 +1,4 @@
-// The Conditions box: one floating box, opened from the Detail window's + Condition… or a Combat Tracker row's +, that
+// The Conditions box: one floating box, opened from the Details' + Condition… or a Combat Tracker row's +, that
 // puts Conditions and Concentrating on a Combatant. Step 1 picks from one searchable list (see conditionsBoxList.ts);
 // step 2 asks how long, and for Concentrating the spell. What a Condition does is unchanged; only the controls moved.
 import { BrainIcon, CheckIcon, XIcon } from '@phosphor-icons/react'
@@ -36,7 +36,7 @@ export function ConditionsBoxButton({ className, iconOnly, children, ...box }: B
   return (
     <>
       <button ref={button} className={className} aria-label={iconOnly ? title : undefined} title={title} aria-expanded={open}
-        // Opening the box must not also select a Combat Tracker row and open its Detail window.
+        // Opening the box must not also select a Combat Tracker row and open its Details.
         onClick={(e) => {
           e.stopPropagation()
           setOpen(!open)
@@ -69,7 +69,7 @@ function ConditionsBox({ combatant: c, combat, fiveEIcons, dispatch, anchor, onC
   // Esc goes back from step 2, else closes; it never reaches the DM View's shortcuts or the Fog Edge menu.
   useEscape(() => (step ? setStep(null) : onClose()))
   // A click outside closes it; the button that opened it toggles it instead. It is placed once, beside that button, so
-  // it closes too when whatever holds the button scrolls (the Combat Tracker, the Detail window) and the button moves.
+  // it closes too when whatever holds the button scrolls (the Combat Tracker, the Details) and the button moves.
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node

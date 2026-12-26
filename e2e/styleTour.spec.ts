@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions } from './dmPanels'
+import { areasList, closeNotes, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions, readUnsent, sendBox } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -103,7 +103,7 @@ function tourOf(app: ElectronApplication, dm: Page, folder: string, pictures: st
     stop,
     tracker,
     /** A Map point's place in the window now. */
-    onPage: (x: number, y: number) => mapPoint(dm, x, y, 1200, 800),
+    onPage: (x: number, y: number) => mapPoint(dm, x, y),
     button: (name: string) => dm.getByRole('button', { name, exact: true }),
     dialog: (name: string) => dm.getByRole('dialog', { name, exact: true }),
     library: libraryDrawer(dm),
@@ -163,7 +163,7 @@ part('A', 'first start', async ({ dm, stop, dialog, button }) => {
 part('B', 'tools and the right panel', async ({ onPage, dm, stop, dialog }) => {
   await stop('dm-view', areasList(dm), stay)
 
-  // ---- Tool Rail and the right panel
+  // ---- The Hotbar, what is above it, and the right panel
   await stop('menu-effect-markers', effectMarkersMenu(dm), () => effectMarkersButton(dm).click())
   const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-')
   for (const name of ['Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler'] as const)
@@ -186,10 +186,10 @@ part('B', 'tools and the right panel', async ({ onPage, dm, stop, dialog }) => {
   await stop('fog-edge-and-backdrop', dialog('Fog Edge and Backdrop'), async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click())
 })
 
-part('C', 'Map boxes, menus and the Detail window', async ({ onPage, dm, stop, detail, row }) => {
+part('C', 'Map boxes, menus and the Details', async ({ onPage, dm, stop, detail, row }) => {
   await stop('map-box-effect-marker', dm.getByRole('region', { name: 'Selected Effect Marker' }), () => selectFirstEffectMarker(dm, 'Fireball'))
-  await stop('menu-token', dm.getByRole('menu', { name: 'Goblin 1 menu' }), async () => {
-    const p = await onPage(540, 220)
+  await stop('menu-token', dm.getByRole('menu', { name: 'Ancient Red Dragon 1 menu' }), async () => {
+    const p = await onPage(720, 400)
     await dm.mouse.click(p.x, p.y, { button: 'right' })
   })
   await stop('detail-window-goblin', detail, () => row('Goblin 1').click(), stay)
@@ -315,6 +315,7 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
 
   // ---- the Table View window
   await stop('send-box-unsent', button('Send to table'), () => showTableViewWindow(dm), stay)
+  await stop('send-box-unsent-text', sendBox(dm).getByRole('tooltip'), () => readUnsent(dm), () => dm.mouse.move(5, 400))
   await stop('send-box-all-sent', dm.locator('.send-box-calm'), () => button('Send to table').click(), stay)
   await step('table-view-window', async () => {
     const table = await windowFor(app, 'player.html')

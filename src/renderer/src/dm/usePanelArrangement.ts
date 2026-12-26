@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppStatus } from '../../../shared/api'
 import type { NotesPane } from '../../../shared/notesPane'
 import type { PanelWidths } from '../../../shared/panelWidths'
-import { closeDrawer, initialArrangement, placeNotes, rightPlace, toggleDrawer as toggled, type Drawer, type PanelArrangement } from './panelArrangement'
+import { initialArrangement, placeNotes, toggleDrawer as toggled, type Drawer, type PanelArrangement } from './panelArrangement'
 
 /**
  * Holds the DM View's panel arrangement, and follows the widths and Notes place the app remembers (`status`). `leave`
- * asks about unsaved edits in `drawer`, the open one, before it closes; false when the DM stays in it.
+ * asks about unsaved edits in `drawer`, the open one, before it closes; false when the DM stays in it. `widthsKnown` once the
+ * remembered widths are in `panels`.
  */
 export function usePanelArrangement(status: AppStatus | null, leave: (drawer: Drawer | null) => Promise<boolean>) {
   const [panels, arrange] = useState<PanelArrangement>(initialArrangement)
@@ -15,9 +16,12 @@ export function usePanelArrangement(status: AppStatus | null, leave: (drawer: Dr
   panelsRef.current = panels
 
   // Each status is a new object, so follow the values only: a drag is not reset.
+  const [widthsKnown, setWidthsKnown] = useState(false)
   const savedWidths = status && JSON.stringify(status.panelWidths)
   useEffect(() => {
-    if (savedWidths) arrange((now) => ({ ...now, widths: JSON.parse(savedWidths) as PanelWidths }))
+    if (!savedWidths) return
+    arrange((now) => ({ ...now, widths: JSON.parse(savedWidths) as PanelWidths }))
+    setWidthsKnown(true)
   }, [savedWidths])
   const savedNotesPane = status && JSON.stringify(status.notesPane)
   useEffect(() => {
@@ -33,13 +37,6 @@ export function usePanelArrangement(status: AppStatus | null, leave: (drawer: Dr
     },
     [leaveDrawer],
   )
-  /** Closes the drawer in the right panel's place, asking first about unsaved edits in it; false when the DM stays in it. */
-  const showRightPanel = useCallback(async () => {
-    if (rightPlace(panelsRef.current) === 'rightPanel') return true
-    if (!(await leaveDrawer())) return false
-    arrange(closeDrawer)
-    return true
-  }, [leaveDrawer])
 
-  return { panels, panelsRef, arrange, leaveDrawer, toggleDrawer, showRightPanel }
+  return { panels, panelsRef, widthsKnown, arrange, leaveDrawer, toggleDrawer }
 }
