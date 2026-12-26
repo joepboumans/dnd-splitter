@@ -1,5 +1,5 @@
-// Writes the PR pipeline's e2e summary as Markdown from Playwright's merged JSON report: how many tests passed, which
-// failed, and which passed only on the second try. Usage: node scripts/e2e-summary.mjs <report.json>
+// Writes the PR pipeline's e2e summary as Markdown from Playwright's merged JSON report: how many tests passed, and
+// which failed, were skipped, and passed only on the second try. Usage: node scripts/e2e-summary.mjs <report.json>
 import { readFileSync } from 'node:fs'
 
 const report = JSON.parse(readFileSync(process.argv[2], 'utf8'))
@@ -10,5 +10,6 @@ const list = (title, lines) => (lines.length ? `### ${title}\n\n${lines.join('\n
 
 const failed = withStatus('unexpected')
 const flaky = withStatus('flaky')
+const skipped = withStatus('skipped')
 const passed = withStatus('expected').length + flaky.length
-console.log([`## E2E: ${passed} passed, ${failed.length} failed\n`, list('Failed twice', failed), list('Flaky: passed on the second try', flaky)].filter(Boolean).join('\n'))
+console.log([`## E2E: ${passed} passed, ${failed.length} failed\n`, list('Failed twice', failed), list('Flaky: passed on the second try', flaky), list('Skipped on this system', skipped)].filter(Boolean).join('\n'))
