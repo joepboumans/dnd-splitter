@@ -93,6 +93,7 @@ flowchart TB
     sheetReader["characterSheetReader.ts<br/>Reads an MPMB sheet's PDF into a Character Sheet,<br/>with characterSheetSpells.ts and pdfFields.ts"]
     notionImport["notionImport/<br/>Notion import: read the export's zip,<br/>plan the Notes and files, match them to the DM's,<br/>convert each page, compare, write"]
     displayParts["displays.ts, identify.ts<br/>Table Display choice, physical resolution"]
+    trayParts["tray.ts, appIcon.ts<br/>Tray icon and its menu,<br/>the logo on windows and tray"]
     updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
   end
 
@@ -167,6 +168,7 @@ flowchart TB
   mainIndex --> notesStore
   mainIndex --> notionImport
   mainIndex --> displayParts
+  mainIndex --> trayParts
   mainIndex --> updatesPart
   mainIndex --> api
   mainIndex --> sharedParts
@@ -443,7 +445,7 @@ sequenceDiagram
   Store-->>Main: bytes or nothing
   Main->>Session: Session.load(bytes) when present
   Main->>Library: takeInProject(session.libraryItems()) when a file was reopened (ADR-0025, ADR-0036): adds the Custom Conditions, Stat Blocks and lair actions the Library lacks in one write, holds clashes
-  Main->>Main: register IPC, create DM window, placeTableViewWindow()
+  Main->>Main: register IPC, create DM window, openTray(), placeTableViewWindow()
   Note over Player: The Table View window starts Hidden.<br/>Nothing is shown until the DM opens it.
   DM->>Main: app:ready after the DM renderer starts
   Main-->>DM: broadcast(): model:dm and app:status
@@ -729,7 +731,8 @@ place that constructs a `Session`. It marshals between core and the renderers th
   `characterSheetSpells.ts` for its spells, `pdfFields.ts` for the form fields through pdf-lib; the PDF is untrusted, so
   the sheet's JavaScript is only parsed, with JSON5),
   `notionImport/` (Notion import, one step per file: `readExport.ts` the zip into entries, a piece at a time through `zipFile.ts`, with attachments kept in temporary files, `planNotes.ts` page id to Note path and where files go, `importFolder.ts` which folder an earlier import is in, `matchNotes.ts` and `matchFiles.ts` each page and file to the DM's own and its final path, `linkTargets.ts` what a link to each is written as, `convertNotes.ts` what each Note says, from `convertPage.ts` a page's text and `readDatabase.ts` a database's rows and their properties out of its table (`readCsv.ts`) and row pages, `pageSource.ts` what it says in Notion whatever the DM moved, `stamp.ts` its front matter, `compareNotes.ts` which side changed, `keepLinks.ts` older links stay on the Note they opened, `writeNotes.ts` all or nothing: Notes and files through `NotesStore`, its backup and putting back directly on disk, `takeTurns.ts` keeps the app responsive and lets it stop the import; `index.ts` runs them),
-  `displays.ts`, `identify.ts` and `updates.ts` (electron-updater behind a small seam).
+  `displays.ts`, `identify.ts`, `tray.ts` (the tray icon: Show DM View, Quit), `appIcon.ts` (the logo for windows and tray)
+  and `updates.ts` (electron-updater behind a small seam).
 - **Imports:** core, shared. **Imported by:** nothing.
 
 ### preload (`src/preload`)
