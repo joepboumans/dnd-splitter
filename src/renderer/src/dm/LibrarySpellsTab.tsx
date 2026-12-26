@@ -190,7 +190,7 @@ function SpellFiltersPanel({ spells, filters, onChange }: { spells: readonly Spe
   )
 }
 
-/** A Spell's card with Edit (and Delete in the drawer); a Note window (#337) shows it too. */
+/** A Spell's card with Edit (and Delete in the drawer); an Item window (#337) shows it too. */
 export function SpellDetails({ spell, onEdit, onDelete }: { spell: CatalogueSpell; onEdit: () => void; onDelete?: () => void }) {
   const builtIn = spell.kind === 'srd'
   return (

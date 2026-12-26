@@ -42,7 +42,7 @@ to a path that no longer exists.
 
 | Surface | Role |
 |---|---|
-| DM View | Notes drawer, Note windows |
+| DM View | Notes drawer, Item windows |
 | other editors | change files in the folder |
 
 ## See

@@ -85,7 +85,7 @@ export function LibraryDrawer({
   width: number
   /** An item a Library reference opened (#327), shown on its tab; a new object each time. */
   reveal?: { kind: string; id: string; name: string } | null
-  /** The Library as last changed anywhere, such as in a Note window (#337), shown at once. */
+  /** The Library as last changed anywhere, such as in an Item window (#337), shown at once. */
   shared?: LibraryView | null
 }) {
   const [library, setLibrary] = useState<LibraryView | null>(null)
@@ -347,7 +347,7 @@ function imageWarning(statBlock: LibraryStatBlockView, failure: string | undefin
   return null
 }
 
-/** A Stat Block's card with Edit (and Duplicate and Delete in the drawer); a Note window (#337) shows it too. */
+/** A Stat Block's card with Edit (and Duplicate and Delete in the drawer); an Item window (#337) shows it too. */
 export function StatBlockDetails({
   statBlock,
   warning,

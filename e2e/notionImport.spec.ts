@@ -11,7 +11,7 @@ import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
 
-/** Opens the Note at `path` in a Note window, from a Note Pin on a Map. */
+/** Opens the Note at `path` in an Item window, from a Note Pin on a Map. */
 async function openInWindow(dm: Page, path: string, name: string): Promise<Locator> {
   await dm.evaluate(
     async ({ path, png }) => {
@@ -21,7 +21,7 @@ async function openInWindow(dm: Page, path: string, name: string): Promise<Locat
     { path, png: [...solidPng(600, 400, [60, 90, 60])] },
   )
   await dm.getByRole('button', { name: `Note Pin ${name}` }).click()
-  const win = dm.getByRole('dialog', { name: `Note window ${name}` })
+  const win = dm.getByRole('dialog', { name: `Item window ${name}` })
   await expect(win).toBeVisible()
   return win
 }
@@ -182,7 +182,7 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
       await box.getByRole('button', { name: 'Close' }).click()
       await tree.locator('button:not([aria-expanded])').filter({ hasText: /^Campaign$/ }).click()
 
-      // The same in the drawer and in a Note window.
+      // The same in the drawer and in an Item window.
       const looks = async (host: Locator, shot: string) => {
         const editor = host.getByRole('textbox', { name: 'Note text' })
         const link = editor.getByRole('link', { name: 'Goblin King', exact: true })
@@ -230,11 +230,11 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
       await expect(drawer.getByRole('region', { name: 'Note Campaign/Campaign/Goblin King.md' })).toBeVisible()
       await expect(drawer.getByRole('textbox', { name: 'Note text' })).toContainText('He spits.')
 
-      const inWindow = await looks(await openInWindow(dm, 'Campaign/Campaign.md', 'Campaign'), 'imported-note-window')
+      const inWindow = await looks(await openInWindow(dm, 'Campaign/Campaign.md', 'Campaign'), 'imported-item-window')
       await inWindow.file.click()
       await expect.poll(opened).toEqual([rules, rules])
       await inWindow.link.click()
-      await expect(dm.getByRole('dialog', { name: 'Note window Goblin King' }).getByRole('textbox', { name: 'Note text' })).toContainText('He spits.')
+      await expect(dm.getByRole('dialog', { name: 'Item window Goblin King' }).getByRole('textbox', { name: 'Note text' })).toContainText('He spits.')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
@@ -444,7 +444,7 @@ test('an imported database is a table whose links open the rows’ Notes, each w
       const before = readFileSync(join(folder, 'Campaign', 'Campaign', 'Loot.md'), 'utf8')
       const gold = await themeColour(dm, '--gold')
 
-      // The same in the drawer and in a Note window.
+      // The same in the drawer and in an Item window.
       const looks = async (host: Locator, shot: string) => {
         const editor = host.getByRole('textbox', { name: 'Note text' })
         const table = editor.locator('.cm-note-table table')
@@ -508,7 +508,7 @@ test('an imported database is a table whose links open the rows’ Notes, each w
 
       const inWindow = await looks(await openInWindow(dm, 'Campaign/Campaign/Loot.md', 'Loot'), 'database-window')
       await inWindow.nth(1).click()
-      await expect(dm.getByRole('dialog', { name: 'Note window Sword (2)' }).getByRole('textbox', { name: 'Note text' })).toContainText('Blunt.')
+      await expect(dm.getByRole('dialog', { name: 'Item window Sword (2)' }).getByRole('textbox', { name: 'Note text' })).toContainText('Blunt.')
       expect(readFileSync(join(folder, 'Campaign', 'Campaign', 'Loot.md'), 'utf8')).toBe(before)
     })
   } finally {

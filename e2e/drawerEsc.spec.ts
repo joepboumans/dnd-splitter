@@ -194,7 +194,7 @@ test('every kind of unsaved draft in the Library is asked about before it closes
     await expect(question).toHaveCount(0)
   }))
 
-test('opening a Note over an unsaved Library draft asks once: Cancel keeps both the draft and the Note window', async () => {
+test('opening a Note over an unsaved Library draft asks once: Cancel keeps both the draft and the Item window', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-drawer-esc-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
   try {
@@ -205,7 +205,7 @@ test('opening a Note over an unsaved Library draft asks once: Cancel keeps both 
         await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Cave.md', x: 350, y: 350 })
       }, folder)
       const { library, notes, question } = drawers(dm)
-      const cave = dm.getByRole('dialog', { name: 'Note window Cave' })
+      const cave = dm.getByRole('dialog', { name: 'Item window Cave' })
       await dm.keyboard.press('l')
       await library.getByRole('button', { name: 'New Stat Block' }).click()
       await library.getByRole('textbox', { name: 'Name', exact: true }).fill('Bugbear')

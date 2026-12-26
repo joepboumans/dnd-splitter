@@ -32,7 +32,7 @@ describe('styles.css', () => {
   it('opens every menu, dialog and drawer softly, but for those named here (#421)', () => {
     const still: Record<string, string> = {
       tour: 'its bubble opens; the dimming behind it is there at once, as behind a dialog',
-      'note-window': 'stands on the Map',
+      'item-window': 'stands on the Map',
       'map-box': 'comes with a selection on the Map',
       hotbar: 'always there',
       dock: 'always there',

@@ -272,17 +272,17 @@ part('E', 'Notes', async ({ dm, stop, step, button, dialog, notes }) => {
   await stop('notes-menu-tree', dm.getByRole('menu', { name: 'Notes tree menu' }), () => notes.getByRole('button', { name: 'The Ruined Hall' }).click({ button: 'right' }), stay)
   await stop('notes-move-to', dialog('Move The Ruined Hall to…'), () => dm.getByRole('menuitem', { name: 'Move to…' }).click())
   await step('closing the Notes', () => closeNotes(dm))
-  const [hall, bob] = [dialog('Note window The Ruined Hall'), dialog('Note window Bob')]
-  await stop('note-window', hall, () => button('Note Pin The Ruined Hall').click(), stay)
+  const [hall, bob] = [dialog('Item window The Ruined Hall'), dialog('Item window Bob')]
+  await stop('item-window', hall, () => button('Note Pin The Ruined Hall').click(), stay)
   // From its link: at 1280x800 the first window covers Bob's Note Pin.
-  await stop('note-window-two', bob, () => hall.getByRole('link', { name: 'old inn', exact: true }).click({ modifiers: ['Control'] }), stay)
-  for (const win of [bob, hall]) await step('closing a Note window', () => win.getByRole('button', { name: 'Close' }).click())
+  await stop('item-window-two', bob, () => hall.getByRole('link', { name: 'old inn', exact: true }).click({ modifiers: ['Control'] }), stay)
+  for (const win of [bob, hall]) await step('closing an Item window', () => win.getByRole('button', { name: 'Close' }).click())
   const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
   await stop('search-all', dm.getByRole('listbox', { name: 'Found' }).getByRole('option').first(), async () => {
     await dm.keyboard.press('Control+Space')
     await search.pressSequentially('goblin')
   }, stay)
-  await stop('library-window', dialog('Note window Goblin'), () => search.press('Enter'))
+  await stop('library-window', dialog('Item window Goblin'), () => search.press('Enter'))
 })
 
 part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app, dm, save, stop, step, tracker, button, dialog }) => {

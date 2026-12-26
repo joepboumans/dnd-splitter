@@ -6,8 +6,8 @@ import { closeNotes, notesDrawer, openNotes } from './dmPanels'
 import { mapFollowed, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('a click on a Note Pin opens its Note in a Note window on the Map: several at once, edited and saved, links followed with Back; the split button opens the drawer (#318)', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-windows-e2e-'))
+test('a click on a Note Pin opens its Note in an Item window on the Map: several at once, edited and saved, links followed with Back; the split button opens the drawer (#318)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-item-windows-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n\nBob waits at [[Inn]].\n')
   writeFileSync(join(folder, 'Bob.md'), '# Bob\n')
   writeFileSync(join(folder, 'Inn.md'), '# The Inn\n\nSee [[Long#Exits]].\n')
@@ -18,7 +18,7 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       // The Map is fitted beside the open Notes drawer, so its pins stay clear of the drawer when it opens again.
       await openNotes(dm)
-      // Bob's pin is below the Note windows and its own window left of the drawer, also on a 1920x1080 screen.
+      // Bob's pin is below the Item windows and its own window left of the drawer, also on a 1920x1080 screen.
       await dm.evaluate(
         async (png) => {
           await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' })
@@ -29,8 +29,8 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
       )
       await mapFollowed(dm)
       await closeNotes(dm)
-      const windows = dm.getByRole('dialog', { name: /^Note window / })
-      const heading = (name: string) => dm.getByRole('dialog', { name: `Note window ${name}` }).getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })
+      const windows = dm.getByRole('dialog', { name: /^Item window / })
+      const heading = (name: string) => dm.getByRole('dialog', { name: `Item window ${name}` }).getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })
 
       await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
       await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
@@ -41,7 +41,7 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
       await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
       await expect(windows).toHaveCount(2)
 
-      const bob = dm.getByRole('dialog', { name: 'Note window Bob' })
+      const bob = dm.getByRole('dialog', { name: 'Item window Bob' })
       const editor = bob.getByRole('textbox', { name: 'Note text' })
       await editor.click()
       await editor.press('Control+End')
@@ -51,11 +51,11 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
       await bob.getByRole('button', { name: 'Close' }).click()
       await expect(windows).toHaveCount(1)
 
-      const cave = dm.getByRole('dialog', { name: 'Note window Cave' })
+      const cave = dm.getByRole('dialog', { name: 'Item window Cave' })
       await cave.getByRole('textbox', { name: 'Note text' }).getByRole('link', { name: 'Inn' }).click()
       await expect(heading('Inn')).toHaveText('The Inn')
       await expect(windows).toHaveCount(1)
-      await dm.getByRole('dialog', { name: 'Note window Inn' }).getByRole('button', { name: 'Back' }).click()
+      await dm.getByRole('dialog', { name: 'Item window Inn' }).getByRole('button', { name: 'Back' }).click()
       await expect(heading('Cave')).toHaveText('The Cave')
 
       // Ctrl+click opens the link in a new window.
@@ -77,7 +77,7 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
       await drawerEditor.press('Control+End')
       await drawerEditor.pressSequentially(' Drawer.')
       await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
-      const bobEditor = dm.getByRole('dialog', { name: 'Note window Bob' }).getByRole('textbox', { name: 'Note text' })
+      const bobEditor = dm.getByRole('dialog', { name: 'Item window Bob' }).getByRole('textbox', { name: 'Note text' })
       // On its text: a click below the last line would start a new line (#334).
       await bobEditor.locator('.cm-line').last().click()
       await bobEditor.press('Control+End')
@@ -92,10 +92,10 @@ test('a click on a Note Pin opens its Note in a Note window on the Map: several 
       await expect(drawerEditor).toContainText('Drawer.')
 
       // Ctrl+click a link with a heading: the new window opens at that heading.
-      const inn = dm.getByRole('dialog', { name: 'Note window Inn' })
+      const inn = dm.getByRole('dialog', { name: 'Item window Inn' })
       await expect(inn.getByRole('textbox', { name: 'Note text' }).getByRole('link', { name: 'Long › Exits' })).toBeVisible()
       await inn.getByRole('textbox', { name: 'Note text' }).getByRole('link', { name: 'Long › Exits' }).click({ modifiers: ['Control'] })
-      const long = dm.getByRole('dialog', { name: 'Note window Long' })
+      const long = dm.getByRole('dialog', { name: 'Item window Long' })
       await expect(long.getByText('North.')).toBeInViewport()
     })
   } finally {

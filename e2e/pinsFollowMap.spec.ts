@@ -112,7 +112,7 @@ for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and 
         return [Math.round(now.x - box.x), Math.round(now.y - box.y)]
       }).toEqual([50, 30])
       expect(await pinTip(dm)).toEqual(before)
-      await expect(dm.getByRole('dialog', { name: /^Note window/ })).toHaveCount(0)
+      await expect(dm.getByRole('dialog', { name: /^Item window/ })).toHaveCount(0)
     }, undefined, { scale })
   } finally {
     rmSync(folder, { recursive: true, force: true })

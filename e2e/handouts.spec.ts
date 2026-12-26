@@ -54,10 +54,10 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       await dm.getByRole('button', { name: /^Send/ }).click()
       await expect.poll(() => player.evaluate(() => window.__playerModel?.tableViewRect.rotation)).toBe(90)
 
-      // Show to players from each pin's Note window: an outline on the DM Map, nothing for players until Send.
+      // Show to players from each pin's Item window: an outline on the DM Map, nothing for players until Send.
       for (const name of ['Letter', 'Portrait.png']) {
         await dm.getByRole('button', { name: `Note Pin ${name}` }).click()
-        const win = dm.getByRole('dialog', { name: `Note window ${name}` })
+        const win = dm.getByRole('dialog', { name: `Item window ${name}` })
         await win.getByRole('button', { name: 'Show to players' }).click()
         // Showing closes the window, leaving only the outline (#329).
         await expect(win).toHaveCount(0)
@@ -116,7 +116,7 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       await dm.mouse.up()
       await expect.poll(async () => (await letterOutline.boundingBox())!.x - grab.x).toBeCloseTo(60, 0)
       expect(await letterPinButton.boundingBox()).toEqual(pinBefore)
-      await expect(dm.getByRole('dialog', { name: /^Note window/ })).toHaveCount(0)
+      await expect(dm.getByRole('dialog', { name: /^Item window/ })).toHaveCount(0)
       await expect(unsent(dm)).toHaveText(/1 Unsent Change/)
       const letterBefore = await centreOf(letter)
       await dm.getByRole('button', { name: /^Send/ }).click()
@@ -164,7 +164,7 @@ test('Handouts: the DM shows a Note and an image; after Send players see both ca
       await expect(cards).toHaveCount(1)
       await expect(cards.locator('img')).toHaveCount(1)
 
-      // The pin's eye shows and hides its card through Send, like the Note window's Show to players (#324).
+      // The pin's eye shows and hides its card through Send, like the Item window's Show to players (#324).
       const portraitPin = dm.getByRole('button', { name: 'Note Pin Portrait.png' })
       await portraitPin.hover()
       await portraitPin.getByRole('button', { name: 'Hide Portrait.png' }).click()

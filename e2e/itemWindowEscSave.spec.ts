@@ -25,9 +25,9 @@ async function setUp(dm: Page, folder: string) {
   )
 }
 
-/** Types at the end of a Note window's text. */
+/** Types at the end of an Item window's text. */
 async function typeIn(dm: Page, name: string, text: string) {
-  const editor = dm.getByRole('dialog', { name: `Note window ${name}` }).getByRole('textbox', { name: 'Note text' })
+  const editor = dm.getByRole('dialog', { name: `Item window ${name}` }).getByRole('textbox', { name: 'Note text' })
   await expect(editor.getByRole('heading', { level: 1 })).toBeVisible()
   await editor.locator('.cm-line').last().click()
   await editor.press('Control+End')
@@ -35,13 +35,13 @@ async function typeIn(dm: Page, name: string, text: string) {
   return editor
 }
 
-test('Esc closes the Note window that has focus, after an open editor popup, asking first when unsaved; never from outside a window', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-window-esc-e2e-'))
+test('Esc closes the Item window that has focus, after an open editor popup, asking first when unsaved; never from outside a window', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-item-window-esc-e2e-'))
   try {
     await withApp(async (_app, dm) => {
       await setUp(dm, folder)
       writeFileSync(join(folder, 'Cave.md'), '# The Cave\n\nSee [[Bob]].\n')
-      const windows = dm.getByRole('dialog', { name: /^Note window / })
+      const windows = dm.getByRole('dialog', { name: /^Item window / })
       await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
       await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
       await expect(windows).toHaveCount(2)
@@ -71,7 +71,7 @@ test('Esc closes the Note window that has focus, after an open editor popup, ask
       await expect(windows).toHaveCount(1)
 
       // A Link preview shown in it closes first.
-      const cave = dm.getByRole('dialog', { name: 'Note window Cave' })
+      const cave = dm.getByRole('dialog', { name: 'Item window Cave' })
       await cave.getByRole('textbox', { name: 'Note text' }).getByRole('link', { name: 'Bob' }).hover()
       const preview = cave.locator('.note-preview')
       await expect(preview).toBeVisible()
@@ -94,11 +94,11 @@ test('leaving a Note with unsaved edits offers Save first: it saves and goes on,
   try {
     await withApp(async (_app, dm) => {
       await setUp(dm, folder)
-      const windows = dm.getByRole('dialog', { name: /^Note window / })
+      const windows = dm.getByRole('dialog', { name: /^Item window / })
       await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
 
-      // A Note window's X: Save (the primary button, first), Leave without saving, Cancel.
-      const cave = dm.getByRole('dialog', { name: 'Note window Cave' })
+      // An Item window's X: Save (the primary button, first), Leave without saving, Cancel.
+      const cave = dm.getByRole('dialog', { name: 'Item window Cave' })
       await typeIn(dm, 'Cave', 'Dark.')
       // An outside change since: the save asks first, and Cancel there keeps the window and its edits.
       writeFileSync(join(folder, 'Cave.md'), '# The Cave\nWet.\n')
@@ -128,7 +128,7 @@ test('leaving a Note with unsaved edits offers Save first: it saves and goes on,
       // Open in drawer closes the window (the hook's own check): Save saves it first.
       await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
       await typeIn(dm, 'Bob', 'Owes 5 gp.')
-      await dm.getByRole('dialog', { name: 'Note window Bob' }).getByRole('button', { name: 'Open in drawer' }).click()
+      await dm.getByRole('dialog', { name: 'Item window Bob' }).getByRole('button', { name: 'Open in drawer' }).click()
       await question.getByRole('button', { name: 'Save', exact: true }).click()
       await expect(windows).toHaveCount(0)
       await expect.poll(() => readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\nOwes 5 gp.')
@@ -150,14 +150,14 @@ test('leaving a Note with unsaved edits offers Save first: it saves and goes on,
   }
 })
 
-test('a Note window opened from a Note Pin or Search all has focus, so Esc closes it at once; an image window too', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-window-focus-e2e-'))
+test('an Item window opened from a Note Pin or Search all has focus, so Esc closes it at once; an image window too', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-item-window-focus-e2e-'))
   try {
     await withApp(async (_app, dm) => {
       await setUp(dm, folder)
       writeFileSync(join(folder, 'Fire.png'), Buffer.from(solidPng(40, 40, [200, 100, 30])))
       await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Fire.png', x: 300, y: 200 }))
-      const windows = dm.getByRole('dialog', { name: /^Note window / })
+      const windows = dm.getByRole('dialog', { name: /^Item window / })
 
       // From a pin: Esc with no click inside.
       await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
@@ -171,7 +171,7 @@ test('a Note window opened from a Note Pin or Search all has focus, so Esc close
       await dm.keyboard.press('Escape')
       await expect(windows).toHaveCount(0)
       await dm.getByRole('button', { name: 'Note Pin Fire.png' }).click()
-      await dm.getByRole('dialog', { name: 'Note window Fire.png' }).locator('img').click()
+      await dm.getByRole('dialog', { name: 'Item window Fire.png' }).locator('img').click()
       await dm.keyboard.press('Escape')
       await expect(windows).toHaveCount(0)
 
@@ -181,7 +181,7 @@ test('a Note window opened from a Note Pin or Search all has focus, so Esc close
       await search.getByRole('combobox', { name: 'Search Notes and the Library' }).fill('Lila')
       await expect(search.getByRole('option').first()).toContainText('Lila')
       await dm.keyboard.press('Enter')
-      await expect(dm.getByRole('dialog', { name: 'Note window Lila' })).toBeVisible()
+      await expect(dm.getByRole('dialog', { name: 'Item window Lila' })).toBeVisible()
       await dm.keyboard.press('Escape')
       await expect(windows).toHaveCount(0)
     })

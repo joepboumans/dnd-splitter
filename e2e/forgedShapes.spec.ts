@@ -183,7 +183,7 @@ test('a Handout’s outline on the Map is drawn in the font of its card on the T
       await showTableViewWindow(dm)
       const player = await windowFor(app, 'player.html')
       await dm.getByRole('button', { name: 'Note Pin Letter' }).click()
-      await dm.getByRole('dialog', { name: 'Note window Letter' }).getByRole('button', { name: 'Show to players' }).click()
+      await dm.getByRole('dialog', { name: 'Item window Letter' }).getByRole('button', { name: 'Show to players' }).click()
       await dm.getByRole('button', { name: 'Send to table' }).click()
       const [outline, card] = [dm.getByRole('group', { name: 'Handout Letter' }), player.locator('#handouts .handout-card')]
       for (const text of ['A letter', 'Meet me at dawn.']) {
@@ -290,7 +290,7 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
     await check()
   }))
 
-test('Notes take the fonts, corners and shadows too, in the drawer and in a Note window (#418)', async () => {
+test('Notes take the fonts, corners and shadows too, in the drawer and in an Item window (#418)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-forged-e2e-'))
   writeFileSync(join(folder, 'Plans.md'), '# The marsh\n\nBeware the goblins.\n\n![[Clue]]\n\nLast line.\n')
   writeFileSync(join(folder, 'Clue.md'), 'A torn map.\n')
@@ -324,11 +324,11 @@ test('Notes take the fonts, corners and shadows too, in the drawer and in a Note
 
       const pin = dm.getByRole('button', { name: 'Note Pin Plans' })
       await pin.click()
-      const win = dm.getByRole('dialog', { name: 'Note window Plans' })
+      const win = dm.getByRole('dialog', { name: 'Item window Plans' })
       await checkNote(win)
       await expect(win).toHaveCSS('border-radius', '12px')
       await expect(win).toHaveCSS('box-shadow', (await themeShadow(dm))(0, 9, 36))
-      if (shots) await dm.screenshot({ path: join(shots, 'forged-note-window.png') })
+      if (shots) await dm.screenshot({ path: join(shots, 'forged-item-window.png') })
 
       // A name on the Map is in the Map's font (#425).
       await expectFont(dm, dm.locator('.note-pin .pin-label'), HEADING)

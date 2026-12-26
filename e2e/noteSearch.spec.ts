@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import { closeLibrary, libraryDrawer, notesDrawer, openLibrary, panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 
-test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note in a Note window, Shift+Enter in the drawer, a Spell in the Library with Shift+Enter (#330, #337)', async () => {
+test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note in an Item window, Shift+Enter in the drawer, a Spell in the Library with Shift+Enter (#330, #337)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-search-e2e-'))
   mkdirSync(join(folder, 'NPCs'))
   writeFileSync(join(folder, 'Session 1.md'), '# Session 1\n\n## The ambush at the bridge\n\nGoblins.\n')
@@ -25,14 +25,14 @@ test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note
       await dm.keyboard.press('Space')
       await expect(search).toHaveCount(0)
 
-      // Enter opens a Note in a Note window; the Notes drawer stays closed.
+      // Enter opens a Note in an Item window; the Notes drawer stays closed.
       await dm.keyboard.press('Control+Space')
       await expect(search).toBeFocused()
       await search.pressSequentially('bbark')
       await expect(dm.getByRole('option', { selected: true })).toContainText('Note')
       await search.press('Enter')
       await expect(search).toHaveCount(0)
-      const bob = dm.getByRole('dialog', { name: 'Note window Bob the Barkeep' })
+      const bob = dm.getByRole('dialog', { name: 'Item window Bob the Barkeep' })
       await expect(bob.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('Bob')
       await expect(drawer).toHaveCount(0)
 

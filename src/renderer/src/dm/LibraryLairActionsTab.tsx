@@ -135,7 +135,7 @@ function LairActionsEntryButtons({ name, onEdit, onDelete }: { name: string; onE
   )
 }
 
-/** The actions of a Lair Actions entry, as its card shows them (here and in a Note window, #337). */
+/** The actions of a Lair Actions entry, as its card shows them (here and in an Item window, #337). */
 export function LairActionList({ actions }: { actions: readonly Action[] }) {
   return (
     <ul className="list compact">

@@ -44,23 +44,23 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
       await editor.locator('.cm-lp-embed a[data-library]', { hasText: 'Prone' }).hover()
       await expect(dm.locator('.note-embed-library-preview')).toContainText('Prone')
 
-      // Resting on it shows its card; clicking it opens it in a Note window (#337).
+      // Resting on it shows its card; clicking it opens it in an Item window (#337).
       const link = editor.getByRole('link', { name: 'Goblin', exact: true })
       await link.hover()
       const preview = dm.locator('.note-library-preview')
       await expect(preview).toContainText('Armor Class')
       await expect(preview).toContainText('2d6')
       await link.click()
-      await expect(dm.getByRole('dialog', { name: 'Note window Goblin' }).getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
+      await expect(dm.getByRole('dialog', { name: 'Item window Goblin' }).getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
 
       // A reference inside an Embed opens its item too, a Condition; Open in drawer selects it on the Library's tab and closes the window.
       await editor.locator('.cm-lp-embed a[data-library]', { hasText: 'Prone' }).click()
-      const prone = dm.getByRole('dialog', { name: 'Note window Prone' })
+      const prone = dm.getByRole('dialog', { name: 'Item window Prone' })
       await expect(prone.getByLabel('Prone Condition')).toContainText('A 5e condition.')
       await prone.getByRole('button', { name: 'Open in drawer' }).click()
       await expect(libraryDrawer(dm).locator('tr[aria-current="true"]')).toContainText('Prone')
       await expect(prone).toHaveCount(0)
-      await dm.getByRole('dialog', { name: 'Note window Goblin' }).getByRole('button', { name: 'Close' }).click()
+      await dm.getByRole('dialog', { name: 'Item window Goblin' }).getByRole('button', { name: 'Close' }).click()
 
       // An Embed shows the whole card, read-only; one no longer in the Library says so.
       const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -74,7 +74,7 @@ test('Library references: [[@ picks from the Library, hover shows the card, clic
         { bytes: png },
       )
       await dm.getByRole('button', { name: 'Note Pin Ambush' }).click()
-      const win = dm.getByRole('dialog', { name: 'Note window Ambush' })
+      const win = dm.getByRole('dialog', { name: 'Item window Ambush' })
       const embeds = win.locator('.note-embed')
       await expect(embeds.nth(0)).toContainText('Armor Class')
       await expect(embeds.nth(1)).toContainText('Prone')

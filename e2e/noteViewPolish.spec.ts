@@ -30,7 +30,7 @@ async function hoverGoblin(dm: Page, editor: Locator): Promise<Locator> {
   return card
 }
 
-test('the Library hover card looks the same in the docked Notes drawer as in a Note window: bounded, in the Theme’s colour and on screen (#334)', async () => {
+test('the Library hover card looks the same in the docked Notes drawer as in an Item window: bounded, in the Theme’s colour and on screen (#334)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-polish-e2e-'))
   writeFileSync(join(folder, 'Plans.md'), '# Plans\n\nBeware [[@Goblin]].\n')
   try {
@@ -58,7 +58,7 @@ test('the Library hover card looks the same in the docked Notes drawer as in a N
       await closeNotes(dm)
 
       await dm.getByRole('button', { name: 'Note Pin Plans' }).click()
-      const win = dm.getByRole('dialog', { name: 'Note window Plans' })
+      const win = dm.getByRole('dialog', { name: 'Item window Plans' })
       const inWindow = await cardLook(await hoverGoblin(dm, win.getByRole('textbox', { name: 'Note text' })))
       expect(inWindow.width).toBeLessThanOrEqual(400)
       expect(inWindow.background).toBe(panel)
@@ -77,7 +77,7 @@ async function clickBelow(dm: Page, pane: Locator, body: string): Promise<void> 
   await dm.mouse.click(last.x + 40, box.y + box.height - 60)
 }
 
-test('a click below a Note\'s last line puts the cursor on an empty last line, adding one after text, in the drawer and a Note window (#334)', async () => {
+test('a click below a Note\'s last line puts the cursor on an empty last line, adding one after text, in the drawer and an Item window (#334)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-polish-e2e-'))
   writeFileSync(join(folder, 'Short.md'), '# Short\n\nLast line.')
   writeFileSync(join(folder, 'Pinned.md'), '# Pinned\n\nText.')
@@ -112,9 +112,9 @@ test('a click below a Note\'s last line puts the cursor on an empty last line, a
       await closeNotes(dm)
 
       await dm.getByRole('button', { name: 'Note Pin Pinned' }).click()
-      const win = dm.getByRole('dialog', { name: 'Note window Pinned' })
+      const win = dm.getByRole('dialog', { name: 'Item window Pinned' })
       await expect(win.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('Pinned')
-      await clickBelow(dm, win, '.note-window-body')
+      await clickBelow(dm, win, '.item-window-body')
       await dm.keyboard.type('More.')
       await dm.keyboard.press('Control+s')
       await expect.poll(() => read('Pinned.md')).toBe('# Pinned\n\nText.\nMore.')
@@ -177,7 +177,7 @@ test('below a Note\'s last line a drag still selects and Shift+click extends; a 
   }
 })
 
-test('a Handout shows each embedded Note framed under its name, with its images, as the Note window does, one made since the Map listed the Notes folder too (#334)', async () => {
+test('a Handout shows each embedded Note framed under its name, with its images, as the Item window does, one made since the Map listed the Notes folder too (#334)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-polish-e2e-'))
   writeFileSync(join(folder, 'Campfire.png'), solidPng(300, 200, [220, 120, 40]))
   writeFileSync(join(folder, 'Testing.md'), '# Hello\n\ntext\n')
@@ -198,12 +198,12 @@ test('a Handout shows each embedded Note framed under its name, with its images,
       await showTableViewWindow(dm)
       const player = await windowFor(app, 'player.html')
       await dm.getByRole('button', { name: 'Note Pin Aaa' }).click()
-      const win = dm.getByRole('dialog', { name: 'Note window Aaa' })
+      const win = dm.getByRole('dialog', { name: 'Item window Aaa' })
       // Images is made from its Embed here, after the Map's pins listed the Notes folder.
       await win.locator('.note-embed').getByRole('button', { name: 'Create' }).click()
-      await expect(dm.getByRole('dialog', { name: 'Note window Images' })).toBeVisible()
+      await expect(dm.getByRole('dialog', { name: 'Item window Images' })).toBeVisible()
       writeFileSync(join(folder, 'Images.md'), '# Fire\n\n![[Campfire.png]]\n')
-      await dm.getByRole('dialog', { name: 'Note window Images' }).getByRole('button', { name: 'Back' }).click()
+      await dm.getByRole('dialog', { name: 'Item window Images' }).getByRole('button', { name: 'Back' }).click()
       await expect(win.locator('.note-embed img')).toBeVisible()
       await expect(win.locator('.note-embed')).toHaveCount(2)
       await win.getByRole('button', { name: 'Show to players' }).click()

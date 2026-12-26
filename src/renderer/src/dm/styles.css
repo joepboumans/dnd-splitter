@@ -86,7 +86,7 @@ input:not([type='radio']), select { font: inherit; color: var(--text); backgroun
 input[type='number'] { width: 80px; }
 textarea { font-family: inherit; border-radius: var(--radius-control); }
 /* Headings and names. */
-:is(h1, h2, h3, h4, h5, h6), .map-tab-name, .project-name, .turn-name, .row-name, .tracker-round, .group-header .group-name, input.pc-name, .note-window-title, .note-embed-title, .note-preview-title, .cm-lp-h, .list:not(.feature-picker-list) .name, .library-table td.name, .stack-name, .notes-header strong, .conditions-box header strong, .conditions-box-step > strong { font-family: var(--font-heading); }
+:is(h1, h2, h3, h4, h5, h6), .map-tab-name, .project-name, .turn-name, .row-name, .tracker-round, .group-header .group-name, input.pc-name, .item-window-title, .note-embed-title, .note-preview-title, .cm-lp-h, .list:not(.feature-picker-list) .name, .library-table td.name, .stack-name, .notes-header strong, .conditions-box header strong, .conditions-box-step > strong { font-family: var(--font-heading); }
 /* A Handout's outline is laid out as the card on the Table View, in the card's own font. */
 .handout-card :is(h1, h2, h3, h4, h5, h6, .note-embed-title) { font-family: inherit; }
 /* Numbers that stand by themselves. */
@@ -545,7 +545,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .tracker-header { display: flex; align-items: center; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; background: var(--panel); }
 .tracker-header-gap { flex: 1; }
 .tracker-header button.icon, .tracker-menu > summary { padding: 4px 5px; }
-/* Pinned to the tracker's foot during Combat: Previous, then a wide Next turn button. */
+/* Fixed at the tracker's foot during Combat: Previous, then a wide Next turn button. */
 .tracker-foot { position: sticky; bottom: 0; z-index: 3; margin-top: auto; display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); background: var(--panel); }
 .tracker-foot .primary { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-weight: 600; padding: 8px; }
 .tracker-round { font-weight: 600; white-space: nowrap; }
@@ -857,7 +857,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-image { max-width: 100%; }
 /* The Note view's live preview (#298) */
 /* The editor fills the space under the Note, so a click below its last line lands in it (#334). */
-.note-window-body:has(> .note-live) { display: flex; flex-direction: column; }
+.item-window-body:has(> .note-live) { display: flex; flex-direction: column; }
 .note-live { flex: 1 0 auto; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .note-live .cm-editor { flex: 1 0 auto; background: transparent; min-height: 12em; }
 .note-live .cm-scroller { flex: 1 0 auto; }
@@ -982,14 +982,14 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .pin-split .pin-split-eye { border-radius: 0; border-left: 1px solid var(--line); }
 .pin-split .pin-split-side { border-radius: 0 var(--radius-control) var(--radius-control) 0; border-left: 1px solid var(--line); }
 
-/* Note windows (#318): over the pins, under the Map's corner boxes. */
-.note-windows { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
-.note-window:focus { outline: none; }
-.note-window { position: absolute; pointer-events: auto; width: 440px; height: 360px; min-width: 280px; min-height: 180px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); overflow: hidden; resize: both; box-shadow: var(--shadow-window); }
-.note-window .notes-header button { white-space: nowrap; }
-.note-window-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.note-window-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 32px; }
-.note-window-body .note-image { max-width: 100%; }
+/* Item windows (#318): over the pins, under the Map's corner boxes. */
+.item-windows { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.item-window:focus { outline: none; }
+.item-window { position: absolute; pointer-events: auto; width: 440px; height: 360px; min-width: 280px; min-height: 180px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); overflow: hidden; resize: both; box-shadow: var(--shadow-window); }
+.item-window .notes-header button { white-space: nowrap; }
+.item-window-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-window-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 32px; }
+.item-window-body .note-image { max-width: 100%; }
 /* Handouts (#319): a shown pin and its card's outline on the DM Map. */
 .note-pin.shown { --pin-paper: var(--accent-ink); --pin-ink: var(--gold); --pin-edge: var(--gold); }
 .note-pin .pin-label svg { vertical-align: -1px; margin-right: 3px; }
@@ -1011,7 +1011,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .resolve-buttons { justify-content: flex-end; }
 
 /* Motion (#421). Only colours and opacity change, never a box, so what is measured, clicked or typed in while it opens is
-   already in its place. What stands on the Map shows at once: the Note Pins, the Note windows and the boxes that come with a
+   already in its place. What stands on the Map shows at once: the Note Pins, the Item windows and the boxes that come with a
    selection. The buttons in those answer as any other, and a pop-up the DM opens from one opens like a menu. */
 button, select, summary, label.button, .theme-choice, .tracker-row, .turn-line, .group-name, .drag-grip, .notes-tree-bar, .panel-resizer {
   transition: color var(--motion-press), background-color var(--motion-press), border-color var(--motion-press), opacity var(--motion-press);

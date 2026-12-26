@@ -75,7 +75,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
      same in every Theme (ADR-0037).
    - **Place**: inside the window; after, below or beside what it should follow; in the right order.
    - **Overlap**: neighbouring boxes are disjoint, and each row is at least as tall as its text, so nothing is clipped.
-   - **Every host**: a thing shown in two places (Notes drawer and Note window, DM View and Table View window) is
+   - **Every host**: a thing shown in two places (Notes drawer and Item window, DM View and Table View window) is
      checked in both.
    - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`.
 4. **Screenshot.** Save one with `E2E_SHOTS` and open the PNG yourself.
@@ -83,7 +83,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 Done when every visible change has a looks assertion that goes red when it breaks, and you have looked at its
 screenshot.
 
-Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in the drawer and in a Note window),
+Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in the drawer and in an Item window),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
 images. Reach the tools and their options, the Library, Notes, File, Table View settings, the Areas and Effect Markers

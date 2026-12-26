@@ -58,7 +58,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
       const image = options.first()
       await expect(image.locator('span')).toHaveText(['Campfire.png', 'Camp', 'Image'])
 
-      // Fireball, with All text, finds the built-in Spell as well as the line, and opens it in a Note window.
+      // Fireball, with All text, finds the built-in Spell as well as the line, and opens it in an Item window.
       await search.press('Tab')
       await search.fill('Fireball')
       const spell = options.filter({ hasText: 'Spell' }).first()
@@ -66,7 +66,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
       await expect(options.filter({ hasText: 'The wizard casts Fireball' })).toHaveCount(1)
       if (shots) await box.screenshot({ path: `${shots}/search-query.png` })
       await spell.click()
-      await expect(dm.getByRole('dialog', { name: 'Note window Fireball' }).getByLabel('Fireball Spell')).toBeVisible()
+      await expect(dm.getByRole('dialog', { name: 'Item window Fireball' }).getByLabel('Fireball Spell')).toBeVisible()
 
       // An Image opens like a Note.
       await dm.keyboard.press('Control+Space')
@@ -74,7 +74,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
       // Search all lists the Notes folder afresh each time it opens: Enter before that list arrives has nothing to open.
       await expect(options.first()).toContainText('Campfire.png')
       await search.press('Enter')
-      await expect(dm.locator('.note-window img')).toBeVisible()
+      await expect(dm.locator('.item-window img')).toBeVisible()
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

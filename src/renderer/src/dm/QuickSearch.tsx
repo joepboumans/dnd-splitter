@@ -3,7 +3,7 @@ import { api } from '../api'
 import { firstHits, headingsOf, hitKind, searchNotes, type SearchHit, type SearchableNote } from './noteMatch'
 import { useEscape } from './dialogs'
 import { LibraryRefsContext } from './placeEffect'
-import type { NoteTarget } from './noteWindowList'
+import type { NoteTarget } from './itemWindowList'
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
@@ -13,7 +13,7 @@ let inTextMode = false
 /**
  * Search all (Ctrl+Space, #294, #330, #332): a box floating in the middle of the DM View, fuzzy over Note names and
  * headings and the Library's items by name, and with All text (Tab, #328) over the Notes' lines too; ↑/↓ to move,
- * Enter to open in a Note window (Shift+Enter in the Notes or Library drawer), Esc or a click outside to close. Lists nothing until something is typed, and at most 50 hits. Notes are listed and read once each time it opens: names are
+ * Enter to open in an Item window (Shift+Enter in the Notes or Library drawer), Esc or a click outside to close. Lists nothing until something is typed, and at most 50 hits. Notes are listed and read once each time it opens: names are
  * searchable at once, headings and text as they come.
  */
 export function QuickSearch({ onPickNote, onClose }: {

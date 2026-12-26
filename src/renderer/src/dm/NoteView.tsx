@@ -13,7 +13,7 @@ import { noteEmbeds } from './noteEmbeds'
 import { dirOf } from './noteFiles'
 import { noteTables } from './noteTables'
 import { LibraryRefsContext } from './placeEffect'
-import type { NoteTarget } from './noteWindowList'
+import type { NoteTarget } from './itemWindowList'
 
 /** A blob URL for a file in the Notes folder (revoke it when done), or null when it cannot be read. */
 async function noteFileUrl(path: string): Promise<string | null> {
@@ -40,7 +40,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   onSave: () => void
   /** Opens another Note or file the DM clicked a link to, with the heading the link names. */
   onFollowLink: (path: string, heading?: string) => void
-  /** Opens a Note the DM Ctrl+clicked a link to (in a new Note window, #318); without it Ctrl+click edits the link. */
+  /** Opens a Note the DM Ctrl+clicked a link to (in a new Item window, #318); without it Ctrl+click edits the link. */
   onFollowLinkInNew?: (path: string, heading?: string) => void
   /** Makes the missing Note an Embed names, and opens it. */
   onCreateNote: (path: string) => void

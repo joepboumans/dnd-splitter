@@ -13,7 +13,7 @@ import { useFloatingDrawer } from './useFloatingDrawer'
 import { useHistoryInput } from './useHistoryInput'
 import { useNoteFile } from './useNoteFile'
 import { useLastNoteEditor } from './lastNoteEditor'
-import type { NoteTarget } from './noteWindowList'
+import type { NoteTarget } from './itemWindowList'
 
 export interface NoteNavigation {
   history: NoteHistory
@@ -66,7 +66,7 @@ export function NotesDrawer({ folder, notes, ask, onClose, onError, onMoved, onC
   onChooseFolder: () => void
   /** Opens the import box, which the DM View holds: an import outlives the drawer. */
   onImportNotion: () => void
-  /** The files last dropped or pasted into a Note, here or in a Note window, for the tree's Undo. */
+  /** The files last dropped or pasted into a Note, here or in an Item window, for the tree's Undo. */
   filesAdded: { paths: string[] } | null
   onFilesAdded: (paths: string[]) => void
   /** The docked width. */

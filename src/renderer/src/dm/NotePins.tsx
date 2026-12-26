@@ -21,7 +21,7 @@ const Slip = ({ children }: { children: ReactNode }) => (
 /**
  * The open Map's Note Pins (#317), drawn in HTML over the DM Map; never on the Table View window. Dropping a Note or image
  * from the Notes tree on the Map pins it there; dragging a pin moves it, right-clicking unpins it. A click without a
- * drag calls `onOpen` (a Note window, #318); hovering shows a split button of icons: Open here (`onOpen`), Show to
+ * drag calls `onOpen` (an Item window, #318); hovering shows a split button of icons: Open here (`onOpen`), Show to
  * players / Hide, and Open in drawer. A shown pin's Handout (#319) is drawn as its card's outline, at its own spot
  * (#324): dragging the card moves only the card, dragging the pin only the pin.
  */
@@ -188,7 +188,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
               </span>
               {!missing && (
                 <span className="pin-split" role="group" aria-label="Open">
-                  <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in a Note window over the Map" onClick={() => onOpen(pin)}>
+                  <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in an Item window over the Map" onClick={() => onOpen(pin)}>
                     <PictureInPictureIcon size={14} />
                   </button>
                   {pin.handout ? (
