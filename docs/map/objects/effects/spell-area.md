@@ -31,7 +31,7 @@ marks its caster, a Token or a PC, [Concentrating](../combat/concentration.md).
   `spellCatalogue` merges them with the Library's.
 - `PlacingEffect` in `src/renderer/src/dm/placeEffect.ts`: what the Place Area tool places, from which Token or, from a
   [Character Sheet](../combat/character-sheet.md), by which PC (`casterPcId`, no Token); `returnTo` is the tool Esc goes back to and
-  `recentSpell` is set only by the Spell search.
+  `recentSpell` is set only by the Spell search and Search all.
 - Recent Spells (at most `MAX_RECENT_SPELLS` = 10, per Project) live on Session and are saved.
 
 Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:93`, `:120`, `:135`, `:197`, `:219`, `:228`, `:245`, `:283`,
@@ -47,7 +47,7 @@ Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:93`, `:120`, `:135`, `:
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/StatBlockView.tsx` (place buttons), `CombatSpells.tsx`, `LibrarySpellsTab.tsx`, `NoteWindows.tsx`,
+- **Hits:** `src/renderer/src/dm/StatBlockView.tsx` (place buttons), `CombatSpells.tsx`, `LibrarySpellsTab.tsx`, `QuickSearch.tsx`, `NoteWindows.tsx`,
   `src/renderer/src/dm/tools/area.ts`, `src/core/spells.ts`, `src/core/libraryRefs.ts`, `src/core/areaEffects.test.ts`,
   `e2e/areaEffects.spec.ts` (known flaky under load).
 - **Does not hit:** saved Effect Markers, which keep the numbers, `spellId` and `damageType` they were placed with. Their
@@ -57,7 +57,7 @@ Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:93`, `:120`, `:135`, `:
 
 | Surface | Role |
 |---|---|
-| DM View | "place" buttons on Stat Blocks and a PC's Combat options, Spell search |
+| DM View | "place" buttons on Stat Blocks and a PC's Combat options, Spell search, Search all |
 
 ## See
 

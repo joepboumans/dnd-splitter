@@ -52,7 +52,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that list.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:86`, `:321`, `:327`, `:421`, `:628`, `:767`, `:876`, `:956`, `:558`;
+Citations: `src/renderer/src/dm/App.tsx:87`, `:323`, `:329`, `:423`, `:630`, `:786`, `:895`, `:975`, `:560`;
 `src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:126`; `src/renderer/src/dm/usePanelArrangement.ts:21`, `:33`, `:35`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:25`;
 `src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:405`, `:122`;

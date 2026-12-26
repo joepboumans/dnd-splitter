@@ -47,6 +47,7 @@ import { usePanelArrangement } from './usePanelArrangement'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 
 import { QuickSearch } from './QuickSearch'
+import type { PlaceableEntry } from './noteMatch'
 import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { NotionImportDialog } from './NotionImportDialog'
 import { noteEditors } from './lastNoteEditor'
@@ -91,12 +92,13 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo, like the first button in the Hotbar at the bottom of the Map (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo, like the button beside it (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library under the Dock at the top right (also its button there). One thing at a time is open under the Dock; a selected Area covers it until you deselect it' },
       { keys: 'J', action: 'Open or close the Notes drawer under the Dock (also its button there), or floating where you popped it out' },
-      { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in a floating window (a Note window), Shift+Enter in the panel (the Notes or Library drawer), Esc or a click outside closes. Works while editing a Note too' },
+      { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in a floating window (a Note window), Shift+Enter in the panel (the Notes or Library drawer), Ctrl+Enter or Place places a Stat Block or Spell, Esc or a click outside closes. Works while editing a Note too' },
       { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note or Library item in a Note window in the middle of the Map (bringing up the one already showing it) / in the Notes drawer, at the line for a text hit, or the Library drawer for a Library item' },
+      { keys: 'Ctrl+Enter or Place (search)', action: 'Close the search and place the picked Stat Block or Spell, as Place in the Library drawer does: then click the Map, Esc cancels. On anything else Ctrl+Enter does nothing' },
       { keys: 'Tab (search)', action: 'Switch the search between Headings and All text (text covers Notes only); the choice is kept for next time' },
       { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or a Note window, from anywhere on the DM View except an open dialog' },
       { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
@@ -211,7 +213,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Alt while placing an Effect Marker', action: 'Keep the tool: held as you let go, the Effect Marker tool stays active to place another' },
       {
         keys: 'Spell search (Library drawer, Spells tab)',
-        action: 'Type in the Spells tab\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then closes the Library',
+        action: 'Type in the Spells tab\'s search to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Search all (Ctrl+Space) places a Spell by its name too. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then closes the Library',
         detail: 'Searches the SRD 5.1 spells with an area plus your Library\'s Spells. Cones and lines start at the selected Token, or in Combat at the Token whose turn it is; otherwise everything follows the mouse.',
       },
       {
@@ -676,7 +678,7 @@ export function App() {
     setPlacingEffect({ effect, casterTokenId })
     setTool('area')
   }, [])
-  /** A Spell placed from the Spell search: placed from `spellCaster`, Esc going back to the tool used before. */
+  /** A Spell placed from the Spell search or Search all: placed from `spellCaster`, Esc going back to the tool used before. */
   const placeSpell = useCallback((spell: Spell) => {
     const from = toolBeforePlacing(toolRef.current, placingEffectRef.current)
     setPlacingEffect(pickSpell(spell, spellCaster(selectionRef.current, modelRef.current?.combat ?? null), from))
@@ -755,6 +757,23 @@ export function App() {
     setPlacing({ statBlock, ...(tokenImage ? { tokenImage } : {}) })
     setTool('token')
   }, [])
+
+  /** Place on a row of Search all (#343): what the Library drawer's Place does. */
+  const placeSearched = (entry: PlaceableEntry) => {
+    // As opening the drawer does, or the first Esc would close that menu and not end the placing.
+    arrange((now) => (now.panel === 'fogEdge' ? closePanel(now) : now))
+    switch (entry.kind) {
+      case 'Spell':
+        return placeSpell(entry.spell)
+      case 'Stat Block': {
+        const statBlock = library?.statBlocks.find((s) => s.id === entry.id)
+        if (statBlock) void placeFromLibrary(statBlock)
+        return
+      }
+      default:
+        entry satisfies never
+    }
+  }
 
   // Drop selections that no longer exist (after undo, delete or opening another Project).
   useEffect(() => {
@@ -1239,7 +1258,7 @@ export function App() {
         </div>
         </div>
       </main>
-      {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onClose={() => setNoteSearch(0)} />}
+      {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onPlace={placeSearched} onClose={() => setNoteSearch(0)} />}
       </SpellTexturesContext.Provider>
       </AnimationsContext.Provider>
       </MapColoursContext.Provider>
