@@ -1683,7 +1683,8 @@ test('a default put back stays when the DM opens an older Project with another c
     const sheet = join(folder, 'still.png')
     writeFileSync(sheet, solidPng(64, 16, MAGENTA))
     const { place, onBoth } = await arena(app, dm)
-    const others = { x: 840, y: 315 }
+    // Clear of the Library, which opens over the right of the Map.
+    const others = { x: 770, y: 315 }
     const spell = { name: 'Boom', shape: 'sphere' as const, size: 15, damageType: 'force' as const }
     await dm.evaluate(
       async ({ spell, png }) => {

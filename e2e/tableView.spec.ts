@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { openAreas, pickTool, openTableViewSettings } from './dmPanels'
+import { openAreas, pickTool, openTableViewSettings, readUnsent } from './dmPanels'
 import { mapFit, tableViewBrowserWindow, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -71,7 +71,7 @@ test('the DM can show and hide the Table View window, and its X hides it in Wind
     await dm.keyboard.press('Escape')
     // The Send box says why nothing can be Sent, and offers Show Table View in Send's place (ADR-0033).
     const sendBox = dm.getByRole('region', { name: 'Send box' })
-    await expect(sendBox).toContainText('The Table View window is hidden, so nothing can be Sent.')
+    await expect(await readUnsent(dm)).toHaveText('The Table View window is hidden, so nothing can be Sent.')
     await expect(send).toHaveCount(0)
 
     // Show again from the Send box; then the Windowed X hides the Table View window instead of being blocked.

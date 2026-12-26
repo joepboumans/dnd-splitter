@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { selectedDetails } from './dmPanels'
+import { readUnsent, selectedDetails } from './dmPanels'
 import { mapFit, mapPoint, openNarrowCombatTracker, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 import type { StatBlock } from '../src/core/library'
@@ -174,7 +174,7 @@ test("the Turn box shows the active monster's actions under the Combat Tracker, 
     expect(short.y + short.height).toBeLessThan(foot)
     expect(short.y + short.height).toBeGreaterThan(foot - 20)
 
-    // A long Unsent line wraps and makes the Send box taller; the two stay clear of each other.
+    // With much unsent and off Table Scale, the Send box stays clear of it.
     const sendBox = dm.getByRole('region', { name: 'Send box' })
     await dm.evaluate(async () => {
       const api = window.dndSplitter
@@ -183,8 +183,7 @@ test("the Turn box shows the active monster's actions under the Combat Tracker, 
       await api.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
       await api.dispatch({ type: 'zoomTableViewRect', zoom: 0.5 })
     })
-    await expect(sendBox).toContainText('Calibration')
-    expect((await sendBox.locator('.small').boundingBox())!.height).toBeGreaterThan(20)
+    await expect(await readUnsent(dm)).toContainText('Calibration')
     const full = (await sendBox.boundingBox())!
     expect(await turnBox.boundingBox()).toEqual(short)
     expect(short.x + short.width).toBeLessThanOrEqual(full.x)

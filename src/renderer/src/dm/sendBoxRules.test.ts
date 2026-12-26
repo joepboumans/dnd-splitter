@@ -23,8 +23,8 @@ const maps = [
   { id: 'tavern', name: 'Tavern' },
   { id: 'cave', name: 'Cave' },
 ] as DmViewModel['maps']
-const model = (unsent: Partial<UnsentChanges>, shownMapId: string | null = 'tavern') =>
-  ({ map: {}, maps, openMapId: 'tavern', shownMapId, unsent: { ...none, ...unsent } }) as unknown as DmViewModel
+const model = (unsent: Partial<UnsentChanges>, shownMapId: string | null = 'tavern', zoom: { live: number; sent: number | null } = { live: 1, sent: 1 }) =>
+  ({ map: {}, maps, openMapId: 'tavern', shownMapId, unsent: { ...none, ...unsent }, tableViewRect: { zoom: zoom.live }, tableZoom: { sent: zoom.sent } }) as unknown as DmViewModel
 const shown = { tableViewWindowShown: true }
 const hidden = { tableViewWindowShown: false }
 
@@ -56,6 +56,15 @@ describe('the Send box', () => {
 
   it('shrinks to a pill when players see everything', () => {
     expect(sendBoxState(model({}), shown)).toEqual({ kind: 'pill', heading: 'Players see everything' })
+  })
+
+  it('says that players are still off Table Scale after the DM went back to it, until that is Sent', () => {
+    const detail = (live: number, sent: number | null, status = shown) => sendBoxState(model({ count: 1, tableViewRect: true }, 'tavern', { live, sent }), status)
+    expect(detail(1, 1 / 4)).toMatchObject({ detail: 'Unsent: Table View. Players are still at ¼×, not Table Scale.' })
+    expect(detail(1 / 2, 1 / 4)).toMatchObject({ detail: 'Unsent: Table View.' })
+    expect(detail(1, 1)).toMatchObject({ detail: 'Unsent: Table View.' })
+    expect(detail(1, null)).toMatchObject({ detail: 'Unsent: Table View.' })
+    expect(detail(1, 1 / 4, hidden)).toMatchObject({ detail: 'The Table View window is hidden, so nothing can be Sent.' })
   })
 
   it('says why nothing can be Sent while the Table View window is hidden', () => {

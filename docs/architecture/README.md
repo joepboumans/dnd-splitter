@@ -419,7 +419,7 @@ sequenceDiagram
   Tokens and Table View rectangle. Combat reaches players only for Tokens they see, so a Condition never gives away a
   hidden Token. Effect Markers on other Maps never reach players. Deleting the shown Map leaves it up, with the Effect
   Markers it had then, until the next Send.
-- Send sends the open Map. When players see another Map, the Send box warns "Unsent: players switch to Cave.", and
+- Send sends the open Map. When players see another Map, the Send box says "Unsent: players switch to Cave.", and
   that switch counts as one Unsent Change.
 - Diagonal, resolution and Turn Order Strip edge come from the current `display`, so Table Scale changes take effect
   at once. The Table View rectangle position and Table Zoom still wait for Send.

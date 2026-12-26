@@ -1,65 +1,85 @@
-import { ArrowCounterClockwiseIcon, CheckIcon, MonitorIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react'
+import { ArrowCounterClockwiseIcon, CheckIcon, MinusIcon, MonitorIcon, PaperPlaneTiltIcon, PlusIcon } from '@phosphor-icons/react'
+import { isTableScale, stepZoom, zoomLabel } from '../../../core/tableZoom'
 import type { DmViewModel } from '../../../core/types'
 import type { AppStatus } from '../../../shared/api'
 import { sendBoxState } from './sendBoxRules'
 
 /**
- * The Send box (GLOSSARY, ADR-0033), floating in the Map's bottom-right corner: the Unsent Changes and what they are,
- * Revert and Send, or why Send can't be used. A pill when players see everything. The Table Zoom warning
- * sits at its top while players are not at Table Scale.
+ * The Send box (GLOSSARY, ADR-0038), one line at the bottom right: the count of Unsent Changes, which says what they are
+ * (or why they can't be Sent) when pointed at, then Revert, Send and the Table Zoom. A pill when players see everything.
  */
 export function SendBox({
   model,
   status,
-  zoomWarning,
   onSend,
   onRevert,
   onShowTableViewWindow,
-  onTableScale,
+  onZoom,
 }: {
   model: DmViewModel
   status: AppStatus | null
-  zoomWarning: string | null
   onSend: () => void
   onRevert: () => void
   onShowTableViewWindow: () => void
-  onTableScale: () => void
+  onZoom: (zoom: number) => void
 }) {
   const state = sendBoxState(model, status)
   if (!state) return null
-  const zoom = zoomWarning && (
-    <button className="zoom-badge" onClick={onTableScale} title="The Table View window is not at Table Scale, so minis will not match the Squares. Click or press 0 to go back.">
-      {zoomWarning}
-    </button>
-  )
+  const zoom = <TableZoom model={model} onZoom={onZoom} />
   if (state.kind === 'pill')
     return (
       <section className="send-box pill" aria-label="Send box">
-        {zoom}
         <span className="send-box-calm">
           <CheckIcon size={14} /> {state.heading}
         </span>
+        {zoom}
       </section>
     )
   return (
     <section className="send-box" aria-label="Send box">
-      {zoom}
-      <strong>{state.heading}</strong>
-      <span className="muted small">{state.detail}</span>
-      <div className="send-box-actions">
-        <button disabled={!state.canRevert} onClick={onRevert} title="Revert your Unsent Changes so your screen matches what players see. (Undo with Ctrl+Z)">
-          <ArrowCounterClockwiseIcon size={14} /> Revert
+      <button className="send-box-count" aria-describedby="send-box-detail">
+        <strong>{state.heading}</strong>
+      </button>
+      <span className="send-box-detail" id="send-box-detail" role="tooltip">
+        {state.detail}
+      </span>
+      <button className="icon" aria-label="Revert" disabled={!state.canRevert} onClick={onRevert} title={`Revert\nTake back your Unsent Changes, so your screen matches what players see. (Undo with Ctrl+Z)`}>
+        <ArrowCounterClockwiseIcon size={16} />
+      </button>
+      {state.kind === 'hidden' ? (
+        <button className="primary" onClick={onShowTableViewWindow}>
+          <MonitorIcon size={14} /> Show Table View
         </button>
-        {state.kind === 'hidden' ? (
-          <button className="primary" onClick={onShowTableViewWindow}>
-            <MonitorIcon size={14} /> Show Table View
-          </button>
-        ) : (
-          <button className="primary" onClick={onSend} title={`Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Table View window without a Send.`}>
-            <PaperPlaneTiltIcon size={14} /> Send to table
-          </button>
-        )}
-      </div>
+      ) : (
+        <button className="primary" onClick={onSend} title={`Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Table View window without a Send.`}>
+          <PaperPlaneTiltIcon size={14} /> Send to table
+        </button>
+      )}
+      {zoom}
     </section>
+  )
+}
+
+/** The Table Zoom (ADR 0009): a step out, the zoom itself, amber when minis will not match the Squares, and a step in. */
+function TableZoom({ model, onZoom }: { model: DmViewModel; onZoom: (zoom: number) => void }) {
+  const { zoom } = model.tableViewRect
+  const [smaller, larger] = [stepZoom(zoom, -1, model.tableZoom.min), stepZoom(zoom, 1, model.tableZoom.min)]
+  const zoomed = !isTableScale(zoom)
+  return (
+    <div className="table-zoom" role="group" aria-label="Table Zoom">
+      <button aria-label="Zoom out" disabled={smaller === zoom} onClick={() => onZoom(smaller)} title={`Table Zoom out (-)\nPlayers see more of the Map`}>
+        <MinusIcon size={14} />
+      </button>
+      <button
+        className={`table-zoom-now${zoomed ? ' zoomed' : ''}`}
+        onClick={() => zoomed && onZoom(1)}
+        title={zoomed ? 'Table Zoom, not at Table Scale: minis will not match the Squares. Click or press 0 to go back to 1×.' : 'Table Scale: one Square is one inch on the table, for minis'}
+      >
+        {zoomLabel(zoom)}
+      </button>
+      <button aria-label="Zoom in" disabled={larger === zoom} onClick={() => onZoom(larger)} title={`Table Zoom in (+)\nPlayers see less of the Map, larger`}>
+        <PlusIcon size={14} />
+      </button>
+    </div>
   )
 }

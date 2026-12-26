@@ -6,8 +6,8 @@ export const HOTBAR_WIDTH = 489
 const MARGIN = 10
 /** The least width of what is above the Hotbar (px): its controls need it. */
 const MIN_OPTIONS = 280
-/** What the Send box takes at the right: 20 px more than its width, and its margin (px). */
-const CORNER = 310
+/** What the Send box takes at the right with its longest texts, and a margin on both sides (px). */
+const CORNER = 426
 
 /**
  * The middle of the Hotbar, in px from the left edge of `area`, the room between the panels: the middle of the window,

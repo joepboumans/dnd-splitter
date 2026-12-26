@@ -1,7 +1,7 @@
 import type { UnsentChanges } from '../../../core/types'
 
 /**
- * The Send box's line under the count: what players would see change. `switchTo` is the open Map's name when players see
+ * What the Send box says on pointing at its count: what players would see change. `switchTo` is the open Map's name when players see
  * another Map, so Send switches them to it.
  */
 export function describeUnsent(u: UnsentChanges, switchTo: string | null = null): string {
