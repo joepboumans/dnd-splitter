@@ -29,22 +29,27 @@ import { converterById } from '../core/converters'
 import { pdfName, type SheetChange } from '../core/characterSheet'
 import { type ClashChoice, parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
+import { build } from '../../package.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
 import { usableNotesPane } from '../shared/notesPane'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
+import { trayIcon, windowIcon } from './appIcon'
 import { importSheetFile, sheetChanged, storedPdfPath } from './characterSheetFiles'
 import { decideTableDisplay, physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
 import { importNotionExport, NotPutBackError, type NotionImportStep } from './notionImport'
+import { openTray } from './tray'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
 
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
+// The id the installer gives the shortcut, so a running window groups with it when it is pinned to the taskbar.
+if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(build.appId)
 
 /**
  * The packaged app has no launcher to pick Electron's display backend (ADR 0007), and by the time this code runs
@@ -216,6 +221,7 @@ function createDmWindow() {
     width: 1400,
     height: 900,
     title: 'DnD Splitter',
+    icon: windowIcon,
     backgroundColor: currentTheme(settings.appearance).colours.bg,
     webPreferences: webPreferences(),
   })
@@ -239,6 +245,13 @@ function createDmWindow() {
   loadPage(dmWindow, 'dm')
 }
 
+/** Brings the DM View to the front, from behind other windows or the taskbar. */
+function showDmView() {
+  if (dmWindow?.isMinimized()) dmWindow.restore()
+  dmWindow?.show()
+  dmWindow?.focus()
+}
+
 /** Closes the Table View window without treating it as the DM hiding it. */
 function destroyTableViewWindow() {
   const win = tableViewWindow
@@ -258,6 +271,7 @@ function openTableViewWindow(display: Display | null) {
   const win = new BrowserWindow({
     ...bounds,
     title: 'DnD Splitter — Table View',
+    icon: windowIcon,
     backgroundColor: '#000000',
     frame: !display,
     fullscreen: !!display,
@@ -1116,6 +1130,8 @@ app.whenReady().then(() => {
   registerCharacterSheetIpc()
   registerOpen5eIpc()
   createDmWindow()
+  const tray = openTray(trayIcon(), { showDmView, quit: () => dmWindow?.close() }, console.error)
+  app.on('will-quit', () => tray?.destroy())
   placeTableViewWindow()
   updates.start(settings.checkForUpdates)
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {

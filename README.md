@@ -175,7 +175,8 @@ npm run dist:win     # NSIS installer in release/ (build on Windows)
 ```
 
 `dist:*` never publishes. On Windows, `dist:win` needs Developer Mode or an admin shell, because electron-builder
-extracts an archive that holds symlinks. `build/icon.png` is a placeholder icon until #279 supplies the real one.
+extracts an archive that holds symlinks. The logo as supplied is `build/logo.png`; after changing it, run
+`npm run icons` to make `build/icon.png` (Linux) and `build/icon.ico` (Windows) from it.
 
 ### Releasing
 
@@ -193,8 +194,8 @@ Code layout:
 - `src/core/` is the Session core, written in plain TypeScript with no Electron, DOM or PixiJS. It takes commands,
   produces the DM View and Table View models, and saves and loads `.dndsplit` files. Most behaviour tests live
   here.
-- `src/main/` is the Electron main process. It owns the Session, picks the Table Display, autosaves, and sends the
-  models to both windows over IPC.
+- `src/main/` is the Electron main process. It owns the Session, the windows and the tray icon, picks the Table Display,
+  autosaves, and sends the models to both windows over IPC.
 - `src/preload/` holds the `window.dndSplitter` bridge.
 - `src/renderer/` holds the DM View (React and PixiJS) and the display-only Table View window (PixiJS).
 
