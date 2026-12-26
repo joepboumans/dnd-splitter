@@ -1,7 +1,7 @@
 import { CanvasTextMetrics, Container, Graphics, GraphicsContext, Sprite, Text, TextStyle, Texture, type FillStyle } from 'pixi.js'
 import type { DmTokenMarks, HealthMark, PlayerTokenView, Point, Rect, TokenConditionMark, TokenMarks } from '../../../core/types'
 import { conditionIconBlob, tokenImageBlob } from './tokenImage'
-import { INK, INK_ALPHA, strokeEdged } from './edgedLine'
+import { circle, INK, INK_ALPHA, strokeEdged } from './edgedLine'
 import { mapColour } from './mapColours'
 import { MAP_FONT, MAP_NUMBER_FONT } from './mapFonts'
 import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords, turnEdge, type MarkRings, type RingAt } from './concentrationRing'
@@ -354,7 +354,7 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
       hpRing.beginPath()
       const colour = share > 0.5 ? 0x3ccf5a : share > 0.2 ? 0xf0a020 : BLOOD_RED
       if (share < 1) hpRing.arc(0, 0, at, -Math.PI / 2, -Math.PI / 2 + share * 2 * Math.PI)
-      else hpRing.circle(0, 0, at)
+      else circle(hpRing, 0, 0, at, true)
       hpRing.stroke({ color: colour, width })
     }
     group.addChild(hpRing)
@@ -364,7 +364,7 @@ function drawMarks(group: Container, marks: TokenMarks | DmTokenMarks, r: number
   if (marks.active) {
     const { at, width } = rings.halo
     const turn = new Graphics({ label: 'turn' })
-    strokeEdged(turn, turnEdge(rings.halo), { draw: () => turn.circle(0, 0, at), color: mapColour('map-turn'), width })
+    strokeEdged(turn, turnEdge(rings.halo), { draw: (over) => circle(turn, 0, 0, at, over), color: mapColour('map-turn'), width })
     const points = new Graphics({ label: 'turnPoints' })
     drawTurnPoints(points, r, rings.halo, { color: mapColour('map-turn') }, { color: INK, alpha: INK_ALPHA })
     group.addChild(turn, points)
@@ -570,7 +570,8 @@ const letterWidths = () => (measuredWidths ??= [...CONCENTRATION_WORD].map((ch) 
  */
 function concentrationRing({ at, width, outline }: { at: number; width: number; outline: number }): Container {
   const ring = new Container({ label: 'concentrating' })
-  ring.addChild(new Graphics().circle(0, 0, at).stroke({ color: 0xffffff, width: outline, alpha: 0.9 }).circle(0, 0, at).stroke({ color: CONCENTRATION_BLUE, width }))
+  const lines = new Graphics().circle(0, 0, at).stroke({ color: 0xffffff, width: outline, alpha: 0.9 })
+  ring.addChild(circle(lines, 0, 0, at, true).stroke({ color: CONCENTRATION_BLUE, width }))
   const scale = (width * 0.72) / LETTER_PX
   const words = new Container({ label: 'words' })
   const word = [...CONCENTRATION_WORD, ...CONCENTRATION_WORD]
