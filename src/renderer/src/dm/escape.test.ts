@@ -26,18 +26,19 @@ describe('Esc', () => {
     expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })
   })
 
-  it('goes to the Map from the Map, to nobody from a text field outside the drawers, and to the drawer from inside one', () => {
+  it('goes to the Map from the Map, to nobody from a text field outside the drawers, and to the drawer or Item window from inside one', () => {
     const idle = { busy: false, placing: false }
     expect(escapeTakenBy('map', idle)).toBe('map')
     expect(escapeTakenBy('field', idle)).toBeNull()
     expect(escapeTakenBy('drawer', idle)).toBe('drawer')
+    expect(escapeTakenBy('window', idle)).toBe('window')
     // The browser clears it first; the next Esc is the drawer's.
     expect(escapeTakenBy('filled search', idle)).toBeNull()
   })
 
-  it('goes to the Map from inside a drawer while the DM places something picked there or drags on the Map, never from another text field', () => {
+  it('goes to the Map from inside a drawer or Item window while the DM places something or drags on the Map, never from another text field', () => {
     for (const now of [{ busy: true, placing: false }, { busy: false, placing: true }]) {
-      for (const focus of ['map', 'drawer', 'filled search'] as const) expect(escapeTakenBy(focus, now)).toBe('map')
+      for (const focus of ['map', 'drawer', 'filled search', 'window'] as const) expect(escapeTakenBy(focus, now)).toBe('map')
       expect(escapeTakenBy('field', now)).toBeNull()
     }
   })

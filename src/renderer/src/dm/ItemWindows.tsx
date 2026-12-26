@@ -55,8 +55,11 @@ function saveAll(saves: ((() => Promise<boolean>) | null)[]) {
 
 const unsavedIn = (w: ItemWindow) => (w.item ? unsavedItem(w.item.kind) : UNSAVED)
 
-/** The DM View's Item windows (#318, #394): what is open, and every way to open, change and close one that asks about unsaved edits. */
-export function useItemWindows(ask: Ask) {
+/**
+ * The DM View's Item windows (#318, #394): what is open, and every way to open, change and close one that asks about
+ * unsaved edits. `mapTakesEsc` says whether an Esc inside a window goes to the Map (`escapeTakenBy`).
+ */
+export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   const [windows, setWindows] = useState<ItemWindow[]>([])
   const unsaved = useRef<Unsaved>(new Map())
   /** Before a switch of Project or Notes folder, which closes them all; until it does, a window's edits still count as unsaved. */
@@ -109,7 +112,7 @@ export function useItemWindows(ask: Ask) {
     },
     [ask],
   )
-  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, readingWindowOpen, closeByEsc, step }
+  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, readingWindowOpen, closeByEsc, mapTakesEsc, step }
 }
 type ItemWindowsState = ReturnType<typeof useItemWindows>
 
@@ -173,7 +176,8 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
       onBlur={onBlur}
       onKeyDown={(e) => {
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
-        if (e.key !== 'Escape' || e.defaultPrevented) return
+        // While the DM places something, the Esc goes on to the Map and ends that; the window stays (#343).
+        if (e.key !== 'Escape' || e.defaultPrevented || state.mapTakesEsc()) return
         e.stopPropagation()
         if (!onEsc(e.currentTarget)) state.closeByEsc(id)
       }}
