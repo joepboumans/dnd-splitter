@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-27 70068e2
+status: verified: 2026-12-27 9052df4
 title: Note and Notes folder
 entity: src/main/notesStore.ts
 description: "Markdown files in the DM's Notes folder, read and watched on disk."
@@ -30,15 +30,19 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
 - Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:88`; what Esc closes, `:115`;
-  stacking, `:59`; a renamed or deleted Note, `:148`) and `src/renderer/src/dm/ItemWindows.tsx:67` (`useItemWindows`: every
+  stacking, `:59`; a renamed or deleted Note, `:148`) and `src/renderer/src/dm/ItemWindows.tsx:69` (`useItemWindows`: every
   way to open or close one, asking about unsaved edits). They show Library items too. A new one opens in a free spot
   (`src/renderer/src/dm/freeSpot.ts`, [DM View](../screens/dm-view.md)).
-- A move or delete in the tree first saves what is typed in the drawer and the Item windows, so nothing is lost
-  (`src/renderer/src/dm/NotesTree.tsx:173`, `:185`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:113`).
-- Tables: `src/core/noteTables.ts`; panes: `src/shared/notesPane.ts`.
+- The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:149`): it opens, makes, renames, moves, deletes and
+  adds files, with Undo while the Vault is open. `useNotesList.ts:24` reads the folder once for the tree and the windows, so links in
+  an open Note know a renamed one at once. Pin on Map is a tool of one click (`tools/notePin.ts:5`).
+- A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
+  (`src/renderer/src/dm/NotesSection.tsx:221`, `:234`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:118`). A window follows its Note, and the others
+  read theirs again, as main has rewritten the links in them (`noteMoved`, `:126`).
+- Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;
-`src/core/session/index.ts:1088`; `src/main/index.ts:437`, `:734`, `:744`, `:791`, `:808`.
+`src/core/session/index.ts:1088`; `src/main/index.ts:435`, `:726`, `:736`, `:783`, `:800`.
 
 ## Connected to
 
@@ -50,15 +54,15 @@ Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:18
 ## If you change this
 
 - **Hits:** `src/main/notesStore.ts` path guards (security), the notes IPC channels in `src/shared/api.ts`,
-  the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx`), `src/renderer/src/dm/NotesDrawer.tsx`, `NotesTree.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
-  `e2e/notesDrawer.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`.
+  the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx`), `src/renderer/src/dm/NotesSection.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
+  `e2e/vaultNotes.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`.
 - **Does not hit:** the Project file's format (only the path is saved).
 
 ## Surfaces
 
 | Surface | Role |
 |---|---|
-| DM View | Notes drawer, Item windows, editor |
+| DM View | the Vault window's Notes section, Item windows with the editor |
 | the Notes folder | also edited by Obsidian or any editor |
 
 ## See

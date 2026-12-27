@@ -23,7 +23,7 @@ the DM View's drag previews both use it, so what the DM sees mid-drag is what Se
 - `Calibration`: `pixelsPerSquare`, `offsetX`, `offsetY`.
 - `FEET_PER_SQUARE = 5`; `snapToGrid`, `snapToHalfSquare` (Effect Marker Origins, Ruler ends), `toSquares`, `fromSquares`,
   `normaliseCalibration` (throws on a non-positive size).
-- Off-Grid: anything placed while holding Shift keeps its exact point (`src/renderer/src/dm/tools/context.ts:231`).
+- Off-Grid: anything placed while holding Shift keeps its exact point (`src/renderer/src/dm/tools/context.ts:235`).
 - Calibrating: `setCalibration`, `calibrateFromCorners`, `calibrateFromMapSize` (`src/core/mapSize.ts`).
 - Default: 70 px per Square.
 

@@ -10,7 +10,7 @@ The Map fills the DM View's window, and the panels lie over it, never over each 
 Drag a panel's inner edge to make it wider or narrower, as far as the others leave room. The Hotbar at the
 bottom centre holds undo and redo, then the tools. The options of the tool in hand show right above it, or the controls
 of the Effect Marker you just selected. The Dock at the top right has a button for On this Map (the lists of Areas and Effect
-Markers), the Combat Tracker, Vault, Library, Notes, Settings, File and Help. On this Map, the Library and the Notes
+Markers), the Combat Tracker, Vault, Library, Settings, File and Help. On this Map and the Library
 open under it, one at a time, and so do the details of the Area you select, until you deselect it. Settings and File
 open over them, one at a time; Esc or a click anywhere outside closes only that. Settings has a page for the Table View, the
 Appearance, the folders, updates and the guided tour. The Combat column on
@@ -105,8 +105,11 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    still off Table Scale. The Areas list tags Areas that players can't see yet as *unsent*. **Revert** puts your
    screen back to what players see and leaves Effect Markers as they are.
 
-9. **Vault** (vault icon in the Dock, or L) opens a window over the Map with all your Stat Blocks, Spells, Lair Actions
-   and Conditions. Click a row to read it, press **Place** and click the Map, or drag a Stat Block's row onto the Map. The
+9. **Vault** (vault icon in the Dock, or L) opens a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions
+   and Conditions. Click a row to read it, press **Place** and click the Map, or drag a Stat Block's row onto the Map.
+   **Notes** (J opens the Vault there) shows this Project's Notes folder, a folder of Markdown files such as an Obsidian vault: click a Note to read
+   and edit it, and pin it to a spot on the Map with **Pin on Map** or by dragging it there. Right-click for New Note, Rename, Move to…,
+   Delete, Add files here… and Import from Notion…. Only you see Notes and their pins, until you show one to players. The
    **Library** (books icon in the Dock) is where you make, edit, import and delete them. It opens a drawer under the Dock that lists your monsters and NPCs as Stat
    Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
    laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button, or

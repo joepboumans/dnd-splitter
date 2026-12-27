@@ -41,7 +41,7 @@ Citations: `src/core/session/index.ts:105`, `:126`, `:252`, `:399`, `:416`, `:47
 
 ## If you change this
 
-- **Hits:** `src/core/types.ts` (`Command`, both models), `COMMAND_TRAITS`, the IPC handler in `src/main/index.ts:384`,
+- **Hits:** `src/core/types.ts` (`Command`, both models), `COMMAND_TRAITS`, the IPC handler in `src/main/index.ts:382`,
   `src/core/session.test.ts` and the `*Session.test.ts` files, [Project file](project-file.md) when state that is
   saved changes shape.
 - **Does not hit:** the renderers' drawing code, unless a model changes shape; `src/main/projectStore.ts` (it saves

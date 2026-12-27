@@ -27,7 +27,7 @@ In a table a link's `|` is written `\|`; its cell shows the link until the DM ed
 - `LIBRARY_KINDS`, `libraryEntries`, `resolveLibraryRef`, `libraryRefName`.
 - Safe names for links: `src/core/linkSafeName.ts`.
 
-Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:100`, `:129`; `src/core/noteEmbeds.ts:13`, `:24`, `:30`, `:59`;
+Citations: `src/core/noteLinks.ts:7`, `:28`, `:50`, `:103`, `:132`; `src/core/noteEmbeds.ts:13`, `:24`, `:30`, `:59`;
 `src/core/libraryRefs.ts:10`, `:21`, `:34`.
 
 ## Connected to

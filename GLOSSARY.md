@@ -42,9 +42,9 @@ Map box, sit right above it. When the panels leave too little room it moves asid
 _Avoid_: Tool Rail (the old bar on the left), toolbar, action bar
 
 **Dock**:
-The row of buttons at the top right of the DM View: On this Map, Combat Tracker, Vault, Library, Notes, Settings, File
-and Help. One thing at a time is open under it: On this Map, the Library, the Notes, the Fog Edge and Backdrop menu, or the
-selected Areas, which cover the others until they are deselected. The Notes can float instead (ADR-0038).
+The row of buttons at the top right of the DM View: On this Map, Combat Tracker, Vault, Library, Settings, File
+and Help. One thing at a time is open under it: On this Map, the Library, the Fog Edge and Backdrop menu, or the
+selected Areas, which cover the others until they are deselected (ADR-0038).
 _Avoid_: Menu bar, top bar, Tool Rail (the old bar on the left)
 
 **Settings**:
@@ -198,8 +198,8 @@ holds the Library.
 _Avoid_: Library (which is only the shared part), Obsidian vault (which can be a Notes folder), compendium
 
 **Vault window**:
-The one window over the Map that lists the Vault in sections; the app calls it the Vault. For now it lists the Library's
-part, without the Notes. A row opens its item in an Item window, and a Stat Block or Spell is placed from its row. While
+The one window over the Map that lists the Vault in sections, Notes first; the app calls it the Vault. A row opens its
+item in an Item window; a Stat Block or Spell is placed from its row, and a Note or image pinned from its (see **Notes tree**). While
 the DM places something it fades with the Item windows, and clicks go through them to the Map. Esc closes it after the
 Reading window.
 _Avoid_: Library drawer (which edits the Library, under the Dock), browser, sidebar
@@ -450,13 +450,11 @@ One Markdown file in the Notes folder. Notes link to each other by name; renamin
 those links. Players never see a Note unless the DM shows it as a Handout.
 _Avoid_: Page, document, entry
 
-**Notes drawer**:
-The drawer on the DM View for the Notes folder: a folder tree and the open Note. The search Ctrl+Space opens floats
-over the whole DM View, over Notes and the Library, and opens what it finds in an Item window, not in this drawer.
-Ctrl+Enter there, or Place on its row, places a Stat Block or Spell on the Map. The drawer sits docked at the side of the Map, or floats over the Map where the DM drags it. Docked it takes about
-half the window, and less while the Combat column and a tool's options need the room (ADR-0038). The open Note
-is one live view: it reads rendered and the DM edits it in place.
-_Avoid_: Notes panel, sidebar, journal
+**Notes tree**:
+The Vault window's Notes section: the Notes folder's files and subfolders, which the DM opens, makes, renames, moves,
+deletes and adds there, with Undo. A Note opens from it in an Item window, as one live view: it reads rendered and the
+DM edits it in place. Pin on Map on its row, or dragging the row onto the Map, makes a Note Pin.
+_Avoid_: Notes drawer (its old place), Notes panel, sidebar, journal
 
 **Embed**:
 Another Note, or one heading's section of it, shown inside a Note as a framed, read-only block with the other Note's

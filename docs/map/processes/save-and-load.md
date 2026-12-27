@@ -26,15 +26,15 @@ file, so nothing is lost. Opening another Project blacks out the Table View wind
 
 ## Steps
 
-1. `changed()` → `autosaver.schedule()`; `Autosaver` debounces by `AUTOSAVE_DELAY_MS` = 800 (`src/main/index.ts:64`, `:98`;
-   `src/main/projectStore.ts:24`).
+1. `changed()` → `autosaver.schedule()`; `Autosaver` debounces by `AUTOSAVE_DELAY_MS` = 800 (`src/main/index.ts:63`, `:97`;
+   `src/main/projectStore.ts:23`).
 2. `saveNow` → `writeFileAtomic(savePath(), session.save())`; `savePath` makes a recovery file when there is no path
-   (`src/main/index.ts:84`, `:100`; `src/main/projectStore.ts:8`).
+   (`src/main/index.ts:83`, `:99`; `src/main/projectStore.ts:7`).
 3. `Session.save` keeps only images still in use → `writeProjectFile` (`src/core/session/index.ts:519`).
 4. Open: dialog → `Session.load` → `blackOutTableViewWindow` → [Library intake](library-import.md) → `replaceSession`
-   (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:460`, `:177`).
+   (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:458`, `:175`).
 5. `readProjectFile` refuses newer formats and runs `MIGRATIONS` (`src/core/projectFile.ts:303`).
-6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:1104`); quit: `autosaver.flush()` (`:1146`).
+6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:1096`); quit: `autosaver.flush()` (`:1138`).
 
 ## If you change this
 
