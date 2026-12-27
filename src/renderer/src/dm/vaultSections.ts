@@ -1,8 +1,9 @@
-// The Vault (GLOSSARY, ADR-0038, #396): what each of its sections lists, and where it first opens. Pure; Vault.tsx draws
+// The Vault (GLOSSARY, ADR-0038, #396): what each of its sections lists and finds (#397), and where it first opens. Pure; Vault.tsx draws
 // it, and useItemWindows holds it beside the Item windows, which it is stacked with.
-import type { Spell } from '../../../core/library'
+import { activeFilterCount, filterStatBlocks, NO_FILTERS, searchStatBlocks, type LibraryFilters, type Spell } from '../../../core/library'
+import { searchLairActions } from '../../../core/libraryLairActions'
 import { LIBRARY_KINDS, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
-import { spellKey, spellTitle } from '../../../core/spells'
+import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellKey, spellTitle, type SpellFilters } from '../../../core/spells'
 import type { Rect } from '../../../core/types'
 import type { FloatRect } from '../../../shared/notesPane'
 import { MARGIN } from './hotbarPlace'
@@ -47,7 +48,33 @@ export interface VaultRow {
   about: string
   /** A Spell that comes with the app. */
   builtIn: boolean
+  /** One of the Recent Spells, listed first while the search is empty. */
+  recent: boolean
 }
+
+/** The filters of the two sections that have them. All does not follow them: it has everything. */
+export interface VaultFilters {
+  statBlocks: LibraryFilters
+  spells: SpellFilters
+}
+export const NO_VAULT_FILTERS: VaultFilters = { statBlocks: NO_FILTERS, spells: NO_SPELL_FILTERS }
+
+/** How many filters are on in `section`. */
+export const filtersOn = (filters: VaultFilters, section: VaultSection): number =>
+  section === 'Stat Block' ? activeFilterCount(filters.statBlocks) : section === 'Spell' ? activeSpellFilterCount(filters.spells) : 0
+
+/** The filters with those of `section` off. */
+export const withoutFilters = (filters: VaultFilters, section: VaultSection): VaultFilters =>
+  section === 'Stat Block' ? { ...filters, statBlocks: NO_FILTERS } : section === 'Spell' ? { ...filters, spells: NO_SPELL_FILTERS } : filters
+
+/** What the DM looks for in the Vault. */
+export interface VaultFind {
+  query: string
+  filters: VaultFilters
+  /** The Project's Recent Spells. */
+  recent: readonly string[]
+}
+export const FIND_ALL: VaultFind = { query: '', filters: NO_VAULT_FILTERS, recent: [] }
 
 function aboutOf(entry: LibraryEntry): string {
   switch (entry.kind) {
@@ -64,17 +91,62 @@ function aboutOf(entry: LibraryEntry): string {
   }
 }
 
-/** What `section` lists: every item of its kind, A to Z; All has every kind, each a group of its own. */
-export function vaultGroups(entries: readonly LibraryEntry[], section: VaultSection): { kind: LibraryKind; rows: VaultRow[] }[] {
+/** The Conditions with every word of `query` in their name or description, ignoring case, A to Z. */
+function searchConditions(conditions: Extract<LibraryEntry, { kind: 'Condition' }>[], query: string) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return conditions.filter((c) => words.every((w) => `${c.name}\n${c.description ?? ''}`.toLowerCase().includes(w))).sort(byName)
+}
+const byName = (a: LibraryEntry, b: LibraryEntry) => a.name.localeCompare(b.name)
+
+/** The items of `kind` that `find` finds, in the order the Library drawer's search lists them, from the same rules. */
+function found(entries: readonly LibraryEntry[], kind: LibraryKind, { query, filters, recent }: VaultFind): LibraryEntry[] {
+  /** Searches the kind's own objects, and gives back the entries they came from. */
+  const via = <T extends object>(own: (e: LibraryEntry) => T | null, search: (all: T[]) => T[]) => {
+    const from = new Map(entries.flatMap((e) => (own(e) ? [[own(e)!, e] as const] : [])))
+    return search([...from.keys()]).map((o) => from.get(o)!)
+  }
+  switch (kind) {
+    case 'Stat Block':
+      return via((e) => (e.kind === kind ? e.statBlock : null), (all) => filterStatBlocks(searchStatBlocks(all, query), filters.statBlocks))
+    case 'Spell':
+      return via((e) => (e.kind === kind ? e.spell : null), (all) => filterSpells(searchSpells(all, query, recent), filters.spells))
+    case 'Lair Actions':
+      return via((e) => (e.kind === kind ? e.lairActions : null), (all) => searchLairActions(all, query)).sort(byName)
+    case 'Condition':
+      return searchConditions(entries.filter((e) => e.kind === kind), query)
+  }
+}
+
+export interface VaultGroup {
+  kind: LibraryKind
+  rows: VaultRow[]
+  /** How many items of the kind there are, found or not. */
+  total: number
+}
+
+/**
+ * What `section` lists of what `find` finds, each kind a group of its own. All has every kind, whatever the filters of
+ * their own sections; while searching only those with a hit.
+ */
+export function vaultGroups(entries: readonly LibraryEntry[], section: VaultSection, find: VaultFind = FIND_ALL): VaultGroup[] {
   // By name: comparing every Spell with every other takes long in a large Library.
   const namesakes = new Map<string, Spell[]>()
   for (const e of entries) if (e.kind === 'Spell') namesakes.set(spellKey(e.name), [...(namesakes.get(spellKey(e.name)) ?? []), e.spell])
   const titleOf = (entry: LibraryEntry) => (entry.kind === 'Spell' ? spellTitle(entry.spell, namesakes.get(spellKey(entry.name))!) : entry.name)
-  return (section === 'All' ? LIBRARY_KINDS : [section]).map((kind) => ({
-    kind,
-    rows: entries
-      .filter((e) => e.kind === kind)
-      .map((entry) => ({ entry, title: titleOf(entry), about: aboutOf(entry), builtIn: entry.kind === 'Spell' && entry.spell.kind === 'srd' }))
-      .sort((a, b) => a.title.localeCompare(b.title)),
-  }))
+  const searching = find.query.trim() !== ''
+  const recent = new Set(searching ? [] : find.recent.map(spellKey))
+  const rowOf = (entry: LibraryEntry): VaultRow => {
+    const spell = entry.kind === 'Spell'
+    return { entry, title: titleOf(entry), about: aboutOf(entry), builtIn: spell && entry.spell.kind === 'srd', recent: spell && recent.has(spellKey(entry.name)) }
+  }
+  const all = section === 'All'
+  return (all ? LIBRARY_KINDS : [section])
+    .map((kind) => ({ kind, rows: found(entries, kind, all ? { ...find, filters: NO_VAULT_FILTERS } : find).map(rowOf), total: entries.filter((e) => e.kind === kind).length }))
+    .filter((g) => !all || !searching || g.rows.length > 0)
+}
+
+/** The Spell that Enter in the Spell search places: the first it lists. */
+export function topSpell(entries: readonly LibraryEntry[], find: VaultFind) {
+  const top = found(entries, 'Spell', find)[0]
+  return top?.kind === 'Spell' ? top : null
 }

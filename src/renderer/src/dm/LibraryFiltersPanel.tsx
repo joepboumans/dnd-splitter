@@ -1,6 +1,7 @@
 import { SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { capitalise, CR_VALUES, crLabel, CREATURE_SIZES, filterOptions, activeFilterCount, NO_FILTERS, type LibraryFilters, type StatBlock } from '../../../core/library'
+import { capitalise, CR_VALUES, crLabel, CREATURE_SIZES, filterOptions, activeFilterCount, NO_FILTERS, type LibraryFilters, type Spell, type StatBlock } from '../../../core/library'
+import { activeSpellFilterCount, NO_SPELL_FILTERS, spellFilterOptions, type SpellFilters } from '../../../core/spells'
 import { SIZE_NAMES } from './StatBlockView'
 
 /**
@@ -78,8 +79,56 @@ export function LibraryFiltersPanel({
   )
 }
 
+/** The Spells filters (ADR-0031): Shape, Damage type, Source and Concentration, like the Library filters. */
+export function SpellFiltersPanel({ spells, filters, onChange }: { spells: readonly Spell[]; filters: SpellFilters; onChange: (filters: SpellFilters) => void }) {
+  const [open, setOpen] = useState(false)
+  const activeCount = activeSpellFilterCount(filters)
+  const options = open ? spellFilterOptions(spells) : null
+  const set = (change: Partial<SpellFilters>) => onChange({ ...filters, ...change })
+  return (
+    <div className="library-filters">
+      <div className="row">
+        <button className="small" aria-expanded={open} onClick={() => setOpen(!open)} title="Filter by Shape, Damage type, Source and Concentration">
+          <SlidersHorizontalIcon size={14} /> {activeCount ? `Filters (${activeCount})` : 'Filters'}
+        </button>
+        {activeCount > 0 && (
+          <button className="small" onClick={() => onChange(NO_SPELL_FILTERS)} title="Turn every filter off">
+            Clear
+          </button>
+        )}
+      </div>
+      {options && (
+        <div className="library-filters-panel small" aria-label="Spells filters" role="group">
+          <FilterChips legend="Shape" items={options.shapes.map(({ value, count }) => ({ value, label: `${capitalise(value)} ${count}` }))} picked={filters.shapes} onChange={(shapes) => set({ shapes })} />
+          <FilterChips
+            legend="Damage type"
+            items={options.damageTypes.map(({ value, count }) => ({ value, label: `${value ? capitalise(value) : 'None'} ${count}` }))}
+            picked={filters.damageTypes}
+            onChange={(damageTypes) => set({ damageTypes })}
+          />
+          <FilterChips
+            legend="Source"
+            items={options.sources.map(({ value, count }) => ({ value, label: `${value ?? 'No source'} ${count}` }))}
+            picked={filters.sources}
+            onChange={(sources) => set({ sources })}
+          />
+          <FilterChips
+            legend="Concentration"
+            items={[
+              { value: true, label: 'Concentration' },
+              { value: false, label: 'No concentration' },
+            ]}
+            picked={filters.concentration}
+            onChange={(concentration) => set({ concentration })}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** One filter's chips: pressing adds the value to the picks, pressing again takes it out. */
-export function FilterChips<V extends string | boolean | null>({
+function FilterChips<V extends string | boolean | null>({
   legend,
   items,
   picked,
