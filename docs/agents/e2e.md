@@ -71,6 +71,10 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 - **The Character Sheet's pictures** are the same for a PC's Character Sheet in the Details and in its window: a PC with a full sheet, one without and
   one whose PDF changed, in and out of Combat, at both sizes with the column 340 px wide:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
+- **The Note's pictures** are the same for a Note's text in an Item window of four sizes, in a dark and two light Themes, with the cursor
+  in the small gap under a heading and in a list, and for a code block in a list, a Handout, an Embed and a Link preview:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/noteText.spec.ts` (1 minute; its other tests run too). When you change how
+  something in a Note is drawn, put it in its Note.
 - **The Settings and File pictures** are the same for File and every page of Settings, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/settingsPictures.spec.ts` (half a minute). When you add a page, add a picture of it.
 

@@ -51,7 +51,7 @@ describe('live preview markers', () => {
 
   it('a task marker becomes a tick; done items are struck through', () => {
     const { lines, faint, hidden } = preview('- [x] Done¦\n- [ ] Open')
-    expect({ lines, faint }).toEqual({ lines: [], faint: [] })
+    expect({ lines, faint }).toEqual({ lines: ['cm-lp-li', 'cm-lp-li'], faint: [] })
     expect(hidden).toEqual(['- ', '- '])
   })
 })

@@ -42,6 +42,11 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
 - A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
   (`src/renderer/src/dm/NotesSection.tsx:245`, `:259`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:139`). A window follows its Note, and the others
   read theirs again, as main has rewritten the links in them (`noteMoved`, `:147`).
+- How its text looks (#406): `src/renderer/src/dm/livePreview.ts` marks the lines (headings, `:277`; the small gap under
+  one, in a quote too, `isGap`, `:147`; list items set in by their marks' room, `listItemLook`, `:201`) and
+  `src/renderer/src/dm/styles.css` (`.note-live`, `:945`) draws them. Only the look: the file's text is never changed for it, so
+  the gap is still a blank line and ↑/↓ stop at it (`ontoGap`, `livePreview.ts:161`). A window under 370 px has smaller text
+  (`styles.css:946`), by the `note-window` container that each window showing a Note must be (`:944`).
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;
@@ -58,8 +63,9 @@ Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:18
 
 - **Hits:** `src/main/notesStore.ts` path guards (security), the notes IPC channels in `src/shared/api.ts`,
   the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx`), `src/renderer/src/dm/NotesSection.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
-  `e2e/vaultNotes.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`.
-- **Does not hit:** the Project file's format (only the path is saved).
+  `e2e/vaultNotes.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`, `e2e/noteText.spec.ts`.
+- **Does not hit:** the Project file's format (only the path is saved); a change of the text's look does not reach
+  [Handouts](handout.md), which have their own (`src/renderer/src/render/handoutCard.ts:34`).
 
 ## Surfaces
 
