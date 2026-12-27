@@ -85,7 +85,12 @@ export const vaultWindow = (dm: Page): Locator => dm.getByRole('dialog', { name:
 export async function openVault(dm: Page, section?: VaultSectionName): Promise<Locator> {
   const vault = await opened(panelButton(dm, 'Vault'), vaultWindow(dm))
   if ((await vaultFold(dm).getAttribute('aria-expanded')) !== 'true') await vaultFold(dm).click()
-  if (section) await vaultSection(dm, section).click()
+  if (section) {
+    await vaultSection(dm, section).click()
+    // Its rows replace the last section's a moment after its button answers: until then a row found is about to go.
+    const kinds = expect(vault.getByRole('heading', { level: 3 }))
+    await (section === 'All' ? kinds.not : kinds).toHaveCount(1)
+  }
   return vault
 }
 /** The button in the Vault's title bar that folds it to that bar and unfolds it; `aria-expanded` says whether it is unfolded (#400). */
