@@ -24,6 +24,7 @@ import { SkippedEntries } from './SkippedEntries'
 import { imageWarning } from './StatBlockDetails'
 import { SECTION_LABELS } from './StatBlockEditor'
 import { MarkerTexturePreview } from './TextureSheet'
+import { useKept } from './useKept'
 import type { LibraryShelf } from './useLibrary'
 import { NoMatch, ShowMore } from './VaultFound'
 import { filtersOn, foundNotes, foundTemplates, lairsOnStatBlocks, SECTION_NAMES, shownRows, topSpell, VAULT_BAR, VAULT_LEAST, VAULT_SECTIONS, VAULT_SUPPORT, vaultGroups, type LairOnStatBlock, type VaultFilters, type VaultFind, type VaultGroup, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
@@ -58,14 +59,6 @@ const MAKES: Partial<Record<VaultSection, ItemKind>> = { 'Stat Block': 'Stat Blo
 const NONE_YET: Partial<Record<LibraryKind, string>> = {
   'Stat Block': 'None yet. Make one with +, or bring some in at Import and export.',
   'Lair Actions': 'None yet. Make a list with + to add it to the Lair of any Project.',
-}
-
-/** `list`, the same one as long as the names in it are: every change of the Project makes a new list, and must not draw the rows again. */
-function useSameList(list: readonly string[]): readonly string[] {
-  const [kept, setKept] = useState(list)
-  if (kept.length === list.length && kept.every((name, i) => name === list[i])) return kept
-  setKept(list)
-  return list
 }
 
 type ChangeFilters = (change: (now: VaultFilters) => VaultFilters) => void
@@ -148,7 +141,7 @@ export function Vault({ vault, entries, shelf, notes, filters, onFiltersChange, 
   const Caret = folded ? CaretDownIcon : CaretUpIcon
   const box = useRef<HTMLElement>(null)
   const [query, setQuery] = useState('')
-  const recent = useSameList(recentSpells)
+  const recent = useKept(recentSpells)
   const find = useMemo<VaultFind>(() => ({ query, filters, recent }), [query, filters, recent])
   const { section } = vault
   // The buttons and the search answer at once, and the rows, maybe hundreds, follow without holding up a frame.

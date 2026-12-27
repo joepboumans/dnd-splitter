@@ -56,6 +56,7 @@ import { HandoutToggle } from './HandoutOutline'
 import { ItemWindows, useItemWindows } from './ItemWindows'
 import { closeGoneSheets, closeOnLibrarySwitch, lastUsedNote, type OpenHow } from './itemWindowList'
 import type { LairList } from './LairActionsCard'
+import { useKept } from './useKept'
 import { useLibrary, type LibraryShelf } from './useLibrary'
 import { currentNote } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
@@ -703,11 +704,11 @@ export function App() {
     if (vault.open) void reloadLibrary()
   }, [vault.open, reloadLibrary])
   const addToLair = useCallback(({ name, actions }: LairList) => dispatch({ type: 'addLairActions', heading: name, actions }).then((r) => r.ok), [dispatch])
-  // Every change of the Project brings new objects for the same icons and textures, and must not draw the Vault's rows again.
-  const [iconsKey, texturesKey] = [JSON.stringify(model?.fiveEIcons ?? {}), JSON.stringify(model?.markerTextures.damageTypes ?? {})]
+  // The Vault draws its rows again with each new one of these.
+  const [fiveEIcons, damageTypeTextures] = [useKept(model?.fiveEIcons ?? {}), useKept(model?.markerTextures.damageTypes ?? {})]
   const shelf = useMemo<LibraryShelf>(
-    () => ({ library, imageFailures, fiveEIcons: JSON.parse(iconsKey), damageTypeTextures: JSON.parse(texturesKey), onChange: showLibrary, onAddToLair: addToLair, onError: setError }),
-    [library, imageFailures, iconsKey, texturesKey, showLibrary, addToLair],
+    () => ({ library, imageFailures, fiveEIcons, damageTypeTextures, onChange: showLibrary, onAddToLair: addToLair, onError: setError }),
+    [library, imageFailures, fiveEIcons, damageTypeTextures, showLibrary, addToLair],
   )
   const libraryRefs = useMemo<LibraryRefs>(
     () => ({

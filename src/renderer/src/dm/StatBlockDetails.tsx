@@ -1,9 +1,8 @@
 import { CopyIcon, PencilSimpleIcon } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
 import type { LibraryStatBlockView } from '../../../shared/api'
-import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { StatBlockView } from './StatBlockView'
+import { useLibraryImageUrl } from './useTokenImageUrl'
 
 /** Why a Stat Block's Token Image does not show, if so; `failure` is what went wrong when it was last prepared. */
 export function imageWarning(statBlock: LibraryStatBlockView, failure: string | undefined): string | null {
@@ -26,7 +25,7 @@ export function StatBlockDetails({
   onDuplicate: () => void
   onDelete: () => void
 }) {
-  const imageUrl = useTokenImageUrl(statBlock)
+  const imageUrl = useLibraryImageUrl(statBlock)
   return (
     <div className="library-details">
       <div className="row wrap">
@@ -42,26 +41,4 @@ export function StatBlockDetails({
       {warning && <p className="small error">{warning}</p>}
     </div>
   )
-}
-
-/** An object URL for a ready Token Image, released when it changes or the details close. */
-function useTokenImageUrl(statBlock: LibraryStatBlockView): string | null {
-  const [url, setUrl] = useState<string | null>(null)
-  const ready = statBlock.imageState === 'ready'
-  useEffect(() => {
-    if (!ready) return
-    let objectUrl: string | null = null
-    let cancelled = false
-    void api.libraryImage(statBlock.id).then((response) => {
-      if (cancelled || !response.ok) return
-      objectUrl = URL.createObjectURL(new Blob([response.bytes as BlobPart], { type: 'image/webp' }))
-      setUrl(objectUrl)
-    })
-    return () => {
-      cancelled = true
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-      setUrl(null)
-    }
-  }, [statBlock.id, statBlock.image, ready])
-  return url
 }
