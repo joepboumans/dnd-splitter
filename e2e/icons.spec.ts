@@ -29,7 +29,6 @@ test('the Hotbar, the Dock and the Send box wear the Phosphor icons the DM appro
       'On this Map': 'stack',
       'Combat Tracker': 'sword',
       Library: 'books',
-     
       Settings: 'gear-six',
     }
     for (const [name, icon] of Object.entries(approved)) {

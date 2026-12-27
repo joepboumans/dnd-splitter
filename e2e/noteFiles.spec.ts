@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { openNote, openNotes } from './dmPanels'
+import { notesTree, openNote, openNotes } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -37,7 +37,7 @@ test('the DM drops an image and a PDF onto a Note, pastes a screenshot, drops a 
       })
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       const notes = await openNotes(dm)
-      const tree = notes.getByRole('list', { name: 'Notes folder' })
+      const tree = notesTree(dm)
       const cave = await openNote(dm, 'Cave')
       const editor = cave.getByRole('textbox', { name: 'Note text' })
       await expect(editor).toContainText('Drop here.')
@@ -99,7 +99,7 @@ test('the DM adds files with Add file… in a Note and Add files here… on a tr
         }, filePaths)
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       const notes = await openNotes(dm)
-      const tree = notes.getByRole('list', { name: 'Notes folder' })
+      const tree = notesTree(dm)
       const cave = await openNote(dm, 'Cave')
       const editor = cave.getByRole('textbox', { name: 'Note text' })
       await expect(editor).toContainText('Pick here.')

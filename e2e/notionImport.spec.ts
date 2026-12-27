@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
-import { closeVault, helpDialog, hotbar, notesSection, noteWindow, openNotes, panelButton, vaultWindow } from './dmPanels'
+import { closeVault, helpDialog, hotbar, notesTree, noteWindow, openNotes, panelButton, vaultWindow } from './dmPanels'
 import { settled, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -50,7 +50,8 @@ test('the DM imports a Notion export from the Notes tree’s menu, and a wrong f
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       const theme = (name: string) => themeColour(dm, name)
-      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
+      await openNotes(dm)
+      const tree = notesTree(dm)
       await expect(tree.getByRole('button', { name: 'Bob', exact: true })).toBeVisible()
 
       // In the menu, under Add files here…, on one line like its neighbours.
@@ -171,7 +172,8 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
         shell.openPath = async (path: string) => (opened.push(path), '')
       })
       await pickFile(app, join(computer, 'export.zip'))
-      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
+      await openNotes(dm)
+      const tree = notesTree(dm)
       await tree.click({ button: 'right', position: { x: 40, y: 200 } })
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
       const box = dm.getByRole('dialog', { name: 'Import from Notion' })
@@ -282,7 +284,7 @@ test('while an export imports the box shows how far it is, out of the way, and t
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       const button = panelButton(dm, 'Vault')
       const vault = vaultWindow(dm)
-      const tree = notesSection(dm).getByRole('list', { name: 'Notes folder' })
+      const tree = notesTree(dm)
       await openNotes(dm)
       await tree.click({ button: 'right', position: { x: 40, y: 20 } })
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
@@ -382,7 +384,8 @@ test('closing the app during an import first puts the Notes folder back as it wa
   try {
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
+      await openNotes(dm)
+      const tree = notesTree(dm)
       await tree.click({ button: 'right', position: { x: 40, y: 200 } })
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
       await pickFile(app, join(computer, 'export.zip'))
@@ -427,7 +430,8 @@ test('an imported database is a table whose links open the rows’ Notes, each w
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       await pickFile(app, join(computer, 'export.zip'))
-      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
+      await openNotes(dm)
+      const tree = notesTree(dm)
       await tree.click({ button: 'right', position: { x: 40, y: 200 } })
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
       const box = dm.getByRole('dialog', { name: 'Import from Notion' })

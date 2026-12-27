@@ -6,6 +6,9 @@ import type { StatBlock } from '../src/core/library'
 import {
   aboveHotbar, clearSelection, combatColumn, libraryDrawer, onThisMap, openEffectMarkers, openLibrary, openOnThisMap, openTableViewSettings, panelButton, pickEffectMarkerTool, pickTool,
   selectArea, selectedArea, selectedDetails, sendBox, sendWarning, setDetailsWidth, tableZoom, toolOptions, turnBar, turnBox, underDock,
+  closeVault,
+  openNotes,
+  pinOnMap,
 } from './dmPanels'
 import { turnTo } from './dragonFight'
 import { mapFollowed, resizeDm, settled, showTableViewWindow, startCombat, unsent, withApp } from './electronApp'
@@ -129,6 +132,15 @@ const TOOLS = [
       await dm.getByRole('menuitem', { name: `${name}…` }).click()
     },
   })),
+  // From the Vault, which floats over the panels and fades meanwhile. Last, as it closes the Fog Edge menu.
+  {
+    name: 'Pin on Map' as const,
+    take: async (dm: Page) => {
+      await openNotes(dm)
+      await pinOnMap(dm, LONG).click()
+      await closeVault(dm)
+    },
+  },
 ]
 const slug = (s: string) => s.replaceAll(' ', '-').toLowerCase()
 
@@ -174,6 +186,11 @@ for (const size of SIZES)
             await expectFits(dm, 'hidden Table View window')
             if (under === 'nothing') await showTableViewWindow(dm)
             await everyTool(dm, under, `${slug(under)}${combat ? '-combat' : ''}-${size[0]}`)
+            if (under === 'Fog Edge') {
+              // Placing something closes that menu, or the first Esc would close it and not end the placing.
+              await expect(place(dm)).toHaveCount(0)
+              await open(dm)
+            }
             if (under !== 'nothing') await expect(place(dm)).toBeVisible()
             await pickTool(dm, 'Select')
 
