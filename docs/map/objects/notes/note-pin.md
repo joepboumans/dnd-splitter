@@ -27,11 +27,11 @@ shows as missing.
 - Looks (#429): a slip of paper with a folded corner (`Slip` in `NotePins.tsx`), in the Theme's `gold` and the
   `accent-ink` that reads on it; the two swapped while shown to players, grey and dashed when missing. Its square stays 28 px.
 - A click opens its Note in the Reading window, Ctrl+click or Keep open in its split button in a window that is kept open
-  (`openPin`, `src/renderer/src/dm/App.tsx:487`; `src/renderer/src/dm/NotePins.tsx:133`, `:196`, `:211`), which leaves the pin as drawn, its whole name too, in sight (`pinBox`, `:13`). In the interface "Pin" means only this: a window is "kept open" (#394).
+  (`openPin`, `src/renderer/src/dm/App.tsx:492`; `src/renderer/src/dm/NotePins.tsx:133`, `:196`, `:211`), which leaves the pin as drawn, its whole name too, in sight (`pinBox`, `:13`). In the interface "Pin" means only this: a window is "kept open" (#394).
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.
 
 Citations: `src/core/types.ts:975`; `src/core/session/state.ts:176`, `:178`; `src/core/session/index.ts:131`, `:493`, `:643`, `:867`,
-`:873`, `:880`, `:885`; `src/renderer/src/dm/NotePins.tsx:16`; `src/renderer/src/dm/styles.css:1050`, `:1057`, `:1107`; `src/core/notePins.ts:2`, `:5`, `:11`.
+`:873`, `:880`, `:885`; `src/renderer/src/dm/NotePins.tsx:16`; `src/renderer/src/dm/styles.css:1050`, `:1057`, `:1121`; `src/core/notePins.ts:2`, `:5`, `:11`.
 
 ## Connected to
 

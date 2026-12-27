@@ -16,7 +16,7 @@ export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection
   return { tool: LEFT_BY_ESC.has(tool) ? 'select' : tool, selection: emptySelection }
 }
 
-/** Where the focus is when Esc reaches the DM View's shortcuts: a text field outside the drawers, a drawer (or its search with text in it), an Item window, the Vault, or none of these. */
+/** Where the focus is when Esc reaches the DM View's shortcuts: a text field outside the drawers, a drawer or the Vault (or the search of either with text in it), an Item window, or none of these. */
 export type EscFocus = 'map' | 'field' | 'drawer' | 'filled search' | 'window' | 'vault'
 
 /**

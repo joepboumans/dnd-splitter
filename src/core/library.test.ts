@@ -239,6 +239,15 @@ describe('searchStatBlocks', () => {
     expect(searchStatBlocks(typed, 'goblinoid').map((s) => s.name)).toEqual(['Goblin'])
     expect(searchStatBlocks(typed, 'demon vro').map((s) => s.name)).toEqual(['Vrock'])
   })
+
+  it('puts the best match of the name first, and one only in the type line last', () => {
+    const goblinoids = ['Bugbear', 'Dust Goblin', 'Goblin', 'Goblin (copy)', 'Goblin Boss', 'Hobgoblin', 'Nilbog'].map((name) => ({ ...goblin, id: name, name, type: 'humanoid (goblinoid)' }))
+    const found = (query: string) => searchStatBlocks(goblinoids, query).map((s) => s.name)
+    expect(found('Goblin')).toEqual(['Goblin', 'Goblin (copy)', 'Goblin Boss', 'Dust Goblin', 'Hobgoblin', 'Bugbear', 'Nilbog'])
+    expect(found(' goblin ')).toEqual(found('goblin'))
+    expect(found('boss gob')).toEqual(['Goblin Boss'])
+    expect(found('')).toEqual(['Bugbear', 'Dust Goblin', 'Goblin', 'Goblin (copy)', 'Goblin Boss', 'Hobgoblin', 'Nilbog'])
+  })
 })
 
 describe('creatureType', () => {
