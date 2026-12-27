@@ -155,6 +155,11 @@ const innerOpenings = (dm: Page): [string, () => Promise<unknown>, () => Promise
     }, () => text.press('['), dm.locator('.cm-tooltip-autocomplete')],
     ['the Feature picker', async () => {
       await text.press('Control+s')
+      const note = noteWindow(dm, 'Cave')
+      await expect(note.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+      // Under the folded Vault it stands where the Library opens (#400).
+      await note.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(note).toHaveCount(0)
       await panelButton(dm, 'Library').click()
       await library.getByRole('button', { name: 'New Stat Block' }).click()
     }, () => library.getByRole('button', { name: 'Add Actions from Library' }).click(), library.getByRole('dialog', { name: 'Add Actions from Library' })],
