@@ -88,8 +88,8 @@ Citations: `src/main/notionImport/index.ts:49`, `readExport.ts:37`, `zipFile.ts:
 `importFolder.ts:9`, `matchNotes.ts:43`, `matchFiles.ts:26`, `linkTargets.ts:17`, `convertNotes.ts:15`,
 `convertPage.ts:11`, `readDatabase.ts:30`, `pageSource.ts:18`, `stamp.ts:13`, `:37`, `:46`, `:58`, `:73`, `:79`,
 `compareNotes.ts:44`, `keepLinks.ts:13`, `writeNotes.ts:29`, `names.ts:4`, `:18`, `:21`, `:38`; `src/main/index.ts:758`,
-`:821`, `:835`, `:1135`;
-`src/shared/api.ts:358`, `:363`, `:459`, `:461`.
+`:821`, `:835`, `:1146`;
+`src/shared/api.ts:363`, `:368`, `:465`, `:467`.
 
 ## Connected to
 

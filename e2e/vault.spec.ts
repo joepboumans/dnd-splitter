@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
-import { closeVault, dock, hotbar, libraryDrawer, openLibrary, openVault, panelButton, pickTool, selectedDetails, sendBox, toolButton, vaultPlace, vaultRow, vaultSection, vaultWindow, type VaultSectionName } from './dmPanels'
+import { closeVault, dock, hotbar, libraryDrawer, openLibrary, openVault, panelButton, pickTool, selectedDetails, sendBox, toolButton, vaultPlace, vaultRow, vaultSection, vaultWindow, type VaultSectionName, openSettings, settingsPopup } from './dmPanels'
 import { clickMap, mapFit, mapFollowed, mapPoint, openNarrowCombatTracker, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -291,6 +291,36 @@ test('the Vault keeps clear of the Dock and of what opens under it, and an Item 
       await close.click()
       await expect(it).toHaveCount(0)
     }
+  }))
+
+test('Settings opens over the Vault: Esc or a click outside closes only Settings, and the Dock’s Vault button brings the Vault back into reach (#396, #380)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const vault = await openVault(dm, 'Stat Blocks')
+    const first = await box(vault)
+    const covered = async (popup: Locator) => {
+      const [a, b] = [await box(popup), await box(vault)]
+      const x = (Math.max(a.x, b.x) + Math.min(right(a), right(b))) / 2
+      const y = (Math.max(a.y, b.y) + Math.min(bottom(a), bottom(b))) / 2
+      return onTopAt(popup, { x, y })
+    }
+    expect(await covered(await openSettings(dm))).toBe(true)
+    await shot(dm, 'under-settings-1280')
+    await dm.keyboard.press('Escape')
+    await expect(settingsPopup(dm)).toHaveCount(0)
+    await expect(vault).toBeVisible()
+
+    const settings = await box(await openSettings(dm))
+    await dm.mouse.click(settings.x / 2, 400)
+    await expect(settingsPopup(dm)).toHaveCount(0)
+    await expect(vault).toBeVisible()
+
+    await openSettings(dm)
+    await panelButton(dm, 'Vault').click()
+    await expect(settingsPopup(dm)).toHaveCount(0)
+    await expect(vault).toBeVisible()
+    expect(await box(vault)).toEqual(first)
   }))
 
 test('the Vault lies under a window used after it, and over the windows used before it (#396)', () =>

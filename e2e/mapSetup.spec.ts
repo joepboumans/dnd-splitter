@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
 import { onTopAt } from './boxes'
-import { aboveHotbar, fileDialog, hotbar, libraryDrawer, notesDrawer, openEffectMarkers, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock } from './dmPanels'
+import { aboveHotbar, filePopup, hotbar, libraryDrawer, notesDrawer, openEffectMarkers, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -105,7 +105,7 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     await expect(anywhere('Calibrate')).toHaveCount(0)
     await expect(panel('Polygon')).toBeVisible()
 
-    // Add Map Piece in the File dialog opens Map Pieces with the new piece selected, the Library still open.
+    // Add Map Piece in File opens Map Pieces with the new piece selected, the Library still open.
     const yard = join(await app.evaluate(({ app }) => app.getPath('userData')), 'Yard.png')
     writeFileSync(yard, solidPng(140, 140, [60, 60, 90]))
     await app.evaluate(({ dialog }, filePaths) => {
@@ -245,7 +245,7 @@ async function hall(dm: Page) {
       await dm.getByRole('menuitem', { name: item, exact: true }).click()
     },
     addMapPiece: async () => {
-      await expect(fileDialog(dm)).toBeHidden()
+      await expect(filePopup(dm)).toBeHidden()
       await (await openFile(dm)).getByRole('button', { name: /^Add Map Piece/ }).click()
     },
   }

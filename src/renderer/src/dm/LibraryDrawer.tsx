@@ -40,6 +40,7 @@ const TABS: { tab: LibraryTab; label: string }[] = [
  */
 export function LibraryDrawer({
   onClose,
+  onChooseFolder,
   tab,
   onTabChange,
   filters,
@@ -60,6 +61,8 @@ export function LibraryDrawer({
   shared,
 }: {
   onClose: () => void
+  /** Picks another Library folder; the drawer starts afresh on it. */
+  onChooseFolder: () => void
   tab: LibraryTab
   onTabChange: (tab: LibraryTab) => void
   /** The Spells filters, held by the DM View like the Library filters (ADR-0031). */
@@ -192,7 +195,7 @@ export function LibraryDrawer({
           <button
             className="icon"
             aria-label="Choose Library folder"
-            onClick={() => void api.chooseLibraryFolder().then(show)}
+            onClick={onChooseFolder}
             title="Choose another Library folder"
           >
             <FolderOpenIcon size={16} />

@@ -42,10 +42,18 @@ Map box, sit right above it. When the panels leave too little room it moves asid
 _Avoid_: Tool Rail (the old bar on the left), toolbar, action bar
 
 **Dock**:
-The row of buttons at the top right of the DM View: On this Map, Combat Tracker, Vault, Library, Notes, Table View settings, File
+The row of buttons at the top right of the DM View: On this Map, Combat Tracker, Vault, Library, Notes, Settings, File
 and Help. One thing at a time is open under it: On this Map, the Library, the Notes, the Fog Edge and Backdrop menu, or the
 selected Areas, which cover the others until they are deselected. The Notes can float instead (ADR-0038).
 _Avoid_: Menu bar, top bar, Tool Rail (the old bar on the left)
+
+**Settings**:
+The pop-up under the Dock with what the DM sets once, a page each: Table View (the Table View window, its Table Display and what players see on it), Appearance (the Theme), Folders (where the Library and the Project's Notes are, each with Open folder), Updates and Guided tour. It lies over the panels and floating windows and dims nothing, so the DM sees the Map change. It opens on the page last used, on Table View after a start, and Esc or a click outside closes only that. The Fog Edge and Backdrop belong to a Map and are not in it; its Table View page only opens their menu.
+_Avoid_: Preferences, options, Table View settings (its old dialog), Appearance dialog
+
+**File**:
+The pop-up under the Dock with what is done with a Project: Import Map, Add Map Piece, New Project, Open, Open sample and Save as, and where the Project is saved. It opens and closes as Settings does, and only one of the two is open at a time. Its Dock button has a warning dot while saving fails.
+_Avoid_: File dialog (its old form), Project menu
 
 **On this Map**:
 The lists of the open Map's Areas and Effect Markers, opened from the Dock.
@@ -60,7 +68,7 @@ The colours of the app: the DM View's panels, text, buttons and accents, and wha
 _Avoid_: Skin, colour scheme, style, background
 
 **Table Display**:
-The physical monitor, laid flat on the table, that the Table View window runs Fullscreen on. The DM picks it in the Table View settings, and it is remembered.
+The physical monitor, laid flat on the table, that the Table View window runs Fullscreen on. The DM picks it in Settings, and it is remembered.
 _Avoid_: Player Display (its old name), second monitor, table screen
 
 **Identify**:

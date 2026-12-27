@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
-import { aboveHotbar, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, pickTool, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setLibraryWidth, toolOptions } from './dmPanels'
+import { aboveHotbar, libraryDrawer, notesDrawer, folderSetting, openSettingsPage, openLibrary, openNotes, pickTool, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setLibraryWidth, toolOptions } from './dmPanels'
 import { resizeDm, startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -71,7 +71,8 @@ test('the Table View tool’s four rotations stay inside its options, in one row
     await expect(turns).toHaveCount(4)
     await eachSize(app, dm, async (size) => {
       expect(await tops(turns)).toBe(1)
-      expect(await pastRight(turns.last(), options.locator('.panel-body'))).toBeLessThan(0.5)
+      // What is above the Hotbar moves a moment after the window.
+      await expect.poll(() => pastRight(turns.last(), options.locator('.panel-body'))).toBeLessThan(0.5)
       await save(dm, `rotation-${size}`)
     })
     // The least room there is for them, between wide panels: 280 px.
@@ -164,7 +165,7 @@ test('the Details show their whole HP row at every width: HP, Max and Temp toget
     await save(dm, 'hp-narrowest')
   }))
 
-test('a long Notes folder keeps its Choose… button inside the File dialog (#420)', async () => {
+test('a long Notes folder keeps its buttons inside Settings (#420)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-fit-e2e-'))
   const notes = join(folder, 'ALongFolderNameWithoutAnySpacesOrDashesInIt', 'Campaign')
   mkdirSync(notes, { recursive: true })
@@ -172,17 +173,17 @@ test('a long Notes folder keeps its Choose… button inside the File dialog (#42
     await withApp(async (app, dm) => {
       await titanOnAMap(dm)
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), notes)
-      const dialog = await openFile(dm)
-      const path = dialog.getByText(notes, { exact: true })
-      const choose = dialog.getByRole('button', { name: 'Choose…' })
+      const page = await openSettingsPage(dm, 'Folders')
+      const path = folderSetting(dm, 'Notes folder').getByText(notes, { exact: true })
+      const [choose, open] = ['Choose…', 'Open folder'].map((name) => folderSetting(dm, 'Notes folder').getByRole('button', { name }))
       await eachSize(app, dm, async () => {
         await expect(path).toBeVisible()
-        expect(await pastRight(choose, dialog)).toBeLessThan(0.5)
+        for (const button of [choose, open]) expect(await pastRight(button, page)).toBeLessThan(0.5)
         const [text, button] = [(await path.boundingBox())!, (await choose.boundingBox())!]
         expect(text.x + text.width).toBeLessThan(button.x)
         expect(await path.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
       })
-      await save(dm, 'file')
+      await save(dm, 'folders')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
@@ -204,7 +205,8 @@ test('the Rounds of an Effect Marker’s duration show both digits (#420)', () =
     await eachSize(app, dm, async (size) => {
       // The arrows the browser draws in a number field take room too, so this is its own measure of what is cut off.
       expect(await rounds.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
-      expect(await pastRight(duration.getByText('Rounds', { exact: true }), duration)).toBeLessThan(0.5)
+      // What is above the Hotbar moves a moment after the window.
+      await expect.poll(() => pastRight(duration.getByText('Rounds', { exact: true }), duration)).toBeLessThan(0.5)
       await save(dm, `rounds-${size}`)
     })
   }))

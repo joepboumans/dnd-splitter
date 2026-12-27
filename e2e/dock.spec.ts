@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, right } from './boxes'
 import {
-  aboveHotbar, areasList, combatColumn, dock, effectMarkersList, fileDialog, helpDialog, hotbar, libraryDrawer, notesDrawer, onThisMap, openAreas, openLibrary, openNotes, openOnThisMap,
-  openTableViewSettings, panelButton, pickTool, selectArea, selectedArea, selectedAreas, sendBox, tableViewSettingsDialog, toolOptions, underDock, vaultWindow,
+  aboveHotbar, areasList, combatColumn, dock, effectMarkersList, helpDialog, hotbar, libraryDrawer, notesDrawer, onThisMap, openAreas, openLibrary, openNotes, openOnThisMap, openTableViewSettings, panelButton,
+  pickTool, selectArea, selectedArea, selectedAreas, sendBox, toolOptions, underDock, vaultWindow, filePopup, settingsPopup,
 } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen } from './pixels'
@@ -18,7 +18,7 @@ const SIZES = [[1280, 800], [1910, 1070]] as const
 const PANEL = 'rgb(24, 24, 37)'
 const ACCENT = 'rgb(203, 166, 247)'
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' } as const
-const NAMES = ['On this Map', 'Combat Tracker', 'Vault', 'Library', 'Notes', 'Table View settings', 'File', 'Help'] as const
+const NAMES = ['On this Map', 'Combat Tracker', 'Vault', 'Library', 'Notes', 'Settings', 'File', 'Help'] as const
 
 const inner = (dm: Page) => dm.evaluate(() => ({ width: innerWidth, height: innerHeight }))
 const tabs = (dm: Page) => dm.locator('.map-tabs')
@@ -110,8 +110,8 @@ for (const size of SIZES)
       expect(await pressed(dm)).toEqual(['Combat Tracker'])
       await panelButton(dm, 'Combat Tracker').click()
       await expect(tracker(dm)).toHaveCount(0)
-      // These open today's dialogs, over the Dock, so the keyboard closes them.
-      for (const [name, dialog] of [['Table View settings', tableViewSettingsDialog(dm)], ['File', fileDialog(dm)], ['Help', helpDialog(dm)]] as const) {
+      // Help covers the Dock, so the keyboard closes it; it closes the Settings and File pop-ups too.
+      for (const [name, dialog] of [['Settings', settingsPopup(dm)], ['File', filePopup(dm)], ['Help', helpDialog(dm)]] as const) {
         await panelButton(dm, name).click()
         await expect(dialog).toBeVisible()
         expect(await pressed(dm)).toEqual([name])

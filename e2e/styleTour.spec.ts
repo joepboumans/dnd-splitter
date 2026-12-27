@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeLibrary, closeNotes, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openVault, vaultPlace, vaultRow, vaultSection, vaultWindow, tableViewSettingsDialog, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab } from './dmPanels'
+import { areasList, closeLibrary, closeNotes, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openVault, vaultPlace, vaultRow, vaultSection, vaultWindow, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab, filePopup, openAppearance, openSettingsPage, settingsPage } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -288,9 +288,10 @@ part('E', 'Notes', async ({ dm, stop, step, button, dialog, notes }) => {
 
 part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app, dm, save, stop, step, tracker, button, dialog }) => {
   // ---- dialogs
-  await stop('dialog-file', fileDialog(dm), () => openFile(dm), stay)
-  await stop('dialog-appearance', dialog('Appearance'), () => dialog('File').getByRole('button', { name: 'Appearance…' }).click())
-  await stop('dialog-table-view-settings', tableViewSettingsDialog(dm), () => openTableViewSettings(dm))
+  await stop('file', filePopup(dm), () => openFile(dm))
+  await stop('settings-appearance', settingsPage(dm, 'Appearance'), () => openAppearance(dm))
+  await stop('settings-table-view', settingsPage(dm, 'Table View'), () => openTableViewSettings(dm))
+  for (const page of ['Folders', 'Updates', 'Guided tour'] as const) await stop(`settings-${page.replace(' ', '-').toLowerCase()}`, settingsPage(dm, page), () => openSettingsPage(dm, page))
   await stop('dialog-help', helpDialog(dm), () => openHelp(dm))
 
   // ---- Combat
@@ -330,9 +331,8 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
   })
 
   // ---- last, as it changes the Theme in use: to a copy, in the same colours
-  await stop('dialog-appearance-customise', dialog('Appearance').getByRole('region', { name: 'Edit Theme' }), async () => {
-    await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
-    await dialog('Appearance').getByRole('button', { name: 'Customise' }).click()
+  await stop('settings-appearance-customise', settingsPage(dm, 'Appearance').getByRole('region', { name: 'Edit Theme' }), async () => {
+    await (await openAppearance(dm)).getByRole('button', { name: 'Customise' }).click()
   })
 })
 

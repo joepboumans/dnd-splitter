@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, combatColumnCard, effectMarkersButton, effectMarkersMenu, fileDialog, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, openSheetSection, selectedDetails, clearSelection } from './dmPanels'
+import { closeNotes, combatColumnCard, effectMarkersButton, effectMarkersMenu, openAppearance, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, openSheetSection, selectedDetails, clearSelection } from './dmPanels'
 import { clickMap, openConditionsBox, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -282,8 +282,8 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
     // Round things stay round.
     await expect(row.locator('.chip-face')).toHaveCSS('border-radius', '50%')
 
-    await fileDialog(dm).getByRole('button', { name: 'Appearance…' }).click()
-    const appearance = dm.getByRole('dialog', { name: 'Appearance' })
+    await dm.keyboard.press('Escape')
+    const appearance = await openAppearance(dm)
     await appearance.getByRole('radio', { name: 'Light', exact: true }).click()
     await expect(dm.locator('html')).toHaveCSS('color-scheme', 'light')
     await dm.keyboard.press('Escape')

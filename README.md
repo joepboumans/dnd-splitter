@@ -10,18 +10,20 @@ The Map fills the DM View's window, and the panels lie over it, never over each 
 Drag a panel's inner edge to make it wider or narrower, as far as the others leave room. The Hotbar at the
 bottom centre holds undo and redo, then the tools. The options of the tool in hand show right above it, or the controls
 of the Effect Marker you just selected. The Dock at the top right has a button for On this Map (the lists of Areas and Effect
-Markers), the Combat Tracker, Vault, Library, Notes, Table View settings, File and Help. On this Map, the Library and the Notes
-open under it, one at a time, and so do the details of the Area you select, until you deselect it. The Combat column on
+Markers), the Combat Tracker, Vault, Library, Notes, Settings, File and Help. On this Map, the Library and the Notes
+open under it, one at a time, and so do the details of the Area you select, until you deselect it. Settings and File
+open over them, one at a time; Esc or a click anywhere outside closes only that. Settings has a page for the Table View, the
+Appearance, the folders, updates and the guided tour. The Combat column on
 the left holds the Combat Tracker, with the Details of the selected Token or PC under it, or during Combat whose turn it
 is; closed during Combat, it leaves a small bar with whose turn it is and Next turn. It can be as wide as the room beside
 the Hotbar, so that whole names and action lines fit. The Map tabs are right of it. The Send box at the bottom right holds Revert,
 Send and the Table Zoom, amber when it is not 1×. Hover an icon to see its name,
 shortcut and how to use it. The **Help** button (? icon) at the end of the Dock, or the `?` key, lists every shortcut and mouse control; Esc, `?` again or a click outside closes it.
 
-1. Open the **File** dialog (folder icon) and use **Import Map…** to load a PNG or JPG, or a Dungeondraft `.dd2vtt`
+1. Open **File** (folder icon in the Dock) and use **Import Map…** to load a PNG or JPG, or a Dungeondraft `.dd2vtt`
    file. The app reads the Grid Calibration from a `.dd2vtt` file. Then pick where to save the Project. The app
-   autosaves everything to that `.dndsplit` file and reopens the last Project on launch. The dialog also has
-   **Open…** and **Save as…**.
+   autosaves everything to that `.dndsplit` file and reopens the last Project on launch. File also has
+   **New Project**, **Open…**, **Open sample** and **Save as…**.
 2. Fit the Grid: open the ▾ menu on the Map's tab (or right-click the tab) and pick **Calibrate…**. Its options show
    above the Hotbar; Esc goes back to Select. There are three ways to do it:
    - Type the battlemap's size in Squares, such as 21 × 27, and press **Fit Grid**. The larger number goes on the
@@ -29,7 +31,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    - Type the pixels per Square and the offset in the tool's options.
    - Click two Grid corners on the Map, enter how many Squares apart they are, and press **Apply**.
 
-   To build a Map from several images, use **Add Map Piece…** in the File dialog, or **Map Pieces…** in the same tab
+   To build a Map from several images, use **Add Map Piece…** in File, or **Map Pieces…** in the same tab
    menu. Drag a Map Piece to move it in whole Squares, right-click it to turn it 90° clockwise (while dragging it too),
    and press Delete to remove it.
 3. Draw Areas with **Polygon** (P) or **Rectangle** (B). **Edit corners** (E) moves the corners of the selected
@@ -45,11 +47,11 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    Shift+drag brushes Fog back over these **Clearings**; it never fogs a revealed Area. **Fog everything** in the
    tool's options removes them all. Clearings wait for Send like Reveal State.
    Both screens draw a **Fog Edge** along Areas and Clearings, always inside what is revealed. Each Map has its own:
-   **Fog Edge and Backdrop…** in the **Table View settings** opens a menu over the Map to pick its style (Plain, Ragged,
+   **Fog Edge and Backdrop…** in **Settings**, Table View, opens a menu over the Map to pick its style (Plain, Ragged,
    Curling mist or Tendrils), softness, reach, speed and density, and the Backdrop colour. It waits for Send too.
 5. Move the Table View rectangle with the **Table View** tool (V) or the arrow keys. Rotate it in the Table View
-   tool's options above the Hotbar. Set the Table Display's diagonal in inches or cm in the **Table View settings**
-   (sliders icon). The default is 58 cm, about 23 inches. The app detects the Table Display's resolution in physical
+   tool's options above the Hotbar. Set the Table Display's diagonal in inches or cm in **Settings** (the gear in the
+   Dock), Table View. The default is 58 cm, about 23 inches. The app detects the Table Display's resolution in physical
    panel pixels, ignoring the OS display scaling. Type another resolution to override it, or press **Use detected** to
    go back. When the Table View window is Windowed, the app uses the typed resolution. These settings apply at once.
 6. Place Effect Markers with the **Sphere**, **Cone**, **Line** and **Cube** tools. M cycles through them. Drag from
@@ -70,7 +72,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    action that deals fire, cold, lightning, acid, necrotic, radiant, poison or psychic damage has that as its moving
    outline: flames, ice crystals, bolts, slime, fog and so on, drawn from the edge of its area outward, so the edge is where the area ends.
    The outline is narrower on small markers, such as a 5 ft wide line, to leave the Squares beside them in sight.
-   **Animations** in the Table View settings turns both off, and stills the mist, on both screens at once.
+   **Animations** in Settings, Table View, turns both off, and stills the mist, on both screens at once.
 
    To change the outlines, open the Library's **Textures** tab. Each damage type can have any of the ten built-in ones,
    Darkness and Smoke included, or a plain line where that is its default. Its colour field repaints it, for green or blue
@@ -95,7 +97,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    15 ft; every second diagonal Square counts 10 ft, and a started Square counts whole. Hold Shift to measure Off-Grid,
    in a straight line to 0.1 ft. Then you are back in Select: drag an end or the line to change the Ruler, and
    press Delete, Esc or its ✕ to remove it. There is one at a time, and it is never saved.
-8. In the Table View settings, pick the Table Display or Windowed and press **Show Table View**. Then press **Send to
+8. In Settings, Table View, pick the Table Display or Windowed and press **Show Table View**. Then press **Send to
    table** whenever players should see your changes. Apart from Effect Markers, the Ruler, Pings, Combat and
    the Theme, the Table View window changes only on Send. It stays black until the first Send, and goes black again when you open a Project or import a
    Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes; point at the
@@ -107,8 +109,8 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    and Conditions. Click a row to read it, press **Place** and click the Map, or drag a Stat Block's row onto the Map. The
    **Library** (books icon in the Dock) is where you make, edit, import and delete them. It opens a drawer under the Dock that lists your monsters and NPCs as Stat
    Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
-   laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button
-   picks another Library folder; the app remembers it. Edit `library.json` in that folder by hand (see
+   laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button, or
+   **Choose…** in Settings, Folders, picks another Library folder; the app remembers it. Edit `library.json` in that folder by hand (see
    [docs/library-schema.md](docs/library-schema.md)), then press **Reload**. An image given as a web URL is
    downloaded, shrunk to 512 px and stored as WebP in the folder's `images/`, so the Library works offline.
 10. During Combat, put a Condition on a Combatant with the **+** on its Combat Tracker row, or **+ Condition…** in its
@@ -155,18 +157,22 @@ the second one Sends.
 
 Ctrl+Z and Ctrl+Shift+Z undo and redo prep edits and Revert. Undo never takes back a reveal.
 
-The Table View window starts Hidden. Pick the Table Display in the Table View settings. **Identify** flashes each
+The Table View window starts Hidden. Pick the Table Display in Settings, Table View. **Identify** flashes each
 monitor's number in its top-left corner to help you choose. The app remembers your choice. **Show Table View** opens the
 window Fullscreen on the Table Display, or Windowed next to the DM View. Picking another Table Display while the window
 is shown moves it there. Escape on a Fullscreen Table View window switches it to Windowed.
 
-**Appearance…** in the File dialog picks the Theme: Default, Dark, Light, Parchment or High contrast. It colours the DM
+**Appearance** in Settings picks the Theme: Default, Dark, Light, Parchment or High contrast. It colours the DM
 View and, on both screens at once, what is drawn on the Map. A first
 start is in Default, and an update from v1.3.0 or older moves you from Dark to Default once; pick Dark again and it stays.
 **Customise** makes a copy to edit: four main colours, and the rest under **On the Map** and **All colours**, which fold
 open. While you pick a colour only the DM View follows; players see the colour you end on, once you close the picker.
 **Export…** and **Import…** share a Theme as a `.theme.json` file; colours
 missing from a file are Dark's. The Theme is kept on this computer, not in the Project.
+
+**Folders** in Settings shows where your Library and this Project's Notes are. **Choose…** picks another folder, and **Open
+folder** shows it in your computer's file browser. **Updates** sets whether the app looks for a newer version when it starts,
+or only when you press **Check now**. **Guided tour** starts the tour again, as Help does.
 
 ## Development
 

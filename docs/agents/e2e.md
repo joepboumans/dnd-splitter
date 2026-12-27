@@ -71,6 +71,8 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 - **The Character Sheet's pictures** are the same for a PC's Character Sheet in the Details: a PC with a full sheet, one without and
   one whose PDF changed, in and out of Combat, at both sizes with the column 340 px wide:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
+- **The Settings and File pictures** are the same for File and every page of Settings, at both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/settingsPictures.spec.ts` (half a minute). When you add a page, add a picture of it.
 
 ## Writing a UI test
 
@@ -85,7 +87,8 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
    - **Overlap**: neighbouring boxes are disjoint, and each row is at least as tall as its text, so nothing is clipped.
    - **Every host**: a thing shown in two places (Notes drawer and Item window, DM View and Table View window) is
      checked in both.
-   - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`.
+   - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`. On Linux a screenshot
+     of part of the DM View moves the mouse, so take one of the whole window while the mouse drags or aims something.
 4. **Screenshot.** Save one with `E2E_SHOTS` and open the PNG yourself.
 
 Done when every visible change has a looks assertion that goes red when it breaks, and you have looked at its
@@ -94,7 +97,7 @@ screenshot.
 Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in the drawer and in an Item window),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
-images. Reach the tools and their options, the Library, Notes, File, Table View settings, the Areas and Effect Markers
+images. Reach the tools and their options, the Library, Notes, File, the pages of Settings, the Areas and Effect Markers
 lists and the Details of a selected Token through `e2e/dmPanels.ts`, never by naming the Hotbar, the Dock, what is under
 it or the Combat column: when one of those moves, only that file changes. A spec about one of them itself may name it.
 
@@ -107,6 +110,11 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
 - **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window with
   its first model.
+- **An animation**: move the clock it follows instead of waiting it out, with `growthClock` and `textureClock` in
+  `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real wait where a test is about
+  nothing happening.
+- **Pixels on both screens**: assert both on one reading. A reading is the slowest step, the more so the further apart
+  its points are, as `pixelsAt` takes a picture of only the part they are in (#470).
 
 ## Known flaky tests
 
@@ -125,3 +133,7 @@ Any other failure is real.
   the PR pipeline (#479)
 - `noteViewPolish.spec.ts`: "below a Note's last line a drag still selects…", once on Windows beside other runs; 10 of 10
   alone (#479)
+- `mapFillsWindow.spec.ts`: "a Map that opens with the Combat column is fitted clear of the Send box…", once in the PR
+  pipeline (#478): it measures the Send box before that has moved above the Hotbar
+- `notesDrawer.spec.ts`: "unsaved edits survive a move…", once in the PR pipeline (#478): it reads the moved Note's file
+  before that is there, and the error ends the poll

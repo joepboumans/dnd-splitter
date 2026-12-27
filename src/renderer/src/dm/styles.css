@@ -101,6 +101,8 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 /* The Dock (Dock.tsx, ADR-0038): the buttons at the top right that open everything else. */
 .dock { flex: none; position: relative; z-index: 10; display: flex; gap: 2px; padding: 5px 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-menu); }
 .dock button.icon { position: relative; width: 36px; height: 36px; }
+/* While Settings or File is open: in reach, over what catches the clicks outside it. */
+.dock.over { z-index: 80; }
 /* A save error on the Dock's File button (ADR-0033). */
 .warning-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
 /* A Hotbar button that opens a menu: a small corner mark, and the menu fixed above it. */
@@ -389,12 +391,36 @@ h4:has(> .fold-bar) { display: grid; grid-template-columns: auto auto 1fr; colum
 .modal h2 { margin-top: 0; font-size: 18px; }
 .modal-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .modal-body > * { max-width: 100%; }
-/* A folder's path breaks where it must, so the button after it stays in the dialog. */
-.folder-path { min-width: 0; overflow-wrap: anywhere; }
-.folder-path + button { flex: none; }
-/* Fit the narrowest dialog: rows wrap, a button drops under its field, the Table Display dropdown ellipsizes. */
-.modal.table-view-settings :is(.field, .row, .segmented) { flex-wrap: wrap; }
-.modal.table-view-settings .field select { flex: 1 1 80px; min-width: 0; text-overflow: ellipsis; }
+/* A pop-up under the Dock (DockPopup.tsx, #380): over the panels and floating windows, under the search and the tour (90) and
+   the modals (100). It ends above the Hotbar and the Send box. */
+.dock-popup-behind { position: fixed; inset: 0; z-index: 79; }
+.dock-popup { position: fixed; z-index: 80; top: 68px; right: 10px; display: flex; flex-direction: column; max-width: calc(100vw - 20px); max-height: calc(100vh - 136px); overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-box); }
+.dock-popup > header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--line); }
+.dock-popup > header h2 { margin: 0; font-size: 14px; }
+/* Settings (Settings.tsx): its pages listed on the left; the open one scrolls beside them. */
+.settings { flex: 1 1 auto; display: flex; width: 624px; max-width: 100%; min-height: 0; }
+.settings > nav { flex: none; display: flex; flex-direction: column; gap: 2px; width: 146px; padding: 8px; background: var(--bg); border-right: 1px solid var(--line); }
+.settings > nav button { display: flex; align-items: center; gap: 8px; text-align: left; }
+.settings > nav svg { flex: none; }
+.settings > nav button:not(.active) { background: transparent; border-color: transparent; }
+.settings > nav button:not(.active):hover { background: var(--panel-2); }
+.settings-page { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; overflow-y: auto; }
+.settings-page > * { flex: none; max-width: 100%; }
+.settings-page > p { margin: 0; }
+/* Rows wrap, a button drops under its field, the Table Display dropdown ellipsizes. */
+.settings-page > :is(.field, .row), .settings-page > :is(.field, .row) .segmented { flex-wrap: wrap; }
+.settings-page > .field select { flex: 1 1 80px; min-width: 0; text-overflow: ellipsis; }
+/* The Folders page: a folder's path breaks where it must, so the buttons after it stay in the page. */
+.folder-setting { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.folder-setting + .folder-setting { margin-top: 10px; }
+.folder-setting > h3 { margin: 0; font-size: 14px; }
+.folder-setting > p { margin: 0; }
+.folder-path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.folder-path ~ button { flex: none; }
+/* File (FilePopup.tsx): the Project and how it is saved, then its buttons two by two. */
+.file-popup { display: flex; flex-direction: column; gap: 10px; width: 340px; max-width: 100%; padding: 14px 16px; overflow-y: auto; }
+.file-popup > p { margin: 0; overflow-wrap: anywhere; }
+.file-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .modal.help { max-width: 760px; max-height: 85vh; display: flex; flex-direction: column; }
 .modal.help .modal-body { overflow-y: auto; min-height: 0; align-items: stretch; gap: 12px; }
 .help-section h3 { margin: 0 0 4px; font-size: 14px; }
@@ -817,10 +843,6 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .token-menu button:hover:not(:disabled) { background: var(--panel-2); }
 .move-to-map { position: relative; }
 .stack-picker .stack-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Its content scrolls under the title, so it fits any window with every colour unfolded (#423). */
-.modal.appearance { width: 480px; max-height: 85vh; display: flex; flex-direction: column; }
-.modal.appearance .modal-body { overflow-y: auto; min-height: 0; }
-.modal.appearance .modal-body > * { flex: none; }
 .theme-choice { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-control); cursor: pointer; }
 .theme-choice.active { border-color: var(--accent); }
 .theme-choice input { margin: 0; }
@@ -1105,7 +1127,7 @@ button, select, summary, label.button, .theme-choice, .tracker-row, .turn-line, 
 }
 /* A dialog's backdrop is there at once: fading it too would flash the DM View when one dialog opens another. */
 .hotbar-menu, .map-tab-menu, .token-menu, .send-box-detail, .stack-picker, .tracker-menu-body, .map-box-popup, .turn-popover,
-.conditions-box, .on-this-map, .fog-edge-menu, .feature-picker, .tour-bubble, .cm-tooltip-autocomplete, .modal, .note-search, .library-drawer, .notes-drawer {
+.conditions-box, .on-this-map, .fog-edge-menu, .feature-picker, .tour-bubble, .cm-tooltip-autocomplete, .dock-popup, .modal, .note-search, .library-drawer, .notes-drawer {
   animation: opening var(--motion-open) ease-out;
 }
 /* A closed tracker menu stays in the page, where the browser leaves its styles as they were: unrendered, it fades in again
