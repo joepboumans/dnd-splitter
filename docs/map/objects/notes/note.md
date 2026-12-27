@@ -35,6 +35,10 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   (`src/renderer/src/dm/freeSpot.ts`, [DM View](../screens/dm-view.md)).
 - A move or delete in the tree first saves what is typed in the drawer and the Item windows, so nothing is lost
   (`src/renderer/src/dm/NotesTree.tsx:173`, `:185`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:134`).
+- How its text looks (#406): `src/renderer/src/dm/livePreview.ts` marks the lines (headings, the small gap under one, list
+  items set in by their marks' room), `styles.css` (`.note-live`) draws them. Only the look: the file's text is never
+  changed for it, so the gap is still a blank line and ↑/↓ stop at it (`ontoGap`). A window under 370 px has smaller text,
+  by the `note-window` container that each window showing a Note must be.
 - Tables: `src/core/noteTables.ts`; panes: `src/shared/notesPane.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;
@@ -51,8 +55,9 @@ Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:18
 
 - **Hits:** `src/main/notesStore.ts` path guards (security), the notes IPC channels in `src/shared/api.ts`,
   the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx`), `src/renderer/src/dm/NotesDrawer.tsx`, `NotesTree.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
-  `e2e/notesDrawer.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`.
-- **Does not hit:** the Project file's format (only the path is saved).
+  `e2e/notesDrawer.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`, `e2e/noteText.spec.ts`.
+- **Does not hit:** the Project file's format (only the path is saved); a change of the text's look does not reach
+  [Handouts](handout.md), which have their own (`src/renderer/src/render/handoutCard.ts`).
 
 ## Surfaces
 

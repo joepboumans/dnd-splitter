@@ -954,17 +954,26 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-live .cm-editor { flex: 1 0 auto; background: transparent; min-height: 12em; }
 .note-live .cm-scroller { flex: 1 0 auto; }
 .note-live .cm-editor.cm-focused { outline: none; }
-.note-live .cm-scroller { font: 15px/1.6 var(--font-text); }
-/* Room under the last line, so a click below it still lands in the editor when the Note is longer than its view (#334). */
-.note-live .cm-content { align-self: stretch; padding: 0 0 6em; caret-color: var(--accent); }
-.note-live .cm-line { padding: 0; }
+/* A Note reads like a book page (#406): larger text in lines of at most 580 px, in the middle of a wider window. In a window
+   under 370 px wide (its borders are 2 of them) more fits. */
+:is(.item-window, .notes-main) { container: note-window / inline-size; }
+.note-live .cm-scroller { font: 15.5px/1.65 var(--font-text); }
+@container note-window (width < 368px) { .note-live .cm-scroller { font-size: 14px; line-height: 1.5; } }
+/* Room under the last line, so a click below it still lands in the editor when the Note is longer than its view (#334). The
+   room beside the lines is the editor's too, so a press there lands in them. A wide table scrolls by itself, and never widens the text. */
+.note-live .cm-content { align-self: stretch; min-width: 0; padding: 10px max(0px, (100% - 580px) / 2) 6em; caret-color: var(--accent); }
+/* --left and --right: the room a quote or callout keeps beside its text. --lead: how far a list item is set in; --hang: how
+   far its first line reaches back out, for its mark (livePreview.ts). */
+.note-live .cm-line { padding: 0 var(--right, 0px) 0 calc(var(--left, 0px) + var(--lead, 0px)); text-indent: calc(-1 * var(--hang, 0px)); }
+.cm-lp-lead { display: inline-block; text-indent: 0; white-space: pre; }
 .note-live .cm-cursor { border-left-color: var(--accent); }
 .note-live .cm-selectionBackground, .note-live .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }
-.cm-lp-h { font-weight: 700; color: var(--heading); }
-.cm-lp-h1 { font-size: 1.75em; padding-top: .6em !important; border-bottom: 1px solid var(--rule); }
-.cm-lp-h2 { font-size: 1.4em; padding-top: .5em !important; }
-.cm-lp-h3 { font-size: 1.2em; padding-top: .4em !important; }
-.cm-lp-h4, .cm-lp-h5, .cm-lp-h6 { font-size: 1.05em; }
+.cm-lp-h { font-weight: 700; line-height: 1.35; }
+.note-live .cm-lp-h1 { color: var(--gold); font-size: 1.4em; }
+.note-live .cm-lp-h2 { color: var(--accent); font-size: .84em; text-transform: uppercase; letter-spacing: .09em; padding-top: 1em; }
+.note-live :is(.cm-lp-h3, .cm-lp-h4, .cm-lp-h5, .cm-lp-h6) { color: var(--text); padding-top: .4em; }
+/* The blank line Markdown wants under a heading is only a small gap; it is a line again once something is typed in it. */
+.note-live .cm-lp-gap { line-height: .45; }
 .cm-lp-strong { font-weight: 700; }
 .cm-lp-em { font-style: italic; }
 .cm-lp-strike { text-decoration: line-through; color: var(--muted); }
@@ -977,15 +986,16 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .cm-lp-missing { color: var(--muted); text-decoration: underline dotted; cursor: text; }
 .cm-lp-external { text-decoration: underline dotted; }
 .cm-lp-image, .cm-lp-embed-image img { display: block; max-width: 100%; border-radius: var(--radius-control); margin: 6px 0; }
-.cm-lp-quote { border-left: 3px solid var(--line); padding-left: 14px !important; color: var(--muted); font-style: italic; }
-.cm-lp-callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 0 12px !important; }
-.cm-lp-callout-title { font-weight: 700; color: var(--accent); padding-top: 6px !important; }
+.cm-lp-quote { --left: 14px; border-left: 3px solid var(--line); color: var(--muted); font-style: italic; }
+.cm-lp-callout { background: var(--accent-soft); border-left: 3px solid var(--accent); --left: 14px; --right: 14px; }
+.note-live .cm-lp-callout-title { font: 700 .82em/1.65 var(--font-heading); text-transform: uppercase; letter-spacing: .06em; color: var(--accent); padding-top: 8px; }
+.note-live .cm-lp-callout:not(:has(+ .cm-lp-callout)) { padding-bottom: 8px; }
 .cm-lp-callout-warning { background: var(--notice-bg); border-left-color: var(--amber); }
-.cm-lp-callout-warning.cm-lp-callout-title { color: var(--amber); }
+.note-live .cm-lp-callout-warning.cm-lp-callout-title { color: var(--amber); }
 .cm-lp-callout-tip { background: var(--panel-2); border-left-color: var(--gold); }
-.cm-lp-callout-tip.cm-lp-callout-title { color: var(--gold); }
+.note-live .cm-lp-callout-tip.cm-lp-callout-title { color: var(--gold); }
 .cm-lp-callout-label { font-weight: 700; }
-.cm-lp-bullet { color: var(--accent); padding-right: 2px; }
+.cm-lp-bullet { color: var(--accent); }
 .cm-lp-listmark { color: var(--muted); }
 /* Typora-style faint markers of the construct around the cursor */
 .note-live .cm-lp-mark { color: var(--muted); opacity: .6; font: 400 .8em var(--font-number); font-style: normal; text-decoration: none; letter-spacing: -.02em; }
@@ -995,6 +1005,9 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-live button.cm-lp-tick[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); }
 .cm-lp-done { text-decoration: line-through; color: var(--muted); opacity: .7; }
 .cm-lp-hr { border-bottom: 1px solid var(--line); line-height: .8 !important; margin-bottom: .8em; }
+/* An Embed keeps its own text, whatever line it is in (#406). */
+.cm-lp-embed { text-indent: 0; text-transform: none; letter-spacing: normal; }
+.note-live .note-embed { font-size: 15px; line-height: 1.6; }
 /* Embeds (#312): another Note framed and read-only, its name on top; properties as a small table */
 .note-embed { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-card); padding: 2px 12px; margin: 4px 0; background: var(--panel-2); white-space: normal; }
 .note-embed-title { margin: 4px 0; font-size: 12px; font-weight: 700; }
@@ -1031,9 +1044,10 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .format-menu .map-tab-menu { min-width: 220px; }
 /* Tables in a Note (#311): always drawn, each cell a field sized to its text. */
 .cm-note-table { overflow-x: auto; padding: 4px 0; }
-.cm-note-table table { border-collapse: collapse; font-size: .95em; }
-.cm-note-table th, .cm-note-table td { border: 1px solid var(--line); padding: 3px 8px; cursor: text; }
-.cm-note-table th { background: var(--panel-2); }
+.cm-note-table table { width: 100%; border-collapse: collapse; font-size: .95em; }
+.cm-note-table th, .cm-note-table td { padding: 3px 8px; cursor: text; }
+.cm-note-table tr:not(:last-child) > * { border-bottom: 1px solid var(--line); }
+.cm-note-table th { color: var(--muted); font-size: .85em; text-align: left; }
 .cm-note-table input { field-sizing: content; min-width: 3em; padding: 0; border: 0; background: none; color: inherit; font: inherit; outline: none; }
 .cm-note-table th input { font-weight: 600; }
 /* A cell with links (#370): its text with the links drawn, until the DM edits it in its field */

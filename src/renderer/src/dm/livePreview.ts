@@ -1,8 +1,8 @@
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { syntaxTree } from '@codemirror/language'
-import { EditorState, type ChangeSpec, type Extension, type Range, type SelectionRange } from '@codemirror/state'
+import { EditorSelection, EditorState, Prec, type ChangeSpec, type Extension, type Range, type SelectionRange, type Text } from '@codemirror/state'
 import { CheckIcon } from '@phosphor-icons/react'
-import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type Command, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { LibraryEntry } from '../../../core/libraryRefs'
@@ -126,6 +126,42 @@ class ImageWidget extends WidgetType {
   }
 }
 
+type SyntaxNode = ReturnType<ReturnType<typeof syntaxTree>['resolve']>
+
+/** How much room the mark of a list item takes, in em: a bullet, a task's tick, or a number by its length. */
+const markRoom = (item: SyntaxNode): number => {
+  if (item.getChild('Task')) return 1.7
+  const mark = item.getChild('ListMark')
+  const length = mark ? mark.to - mark.from : 1
+  return length > 1 ? 0.6 * length + 0.1 : 1.25
+}
+
+/** Whether line `n` is blank with a line below it. Under a heading that is drawn as a small gap (#406). */
+const blankBetween = (doc: Text, n: number) => n < doc.lines && !doc.line(n).text.trim()
+
+/** Whether line `n` is the small gap under a heading. */
+function isGap(state: EditorState, n: number): boolean {
+  if (n < 2 || !blankBetween(state.doc, n)) return false
+  const { from, to } = state.doc.line(n - 1)
+  let heading = false
+  syntaxTree(state).iterate({ from, to, enter: (node) => void (heading ||= node.name.startsWith('ATXHeading')) })
+  return heading
+}
+
+/** ↑/↓ stop at the small gap under a heading: CodeMirror looks half a line of text further, which is past it. */
+const ontoGap = (by: 1 | -1, extend: boolean): Command => (view) => {
+  const { state } = view
+  const main = state.selection.main
+  if (state.selection.ranges.length > 1 || (!extend && !main.empty)) return false
+  const to = view.moveVertically(main, by > 0)
+  const n = state.doc.lineAt(main.head).number + by
+  if ((state.doc.lineAt(to.head).number - n) * by <= 0 || !isGap(state, n)) return false
+  const head = state.doc.line(n).from
+  const at = extend ? EditorSelection.range(main.anchor, head, to.goalColumn) : EditorSelection.cursor(head, 1, undefined, to.goalColumn)
+  view.dispatch({ selection: EditorSelection.create([at]), scrollIntoView: true, userEvent: 'select' })
+  return true
+}
+
 /**
  * The live preview's decorations for `state`, with the cursor (or selection) at `cursor`; none when the editor is not
  * focused, so the whole Note reads rendered. `visible` limits the work to what is on screen.
@@ -155,6 +191,39 @@ export function previewDecorations(
     const path = link ? host.resolve(link) : null
     widget(from, to, new ImageWidget(path && isImagePath(path) ? host.imageUrl(path) : null, alt))
   }
+  /**
+   * Hangs a list item's lines from its text (#406): the lines are set in by the room of its mark and of those of the items
+   * around it, and what stands before the text on a line (spaces, the mark) gets a box of just that width.
+   */
+  const listItem = (item: SyntaxNode) => {
+    const own = markRoom(item)
+    let around = 0
+    for (let up = item.parent; up; up = up.parent) if (up.name === 'ListItem') around += markRoom(up)
+    // `inclusiveStart`: else a bullet or tick at its start would stand before it instead of in it.
+    const box = (from: number, to: number, width: number) =>
+      from < to && out.push(Decoration.mark({ class: 'cm-lp-lead', attributes: { style: `width: ${width.toFixed(2)}em` }, inclusiveStart: true }).range(from, to))
+    const room = (around + own).toFixed(2)
+    const listMark = item.getChild('ListMark')
+    if (!listMark) return
+    const first = doc.lineAt(listMark.from)
+    /** Where a line's own text or mark starts, after the `>` of the quotes it is in, and the spaces after those. */
+    const start = (text: string) => /^(?:\s*>\s?)*/.exec(text)![0].length
+    line(first.from, 'cm-lp-li', { style: `--lead: ${room}em; --hang: ${room}em` })
+    const indent = first.from + start(first.text)
+    // An item right behind another's mark (`- - text`) has that one's box before it.
+    if (!doc.sliceString(indent, listMark.from).trim()) box(indent, listMark.from, around)
+    const marks = item.getChild('Task')?.getChild('TaskMarker') ?? listMark
+    box(listMark.from, marks.to + /^\s*/.exec(doc.sliceString(marks.to, first.to))![0].length, own)
+    for (const text of [...item.getChildren('Paragraph'), ...item.getChildren('Task')]) {
+      for (let n = Math.max(doc.lineAt(text.from).number, first.number + 1); n <= doc.lineAt(text.to).number; n++) {
+        const l = doc.line(n)
+        const from = l.from + start(l.text)
+        const spaces = /^\s*/.exec(l.text.slice(from - l.from))![0].length
+        line(l.from, 'cm-lp-li', { style: `--lead: ${room}em; --hang: ${spaces ? room : 0}em` })
+        box(from, from + spaces, around + own)
+      }
+    }
+  }
 
   for (const { from, to } of visible) {
     syntaxTree(state).iterate({
@@ -165,6 +234,8 @@ export function previewDecorations(
         const heading = /^ATXHeading(\d)$/.exec(name)
         if (heading) {
           line(node.from, `cm-lp-h cm-lp-h${heading[1]}`, { role: 'heading', 'aria-level': heading[1] })
+          const under = doc.lineAt(node.from).number + 1
+          if (blankBetween(doc, under)) line(doc.line(under).from, 'cm-lp-gap')
           return
         }
         switch (name) {
@@ -248,6 +319,9 @@ export function previewDecorations(
             if (CALLOUT.test(doc.lineAt(node.from).text) && doc.lineAt(node.from).from === doc.lineAt(node.node.parent!.from).from) return
             marker(node.from, node.to, onLine(node.from), true)
             return
+          case 'ListItem':
+            listItem(node.node)
+            return
           case 'ListMark': {
             const bullet = /^[-*+]$/.test(doc.sliceString(node.from, node.to))
             if (node.node.parent?.getChild('Task')) hide(node.from, withSpace(node.to))
@@ -258,7 +332,7 @@ export function previewDecorations(
           case 'TaskMarker': {
             const ticked = /x/i.test(doc.sliceString(node.from, node.to))
             widget(node.from, node.to, new TickWidget(ticked, node.from + 1, doc.sliceString(node.to, doc.lineAt(node.to).to).trim()))
-            if (ticked) mark(node.to, doc.lineAt(node.to).to, 'cm-lp-done')
+            if (ticked) mark(withSpace(node.to), doc.lineAt(node.to).to, 'cm-lp-done')
             return
           }
           case 'HorizontalRule':
@@ -335,6 +409,12 @@ export function livePreview(host: LivePreviewHost): Extension {
   const build = (view: EditorView) => Decoration.set(previewDecorations(view.state, view.hasFocus ? view.state.selection.ranges : [], host, view.visibleRanges), true)
   return [
     livePreviewLanguage,
+    Prec.high(
+      keymap.of([
+        { key: 'ArrowDown', run: ontoGap(1, false), shift: ontoGap(1, true) },
+        { key: 'ArrowUp', run: ontoGap(-1, false), shift: ontoGap(-1, true) },
+      ]),
+    ),
     ViewPlugin.fromClass(
       class {
         decorations: DecorationSet

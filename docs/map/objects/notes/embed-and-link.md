@@ -26,6 +26,8 @@ In a table a link's `|` is written `\|`; its cell shows the link until the DM ed
 - `noteSection`, `EMBED_DEPTH`, `embedStatus` (`show` / `loop` / `too deep`), `parseFrontMatter`.
 - `LIBRARY_KINDS`, `libraryEntries`, `resolveLibraryRef`, `libraryRefName`.
 - Safe names for links: `src/core/linkSafeName.ts`.
+- An Embed and a Link preview keep their own text size, whatever the Note's is (#406): `.note-embed` and `.note-preview`
+  in `src/renderer/src/dm/styles.css`.
 
 Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:100`, `:129`; `src/core/noteEmbeds.ts:13`, `:24`, `:30`, `:59`;
 `src/core/libraryRefs.ts:10`, `:21`, `:34`.
@@ -40,7 +42,7 @@ Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:100`, `:129`; `src/core/no
 ## If you change this
 
 - **Hits:** `src/renderer/src/dm/noteRender.ts`, `src/renderer/src/dm/noteEmbeds.ts`, `noteCompletion.ts`, `NotesStore.move`,
-  `src/core/noteLinks.test.ts`, `e2e/noteEmbeds.spec.ts`, `e2e/linkSafeNames.spec.ts`.
+  `src/core/noteLinks.test.ts`, `e2e/noteEmbeds.spec.ts`, `e2e/linkSafeNames.spec.ts`, `e2e/noteText.spec.ts`.
 - **Does not hit:** Handouts already Sent.
 
 ## Surfaces
