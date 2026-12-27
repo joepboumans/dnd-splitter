@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
-import { closeVault, dock, hotbar, libraryDrawer, openLibrary, openVault, panelButton, pickTool, selectedDetails, sendBox, toolButton, vaultPlace, vaultRow, vaultSection, vaultWindow, type VaultSectionName, openSettings, settingsPopup } from './dmPanels'
+import { closeVault, dock, hotbar, libraryDrawer, openLibrary, openRow, openVault, panelButton, pickTool, selectedDetails, sendBox, toolButton, vaultPlace, vaultRow, vaultSection, vaultWindow, type VaultSectionName, openSettings, settingsPopup } from './dmPanels'
 import { clickMap, mapFit, mapFollowed, mapPoint, openNarrowCombatTracker, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -117,7 +117,6 @@ for (const size of SIZES)
 const windows = (dm: Page) => dm.getByRole('dialog', { name: /^Item window / })
 const win = (dm: Page, name: string) => dm.getByRole('dialog', { name: `Item window ${name}`, exact: true })
 const kept = (host: Locator) => host.getByRole('button', { name: 'Keep open' })
-const openRow = (dm: Page, name: string) => vaultRow(dm, name).getByRole('button', { name: `Open ${name}`, exact: true })
 
 /** Clicks a row, of a Vault that the last click may have folded in a small window (#400). */
 async function clickRow(dm: Page, name: string, options?: Parameters<Locator['click']>[0]) {
@@ -331,41 +330,43 @@ test('Settings opens over the Vault: Esc or a click outside closes only Settings
     expect(await box(vault)).toEqual(first)
   }))
 
-test('the Vault lies under a window used after it, and over the windows used before it (#396)', () =>
-  withApp(async (app, dm) => {
-    // Wide enough that the Vault does not fold (#400).
-    await resizeDm(app, dm, 1700, 900)
-    await openMap(dm)
-    await openVault(dm, 'Stat Blocks')
-    const vault = vaultWindow(dm)
-    const at = await box(vault)
-    await drag(dm, { x: at.x + 100, y: at.y + 15 }, -250, 0)
-    await clickRow(dm, 'Goblin')
-    const goblin = win(dm, 'Goblin')
-    await expect(goblin).toBeVisible()
-    // It opened clear of the Vault, where the DM moved that (#395); dragged over it, it is on top.
-    const [moved, opened] = [await box(vault), await box(goblin)]
-    expect(apart(moved, opened)).toBe(true)
-    const title = await box(goblin.locator('.item-window-title'))
-    await drag(dm, { x: title.x + 5, y: title.y + 5 }, moved.x - 200 - opened.x, 60)
-    const [a, b] = [await box(vault), await box(goblin)]
-    const common = { x: (Math.max(a.x, b.x) + Math.min(right(a), right(b))) / 2, y: (Math.max(a.y, b.y) + Math.min(bottom(a), bottom(b))) / 2 }
-    expect(apart(a, b), 'they overlap').toBe(false)
-    expect(await onTopAt(goblin, common)).toBe(true)
-    await shot(dm, 'under-a-window')
-    // The Vault used: a press on its header.
-    await dm.mouse.click(right(a) - 120, a.y + 15)
-    expect(await onTopAt(vault, common)).toBe(true)
-    await goblin.locator('.item-window-title').click({ position: { x: 5, y: 5 } })
-    expect(await onTopAt(goblin, common)).toBe(true)
-    // The next item takes its place from the Vault on top: it is over the Vault again.
-    await dm.mouse.click(right(a) - 120, a.y + 15)
-    await clickRow(dm, 'Cat')
-    await expect(win(dm, 'Cat')).toBeVisible()
-    // It takes clicks once the mouse has moved on.
-    await dm.mouse.move(common.x, common.y)
-    expect(await onTopAt(win(dm, 'Cat'), common)).toBe(true)
-  }))
+// In the small window the Vault folds as an item opens, and is unfolded again (#400).
+for (const [width, height] of [[1280, 800], [1700, 900]] as const)
+  test(`the Vault lies under a window used after it, and over the windows used before it, at ${width}x${height} (#396)`, () =>
+    withApp(async (app, dm) => {
+      await resizeDm(app, dm, width, height)
+      await openMap(dm)
+      await openVault(dm, 'Stat Blocks')
+      const vault = vaultWindow(dm)
+      const at = await box(vault)
+      await drag(dm, { x: at.x + 100, y: at.y + 15 }, -250, 0)
+      await clickRow(dm, 'Goblin')
+      const goblin = win(dm, 'Goblin')
+      await expect(goblin).toBeVisible()
+      // It opened clear of the Vault, where the DM moved that (#395); dragged over it, it is on top.
+      expect(apart(await box(vault), await box(goblin))).toBe(true)
+      await openVault(dm)
+      const [moved, opened] = [await box(vault), await box(goblin)]
+      const title = await box(goblin.locator('.item-window-title'))
+      await drag(dm, { x: title.x + 5, y: title.y + 5 }, moved.x - 200 - opened.x, 60)
+      const [a, b] = [await box(vault), await box(goblin)]
+      const common = { x: (Math.max(a.x, b.x) + Math.min(right(a), right(b))) / 2, y: (Math.max(a.y, b.y) + Math.min(bottom(a), bottom(b))) / 2 }
+      expect(apart(a, b), 'they overlap').toBe(false)
+      expect(await onTopAt(goblin, common)).toBe(true)
+      await shot(dm, `under-a-window-${width}`)
+      // The Vault used: a press on its header.
+      await dm.mouse.click(right(a) - 120, a.y + 15)
+      expect(await onTopAt(vault, common)).toBe(true)
+      await goblin.locator('.item-window-title').click({ position: { x: 5, y: 5 } })
+      expect(await onTopAt(goblin, common)).toBe(true)
+      // The next item takes its place from the Vault on top: it is over the Vault again.
+      await dm.mouse.click(right(a) - 120, a.y + 15)
+      await clickRow(dm, 'Cat')
+      await expect(win(dm, 'Cat')).toBeVisible()
+      // It takes clicks once the mouse has moved on.
+      await dm.mouse.move(common.x, common.y)
+      expect(await onTopAt(win(dm, 'Cat'), common)).toBe(true)
+    }))
 
 test('Esc on the Map and in the Vault closes the Reading window, then the Vault, never a window kept open (#396)', () =>
   withApp(async (app, dm) => {
@@ -674,6 +675,23 @@ test('dragging a Stat Block row onto the Map with the mouse places one Token whe
       await shot(dm, 'dragging-1920')
     })
     await expect.poll(async () => (await placed()).tokens.length).toBe(4)
+  }))
+
+test('a click on a row and then at once a drag of it places a Token, in a DM View wide enough that the Vault stays whole (#396, #400)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1700, 900)
+    await openMap(dm)
+    const placed = await followPlaced(dm)
+    await openVault(dm, 'Stat Blocks')
+    const row = await box(openRow(dm, 'Ogre'))
+    const to = await mapPoint(dm, 330, 420)
+    await dm.mouse.click(row.x + 40, row.y + 10)
+    // By the system's count a new click: Chromium starts no drag from the second press of a double click.
+    await dm.mouse.down()
+    await dm.mouse.move(to.x, to.y, { steps: 8 })
+    await dm.mouse.up()
+    await expect.poll(() => names(placed)).toEqual(['Ogre 1'])
+    await expect(kept(win(dm, 'Ogre'))).toHaveAttribute('aria-pressed', 'false')
   }))
 
 /** Starts the app with these items as its Library, and `files` beside library.json. */

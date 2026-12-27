@@ -133,31 +133,47 @@ const Rows = memo(function Rows({ entries, library, section, ...actions }: { ent
 })
 
 /**
- * The second click of a double click on a row, taken wherever it lands: at the first the Vault may have folded, or the item's window
- * opened over the row, and what is there now must not get it. Until the pointer moves or it is too late.
+ * After a click on a row, takes the fast clicks that follow in the same place where the row is no longer under them: at the first
+ * the Vault may have folded, or the item's window opened over the row, and what is there now must not get them. Where the row is
+ * still there, it gets them itself. Until the pointer moves away.
+ *
+ * Whether a press belongs to a double click is up to the browser, which counts by its own time. That count comes only with the
+ * mousedown, after the pointerdown the Map listens to: that is held back, and given to what is there when it was a new click. A touch
+ * brings its mousedown only once the finger is up, too late for that, so for touch there is a time.
  */
-function awaitSecondClick(e: MouseEvent, onSecond: () => void) {
-  const from = { x: e.clientX, y: e.clientY }
+function takeSecondClick(e: MouseEvent<HTMLElement>, onSecond: () => void) {
+  const row = e.currentTarget
+  const touch = (e.nativeEvent as PointerEvent).pointerType === 'touch'
   const over = new AbortController()
-  const stop = () => over.abort()
-  const timer = setTimeout(stop, DOUBLE_CLICK_MS)
+  const away = (p: PointerEvent) => pastDragThreshold({ x: e.clientX, y: e.clientY }, { x: p.clientX, y: p.clientY })
   const listen = <K extends keyof WindowEventMap>(type: K, on: (e: WindowEventMap[K]) => void) => window.addEventListener(type, on, { signal: over.signal, capture: true })
-  let pressed = false
-  listen('pointermove', (m) => !pressed && pastDragThreshold(from, { x: m.clientX, y: m.clientY }) && stop())
-  listen('pointerdown', (d) => {
-    if (d.button !== 0) return stop()
-    pressed = true
-    clearTimeout(timer)
-  })
-  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'] as const)
-    listen(type, (taken) => {
-      if (!pressed) return
-      taken.preventDefault()
-      taken.stopPropagation()
-    })
-  // The click and the double click follow at once.
-  listen('pointerup', () => pressed && (onSecond(), setTimeout(stop)))
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const stop = () => (clearTimeout(timer), over.abort())
+  const wait = () => void (touch && (timer = setTimeout(stop, DOUBLE_CLICK_MS)))
+  /** The press it took, until the next. */
+  let taken: PointerEvent | null = null
+  wait()
+  listen('pointermove', (m) => !m.buttons && away(m) && stop())
   listen('pointercancel', stop)
+  listen('pointerdown', (d) => {
+    if (d.button !== 0 || away(d) || row.contains(d.target as Node)) return stop()
+    clearTimeout(timer)
+    taken = d
+    // Not prevented: then no mousedown would follow.
+    d.stopPropagation()
+  })
+  listen('mousedown', (d) => {
+    if (!taken || touch || d.detail > 1) return
+    stop()
+    taken.target!.dispatchEvent(new PointerEvent('pointerdown', taken))
+  })
+  for (const type of ['mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'] as const)
+    listen(type, (after) => {
+      if (!taken) return
+      after.preventDefault()
+      after.stopPropagation()
+    })
+  listen('click', () => taken && (onSecond(), wait()))
 }
 
 function Row({ row: { entry, title, about, builtIn }, onOpen, onPlace, onDrag }: { row: VaultRow } & RowActions) {
@@ -177,9 +193,9 @@ function Row({ row: { entry, title, about, builtIn }, onOpen, onPlace, onDrag }:
         aria-label={`Open ${title}`}
         title={`${title}\n${about}\nClick to open it, double-click or Ctrl+click to keep it open${drags ? '. Drag it onto the Map to place one Token' : ''}`}
         onClick={(e) => {
-          const keep = e.ctrlKey || e.metaKey
-          if (!keep && e.detail > 0) awaitSecondClick(e, () => onOpen(entry, { keep: true }))
-          onOpen(entry, { keep })
+          // Not for a key press on the row, which has no place.
+          if (e.detail > 0) takeSecondClick(e, () => onOpen(entry, { keep: true }))
+          onOpen(entry, { keep: e.ctrlKey || e.metaKey || e.detail > 1 })
         }}
       >
         <span className="name">{title}</span>

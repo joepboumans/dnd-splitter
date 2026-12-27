@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeLibrary, closeNotes, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openVault, vaultPlace, vaultRow, vaultSection, vaultWindow, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab, filePopup, openAppearance, openSettingsPage, settingsPage } from './dmPanels'
+import { areasList, closeLibrary, closeNotes, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openVault, vaultFold, vaultPlace, vaultRow, vaultSection, vaultWindow, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab, filePopup, openAppearance, openSettingsPage, settingsPage } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -407,6 +407,7 @@ part('H', 'the Vault', async ({ dm, stop, step, dialog, onPage }) => {
     await stop(`vault-${section.toLowerCase().replace(' ', '-')}`, vault.getByRole('region', { name: section, exact: true }), () => vaultSection(dm, section).click(), stay)
   await stop('vault-reading-window', dialog('Item window Blinded'), () => vaultRow(dm, 'Blinded').getByRole('button', { name: 'Open Blinded' }).click(), stay)
   await step('back to Stat Blocks', () => openVault(dm, 'Stat Blocks'))
+  await stop('vault-folded', dm.getByRole('button', { name: 'Unfold the Vault' }), () => vaultFold(dm).click(), () => openVault(dm))
   await stop('vault-placing', toolOptions(dm, 'Place Token'), async () => {
     await vaultPlace(dm, 'Goblin').click()
     const p = await onPage(300, 600)

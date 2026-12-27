@@ -81,8 +81,7 @@ export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | '
 
 /** The Vault: a window over the Map that lists what the DM keeps, moved by its header (#396). */
 export const vaultWindow = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Vault', exact: true })
-/** Opens it at the section last used, or at `section`. */
-/** Opens it, whole: unfolded when it is folded to its title bar. */
+/** Opens it whole, unfolded when it is folded to its title bar, at the section last used or at `section`. */
 export async function openVault(dm: Page, section?: VaultSectionName): Promise<Locator> {
   const vault = await opened(panelButton(dm, 'Vault'), vaultWindow(dm))
   if ((await vaultFold(dm).getAttribute('aria-expanded')) !== 'true') await vaultFold(dm).click()
@@ -101,6 +100,8 @@ export type VaultSectionName = 'All' | 'Stat Blocks' | 'Spells' | 'Lair Actions'
 export const vaultSection = (dm: Page, name: VaultSectionName): Locator => vaultWindow(dm).getByRole('group', { name: 'Sections' }).getByRole('button', { name, exact: true })
 /** An item's row in the Vault: a click opens the item, a drag of a Stat Block places a Token. */
 export const vaultRow = (dm: Page, name: string): Locator => vaultWindow(dm).getByRole('listitem').filter({ has: dm.getByRole('button', { name: `Open ${name}`, exact: true }) })
+/** The part of an item's row that opens it. */
+export const openRow = (dm: Page, name: string): Locator => vaultRow(dm, name).getByRole('button', { name: `Open ${name}`, exact: true })
 /** Place on a Stat Block's or Spell's row. */
 export const vaultPlace = (dm: Page, name: string): Locator => vaultWindow(dm).getByRole('button', { name: `Place ${name}`, exact: true })
 

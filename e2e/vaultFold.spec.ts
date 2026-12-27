@@ -1,8 +1,9 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { bottom, box, inside, onTopAt, right, themeColour, windowBox, apart, type Box } from './boxes'
-import { combatColumn, dock, hotbar, notesDrawer, openVault, panelButton, selectedDetails, sendBox, vaultFold, vaultRow, vaultSection, vaultWindow } from './dmPanels'
+import { combatColumn, dock, hotbar, notesDrawer, openRow, openVault, panelButton, selectedDetails, sendBox, vaultFold, vaultRow, vaultSection, vaultWindow } from './dmPanels'
 import { fight, setTable } from './dragonFight'
 import { browserWindowShowing, mapFollowed, mapPoint, resizeDm, withApp } from './electronApp'
+import { dispatch } from './pixels'
 
 // The Vault folds to its title bar (#400): by itself where the DM View is small, and by its button at any size.
 
@@ -11,7 +12,6 @@ const shot = async (dm: Page, name: string) => void (shots && (await dm.screensh
 
 const windows = (dm: Page) => dm.getByRole('dialog', { name: /^Item window / })
 const win = (dm: Page, name: string) => dm.getByRole('dialog', { name: `Item window ${name}`, exact: true })
-const openRow = (dm: Page, name: string) => vaultRow(dm, name).getByRole('button', { name: `Open ${name}`, exact: true })
 /** The mouse where nothing lights up under it. */
 const mouseAway = (dm: Page) => dm.mouse.move(5, 5)
 
@@ -84,9 +84,20 @@ test('at 1280×800 in Combat a Stat Block opened from the Vault folds it to its 
     expect(inside(at, await windowBox(dm))).toBe(true)
     for (const panel of [combatColumn(dm), hotbar(dm), dock(dm), sendBox(dm)]) for (const w of [at, bar]) expect(apart(w, await box(panel))).toBe(true)
 
-    // Its button: no box around it, a whole icon, and the text the theme's.
-    expect((await box(vaultFold(dm).locator('svg'))).width).toBeGreaterThanOrEqual(16)
+    // Its button, in the theme's colours: a whole caret, and a box like that of the ✕ beside it.
     await expect(vaultWindow(dm).locator('.notes-header')).toHaveCSS('background-color', await themeColour(dm, 'bg'))
+    const caret = vaultFold(dm).locator('svg')
+    expect((await box(caret)).width).toBeGreaterThanOrEqual(16)
+    expect(inside(await box(caret), await box(vaultFold(dm)))).toBe(true)
+    await expect(caret).toHaveCSS('color', await themeColour(dm, 'text'))
+    const close = vaultWindow(dm).getByRole('button', { name: 'Close Vault' })
+    for (const button of [vaultFold(dm), close]) {
+      await expect(button).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
+      await expect(button).toHaveCSS('border-top-color', await themeColour(dm, 'line'))
+    }
+    const [fold, x] = [await box(vaultFold(dm)), await box(close)]
+    expect({ y: fold.y, width: fold.width, height: fold.height }).toEqual({ y: x.y, width: x.width, height: x.height })
+    expect(right(fold)).toBeLessThanOrEqual(x.x)
     await vaultFold(dm).click()
     await expect(vaultFold(dm)).toHaveAttribute('aria-expanded', 'true')
     expect(await box(vaultWindow(dm))).toEqual(full)
@@ -229,22 +240,40 @@ test('L, J and the Dock’s button unfold the Vault; folded it is dragged by its
     expect((await box(vault)).height).toBe(full.height)
   }))
 
+const kept = (host: Locator) => host.getByRole('button', { name: 'Keep open' })
+
+/**
+ * Moves the Vault left and makes it wider than an item's window, which opens under the right end of its bar: once it has folded,
+ * the left end of its rows has the Map under it, there with a Token as big as can be. Returns that place on the row `name`.
+ */
+async function overAToken(dm: Page, name = 'Orc') {
+  const at = await box(vaultWindow(dm))
+  await drag(dm, { x: at.x + 100, y: at.y + 15 }, -800, 0)
+  await drag(dm, { x: right(at) - 804, y: bottom(at) - 4 }, 300, 0)
+  expect((await box(vaultWindow(dm))).width).toBeGreaterThan(600)
+  const row = await box(openRow(dm, name))
+  const statBlock = { id: 'g', name: 'Guard', size: 'gargantuan' as const, ac: 10, hp: 5, speed: '30 ft.' }
+  const [o, one] = [await mapPoint(dm, 0, 0), await mapPoint(dm, 1, 1)]
+  const spot = { x: row.x + 40, y: row.y + 10 }
+  await dispatch(dm, { type: 'addToken', statBlock, at: { x: (spot.x - o.x) / (one.x - o.x), y: (spot.y - o.y) / (one.y - o.y) } })
+  await mapFollowed(dm)
+  return spot
+}
+
+/** A press and release where the mouse is, the `clickCount`th by the system's count. */
+async function press(dm: Page, clickCount: number) {
+  await dm.mouse.down({ clickCount })
+  await dm.mouse.up({ clickCount })
+}
+
 test('a double click on a row keeps the item open though the Vault folds at the first click, and touches nothing under it; two kept windows stay clear of each other (#400)', () =>
   withApp(async (app, dm) => {
     await table(app, dm, [1280, 800])
     const vault = await openVault(dm, 'Stat Blocks')
-    const kept = (host: Locator) => host.getByRole('button', { name: 'Keep open' })
-    // At the row's left edge, past the item's window: the Map is under it once the Vault has folded.
-    const at = await box(vault)
-    await drag(dm, { x: at.x + 100, y: at.y + 15 }, -500, 0)
-    const row = await box(openRow(dm, 'Orc'))
-    const token = { statBlock: { id: 'g', name: 'Guard', size: 'gargantuan' as const, ac: 10, hp: 5, speed: '30 ft.' } }
-    const [o, one] = [await mapPoint(dm, 0, 0), await mapPoint(dm, 1, 1)]
-    const spot = { x: row.x + 40, y: row.y + 10 }
-    await dm.evaluate((command) => window.dndSplitter.dispatch(command), { type: 'addToken' as const, ...token, at: { x: (spot.x - o.x) / (one.x - o.x), y: (spot.y - o.y) / (one.y - o.y) } })
-    await mapFollowed(dm)
+    const spot = await overAToken(dm)
     await dm.mouse.dblclick(spot.x, spot.y)
     await expect(kept(win(dm, 'Orc'))).toHaveAttribute('aria-pressed', 'true')
+    expect(await onTopAt(dm.locator('.map-host'), spot), 'the Map is there now').toBe(true)
     await expect(windows(dm)).toHaveCount(1)
     await expect(vaultFold(dm)).toHaveAttribute('aria-expanded', 'false')
     await expect(selectedDetails(dm)).toHaveCount(0)
@@ -259,4 +288,92 @@ test('a double click on a row keeps the item open though the Vault folds at the 
     const [orc, wolf, bar] = [await box(win(dm, 'Orc')), await box(win(dm, 'Wolf')), await box(vault)]
     expect(apart(orc, wolf)).toBe(true)
     for (const w of [orc, wolf]) expect(apart(w, bar)).toBe(true)
+  }))
+
+test('Ctrl+double click on a row that folds the Vault keeps the item open and pings nothing on the Map under it (#400)', () =>
+  withApp(async (app, dm) => {
+    await table(app, dm, [1280, 800])
+    await openVault(dm, 'Stat Blocks')
+    const spot = await overAToken(dm)
+    await dm.evaluate(() => {
+      const seen = window as unknown as { pinged: number }
+      seen.pinged = 0
+      window.dndSplitter.onDmModel((m) => (seen.pinged = Math.max(seen.pinged, m.pings.length)))
+    })
+    const pinged = () => dm.evaluate(() => (window as unknown as { pinged: number }).pinged)
+    await dm.keyboard.down('Control')
+    await dm.mouse.dblclick(spot.x, spot.y)
+    await expect(kept(win(dm, 'Orc'))).toHaveAttribute('aria-pressed', 'true')
+    await expect(windows(dm)).toHaveCount(1)
+    // The Map still pings once the mouse has moved, so a Ping of the double click would have come before this one.
+    expect(await pinged()).toBe(0)
+    await dm.mouse.click(spot.x + 20, spot.y)
+    await dm.keyboard.up('Control')
+    await expect.poll(pinged).toBe(1)
+  }))
+
+test('fast clicks after a double click on a row do not reach the Map either; one the system counts as a new click does (#400)', () =>
+  withApp(async (app, dm) => {
+    await table(app, dm, [1280, 800])
+    await openVault(dm, 'Stat Blocks')
+    const spot = await overAToken(dm)
+    await dm.mouse.move(spot.x, spot.y)
+    for (const count of [1, 2, 3, 4]) await press(dm, count)
+    await expect(kept(win(dm, 'Orc'))).toHaveAttribute('aria-pressed', 'true')
+    await expect(windows(dm)).toHaveCount(1)
+    await expect(selectedDetails(dm)).toHaveCount(0)
+    await press(dm, 1)
+    await expect(selectedDetails(dm)).toBeVisible()
+    await expect(selectedDetails(dm)).toContainText('Guard')
+  }))
+
+test('the system says what a double click is: a slow one it counts keeps the item open, folded or not (#400)', () =>
+  withApp(async (app, dm) => {
+    await table(app, dm, [1280, 800])
+    await openVault(dm, 'Stat Blocks')
+    const spot = await overAToken(dm)
+    const slow = async () => {
+      await press(dm, 1)
+      await expect(win(dm, 'Orc')).toBeVisible()
+      // Slower than the Map's own double click, which the DM's system may well allow.
+      await dm.waitForTimeout(700)
+      await press(dm, 2)
+      await expect(kept(win(dm, 'Orc'))).toHaveAttribute('aria-pressed', 'true')
+    }
+    await dm.mouse.move(spot.x, spot.y)
+    await slow()
+    await expect(selectedDetails(dm)).toHaveCount(0)
+    await win(dm, 'Orc').getByRole('button', { name: 'Close', exact: true }).click()
+
+    await resizeDm(app, dm, 1700, 900)
+    await openVault(dm)
+    const row = await box(openRow(dm, 'Orc'))
+    await dm.mouse.move(row.x + 40, row.y + 10)
+    await slow()
+    await expect(vaultFold(dm)).toHaveAttribute('aria-expanded', 'true')
+  }))
+
+test('on a touch screen a second tap elsewhere is a tap there, and one at the same place keeps the item open (#400)', () =>
+  withApp(async (app, dm) => {
+    await table(app, dm, [1280, 800])
+    await openVault(dm, 'Stat Blocks')
+    const spot = await overAToken(dm)
+    const cdp = await dm.context().newCDPSession(dm)
+    const tap = async (at: { x: number; y: number }) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await tap(spot)
+    await tap({ x: spot.x, y: spot.y + 40 })
+    await expect(selectedDetails(dm)).toContainText('Guard')
+    await expect(kept(win(dm, 'Orc'))).toHaveAttribute('aria-pressed', 'false')
+
+    await dm.keyboard.press('Escape')
+    await expect(selectedDetails(dm)).toHaveCount(0)
+    await openVault(dm)
+    const wolf = await box(openRow(dm, 'Wolf'))
+    await tap({ x: wolf.x + 40, y: wolf.y + 10 })
+    await tap({ x: wolf.x + 40, y: wolf.y + 10 })
+    await expect(kept(win(dm, 'Wolf'))).toHaveAttribute('aria-pressed', 'true')
+    await expect(selectedDetails(dm)).toHaveCount(0)
   }))
