@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { StatBlock } from '../../../core/library'
+import { NO_FILTERS, type StatBlock } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
-import { firstVaultBox, VAULT_SECTIONS, vaultGroups } from './vaultSections'
+import { NO_SPELL_FILTERS } from '../../../core/spells'
+import { filtersOn, FIND_ALL, firstVaultBox, shownRows, topSpell, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind } from './vaultSections'
 
 const monster = (id: string, name: string): StatBlock => ({ id, name, size: 'small', ac: 15, hp: 7, speed: '30 ft.' })
 const library = {
@@ -47,6 +48,93 @@ describe('the sections of the Vault', () => {
     expect(row('Condition', 'Blinded').about).toBe('5e')
     expect(row('Condition', 'Marked').about).toBe('The hunter knows where it is.')
     expect(row('Condition', 'Hexed').about).toBe('Custom')
+  })
+})
+
+describe('the search and filters of the Vault', () => {
+  const beasts = libraryEntries({
+    ...library,
+    statBlocks: [{ ...monster('w', 'Wolf'), type: 'beast' }, { ...monster('c', 'Cat'), type: 'beast' }, { ...monster('g', 'Goblin'), type: 'humanoid (goblinoid)' }],
+  })
+  const found = (section: (typeof VAULT_SECTIONS)[number], find: Partial<VaultFind>) =>
+    vaultGroups(beasts, section, { ...FIND_ALL, ...find }).map((g) => [g.kind, g.rows.map((r) => r.title)] as const)
+  const filters: VaultFilters = { statBlocks: { ...NO_FILTERS, types: ['beast'] }, spells: { ...NO_SPELL_FILTERS, shapes: ['cone'], damageTypes: ['fire'] } }
+
+  it('finds Stat Blocks by name and type line, and Spells by shape, damage, source and name, the best first', () => {
+    expect(found('Stat Block', { query: 'goblinoid' })).toEqual([['Stat Block', ['Goblin']]])
+    expect(found('Stat Block', { query: 'BEAST' })).toEqual([['Stat Block', ['Cat', 'Wolf']]])
+    expect(found('Spell', { query: 'fire cone' })).toEqual([['Spell', ['Burning Hands']]])
+    // The best match first, not A to Z.
+    expect(found('Spell', { query: 'fireball' })).toEqual([['Spell', ['Fireball', 'Delayed Blast Fireball']]])
+    expect(found('Spell', { query: 'homebrew' })).toEqual([['Spell', ['Zorb Burst · Homebrew']]])
+  })
+
+  it('finds Lair Actions by what they do, and Conditions by name and description', () => {
+    expect(found('Lair Actions', { query: 'blind' })).toEqual([['Lair Actions', ['Swamp']]])
+    expect(found('Condition', { query: 'hunter' })).toEqual([['Condition', ['Marked']]])
+    expect(found('Condition', { query: 'bli' })).toEqual([['Condition', ['Blinded']]])
+  })
+
+  it('puts a match in the name of Lair Actions and Conditions before one in their text', () => {
+    const swamps = libraryEntries({
+      statBlocks: [],
+      spells: [],
+      lairActions: [{ id: 'bog', name: 'Bog', actions: [{ name: 'Gas', text: 'From the swamp.' }] }, { id: 'swamp', name: 'Swamp', actions: [{ name: 'Mud', text: 'Slow.' }] }],
+      customConditions: [{ name: 'Lost', description: 'In a swamp.' }, { name: 'Swamped' }],
+    })
+    expect(vaultGroups(swamps, 'All', { ...FIND_ALL, query: 'swamp' }).map((g) => g.rows.map((r) => r.title))).toEqual([['Swamp', 'Bog'], ['Swamped', 'Lost']])
+  })
+
+  it('shortens a kind with many hits while All is searched, so the next kinds show, but not to save one row', () => {
+    const many = (n: number, kind: string) => ({ rows: Array.from({ length: n }, (_, i) => `${kind} ${i}`) })
+    const shown = (...counts: number[]) => shownRows(counts.map((n, i) => many(n, `${i}`)), true).map((rows) => rows.length)
+    expect(shown(20, 6, 5, 1)).toEqual([4, 4, 5, 1])
+    // With hits in one kind only there is nothing to make room for.
+    expect(shown(20, 0)).toEqual([20, 0])
+    expect(shownRows([many(20, 'a'), many(9, 'b')], false).map((rows) => rows.length)).toEqual([20, 9])
+    expect(shownRows([many(20, 'a'), many(9, 'b')], true)[0]).toEqual(['a 0', 'a 1', 'a 2', 'a 3'])
+  })
+
+  it('All searches every kind and leaves out those without a hit', () => {
+    expect(found('All', { query: 'they fall' })).toEqual([['Lair Actions', ['Cave']]])
+    expect(found('All', { query: 'xyzzy' })).toEqual([])
+    expect(found('All', {}).map(([kind]) => kind)).toEqual(['Stat Block', 'Spell', 'Lair Actions', 'Condition'])
+  })
+
+  it('All keeps a kind whose entries could not all be read, hit or not', () => {
+    const skipped = { Spell: [{ index: 0, label: 'Half a Spell', message: '"shape" is missing' }], 'Lair Actions': [] }
+    const groups = vaultGroups(beasts, 'All', { ...FIND_ALL, query: 'wolf' }, skipped)
+    expect(groups.map((g) => [g.kind, g.rows.map((r) => r.title), g.skipped])).toEqual([
+      ['Stat Block', ['Wolf'], []],
+      ['Spell', [], skipped.Spell],
+    ])
+  })
+
+  it('narrows a section by its own filters and the search together, and leaves All whole', () => {
+    expect(found('Stat Block', { filters })).toEqual([['Stat Block', ['Cat', 'Wolf']]])
+    expect(found('Stat Block', { filters, query: 'wo' })).toEqual([['Stat Block', ['Wolf']]])
+    expect(found('Stat Block', { filters, query: 'goblin' })).toEqual([['Stat Block', []]])
+    expect(found('Spell', { filters })).toEqual([['Spell', ['Burning Hands']]])
+    expect(found('All', { filters, query: 'goblin' })).toContainEqual(['Stat Block', ['Goblin']])
+    expect(found('All', { filters })).toEqual(found('All', {}))
+    expect(vaultGroups(beasts, 'Stat Block', { ...FIND_ALL, filters })[0].total).toBe(3)
+  })
+
+  it('counts the filters that are on in a section', () => {
+    expect(VAULT_SECTIONS.map((s) => filtersOn(filters, s))).toEqual([0, 1, 2, 0, 0])
+  })
+
+  it('lists the Recent Spells first, marked, only while the search is empty', () => {
+    const recent = ['web', 'Fireball']
+    const rows = (query: string) => vaultGroups(beasts, 'Spell', { ...FIND_ALL, recent, query })[0].rows.map((r) => [r.title, r.recent])
+    expect(rows('').slice(0, 3)).toEqual([['Web', true], ['Fireball', true], ['Alarm', false]])
+    expect(rows('fireball')[0]).toEqual(['Fireball', false])
+  })
+
+  it('has as top Spell the first the Spell search lists, or none', () => {
+    expect(topSpell(beasts, { ...FIND_ALL, query: 'fire cone' })?.name).toBe('Burning Hands')
+    expect(topSpell(beasts, { ...FIND_ALL, recent: ['Web'] })?.name).toBe('Web')
+    expect(topSpell(beasts, { ...FIND_ALL, query: 'xyzzy' })).toBeNull()
   })
 })
 
