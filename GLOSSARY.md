@@ -201,7 +201,8 @@ _Avoid_: Library (which is only the shared part), Obsidian vault (which can be a
 The one window over the Map that lists the Vault in sections; the app calls it the Vault. For now it lists the Library's
 part, without the Notes. Its search is over the section that shows, or over everything in All, the best match of the name first; a search in All shows the first few of each kind, and the rest on request. A row opens its item in an Item window, and a Stat Block or Spell is placed from its row. While
 the DM places something it fades with the Item windows, and clicks go through them to the Map. Esc closes it after the
-Reading window.
+Reading window. It folds to its title bar by a button there, and on a DM View under 1600 px wide by itself when an item
+opens from it; that item opens right under the bar.
 _Avoid_: Library drawer (which edits the Library, under the Dock), browser, sidebar
 
 ## Library
@@ -484,7 +485,7 @@ _Avoid_: Marker (which is for Effect Markers), bookmark
 A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions or Condition,
 and edits it there. It can also show a PC's Character Sheet, only to read, which is no item of the Vault. A row of the Vault window,
 a Note Pin, Search all, a Library reference or, for a Character Sheet, Open sheet in the PC's Details opens it. It is either the Reading window or kept open;
-an item is open in one window at a time. A new one opens in a free spot, where it covers no other window, the Vault window or a fixed panel,
+an item is open in one window at a time. A new one opens right under the Vault window when that folded for it, else in a free spot, where it covers no other window, the Vault window or a fixed panel,
 smaller if needed; only when nothing fits does it overlap. It always shows whole in the DM View, below the Dock.
 _Avoid_: Note window (its old name), popup, pinned window
 
