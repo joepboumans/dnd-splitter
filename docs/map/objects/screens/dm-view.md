@@ -41,13 +41,17 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - Where the Hotbar goes between the panels: `src/renderer/src/dm/hotbarPlace.ts`. It is centred with padding, never with
   a CSS transform: that would move its fixed menu.
 - Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
-  `src/renderer/src/dm/escape.ts` says what it does: the Reading window goes before what is open under the Dock
+  `src/renderer/src/dm/escape.ts` says what it does: the Reading window goes first, then the Vault, then what is open under the Dock
   (`escapeCloses`, `:39`). With focus in a drawer it closes the drawer (`escapeTakenBy`, `:27`), and in an Item window that
-  window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:112`), also when the button or text that had the focus is
+  window, in the Vault the Reading window and then the Vault (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:116`), also when the button or text that had the focus is
   gone (`src/renderer/src/dm/keptFocus.ts:30`). From inside either, an Esc while the DM places something or draws on the Map ends only that. Every way to leave a drawer asks through `leaveDrawer`
   (`src/renderer/src/dm/usePanelArrangement.ts:32`).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
-  open. `src/renderer/src/dm/itemWindowList.ts:85` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:240` draws them.
+  open. `src/renderer/src/dm/itemWindowList.ts:89` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:230` draws them.
+- The Vault (#396, `src/renderer/src/dm/Vault.tsx`) is one more window in that stack; `useItemWindows` holds where it is, its
+  section and whether it is open. Its box on screen is that of `.vault`. While the DM places something or drags one of its
+  rows (`data-faded` on `.item-windows`), all these windows fade and let the mouse through to the Map.
+  `src/renderer/src/dm/StatBlockDrop.tsx` takes the dropped row. New Item windows don't avoid the Vault yet (#395).
 - The Map fills the window (`.map-host`) and the panels lie over it in `.frame`, which lets clicks between them through
   (ADR-0038). No panel moves the Map. `MapView` fits it when it opens and when the window changes size, until the DM pans
   or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).

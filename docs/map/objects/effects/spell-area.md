@@ -47,7 +47,7 @@ Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:93`, `:120`, `:135`, `:
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/StatBlockView.tsx` (place buttons), `CombatSpells.tsx`, `LibrarySpellsTab.tsx`, `QuickSearch.tsx`, `ItemWindows.tsx`,
+- **Hits:** `src/renderer/src/dm/StatBlockView.tsx` (place buttons), `CombatSpells.tsx`, `LibrarySpellsTab.tsx`, `QuickSearch.tsx`, `ItemWindows.tsx`, `Vault.tsx`,
   `src/renderer/src/dm/tools/area.ts`, `src/core/spells.ts`, `src/core/libraryRefs.ts`, `src/core/areaEffects.test.ts`,
   `e2e/areaEffects.spec.ts` (known flaky under load).
 - **Does not hit:** saved Effect Markers, which keep the numbers, `spellId` and `damageType` they were placed with. Their
@@ -57,7 +57,7 @@ Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:93`, `:120`, `:135`, `:
 
 | Surface | Role |
 |---|---|
-| DM View | "place" buttons on Stat Blocks and a PC's Combat options, Spell search, Search all |
+| DM View | "place" buttons on Stat Blocks and a PC's Combat options, Spell search, Search all, the Vault |
 
 ## See
 

@@ -42,7 +42,7 @@ Map box, sit right above it. When the panels leave too little room it moves asid
 _Avoid_: Tool Rail (the old bar on the left), toolbar, action bar
 
 **Dock**:
-The row of buttons at the top right of the DM View: On this Map, Combat Tracker, Library, Notes, Table View settings, File
+The row of buttons at the top right of the DM View: On this Map, Combat Tracker, Vault, Library, Notes, Table View settings, File
 and Help. One thing at a time is open under it: On this Map, the Library, the Notes, the Fog Edge and Backdrop menu, or the
 selected Areas, which cover the others until they are deselected. The Notes can float instead (ADR-0038).
 _Avoid_: Menu bar, top bar, Tool Rail (the old bar on the left)
@@ -188,6 +188,13 @@ Everything the DM keeps, in one place in the app: the Library, shared by all Pro
 Project's Notes folder. It is not a folder of its own: the two stay separate on disk. Without a Notes folder it still
 holds the Library.
 _Avoid_: Library (which is only the shared part), Obsidian vault (which can be a Notes folder), compendium
+
+**Vault window**:
+The one window over the Map that lists the Vault in sections; the app calls it the Vault. For now it lists the Library's
+part, without the Notes. A row opens its item in an Item window, and a Stat Block or Spell is placed from its row. While
+the DM places something it fades with the Item windows, and clicks go through them to the Map. Esc closes it after the
+Reading window.
+_Avoid_: Library drawer (which edits the Library, under the Dock), browser, sidebar
 
 ## Library
 
@@ -466,7 +473,7 @@ _Avoid_: Marker (which is for Effect Markers), bookmark
 
 **Item window**:
 A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions or Condition,
-and edits it there. A Note Pin, Search all or a Library reference opens it. It is either the Reading window or kept open;
+and edits it there. A row of the Vault window, a Note Pin, Search all or a Library reference opens it. It is either the Reading window or kept open;
 an item is open in one window at a time.
 _Avoid_: Note window (its old name), popup, pinned window
 
