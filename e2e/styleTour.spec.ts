@@ -270,11 +270,12 @@ part('E', 'Notes', async ({ dm, stop, step, button, dialog }) => {
     await noteEntry(dm, 'The Ruined Hall').hover()
     await pinOnMap(dm, 'The Ruined Hall').click()
   })
+  // Before a Note is open: at 1280x800 opening one folds the Vault.
+  await stop('vault-notes-menu', dm.getByRole('menu', { name: 'Notes tree menu' }), () => noteEntry(dm, 'The Ruined Hall').click({ button: 'right' }), stay)
+  await stop('vault-notes-move-to', dialog('Move The Ruined Hall to…'), () => dm.getByRole('menuitem', { name: 'Move to…' }).click())
   await stop('notes-note-open', text, () => noteEntry(dm, 'The Ruined Hall').click(), stay)
   await stop('notes-hover-card', dm.locator('.note-library-preview').getByText('Armor Class'), () => text.getByRole('link', { name: 'Goblin', exact: true }).hover(), () => dm.mouse.move(0, 0))
   await stop('notes-menu-heading', dm.getByRole('menu', { name: 'Heading' }), () => note.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Heading', exact: true }).click())
-  await stop('vault-notes-menu', dm.getByRole('menu', { name: 'Notes tree menu' }), () => noteEntry(dm, 'The Ruined Hall').click({ button: 'right' }), stay)
-  await stop('vault-notes-move-to', dialog('Move The Ruined Hall to…'), () => dm.getByRole('menuitem', { name: 'Move to…' }).click())
   await step('closing the Note', () => note.getByRole('button', { name: 'Close' }).click())
   await step('closing the Vault', () => closeVault(dm))
   const [hall, bob] = [dialog('Item window The Ruined Hall'), dialog('Item window Bob')]
