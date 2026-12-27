@@ -71,6 +71,8 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 - **The Character Sheet's pictures** are the same for a PC's Character Sheet in the Details: a PC with a full sheet, one without and
   one whose PDF changed, in and out of Combat, at both sizes with the column 340 px wide:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
+- **The Settings and File pictures** are the same for File and every page of Settings, at both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/settingsPictures.spec.ts` (half a minute). When you add a page, add a picture of it.
 
 ## Writing a UI test
 
@@ -95,7 +97,7 @@ screenshot.
 Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in the drawer and in an Item window),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
-images. Reach the tools and their options, the Library, Notes, File, Table View settings, the Areas and Effect Markers
+images. Reach the tools and their options, the Library, Notes, File, the pages of Settings, the Areas and Effect Markers
 lists and the Details of a selected Token through `e2e/dmPanels.ts`, never by naming the Hotbar, the Dock, what is under
 it or the Combat column: when one of those moves, only that file changes. A spec about one of them itself may name it.
 

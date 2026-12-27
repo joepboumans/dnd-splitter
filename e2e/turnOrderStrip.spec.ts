@@ -1118,7 +1118,7 @@ test('the Turn Order Strip shows Combat live on the edge the DM picks, and stays
     await expect.poll(() => player.evaluate(() => window.__playerModel?.tableViewRect.rotation)).toBe(90)
     expect(await box(strip)).toEqual(onLeft)
 
-    // The DM picks another edge in the Table View settings.
+    // The DM picks another edge in Settings, Table View.
     const settings = await openTableViewSettings(dm)
     await settings.getByRole('group', { name: 'Turn Order Strip edge' }).getByRole('button', { name: 'Bottom' }).click()
     await expect.poll(async () => (await box(strip)).y).toBeGreaterThan(screen.height / 2)

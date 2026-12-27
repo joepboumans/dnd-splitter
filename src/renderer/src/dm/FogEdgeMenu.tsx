@@ -1,4 +1,4 @@
-// The Fog Edge and Backdrop menu, opened from the Table View settings dialog. It opens under
+// The Fog Edge and Backdrop menu, opened from Settings, Table View. It opens under
 // the Dock and dims nothing, so the DM sees the Fog Edge change.
 import { XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'

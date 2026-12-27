@@ -1,6 +1,6 @@
 /// <reference types="electron-vite/node" />
-import { join, basename, dirname, extname } from 'node:path'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { join, basename, dirname, extname, sep } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { autoUpdater } from 'electron-updater'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
 import { MAIN_ONLY_COMMANDS, Session, UNSAVED_COMMANDS, usableResolution, type Command } from '../core'
@@ -346,7 +346,7 @@ function syncDisplayResolution() {
 function placeTableViewWindow() {
   const decision = decideTableDisplay(screen.getAllDisplays(), screen.getPrimaryDisplay().id, settings.playerDisplayId)
   if (decision.kind === 'ask') {
-    // Only ask the DM to pick a Table Display (in the Table View settings) once they want the Table View window up.
+    // Only ask the DM to pick a Table Display (in Settings, Table View) once they want the Table View window up.
     needsDisplayPick = tableViewWindowShown
   } else {
     needsDisplayPick = false
@@ -369,7 +369,7 @@ function showTableViewWindow() {
   broadcast()
 }
 
-/** Closes the Table View window; showing it again opens it on the Table Display picked in the Table View settings. */
+/** Closes the Table View window; showing it again opens it on the Table Display picked in Settings, Table View. */
 function hideTableViewWindow() {
   if (!tableViewWindowShown) return
   destroyTableViewWindow()
@@ -855,6 +855,17 @@ function registerNotesIpc() {
   })
   handle(IPC.openNoteFile, async (path: string) => {
     const error = await shell.openPath(notesStore().openablePath(path))
+    if (error) throw new Error(error)
+    return null
+  })
+  // The Library folder's too. It takes a name, not a path, so the renderer can't have main open anything else.
+  handle(IPC.openFolder, async (which: unknown) => {
+    if (which !== 'library' && which !== 'notes') throw new Error('Only the Library folder or the Notes folder can be opened')
+    const folder = which === 'library' ? libraryStore().folder : session.dmModel().notesFolder
+    if (!folder) throw new Error('Pick a Notes folder first')
+    // A Project file can name a program as its Notes folder, which openPath would run; without the separator, so would a Notes.exe beside the folder Notes.
+    if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`The folder ${folder} is missing`)
+    const error = await shell.openPath(join(folder, sep))
     if (error) throw new Error(error)
     return null
   })
