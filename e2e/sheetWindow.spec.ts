@@ -1,17 +1,20 @@
 // "Open sheet" in a PC's Details opens the whole Character Sheet, unfolded and read-only, in a window that is kept open (#402).
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { characterSheetPdf, spellRows, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
 import { apart, bottom, box, cutOff, inside, right, themeColour, windowBox } from './boxes'
 import { combatColumnCard, dock, hotbar, openSheetSection, openVault, selectedDetails, selectedDetailsBox, sendBox, sheetSection, sheetSectionBar, undoButton, vaultWindow } from './dmPanels'
-import { openNarrowCombatTracker, resizeDm, withApp } from './electronApp'
+import { withApp } from './electronApp'
 import { dispatch } from './pixels'
+import { pickFile, trackerRow as row, withSheets } from './sheets'
 
 const shots = process.env.E2E_SHOTS
 const shot = async (dm: Page, name: string) => void (shots && (await dm.screenshot({ path: `${shots}/${name}.png` })))
 
+const size: [number, number] = [1920, 1080]
 let folder: string
 let pdf: string
 test.beforeEach(() => {
@@ -20,32 +23,10 @@ test.beforeEach(() => {
 })
 test.afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
-const row = (dm: Page, name: string) => dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name, exact: true })
 const openSheet = (dm: Page) => selectedDetails(dm).getByRole('button', { name: 'Open sheet', exact: true })
 const sheetWindow = (dm: Page, name = 'Bran') => dm.getByRole('dialog', { name: `Item window ${name}`, exact: true })
 const sheetIn = (dm: Page, name = 'Bran') => sheetWindow(dm, name).getByRole('article', { name: `Character Sheet of ${name}` })
 const windows = (dm: Page) => dm.getByRole('dialog', { name: /^Item window / })
-
-/** The PCs `names`, each with the sheet `options` makes, and the last one selected; their ids. */
-async function withSheets(app: ElectronApplication, dm: Page, names = ['Bran'], options: SheetPdfOptions = {}, size: [number, number] = [1920, 1080]) {
-  writeFileSync(pdf, await characterSheetPdf(options))
-  await resizeDm(app, dm, ...size)
-  await expect(dm.locator('.map-host canvas')).toBeVisible()
-  await openNarrowCombatTracker(dm)
-  await app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as unknown as typeof dialog.showOpenDialog
-  }, pdf)
-  const ids: string[] = []
-  for (const name of names) {
-    const added = await dm.evaluate((name) => window.dndSplitter.dispatch({ type: 'addPc', name }), name)
-    ids.push((added.ok && added.result.createdId) || '')
-    await row(dm, name).click()
-    await expect(openSheet(dm)).toHaveCount(0)
-    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
-    await expect(openSheet(dm)).toBeVisible()
-  }
-  return ids
-}
 
 /** Drags the window's corner until it is `width` px wide and `height` high. */
 async function resizeTo(dm: Page, host: Locator, width: number, height: number) {
@@ -59,7 +40,7 @@ async function resizeTo(dm: Page, host: Locator, width: number, height: number) 
 
 test('Open sheet opens the whole Character Sheet, unfolded and read-only, in a window that is kept open', () =>
   withApp(async (app, dm) => {
-    await withSheets(app, dm)
+    await withSheets(app, dm, { pdf, size })
     // The button: with the import buttons, inside the narrowest Details, in the Theme's colours.
     const [button, others] = [openSheet(dm), selectedDetails(dm).getByRole('button', { name: /^(Re-import|Other PDF…)$/ })]
     await button.scrollIntoViewIfNeeded()
@@ -121,7 +102,7 @@ test('Open sheet opens the whole Character Sheet, unfolded and read-only, in a w
 
 test('the window follows its PC: a Re-import and the spells the DM ticks show in it, and it closes once the PC or its sheet is gone', () =>
   withApp(async (app, dm) => {
-    const [, bran] = await withSheets(app, dm, ['Aria', 'Bran'])
+    const [, bran] = await withSheets(app, dm, { pdf, size, names: ['Aria', 'Bran'] })
     await openSheet(dm).click()
     await row(dm, 'Aria').click()
     await openSheet(dm).click()
@@ -170,19 +151,21 @@ test('the window follows its PC: a Re-import and the spells the DM ticks show in
 
 test('a sheet window goes with the other Item windows, and the Vault and Search all do not list it', () =>
   withApp(async (app, dm) => {
-    await withSheets(app, dm)
+    await withSheets(app, dm, { pdf, size })
     await openSheet(dm).click()
     const host = sheetWindow(dm)
     await expect(sheetIn(dm)).toBeVisible()
+    await dm.evaluate(() => window.dndSplitter.library({ type: 'addCustomCondition', entry: { name: 'Branded' } }))
     // Not in the Vault's lists, nor in Search all.
     const vault = await openVault(dm, 'All')
     await expect(vault.getByRole('listitem').first()).toBeVisible()
-    await expect(vault.getByText(/Bran|Character Sheet/)).toHaveCount(0)
+    await expect(vault.getByText(/\bBran\b|Character Sheet/)).toHaveCount(0)
     await dm.keyboard.press('Control+Space')
     const all = dm.getByRole('dialog', { name: 'Search all', exact: true })
-    await all.getByRole('combobox').pressSequentially('Brannor')
-    await expect(all.getByText('Nothing matches.')).toBeVisible()
-    await expect(all.getByRole('option')).toHaveCount(0)
+    await all.getByRole('combobox').pressSequentially('Bran')
+    // Something else that starts with the PC's name is found, so the search has run.
+    await expect(all.getByRole('option').filter({ hasText: 'Branded' })).toBeVisible()
+    await expect(all.getByRole('option').filter({ has: dm.getByText(/\bBran\b|Character Sheet/) })).toHaveCount(0)
     await dm.keyboard.press('Escape')
     await expect(all).toHaveCount(0)
 
@@ -213,6 +196,45 @@ test('a sheet window goes with the other Item windows, and the Vault and Search 
     await expect(windows(dm)).toHaveCount(0)
   }))
 
+test('on a sheet imported before the app read action lines, the window says that a Re-import fills in the rest', () =>
+  withApp(async (app, dm) => {
+    await withSheets(app, dm, { pdf, size })
+    const saved = join(folder, 'fight.dndsplit')
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+    }, saved)
+    await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+    const files = unzipSync(readFileSync(saved))
+    const json = JSON.parse(strFromU8(files['project.json']))
+    delete json.state.prep.pcs[0].sheet.data.actionLines
+    const old = join(folder, 'old.dndsplit')
+    writeFileSync(old, zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) }))
+    await pickFile(app, old)
+    await dm.evaluate(() => window.dndSplitter.openProject())
+    await row(dm, 'Bran').click()
+    await openSheet(dm).click()
+
+    const [host, sheet] = [sheetWindow(dm), sheetIn(dm)]
+    const notice = sheet.getByRole('status')
+    await expect(notice).toHaveText('Imported before the app read all that is in the Combat options. Re-import fills in the rest.')
+    // Looks: where the action lines would be, between the parts around it, whole, in the Theme's colours.
+    await notice.scrollIntoViewIfNeeded()
+    const [at, before, after] = [await box(notice), await box(sheet.getByRole('region', { name: 'Attacks' })), await box(sheet.getByRole('region', { name: 'Limited use' }))]
+    expect(at.y).toBeGreaterThanOrEqual(bottom(before))
+    expect(bottom(at)).toBeLessThanOrEqual(after.y)
+    expect(inside(at, await box(host))).toBe(true)
+    expect(at.height).toBeGreaterThanOrEqual(24)
+    expect(await cutOff(sheet)).toEqual([])
+    await expect(notice).toHaveCSS('background-color', await themeColour(dm, 'notice-bg'))
+    await expect(notice).toHaveCSS('color', await themeColour(dm, 'text'))
+    await shot(dm, 'sheet-window-old')
+
+    await pickFile(app, pdf)
+    await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
+    await expect(notice).toHaveCount(0)
+    await expect(sheet.getByRole('region', { name: 'Reactions' })).toBeVisible()
+  }))
+
 /** 20 spells to prepare on each of three levels, some with the longest names a sheet prints, or longer. */
 const NAMES = ['Aid', 'Prot. from Evil/Good (R)', 'Create or Destroy Water', 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerk']
 const spellName = (level: number, i: number) => `${NAMES[i % NAMES.length]} ${level}.${i + 1}`
@@ -236,7 +258,7 @@ const MANY_SPELLS: SheetPdfOptions = {
 
 test('a long spell list reads well at 440 px and wider: in columns by level, no name cut off or over another', () =>
   withApp(async (app, dm) => {
-    await withSheets(app, dm, ['Bran'], MANY_SPELLS)
+    await withSheets(app, dm, { pdf, size, options: MANY_SPELLS })
     await openSheet(dm).click()
     const [host, spells] = [sheetWindow(dm), sheetIn(dm).getByRole('region', { name: 'Spells' })]
     // To the left, for room to make it wider.

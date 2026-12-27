@@ -1,12 +1,12 @@
 // The sections of a PC's Character Sheet in the Details fold to bars (#393): saves and attacks open at first, the rest with a count.
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { characterSheetPdf } from '../src/main/characterSheetFixtures'
+import { expect, test, type Page } from '@playwright/test'
 import { apart, bottom, box, cutOff, inside, right, themeColour } from './boxes'
 import { clearSelection, selectedDetails, selectedDetailsBox, setDetailsWidth, sheetSection, sheetSectionBar, type SheetSectionName } from './dmPanels'
-import { openNarrowCombatTracker, resizeDm, startCombat, withApp } from './electronApp'
+import { startCombat, withApp } from './electronApp'
+import { trackerRow as row, withSheets } from './sheets'
 
 const shots = process.env.E2E_SHOTS
 const shot = async (dm: Page, name: string) => {
@@ -36,24 +36,7 @@ const LONG = {
   omit: ['Passive Perception'],
 }
 
-const row = (dm: Page, name: string) => dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name, exact: true })
 const sheetOf = (dm: Page) => selectedDetails(dm).getByRole('article', { name: /^Character Sheet of/ })
-
-/** The PCs `names`, each with the sheet in `pdf`, and the last one selected, in a Combat Tracker of 280 px. */
-async function withSheets(app: ElectronApplication, dm: Page, pdf: string, names: string[]) {
-  await resizeDm(app, dm, 1280, 800)
-  await expect(dm.locator('.map-host canvas')).toBeVisible()
-  await openNarrowCombatTracker(dm)
-  await app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as unknown as typeof dialog.showOpenDialog
-  }, pdf)
-  for (const name of names) {
-    await dm.evaluate((name) => window.dndSplitter.dispatch({ type: 'addPc', name }), name)
-    await row(dm, name).click()
-    await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
-    await expect(sheetOf(dm)).toHaveAccessibleName(`Character Sheet of ${name}`)
-  }
-}
 
 const expectOpen = async (dm: Page, open: Partial<Record<SheetSectionName, boolean>>) => {
   for (const [name, is] of Object.entries(open) as [SheetSectionName, boolean][]) {
@@ -67,8 +50,7 @@ const AT_FIRST = { 'Abilities and saves': true, Attacks: true, Skills: false, 'C
 test('a Character Sheet opens with its saves and attacks, and the rest are bars with a count that open on a click', () =>
   withApp(async (app, dm) => {
     const pdf = join(folder, 'brannor.pdf')
-    writeFileSync(pdf, await characterSheetPdf())
-    await withSheets(app, dm, pdf, ['Aria', 'Bran'])
+    await withSheets(app, dm, { pdf, names: ['Aria', 'Bran'], size: [1280, 800] })
     await expectOpen(dm, AT_FIRST)
     await expect(sheetSection(dm, 'Abilities and saves').getByRole('table', { name: 'Abilities and saves' }).getByRole('row')).toHaveCount(7)
     await expect(sheetSection(dm, 'Attacks')).toContainText('Mace+5 to hit')
@@ -133,8 +115,7 @@ test('a Character Sheet opens with its saves and attacks, and the rest are bars 
 test('at 280, 340 and 360 px a sheet’s long texts wrap, with nothing cut off, and so does the name of a PDF that changed', () =>
   withApp(async (app, dm) => {
     const pdf = join(folder, `${word}-${word}.pdf`)
-    writeFileSync(pdf, await characterSheetPdf(LONG))
-    await withSheets(app, dm, pdf, ['Bran'])
+    await withSheets(app, dm, { pdf, options: LONG, size: [1280, 800] })
     const later = Date.now() / 1000 + 5
     utimesSync(pdf, later, later)
     await clearSelection(dm).click()

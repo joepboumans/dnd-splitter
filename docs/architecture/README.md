@@ -156,7 +156,7 @@ flowchart TB
   dmWindows --> dmMap
   dmWindows --> dmFreeArea
   dmWindows --> dmHotbar
-  dmWindows -- "Library item cards and editors" --> dmPanels
+  dmWindows -- "Library item cards and editors, the Character Sheet" --> dmPanels
   dmMain --> dmHotbar
   dmMain --> dmPanels
   dmPanels --> dmNotes

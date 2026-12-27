@@ -2,12 +2,12 @@
 // its prepared spells, with sections that fold to bars (#393), and without what the Combat options above it show
 // (CombatOptionsView.tsx). In an Item window: all of it, unfolded and only to read (#402).
 import type { ReactNode } from 'react'
-import { attackLine, byLevel, SPELL_GROUPS, type CharacterSheet, type SheetLimitedFeature, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
-import { chargesLine } from '../../../core/combatOptions'
+import { attackLine, byLevel, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
+import { chargesLeft, chargesLine, featureCharges } from '../../../core/combatOptions'
 import { formatBonus } from '../../../core/library'
-import { chargesOf, type ChargeCount, type SheetTracking } from '../../../core/sheetTracking'
+import { chargesOf, type SheetTracking } from '../../../core/sheetTracking'
 import { CanPrepare, canPrepareTitle, type CanPrepareProps } from './CanPrepare'
-import { BLANK, levelLabel, levelTitle, ordinal, Section } from './characterSheetParts'
+import { BLANK, levelLabel, levelTitle, ReimportNotice, Section, SpellSlots } from './characterSheetParts'
 import { FoldBar } from './FoldBar'
 import type { SheetFold, SheetFolds } from './useSheetFolds'
 
@@ -150,18 +150,13 @@ function OpenSection({ title, children }: { title: string; children: ReactNode }
   )
 }
 
-const chargesLeft = ({ spent, max }: ChargeCount) => `${max - spent} of ${max}`
-
 /** What the Combat options show in the Details: the action lines and the limited-use features, with the Charges left. */
 function TurnParts({ sheet: { data }, tracking }: { sheet: CharacterSheet; tracking?: SheetTracking }) {
   const { actions, bonusActions, reactions } = data.actionLines ?? { actions: [], bonusActions: [], reactions: [] }
   const lines = [['Actions', actions], ['Bonus actions', bonusActions], ['Reactions', reactions]] as const
-  const charges = ({ name, uses, recovery }: SheetLimitedFeature) => {
-    const count = chargesOf(data, tracking, { feature: name })
-    return chargesLine({ feature: name, sameName: true, count, max: count ? `${chargesLeft(count)} left` : uses, recovery })
-  }
   return (
     <>
+      {data.actionLines === null && <ReimportNotice />}
       {lines.map(
         ([title, lines]) =>
           lines.length > 0 && (
@@ -177,7 +172,7 @@ function TurnParts({ sheet: { data }, tracking }: { sheet: CharacterSheet; track
       {data.limitedFeatures.length > 0 && (
         <OpenSection title="Limited use">
           {data.limitedFeatures.map((feature, i) => (
-            <Entry key={i} name={feature.name} note={charges(feature)} text={null} />
+            <Entry key={i} name={feature.name} note={chargesLine(featureCharges(data, tracking, feature, true))} text={null} />
           ))}
         </OpenSection>
       )}
@@ -241,22 +236,12 @@ function AllSpells({ sheet: { data }, tracking }: { sheet: CharacterSheet; track
   const prepared = tracking?.prepared ?? []
   return (
     <OpenSection title="Spells">
-      {slots.length > 0 && (
-        <div className="co-slots">
-          <span className="muted">Spell slots left</span>
-          <ul className="cs-slots" aria-label="Spell slots left">
-            {slots.map((slot, i) => {
-              const count = chargesOf(data, tracking, slot)
-              return (
-                <li key={i}>
-                  <span className="muted">{ordinal(slot.level)}</span>
-                  {count ? chargesLeft(count) : slot.total}
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      )}
+      <SpellSlots title="Spell slots left" slots={slots}>
+        {(slot) => {
+          const count = chargesOf(data, tracking, slot)
+          return count ? chargesLeft(count) : slot.total
+        }}
+      </SpellSlots>
       {knownGroups(data.spells).map(({ group, spells }) => (
         <SpellColumns key={group} title={GROUP_TITLES[group]} spells={spells} levels={group !== 'cantrip'} />
       ))}

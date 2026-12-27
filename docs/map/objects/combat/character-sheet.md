@@ -32,8 +32,8 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   description (`readDetails`). A spell that is only in the sheet's memory has a key and no details.
 - `combatOptions`: the Combat options, worked out from the sheet each time and never stored: slots, then `parts`. A
   limited-use feature goes with the attacks and action lines of its name, else the action lines of the same `sources`,
-  else with the spells shown of its name (`isNamedAfter`), else under Other features (`linesOf`). `chargesLine` words
-  Charges that are no number to count. `needsReimport` asks the DM for a Re-import.
+  else with the spells shown of its name (`isNamedAfter`), else under Other features (`linesOf`). `featureCharges` gives a
+  feature's Charges and `chargesLine` words them. `needsReimport` asks the DM for a Re-import.
 - `SheetTracking` (`Pc.tracking`): what the DM tracks on the sheet, beside it and not in it, so that a Re-import can replace the
   sheet and keep this. `trackingAfterImport` drops what the sheet no longer has, after an import and on loading a Project.
   - `spentSlots` by level and `spentCharges` by `bareName`, the feature's name in lower case without brackets at the end.
@@ -69,12 +69,15 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   numbers under it (AC to passive Perception) never fold.
 - Open sheet in the Details shows all of it in an [Item window](../screens/dm-view.md) that is kept open (#402): `CharacterSheetView` without
   `details`, so unfolded, with nothing to click and with what the Details leave to the Combat options (`TurnParts`, the slots in `AllSpells`).
+  Spells are there by name only, so that a long list reads well: range, duration and description are in the Combat options, for the
+  spells in `parts`; the app shows them nowhere for one not ticked as prepared or that takes a minute or longer.
+  Without `actionLines` it asks for a Re-import, as the Combat options do (`ReimportNotice`).
   The window (`SheetItem` in `itemWindowList.ts`, `SheetWindowBox` in `ItemWindows.tsx`) holds only the PC's id and draws the PC there is
   now; `closeGoneSheets` closes it once the PC or its sheet is gone.
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
-Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:186`, `:191`, `:199`; `src/core/combatOptions.ts:56`, `:113`, `:120`, `:125`, `:146`, `:154`, `:164`;
+Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:186`, `:191`, `:199`; `src/core/combatOptions.ts:56`, `:97`, `:116`, `:123`, `:128`, `:149`, `:163`, `:173`;
 `src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:161`;
 `src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:601`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;

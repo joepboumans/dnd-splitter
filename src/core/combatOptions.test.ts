@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CharacterSheetData, KnownSheetSpell, SheetAction, SheetLimitedFeature } from './characterSheet'
-import { chargesLine, combatOptions, takesLong } from './combatOptions'
+import { chargesLine, combatOptions, featureCharges, takesLong } from './combatOptions'
 
 /** An invented PC's sheet with nothing on it but what a test gives. */
 const sheet = (data: Partial<CharacterSheetData> = {}): { data: CharacterSheetData } => ({
@@ -304,5 +304,19 @@ describe('the line with a feature’s Charges', () => {
     expect(chargesLine({ ...rally, max: blank })).toBe('Charges not on the sheet · back after short rest')
     expect(chargesLine({ ...rally, recovery: blank })).toBe('Charges: ∞ · recovery not on the sheet')
     expect(chargesLine({ ...rally, max: blank, recovery: blank })).toBe('Charges not on the sheet · recovery not on the sheet')
+  })
+
+  it('says how many are left of those the DM counts', () => {
+    expect(chargesLine({ ...rally, count: { spent: 1, max: 3 }, max: '3' })).toBe('Charges: 2 of 3 left · back after short rest')
+  })
+})
+
+describe('the Charges of one feature', () => {
+  it('are its own when another with the same name but for the brackets has a number to count', () => {
+    const [endless, counted] = [{ ...feature('Rally (Bard)'), uses: '∞' }, { ...feature('Rally (Fighter)'), uses: '3' }]
+    const { data } = sheet({ limitedFeatures: [endless, counted] })
+    const tracking = { spentCharges: { rally: 1 } }
+    expect(chargesLine(featureCharges(data, tracking, endless, true))).toBe('Charges: ∞ · back after short rest')
+    expect(chargesLine(featureCharges(data, tracking, counted, true))).toBe('Charges: 2 of 3 left · back after short rest')
   })
 })
