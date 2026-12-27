@@ -46,7 +46,7 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   one, in a quote too, `isGap`, `:147`; list items set in by their marks' room, `listItemLook`, `:201`) and
   `src/renderer/src/dm/styles.css` (`.note-live`, `:945`) draws them. Only the look: the file's text is never changed for it, so
   the gap is still a blank line and ↑/↓ stop at it (`ontoGap`, `livePreview.ts:161`). A window under 370 px has smaller text
-  (`styles.css:946`), by the `note-window` container that each window showing a Note must be (`:944`).
+  (`styles.css:924`), by the `note-window` container that each window showing a Note must be (`:922`).
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;
