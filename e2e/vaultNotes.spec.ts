@@ -289,7 +289,12 @@ test('a Note dragged from the tree is pinned where it is dropped on the Map, als
       await dragEntry(dm, 'Lila', spot, { hold: true })
       await expect(bob).toHaveCSS('opacity', '0.25')
       await expect(vaultWindow(dm)).toHaveCSS('opacity', '1')
-      await expect(dm.getByText('Drop to pin here')).toBeVisible()
+      // A real drag tells the Map where it is all the time; the mouse here only when it moves, and the hint goes 0.2 s after that.
+      await expect(async () => {
+        await dm.mouse.move(spot.x + 1, spot.y)
+        await dm.mouse.move(spot.x, spot.y)
+        await expect(dm.getByText('Drop to pin here')).toBeVisible({ timeout: 150 })
+      }).toPass({ timeout: 5000 })
       await dm.mouse.up()
       await expect(pins(dm).locator('.pin-label')).toHaveText(['Lila'])
       await expect(bob).toHaveCSS('opacity', '1')
@@ -966,7 +971,7 @@ test('the Pin on Map options stand whole above the Hotbar, clear of the panels, 
       // The label, right below the pointer: its white letters on the plain green Map, gone once the pin is there.
       const { onPage } = await mapFit(dm)
       const at = onPage(300, 200)
-      const light = async () => (await pictureRound(dm, dm, { x: at.x + 60, y: at.y + 24 }, 60)).where((c) => Math.min(...c) > 200)
+      const light = async () => (await pictureRound(dm, dm, { x: at.x + 60, y: at.y + 24 }, 60, { partOnly: false })).where((c) => Math.min(...c) > 200)
       expect(await light()).toHaveLength(0)
       await dm.mouse.move(at.x - 5, at.y)
       await dm.mouse.move(at.x, at.y)
