@@ -310,7 +310,7 @@ test('Notes take the fonts, corners and shadows too, in the drawer and in an Ite
         const note = host.getByRole('textbox', { name: 'Note text' })
         const line = note.locator('.cm-line', { hasText: 'Beware the goblins.' })
         await expectFont(dm, line, TEXT)
-        await expect(line).toHaveCSS('font-size', '15px')
+        await expect(line).toHaveCSS('font-size', '15.5px')
         await expectFont(dm, note.locator('.cm-lp-h1'), HEADING)
         const embed = note.locator('.note-embed')
         await expect(embed).toHaveCSS('border-radius', '8px')

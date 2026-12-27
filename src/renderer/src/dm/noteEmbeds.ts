@@ -169,7 +169,8 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
       return texts.get(path)
     }
     const out: Range<Decoration>[] = []
-    const fm = parseFrontMatter(state.sliceDoc())
+    // The lines joined as the editor counts them, not with the file's own line ends, or a CRLF Note's first heading is covered too.
+    const fm = parseFrontMatter(doc.toString())
     if (fm && fm.properties.length && !near(0, fm.end)) {
       out.push(Decoration.replace({ widget: new HtmlWidget(propertiesHtml(fm.properties), 'cm-lp-properties', host), block: true }).range(0, fm.end))
     }

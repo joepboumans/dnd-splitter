@@ -31,7 +31,7 @@ shows as missing.
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.
 
 Citations: `src/core/types.ts:975`; `src/core/session/state.ts:176`, `:178`; `src/core/session/index.ts:131`, `:493`, `:643`, `:867`,
-`:873`, `:880`, `:885`; `src/renderer/src/dm/NotePins.tsx:16`; `src/renderer/src/dm/styles.css:1057`, `:1064`, `:1130`; `src/core/notePins.ts:2`, `:5`, `:11`.
+`:873`, `:880`, `:885`; `src/renderer/src/dm/NotePins.tsx:16`; `src/renderer/src/dm/styles.css:1072`, `:1082`, `:1148`; `src/core/notePins.ts:2`, `:5`, `:11`.
 
 ## Connected to
 
