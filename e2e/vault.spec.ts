@@ -784,7 +784,7 @@ test('the search of the Vault finds and orders Stat Blocks and Spells as the Lib
       expect(theirs.length, query).toBeGreaterThan(0)
       await expect.poll(() => placeable(vault), query).toEqual(theirs)
     }
-    await expect(vault.getByRole('heading', { level: 3 })).toHaveText(/^Stat Blocks \d of 11$/)
+    await expect(vault.getByRole('heading', { level: 3 })).toHaveText([/^Stat Blocks \d of 11$/])
     await vaultSection(dm, 'Spells').click()
     await library.getByRole('tab', { name: 'Spells' }).click()
     // One text for every section: it goes on with the DM.
@@ -908,7 +908,7 @@ for (const size of SIZES)
       for (const [section, one, first] of [['Stat Blocks', 'Beast 1', 'The beast'], ['Spells', /^Cone \d+$/, 'Burning Hands']] as const) {
         await vaultSection(dm, section).click()
         // The rows follow the section's button a moment later.
-        await expect(vault.getByRole('heading', { level: 3 })).toHaveText(new RegExp(`^${section}`))
+        await expect(vault.getByRole('heading', { level: 3 })).toHaveText([new RegExp(`^${section}`)])
         const total = (await listed(vault)).length
         const shut = await box(vault)
         /** The dot of the section's button, and where it is on the page; null without one. */
