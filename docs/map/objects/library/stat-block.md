@@ -52,7 +52,7 @@ Citations: `src/core/library.ts:26`, `:36`, `:52`, `:383`, `:560`, `:612`, `:687
 
 | Surface | Role |
 |---|---|
-| DM View | Vault (lists, opens and places it, also by dragging), Library drawer, Item windows, Details, editor, Search all (finds, opens and places it) |
+| DM View | Vault window (lists, opens and places it, also by dragging), Library drawer, Item windows, Details, editor, Search all (finds, opens and places it) |
 
 ## See
 

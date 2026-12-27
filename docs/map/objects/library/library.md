@@ -46,7 +46,7 @@ Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:483`, `:529`, `:78
 ## If you change this
 
 - **Hits:** `docs/library-schema.md` and `LIBRARY_SCHEMA_VERSION` for a shape change, `src/main/libraryStore.ts`, the
-  `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryDrawer.tsx`, what the Vault lists (`src/core/libraryRefs.ts`, `src/renderer/src/dm/vaultSections.ts`), `src/core/library.test.ts`,
+  `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryDrawer.tsx`, what the Vault window lists (`src/core/libraryRefs.ts`, `src/renderer/src/dm/vaultSections.ts`), `src/core/library.test.ts`,
   `src/main/libraryStore.test.ts`.
 - **Does not hit:** placed Tokens, which keep their own Stat Block copies. It does reach open Projects through
   Condition Icons and Marker Textures: the Library's win over the Project's (`useLibraryArt`, `src/main/index.ts:686`).
@@ -55,7 +55,7 @@ Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:483`, `:529`, `:78
 
 | Surface | Role |
 |---|---|
-| DM View | Vault, Library drawer, Item windows, imports, exports |
+| DM View | Vault window, Library drawer, Item windows, imports, exports |
 | the Library folder | read and written by main; the DM may edit it by hand |
 | outside: hand edits | unknown fields are kept; a newer `schemaVersion` refuses the file |
 

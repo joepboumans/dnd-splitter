@@ -57,7 +57,7 @@ Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:93`, `:120`, `:135`, `:
 
 | Surface | Role |
 |---|---|
-| DM View | "place" buttons on Stat Blocks and a PC's Combat options, Spell search, Search all, the Vault |
+| DM View | "place" buttons on Stat Blocks and a PC's Combat options, Spell search, Search all, the Vault window |
 
 ## See
 
