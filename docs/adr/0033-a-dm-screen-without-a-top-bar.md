@@ -16,6 +16,9 @@ panel goes, the Turn box moves under the Combat Tracker, and Undo and Redo leave
 _Amended by [#439](https://github.com/joepboumans/dnd-splitter/issues/439): outside Combat the Combat Tracker's header has
 one more icon, Rest all PCs, when a PC has a Character Sheet. It is still one row at 280 px._
 
+_Amended by [#390](https://github.com/joepboumans/dnd-splitter/issues/390): the Turn box's sections are no longer all in view: Traits, Legendary and
+Lair fold to bars, folded until the DM or the turn opens them._
+
 The top bar held a handful of icons on the right and Send, and was otherwise empty, yet it pushed the Map down by a full
 row; during Combat the Turn banner pushed it down by about another 100 px, and the Combat Tracker's header wrapped onto
 four rows. The Map is what the DM looks at, so the DM Screen gives it back its height: the top bar goes, the Map tabs row

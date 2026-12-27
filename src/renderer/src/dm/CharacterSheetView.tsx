@@ -1,10 +1,13 @@
 // A PC's Character Sheet (#277) as the DM reads it in the Details: read-only but for the ticks of its prepared
-// spells, laid out like a Stat Block. Its spell slots and limited-use features are in the Combat options instead
+// spells, laid out like a Stat Block, with sections that fold to bars (#393). Its spell slots and limited-use features are in the Combat options instead
 // (CombatOptionsView.tsx).
+import type { ReactNode } from 'react'
 import { attackLine, byLevel, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
 import { formatBonus } from '../../../core/library'
 import { CanPrepare, type CanPrepareProps } from './CanPrepare'
-import { BLANK, levelLabel, Section } from './characterSheetParts'
+import { BLANK, levelLabel } from './characterSheetParts'
+import { FoldBar } from './FoldBar'
+import type { SheetFold, SheetFolds } from './useSheetFolds'
 
 const GROUP_TITLES: Record<SheetSpellGroup, string> = {
   cantrip: 'Cantrips',
@@ -18,7 +21,9 @@ const GROUP_TITLES: Record<SheetSpellGroup, string> = {
 const plain = (value: string | number | null) => (value === null || value === '' ? BLANK : String(value))
 const bonus = (value: number | null) => (value === null ? BLANK : formatBonus(value))
 
-export function CharacterSheetView({ pcName, sheet, ...ticks }: { pcName: string; sheet: CharacterSheet } & Omit<CanPrepareProps, 'spells'>) {
+type Ticks = Pick<CanPrepareProps, 'prepared' | 'onPrepare'>
+
+export function CharacterSheetView({ pcName, sheet, folds, ...ticks }: { pcName: string; sheet: CharacterSheet; folds: SheetFolds } & Ticks) {
   const { header: h, abilities, skills, attacks, classFeatures, feats, spells } = sheet.data
   const stats: [string, string][] = [
     ['AC', plain(h.ac)],
@@ -42,32 +47,41 @@ export function CharacterSheetView({ pcName, sheet, ...ticks }: { pcName: string
         ))}
       </dl>
       {abilities.length > 0 && (
-        <table className="cs-table cs-abilities" aria-label="Abilities and saves">
-          <thead>
-            <tr>
-              <th>Ability</th>
-              <th>Score</th>
-              <th>Mod</th>
-              <th>Save</th>
-            </tr>
-          </thead>
-          <tbody>
-            {abilities.map((a) => (
-              <tr key={a.ability}>
-                <th scope="row">{a.ability}</th>
-                <td>{plain(a.score)}</td>
-                <td>{bonus(a.modifier)}</td>
-                <td>
-                  <Mark proficient={a.saveProficient} />
-                  {bonus(a.save)}
-                </td>
+        <SheetSection title="Abilities and saves" folds={folds}>
+          <table className="cs-table cs-abilities" aria-label="Abilities and saves">
+            <thead>
+              <tr>
+                <th>Ability</th>
+                <th>Score</th>
+                <th>Mod</th>
+                <th>Save</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {abilities.map((a) => (
+                <tr key={a.ability}>
+                  <th scope="row">{a.ability}</th>
+                  <td>{plain(a.score)}</td>
+                  <td>{bonus(a.modifier)}</td>
+                  <td>
+                    <Mark proficient={a.saveProficient} />
+                    {bonus(a.save)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </SheetSection>
+      )}
+      {attacks.length > 0 && (
+        <SheetSection title="Attacks" count={attacks.length} folds={folds}>
+          {attacks.map((a, i) => (
+            <Entry key={i} name={a.name} note={attackLine(a)} text={a.description} />
+          ))}
+        </SheetSection>
       )}
       {skills.length > 0 && (
-        <Section title="Skills">
+        <SheetSection title="Skills" count={skills.length} folds={folds}>
           <ul className="cs-skills" aria-label="Skills">
             {skills.map((s) => (
               <li key={s.name}>
@@ -79,39 +93,45 @@ export function CharacterSheetView({ pcName, sheet, ...ticks }: { pcName: string
               </li>
             ))}
           </ul>
-        </Section>
-      )}
-      {attacks.length > 0 && (
-        <Section title="Attacks">
-          {attacks.map((a, i) => (
-            <Entry key={i} name={a.name} note={attackLine(a)} text={a.description} />
-          ))}
-        </Section>
+        </SheetSection>
       )}
       {classFeatures && (
-        <Section title="Class features">
+        <SheetSection title="Class features" folds={folds}>
           <p className="sb-notes">{classFeatures}</p>
-        </Section>
+        </SheetSection>
       )}
       {feats.length > 0 && (
-        <Section title="Feats">
+        <SheetSection title="Feats" count={feats.length} folds={folds}>
           {feats.map((f, i) => (
             <Entry key={i} name={f.name} note={f.note} text={f.description} />
           ))}
-        </Section>
+        </SheetSection>
       )}
-      <Spells spells={spells} {...ticks} />
+      <Spells spells={spells} folds={folds} {...ticks} />
       {sheet.unreadFields.length > 0 && (
-        <Section title="Not read">
+        <SheetSection title="Not read" count={sheet.unreadFields.length} folds={folds}>
           <p className="muted small">These fields of the PDF are missing or hold something unexpected (N is any number). Look them up on the sheet itself.</p>
           <ul className="cs-unread">
             {sheet.unreadFields.map((field) => (
               <li key={field}>{field}</li>
             ))}
           </ul>
-        </Section>
+        </SheetSection>
       )}
     </article>
+  )
+}
+
+/** A part of the sheet under its bar. */
+function SheetSection({ title, count, folds, children }: { title: SheetFold; count?: number; folds: SheetFolds; children: ReactNode }) {
+  const open = folds.isOpen(title)
+  return (
+    <section className="sb-section" aria-label={title}>
+      <h4>
+        <FoldBar title={title} count={count} open={open} onFold={() => folds.toggle(title)} />
+      </h4>
+      {open && <div className="cs-section-body">{children}</div>}
+    </section>
   )
 }
 
@@ -136,19 +156,19 @@ function Entry({ name, note, text }: { name: string; note: string | null; text: 
 }
 
 /** What the PC always has by why it has it, then what a prepared caster picks from, folded. */
-function Spells({ spells: { known, canPrepare }, ...ticks }: { spells: SheetSpells } & Omit<CanPrepareProps, 'spells'>) {
+function Spells({ spells: { known, canPrepare }, folds, ...ticks }: { spells: SheetSpells; folds: SheetFolds } & Ticks) {
   if (!known.length && !canPrepare.length) return null
   const groups = SPELL_GROUPS.map((group) => ({ group, spells: known.filter((s) => s.group === group) })).filter(({ spells }) => spells.length)
   return (
-    <Section title="Spells">
+    <SheetSection title="Spells" count={known.length + canPrepare.length} folds={folds}>
       {groups.map(({ group, spells }) => (
         <div key={group}>
           <h5>{GROUP_TITLES[group]}</h5>
           <SpellLevels spells={spells} levels={group !== 'cantrip'} />
         </div>
       ))}
-      {canPrepare.length > 0 && <CanPrepare spells={canPrepare} {...ticks} />}
-    </Section>
+      {canPrepare.length > 0 && <CanPrepare spells={canPrepare} open={folds.isOpen('Can prepare')} onFold={() => folds.toggle('Can prepare')} {...ticks} />}
+    </SheetSection>
   )
 }
 

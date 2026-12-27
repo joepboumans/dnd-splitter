@@ -13,7 +13,8 @@ of the Effect Marker you just selected. The Dock at the top right has a button f
 Markers), the Combat Tracker, Library, Notes, Table View settings, File and Help. On this Map, the Library and the Notes
 open under it, one at a time, and so do the details of the Area you select, until you deselect it. The Combat column on
 the left holds the Combat Tracker, with the Details of the selected Token or PC under it, or during Combat whose turn it
-is. The Map tabs are right of it. The Send box at the bottom right holds Revert,
+is; closed during Combat, it leaves a small bar with whose turn it is and Next turn. It can be as wide as the room beside
+the Hotbar, so that whole names and action lines fit. The Map tabs are right of it. The Send box at the bottom right holds Revert,
 Send and the Table Zoom, amber when it is not 1×. Hover an icon to see its name,
 shortcut and how to use it. The **Help** button (? icon) at the end of the Dock, or the `?` key, lists every shortcut and mouse control; Esc, `?` again or a click outside closes it.
 
@@ -116,8 +117,9 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
 11. Do your players use More Purple More Better character sheets? Select a PC in the Combat Tracker and press **Import
     sheet…** in its Details, or press **PC from sheet…** under Add PC to make a PC from the PDF; during Combat that
     PC joins it, with the cursor in its initiative box. Players never see any of it. The Details then show the PC's
-    Combat options first, in and out of Combat, and the rest of the Character Sheet below them. On the PC's turn, with
-    nothing selected, the Turn box under the Combat Tracker shows the same Combat options, above any Legendary and Lair actions.
+    Combat options first, in and out of Combat, and the rest of the Character Sheet below them: its saves and attacks open,
+    and Skills, Class features, Feats and Spells each a bar that opens on a click. On the PC's turn
+    the Turn box under the Combat Tracker shows the same Combat options, above any Legendary and Lair actions.
     - **Charges.** The Combat options are the PC's spell slots, actions, bonus actions, reactions and other limited-use
       features, each with its Charges and when they come back. Up to 6 Charges are round pips: click one to spend, click the
       last filled one to restore it. More than 6 are a number of what is left, with − and + and a box to type in. Spent
@@ -129,7 +131,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
       rests all PCs at once, as one Undo step.
     - **Spells.** The PC's spells are small buttons by level under their casting time; click one for its range, save, duration
       and description, and again (or press Esc) to close it. Spells that take a minute or longer are not among them, nor are
-      those the PC only could prepare until you tick them: open **Can prepare** under Spells and tick what the player prepared
+      those the PC only could prepare until you tick them: open **Spells**, then **Can prepare**, and tick what the player prepared
       today. The Project keeps the ticks between Combats, and a Re-import keeps those of spells still on the list. When the
       sheet gives no casting time for a spell, the Combat options say one is missing.
     - **Place.** A spell that is built in or in your Library also has a crosshair, **Place**: its area follows the mouse until

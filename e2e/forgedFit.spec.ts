@@ -103,9 +103,13 @@ test('ability modifiers stand all beside or all under their scores, inside their
       const library = libraryDrawer(dm)
       await row.click()
       await eachSize(app, dm, async (size) => {
-        await expectCells(detail, false)
+        await expectCells(detail, true)
         await save(dm, `abilities-${size}`)
       })
+      // As wide as the Details were at first until #392, there is room beside every score.
+      await setDetailsWidth(dm, 440)
+      await expectCells(detail, false)
+      await save(dm, 'abilities-wide')
       await setDetailsWidth(dm, 280)
       await expectCells(detail, true)
       await save(dm, 'abilities-narrowest')
@@ -128,7 +132,7 @@ test('ability modifiers stand all beside or all under their scores, inside their
   }
 })
 
-test('the narrowest Details show their whole HP row: HP, Max and Temp together, under the ±HP box (#420)', () =>
+test('the Details show their whole HP row at every width: HP, Max and Temp together, beside the ±HP box or, where they are too narrow for that, under it (#420)', () =>
   withApp(async (app, dm) => {
     await titanOnAMap(dm)
     await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name: 'Titan 1', exact: true }).click()
@@ -137,17 +141,26 @@ test('the narrowest Details show their whole HP row: HP, Max and Temp together, 
     const change = detail.getByRole('textbox', { name: 'Damage or heal Titan 1' })
     await expect(numbers).toHaveCount(3)
     const top = async (field: Locator) => (await field.boundingBox())!.y
-    await eachSize(app, dm, async () => {
-      expect(await tops(numbers)).toBe(1)
-      expect(Math.abs((await top(change)) - (await top(numbers.first())))).toBeLessThan(25)
-    })
-    await setDetailsWidth(dm, 280)
     const panel = selectedDetailsBox(dm)
-    await expect(panel).toHaveCSS('width', '280px')
-    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
-    expect(await tops(numbers)).toBe(1)
-    expect((await change.boundingBox())!.width).toBeGreaterThanOrEqual(50)
-    expect((await top(numbers.first())) - (await top(change))).toBeGreaterThan(25)
+    /** All of it in the panel, the three numbers on one line, and the ±HP box on that too or above it. */
+    const expectWhole = async (width: number, beside: boolean) => {
+      await expect(panel).toHaveCSS('width', `${width}px`)
+      expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      expect(await pastRight(numbers.last(), panel.locator('.panel-body'))).toBeLessThan(0.5)
+      expect(await tops(numbers)).toBe(1)
+      expect((await change.boundingBox())!.width).toBeGreaterThanOrEqual(50)
+      const under = (await top(numbers.first())) - (await top(change))
+      if (beside) expect(Math.abs(under)).toBeLessThan(25)
+      else expect(under).toBeGreaterThan(25)
+    }
+    await eachSize(app, dm, async (size) => {
+      await expectWhole(340, false)
+      await save(dm, `hp-${size}`)
+    })
+    await setDetailsWidth(dm, 440)
+    await expectWhole(440, true)
+    await setDetailsWidth(dm, 280)
+    await expectWhole(280, false)
     await save(dm, 'hp-narrowest')
   }))
 

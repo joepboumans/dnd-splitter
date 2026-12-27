@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { bottom, box, right as rightOf, type Box } from './boxes'
-import { closeLibrary, closeNotes, combatColumn, combatColumnResizer, hotbar, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, onThisMapResizer, closeOnThisMap, pickTool, sendBox, sendWarning, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox } from './dmPanels'
+import { closeLibrary, closeNotes, combatColumn, combatColumnResizer, hotbar, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, onThisMapResizer, closeOnThisMap, pickTool, sendBox, sendWarning, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox, detailsTab } from './dmPanels'
 import { mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -138,8 +138,8 @@ for (const size of SIZES)
         const id = await addGoblin(dm, 625, 375)
         await expect(tracker(dm)).toBeVisible()
         await stays('Combat Tracker open')
-        await dragBy(dm, combatColumnResizer(dm), -100)
-        await expect.poll(async () => (await box(tracker(dm))).width).toBeCloseTo(340, 0)
+        await dragBy(dm, combatColumnResizer(dm), -20)
+        await expect.poll(async () => (await box(tracker(dm))).width).toBeCloseTo(320, 0)
         await stays('Combat column narrower')
 
         const [token] = await onScreen(dm, [{ x: 625, y: 375 }])
@@ -147,7 +147,7 @@ for (const size of SIZES)
         await expect(selectedDetails(dm)).toContainText('Goblin 1')
         await stays('Details open')
         if (shots) await dm.screenshot({ path: `${shots}/details-${view}-${size[0]}.png` })
-        await dragBy(dm, combatColumnResizer(dm), -40)
+        await dragBy(dm, combatColumnResizer(dm), -20)
         await expect.poll(async () => (await box(selectedDetailsBox(dm))).width).toBeCloseTo(300, 0)
         await stays('Combat column narrower with Details')
         await dm.keyboard.press('Escape')
@@ -211,7 +211,8 @@ test('a Map that opens with the Combat column is fitted clear of the Send box, w
     await expect(tracker(dm)).toBeVisible()
     await dm.keyboard.press('t')
     await expect(tracker(dm)).toHaveCount(0)
-    // It opens at the same moment as the Map, at its default width.
+    // It opens at the same moment as the Map, so wide that the Send box has no room beside the Hotbar.
+    await setDetailsWidth(dm, 360)
     await dm.keyboard.press('t')
     await importMap(dm, 'Cellar')
     await expect(tabs(dm)).toContainText('Cellar')
@@ -281,7 +282,7 @@ test('a click on the row of a Token on another Map opens that Map with the Token
     await setDetailsWidth(dm, 280)
     await row(dm, 'Goblin 1').click()
     await expect(dm.locator('.map-tab.open')).toContainText('Demo')
-    await expect(selectedDetails(dm)).toContainText('Goblin 1')
+    await expect(detailsTab(dm)).toHaveText('Goblin 1')
     await expect.poll(async () => {
       const t = await tokenBox(dm, 25, 125)
       const column = await box(combatColumn(dm))
@@ -349,6 +350,8 @@ test('clicks, wheels and drags between the panels reach the Map; those on a pane
 test('a Token pressed where its Details open stays under the pointer, and lands where it is let go', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1600, 1000])
+    // Wide enough to open over where the Token is dragged.
+    await setDetailsWidth(dm, 440)
     await addGoblin(dm, 325, 225)
     await expect(tracker(dm)).toBeVisible()
     const before = await mapNow(dm)

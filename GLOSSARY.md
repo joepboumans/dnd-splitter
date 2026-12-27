@@ -283,7 +283,7 @@ _Avoid_: Creature, entity, unit
 A copy of what a player's More Purple More Better sheet holds (stats, saves, skills, attacks, features and spells),
 attached to a PC so the DM can read it in its Details. The DM imports it from the sheet's PDF and imports it again
 when the player levels up; the Charges spent and the spells the DM ticked as prepared stay. Players never see it here;
-they keep their own sheets. It has no HP to track.
+they keep their own sheets. It has no HP to track. Its sections fold to bars with a count; saves and attacks are open at first.
 _Avoid_: Stat Block (which is a monster's), character, PC sheet
 
 **Charge**:
@@ -376,23 +376,35 @@ _Avoid_: Ally, neutral, companion
 **Combat Tracker**:
 The list at the top of the Combat column on the DM View, with a row for every Token and PC, at all times. During Combat it
 is the turn order, with the Round in its header and Previous and Next turn at its foot (ADR-0015, ADR-0033, ADR-0038).
+A row is one line with initiative, name, AC and HP; under it a monster has its six saves and its reaction.
+Closed during Combat, it leaves the Turn bar.
 _Avoid_: Tracker Bar, initiative list, Tokens list
 
 **Turn box**:
 The box under the Combat Tracker in the Combat column during Combat that shows what the DM can do this turn: the active
-Combatant, its Actions and Traits, one line each, or for a PC its Combat options, and every Legendary and Lair action,
-one line each. The Details take its place while something is selected; a turn change never selects anything (ADR-0024,
-ADR-0038).
+Combatant with its Conditions, its Actions and Traits, one line each, or for a PC its Combat options, and every Legendary and Lair action,
+one line each. Traits, Legendary and Lair fold to a bar with their count; the DM opens them, and Legendary opens by itself
+on a turn without Actions or Combat options, Lair on the Lair's turn. While something is selected it shares its place
+with the Details, each in a tab; a turn change changes neither the selection nor the open tab (ADR-0024, ADR-0038).
 _Avoid_: Turn banner, turn card, action bar
 
+**Turn bar**:
+The small bar at the top of the Combat column during Combat while the Combat Tracker is closed: whose turn it is, Previous
+and Next turn, and a button that opens the tracker. The Turn box is closed with the tracker; the Details still open, under
+the bar (ADR-0038).
+_Avoid_: Mini tracker, turn banner
+
 **Combat column**:
-The one panel on the left of the DM View: the Combat Tracker, and under it the Turn box or the Details. With the Combat
-Tracker closed it holds only the lower part, and goes when there is none (ADR-0038).
+The one panel on the left of the DM View: the Combat Tracker, and under it the Turn box or the Details,
+during Combat in two tabs while there are both. With the Combat
+Tracker closed it holds the Details of what is selected, under the Turn bar during Combat, and goes when there is neither.
+The DM drags its right edge, from 280 px until just before the Hotbar (ADR-0038).
 _Avoid_: Left panel, sidebar
 
 **Details**:
 The part of the Combat column for the selected Token or Combatant: its full Stat Block, or a PC's Character Sheet, and the
-controls a row has no room for. It takes the Turn box's place until the DM deselects (ADR-0038).
+controls a row has no room for. During Combat it has a tab beside the turn's until the DM deselects, and folds the name,
+colour, hide, delete and move to a bar (ADR-0038).
 _Avoid_: Detail window (the window it replaced), selection panel, Combatant panel, expanded row
 
 **Start combat screen**:

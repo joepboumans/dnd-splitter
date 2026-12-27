@@ -124,7 +124,6 @@ export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<vo
  * then fitted beside the tracker, which would otherwise open over it with the first Token.
  */
 export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
-  await dm.evaluate(() => window.dndSplitter.setPanelWidth('combatTracker', 280))
   await setDetailsWidth(dm, 280)
   const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
   if (!(await tracker.isVisible())) {

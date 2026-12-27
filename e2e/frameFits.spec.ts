@@ -4,9 +4,10 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import {
-  aboveHotbar, combatColumn, libraryDrawer, notesDrawer, onThisMap, openEffectMarkers, openLibrary, openNotes, openOnThisMap, openTableViewSettings, pickEffectMarkerTool, pickTool,
-  selectArea, selectedArea, selectedDetails, sendBox, sendWarning, setDetailsWidth, tableZoom, toolOptions, turnBox, underDock,
+  aboveHotbar, clearSelection, combatColumn, libraryDrawer, notesDrawer, onThisMap, openEffectMarkers, openLibrary, openNotes, openOnThisMap, openTableViewSettings, panelButton, pickEffectMarkerTool, pickTool,
+  selectArea, selectedArea, selectedDetails, sendBox, sendWarning, setDetailsWidth, tableZoom, toolOptions, turnBar, turnBox, underDock,
 } from './dmPanels'
+import { turnTo } from './dragonFight'
 import { mapFollowed, resizeDm, settled, showTableViewWindow, startCombat, unsent, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -182,7 +183,22 @@ for (const size of SIZES)
               await expect(selectedDetails(dm)).toBeVisible()
               await pickTool(dm, 'Table View')
               await expectFits(dm, `${under}, with the Details`)
+              // With the Combat Tracker closed the Turn bar has the turn, over the Details and alone.
+              await turnTo(dm, `Ser ${LONG}`)
+              await panelButton(dm, 'Combat Tracker').click()
+              await expect(turnBar(dm)).toContainText(`Ser ${LONG}`)
+              await expect(selectedDetails(dm)).toBeVisible()
+              await expectFits(dm, `${under}, with the Turn bar and the Details`)
               await pickTool(dm, 'Select')
+              await clearSelection(dm).click()
+              await expect(selectedDetails(dm)).toHaveCount(0)
+              await expectFits(dm, `${under}, with the Turn bar`)
+              await pickTool(dm, 'Fog')
+              await expectFits(dm, `${under}, with the Turn bar and Fog`)
+              await save(dm, `fits-turn-bar-${slug(under)}-${size[0]}`)
+              await pickTool(dm, 'Select')
+              await panelButton(dm, 'Combat Tracker').click()
+              await expect(turnBox(dm)).toBeVisible()
             }
             if (under === 'a selected Area') return
             // An Effect Marker's Map box: selected in its list, then what was open opens again.
@@ -228,7 +244,7 @@ test('at 1280x800 the panels keep clear of each other however wide the DM drags 
       await eightInCombat(dm)
       await openNotes(dm)
       await pickTool(dm, 'Fog')
-      for (const column of [280, 440, 700]) {
+      for (const column of [280, 340, 700]) {
         await setDetailsWidth(dm, column)
         await pickTool(dm, 'Fog')
         for (const notesWidth of [280, 1600]) {

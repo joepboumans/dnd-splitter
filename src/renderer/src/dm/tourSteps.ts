@@ -14,7 +14,7 @@ export const TOUR: TourStep[] = [
   { at: '.send-box', title: 'The Send box', text: 'Change as much as you like; players only see it when you Send. Point at the count to read what is unsent. Revert throws your changes away. The Table Zoom is here too, amber when it is not 1×.' },
   { at: '.dock [aria-label="Library"]', title: 'Monsters', text: 'Search the Library and place monsters as Tokens.' },
   // The Combat Tracker itself once it is open, as it is with the sample.
-  { at: '.combat-tracker, .dock [aria-label="Combat Tracker"]', title: 'Combat', text: 'The Combat Tracker opens on the left: initiative, HP, Conditions and turns. Start combat from its header. Under it are the Details of what you select, or whose turn it is.' },
+  { at: '.combat-tracker, .dock [aria-label="Combat Tracker"]', title: 'Combat', text: 'The Combat Tracker opens on the left: initiative, HP, Conditions and turns. Start combat from its header. Under it are the Details of what you select, and in Combat whose turn it is. Drag its right edge to make it wider.' },
   { at: '.dock [aria-label="Help"]', title: 'Lost?', text: 'Every shortcut is listed under Help (?). You can take this tour again from there.' },
 ]
 

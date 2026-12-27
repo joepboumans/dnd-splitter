@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { DARK, MAP_ROLES, type Theme } from '../src/shared/theme'
-import { openEffectMarkers, openFile, pickEffectMarkerTool, selectedDetails, openTableViewSettings } from './dmPanels'
+import { openEffectMarkers, openFile, pickEffectMarkerTool, selectedDetails, openTableViewSettings, unfoldDetails } from './dmPanels'
 import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 import { coloursIn, hex, onScreen, pixelsAt } from './pixels'
@@ -119,6 +119,7 @@ test('the Theme colours the Map on both screens at once, without Send, an Unsent
 
     // So does the colour field of a Token nobody coloured.
     await dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name: 'Ogre 1', exact: true }).locator('.row-name').click()
+    await unfoldDetails(dm)
     const field = selectedDetails(dm).getByLabel('Colour', { exact: true })
     await expect(field).toHaveValue(DEFAULT.token)
     await pickTheme(dm, 'Dark')

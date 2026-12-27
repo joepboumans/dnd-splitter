@@ -227,39 +227,72 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
    own would not limit the rows. */
 .combat-column-card { flex: none; box-sizing: content-box; display: grid; grid-auto-rows: minmax(0, max-content); overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-box); }
 .combat-column > .panel-resizer { position: absolute; top: 0; bottom: 0; right: -4px; margin: 0; }
-.combat-tracker + * { border-top: 1px solid var(--line); }
+:is(.combat-tracker, .turn-bar) + * { border-top: 1px solid var(--line); }
+/* With the Combat Tracker closed during Combat: whose turn it is and the turn buttons, on one line (#390). */
+.turn-bar { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--accent-soft); }
+.turn-bar > button { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.turn-bar > .icon { padding: 5px; }
+.turn-bar-who { flex: 1; min-width: 0; line-height: 1.25; }
+.turn-bar-who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn-bar-name { font-family: var(--font-heading); font-weight: 700; }
+/* The turn's tab and the Details', while there are both (#391). A short name keeps its whole width and a long one takes the
+   rest, on two lines when it needs them. */
+.combat-tabs { min-width: 0; display: flex; gap: 2px; padding: 4px 6px 0; background: var(--bg); }
+.combat-tab { flex: 1 1 0; min-width: 0; max-width: max-content; display: flex; align-items: center; border-radius: var(--radius-control) var(--radius-control) 0 0; border-top: 2px solid transparent; color: var(--muted); }
+.combat-tab.open { background: var(--accent-soft); border-top-color: var(--accent); color: var(--text); }
+.combat-tab button { border: 0; background: none; color: inherit; }
+.combat-tab button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.combat-tab > [role='tab'] { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 5px; padding: 3px 8px 5px; font-size: 12px; line-height: 15px; text-align: left; }
+.combat-tab > [role='tab']:hover { color: var(--text); }
+.combat-tab svg { flex: none; }
+.combat-tab-name { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: clip; overflow-wrap: break-word; }
+.combat-tab-close { flex: none; display: inline-flex; padding: 4px; }
+.combat-tabs + .details .panel-body { padding-top: 8px; }
+/* What the Details fold during Combat: a quiet line. */
+.details-fold { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none; color: var(--muted); font-size: 12px; text-align: left; }
+.details-fold:hover { color: var(--text); }
 /* The Details, in the Turn box's place: they scroll whole. */
 .details { min-height: 0; overflow-y: auto; background: var(--panel); }
 .details > .panel { border-bottom: 0; }
 /* The Turn box (ADR-0024): its lines scroll under the Who. */
 .turn-box { min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--banner); }
-.turn-who { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.turn-who { flex: none; padding: 5px 12px 4px; border-bottom: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--accent-soft); }
 .turn-lines { overflow-y: auto; min-height: 0; padding-bottom: 4px; }
 .turn-name { font-size: 16px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
 .turn-name svg { flex: none; color: var(--accent); }
 .turn-who.lair .turn-name svg { color: var(--heading); }
 /* Actions, Traits or Combat options below continue the Who's card, so no line cuts it. */
 .turn-who:has(+ .turn-lines > :is(.turn-section:is(.actions, .traits), .turn-options:not(:empty)):first-child) { border-bottom: none; }
-.turn-stats { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 0; font-size: 13px; }
-.turn-conditions { margin: 4px 0 0; }
+.turn-stats { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; margin: 1px 0; font-size: 13px; }
+.turn-stats .hp-box { padding: 1px 4px; }
+/* Its Conditions go beside the speed, each to the next line where it does not fit (#392). */
+.turn-stats > .turn-conditions { display: contents; }
 /* Meaning colour, not a Theme role: amber marks a Condition that ends this turn. */
 .condition-chip.ends-this-turn { border: 1px solid #e0a03a; color: #f3c27a; }
-.turn-section { padding: 2px 10px 4px; }
+.turn-section { padding: 1px 10px 2px; }
 .turn-section h4 { height: 22px; margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; display: flex; gap: 8px; align-items: center; }
 .turn-section h4 .used-tick { text-transform: none; letter-spacing: 0; }
+/* A section that folds, here (#390) and in a PC's Character Sheet (#393): the button is its whole heading, the title left and the count right. The Lair's Used lies on it, right after the title. */
+h4:has(> .fold-bar) { display: grid; grid-template-columns: auto auto 1fr; column-gap: 6px; }
+.fold-bar { grid-area: 1 / 1 / 2 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.fold-bar:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.fold-bar + .used-tick { grid-area: 1 / 2; align-self: center; }
+.fold-title, .fold-count { display: inline-flex; align-items: center; gap: 6px; }
+.fold-count { grid-column: 3; justify-self: end; gap: 4px; }
 /* On a heading bar only the bar's own text colour is readable, for the edge too: the line-through alone marks it used. */
 .turn-section h4 button.used-tick, .turn-section h4 button.used-tick[aria-pressed='true'] { color: inherit; border-color: currentColor; }
 /* The active Combatant's own parts continue its card; Legendary and Lair get heading bars in their colour after a divider. */
 .turn-section:is(.actions, .traits) { border-left: 4px solid var(--accent); background: var(--accent-soft); }
 .turn-section:is(.actions, .traits) h4 { color: var(--accent); }
-:is(.turn-section:is(.actions, .traits), .turn-options:not(:empty)) + .turn-section:is(.legendary, .lair) { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
+:is(.turn-section:is(.actions, .traits), .turn-options:not(:empty)) + .turn-section:is(.legendary, .lair) { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 4px; }
 /* A PC's Combat options, as in its Details, with the headings and text size of this box. */
 .turn-options:not(:empty) { padding: 2px 10px 4px; border-left: 4px solid var(--accent); background: var(--accent-soft); }
 .turn-options .combat-options { margin: 0; border: 0; padding: 0; font-size: 12px; }
 .turn-options .combat-options .sb-section { margin-top: 4px; }
 .turn-options .combat-options .sb-section h4 { margin: 0; padding: 0; border: 0; font-size: 11px; line-height: 22px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
 .turn-section:is(.legendary, .lair) { padding-left: 0; padding-right: 0; }
-.turn-section:is(.legendary, .lair) h4 { gap: 6px; padding: 0 10px; color: var(--bg); }
+.turn-section:is(.legendary, .lair) h4 { color: var(--bg); }
+.turn-section:is(.legendary, .lair) .fold-bar { padding: 0 10px; }
 .turn-section:is(.legendary, .lair) > :not(h4) { margin: 0 10px; }
 .turn-section.legendary h4 { background: var(--gold); }
 .turn-section.lair h4 { background: var(--heading); }
@@ -473,10 +506,15 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .sheet-button, .pc-from-sheet { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
 .pc-from-sheet { margin-top: 6px; }
 .pc-character-sheet .ended-notice { margin: 0; }
-.sheet-source, .character-sheet { overflow-wrap: anywhere; }
+.pc-character-sheet { overflow-wrap: anywhere; }
 .rest-buttons button { display: inline-flex; align-items: center; gap: 4px; }
 /* A long sheet's scrollbar narrows the window: the PC's name box gives way instead of sticking out. */
 .pc-details > .field { min-width: 0; }
+/* Its sections fold to bars, close together so that they fit under the open ones. */
+.character-sheet .sb-section { margin-top: 4px; }
+.character-sheet .sb-section h4 { height: 24px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-chip); background: var(--panel-2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.character-sheet .fold-bar { padding: 0 8px; }
+.cs-section-body { padding: 4px 0 6px; }
 .character-sheet h3 { margin: 0; font-size: 19px; color: var(--heading); }
 .cs-class { margin: 0; }
 .stat-block .cs-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
@@ -539,29 +577,31 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 /* The combat tracker (ADR-0013). */
 /* The Combat Tracker (ADR-0015): tops the Combat column; one row per Token and PC, the turn order during Combat. With few rows
    it keeps room for its header's menus, which drop inside it. The row of the turn scrolls clear of the header and the turn buttons. */
-.combat-tracker { display: flex; flex-direction: column; min-height: min(340px, 40vh); overflow-y: auto; scroll-padding: 48px 0 60px; background: var(--panel); }
+.combat-tracker { display: flex; flex-direction: column; min-height: min(340px, 40vh); overflow-y: auto; scrollbar-width: thin; scroll-padding: 48px 0 60px; background: var(--panel); container: tracker / inline-size; }
 .combat-tracker .ended-notice { margin: 0 8px 6px; }
 /* One row (ADR-0033), down to the tracker's narrowest 280 px. Sticky, so the menus below drop inside it. */
 .tracker-header { display: flex; align-items: center; gap: 3px; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; background: var(--panel); }
 .tracker-header-gap { flex: 1; }
 .tracker-header button.icon, .tracker-menu > summary { padding: 4px 5px; }
 /* Fixed at the tracker's foot during Combat: Previous, then a wide Next turn button. */
-.tracker-foot { position: sticky; bottom: 0; z-index: 3; margin-top: auto; display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); background: var(--panel); }
-.tracker-foot .primary { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-weight: 600; padding: 8px; }
+.tracker-foot { position: sticky; bottom: 0; z-index: 3; margin-top: auto; display: flex; gap: 6px; padding: 5px 8px; border-top: 1px solid var(--line); background: var(--panel); }
+.tracker-foot .primary { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-weight: 600; padding: 5px; }
 .tracker-round { font-weight: 600; white-space: nowrap; }
-.tracker-rows { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 3px; }
+.tracker-rows { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 2px; }
 .tracker-empty { margin: 8px; }
-.tracker-row { padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--radius-chip); background: var(--panel-2); cursor: pointer; user-select: none; }
+/* Short rows (#389): a line of numbers, then the saves, the reaction and the Conditions side by side as far as they fit. */
+.tracker-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 1px 5px 2px; border: 1px solid var(--line); border-radius: var(--radius-chip); background: var(--panel-2); cursor: pointer; user-select: none; }
 .tracker-row:hover { border-color: var(--muted); }
 .tracker-row.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: var(--accent-soft); }
 .tracker-row.selected { outline: 2px solid var(--gold); outline-offset: 1px; }
 .tracker-row.turn:not(.active) { border-color: var(--accent); }
 .tracker-row.in-group { margin-left: 12px; }
-.group-header { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border: 1px dashed var(--line); border-radius: var(--radius-chip); color: var(--muted); }
+.group-header { display: flex; align-items: center; gap: 6px; padding: 0 6px; border: 1px dashed var(--line); border-radius: var(--radius-chip); color: var(--muted); }
 .group-header.turn { border-color: var(--accent); color: var(--text); }
 .group-header .group-name { flex: 1; min-width: 0; background: transparent; border: 1px solid transparent; font-weight: 600; color: inherit; }
 .group-header .group-name:hover, .group-header .group-name:focus { border-color: var(--line); }
 .group-header .row-init .initiative { width: 3.2em; }
+.tracker-rows .group-header :is(input, button) { padding-top: 2px; padding-bottom: 2px; }
 .tracker-row.dead { opacity: 0.5; }
 .tracker-row.dead .row-name { text-decoration: line-through; }
 /* The Grip a row or Group is dragged by, and the drag itself (ADR-0018): the lifted row follows the pointer with a
@@ -583,9 +623,16 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .drag-grip:active { cursor: grabbing; }
 .tracker-row.lair .chip-face, .tracker-row.lair .row-name { color: var(--heading); }
 .tracker-row.pc .row-name { font-style: italic; }
-.tracker-row .saves-line { margin: 2px 0 0; color: var(--muted); }
-.tracker-row .condition-chips { margin-left: 0; }
-.tracker-row-main { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tracker-row .saves-line { margin: 0; font-size: 11px; line-height: 1.4; letter-spacing: -0.2px; color: var(--muted); }
+.tracker-row .condition-chips { margin: 1px 0; }
+.tracker-row .condition-chip { line-height: 1.3; }
+.tracker-row .chip-remove { display: inline-flex; }
+/* It wraps only where the name would be all but gone: at 280 px with temporary HP or "new". */
+.tracker-row-main { flex: 1 0 100%; min-width: 0; min-height: 24px; display: flex; align-items: center; gap: 0 5px; flex-wrap: wrap; }
+/* A PC and the Lair have no saves: what else their row has goes on its one line, as long as the name keeps some room. */
+.tracker-row:is(.pc, .lair) .tracker-row-main { flex: 1 1 140px; }
+.tracker-row .hp-box { width: 40px; padding: 1px 4px; }
+.tracker-row .row-name { flex-basis: 44px; }
 .tracker-row.new { border-color: var(--gold); }
 .row-new { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-ink); background: var(--gold); border-radius: var(--radius-chip); padding: 0 4px; }
 
@@ -616,8 +663,21 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .row-init { width: 24px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
 .row-name { flex: 1 1 56px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-ac { font-size: 12px; white-space: nowrap; color: var(--muted); }
-.tracker-row-foot { display: flex; align-items: center; gap: 6px; }
-.tracker-row-foot .used-tick { margin: 2px 0 0 auto; }
+.tracker-row-foot { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.tracker-row-foot .saves-line { flex: 0 1 auto; min-width: 0; }
+.tracker-row-foot > button.small { font-size: 11px; line-height: 1.3; padding: 1px 3px; }
+/* Near the narrowest column, with its scroll bar, a dragon's numbers still fit their one line, and its saves theirs with its reaction and +. */
+@container tracker (max-width: 310px) {
+  .tracker-rows { padding: 4px 3px; }
+  .tracker-row { padding: 1px 3px 2px; }
+  .tracker-row-main { column-gap: 3px; }
+  .tracker-row .row-init { width: 18px; }
+  .tracker-row .chip-face { width: 20px; height: 20px; }
+  .tracker-row .saves-line { font-size: 10.5px; letter-spacing: -0.4px; }
+  .tracker-row-foot { column-gap: 2px; }
+  .tracker-row .row-add-condition { width: 14px; }
+  .tracker-row .used-tick { padding: 0 3px; }
+}
 .not-in-combat { border-top: 1px solid var(--line); }
 .not-in-combat > summary { cursor: pointer; padding: 6px 8px; color: var(--muted); font-size: 12px; }
 .chip-face { width: 24px; height: 24px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--chip); color: var(--muted); flex: none; }
@@ -703,15 +763,17 @@ button.toggle.concentration[aria-pressed='true'] { background: var(--concentrati
 .conditions-box-step { display: flex; flex-direction: column; gap: 6px; }
 .conditions-box-duration { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-control); }
 :is(.map-box, .conditions-box-duration) input[type='number'].rounds { flex: none; width: 76px; }
-/* A Combat Tracker row's +: there on hover, selection or keyboard focus; its space is always kept. */
-/* Its 24 px (with the gap) come off .row-name's basis, so a row wraps exactly as it did without it. */
-button.row-add-condition { opacity: 0; flex: none; width: 18px; height: 18px; padding: 0; }
-.tracker-row:hover .row-add-condition, .tracker-row.selected .row-add-condition, .tracker-row:focus-within .row-add-condition, .row-add-condition[aria-expanded='true'] { opacity: 1; }
+/* A Combat Tracker row's +: there on hover, selection or keyboard focus. Unseen it keeps its place, last beside the saves, so
+   nothing on the row moves and it never takes a click meant for the name. */
+button.row-add-condition { order: 1; opacity: 0; flex: none; width: 18px; height: 16px; padding: 0; }
+.row-add-condition svg { flex: none; }
+:is(.tracker-row:is(:hover, .selected, :focus-within) .row-add-condition, .row-add-condition[aria-expanded='true']) { opacity: 1; }
 .ended-notice { margin: 4px 0; padding: 4px 6px; border-radius: var(--radius-chip); background: var(--notice-bg); border-left: 3px solid var(--gold); font-size: 12px; }
 .hp-fields { gap: 8px; }
 .hp-field { display: flex; flex-direction: column; gap: 2px; }
 .hp-field input { width: 64px; }
 .saves-line strong { color: var(--heading); }
+.saves-line .save { white-space: nowrap; }
 /* A chip like the legendary pips: gold while free, dimmed and struck through once used. */
 .used-tick { font-size: 11px; line-height: 1.3; padding: 0 5px; border: 1px solid var(--gold); border-radius: var(--radius-round); background: transparent; white-space: nowrap; }
 /* Outranks the shared pressed-toggle fill: a used chip is struck through, not filled. */

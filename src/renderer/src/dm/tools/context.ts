@@ -19,6 +19,8 @@ export interface MapViewCallbacks {
   onMarkerSelect(markerId: string): void
   /** A click (or press, when it is the only one there) on a Token in the Select tool. */
   onTokenSelect(tokenId: string): void
+  /** That click ended without a drag, which a press does not know yet; on the selected Token too. */
+  onTokenClick(tokenId: string): void
   /**
    * A click in the Select tool on more than one Token or Effect Marker: open the Stack picker with `items` (in the
    * order to list them) at `screen`, the pointer's canvas point.

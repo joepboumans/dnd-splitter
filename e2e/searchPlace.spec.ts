@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { box, inside, right, windowBox, type Box } from './boxes'
-import { closeLibrary, libraryDrawer, openLibrary, openNotes, openTableViewSettings, pickTool, selectedDetails, toolButton } from './dmPanels'
+import { closeLibrary, combatTabs, detailsTab, libraryDrawer, openLibrary, openNotes, openTableViewSettings, pickTool, selectedDetails, toolButton, turnBox, turnTab } from './dmPanels'
 import { clickMap, mapPoint, openNarrowCombatTracker, resizeDm, settled, startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -150,6 +150,76 @@ test('in Combat with nothing selected, a Spell from Search all starts at the Tok
     await clickMap(dm, 455, 385)
     await expect.poll(placed).toMatchObject({ markers: ['Burning Hands'] })
     expect(await squaresFrom(placed, 105, 385)).toBeLessThanOrEqual(1.01)
+  }))
+
+test('in Combat, placing from Search all leaves the open tab and the selection alone; the area placed is selected, so the turn shows (#343, #391)', () =>
+  withApp(async (_app, dm) => {
+    const { placed } = await arena(dm)
+    await addMage(dm, 105, 385)
+    await addMage(dm, 105, 105)
+    await expect.poll(async () => (await placed()).tokens).toEqual(['Mage 1', 'Mage 2'])
+    await startCombat(dm)
+    await clickMap(dm, 105, 385)
+    await expect(detailsTab(dm)).toHaveText('Mage 1')
+    const start = async (name: string) => {
+      await searchFor(dm, name)
+      await dm.keyboard.press('Control+Enter')
+      await expect(searchBox(dm)).toHaveCount(0)
+      await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
+    }
+    /** Mage 1 is selected, with this tab open and its content under it. */
+    const onTab = async (tab: 'turn' | 'details') => {
+      await expect(detailsTab(dm)).toHaveText('Mage 1')
+      await expect(turnTab(dm)).toHaveAttribute('aria-selected', String(tab === 'turn'))
+      await expect(detailsTab(dm)).toHaveAttribute('aria-selected', String(tab === 'details'))
+      await expect(turnBox(dm)).toHaveCount(tab === 'turn' ? 1 : 0)
+      await expect(selectedDetails(dm)).toHaveCount(tab === 'details' ? 1 : 0)
+    }
+    /** Nothing with Details is selected: only the turn, without tabs. */
+    const onlyTheTurn = async () => {
+      await expect(combatTabs(dm)).toHaveCount(0)
+      await expect(turnBox(dm)).toBeVisible()
+      await expect(selectedDetails(dm)).toHaveCount(0)
+    }
+
+    // A Spell, from either tab: one Esc ends the placing, the next the selection.
+    for (const tab of ['details', 'turn'] as const) {
+      await clickMap(dm, 105, 385)
+      await onTab('details')
+      if (tab === 'turn') await turnTab(dm).click()
+      await start('Burning Hands')
+      await onTab(tab)
+      await dm.keyboard.press('Escape')
+      await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+      await onTab(tab)
+      await dm.keyboard.press('Escape')
+      await onlyTheTurn()
+    }
+
+    // Placed, its Effect Marker is selected in the caster's place.
+    await clickMap(dm, 105, 385)
+    await start('Burning Hands')
+    await clickMap(dm, 455, 385)
+    await expect.poll(placed).toMatchObject({ markers: ['Burning Hands'] })
+    expect(await squaresFrom(placed, 105, 385)).toBeLessThanOrEqual(1.01)
+    await onlyTheTurn()
+    await dm.keyboard.press('Escape')
+
+    // A Stat Block's Tokens join the fight without being selected; a click on one shows its Details.
+    await clickMap(dm, 105, 385)
+    await turnTab(dm).click()
+    await start('Goblin')
+    await onTab('turn')
+    await clickMap(dm, 595, 105)
+    await expect.poll(async () => (await placed()).tokens).toEqual(['Mage 1', 'Mage 2', 'Goblin 1'])
+    await onTab('turn')
+    // Esc leaves Place Token with nothing selected, as after the Library's Place.
+    await dm.keyboard.press('Escape')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    await onlyTheTurn()
+    await clickMap(dm, 595, 105)
+    await expect(detailsTab(dm)).toHaveText('Goblin 1')
+    await expect(detailsTab(dm)).toHaveAttribute('aria-selected', 'true')
   }))
 
 test('placing from Search all while placing starts over with the new item, and one Esc ends it (#343)', () =>
