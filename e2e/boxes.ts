@@ -27,3 +27,22 @@ export const themeColour = (page: Page, role: string): Promise<string> =>
   }, role)
 /** Whether `place`, or something in it, is on top at a page point. */
 export const onTopAt = (place: Locator, at: { x: number; y: number }) => place.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), at)
+/** What in `host` is wider than it, down to each word, or cut off by an element that hides what sticks out; empty when all fits. */
+export const cutOff = (host: Locator) =>
+  host.evaluate((host) => {
+    const edge = host.getBoundingClientRect()
+    const out: string[] = []
+    const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement!.checkVisibility()) continue
+      // Word by word: the spaces at the end of a line may hang over the edge, unseen.
+      for (const { 0: word, index } of node.textContent!.matchAll(/\S+/g)) {
+        const range = document.createRange()
+        range.setStart(node, index)
+        range.setEnd(node, index + word.length)
+        for (const r of range.getClientRects()) if (r.left < edge.left - 0.5 || r.right > edge.right + 0.5) out.push(word)
+      }
+    }
+    for (const e of host.querySelectorAll('*')) if (e.clientWidth > 0 && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1) out.push(`<${e.tagName} ${e.className}>`)
+    return out
+  })

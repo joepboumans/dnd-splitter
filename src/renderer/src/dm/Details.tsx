@@ -1,7 +1,7 @@
 // The Details (ADR-0038): in the Combat column, in the Turn box's place while a Token, PC or Lair is selected, which they show
 // in full; during Combat each has a tab (combatTabs.ts). Which one is decided in combatTrackerRules.ts; this only draws it.
 import { useContext, useEffect, useState, type ReactNode } from 'react'
-import { ArrowsClockwiseIcon, EyeIcon, EyeSlashIcon, FileArrowUpIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, EyeIcon, EyeSlashIcon, FileArrowUpIcon, IdentificationCardIcon, XIcon } from '@phosphor-icons/react'
 import { pdfName, type SheetChange } from '../../../core/characterSheet'
 import { sixSaves } from '../../../core/combat'
 import type { CombatantView, CombatView, DmViewModel, PcView, TokenChanges, TokenView } from '../../../core/types'
@@ -32,6 +32,8 @@ export interface DetailsProps {
   dispatch: Dispatch
   /** Runs an import of a PC's Character Sheet (#277) and shows the DM why one failed. */
   importSheet: (run: () => Promise<DispatchResponse>) => Promise<void>
+  /** Shows a PC's whole Character Sheet in a window (#402). */
+  onOpenSheet: (pcId: string) => void
   onClose: () => void
   /** Their tab names what is selected and has the ✕, so they have no title of their own. */
   tabbed: boolean
@@ -43,7 +45,7 @@ export interface DetailsProps {
 }
 
 /** The selected Token, PC or Lair: a PC's Combat options, the controls a Combat Tracker row has no room for, then a monster's Stat Block. */
-export function Details({ model, view, dispatch, importSheet, onClose, tabbed, unfolded, onFold, sheetFolds }: DetailsProps) {
+export function Details({ model, view, dispatch, importSheet, onOpenSheet, onClose, tabbed, unfolded, onFold, sheetFolds }: DetailsProps) {
   const combatant = view.combatant
   const kind = { token: '', pc: 'PC', lair: 'Lair' }[view.kind]
   const unsent = view.kind === 'token' && model.unsent.tokenIds.includes(view.token.id)
@@ -72,7 +74,7 @@ export function Details({ model, view, dispatch, importSheet, onClose, tabbed, u
       {view.kind === 'pc' && (
         <>
           <PcDetails model={model} pc={view.pc} inCombat={!!combatant} dispatch={dispatch} fold={fold} />
-          <PcCharacterSheet pc={view.pc} dispatch={dispatch} importSheet={importSheet} sheetFolds={sheetFolds} />
+          <PcCharacterSheet pc={view.pc} dispatch={dispatch} importSheet={importSheet} onOpenSheet={onOpenSheet} sheetFolds={sheetFolds} />
         </>
       )}
       {view.kind === 'lair' && view.combatant.lair && <LairList lair={view.combatant.lair} />}
@@ -235,7 +237,7 @@ function useSheetChange({ id, sheet }: PcView): SheetChange {
 }
 
 /** A PC's Character Sheet (#277), with the buttons that import it and ticks for its prepared spells; players never see it. */
-function PcCharacterSheet({ pc, dispatch, importSheet, sheetFolds }: { pc: PcView } & Pick<DetailsProps, 'dispatch' | 'importSheet' | 'sheetFolds'>) {
+function PcCharacterSheet({ pc, dispatch, importSheet, onOpenSheet, sheetFolds }: { pc: PcView } & Pick<DetailsProps, 'dispatch' | 'importSheet' | 'onOpenSheet' | 'sheetFolds'>) {
   const { sheet } = pc
   const change = useSheetChange(pc)
   const changed = change === 'changed'
@@ -259,6 +261,9 @@ function PcCharacterSheet({ pc, dispatch, importSheet, sheetFolds }: { pc: PcVie
         </p>
       )}
       <div className="row wrap">
+        <button className="sheet-button" onClick={() => onOpenSheet(pc.id)} title="Show the whole Character Sheet in a window over the Map, to read; it stays open until you close it">
+          <IdentificationCardIcon size={14} /> Open sheet
+        </button>
         <button className={`sheet-button${changed ? ' primary' : ''}`} disabled={busy} onClick={() => run(() => importSheet(() => api.reimportCharacterSheet(pc.id)))} title="Read the PDF again, after a level up; it replaces this Character Sheet">
           <ArrowsClockwiseIcon size={14} /> {busy ? 'Reading the sheet…' : 'Re-import'}
         </button>
@@ -279,9 +284,8 @@ function PcCharacterSheet({ pc, dispatch, importSheet, sheetFolds }: { pc: PcVie
       <CharacterSheetView
         pcName={pc.name}
         sheet={sheet}
-        folds={sheetFolds}
-        prepared={pc.tracking?.prepared ?? []}
-        onPrepare={(spell, prepared) => void dispatch({ type: 'setSpellPrepared', pcId: pc.id, spell, prepared })}
+        tracking={pc.tracking}
+        details={{ folds: sheetFolds, onPrepare: (spell, prepared) => void dispatch({ type: 'setSpellPrepared', pcId: pc.id, spell, prepared }) }}
       />
     </div>
   )

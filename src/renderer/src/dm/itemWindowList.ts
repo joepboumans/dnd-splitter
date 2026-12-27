@@ -18,17 +18,23 @@ export interface LibraryItem {
   id: string
 }
 
-/** What to open: a Note or image by its path, or a Library item. */
-export type OpenItem = { path: string } | LibraryItem
+/** A PC's Character Sheet an Item window shows (#402), by the PC's id: no item of the Vault. */
+export interface SheetItem {
+  kind: 'Character Sheet'
+  id: string
+}
+
+/** What to open: a Note or image by its path, a Library item or a Character Sheet. */
+export type OpenItem = { path: string } | LibraryItem | SheetItem
 
 /**
  * An Item window (#318, #394): one Note floating over the DM Map, with its own back/forward through the links followed in
- * it; or one Library item (#337), when `item` is set (its history is then empty).
+ * it; or one Library item (#337) or Character Sheet (#402), when `item` is set (its history is then empty).
  */
 export interface ItemWindow {
   id: number
   history: NoteHistory
-  item?: LibraryItem
+  item?: LibraryItem | SheetItem
   /** Kept open. The one window that is not is the Reading window, which the next opened item replaces. */
   kept: boolean
   /** Its top left corner in the Map host, in pixels. */
@@ -156,6 +162,12 @@ export function moveInItemWindows(ws: ItemWindow[], from: string, to: string): I
     left = change(left, id, { history: { ...win.history, at } })
   }
   return left.filter((w) => w.item || currentNote(w.history) !== null)
+}
+
+/** Closes the windows whose PC is not among `pcIds`, those with a Character Sheet now (#402). */
+export function closeGoneSheets(ws: ItemWindow[], pcIds: string[]): ItemWindow[] {
+  const left = ws.filter((w) => w.item?.kind !== 'Character Sheet' || pcIds.includes(w.item.id))
+  return left.length === ws.length ? ws : left
 }
 
 /** After window `id`'s Library item was saved: it may have another id (a built-in Spell saved as a Library copy). */

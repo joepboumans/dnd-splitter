@@ -60,7 +60,7 @@ import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { ItemWindows, useItemWindows } from './ItemWindows'
-import { moveInItemWindows, type OpenHow } from './itemWindowList'
+import { closeGoneSheets, moveInItemWindows, type OpenHow } from './itemWindowList'
 import { EMPTY_HISTORY, currentNote } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import type { ResizablePanel } from '../../../shared/panelWidths'
@@ -139,7 +139,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
       { keys: 'Click / Ctrl+click / drag / right-click a Note Pin', action: 'Open its Note in the Reading window (or bring the Note’s window to the front, whole in view) / open it in a window that is kept open / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (the Reading window; Ctrl+click a window that is kept open), the eye (Show to players / Hide, after Send, like the Item window\'s) and Keep open (a window that is kept open). Show closes the Note\'s window' },
-      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot near the top right, clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ work over a Note' },
+      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there, or a PC\'s Character Sheet, to read; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot near the top right, clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ work over a Note' },
       { keys: 'Keep open or double-click the title bar (Item window)', action: 'Keep the window: the next item then opens beside it, and Esc on the Map leaves it. Click Keep open again to let the next item replace it' },
       { keys: 'Esc (Item window)', action: 'Close the Item window that has focus, kept open or not (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card. While you place something, or draw or drag on the Map, Esc ends only that and every window stays' },
       { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from the Vault, Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first.' },
@@ -303,6 +303,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click a tab under the Combat Tracker (in Combat)', action: 'Show the turn, on the tab of the Combatant whose turn it is, or the Details, on that of the one selected; its ✕ deselects. The tabs are there while something is selected; with the Combat Tracker closed there are only the Details' },
       { keys: 'Click Name, colour, hide, delete (Details, in Combat)', action: 'Open or fold those controls and Move to Map…, or a PC\'s name, colour and Remove PC. Folded at first; it stays as you leave it. Outside Combat they are always open' },
       { keys: 'Click a bar in a PC\'s Character Sheet (Details)', action: 'Open or fold that section; the number is how many there are in it. Abilities and saves and Attacks are open at first, Skills, Class features, Feats, Spells and Not read are folded. It stays as you leave it, for every PC, in and out of Combat, while the app runs' },
+      { keys: 'Open sheet (Details of a PC)', action: 'Show the PC\'s whole Character Sheet in an Item window, to read: every section open, with its actions, limited-use features and spell slots, the Charges left and the spells you ticked as prepared. It lists spells by name only: for the range, duration and description, click a spell in the Combat options, which leave out those not ticked as prepared and those that take a minute or longer. The window is kept open: Esc inside it or its X closes it. A Re-import shows in it at once; it closes when you remove the PC' },
       { keys: 'Click a PC\'s mark (on its row or in its Details)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row. In Combat the one in the Details is under Name, colour, remove' },
       { keys: '+ on a Combat Tracker row, or + Condition… in the Details', action: 'Open the Conditions box for that Combatant: type to filter Concentrating, the 5e conditions, your Custom Conditions and its Tags; typed text that matches none is offered as a Tag (DM only) first, then as a new Custom Condition' },
       { keys: '↑/↓ and Enter (Conditions box)', action: 'Highlight an entry and choose it, then pick how long and press Enter to put it on. Choosing one already on (ticked) takes it off, and Ctrl+Z puts it back; choosing Concentrating while it is on asks for the spell and how long again and replaces the mark' },
@@ -483,6 +484,10 @@ export function App() {
     replaceNotes(() => EMPTY_HISTORY)
     setItemWindows(() => [])
   }, [model, projectSwitches, replaceNotes, setItemWindows])
+  // A window with a Character Sheet goes with its PC, or with the sheet on it (#402).
+  useEffect(() => {
+    if (model) setItemWindows((ws) => closeGoneSheets(ws, model.pcs.filter((pc) => pc.sheet).map((pc) => pc.id)))
+  }, [model, setItemWindows])
   // Every open Note, in the drawer and the Item windows, is watched for changes on disk.
   // So are the files shown Handouts read, images too: an edit there is an Unsent Change.
   const [handoutFiles, setHandoutFiles] = useState<string[]>([])
@@ -1103,7 +1108,7 @@ export function App() {
             <StatBlockDrop view={mapView} statBlock={dragged} calibration={model.calibration} onDrop={(at, offGrid) => void withTokenImage(dragged).then((placing) => dispatch(placeTokenCommand(placing, at, offGrid)))} />
           )}
         </div>
-        <ItemWindows state={itemWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} faded={tool === 'token' || tool === 'area' || !!dragged}>
+        <ItemWindows state={itemWindows} folder={model?.notesFolder ?? null} library={library} pcs={model?.pcs ?? []} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} faded={tool === 'token' || tool === 'area' || !!dragged}>
           {vault.open && <Vault vault={vault} entries={libraryRefs.entries} library={library} filters={vaultFilters} onFiltersChange={setVaultFilters} recentSpells={model?.recentSpells ?? []} onPlace={placeEntry} onDrag={setDraggedId} />}
         </ItemWindows>
         <div className="frame">
@@ -1139,6 +1144,7 @@ export function App() {
                       view={detail}
                       dispatch={dispatch}
                       importSheet={importSheet}
+                      onOpenSheet={(id) => openItem({ kind: 'Character Sheet', id }, { keep: true })}
                       onClose={() => setSelection(emptySelection)}
                       tabbed={lower.tabbed}
                       unfolded={detailsUnfolded}

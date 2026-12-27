@@ -11,7 +11,7 @@ description: "A PC's stats, features, spells and Combat options, imported from a
 # Character Sheet
 
 A copy of a player's More Purple More Better (MPMB) sheet on a PC (`Pc.sheet`), which the DM reads in the
-PC's Details and never edits, and beside it what the DM tracks on it there (`Pc.tracking`): spent Charges and
+PC's Details or whole in an Item window, and never edits, and beside it what the DM tracks on it there (`Pc.tracking`): spent Charges and
 prepared spells. Its Combat options are in the
 Turn box too, on the PC's turn.
 
@@ -32,8 +32,8 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   description (`readDetails`). A spell that is only in the sheet's memory has a key and no details.
 - `combatOptions`: the Combat options, worked out from the sheet each time and never stored: slots, then `parts`. A
   limited-use feature goes with the attacks and action lines of its name, else the action lines of the same `sources`,
-  else with the spells shown of its name (`isNamedAfter`), else under Other features (`linesOf`). `chargesLine` words
-  Charges that are no number to count. `needsReimport` asks the DM for a Re-import.
+  else with the spells shown of its name (`isNamedAfter`), else under Other features (`linesOf`). `featureCharges` gives a
+  feature's Charges and `chargesLine` words them. `needsReimport` asks the DM for a Re-import.
 - `SheetTracking` (`Pc.tracking`): what the DM tracks on the sheet, beside it and not in it, so that a Re-import can replace the
   sheet and keep this. `trackingAfterImport` drops what the sheet no longer has, after an import and on loading a Project.
   - `spentSlots` by level and `spentCharges` by `bareName`, the feature's name in lower case without brackets at the end.
@@ -67,16 +67,23 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - In the Details its sections fold to bars (#393): `SheetSection` in `CharacterSheetView.tsx`, with the Turn box's `FoldBar`. Which
   are open is in `useSheetFolds`, held by `App`: one state for every PC, in and out of Combat, not saved. Who the PC is and the
   numbers under it (AC to passive Perception) never fold.
+- Open sheet in the Details shows all of it in an [Item window](../screens/dm-view.md) that is kept open (#402): `CharacterSheetView` without
+  `details`, so unfolded, with nothing to click and with what the Details leave to the Combat options (`TurnParts`, the slots in `AllSpells`).
+  Spells are there by name only, so that a long list reads well: range, duration and description are in the Combat options, for the
+  spells in `parts`; the app shows them nowhere for one not ticked as prepared or that takes a minute or longer.
+  Without `actionLines` it asks for a Re-import, as the Combat options do (`ReimportNotice`).
+  The window (`SheetItem` in `itemWindowList.ts`, `SheetWindowBox` in `ItemWindows.tsx`) holds only the PC's id and draws the PC there is
+  now; `closeGoneSheets` closes it once the PC or its sheet is gone.
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
-Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:186`, `:191`, `:199`; `src/core/combatOptions.ts:56`, `:113`, `:120`, `:125`, `:146`, `:154`, `:164`;
+Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:186`, `:191`, `:199`; `src/core/combatOptions.ts:56`, `:97`, `:116`, `:123`, `:128`, `:149`, `:163`, `:173`;
 `src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:161`;
 `src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:601`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;
-`src/main/index.ts:400`, `:1031`; `src/renderer/src/dm/App.tsx:527`; `src/renderer/src/dm/Details.tsx:68`, `:238`;
+`src/main/index.ts:400`, `:1031`; `src/renderer/src/dm/App.tsx:532`; `src/renderer/src/dm/Details.tsx:70`, `:240`;
 `src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;
-`src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:17`; `src/renderer/src/dm/RestButtons.tsx:12`.
+`src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:20`; `src/renderer/src/dm/RestButtons.tsx:12`.
 
 ## Connected to
 
@@ -106,8 +113,8 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
   `Pips.tsx`, which legendary actions share; `src/core/sheetTracking.test.ts`, `src/core/preparedSpells.test.ts`, `src/core/rests.test.ts`.
 - **Hits, what both are drawn with:** `attackLine` and `byLevel` in `src/core/characterSheet.ts`, `levelLabel` and `Section` in
   `src/renderer/src/dm/characterSheetParts.tsx`.
-- **Hits, a section of the sheet:** `SheetFold` in `useSheetFolds.ts`, `SheetSectionName` in `e2e/dmPanels.ts`, `e2e/sheetFolds.spec.ts` (280,
-  340 and 440 px) and `e2e/sheetPictures.spec.ts` (the DM's pictures); `FoldBar.tsx` and its styles are the Turn box's too.
+- **Hits, a section of the sheet:** `SheetFold` in `useSheetFolds.ts`, `SheetSectionName` in `e2e/dmPanels.ts`, both faces of `CharacterSheetView.tsx`, `e2e/sheetWindow.spec.ts` (the window), `e2e/sheetFolds.spec.ts` (280,
+  340 and 360 px) and `e2e/sheetPictures.spec.ts` (the DM's pictures); `FoldBar.tsx` and its styles are the Turn box's too.
 - **Hits, how it is imported:** `importCharacterSheet` in `src/core/types.ts` (with `MAIN_ONLY_COMMANDS`),
   `COMMAND_TRAITS` and `load` in `src/core/session/index.ts`, `Pc` in `src/core/session/state.ts`,
   `src/core/session/combat.ts`, `src/main/characterSheetFiles.ts`, `registerCharacterSheetIpc` in `src/main/index.ts`,
@@ -125,7 +132,7 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
 
 | Surface | Role |
 |---|---|
-| DM View | imports from the Details or beside Add PC; reads it in the Details, its Combat options first and the rest in sections that fold, and ticks prepared spells there; the Combat options are in the Turn box too, on the PC's turn, and the DM spends Charges in both; rests one PC in the Details, all in the Combat Tracker outside Combat |
+| DM View | imports from the Details or beside Add PC; reads it in the Details, its Combat options first and the rest in sections that fold, and ticks prepared spells there; Open sheet shows all of it in an Item window, to read; the Combat options are in the Turn box too, on the PC's turn, and the DM spends Charges in both; rests one PC in the Details, all in the Combat Tracker outside Combat |
 | main process | asks for the PDF, reads it, checks whether it changed |
 | Table View window | none |
 | outside: the player's PDF | its field names, corrected against one v13 sheet (#255, #268) |

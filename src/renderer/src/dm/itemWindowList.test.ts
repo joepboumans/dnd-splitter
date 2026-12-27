@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Room } from './freeArea'
 import { back, currentNote, forward, openInHistory } from './noteHistory'
 import {
+  closeGoneSheets,
   closedByEsc,
   focusItemWindow,
   keepItemWindow,
@@ -25,6 +26,7 @@ const vaultZ = 0
 const usual = { width: 400, height: 560 }
 const goblin = { kind: 'Stat Block', id: 'g1' } as const
 const spell = { kind: 'Spell', id: 'g1' } as const
+const sheet = (id: string) => ({ kind: 'Character Sheet', id }) as const
 const note = (path: string) => ({ path })
 /** Opens each Note in a window that is kept open. */
 const kept = (...paths: string[]) => paths.reduce<ItemWindow[]>((ws, p) => openItemWindow(ws, note(p), { room, keep: true, vaultZ }), [])
@@ -237,5 +239,25 @@ describe('the Item windows', () => {
     const ws = openItemWindow(kept('NPCs/Bob.md', 'Cave.md'), goblin, { room, vaultZ })
     expect(shown(moveInItemWindows(ws, 'NPCs', 'People'))).toEqual(['People/Bob.md', 'Cave.md', 'g1'])
     expect(shown(moveInItemWindows(ws, 'Cave.md', '.trash/Cave.md'))).toEqual(['NPCs/Bob.md', 'g1'])
+  })
+})
+
+describe('a window with a Character Sheet', () => {
+  const both = () => [sheet('bran'), sheet('aria'), goblin].reduce<ItemWindow[]>((ws, what) => openItemWindow(ws, what, { room, keep: true, vaultZ }), kept('Cave.md'))
+
+  it('is one per PC, that comes to the front when it is opened again', () => {
+    const ws = both()
+    expect(shown(ws)).toEqual(['Cave.md', 'bran', 'aria', 'g1'])
+    const again = openItemWindow(ws, sheet('bran'), { room, keep: true, vaultZ })
+    expect(shown(again)).toEqual(shown(ws))
+    expect(top(again)).toBe('bran')
+  })
+
+  it('closes once its PC, or the sheet on it, is gone; no other window does', () => {
+    const ws = both()
+    expect(shown(closeGoneSheets(ws, ['aria']))).toEqual(['Cave.md', 'aria', 'g1'])
+    expect(shown(closeGoneSheets(ws, []))).toEqual(['Cave.md', 'g1'])
+    // The same list when there is nothing to close, so that nothing is drawn again.
+    expect(closeGoneSheets(ws, ['aria', 'bran', 'cid'])).toBe(ws)
   })
 })

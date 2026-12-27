@@ -1,11 +1,13 @@
-// A PC's Character Sheet (#277) as the DM reads it in the Details: read-only but for the ticks of its prepared
-// spells, laid out like a Stat Block, with sections that fold to bars (#393). Its spell slots and limited-use features are in the Combat options instead
-// (CombatOptionsView.tsx).
+// A PC's Character Sheet (#277) as the DM reads it, laid out like a Stat Block. In the Details: read-only but for the ticks of
+// its prepared spells, with sections that fold to bars (#393), and without what the Combat options above it show
+// (CombatOptionsView.tsx). In an Item window: all of it, unfolded and only to read (#402).
 import type { ReactNode } from 'react'
 import { attackLine, byLevel, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
+import { chargesLeft, chargesLine, featureCharges } from '../../../core/combatOptions'
 import { formatBonus } from '../../../core/library'
-import { CanPrepare, type CanPrepareProps } from './CanPrepare'
-import { BLANK, levelLabel } from './characterSheetParts'
+import { chargesOf, type SheetTracking } from '../../../core/sheetTracking'
+import { CanPrepare, canPrepareTitle, type CanPrepareProps } from './CanPrepare'
+import { BLANK, levelLabel, levelTitle, ReimportNotice, Section, SpellSlots } from './characterSheetParts'
 import { FoldBar } from './FoldBar'
 import type { SheetFold, SheetFolds } from './useSheetFolds'
 
@@ -21,10 +23,12 @@ const GROUP_TITLES: Record<SheetSpellGroup, string> = {
 const plain = (value: string | number | null) => (value === null || value === '' ? BLANK : String(value))
 const bonus = (value: number | null) => (value === null ? BLANK : formatBonus(value))
 
-type Ticks = Pick<CanPrepareProps, 'prepared' | 'onPrepare'>
+/** What the DM can do with it in the Details. */
+type InDetails = { folds: SheetFolds } & Pick<CanPrepareProps, 'onPrepare'>
 
-export function CharacterSheetView({ pcName, sheet, folds, ...ticks }: { pcName: string; sheet: CharacterSheet; folds: SheetFolds } & Ticks) {
+export function CharacterSheetView({ pcName, sheet, tracking, details }: { pcName: string; sheet: CharacterSheet; tracking?: SheetTracking; /** Left out in an Item window, which shows all of it. */ details?: InDetails }) {
   const { header: h, abilities, skills, attacks, classFeatures, feats, spells } = sheet.data
+  const folds = details?.folds
   const stats: [string, string][] = [
     ['AC', plain(h.ac)],
     ['HP max', plain(h.hpMax)],
@@ -64,7 +68,7 @@ export function CharacterSheetView({ pcName, sheet, folds, ...ticks }: { pcName:
                   <td>{plain(a.score)}</td>
                   <td>{bonus(a.modifier)}</td>
                   <td>
-                    <Mark proficient={a.saveProficient} />
+                    <Mark label={a.saveProficient ? 'proficient' : null} />
                     {bonus(a.save)}
                   </td>
                 </tr>
@@ -80,13 +84,14 @@ export function CharacterSheetView({ pcName, sheet, folds, ...ticks }: { pcName:
           ))}
         </SheetSection>
       )}
+      {!details && <TurnParts sheet={sheet} tracking={tracking} />}
       {skills.length > 0 && (
         <SheetSection title="Skills" count={skills.length} folds={folds}>
           <ul className="cs-skills" aria-label="Skills">
             {skills.map((s) => (
               <li key={s.name}>
                 <span>
-                  <Mark proficient={s.proficient} expertise={s.expertise} />
+                  <Mark label={s.expertise ? 'expertise' : s.proficient ? 'proficient' : null} />
                   {s.name}
                 </span>
                 <span>{bonus(s.modifier)}</span>
@@ -107,7 +112,7 @@ export function CharacterSheetView({ pcName, sheet, folds, ...ticks }: { pcName:
           ))}
         </SheetSection>
       )}
-      <Spells spells={spells} folds={folds} {...ticks} />
+      {details ? <Spells spells={spells} prepared={tracking?.prepared ?? []} {...details} /> : <AllSpells sheet={sheet} tracking={tracking} />}
       {sheet.unreadFields.length > 0 && (
         <SheetSection title="Not read" count={sheet.unreadFields.length} folds={folds}>
           <p className="muted small">These fields of the PDF are missing or hold something unexpected (N is any number). Look them up on the sheet itself.</p>
@@ -122,8 +127,9 @@ export function CharacterSheetView({ pcName, sheet, folds, ...ticks }: { pcName:
   )
 }
 
-/** A part of the sheet under its bar. */
-function SheetSection({ title, count, folds, children }: { title: SheetFold; count?: number; folds: SheetFolds; children: ReactNode }) {
+/** A part of the sheet under its bar, which folds it in the Details. */
+function SheetSection({ title, count, folds, children }: { title: SheetFold; count?: number; folds?: SheetFolds; children: ReactNode }) {
+  if (!folds) return <OpenSection title={title}>{children}</OpenSection>
   const open = folds.isOpen(title)
   return (
     <section className="sb-section" aria-label={title}>
@@ -135,12 +141,50 @@ function SheetSection({ title, count, folds, children }: { title: SheetFold; cou
   )
 }
 
-/** The dot before a proficient save or skill, a diamond with expertise; the same room without either, so names line up. */
-function Mark({ proficient, expertise = false }: { proficient: boolean; expertise?: boolean }) {
-  const label = expertise ? 'expertise' : proficient ? 'proficient' : null
+/** A part of the sheet in an Item window, under its name. */
+function OpenSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Section title={title}>
+      <div className="cs-section-body">{children}</div>
+    </Section>
+  )
+}
+
+/** What the Combat options show in the Details: the action lines and the limited-use features, with the Charges left. */
+function TurnParts({ sheet: { data }, tracking }: { sheet: CharacterSheet; tracking?: SheetTracking }) {
+  const { actions, bonusActions, reactions } = data.actionLines ?? { actions: [], bonusActions: [], reactions: [] }
+  const lines = [['Actions', actions], ['Bonus actions', bonusActions], ['Reactions', reactions]] as const
+  return (
+    <>
+      {data.actionLines === null && <ReimportNotice />}
+      {lines.map(
+        ([title, lines]) =>
+          lines.length > 0 && (
+            <OpenSection key={title} title={title}>
+              <ul className="cs-lines">
+                {lines.map(({ text }, i) => (
+                  <li key={i}>{text}</li>
+                ))}
+              </ul>
+            </OpenSection>
+          ),
+      )}
+      {data.limitedFeatures.length > 0 && (
+        <OpenSection title="Limited use">
+          {data.limitedFeatures.map((feature, i) => (
+            <Entry key={i} name={feature.name} note={chargesLine(featureCharges(data, tracking, feature, true))} text={null} />
+          ))}
+        </OpenSection>
+      )}
+    </>
+  )
+}
+
+/** The mark before a proficient save or skill or a prepared spell: a dot, a diamond with expertise; the same room without either, so names line up. */
+function Mark({ label }: { label: 'proficient' | 'expertise' | 'prepared' | null }) {
   return (
     <span className="cs-mark" {...(label ? { role: 'img', 'aria-label': label, title: label } : {})}>
-      {expertise ? '◆' : proficient ? '●' : ''}
+      {label && (label === 'expertise' ? '◆' : '●')}
     </span>
   )
 }
@@ -155,13 +199,16 @@ function Entry({ name, note, text }: { name: string; note: string | null; text: 
   )
 }
 
-/** What the PC always has by why it has it, then what a prepared caster picks from, folded. */
-function Spells({ spells: { known, canPrepare }, folds, ...ticks }: { spells: SheetSpells; folds: SheetFolds } & Ticks) {
+/** What the PC always has, by why it has it. */
+const knownGroups = ({ known }: SheetSpells) => SPELL_GROUPS.map((group) => ({ group, spells: known.filter((s) => s.group === group) })).filter(({ spells }) => spells.length)
+
+/** What the PC always has, then what a prepared caster picks from, folded. */
+function Spells({ spells, folds, ...ticks }: { spells: SheetSpells } & InDetails & Pick<CanPrepareProps, 'prepared'>) {
+  const { known, canPrepare } = spells
   if (!known.length && !canPrepare.length) return null
-  const groups = SPELL_GROUPS.map((group) => ({ group, spells: known.filter((s) => s.group === group) })).filter(({ spells }) => spells.length)
   return (
     <SheetSection title="Spells" count={known.length + canPrepare.length} folds={folds}>
-      {groups.map(({ group, spells }) => (
+      {knownGroups(spells).map(({ group, spells }) => (
         <div key={group}>
           <h5>{GROUP_TITLES[group]}</h5>
           <SpellLevels spells={spells} levels={group !== 'cantrip'} />
@@ -180,4 +227,47 @@ function SpellLevels({ spells, levels }: { spells: SheetSpell[]; levels: boolean
       {spells.map((s) => s.name).join(', ')}
     </p>
   ))
+}
+
+/** The spell slots left, then every spell in columns, the prepared ones marked: a long list stays readable in a window of any width. */
+function AllSpells({ sheet: { data }, tracking }: { sheet: CharacterSheet; tracking?: SheetTracking }) {
+  const { slots, known, canPrepare } = data.spells
+  if (!slots.length && !known.length && !canPrepare.length) return null
+  const prepared = tracking?.prepared ?? []
+  return (
+    <OpenSection title="Spells">
+      <SpellSlots title="Spell slots left" slots={slots}>
+        {(slot) => {
+          const count = chargesOf(data, tracking, slot)
+          return count ? chargesLeft(count) : slot.total
+        }}
+      </SpellSlots>
+      {knownGroups(data.spells).map(({ group, spells }) => (
+        <SpellColumns key={group} title={GROUP_TITLES[group]} spells={spells} levels={group !== 'cantrip'} />
+      ))}
+      {canPrepare.length > 0 && <SpellColumns title={canPrepareTitle(canPrepare, prepared)} spells={canPrepare} levels prepared={prepared} />}
+    </OpenSection>
+  )
+}
+
+/** Spells under a title, by level, in as many columns as fit. */
+function SpellColumns({ title, spells, levels, prepared }: { title: string; spells: SheetSpell[]; levels: boolean; /** Left out where nothing is prepared: then there is no room for its mark. */ prepared?: string[] }) {
+  return (
+    <div className="cs-spell-group">
+      <h5>{title}</h5>
+      {byLevel(spells).map(({ level, spells }) => (
+        <div key={level} role="group" aria-label={levelTitle(level)}>
+          {levels && <span className="muted">{levelLabel(level)}</span>}
+          <ul className="cs-spell-columns">
+            {spells.map(({ name, key }, i) => (
+              <li key={i}>
+                {prepared && <Mark label={key !== null && prepared.includes(key) ? 'prepared' : null} />}
+                <span className="name">{name}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
 }

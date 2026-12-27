@@ -9,7 +9,7 @@ import { drawArt, drawSheets, px, type Sheet, SIZES, SQUARE } from './pictures'
 import { dispatch } from './pixels'
 
 /**
- * Not a test of behaviour: pictures of a PC's Character Sheet in the Details (#393), for the DM to judge by eye: a PC with a
+ * Not a test of behaviour: pictures of a PC's Character Sheet in the Details (#393) and in its window (#402), for the DM to judge by eye: a PC with a
  * full sheet, one without and one whose PDF changed, in and out of Combat, at both sizes; then contact sheets:
  *
  *   E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts
@@ -93,6 +93,12 @@ for (const size of SIZES) {
         for (const name of ['Skills', 'Feats', 'Spells'] as const) await openSheetSection(dm, name)
         await sheetSection(dm, 'Skills').evaluate((e) => e.scrollIntoView({ block: 'start' }))
         await save('full-sheet-opened-combat')
+        await selectedDetails(dm).getByRole('button', { name: 'Open sheet' }).click()
+        const inWindow = dm.getByRole('dialog', { name: 'Item window Brannor', exact: true })
+        await expect(inWindow.getByRole('article')).toBeVisible()
+        await save('sheet-window')
+        await inWindow.getByRole('region', { name: 'Spells', exact: true }).evaluate((e) => e.scrollIntoView({ block: 'end' }))
+        await save('sheet-window-end')
       })
     } finally {
       rmSync(pdfs, { recursive: true, force: true })
@@ -115,6 +121,7 @@ const pcs = (after: string): [string, string][] => [
 const SHEETS: Record<string, Sheet> = {
   '01-combat': sheet('A PC’s Character Sheet in the Details, in Combat', [...pcs('-combat'), ['full-sheet-opened-combat', 'With Skills, Feats and Spells opened, scrolled to Skills']]),
   '02-no-combat': sheet('The same outside Combat', pcs('')),
+  '03-window': sheet('The whole Character Sheet in its window', [['sheet-window', 'As it opens'], ['sheet-window-end', 'Scrolled to its end']]),
 }
 
 test('Character Sheet pictures: contact sheets', { tag: '@pictures' }, async () => {

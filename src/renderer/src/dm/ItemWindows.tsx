@@ -5,8 +5,10 @@ import { spellCatalogue } from '../../../core/areaEffects'
 import { libraryEntries } from '../../../core/libraryRefs'
 import { isImagePath } from '../../../core/noteLinks'
 import { noteName } from '../../../core/notePins'
+import type { PcView } from '../../../core/types'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { CharacterSheetView } from './CharacterSheetView'
 import { DescriptionField } from './LibraryConditionsTab'
 import { StatBlockDetails } from './LibraryDrawer'
 import { LairActionList, LairActionsEditor } from './LibraryLairActionsTab'
@@ -259,12 +261,14 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
  * The Item windows floating over the DM Map: each shows one Note with the drawer's live view, moves by its header,
  * resizes by its corner and closes; links open in the same window (with Back and Forward), Ctrl+click in one that is kept
  * open. The next opened item replaces the Reading window, the one that is not kept (`openItemWindow`).
- * Or one Library item (#337), its card and the Library drawer's editor. DM-only and never saved with the Project.
+ * Or one Library item (#337), its card and the Library drawer's editor; or a PC's Character Sheet, to read (#402). DM-only and never saved with the Project.
  */
-export function ItemWindows({ state, folder, library, onLibraryChange, ask, onError, onFilesAdded, headerActions, faded, children }: {
+export function ItemWindows({ state, folder, library, pcs, onLibraryChange, ask, onError, onFilesAdded, headerActions, faded, children }: {
   state: ItemWindowsState
   /** The Library, for the windows showing its items. */
   library: LibraryView | null
+  /** The Project's PCs, for the windows showing a Character Sheet. */
+  pcs: PcView[]
   /** The Library after an item was changed in a window. */
   onLibraryChange: (library: LibraryView) => void
   /** The Notes folder, to list its Notes again when the DM picks another. */
@@ -292,7 +296,9 @@ export function ItemWindows({ state, folder, library, onLibraryChange, ask, onEr
   return (
     <div className="item-windows" data-faded={faded || undefined}>
       {windows.map((w) =>
-        w.item ? (
+        w.item?.kind === 'Character Sheet' ? (
+          <SheetWindowBox key={w.id} win={w} pc={pcs.find((pc) => pc.id === w.item?.id)} state={state} />
+        ) : w.item ? (
           <LibraryWindowBox key={w.id} win={w} item={w.item} library={library} ask={ask} state={state} onLibraryChange={onLibraryChange} />
         ) : (
         <NoteWindowBox
@@ -395,6 +401,33 @@ function NoteWindowBox({ win, folder, paths, state, onError, onCreated, onFilesA
             />
           )
         )}
+      </div>
+    </WindowFrame>
+  )
+}
+
+/** An Item window showing a PC's whole Character Sheet (#402), to read: it changes nothing in the Project. */
+function SheetWindowBox({ win, pc, state }: { win: ItemWindow; pc: PcView | undefined; state: ItemWindowsState }) {
+  const box = useRef<HTMLElement>(null)
+  if (!pc?.sheet) return null
+  return (
+    <WindowFrame
+      win={win}
+      state={state}
+      name={pc.name}
+      title={`${pc.name} (Character Sheet)`}
+      dirty={false}
+      box={box}
+      onEsc={() => false}
+      actions={
+        <>
+          <span className="muted small">Character Sheet</span>
+          <span className="notes-header-fill" />
+        </>
+      }
+    >
+      <div className="item-window-body">
+        <CharacterSheetView pcName={pc.name} sheet={pc.sheet} tracking={pc.tracking} />
       </div>
     </WindowFrame>
   )
