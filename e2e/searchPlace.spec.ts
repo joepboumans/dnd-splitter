@@ -75,9 +75,9 @@ for (const [way, place] of WAYS) {
       await searchFor(dm, 'Goblin')
       await place(dm, 'Goblin')
       await expect(searchBox(dm)).toHaveCount(0)
-      // Neither its Note window nor the Library opens.
+      // Neither its Item window nor the Library opens.
       await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
-      await expect(dm.getByRole('dialog', { name: /^Note window/ })).toHaveCount(0)
+      await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(0)
       await expect(libraryDrawer(dm)).toHaveCount(0)
 
       await clickMap(dm, 245, 245)
@@ -108,7 +108,7 @@ for (const [way, place] of WAYS) {
       await place(dm, 'Burning Hands')
       await expect(searchBox(dm)).toHaveCount(0)
       await expect(toolButton(dm, 'Ruler')).toHaveAttribute('aria-pressed', 'false')
-      await expect(dm.getByRole('dialog', { name: /^Note window/ })).toHaveCount(0)
+      await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(0)
       await expect(libraryDrawer(dm)).toHaveCount(0)
       await dm.keyboard.press('Escape')
       await expect(toolButton(dm, 'Ruler')).toHaveAttribute('aria-pressed', 'true')
@@ -348,7 +348,7 @@ test('a Note, Image, Lair Actions or Condition has no Place in Search all, and C
       await closeLibrary(dm)
       const search = searchBox(dm)
       const options = search.getByRole('option')
-      const noteWindows = dm.getByRole('dialog', { name: /^Note window/ })
+      const itemWindows = dm.getByRole('dialog', { name: /^Item window / })
 
       await searchFor(dm, 'zorblax', 'Zorblax')
       await search.getByRole('button', { name: 'All text' }).click()
@@ -365,14 +365,14 @@ test('a Note, Image, Lair Actions or Condition has no Place in Search all, and C
       await expect(options.first().getByRole('button')).toHaveCount(0)
       await dm.keyboard.press('Control+Enter')
       await expect(search).toBeVisible()
-      await expect(noteWindows).toHaveCount(0)
+      await expect(itemWindows).toHaveCount(0)
       await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
 
-      // The cursor was in a Note window: Esc still cancels the placing, and the window stays.
+      // The cursor was in the Reading window: Esc still cancels the placing, and the window stays.
       await search.getByRole('combobox').fill('zorblax')
       await expect(options.first()).toContainText('Note')
       await dm.keyboard.press('Enter')
-      const note = noteWindows.getByRole('textbox', { name: 'Note text' })
+      const note = itemWindows.getByRole('textbox', { name: 'Note text' })
       await note.click()
       await expect(note).toBeFocused()
       await searchFor(dm, 'Fireball')
@@ -380,12 +380,112 @@ test('a Note, Image, Lair Actions or Condition has no Place in Search all, and C
       await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
       await dm.keyboard.press('Escape')
       await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
-      await expect(noteWindows).toHaveCount(1)
+      await expect(itemWindows).toHaveCount(1)
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('one Esc ends only a placing from Search all, also with the focus in an Item window, which stays; the next closes it (#343, #394)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-search-place-e2e-'))
+  writeFileSync(join(folder, 'Zorblax.md'), '# Zorblax\n\nThe zorblax sleeps.\n')
+  try {
+    await withApp(async (_app, dm) => {
+      const { placed } = await arena(dm)
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      const windows = dm.getByRole('dialog', { name: /^Item window / })
+      const focused = dm.locator('.item-window:focus-within')
+      const text = windows.getByRole('textbox', { name: 'Note text' })
+      const inHand = (tool: 'Select' | 'Ruler') => expect(toolButton(dm, tool)).toHaveAttribute('aria-pressed', 'true')
+
+      for (const [item, options] of [['Goblin', 'Place Token'], ['Fireball', 'Place Area']]) {
+        for (const kept of [false, true]) {
+          const placing = dm.getByRole('region', { name: `${options} options` })
+          // The window is open first: the DM places, then clicks in its text.
+          await searchFor(dm, 'Zorblax')
+          await dm.keyboard.press(kept ? 'Shift+Enter' : 'Enter')
+          await expect(text).toBeVisible()
+          await searchFor(dm, item)
+          await dm.keyboard.press('Control+Enter')
+          await expect(placing).toBeVisible()
+          await text.click()
+          await expect(text).toBeFocused()
+          await dm.keyboard.press('Escape')
+          await inHand('Select')
+          await expect(placing).toHaveCount(0)
+          await expect(windows).toHaveCount(1)
+          await dm.keyboard.press('Escape')
+          await expect(windows).toHaveCount(0)
+
+          // The window opens while placing, and takes the focus.
+          await searchFor(dm, item)
+          await dm.keyboard.press('Control+Enter')
+          await expect(placing).toBeVisible()
+          await searchFor(dm, 'Zorblax')
+          await dm.keyboard.press(kept ? 'Shift+Enter' : 'Enter')
+          await expect(focused).toHaveCount(1)
+          await expect(placing).toBeVisible()
+          await dm.keyboard.press('Escape')
+          await inHand('Select')
+          await expect(windows).toHaveCount(1)
+          await dm.keyboard.press('Escape')
+          await expect(windows).toHaveCount(0)
+        }
+      }
+
+      // From the Map: the placing, then the Reading window. A Spell goes back to the tool used before.
+      await searchFor(dm, 'Zorblax')
+      await dm.keyboard.press('Enter')
+      await expect(windows).toHaveCount(1)
+      await pickTool(dm, 'Ruler')
+      await searchFor(dm, 'Fireball')
+      await dm.keyboard.press('Control+Enter')
+      await expect(toolButton(dm, 'Ruler')).toHaveAttribute('aria-pressed', 'false')
+      await expect(focused).toHaveCount(0)
+      await dm.keyboard.press('Escape')
+      await inHand('Ruler')
+      await expect(windows).toHaveCount(1)
+      await dm.keyboard.press('Escape')
+      await inHand('Select')
+      await expect(windows).toHaveCount(1)
+      await dm.keyboard.press('Escape')
+      await expect(windows).toHaveCount(0)
+      expect(await placed()).toMatchObject({ tokens: [], markers: [] })
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('on a Stat Block or Spell in Search all, Ctrl+click opens it in a window that is kept open, Ctrl+Enter and a Ctrl+click on Place place it (#343, #394)', () =>
+  withApp(async (_app, dm) => {
+    await arena(dm)
+    const windows = dm.getByRole('dialog', { name: /^Item window / })
+    for (const [count, item] of [[1, 'Goblin'], [2, 'Fireball']] as const) {
+      const row = await searchFor(dm, item)
+      await row.locator('.note-search-name').click({ modifiers: ['Control'] })
+      await expect(searchBox(dm)).toHaveCount(0)
+      const opened = dm.getByRole('dialog', { name: `Item window ${item}`, exact: true })
+      await expect(opened.getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(windows).toHaveCount(count)
+      await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+
+      for (const place of [
+        () => dm.keyboard.press('Control+Enter'),
+        () => searchBox(dm).getByRole('button', { name: `Place ${item}`, exact: true }).click({ modifiers: ['Control'] }),
+      ]) {
+        await searchFor(dm, item)
+        await place()
+        await expect(searchBox(dm)).toHaveCount(0)
+        await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
+        await expect(windows).toHaveCount(count)
+        await dm.keyboard.press('Escape')
+        await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+        await expect(windows).toHaveCount(count)
+      }
+    }
+  }))
 
 test('Place in Search all looks like the Library’s, last in its row, with every name and kind lined up, long names cut short, at 1280x800 (#343)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-search-place-e2e-'))
@@ -409,7 +509,7 @@ test('Place in Search all looks like the Library’s, last in its row, with ever
       const options = search.getByRole('option')
       await dm.keyboard.press('Control+Space')
       // The hint is on one line, whole, in the box.
-      const hint = search.getByText('Enter opens in a floating window · Shift+Enter in the panel · Ctrl+Enter places · Tab switches Headings / All text', { exact: true })
+      const hint = search.getByText('Enter opens the Reading window · Shift+Enter keeps it open · Ctrl+Enter places · Tab switches Headings / All text', { exact: true })
       await settled(dm)
       const lines = await hint.evaluate((el) => {
         const text = document.createRange()

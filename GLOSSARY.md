@@ -437,7 +437,8 @@ _Avoid_: Page, document, entry
 
 **Notes drawer**:
 The drawer on the DM View for the Notes folder: a folder tree and the open Note. The search Ctrl+Space opens floats
-over the whole DM View, over Notes and the Library, and Shift+Enter there opens a Note in this drawer. Ctrl+Enter there, or Place on its row, places a Stat Block or Spell on the Map. It sits docked at the side of the Map, or floats over the Map where the DM drags it. Docked it takes about
+over the whole DM View, over Notes and the Library, and opens what it finds in an Item window, not in this drawer.
+Ctrl+Enter there, or Place on its row, places a Stat Block or Spell on the Map. The drawer sits docked at the side of the Map, or floats over the Map where the DM drags it. Docked it takes about
 half the window, and less while the Combat column and a tool's options need the room (ADR-0038). The open Note
 is one live view: it reads rendered and the DM edits it in place.
 _Avoid_: Notes panel, sidebar, journal
@@ -463,21 +464,16 @@ A Note or image from the Notes folder placed at a spot on a Map, drawn as a slip
 Notes folder. One Note can be pinned more than once.
 _Avoid_: Marker (which is for Effect Markers), bookmark
 
-**Note window**:
-The floating window on the Map showing one Note, or one Library item (a Stat Block, Spell, Lair Actions or Condition)
-that can be edited there. A Note Pin, Search all or a Library reference opens it. Several can be open at once, one per
-Note or item.
-_Avoid_: Popup, Notes drawer (which is the side pane)
-
 **Item window**:
 A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions or Condition,
-and edits it there. It is either the Reading window or kept open. It takes the place of the Note window in the floating
-layout (ADR-0038).
+and edits it there. A Note Pin, Search all or a Library reference opens it. It is either the Reading window or kept open;
+an item is open in one window at a time.
 _Avoid_: Note window (its old name), popup, pinned window
 
 **Reading window**:
-The one Item window that the next opened item replaces. Keep open turns it into a window that stays, and the next item
-then opens in a new Reading window.
+The one Item window that the next opened item replaces, at the same place and size. Keep open turns it into a window that
+stays, as do unsaved edits, and the next item then opens in a new Reading window. Esc on the Map closes it, never a window
+that is kept open.
 _Avoid_: Preview, pinned window (a pin is a Note Pin on the Map)
 
 **Handout**:

@@ -41,8 +41,13 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - Where the Hotbar goes between the panels: `src/renderer/src/dm/hotbarPlace.ts`. It is centred with padding, never with
   a CSS transform: that would move its fixed menu.
 - Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
-  `src/renderer/src/dm/escape.ts` says what it does, and with focus in a drawer it closes the drawer. Every way to leave
-  a drawer asks through `leaveDrawer`.
+  `src/renderer/src/dm/escape.ts` says what it does: the Reading window goes before what is open under the Dock
+  (`escapeCloses`, `:39`). With focus in a drawer it closes the drawer (`escapeTakenBy`, `:27`), and in an Item window that
+  window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:112`), also when the button or text that had the focus is
+  gone (`src/renderer/src/dm/keptFocus.ts:30`). From inside either, an Esc while the DM places something or draws on the Map ends only that. Every way to leave a drawer asks through `leaveDrawer`
+  (`src/renderer/src/dm/usePanelArrangement.ts:32`).
+- Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
+  open. `src/renderer/src/dm/itemWindowList.ts:85` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:240` draws them.
 - The Map fills the window (`.map-host`) and the panels lie over it in `.frame`, which lets clicks between them through
   (ADR-0038). No panel moves the Map. `MapView` fits it when it opens and when the window changes size, until the DM pans
   or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).
@@ -52,9 +57,9 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that list.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:87`, `:323`, `:329`, `:423`, `:630`, `:786`, `:895`, `:975`, `:560`;
-`src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:126`; `src/renderer/src/dm/usePanelArrangement.ts:21`, `:33`, `:35`;
-`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:25`;
+Citations: `src/renderer/src/dm/App.tsx:84`, `:321`, `:327`, `:430`, `:598`, `:806`, `:866`, `:1048`, `:1052`, `:528`;
+`src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:126`; `src/renderer/src/dm/usePanelArrangement.ts:12`, `:32`, `:37`;
+`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
 `src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:405`, `:122`;
 `src/renderer/src/dm/MapView.ts:98`, `:496`, `:506`, `:558`, `:983`; `src/renderer/src/dm/freeArea.ts:24`, `:56`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`, `:99`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:985`.

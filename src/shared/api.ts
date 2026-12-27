@@ -375,7 +375,7 @@ export interface DndSplitterApi {
   isObsidianVault(): Promise<NotesResponse<boolean>>
   /** Opens a Note in Obsidian (`obsidian://open`); refused when the folder is not a vault. */
   openInObsidian(path: string): Promise<NotesResponse>
-  /** Watches the open Notes (the drawer's and the Note windows') for changes on disk, replacing the last watched ones; [] stops watching. */
+  /** Watches the open Notes (the drawer's and the Item windows') for changes on disk, replacing the last watched ones; [] stops watching. */
   watchNotes(paths: string[]): Promise<NotesResponse>
   /** A watched Note's text after it changed on disk, by this app or another (Obsidian). */
   onNoteChanged(listener: (change: { path: string; text: string }) => void): () => void

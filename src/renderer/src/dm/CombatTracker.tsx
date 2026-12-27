@@ -262,7 +262,7 @@ function TrackerHeader({
   )
 }
 
-/** Pinned to the tracker's foot during Combat (ADR-0033): Previous turn and a wide Next turn button. */
+/** Fixed at the tracker's foot during Combat (ADR-0033): Previous turn and a wide Next turn button. */
 function TrackerFoot({ onTurn }: Pick<CombatTrackerProps, 'onTurn'>) {
   return (
     <footer className="tracker-foot">

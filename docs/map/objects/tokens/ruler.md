@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-22 205b9da
+status: verified: 2026-12-26 fe89dc8
 title: Ruler
 entity: src/core/ruler.ts
 description: "A distance in feet the DM measures between two points; live, over Fog, and never saved."
@@ -36,11 +36,11 @@ use it: a Token's Off-Grid move is rounded to 5 ft, the Ruler shows 0.1 ft.
 - The ✕ is HTML over the canvas, with a `z-index` above the Note Pins: under them it splits the HTML over the Map into other
   compositor layers (the suspected, unreproduced cause of a black box seen on Linux).
 - `Selection.ruler`: selected alone. Under Tokens and over Effect Markers for a click. Esc removes it when selected, and
-  otherwise only when Esc has nothing else to do and no drawer to close (`escapeCloses`).
+  otherwise only when Esc has nothing else to do and no Reading window or drawer to close (`escapeCloses`).
 
-Citations: `src/core/ruler.ts:15`, `:30`; `src/core/types.ts:155`, `:285`; `src/core/session/index.ts:324`, `:409`, `:1052`,
-`:1328`; `src/main/index.ts:391`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;
-`src/renderer/src/dm/escape.ts:24`; `src/renderer/src/render/ruler.ts:12`.
+Citations: `src/core/ruler.ts:15`, `:30`; `src/core/types.ts:155`, `:285`; `src/core/session/index.ts:323`, `:408`, `:1052`,
+`:1343`; `src/main/index.ts:405`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;
+`src/renderer/src/dm/escape.ts:39`; `src/renderer/src/render/ruler.ts:12`.
 
 ## Connected to
 

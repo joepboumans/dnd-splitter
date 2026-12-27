@@ -21,7 +21,7 @@ export interface LivePreviewHost {
   imageUrl: (path: string) => string
   /** Follows a link the DM clicked; only called for links that resolve. */
   open: (link: NoteLink, path: string) => void
-  /** Follows a link the DM Ctrl+clicked (a new Note window, #318); without it Ctrl+click puts the cursor in the link. */
+  /** Follows a link the DM Ctrl+clicked (in an Item window that is kept open, #394); without it Ctrl+click puts the cursor in the link. */
   openNew?: (link: NoteLink, path: string) => void
   /** The Library item a Library reference (#327) names; null when it is not in the Library. */
   library?: (link: NoteLink) => LibraryEntry | null

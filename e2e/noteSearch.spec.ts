@@ -2,10 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { closeLibrary, libraryDrawer, notesDrawer, openLibrary, panelButton } from './dmPanels'
+import { closeLibrary, notesDrawer, openLibrary, panelButton } from './dmPanels'
 import { withApp } from './electronApp'
 
-test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note in a Note window, Shift+Enter in the drawer, a Spell in the Library with Shift+Enter (#330, #337)', async () => {
+test('Ctrl+Space opens the search over Notes and the Library: Enter opens in the Reading window, Shift+Enter in one that is kept open, a Note at its heading (#330, #337, #394)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-search-e2e-'))
   mkdirSync(join(folder, 'NPCs'))
   writeFileSync(join(folder, 'Session 1.md'), '# Session 1\n\n## The ambush at the bridge\n\nGoblins.\n')
@@ -25,33 +25,44 @@ test('Ctrl+Space opens the search over Notes and the Library: Enter opens a Note
       await dm.keyboard.press('Space')
       await expect(search).toHaveCount(0)
 
-      // Enter opens a Note in a Note window; the Notes drawer stays closed.
+      // Enter opens a Note in the Reading window; the Notes drawer stays closed.
       await dm.keyboard.press('Control+Space')
       await expect(search).toBeFocused()
       await search.pressSequentially('bbark')
       await expect(dm.getByRole('option', { selected: true })).toContainText('Note')
       await search.press('Enter')
       await expect(search).toHaveCount(0)
-      const bob = dm.getByRole('dialog', { name: 'Note window Bob the Barkeep' })
+      const bob = dm.getByRole('dialog', { name: 'Item window Bob the Barkeep' })
       await expect(bob.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('Bob')
       await expect(drawer).toHaveCount(0)
 
-      // Shift+Enter opens a heading hit in the Notes drawer.
+      // Shift+Enter opens a heading hit in a window that is kept open, at that heading, beside the Reading window.
       await dm.keyboard.press('Control+Space')
       await search.pressSequentially('ambush')
       await expect(dm.getByRole('option', { selected: true })).toContainText('The ambush at the bridge')
       await search.press('Shift+Enter')
-      await expect(drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('Session 1')
+      const session = dm.getByRole('dialog', { name: 'Item window Session 1' })
+      await expect(session.getByRole('heading', { name: 'The ambush at the bridge' })).toBeInViewport()
+      await expect(session.getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(bob).toBeVisible()
 
-      // A Library item, labelled with its kind, opens in the Library drawer with Shift+Enter.
+      // A Library item, labelled with its kind, replaces the Note in the Reading window with Enter.
       await dm.keyboard.press('Control+Space')
       await search.pressSequentially('searing')
       const spell = dm.getByRole('option', { selected: true })
       await expect(spell).toContainText('Spell')
       await expect(spell).toContainText('Searing Fan')
-      await search.press('Shift+Enter')
-      const library = libraryDrawer(dm)
-      await expect(library.locator('.library-spell-list li.selected')).toContainText('Searing Fan')
+      await search.press('Enter')
+      await expect(dm.getByRole('dialog', { name: 'Item window Searing Fan' }).getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'false')
+      await expect(bob).toHaveCount(0)
+      await expect(session).toBeVisible()
+      await expect(drawer).toHaveCount(0)
+
+      // Shift+click on a row keeps it open too.
+      await dm.keyboard.press('Control+Space')
+      await search.pressSequentially('bbark')
+      await dm.getByRole('option').first().click({ modifiers: ['Shift'] })
+      await expect(bob.getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'true')
 
       // Esc and a click outside close it.
       await dm.keyboard.press('Control+Space')

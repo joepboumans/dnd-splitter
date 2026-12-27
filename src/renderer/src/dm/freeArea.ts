@@ -1,5 +1,5 @@
 // The free area: what the fixed panels leave uncovered of the DM View's window (ADR-0038). Fitting the Map, bringing a
-// Token into sight and opening a Note window use it. Floating windows (a Note window, the popped-out Notes drawer) don't
+// Token into sight and opening an Item window use it. Floating windows (an Item window, the popped-out Notes drawer) don't
 // count. All in page pixels, which are the Map canvas's too, as it fills the window.
 import type { Rect } from '../../../core/types'
 

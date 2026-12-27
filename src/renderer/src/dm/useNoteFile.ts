@@ -5,7 +5,7 @@ import { api } from '../api'
 import { useAsk } from './dialogs'
 
 /**
- * The open Note's text as read, the DM's edits to it, and saving them; shared by the Notes drawer and the Note windows
+ * The open Note's text as read, the DM's edits to it, and saving them; shared by the Notes drawer and the Item windows
  * (#318). The DM View watches every open Note (`api.watchNotes`); a change on disk reloads the Note only while it has
  * no unsaved edits. A save over a change made since (in the other copy of a Note open in two places, or another app)
  * asks first, so neither copy's edits are lost unasked.

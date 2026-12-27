@@ -199,13 +199,13 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('notes-tree-folded')
       await closeNotes(dm)
 
-      // A Note window, and the two dialogs from the Dock.
+      // An Item window, and the two dialogs from the Dock.
       await panClear(dm, 500, 500)
       await dm.getByRole('button', { name: 'Note Pin Crypt' }).click()
-      const noteWindow = dm.getByRole('dialog', { name: 'Note window Crypt' })
-      await icon(noteWindow.getByRole('button', { name: 'Light the torches' }), 'check')
-      await clean('note-window')
-      await noteWindow.getByRole('button', { name: 'Close' }).click()
+      const itemWindow = dm.getByRole('dialog', { name: 'Item window Crypt' })
+      await icon(itemWindow.getByRole('button', { name: 'Light the torches' }), 'check')
+      await clean('item-window')
+      await itemWindow.getByRole('button', { name: 'Close' }).click()
       for (const [dialog, open] of [['Table View settings', openTableViewSettings], ['File', openFile]] as const) {
         await expect(await open(dm)).toBeVisible()
         await clean(`dialog-${dialog.toLowerCase().replaceAll(' ', '-')}`)

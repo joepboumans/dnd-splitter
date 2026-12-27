@@ -29,20 +29,20 @@ to a path that no longer exists.
 2. Calls that add, move or delete files send `IPC.notesListChanged` (`src/main/index.ts:791`).
 3. `NotesStore.move` renames and `rewriteLinks` in every `.md` (`src/main/notesStore.ts:159`; `src/core/noteLinks.ts:129`).
 4. DM View dispatches `moveNotePins`; Session moves pins in every Map, undo step and Sent Handout
-   (`src/renderer/src/dm/App.tsx:1193`; `src/core/session/index.ts:885`).
+   (`src/renderer/src/dm/App.tsx:1154`; `src/core/session/index.ts:885`).
 5. Switching Projects stops all watches (`src/main/index.ts:187`).
 
 ## If you change this
 
 - **Hits:** `src/main/notesStore.ts`, notes IPC, `src/main/notesStore.test.ts`, `e2e/noteFiles.spec.ts`,
-  `e2e/notePins.spec.ts`.
+  `e2e/notePins.spec.ts`; `moveInItemWindows` and `saveNotes` for the open Item windows (`e2e/itemWindows.spec.ts`).
 - **Does not hit:** the Project file beyond pin paths.
 
 ## Surfaces
 
 | Surface | Role |
 |---|---|
-| DM View | Notes drawer, Note windows |
+| DM View | Notes drawer, Item windows |
 | other editors | change files in the folder |
 
 ## See
