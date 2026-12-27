@@ -85,7 +85,8 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
    - **Overlap**: neighbouring boxes are disjoint, and each row is at least as tall as its text, so nothing is clipped.
    - **Every host**: a thing shown in two places (Notes drawer and Item window, DM View and Table View window) is
      checked in both.
-   - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`.
+   - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`. On Linux a screenshot
+     of part of the DM View moves the mouse, so take one of the whole window while the mouse drags or aims something.
 4. **Screenshot.** Save one with `E2E_SHOTS` and open the PNG yourself.
 
 Done when every visible change has a looks assertion that goes red when it breaks, and you have looked at its

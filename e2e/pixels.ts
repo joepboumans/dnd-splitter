@@ -113,11 +113,13 @@ export async function dmPixel(dm: Page, at: { x: number; y: number }): Promise<n
 }
 
 /**
- * The colours of a window at points of its page, from one screenshot decoded on a canvas in `decoder`. It takes only the
- * part the points are in, which on a large window is several times as fast as all of it (#470).
+ * The colours of a window at points of its page, from one screenshot decoded on a canvas in `decoder`, the DM View.
+ * `partOnly` takes only the part the points are in, which on a large window is several times as fast as all of it (#470).
+ * On Linux that sends the page a move from the hidden screen's own cursor, which would move what the mouse drags or aims:
+ * so the DM View is read whole, unless a test that does neither asks for the part.
  */
-export async function pixelsAt(window: Page, decoder: Page, points: { x: number; y: number }[]): Promise<number[][]> {
-  const clip = await partWith(window, points)
+export async function pixelsAt(window: Page, decoder: Page, points: { x: number; y: number }[], { partOnly = window !== decoder } = {}): Promise<number[][]> {
+  const clip = partOnly ? await partWith(window, points) : undefined
   const { x: left, y: top } = clip ?? { x: 0, y: 0 }
   return decoded(await drawnScreenshot(window, clip && { clip }), decoder, (canvas) =>
     canvas.evaluate((context, points) => {

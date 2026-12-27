@@ -38,9 +38,10 @@ const MOMENTS = [1000, 2600, 4200, 5800]
 
 /**
  * A Map of 1120 x 630 px (16 x 9 Squares), all revealed and Sent, that fills the 16:9 Table View window. Effect Markers
- * placed on it are full size at once, unless `growing`: only the tests about that wait for it.
+ * placed on it are full size at once, unless `growing`: only the tests about that wait for it. `aiming` is for a test that
+ * reads the screens while the mouse aims or drags a marker, which reading only part of the DM View could move (`pixelsAt`).
  */
-async function arena(app: ElectronApplication, dm: Page, { map = MAP, growing = false }: { map?: number[]; growing?: boolean } = {}) {
+async function arena(app: ElectronApplication, dm: Page, { map = MAP, growing = false, aiming = false }: { map?: number[]; growing?: boolean; aiming?: boolean } = {}) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   await dm.evaluate(
     async ({ bytes, square }) => {
@@ -73,7 +74,7 @@ async function arena(app: ElectronApplication, dm: Page, { map = MAP, growing = 
   /** The colours of Map points on each screen. */
   const onBoth = async (points: Point[]) => {
     const { onPage } = await mapFit(dm)
-    const [onDm, onPlayer] = await Promise.all([pixelsAt(dm, dm, points.map((p) => onPage(p.x, p.y))), seenByPlayers(points)])
+    const [onDm, onPlayer] = await Promise.all([pixelsAt(dm, dm, points.map((p) => onPage(p.x, p.y)), { partOnly: !aiming }), seenByPlayers(points)])
     return { dm: onDm, player: onPlayer }
   }
   /** Reads both screens until `check`, which asserts, passes on each in one reading, and gives that. It waits as long as a poll. */
@@ -282,7 +283,7 @@ const grid = (x: number, y: number, width: number, height: number) =>
 for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], ['water', [40, 95, 150]]] as const) {
   test(`a Spell is aimed as a blue placer with drifting mist on both screens, and only the click grows the real marker in: ${name} Map`, () =>
     withApp(async (app, dm) => {
-      const { player, onPage, moveTo, onBoth, seenByPlayers, untilBoth } = await arena(app, dm, { map: [...map], growing: true })
+      const { player, onPage, moveTo, onBoth, seenByPlayers, untilBoth } = await arena(app, dm, { map: [...map], growing: true, aiming: true })
       await inDark(dm)
       const shoot = async (step: string) => {
         if (!shots) return
@@ -400,7 +401,7 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
 test('a marker dragged out by hand is a placer until released; with Animations off the full marker then takes its place at once', () =>
   withApp(async (app, dm) => {
     const map = [45, 45, 45]
-    const { player, moveTo, onBoth, seenByPlayers, untilBoth } = await arena(app, dm, { map, growing: true })
+    const { player, moveTo, onBoth, seenByPlayers, untilBoth } = await arena(app, dm, { map, growing: true, aiming: true })
     await inDark(dm)
     await dm.evaluate(() => window.dndSplitter.setAnimations(false))
     await pickEffectMarkerTool(dm, 'Cube')
@@ -438,7 +439,7 @@ test('a marker dragged out by hand is a placer until released; with Animations o
 test("a Cone's mist stays put on the Map as the placer grows, and is clipped to it; the release leaves none of it", () =>
   withApp(async (app, dm) => {
     const map = [45, 45, 45]
-    const { player, onPage, moveTo, onBoth } = await arena(app, dm, { map, growing: true })
+    const { player, onPage, moveTo, onBoth } = await arena(app, dm, { map, growing: true, aiming: true })
     await growthClock([dm, player], await dm.evaluate(() => Date.now()))
     await pickEffectMarkerTool(dm, 'Cone')
     const drag = async (squares: number) => {
