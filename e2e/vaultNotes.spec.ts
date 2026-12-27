@@ -1,12 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
 import { IPC } from '../src/shared/api'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
 import { closeVault, dock, hotbar, noteEntry, notesSection, notesTree, noteWindow, openFile, openNote, openNotes, openVault, pickTool, pinOnMap, selectedDetails, sendBox, toolButton, toolOptions, vaultFold, vaultRow, vaultSearch, vaultSection, vaultWindow } from './dmPanels'
-import { clickMap, mapFit, mapFollowed, resizeDm, settled, withApp } from './electronApp'
+import { clickMap, mapFit, resizeDm, settled, withApp } from './electronApp'
+import { comeBack, dragEntry, importMap, setFolder, withNotes } from './notesFolder'
 import { dispatch, pictureRound } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -16,36 +16,10 @@ import { solidPng } from './pngFixture'
 const shots = process.env.E2E_SHOTS
 const shot = async (dm: Page, name: string) => void (shots && (await dm.screenshot({ path: `${shots}/vault-notes-${name}.png` })))
 
-/** Runs `body` with a Notes folder holding `files` (a path ending in / is a folder), and deletes it after. */
-async function withNotes(files: Record<string, string | Buffer>, body: (folder: string) => Promise<void>) {
-  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-e2e-'))
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(join(folder, path.endsWith('/') ? path : join(path, '..')), { recursive: true })
-    if (!path.endsWith('/')) writeFileSync(join(folder, path), text)
-  }
-  try {
-    await body(folder)
-  } finally {
-    rmSync(folder, { recursive: true, force: true })
-  }
-}
-const setFolder = (dm: Page, path: string) => dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), path)
-async function importMap(dm: Page) {
-  await dm.evaluate((png) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' }), [...solidPng(1200, 800, [60, 90, 60])])
-  await mapFollowed(dm)
-}
 const noteText = (host: Locator) => host.getByRole('textbox', { name: 'Note text' })
 const title = (host: Locator) => noteText(host).getByRole('heading', { level: 1 })
 const windows = (dm: Page) => dm.getByRole('dialog', { name: /^Item window / })
 const pins = (dm: Page) => dm.getByRole('button', { name: /^Note Pin / })
-/** Drags a tree entry to a page point, and lets go unless `hold`. */
-async function dragEntry(dm: Page, name: string, to: { x: number; y: number }, { hold = false } = {}) {
-  await noteEntry(dm, name).hover()
-  await dm.mouse.down()
-  await dm.mouse.move(to.x - 40, to.y - 20, { steps: 8 })
-  await dm.mouse.move(to.x, to.y, { steps: 4 })
-  if (!hold) await dm.mouse.up()
-}
 
 test('the DM opens a Note as one live view, follows a wikilink, types a heading, ticks a task and saves only what changed (#298)', { tag: '@core' }, () =>
   withNotes({ 'Session 1.md': '# Session 1\n\nThe party meets [[Bob the Barkeep|Bob]] at the inn.\n', 'NPCs/Bob the Barkeep.md': '# Bob\n\nSells  ale.\n\n- [ ] Pay Bob\n- [x] Meet Bob\n' }, (folder) =>
@@ -241,7 +215,7 @@ test('the search of the Vault finds Notes by name or folder, the best name first
 
       // A Notes folder that is gone says so, as skipped entries do: its Notes were not searched.
       renameSync(folder, `${folder}-away`)
-      await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await comeBack(dm)
       await expect(notes.getByRole('button', { name: 'Choose Notes folder' })).toBeVisible()
       renameSync(`${folder}-away`, folder)
     }),
@@ -739,13 +713,13 @@ test('without a Notes folder the section offers Choose Notes folder and the Vaul
       // Gone while the app runs, as a drive that is unplugged.
       await openNotes(dm)
       renameSync(folder, `${folder}-away`)
-      await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await comeBack(dm)
       await expect(notesTree(dm)).toHaveCount(0)
       await expect(choose).toBeVisible()
       await expect(notes).not.toContainText('no Notes folder yet')
       await shot(dm, 'folder-gone-1280')
       renameSync(`${folder}-away`, folder)
-      await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await comeBack(dm)
       await expect(noteEntry(dm, 'Bob')).toBeVisible()
     }),
   ))
@@ -1051,10 +1025,10 @@ test('the tree’s Undo outlives the Vault’s window and a Notes folder that is
         await shot(dm, 'undo-1280')
 
         renameSync(folder, `${folder}-away`)
-        await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
+        await comeBack(dm)
         await expect(notesTree(dm)).toHaveCount(0)
         renameSync(`${folder}-away`, folder)
-        await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
+        await comeBack(dm)
         await expect(bar).toContainText('Added Map.png')
 
         // Another folder has none of it; back in this one it is still there.

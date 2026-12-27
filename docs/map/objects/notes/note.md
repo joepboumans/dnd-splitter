@@ -39,7 +39,7 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   an open Note know a renamed one at once. Pin on Map is a tool of one click (`tools/notePin.ts:5`).
 - The tree's look (#407): a folder shows how many files are in it and its subfolders (`folderCounts`, `src/renderer/src/dm/noteFiles.ts:14`), images and other
   files too, as the section's heading counts them, from the same list, so it follows that. Guide lines and the room before a row come from its
-  `--depth` in `styles.css:878`, `:880`; the steps get smaller in a narrow Vault with deep folders. The open Note's row is filled, the row last clicked, where New Note goes, only outlined.
+  `--depth` in `styles.css:879`, `:881`; the steps get smaller in a narrow Vault with deep folders. The open Note's row is filled, the row last clicked, where New Note goes, only outlined.
 - A search of the Vault finds Notes and files by name or folder, the best name first (`foundNotes`, `src/renderer/src/dm/vaultSections.ts`); what it finds takes the place of
   the tree, with the same actions, and New Note ends it. Their text is searched only by Search all.
 - A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
@@ -47,9 +47,9 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   read theirs again, as main has rewritten the links in them (`noteMoved`, `:147`).
 - How its text looks (#406): `src/renderer/src/dm/livePreview.ts` marks the lines (headings, `:277`; the small gap under
   one, in a quote too, `isGap`, `:147`; list items set in by their marks' room, `listItemLook`, `:201`) and
-  `src/renderer/src/dm/styles.css` (`.note-live`, `:955`) draws them. Only the look: the file's text is never changed for it, so
+  `src/renderer/src/dm/styles.css` (`.note-live`, `:954`) draws them. Only the look: the file's text is never changed for it, so
   the gap is still a blank line and ↑/↓ stop at it (`ontoGap`, `livePreview.ts:161`). A window under 370 px has smaller text
-  (`styles.css:956`), by the `note-window` container that each window showing a Note must be (`:954`).
+  (`styles.css:955`), by the `note-window` container that each window showing a Note must be (`:953`).
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;

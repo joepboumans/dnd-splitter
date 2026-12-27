@@ -1,12 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { READY_MADE_THEMES } from '../src/shared/theme'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, type Box } from './boxes'
 import { noteEntry, notesSection, notesTree, noteWindow, openAppearance, openNotes, pinOnMap, settingsPopup, vaultRow, vaultSearch, vaultSection, vaultWindow } from './dmPanels'
-import { mapFollowed, resizeDm, settled, tick, withApp } from './electronApp'
-import { contrast, dispatch, pixelsAt, rgba } from './pixels'
+import { resizeDm, settled, tick, withApp } from './electronApp'
+import { comeBack, dragEntry, importMap, setFolder, withNotes, type NotesFiles } from './notesFolder'
+import { contrast, pixelsAt, rgba } from './pixels'
 import { solidPng } from './pngFixture'
 
 // How the Notes tree looks (#407): guide lines under its folders, their counts, the open Note's row, and its buttons. What
@@ -17,7 +17,7 @@ const shot = async (dm: Page, name: string) => void (shots && (await vaultWindow
 
 const DEEP = 'World/Sword Coast/Neverwinter/Protector’s Enclave/Hall of Justice/Cells/Lower level'
 const LONG = 'The prisoner who knows the name of the Black Spider'
-const CAMPAIGN: Record<string, string | Buffer> = {
+const CAMPAIGN: NotesFiles = {
   'Cellar.md': '# Cellar\n\nCold and wet.\n',
   'Handouts/Lord’s letter.md': 'Bring me the medallion.\n',
   'People/Old Marrow.md': '# Old Marrow\n\nA retired gravedigger.\n',
@@ -28,40 +28,29 @@ const CAMPAIGN: Record<string, string | Buffer> = {
   'Session 12.md': 'Recap.\n',
   'The Ruined Hall.md': '# The Ruined Hall\n\nThree Goblins keep watch.\n',
 }
-const WORLD: Record<string, string | Buffer> = {
+const WORLD: NotesFiles = {
   ...CAMPAIGN,
   [`${DEEP}/${LONG}.md`]: 'x',
   [`${DEEP}/Bob.md`]: 'x',
   'World/A folder with a name that has no room in the narrow Vault either/Map.png': solidPng(4, 4, [1, 2, 3]),
 }
 
-/** Runs `body` with the Notes folder holding `files` (a path ending in / is a folder), a Map, and the Vault open at the Notes. */
-async function withTree(files: Record<string, string | Buffer>, size: readonly [number, number], body: (dm: Page, folder: string, app: ElectronApplication) => Promise<void>) {
-  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-notes-tree-e2e-'))
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(join(folder, path.endsWith('/') ? path : join(path, '..')), { recursive: true })
-    if (!path.endsWith('/')) writeFileSync(join(folder, path), text)
-  }
-  try {
-    await withApp(async (app, dm) => {
+/** Runs `body` with the Notes folder holding `files`, a Map, and the Vault open at the Notes. */
+const withTree = (files: NotesFiles, size: readonly [number, number], body: (dm: Page, folder: string) => Promise<void>) =>
+  withNotes(files, (folder) =>
+    withApp(async (app, dm) => {
       await resizeDm(app, dm, ...size)
-      await dispatch(dm, { type: 'setNotesFolder', path: folder })
-      await dm.evaluate((png) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' }), [...solidPng(1200, 800, [60, 90, 60])])
-      await mapFollowed(dm)
+      await setFolder(dm, folder)
+      await importMap(dm)
       await openNotes(dm)
       await expect(noteEntry(dm, 'Cellar')).toBeVisible()
-      await body(dm, folder, app)
-    })
-  } finally {
-    rmSync(folder, { recursive: true, force: true })
-  }
-}
+      await body(dm, folder)
+    }),
+  )
 /** The row of a Note, file or folder. */
 const row = (dm: Page, name: string): Locator => notesTree(dm).getByRole('listitem').filter({ has: dm.getByRole('button', { name, exact: true }) })
 /** The count at the end of a folder's row. */
 const count = (dm: Page, name: string): Locator => noteEntry(dm, name).locator('.count')
-/** Lists the folder again, as when the DM comes back to the app. */
-const comeBack = (dm: Page) => dm.evaluate(() => window.dispatchEvent(new Event('focus')))
 /** Drags the Vault's corner until it is as narrow as it goes. */
 async function narrowest(dm: Page) {
   const at = await box(vaultWindow(dm))
@@ -72,20 +61,41 @@ async function narrowest(dm: Page) {
   await expect.poll(async () => (await box(vaultWindow(dm))).width).toBe(280)
   await dm.mouse.move(0, 0)
 }
-/** Where, from the left of the tree, a row has guide lines before its icon that stand out from it: the same at its top, middle and bottom, or it says so. */
-async function guides(dm: Page, name: string): Promise<number[]> {
-  const at = await box(row(dm, name))
+/** Where, from the left of the tree, a row has guide lines before `end` that stand out from it: the same at its top, middle and bottom, or it says so. */
+async function linesBefore(dm: Page, what: string, row: Locator, end: number): Promise<number[]> {
+  const at = await box(row)
   // From past the open Note's bar.
   const from = Math.round(at.x) + 3
-  const xs = Array.from({ length: Math.floor((await box(noteEntry(dm, name).locator('svg'))).x) - from }, (_, i) => from + i)
+  const xs = Array.from({ length: Math.floor(end) - from }, (_, i) => from + i)
   const lines = async (y: number) => {
     const pixels = await pixelsAt(dm, dm, xs.map((x) => ({ x, y: Math.round(y) })), { partOnly: true })
     return xs.filter((_, i) => contrast(pixels[i], pixels[0]) >= 1.8).map((x) => x - Math.round(at.x))
   }
   const found = await lines(at.y + at.height / 2)
-  expect(await lines(at.y + 1), `${name}, at its top`).toEqual(found)
-  expect(await lines(bottom(at) - 2), `${name}, at its bottom`).toEqual(found)
+  expect(await lines(at.y + 1), `${what}, at its top`).toEqual(found)
+  expect(await lines(bottom(at) - 2), `${what}, at its bottom`).toEqual(found)
   return found
+}
+/** Where an entry's icon starts, which is how far its row is set in. */
+const iconAt = async (dm: Page, name: string) => (await box(noteEntry(dm, name).locator('svg'))).x
+/** The guide lines before an entry's icon. */
+const guides = async (dm: Page, name: string) => linesBefore(dm, name, row(dm, name), await iconAt(dm, name))
+/** Where the name field of a new or renamed entry has to be: as far in as the row of an entry beside it, or its own before. */
+const placeOf = async (dm: Page, name: string) => ({ icon: await iconAt(dm, name), lines: await guides(dm, name) })
+/** The name field starts at its row's indent, ends in the list, and has the guide lines of the folders its row is in. */
+async function fieldFits(dm: Page, label: string, { icon, lines }: { icon: number; lines: number[] }) {
+  const field = notesSection(dm).getByRole('textbox', { name: label })
+  await expect(field).toBeFocused()
+  await dm.mouse.move(0, 0)
+  const at = await box(field)
+  // An entry has 6 px before its icon; the field has none, and its frame starts at the indent itself.
+  expect(Math.abs(at.x - (icon - 6)), `${label}, its start`).toBeLessThanOrEqual(1)
+  expect(at.width, label).toBeGreaterThanOrEqual(100)
+  expect(inside(at, await box(vaultWindow(dm).locator('.vault-rows'))), label).toBe(true)
+  // The field's own frame covers the line of the folder right above it, which is at the indent; 2 px of it is the focus ring.
+  const naming = notesTree(dm).getByRole('listitem').filter({ has: dm.getByRole('textbox', { name: label }) })
+  expect(await linesBefore(dm, label, naming, at.x - 3), `${label}, its guide lines`).toEqual(lines.slice(0, -1))
+  return field
 }
 
 for (const size of [[1280, 800], [1920, 1080]] as const)
@@ -149,16 +159,16 @@ test('the open Note, the counts and the guide lines can be seen in every ready-m
   withTree(CAMPAIGN, [1920, 1080], async (dm) => {
     await noteEntry(dm, 'Camp').click()
     await expect(noteWindow(dm, 'Camp')).toBeVisible()
-    const solid = async (role: string) => rgba(await themeColour(dm, role)).slice(0, 3)
     for (const { name: theme } of READY_MADE_THEMES) {
       await tick((await openAppearance(dm)).getByRole('radio', { name: theme, exact: true }))
       await dm.keyboard.press('Escape')
       await expect(settingsPopup(dm)).toBeHidden()
       await dm.mouse.move(0, 0)
+      // A Theme's colours fade in.
+      await expect(noteEntry(dm, 'Camp'), theme).toHaveCSS('color', await themeColour(dm, 'gold'))
+      await expect(row(dm, 'Camp'), theme).toHaveCSS('background-color', await themeColour(dm, 'accent-soft'))
       const name = rgba(await noteEntry(dm, 'Camp').evaluate((el) => getComputedStyle(el).color))
       const fill = rgba(await row(dm, 'Camp').evaluate((el) => getComputedStyle(el).backgroundColor))
-      expect(name.slice(0, 3), theme).toEqual(await solid('gold'))
-      expect(fill, theme).toEqual([...(await solid('accent-soft')), 1])
       expect(contrast(name, fill), theme).toBeGreaterThanOrEqual(4.5)
       expect(await guides(dm, 'Old Marrow'), theme).toHaveLength(1)
     }
@@ -208,8 +218,8 @@ test('deep folders and long names stay readable in the narrowest Vault, also whi
     for (const name of names) await expect(noteEntry(dm, name)).toBeAttached()
     await noteEntry(dm, LONG).scrollIntoViewIfNeeded()
     const list = await box(vaultWindow(dm).locator('.vault-rows'))
-    const fits = await notesTree(dm).getByRole('listitem').evaluateAll((all) => all.filter((r) => r.scrollWidth > r.clientWidth || r.scrollHeight > r.clientHeight).map((r) => r.textContent))
-    expect(fits, 'rows that stick out').toEqual([])
+    const stickingOut = await notesTree(dm).getByRole('listitem').evaluateAll((all) => all.filter((r) => r.scrollWidth > r.clientWidth || r.scrollHeight > r.clientHeight).map((r) => r.textContent))
+    expect(stickingOut, 'rows that stick out').toEqual([])
     expect(await notesTree(dm).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     // Seven folders deep there is room for some 15 letters, and the whole name is in the row's hint.
     const [name, pin] = [await box(noteEntry(dm, LONG).locator('.cut-short')), await box(pinOnMap(dm, LONG))]
@@ -229,14 +239,20 @@ test('deep folders and long names stay readable in the narrowest Vault, also whi
     expect(right(await box(noteEntry(dm, wide).locator('.cut-short')))).toBeLessThanOrEqual((await box(count(dm, wide))).x)
     await shot(dm, 'narrow-1280')
 
-    // Renamed in place: the field starts where the name did, ends in the row, and its guide lines stay.
+    // Named in place: the field is as far in as the row it stands for, with the guide lines of the folders above.
+    const inCells = await placeOf(dm, 'Lower level')
+    for (const [item, label] of [['New Note here', 'New Note name'], ['New folder here', 'New folder name']] as const) {
+      await noteEntry(dm, 'Cells').click({ button: 'right' })
+      await dm.getByRole('menuitem', { name: item, exact: true }).click()
+      await fieldFits(dm, label, inCells)
+      await shot(dm, `${label.replaceAll(' ', '-').toLowerCase()}-1280`)
+      await dm.keyboard.press('Escape')
+    }
+    const bob = await placeOf(dm, 'Bob')
     await noteEntry(dm, 'Bob').focus()
     await dm.keyboard.press('F2')
-    const field = notesSection(dm).getByRole('textbox', { name: 'New name' })
+    const field = await fieldFits(dm, 'New name', bob)
     await expect(field).toHaveValue('Bob')
-    const at = await box(field)
-    expect(at.width).toBeGreaterThanOrEqual(100)
-    expect(inside(at, list)).toBe(true)
     await shot(dm, 'rename-1280')
     await field.fill('Rob')
     await field.press('Enter')
@@ -303,7 +319,7 @@ test('New Note, New folder and Choose Notes folder stay in view while the tree s
   }))
 
 /** Pictures for the DM to judge; it asserts nothing itself. */
-test('pictures of the Notes tree, normal, narrow and scrolled, in a dark and a light Theme (#407)', { tag: '@pictures' }, async () => {
+test('pictures of the Notes tree, normal, narrow, scrolled, searched and dragged in, in a dark and a light Theme (#407)', { tag: '@pictures' }, async () => {
   test.skip(!shots, 'needs E2E_SHOTS')
   test.slow()
   for (const size of [[1280, 800], [1920, 1080]] as const)
@@ -312,22 +328,39 @@ test('pictures of the Notes tree, normal, narrow and scrolled, in a dark and a l
       await expect(noteWindow(dm, 'The Ruined Hall')).toBeVisible()
       await openNotes(dm)
       const list = vaultWindow(dm).locator('.vault-rows')
-      const picture = async (name: string) => {
+      const save = async (name: string) => {
+        await settled(dm)
+        await dm.screenshot({ path: `${shots}/${size[0]}-${name}.png` })
+        await vaultWindow(dm).screenshot({ path: `${shots}/${size[0]}-${name}-vault.png` })
+      }
+      const pictures = async (width: string) => {
         for (const theme of ['Default', 'Light']) {
           await tick((await openAppearance(dm)).getByRole('radio', { name: theme, exact: true }))
           await dm.keyboard.press('Escape')
           await expect(settingsPopup(dm)).toBeHidden()
           await dm.mouse.move(0, 0)
-          for (const [part, top] of [['', 0], ['-scrolled', 9999]] as const) {
-            await list.evaluate((el, top) => (el.scrollTop = top), top)
-            await settled(dm)
-            await dm.screenshot({ path: `${shots}/${size[0]}-${name}${part}-${theme}.png` })
-            await vaultWindow(dm).screenshot({ path: `${shots}/${size[0]}-${name}${part}-${theme}-vault.png` })
-          }
+          await list.evaluate((el) => (el.scrollTop = 9999))
+          await save(`${width}-scrolled-${theme}`)
+          await list.evaluate((el) => (el.scrollTop = 0))
+          await save(`${width}-${theme}`)
+
+          await vaultSearch(dm).fill('the')
+          await expect(noteEntry(dm, `${LONG} ${DEEP}`)).toBeVisible()
+          await save(`${width}-search-${theme}`)
+          await vaultSearch(dm).fill('')
+
+          // Over a folder, held; then let go on its own row, which leaves it where it is.
+          const [folder, own] = [await box(noteEntry(dm, 'Places')), await box(noteEntry(dm, 'Cellar'))]
+          await dragEntry(dm, 'Cellar', { x: folder.x + folder.width / 2, y: folder.y + folder.height / 2 }, { hold: true })
+          await expect(row(dm, 'Places')).toHaveClass(/drop-target/)
+          await save(`${width}-drag-${theme}`)
+          await dm.mouse.move(own.x + own.width / 2, own.y + own.height / 2, { steps: 4 })
+          await dm.mouse.up()
+          await expect(row(dm, 'Places')).not.toHaveClass(/drop-target/)
         }
       }
-      await picture('normal')
+      await pictures('normal')
       await narrowest(dm)
-      await picture('narrow')
+      await pictures('narrow')
     })
 })
