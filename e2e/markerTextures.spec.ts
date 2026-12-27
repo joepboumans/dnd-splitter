@@ -4,8 +4,9 @@ import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { growthClock, markersFullSize, textureClock } from './clocks'
 import { closeLibrary, openLibrary, openTableViewSettings, pickEffectMarkerTool, setLibraryWidth } from './dmPanels'
-import { mapPoint, mapFit, markersFullSize, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { mapPoint, mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 import type { EffectMarkerInput, Point } from '../src/core/types'
@@ -18,6 +19,22 @@ const SQUARE = 70
 
 const screens = ['dm', 'player'] as const
 type Screen = (typeof screens)[number]
+
+/** Points read together, in parts: a list of them, or by name. */
+type Parts = Point[][] | Record<string, Point[]>
+/** The colours at each part's points. */
+type Read<P extends Parts> = { [K in keyof P]: number[][] }
+/** Splits what one read of `parts`, one after the other, gave back into those parts. */
+const split = <P extends Parts>(pixels: number[][], parts: P): Read<P> => {
+  let at = 0
+  const read = Object.entries<Point[]>(parts).map(([name, part]) => [name, pixels.slice(at, (at += part.length))] as const)
+  return (Array.isArray(parts) ? read.map(([, part]) => part) : Object.fromEntries(read)) as Read<P>
+}
+/**
+ * Moments spread over the 6 s Marker Textures go round in, on a stopped clock. What must hold all the time, such as that
+ * nothing sticks out past the band, is checked at each: at one alone a flame that does could be missed.
+ */
+const MOMENTS = [1000, 2600, 4200, 5800]
 
 /**
  * A Map of 1120 x 630 px (16 x 9 Squares), all revealed and Sent, that fills the 16:9 Table View window. Effect Markers
@@ -59,16 +76,37 @@ async function arena(app: ElectronApplication, dm: Page, { map = MAP, growing = 
     const [onDm, onPlayer] = await Promise.all([pixelsAt(dm, dm, points.map((p) => onPage(p.x, p.y))), seenByPlayers(points)])
     return { dm: onDm, player: onPlayer }
   }
-  /** Reads both screens until `check`, which asserts, passes on each in one reading, and gives that. It waits as long as a poll for each screen would. */
+  /** Reads both screens until `check`, which asserts, passes on each in one reading, and gives that. It waits as long as a poll. */
   const untilBoth = async (points: Point[], check: (pixels: number[][], screen: Screen) => void) => {
     let seen!: Record<Screen, number[][]>
     await expect(async () => {
       seen = await onBoth(points)
       for (const screen of screens) check(seen[screen], screen)
-    }).toPass({ timeout: 10_000, intervals: [50, 100, 250] })
+    }).toPass({ timeout: 5_000, intervals: [50, 100, 250] })
     return seen
   }
   if (!growing) await markersFullSize([dm, player])
+  const readParts = async <P extends Parts>(parts: P): Promise<Record<Screen, Read<P>>> => {
+    const read = await onBoth(Object.values(parts).flat())
+    return { dm: split(read.dm, parts), player: split(read.player, parts) }
+  }
+  /**
+   * The finished picture of these `parts`, with the texture clock stopped: `check`, which asserts that they are drawn,
+   * passes on each screen, and it is the same twice in a row; a graphics card may keep changing a few pixels by one step.
+   * Without one the shaders can take over 10 s to compile; until then a reading takes seconds, fails, or shows markers half
+   * drawn. Assert on what it gives that something is not there: a failure in `check` is tried again.
+   */
+  const finished = async <P extends Parts>(what: string, parts: P, check: (seen: Read<P>, screen: Screen) => void) => {
+    let seen: Record<Screen, Read<P>> | undefined
+    await expect(async () => {
+      const before = seen
+      const now = (seen = await readParts(parts))
+      for (const screen of screens) check(now[screen], screen)
+      const same = before && screens.every((screen) => Object.keys(parts).every((part) => changed(before[screen][part as keyof P], now[screen][part as keyof P]) < 0.5))
+      expect(same, `${what} is drawn in full`).toBe(true)
+    }).toPass({ timeout: 45_000, intervals: [0] })
+    return seen!
+  }
   return {
     player,
     onPage,
@@ -80,22 +118,14 @@ async function arena(app: ElectronApplication, dm: Page, { map = MAP, growing = 
     seenByPlayers,
     onBoth,
     untilBoth,
-    /**
-     * The finished picture of these `parts`, with the texture clock stopped: as `is` says of each screen, and the same
-     * twice in a row; a graphics card may keep changing a few pixels by one step. Without one the shaders can take over
-     * 10 s to compile; until then a reading takes seconds, fails, or shows markers half drawn.
-     */
-    finished: async (what: string, parts: Point[][], is: (seen: number[][][], screen: Screen) => boolean) => {
-      let seen: Record<Screen, number[][][]> | undefined
-      await expect(async () => {
-        const before = seen
-        const read = await onBoth(parts.flat())
-        const now = (seen = { dm: split(read.dm, parts), player: split(read.player, parts) })
-        for (const screen of screens) expect(is(now[screen], screen), `${what} is drawn, ${screen}`).toBe(true)
-        const same = before && screens.every((screen) => now[screen].every((part, i) => changed(before[screen][i], part) < 0.5))
-        expect(same, `${what} is drawn in full`).toBe(true)
-      }).toPass({ timeout: 45_000, intervals: [0] })
-      return seen!
+    finished,
+    /** The picture at one of `MOMENTS`, asserted by `check`: finished at the first, so that one reading is enough at the others. */
+    finishedAt: async <P extends Parts>(ms: number, what: string, parts: P, check: (seen: Read<P>, screen: Screen) => void) => {
+      await textureClock([dm, player], ms)
+      if (ms === MOMENTS[0]) return finished(what, parts, check)
+      const seen = await readParts(parts)
+      for (const screen of screens) check(seen[screen], screen)
+      return seen
     },
   }
 }
@@ -107,33 +137,6 @@ const ring = (centre: Point, radius: number, count = 24) =>
 const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
 /** How much of what is at these points is not the bare Map, 0 to 1. */
 const drawn = (pixels: number[][], map = MAP) => pixels.filter((p) => apart(p, map) > 25).length / pixels.length
-/** Waits until `page` has drawn what follows its clocks, the previews included. */
-const nextFrame = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-
-/** Stops the clock Effect Markers grow and a placer's mist drifts by at `at`, in each of these windows; null lets it run again. */
-async function growthClock(windows: Page[], at: number | null) {
-  for (const w of windows) {
-    await w.evaluate((at) => {
-      const clock = Date as DateConstructor & { real?: () => number }
-      clock.real ??= Date.now
-      Date.now = at === null ? clock.real : () => at
-    }, at)
-    await nextFrame(w)
-  }
-}
-/**
- * Stops the clock Marker Textures cycle by at `at` ms (each frame shows 250), in each of these windows; null lets it run
- * again. Reading a running one can keep catching the same frame, as a reading takes about as long as a cycle.
- */
-async function textureClock(windows: Page[], at: number | null) {
-  for (const w of windows) {
-    await w.evaluate((at) => {
-      if (at === null) delete (performance as { now?: () => number }).now
-      else performance.now = () => at
-    }, at)
-  }
-  await Promise.all(windows.map(nextFrame))
-}
 /** 1 - 0.7937³ = 0.5: when a marker has grown to half its size. */
 const HALF_MS = 206.3
 
@@ -143,8 +146,7 @@ const RADIUS = 3 * SQUARE
 
 test('a Marker Texture flickers along the outline on both screens; the Animations switch takes it off at once, without Send', () =>
   withApp(async (app, dm) => {
-    const { player, place, seenByPlayers, untilBoth, finished } = await arena(app, dm, { growing: true })
-    await textureClock([dm, player], 1000)
+    const { player, place, seenByPlayers, untilBoth, finishedAt } = await arena(app, dm, { growing: true })
     await place(fireball)
     await place({ kind: 'cube', origin: { x: 700, y: 315 }, sizeFt: 10, colour: '#9aa0a6' })
 
@@ -152,15 +154,19 @@ test('a Marker Texture flickers along the outline on both screens; the Animation
     const besideSphere = ring(centre, RADIUS + 6)
     const besideCube = [270, 285, 345, 360].map((y) => ({ x: 694, y }))
     const pastSphere = ring(centre, RADIUS + 0.8 * SQUARE + 4)
-    // Of the cube, a point of its side shows that it is there.
-    const on = await finished('the two markers', [besideSphere, besideCube, pastSphere, [{ x: 700, y: 285 }]], ([sphere, , , cube]) => drawn(sphere) > 0.7 && drawn(cube) === 1)
-    for (const screen of screens) {
-      const [sphere, cube, past] = on[screen]
-      expect(drawn(sphere), `texture beside the sphere, ${screen}`).toBeGreaterThan(0.7)
-      expect(drawn(cube), `nothing beside the cube, ${screen}`).toBe(0)
-      // Fire: redder than it is blue, wherever it shows.
-      for (const [r, , b] of sphere.filter((p) => apart(p, MAP) > 25)) expect(r).toBeGreaterThan(b + 40)
-      expect(drawn(past), `nothing past the band, ${screen}`).toBe(0)
+    const parts = { besideSphere, besideCube, pastSphere, sideOfCube: [{ x: 700, y: 285 }] }
+    for (const ms of MOMENTS) {
+      const on = await finishedAt(ms, 'the two markers', parts, ({ besideSphere, sideOfCube }, screen) => {
+        expect(drawn(besideSphere), `texture beside the sphere at ${ms} ms, ${screen}`).toBeGreaterThan(0.7)
+        expect(drawn(sideOfCube), `the cube is there, ${screen}`).toBe(1)
+      })
+      for (const screen of screens) {
+        const { besideSphere, besideCube, pastSphere } = on[screen]
+        expect(drawn(besideCube), `nothing beside the cube at ${ms} ms, ${screen}`).toBe(0)
+        // Fire: redder than it is blue, wherever it shows.
+        for (const [r, , b] of besideSphere.filter((p) => apart(p, MAP) > 25)) expect(r, `red at ${ms} ms, ${screen}`).toBeGreaterThan(b + 40)
+        expect(drawn(pastSphere), `nothing past the band at ${ms} ms, ${screen}`).toBe(0)
+      }
     }
     // It moves in place.
     await textureClock([dm, player], null)
@@ -229,21 +235,17 @@ test('a newly placed Effect Marker grows in on both screens, each from its Origi
 
     // Half grown: the sphere's edge is halfway out, and its full outline is still bare Map.
     await growthClock([dm, player], placedAt + HALF_MS)
-    const sphere = await finished('the sphere half grown', [ring(centre, RADIUS / 2 + 5), ring(centre, RADIUS)], ([half]) => drawn(half) > 0.9)
-    for (const screen of screens) {
-      const [half, full] = sphere[screen]
-      expect(drawn(half), `half-size outline, ${screen}`).toBeGreaterThan(0.9)
-      expect(drawn(full), `full outline not there yet, ${screen}`).toBe(0)
-    }
+    const sphere = await finished('the sphere half grown', { half: ring(centre, RADIUS / 2 + 5), full: ring(centre, RADIUS) }, ({ half }, screen) =>
+      expect(drawn(half), `half-size outline, ${screen}`).toBeGreaterThan(0.9),
+    )
+    for (const screen of screens) expect(drawn(sphere[screen].full), `full outline not there yet, ${screen}`).toBe(0)
     // The cube stretches from the face its Origin is on: that face is there at full width, the far one is not yet.
     const cubeAt = (await player.evaluate(() => window.__playerModel!.effectMarkers[2].placedAt))!
     await growthClock([dm, player], cubeAt + HALF_MS)
-    const cube = await finished('the cube half grown', [[225, 335].flatMap((y) => [{ x: 595, y }, { x: 665, y }]), [225, 280, 335].map((y) => ({ x: 735, y }))], ([near]) => drawn(near) === 1)
-    for (const screen of screens) {
-      const [near, far] = cube[screen]
-      expect(drawn(near), `the cube's Origin face and half its length, ${screen}`).toBe(1)
-      expect(drawn(far), `the cube's far face not there yet, ${screen}`).toBe(0)
-    }
+    const cube = await finished('the cube half grown', { near: [225, 335].flatMap((y) => [{ x: 595, y }, { x: 665, y }]), far: [225, 280, 335].map((y) => ({ x: 735, y })) }, ({ near }, screen) =>
+      expect(drawn(near), `the cube's Origin face and half its length, ${screen}`).toBe(1),
+    )
+    for (const screen of screens) expect(drawn(cube[screen].far), `the cube's far face not there yet, ${screen}`).toBe(0)
     if (shots) await player.screenshot({ path: `${shots}/marker-grow-half-player.png` })
 
     await growthClock([dm, player], null)
@@ -277,12 +279,6 @@ const touched = (pixels: number[][], map: readonly number[]) => pixels.some((p) 
 /** Points every 12 px in a rectangle. */
 const grid = (x: number, y: number, width: number, height: number) =>
   Array.from({ length: Math.floor(width / 12) * Math.floor(height / 12) }, (_, i) => ({ x: x + (i % Math.floor(width / 12)) * 12, y: y + Math.floor(i / Math.floor(width / 12)) * 12 }))
-/** Splits what one read of `parts.flat()` gave back into those parts. */
-const split = (pixels: number[][], parts: Point[][]) => {
-  let at = 0
-  return parts.map((part) => pixels.slice(at, (at += part.length)))
-}
-
 for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], ['water', [40, 95, 150]]] as const) {
   test(`a Spell is aimed as a blue placer with drifting mist on both screens, and only the click grows the real marker in: ${name} Map`, () =>
     withApp(async (app, dm) => {
@@ -417,19 +413,16 @@ test('a marker dragged out by hand is a placer until released; with Animations o
     const side = Array.from({ length: 80 }, (_, i) => ({ x: 280, y: 180 + i }))
     const inside = grid(320, 220, 200, 200)
     await expect.poll(async () => solid(await seenByPlayers(side))).toBe(1)
-    const aimedAt = await dm.evaluate(() => Date.now())
-    await growthClock([dm, player], aimedAt)
     const aiming = await onBoth([...side, ...inside])
     for (const screen of screens) {
       expect(solid(aiming[screen].slice(0, side.length)), `one solid blue line, ${screen}`).toBe(1)
       expect(blue(aiming[screen].slice(side.length), map), `a blue fill, ${screen}`).toBeGreaterThan(5)
     }
-    await growthClock([dm, player], aimedAt + 1500)
+    // A real wait, not a clock moved on: it must stand still whatever clock it could follow.
+    await dm.waitForTimeout(1500)
     const later = await onBoth([...side, ...inside])
     for (const screen of screens) expect(changed(aiming[screen], later[screen]), `the mist stands still, ${screen}`).toBe(0)
     if (shots) await dm.screenshot({ path: `${shots}/placer-cube-dm.png` })
-    // On a running clock again: one that grew in would still be small.
-    await growthClock([dm, player], null)
 
     await dm.mouse.up()
     await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers[0].placedAt)).toBeDefined()
@@ -483,8 +476,7 @@ test("a Cone's mist stays put on the Map as the placer grows, and is clipped to 
 
 test('on the DM View a selected textured marker has a line in the selection colour over its band, and one hidden from players a paler band', () =>
   withApp(async (app, dm) => {
-    const { player, place, onBoth, onPage, finished } = await arena(app, dm)
-    await textureClock([dm, player], 1000)
+    const { place, onBoth, onPage, finishedAt } = await arena(app, dm)
     const hiddenCentre = { x: 840, y: 315 }
     await place(fireball)
     await place({ ...fireball, origin: hiddenCentre, hiddenFromPlayers: true, label: 'Trap' })
@@ -492,13 +484,17 @@ test('on the DM View a selected textured marker has a line in the selection colo
     // The two flicker in step, so each point beside one compares with the same point beside the other.
     const shown = ring(centre, RADIUS + 6)
     const strength = (pixels: number[][]) => pixels.reduce((sum, p) => sum + apart(p, MAP), 0) / pixels.length
-    const beside = await finished('both bands', [shown, ring(hiddenCentre, RADIUS + 6)], ([full, pale], screen) => drawn(full) > 0.7 && (screen === 'player' || strength(pale) > 15))
-    const [full, pale] = beside.dm.map(strength)
-    expect(full).toBeGreaterThan(50)
-    expect(pale / full, 'half as strong while hidden from players').toBeGreaterThan(0.35)
-    expect(pale / full, 'half as strong while hidden from players').toBeLessThan(0.65)
-    expect(drawn(beside.player[0])).toBeGreaterThan(0.7)
-    expect(drawn(beside.player[1]), 'players see none of it').toBe(0)
+    for (const ms of MOMENTS) {
+      const beside = await finishedAt(ms, 'both bands', { shown, hidden: ring(hiddenCentre, RADIUS + 6) }, ({ shown, hidden }, screen) => {
+        expect(drawn(shown), `the band of the one players see at ${ms} ms, ${screen}`).toBeGreaterThan(0.7)
+        if (screen === 'dm') expect(strength(hidden), `the band of the hidden one at ${ms} ms`).toBeGreaterThan(15)
+      })
+      const [full, pale] = [strength(beside.dm.shown), strength(beside.dm.hidden)]
+      expect(full, `a strong band at ${ms} ms`).toBeGreaterThan(50)
+      expect(pale / full, `half as strong while hidden from players at ${ms} ms`).toBeGreaterThan(0.35)
+      expect(pale / full, `half as strong while hidden from players at ${ms} ms`).toBeLessThan(0.65)
+      expect(drawn(beside.player.hidden), `players see none of it at ${ms} ms`).toBe(0)
+    }
 
     const lined = (pixels: number[][]) => pixels.filter((p) => apart(p, [0xcb, 0xa6, 0xf7]) < 40).length / pixels.length
     const outline = ring(centre, RADIUS)
@@ -545,7 +541,10 @@ test('the eight built-in Marker Textures each move in their own colour from the 
     // As far inside its top side, the cube covering (245, 280) to (315, 350).
     const plain = Array.from({ length: 24 }, (_, i) => ({ x: 257 + i * 2, y: 285 }))
     const parts = [...band, ...inside, ...past, plain]
-    const first = await finished('all eight', parts, (seen) => types.every((_, i) => drawn(seen[i]) > 0.35) && drawn(seen.at(-1)!) === 1)
+    const first = await finished('all eight', parts, (seen, screen) => {
+      types.forEach((type, i) => expect(drawn(seen[i]), `${type} fills its band, ${screen}`).toBeGreaterThan(0.35))
+      expect(drawn(seen.at(-1)!), `the plain marker is there, ${screen}`).toBe(1)
+    })
     if (shots) {
       await player.screenshot({ path: `${shots}/live-textures-player.png` })
       await dm.screenshot({ path: `${shots}/live-textures-dm.png` })
@@ -554,7 +553,6 @@ test('the eight built-in Marker Textures each move in their own colour from the 
       const all = first[screen]
       types.forEach((type, i) => {
         const shown = all[i].filter((p) => apart(p, MAP) > 25)
-        expect(shown.length / all[i].length, `${type} fills its band, ${screen}`).toBeGreaterThan(0.35)
         expect(shown.filter(HUES[type]).length / shown.length, `${type} in its own colour, ${screen}`).toBeGreaterThan(0.85)
         // The area itself keeps its fill right up to the boundary, as without a texture.
         expect(changed(all[types.length + i], all.at(-1)!), `${type} stays outside the boundary, ${screen}`).toBeLessThan(6)
@@ -581,8 +579,7 @@ test('the eight built-in Marker Textures each move in their own colour from the 
 
 test("a live Marker Texture follows all four shapes from their true boundary, round corners and a cone's tip, on both screens", () =>
   withApp(async (app, dm) => {
-    const { player, place, finished } = await arena(app, dm)
-    await textureClock([dm, player], 1000)
+    const { player, place, finishedAt } = await arena(app, dm)
     const as = { colour: '#e8452c', damageType: 'fire' as const, label: '' }
     await place({ ...as, kind: 'sphere', origin: { x: 175, y: 175 }, sizeFt: 5 })
     await place({ ...as, kind: 'cube', origin: { x: 420, y: 175 }, sizeFt: 10 })
@@ -602,15 +599,17 @@ test("a live Marker Texture follows all four shapes from their true boundary, ro
       { x: 105 - d, y: 470 }, { x: 665 + d, y: 490 },
     ]
     // Of the radiant cone, whose shaders are others, its far side shows that it is drawn too.
-    const seen = await finished('all five', [[...out(10), ...out(14)], out(LIVE_BAND + 5), [470, 490, 510].map((y) => ({ x: 1025, y }))], ([near, , radiant]) => drawn(near) > 0.9 && drawn(radiant) === 1)
-    if (shots) {
-      await player.screenshot({ path: `${shots}/live-shapes-player.png` })
-      await dm.screenshot({ path: `${shots}/live-shapes-dm.png` })
-    }
-    for (const screen of screens) {
-      const [near, past] = seen[screen]
-      expect(drawn(near), `flames right from the boundary, corners included, ${screen}`).toBeGreaterThan(0.9)
-      expect(drawn(past), `none past the band, nor in a spike at a corner, ${screen}`).toBe(0)
+    const parts = { near: [...out(10), ...out(14)], past: out(LIVE_BAND + 5), besideRadiant: [470, 490, 510].map((y) => ({ x: 1025, y })) }
+    for (const ms of MOMENTS) {
+      const seen = await finishedAt(ms, 'all five', parts, ({ near, besideRadiant }, screen) => {
+        expect(drawn(near), `flames right from the boundary, corners included, at ${ms} ms, ${screen}`).toBeGreaterThan(0.9)
+        expect(drawn(besideRadiant), `the radiant cone's band at ${ms} ms, ${screen}`).toBe(1)
+      })
+      for (const screen of screens) expect(drawn(seen[screen].past), `none past the band, nor in a spike at a corner, at ${ms} ms, ${screen}`).toBe(0)
+      if (shots && ms === MOMENTS[0]) {
+        await player.screenshot({ path: `${shots}/live-shapes-player.png` })
+        await dm.screenshot({ path: `${shots}/live-shapes-dm.png` })
+      }
     }
   }))
 
@@ -630,11 +629,14 @@ test('Cold is still crystals, light blue to white with navy between them, under 
       along(60, (i) => ({ x: 945 + d, y: 75 + i * 3.4 })),
       [...along(100, (i) => ({ x: 110 + i * 5.5, y: 420 - d })), ...along(100, (i) => ({ x: 110 + i * 5.5, y: 560 + d }))],
     ]
+    const shapes = ['sphere', 'cube', 'cone', 'line']
     const depths = [2, 10, 18, 26, 34, 47]
     const parts = [...depths.map((d) => outside(d)), outside(LIVE_BAND - 1), outside(LIVE_BAND + 4)]
     const at = async (ms: number) => {
       await textureClock([dm, player], ms)
-      return finished(`Cold at ${ms} ms`, parts.flat(), (seen) => seen.slice(0, 4).every((boundary) => drawn(boundary) > 0.95))
+      return finished(`Cold at ${ms} ms`, parts.flat(), (seen, screen) =>
+        shapes.forEach((shape, i) => expect(drawn(seen[i]), `solid right from the boundary at ${ms} ms, ${shape}, ${screen}`).toBeGreaterThan(0.95)),
+      )
     }
     const [now, later] = [await at(1000), await at(3000)]
     if (shots) {
@@ -643,11 +645,10 @@ test('Cold is still crystals, light blue to white with navy between them, under 
     }
     const share = (pixels: number[][], is: (p: number[]) => boolean) => pixels.filter(is).length / pixels.length
     for (const screen of screens) {
-      ;['sphere', 'cube', 'cone', 'line'].forEach((shape, i) => {
+      shapes.forEach((shape, i) => {
         const of = (seen: number[][][], d: number) => seen[d * 4 + i]
         const crystals = [1, 2, 3].flatMap((d) => of(now[screen], d))
         const what = `${shape}, ${screen}`
-        expect(drawn(of(now[screen], 0)), `solid right from the boundary, ${what}`).toBeGreaterThan(0.95)
         expect(drawn(crystals), `crystals stand close together, ${what}`).toBeGreaterThan(0.9)
         expect(share(crystals, ([r, g, b]) => b > r + 5 || Math.min(r, g, b) > 200), `blue to white, ${what}`).toBeGreaterThan(0.95)
         expect(share(crystals, ([, g, b]) => b > 150 && g > 110), `mostly light, ${what}`).toBeGreaterThan(0.35)
@@ -668,8 +669,7 @@ test('Cold is still crystals, light blue to white with navy between them, under 
 
 test('on a 5 ft line and other small markers a live Marker Texture is narrower, so the Squares beside them can still be seen', () =>
   withApp(async (app, dm) => {
-    const { player, place, finished } = await arena(app, dm)
-    await textureClock([dm, player], 1000)
+    const { player, place, finishedAt } = await arena(app, dm)
     const as = { colour: '#e8452c', damageType: 'acid' as const, label: '' }
     await place({ ...as, kind: 'line', origin: { x: 70, y: 105 }, sizeFt: 60, widthFt: 5 })
     await place({ ...as, kind: 'line', origin: { x: 70, y: 315 }, sizeFt: 60, widthFt: 10 })
@@ -677,23 +677,31 @@ test('on a 5 ft line and other small markers a live Marker Texture is narrower, 
     await place({ ...as, kind: 'cone', origin: { x: 420, y: 525 }, sizeFt: 5 })
     await place({ ...as, kind: 'sphere', origin: { x: 735, y: 525 }, sizeFt: 5 })
     const xs = Array.from({ length: 60 }, (_, i) => 100 + i * 13)
-    const narrow = [xs.map((x) => ({ x, y: 70 - 12 })), xs.map((x) => ({ x, y: 70 - 32 }))]
-    const wide = [xs.map((x) => ({ x, y: 245 - 24 })), xs.map((x) => ({ x, y: 245 - 32 }))]
-    const cube = [490, 510, 530, 550].map((y) => ({ x: 140 + SQUARE + 32, y }))
-    // Just outside the cube's side: it is there.
-    const besideCube = [500, 515, 530].map((y) => ({ x: 140 + SQUARE + 4, y }))
-    const seen = await finished('the small markers', [...narrow, ...wide, cube, besideCube], ([near, , wideNear, , , atCube]) => drawn(near) > 0.8 && drawn(wideNear) > 0.8 && drawn(atCube) === 1)
-    if (shots) {
-      await player.screenshot({ path: `${shots}/live-small-player.png` })
-      await dm.screenshot({ path: `${shots}/live-small-dm.png` })
+    const parts = {
+      narrowNear: xs.map((x) => ({ x, y: 70 - 12 })),
+      narrowFar: xs.map((x) => ({ x, y: 70 - 32 })),
+      wideNear: xs.map((x) => ({ x, y: 245 - 24 })),
+      wideFar: xs.map((x) => ({ x, y: 245 - 32 })),
+      // Just outside the cube's side: it is there.
+      cubeNear: [500, 515, 530].map((y) => ({ x: 140 + SQUARE + 4, y })),
+      cubeFar: [490, 510, 530, 550].map((y) => ({ x: 140 + SQUARE + 32, y })),
     }
-    for (const screen of screens) {
-      const [beside, farther, wideNear, wideFarther, pastCube] = seen[screen]
-      expect(drawn(beside), `slime beside the 5 ft line, ${screen}`).toBeGreaterThan(0.8)
-      expect(drawn(farther), `more than half of the Square beside it is bare, ${screen}`).toBe(0)
-      expect(drawn(wideNear), `full width on a 10 ft line, ${screen}`).toBeGreaterThan(0.8)
-      expect(drawn(wideFarther), `full width on a 10 ft line, ${screen}`).toBeGreaterThan(0.5)
-      expect(drawn(pastCube), `the Square beside a 5 ft cube, ${screen}`).toBe(0)
+    for (const ms of MOMENTS) {
+      const seen = await finishedAt(ms, 'the small markers', parts, ({ narrowNear, wideNear, cubeNear }, screen) => {
+        expect(drawn(narrowNear), `slime beside the 5 ft line at ${ms} ms, ${screen}`).toBeGreaterThan(0.8)
+        expect(drawn(wideNear), `full width on a 10 ft line at ${ms} ms, ${screen}`).toBeGreaterThan(0.8)
+        expect(drawn(cubeNear), `slime beside the 5 ft cube at ${ms} ms, ${screen}`).toBe(1)
+      })
+      for (const screen of screens) {
+        const { narrowFar, wideFar, cubeFar } = seen[screen]
+        expect(drawn(narrowFar), `more than half of the Square beside it is bare at ${ms} ms, ${screen}`).toBe(0)
+        expect(drawn(wideFar), `full width on a 10 ft line at ${ms} ms, ${screen}`).toBeGreaterThan(0.5)
+        expect(drawn(cubeFar), `the Square beside a 5 ft cube at ${ms} ms, ${screen}`).toBe(0)
+      }
+      if (shots && ms === MOMENTS[0]) {
+        await player.screenshot({ path: `${shots}/live-small-player.png` })
+        await dm.screenshot({ path: `${shots}/live-small-dm.png` })
+      }
     }
   }))
 
@@ -721,7 +729,7 @@ test('every built-in Marker Texture has a solid edge on the true boundary, all a
     // At the last three the bolt would dip furthest past the boundary, were it not held back.
     const moments = [300, 1100, 1900, 2700, 3683, 4833, 5917]
     await textureClock([dm, player], moments[0])
-    await finished('both markers', along, (seen) => seen.every((edge) => drawn(edge) > 0.7))
+    await finished('both markers', along, (seen, screen) => Object.keys(spots).forEach((type, i) => expect(drawn(seen[i]), `the edge of ${type} is there, ${screen}`).toBeGreaterThan(0.7)))
     for (const ms of moments) {
       await textureClock([dm, player], ms)
       for (const [i, preview] of previews.entries()) edges[i].push(...(await edge(preview)))
@@ -757,7 +765,7 @@ test('with Animations off the previews are still pictures too, built-in ones and
     const library = await openLibraryTab(dm, 'Textures')
     const fire = library.getByRole('img', { name: 'Fire texture' })
     const upload = library.getByRole('img', { name: 'Thunder texture' })
-    /** How many different pictures a preview shows in 0.9 s of its clock: more than one whole turn of the upload's two frames. */
+    /** How many different pictures a preview shows in 0.9 s of its clock, moved on: more than one whole turn of the upload's two frames. */
     const pictures = async (preview: Locator) => new Set(await overTime(preview, 12, 75, (c) => c.toDataURL())).size
     await expect.poll(() => previewShare(fire, isRed)).toBeGreaterThan(0.3)
     expect(await pictures(fire)).toBeGreaterThan(3)
@@ -767,9 +775,10 @@ test('with Animations off the previews are still pictures too, built-in ones and
     await textureClock([dm], 250)
     await dm.evaluate(() => window.dndSplitter.setAnimations(false))
     await dm.waitForTimeout(300)
-    expect(await pictures(fire), 'the built-in one stands still').toBe(1)
+    await textureClock([dm], null)
+    expect(await picturesLive(fire), 'the built-in one stands still').toBe(1)
     expect(await previewShare(fire, isRed), 'and is still there').toBeGreaterThan(0.3)
-    expect(await pictures(upload), 'the upload stands still').toBe(1)
+    expect(await picturesLive(upload), 'the upload stands still').toBe(1)
     expect(await previewColour(upload)).toEqual(MAGENTA)
     // A choice still shows, also of one nothing has drawn before.
     const colour = library.getByLabel('Colour of the texture for Fire')
@@ -787,7 +796,7 @@ test('with Animations off the previews are still pictures too, built-in ones and
     await win.getByRole('button', { name: 'Edit Darkness' }).click()
     const { preview } = spellTexture(win)
     await expect.poll(() => previewShare(preview, (p) => Math.max(...p.slice(0, 3)) < 40)).toBeGreaterThan(0.3)
-    expect(await pictures(preview), 'it stands still in a Note window').toBe(1)
+    expect(await picturesLive(preview), 'it stands still in a Note window').toBe(1)
     await dm.evaluate(() => window.dndSplitter.setAnimations(true))
     await expect.poll(() => pictures(preview)).toBeGreaterThan(3)
   }))
@@ -892,6 +901,19 @@ async function overTime<T>(preview: Locator, count: number, stepMs: number, read
   await textureClock([page], null)
   return seen
 }
+/**
+ * How many different pictures a preview shows in 0.9 s of real time, on running clocks. For one that must stand still:
+ * moving on the clock it should not follow would miss it moving by another.
+ */
+const picturesLive = (preview: Locator) =>
+  preview.evaluate(async (e) => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      seen.add((e as HTMLCanvasElement).toDataURL())
+      await new Promise((done) => setTimeout(done, 75))
+    }
+    return seen.size
+  })
 /** Every colour a preview's middle has in the 6 s a built-in texture goes round in: Fire's can stay the same for almost 2 s. */
 const previewColours = async (preview: Locator) => [...new Set((await overTime(preview, 24, 250, middleOf)).map(String))].sort()
 /** How much of a texture's preview is as `is` says. */
@@ -992,6 +1014,7 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     await expect.poll(() => previewShare(fire, isRed), 'its shaders are compiled').toBeGreaterThan(0.3)
     expect((await previewColours(fire)).length).toBeGreaterThan(1)
     const thunder = table.getByRole('img', { name: 'Thunder texture' })
+    expect(await picturesLive(thunder), 'a still line').toBe(1)
     expect(await previewColours(thunder)).toEqual(['125,107,240'])
     // By now a texture it wrongly had would be drawn, as Fire's is.
     const without = await onBoth([...beside, ...ring(centre, RADIUS)])
@@ -1067,6 +1090,7 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     await back.click()
     await expect(back).toBeDisabled()
     await untilBoth(beside, (pixels, screen) => expect(drawn(pixels), `a plain line again, ${screen}`).toBe(0))
+    expect(await picturesLive(thunder), 'a still line').toBe(1)
     expect(await previewColours(thunder)).toEqual(['125,107,240'])
   }))
 
@@ -1507,17 +1531,21 @@ test('all ten built-in Marker Textures work for a damage type, in their own colo
     await textureClock([dm, player], 1000)
     await choose()
     // The last two chosen show that every choice has arrived: Darkness is black, and Smoke not the Map's green.
-    const first = await finished('the original colours', bands, (seen) => black(seen[8]) > 0.4 && seen[9].filter((p) => colourless(p) && Math.max(...p) > 100).length / seen[9].length > 0.2 && seen.every((band) => drawn(band) > 0.2))
+    const first = await finished('the original colours', bands, (seen, screen) => {
+      expect(black(seen[8]), `Darkness is black, ${screen}`).toBeGreaterThan(0.4)
+      expect(seen[9].filter((p) => colourless(p) && Math.max(...p) > 100).length / seen[9].length, `Smoke is light grey, ${screen}`).toBeGreaterThan(0.2)
+      names.forEach((name, i) => expect(drawn(seen[i]), `${name} is drawn, ${screen}`).toBeGreaterThan(0.2))
+    })
     await shoot('original')
     await choose(BLUE)
-    const blue = await finished('all in blue', bands, (seen, screen) => seen.every((band, i) => changed(first[screen][i], band) > (i === 8 ? 1 : 5)))
+    const blue = await finished('all in blue', bands, (seen, screen) =>
+      names.forEach((name, i) => expect(changed(first[screen][i], seen[i]), `${name} is repainted, ${screen}`).toBeGreaterThan(name === ('darkness' as string) ? 1 : 5)),
+    )
     await shoot('blue')
     for (const screen of screens) {
       names.forEach((name, i) => {
         const [before, after] = [first[screen][i], blue[screen][i]]
         const shown = after.filter((p) => apart(p, MAP) > 25)
-        expect(drawn(before), `${name} is drawn, ${screen}`).toBeGreaterThan(0.2)
-        expect(changed(before, after), `${name} is repainted, ${screen}`).toBeGreaterThan(name === ('darkness' as string) ? 1 : 5)
         // Whatever shows is blue or white, darkness's black aside; never its old hue.
         expect(shown.filter(([r, , b]) => b >= r - 5).length / shown.length, `${name} in blue, ${screen}`).toBeGreaterThan(0.8)
         // Dark parts stay dark: as light as before, more or less.

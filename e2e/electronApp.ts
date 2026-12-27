@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Locator, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
-import { MARKER_GROW_MS } from '../src/core/effectMarkers'
 import { IPC } from '../src/shared/api'
 import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
 import { openFile, selectedDetails, setDetailsWidth, openTableViewSettings } from './dmPanels'
@@ -272,16 +271,6 @@ export async function followSends(app: ElectronApplication, player: Page): Promi
     await expect
       .poll(() => player.evaluate((model) => JSON.stringify(window.__playerModel) === model && window.__playerSettled!(), model), { timeout: 20_000 })
       .toBe(true)
-  }
-}
-
-/** Shows every Effect Marker at its full size from now on, in these windows, instead of growing in: their clock runs that much ahead. */
-export async function markersFullSize(windows: Page[]): Promise<void> {
-  for (const w of windows) {
-    await w.evaluate((ahead) => {
-      const now = Date.now
-      Date.now = () => now() + ahead
-    }, MARKER_GROW_MS)
   }
 }
 

@@ -2,7 +2,8 @@
 // Texture, and an edge line in the selection colour with a dark edge once selected. On a light Map, where lines are hard to see.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { EffectMarkerInput, Point } from '../src/core/types'
-import { followSends, mapFollowed, markersFullSize, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { markersFullSize } from './clocks'
 import { combatantsOf, dark, dispatch, is, onScreen, pictureRound, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 

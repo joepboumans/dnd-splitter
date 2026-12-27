@@ -5,6 +5,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import type { FiveECondition } from '../src/core/conditions'
 import type { Command, Point } from '../src/core/types'
 import { pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
+import { growthClock, textureClock } from './clocks'
 import { mapFollowed, pickTheme, settled, withApp } from './electronApp'
 import { combatantIds, drawArt, drawSheets, MAPS, openWindows, px, type Sheet, SIZES, slug, SQUARE } from './pictures'
 import { dispatch as dispatchFrom, onScreen } from './pixels'
@@ -232,13 +233,10 @@ async function openStage(app: ElectronApplication, dm: Page, notes: string, map:
 }
 
 /** Stops everything that moves by itself on a screen, each at the same moment of its movement every time; with `null` its clocks run again. */
-const holdStill = (page: Page, now: number | null) =>
-  page.evaluate(async (now) => {
-    const w = window as unknown as { __clocks?: { date: () => number; performance: () => number } }
-    w.__clocks ??= { date: Date.now, performance: performance.now.bind(performance) }
-    Date.now = now === null ? w.__clocks.date : () => now
-    // Marker Textures.
-    performance.now = now === null ? w.__clocks.performance : () => 10_000
+async function holdStill(page: Page, now: number | null) {
+  await growthClock([page], now)
+  await textureClock([page], now === null ? null : 10_000)
+  await page.evaluate(async (now) => {
     if (now !== null) {
       // The Concentration rings.
       const layer = window.__tokenLayer!
@@ -260,6 +258,7 @@ const holdStill = (page: Page, now: number | null) =>
     visit(window.__tokenLayer!.view.parent as unknown as Part)
     for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done))
   }, now)
+}
 
 for (const [width, height] of SIZES)
   for (const map of MAPS)
