@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Room } from './freeSpot'
+import type { Room } from './freeArea'
 import { back, currentNote, forward, openInHistory } from './noteHistory'
 import {
   closedByEsc,
@@ -10,15 +10,16 @@ import {
   openItemWindow,
   resizeItemWindow,
   showSavedItem,
-  stepItemWindow,
+  stepItemWindow as stepIn,
   toggleKept,
   topItemWindow,
   type ItemWindow,
+  type NoteTarget,
   type OpenHow,
 } from './itemWindowList'
 
 /** A DM View of 1920x1080 without panels: the first window opens at the top right. */
-const room: Room = { window: { width: 1920, height: 1080 }, panels: [], near: { x: 1910, y: 20 } }
+const room: Room = { window: { width: 1920, height: 1080 }, panels: [], wishedCorner: { x: 1910, y: 20 } }
 const at = { x: 1510, y: 20 }
 const goblin = { kind: 'Stat Block', id: 'g1' } as const
 const spell = { kind: 'Spell', id: 'g1' } as const
@@ -26,6 +27,7 @@ const note = (path: string) => ({ path })
 /** Opens each Note in a window that is kept open. */
 const kept = (...paths: string[]) => paths.reduce<ItemWindow[]>((ws, p) => openItemWindow(ws, note(p), { room, keep: true }), [])
 const read = (ws: ItemWindow[], path: string, how: Partial<OpenHow> = {}) => openItemWindow(ws, note(path), { room, ...how })
+const stepItemWindow = (ws: ItemWindow[], id: number, step: Parameters<typeof stepIn>[2], target?: NoteTarget) => stepIn(ws, id, step, room.window, target)
 const shown = (ws: ItemWindow[]) => ws.map((w) => w.item?.id ?? currentNote(w.history))
 const top = (ws: ItemWindow[]) => shown([topItemWindow(ws)!])[0]
 const named = (ws: ItemWindow[], path: string) => ws.find((w) => currentNote(w.history) === path)!
@@ -83,6 +85,41 @@ describe('what an open replaces', () => {
     ws = openItemWindow(ws, goblin, { room })
     expect(ws).toHaveLength(5)
     expect(topItemWindow(ws)!.item).toEqual(goblin)
+  })
+
+  describe('in or from a window the DM dragged partly off the DM View (#395)', () => {
+    const usual = { width: 400, height: 560 }
+    /** Cave in the Reading window at a place and size, beside Bob in one that is kept open. */
+    const caveAt = (place: { x: number; y: number }, size = usual) => {
+      const ws = read(kept('Bob.md'), 'Cave.md')
+      const { id } = named(ws, 'Cave.md')
+      return resizeItemWindow(moveItemWindow(ws, id, place), id, size)
+    }
+    const placed = (ws: ItemWindow[]) => ({ at: topItemWindow(ws)!.at, size: topItemWindow(ws)!.size })
+
+    it.each([
+      ['from the left', { x: -120, y: 300 }, { x: 0, y: 300 }],
+      ['from the top right corner', { x: 1800, y: -20 }, { x: 1520, y: 0 }],
+      ['from the bottom', { x: 700, y: 1000 }, { x: 700, y: 520 }],
+      ['not at all when it is whole, against the edges', { x: 1520, y: 520 }, { x: 1520, y: 520 }],
+    ])('it moves the least it must to be whole in view: %s', (_, from, to) => {
+      const ws = caveAt(from)
+      expect(placed(ws).at).toEqual(from)
+      // The next item in the Reading window, and Cave itself opened again.
+      expect(placed(read(ws, 'Inn.md'))).toEqual({ at: to, size: usual })
+      expect(placed(read(ws, 'Cave.md'))).toEqual({ at: to, size: usual })
+    })
+
+    it('one larger than the DM View gets as small as that, and keeps its other side', () => {
+      const ws = caveAt({ x: 100, y: 50 }, { width: 600, height: 1200 })
+      expect(placed(read(ws, 'Inn.md'))).toEqual({ at: { x: 100, y: 0 }, size: { width: 600, height: 1080 } })
+    })
+
+    it('a link to its Note brings it into view too; a click on the window leaves it where it is', () => {
+      const ws = focusItemWindow(caveAt({ x: -120, y: 300 }), 1)
+      expect(placed(stepItemWindow(ws, 1, (h) => openInHistory(h, 'Cave.md')))).toEqual({ at: { x: 0, y: 300 }, size: usual })
+      expect(placed(focusItemWindow(ws, 2)).at).toEqual({ x: -120, y: 300 })
+    })
   })
 
   it('opening the Reading window’s own item to keep it, keeps it', () => {

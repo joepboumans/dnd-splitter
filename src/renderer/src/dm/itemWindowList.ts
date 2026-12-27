@@ -1,16 +1,12 @@
 import type { LibraryKind } from '../../../core/libraryRefs'
 import { inTrash } from '../../../core/notePins'
 import type { Point, Rect } from '../../../core/types'
-import { freeSpot, type Room } from './freeSpot'
+import type { Room, Size } from './freeArea'
+import { broughtIntoView, freeSpot } from './freeSpot'
 import { EMPTY_HISTORY, currentNote, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 
 /** Where to scroll an opened Note: a heading by name, or a line (from 1) the search found. */
 export type NoteTarget = { name: string } | { line: number }
-
-interface Size {
-  width: number
-  height: number
-}
 
 /** A Library item an Item window shows (#337). */
 export interface LibraryItem {
@@ -45,9 +41,15 @@ const change = (ws: ItemWindow[], id: number, to: Partial<ItemWindow>) => ws.map
 /** On top even when it was already: a new `z` tells its window to take the focus. */
 const toFront = (ws: ItemWindow[], id: number, to: Partial<ItemWindow> = {}) => change(ws, id, { ...to, z: topZ(ws) + 1 })
 
+const boxOf = (w: ItemWindow): Rect => ({ ...w.at, ...w.size })
+const placed = ({ x, y, width, height }: Rect) => ({ at: { x, y }, size: { width, height } })
+
+/** To the front for an open or a link: whole in the DM View (`view`), also when the DM had dragged it partly off. */
+const showAgain = (ws: ItemWindow[], win: ItemWindow, view: Size, to: Partial<ItemWindow> = {}) => toFront(ws, win.id, { ...placed(broughtIntoView(boxOf(win), view)), ...to })
+
 export const topItemWindow = (ws: ItemWindow[]): ItemWindow | undefined => ws.find((w) => w.z === topZ(ws))
 
-/** The DM used window `id`: it comes on top. */
+/** The DM used window `id`: it comes on top, where it is. */
 export const focusItemWindow = (ws: ItemWindow[], id: number): ItemWindow[] => (topItemWindow(ws)?.id === id ? ws : toFront(ws, id))
 
 const shows = (w: ItemWindow, what: OpenItem) => ('path' in what ? !w.item && currentNote(w.history) === what.path : w.item?.kind === what.kind && w.item.id === what.id)
@@ -70,23 +72,22 @@ export interface OpenHow {
 
 /**
  * Opens an item (#394). One window per item: one already open comes to the front, and stays kept or not unless `keep`. Else
- * the item replaces the Reading window's, at its place and size. With `keep`, or without a Reading window, it opens in a
+ * the item replaces the Reading window's, at its place and size. Either is then whole in the DM View (`broughtIntoView`). With `keep`, or without a Reading window, it opens in a
  * new window in a free spot; a Reading window with unsaved edits stays as it is, kept open from then on.
  */
 export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep = false, target, unsaved }: OpenHow): ItemWindow[] {
   const scroll = target && { heading: target }
   const open = ws.find((w) => shows(w, what))
-  if (open) return toFront(ws, open.id, { ...scroll, kept: open.kept || keep })
+  if (open) return showAgain(ws, open, room.window, { ...scroll, kept: open.kept || keep })
   const reading = keep ? undefined : ws.find((w) => !w.kept)
   const replaced = reading && !unsaved?.has(reading.id) ? reading : undefined
-  const { x, y, width, height } = replaced ? { ...replaced.at, ...replaced.size } : freeSpot(room, ws.map((w) => ({ ...w.at, ...w.size })), from)
+  const place = replaced ? broughtIntoView(boxOf(replaced), room.window) : freeSpot(room, ws.map(boxOf), from)
   const opened: ItemWindow = {
     // A replaced window's successor is a new one, so nothing of the last item (its scroll, its Edit) stays in it.
     id: Math.max(0, ...ws.map((w) => w.id)) + 1,
     ...('path' in what ? { history: openInHistory(EMPTY_HISTORY, what.path) } : { history: EMPTY_HISTORY, item: { kind: what.kind, id: what.id } }),
     kept: keep,
-    at: { x, y },
-    size: { width, height },
+    ...placed(place),
     z: topZ(ws) + 1,
     ...scroll,
   }
@@ -112,23 +113,23 @@ export const resizeItemWindow = (ws: ItemWindow[], id: number, size: Size): Item
  * Where a step (a link followed, Back, Forward) takes window `win`: Back and Forward go past the Notes other windows show.
  * When every Note that way is open in another window, that window (`front`) comes to the front instead.
  */
-export function stepOf(ws: ItemWindow[], win: ItemWindow, step: (h: NoteHistory) => NoteHistory): { history: NoteHistory } | { front: number } {
+export function stepOf(ws: ItemWindow[], win: ItemWindow, step: (h: NoteHistory) => NoteHistory): { history: NoteHistory } | { front: ItemWindow } {
   let history = step(win.history)
   const front = otherWindowOf(ws, currentNote(history), win.id)
   while (otherWindowOf(ws, currentNote(history), win.id)) {
     const next = step(history)
-    if (next === history) return { front: front!.id }
+    if (next === history) return { front: front! }
     history = next
   }
   return { history }
 }
 
-/** Moves one window through its history, or brings the window that shows the Note to the front (`stepOf`). */
-export function stepItemWindow(ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory, target?: NoteTarget): ItemWindow[] {
+/** Moves one window through its history, or brings the window that shows the Note to the front (`stepOf`), whole in a DM View of `view`. */
+export function stepItemWindow(ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory, view: Size, target?: NoteTarget): ItemWindow[] {
   const from = ws.find((w) => w.id === id)
   if (!from) return ws
   const to = stepOf(ws, from, step)
-  return 'front' in to ? toFront(ws, to.front, target && { heading: target }) : change(ws, id, { history: to.history, heading: target })
+  return 'front' in to ? showAgain(ws, to.front, view, target && { heading: target }) : change(ws, id, { history: to.history, heading: target })
 }
 
 /**

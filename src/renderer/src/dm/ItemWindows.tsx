@@ -108,7 +108,7 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
       if (!win) return false
       const leaves = 'history' in stepOf(windowsRef.current, win, to)
       if (leaves && unsaved.current.has(id) && !(await leaveUnsaved(ask, UNSAVED, unsaved.current.get(id)!))) return false
-      setWindows((ws) => stepItemWindow(ws, id, to, target))
+      setWindows((ws) => stepItemWindow(ws, id, to, { width: window.innerWidth, height: window.innerHeight }, target))
       return true
     },
     [ask],

@@ -611,3 +611,57 @@ test('a window opened from a Note Pin leaves the pin in sight, and one opens cle
     if (shots) await dm.screenshot({ path: join(shots, 'beside-floating-notes.png') })
     expect(await lies(dm, 'Bob')).toEqual(FREE)
   }))
+
+test('a window dragged partly off screen stays there, but comes whole into view when an item opens in it or its own item is opened again (#395)', () =>
+  withPins(async (dm) => {
+    await search(dm, 'Cave')
+    await expect(win(dm, 'Cave')).toBeVisible()
+    const { width, height } = await windowBox(dm)
+    /** Drags a window until `off` px of it are past the right and the bottom edge. */
+    const dragOff = async (host: Locator, off: { right: number; bottom: number }) => {
+      const at = await box(host)
+      await drag(dm, host, { x: width + off.right - at.x - at.width, y: height + off.bottom - at.y - at.height })
+      const now = await box(host)
+      expect(Math.abs(now.x + now.width - width - off.right), 'dragging avoids nothing').toBeLessThanOrEqual(1)
+      expect(Math.abs(now.y + now.height - height - off.bottom), 'dragging avoids nothing').toBeLessThanOrEqual(1)
+      return now
+    }
+
+    // Into the Reading window: at the edges it was past, as large as it was.
+    const off = await dragOff(win(dm, 'Cave'), { right: 130, bottom: 200 })
+    await search(dm, 'Bob')
+    await expect(win(dm, 'Bob')).toBeVisible()
+    await expect(windows(dm)).toHaveCount(1)
+    expect(await box(win(dm, 'Bob'))).toEqual({ x: width - off.width, y: height - off.height, width: off.width, height: off.height })
+    if (shots) await dm.screenshot({ path: join(shots, 'back-in-view.png') })
+
+    // Its own item again: past one edge only, it moves only from that one.
+    const again = await dragOff(win(dm, 'Bob'), { right: 90, bottom: -60 })
+    await search(dm, 'Bob')
+    await expect.poll(() => box(win(dm, 'Bob'))).toEqual({ ...again, x: width - again.width })
+    // Whole in view it keeps its place.
+    await search(dm, 'Bob')
+    await search(dm, 'Inn')
+    await expect(win(dm, 'Inn')).toBeVisible()
+    expect(await box(win(dm, 'Inn'))).toEqual({ ...again, x: width - again.width })
+  }))
+
+test('a window opened from a Note Pin with a long name leaves the whole name in sight (#395)', () =>
+  withPins(async (dm, folder, app) => {
+    await resizeDm(app, dm, 1920, 1080)
+    const name = 'The cellar of the forgotten kings'
+    writeFileSync(join(folder, `${name}.md`), `# ${name}\n`)
+    // Under where a window opens first, so that it goes to the left of the pin.
+    const { onPage } = await mapFit(dm)
+    const [from, one] = [onPage(0, 0), onPage(1, 1)]
+    const { width } = await windowBox(dm)
+    await dispatch(dm, { type: 'addNotePin', path: `${name}.md`, x: (width - 600 - from.x) / (one.x - from.x), y: (500 - from.y) / (one.y - from.y) })
+    const label = pin(dm, name).locator('.pin-label')
+    await expect(label).toHaveText(name)
+    expect((await box(label)).width).toBeGreaterThan(120)
+    await pin(dm, name).locator('.pin-slip').click()
+    await expect(win(dm, name)).toBeVisible()
+    if (shots) await dm.screenshot({ path: join(shots, 'beside-a-long-name.png') })
+    expect(apart(await box(label), await box(win(dm, name)))).toBe(true)
+    expect(await lies(dm, name)).toEqual(FREE)
+  }))

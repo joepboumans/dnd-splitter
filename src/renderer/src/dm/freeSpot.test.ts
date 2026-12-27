@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Rect } from '../../../core/types'
-import { freeSpot, type Room } from './freeSpot'
+import type { Room } from './freeArea'
+import { freeSpot } from './freeSpot'
 
 // Boxes as the panels are drawn at their default widths, at the two sizes every layout must fit (#377).
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height })
@@ -8,7 +9,7 @@ const rect = (x: number, y: number, width: number, height: number): Rect => ({ x
 const bare = (width: number, height: number): Room => ({
   window: { width, height },
   panels: [rect(10, 10, 200, 40), rect(width - 294, 10, 284, 48), rect(width / 2 - 245, height - 58, 489, 48), rect(width - 290, height - 52, 280, 42)],
-  near: { x: width - 10, y: 68 },
+  wishedCorner: { x: width - 10, y: 68 },
 })
 const apart = (a: Rect, b: Rect) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
 
@@ -34,7 +35,7 @@ describe('where a new window opens on a crowded screen', () => {
 
   it('smaller where it must, never under 280x200, clear of every window and panel', () => {
     const { window, panels } = bare(1920, 1080)
-    const room = { window, panels: [...panels, column(1080), rect(1580, 68, 330, 954)], near: { x: 1570, y: 68 } }
+    const room = { window, panels: [...panels, column(1080), rect(1580, 68, 330, 954)], wishedCorner: { x: 1570, y: 68 } }
     const windows = opened(room, 4)
     expect(windows.slice(0, 2)).toEqual([rect(1170, 68, 400, 560), rect(760, 68, 400, 560)])
     expect(windows[2].height).toBeLessThan(560)
@@ -47,15 +48,26 @@ describe('where a new window opens on a crowded screen', () => {
 
   it('at 280x200 in a gap of just that size and a margin', () => {
     // A strip 300 px wide is left at the left edge, 220 px high.
-    const room: Room = { window: { width: 1000, height: 700 }, panels: [rect(300, 0, 700, 700), rect(0, 220, 300, 480)], near: { x: 990, y: 68 } }
+    const room: Room = { window: { width: 1000, height: 700 }, panels: [rect(300, 0, 700, 700), rect(0, 220, 300, 480)], wishedCorner: { x: 990, y: 68 } }
     expect(freeSpot(room, [])).toEqual(rect(10, 10, 280, 200))
+  })
+
+  it('against its neighbours, without the margin, before it overlaps one', () => {
+    // 295 px is left beside a window: 280 fits, but not with 10 px on both sides.
+    const other = rect(295, 0, 985, 800)
+    const w = freeSpot({ window: { width: 1280, height: 800 }, panels: [], wishedCorner: { x: 1270, y: 68 } }, [other])
+    expect(w).toMatchObject({ width: 280, height: 200 })
+    expect(apart(w, other)).toBe(true)
+    expect(w.x).toBeGreaterThanOrEqual(0)
+    // Smaller with the margin goes before larger without it.
+    expect(freeSpot({ window: { width: 1000, height: 400 }, panels: [], wishedCorner: { x: 990, y: 0 } }, [rect(325, 0, 675, 400)])).toEqual(rect(15, 10, 300, 260))
   })
 
   it('off the thing it was opened from where there is room, and near it, but never smaller for it', () => {
     // Under the pin is nearer than left of it.
     expect(freeSpot(bare(1280, 800), [], rect(1000, 100, 60, 40))).toEqual(rect(870, 150, 400, 560))
     expect(freeSpot(bare(1280, 800), [], rect(1000, 300, 60, 40))).toEqual(rect(590, 68, 400, 560))
-    const tight: Room = { window: { width: 420, height: 580 }, panels: [], near: { x: 410, y: 10 } }
+    const tight: Room = { window: { width: 420, height: 580 }, panels: [], wishedCorner: { x: 410, y: 10 } }
     expect(freeSpot(tight, [], rect(200, 200, 20, 20))).toEqual(rect(10, 10, 400, 560))
   })
 })
@@ -64,7 +76,7 @@ describe('where a new window opens when nothing fits', () => {
   const whole = (w: Rect, { window }: Room) => w.x >= 0 && w.y >= 0 && w.x + w.width <= window.width && w.y + w.height <= window.height
   /** The room between the Combat column and the Library at 1280x800, which one window fills. */
   const { window, panels } = bare(1280, 800)
-  const narrow: Room = { window, panels: [...panels, rect(10, 10, 442, 780), rect(940, 68, 330, 674)], near: { x: 930, y: 68 } }
+  const narrow: Room = { window, panels: [...panels, rect(10, 10, 442, 780), rect(940, 68, 330, 674)], wishedCorner: { x: 930, y: 68 } }
 
   it('over other windows, never over a panel or off the screen, and never with its corner on another window’s', () => {
     const windows: Rect[] = []
@@ -82,7 +94,7 @@ describe('where a new window opens when nothing fits', () => {
   it('where every other window’s title bar can still be got at', () => {
     // As at 1280x800 with the Combat column and the Library open: two windows overlap already.
     const others = [rect(463, 68, 400, 560), rect(387, 132, 400, 560)]
-    const room: Room = { window, panels: [...panels, rect(10, 10, 367, 780), rect(873, 68, 380, 566)], near: { x: 863, y: 68 } }
+    const room: Room = { window, panels: [...panels, rect(10, 10, 367, 780), rect(873, 68, 380, 566)], wishedCorner: { x: 863, y: 68 } }
     const w = freeSpot(room, others)
     for (const { x, y, width } of others) {
       const bar = rect(x, y, width, 36)
@@ -92,16 +104,18 @@ describe('where a new window opens when nothing fits', () => {
   })
 
   it('over the least of the other windows', () => {
-    const room: Room = { window: { width: 1000, height: 580 }, panels: [], near: { x: 990, y: 10 } }
+    const room: Room = { window: { width: 1000, height: 580 }, panels: [], wishedCorner: { x: 990, y: 10 } }
     // 190 px is free at the left: too narrow for any size.
     expect(freeSpot(room, [rect(200, 10, 790, 560)])).toEqual(rect(10, 10, 400, 560))
   })
 
   it('whole on the screen, at its smallest, when the panels leave no room at all', () => {
-    const room: Room = { window: { width: 700, height: 500 }, panels: [rect(10, 10, 442, 480), rect(400, 10, 290, 480)], near: { x: 690, y: 68 } }
+    const room: Room = { window: { width: 700, height: 500 }, panels: [rect(10, 10, 442, 480), rect(400, 10, 290, 480)], wishedCorner: { x: 690, y: 68 } }
     const w = freeSpot(room, [])
     expect(whole(w, room)).toBe(true)
     expect(w).toMatchObject({ width: 280, height: 200 })
-    expect(freeSpot({ window: { width: 290, height: 205 }, panels: [], near: { x: 280, y: 68 } }, [])).toEqual(rect(0, 0, 280, 200))
+    const tiny: Room = { window: { width: 290, height: 205 }, panels: [], wishedCorner: { x: 280, y: 68 } }
+    expect(whole(freeSpot(tiny, []), tiny)).toBe(true)
+    expect(freeSpot(tiny, [])).toMatchObject({ width: 280, height: 200 })
   })
 })

@@ -113,7 +113,7 @@ flowchart TB
     dmHotbar["Hotbar, hotbarPlace<br/>Undo, Redo and the tools; above them the tool's options<br/>or the selected Effect Marker's Map box"]
     dmArrangement["panelArrangement<br/>what is open where: under the Dock,<br/>Combat Tracker, their widths, none over another"]
     dmMap["MapView + tools<br/>Pixi scene over the whole window, pointer input, previews, Paths"]
-    dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map,<br/>and what a new Item window opens clear of"]
+    dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map,<br/>what a new Item window opens clear of, and boxes as drawn"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
     dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note or a Library item;<br/>one Reading window, and those kept open (#394)"]
@@ -143,6 +143,10 @@ flowchart TB
   dmArrangement --> dmHotbar
   dmWindows --> dmFreeArea
   dmMap --> dmFreeArea
+  dmPins --> dmFreeArea
+  dmWindows -- "the margin" --> dmHotbar
+  dmFreeArea -- "the margin" --> dmHotbar
+  dmFreeArea --> sharedParts
   dmMain --> dmPins
   dmPins --> dmMap
   dmPins --> dmHandouts

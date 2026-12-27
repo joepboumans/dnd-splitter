@@ -468,11 +468,13 @@ _Avoid_: Marker (which is for Effect Markers), bookmark
 A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions or Condition,
 and edits it there. A Note Pin, Search all or a Library reference opens it. It is either the Reading window or kept open;
 an item is open in one window at a time. A new one opens in a free spot, where it covers no other window or fixed panel,
-smaller if needed; only when nothing fits does it overlap.
+smaller if needed; only when nothing fits does it overlap. The DM can drag it partly off the screen; opening its item again
+brings it whole into view.
 _Avoid_: Note window (its old name), popup, pinned window
 
 **Reading window**:
-The one Item window that the next opened item replaces, at the same place and size. Keep open turns it into a window that
+The one Item window that the next opened item replaces, at the same place and size, moved only
+as far as it takes to be whole in view. Keep open turns it into a window that
 stays, as do unsaved edits, and the next item then opens in a new Reading window. Esc on the Map closes it, never a window
 that is kept open.
 _Avoid_: Preview, pinned window (a pin is a Note Pin on the Map)
