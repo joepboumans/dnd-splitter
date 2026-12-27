@@ -455,6 +455,8 @@ function registerIpc() {
         defaultPath: join(dirname(source), `${name}.dndsplit`),
         filters: [{ name: 'DnD Splitter Project', extensions: ['dndsplit'] }],
       })
+      // For the DM this is the same empty Project with a Map in it now: the Vault and the windows stay (#401).
+      next.dispatch({ type: 'arrangeWindows', arrangement: session.dmModel().windowArrangement })
       replaceSession(next, target.canceled || !target.filePath ? null : withExtension(target.filePath))
       return { ok: true, result: {} }
     }),

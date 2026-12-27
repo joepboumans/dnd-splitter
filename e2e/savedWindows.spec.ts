@@ -1,13 +1,13 @@
 // The Vault and the Item windows are saved in the Project and come back when it is opened (#401).
-import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { SavedItemWindow, WindowArrangement } from '../src/core/windowArrangement'
 import { apart, box, inside, themeColour, windowBox, type Box } from './boxes'
-import { dock, notesSection, openFile, openNotes, openVault, selectedDetails, vaultFold, vaultSection, vaultWindow } from './dmPanels'
-import { mapFollowed, resizeDm, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
+import { dock, folderSetting, notesSection, openFile, openNotes, openSettingsPage, openVault, selectedDetails, vaultFold, vaultSection, vaultWindow } from './dmPanels'
+import { followSends, mapFollowed, resizeDm, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
 import { pickFile, withSheets } from './sheets'
@@ -31,6 +31,8 @@ test.afterEach(() => {
 
 const windows = (dm: Page) => dm.getByRole('dialog', { name: /^Item window / })
 const win = (dm: Page, name: string) => dm.getByRole('dialog', { name: `Item window ${name}`, exact: true })
+/** The window of an item by the name in its title bar, or the Vault's. */
+const hostOf = (dm: Page, name: string) => (name === 'Vault' ? vaultWindow(dm) : win(dm, name))
 const keepOpen = (host: Locator) => host.getByRole('button', { name: 'Keep open' })
 const noteText = (host: Locator) => host.getByRole('textbox', { name: 'Note text' })
 const question = (dm: Page) => dm.getByRole('alertdialog')
@@ -74,15 +76,19 @@ const stack = (dm: Page) =>
   )
 
 const boxes = async (dm: Page, ...names: string[]): Promise<Record<string, Box>> =>
-  Object.fromEntries(await Promise.all(names.map(async (name) => [name, await box(name === 'Vault' ? vaultWindow(dm) : win(dm, name))] as const)))
+  Object.fromEntries(await Promise.all(names.map(async (name) => [name, await box(hostOf(dm, name))] as const)))
 
 /** The Project file the app last had open. */
 const projectPath = (): string => JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8')).lastProjectPath
 const savedState = (path = projectPath()) => JSON.parse(strFromU8(unzipSync(readFileSync(path))['project.json'])).state as { windowArrangement: WindowArrangement; prep: { pcs: unknown[] } }
 const saved = (path?: string) => savedState(path).windowArrangement
 const nameOf = ({ item }: SavedItemWindow) => ('path' in item ? item.path : item.id)
-/** Where the Project file has the window of an item, by its path or id. */
-const savedBox = (name: string, path?: string) => saved(path).windows.find((w) => nameOf(w) === name)!.box
+/** The saved window of an item, by its path or id. */
+const windowOf = (arrangement: WindowArrangement, name: string) => arrangement.windows.find((w) => nameOf(w) === name)!
+/** The saved window of the one Character Sheet, whose PC has another id in each run. */
+const sheetOf = (arrangement: WindowArrangement) => arrangement.windows.find((w) => 'kind' in w.item && w.item.kind === 'Character Sheet')!
+/** Where the Project file has the window of an item now. */
+const savedBox = (name: string) => windowOf(saved(), name).box
 /** Changes the JSON in the Project file, as another computer or a text editor would. */
 function edit(change: (state: ReturnType<typeof savedState>) => void) {
   const path = projectPath()
@@ -92,6 +98,11 @@ function edit(change: (state: ReturnType<typeof savedState>) => void) {
   writeFileSync(path, zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) }))
 }
 
+/** Every file the DM is asked to save to from now on is `path`. */
+const saveTo = (app: ElectronApplication, path: string) =>
+  app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
+  }, path)
 const setNotes = (dm: Page) => dispatch(dm, { type: 'setNotesFolder', path: notes })
 /** The DM comes back to the app, which then reads the Notes folder again. */
 const backToTheApp = (dm: Page) => dm.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -153,7 +164,7 @@ test('after a restart the Vault and every Item window are back at the same place
     await expect(win(dm, 'Goblin')).toContainText('Armor Class')
     await expect(win(dm, 'Bran').getByRole('article', { name: 'Character Sheet of Bran' })).toBeVisible()
     for (const name of LAID_OUT) {
-      const host = name === 'Vault' ? vaultWindow(dm) : win(dm, name)
+      const host = hostOf(dm, name)
       expect(inside(await box(host), await windowBox(dm)), `${name} is in the DM View`).toBe(true)
       await expect(host).toHaveCSS('background-color', await themeColour(dm, 'panel'))
       await expect(host).toHaveCSS('opacity', '1')
@@ -190,8 +201,13 @@ test('arranging windows is no undo step and no Unsent Change, players never get 
     await importMap(dm)
     await showTableViewWindow(dm)
     const table = await windowFor(app, 'player.html')
-    await dm.getByRole('button', { name: /^Send/ }).click()
-    await expect(unsent(dm)).toHaveText('Players see everything')
+    const sentArrived = await followSends(app, table)
+    const send = async () => {
+      await dm.getByRole('button', { name: /^Send/ }).click()
+      await expect(unsent(dm)).toHaveText('Players see everything')
+      await sentArrived()
+    }
+    await send()
     await search(dm, 'Cave')
     await moveTo(dm, win(dm, 'Cave'), { x: 420, y: 90 })
     await openVault(dm)
@@ -200,12 +216,20 @@ test('arranging windows is no undo step and no Unsent Change, players never get 
     expect(saved().vault.open).toBe(true)
     await expect(unsent(dm)).toHaveText('Players see everything')
     await expect(dm.getByRole('button', { name: /^Undo/ })).toBeDisabled()
+
+    // The Area says that this is the model of a Send after the windows were saved.
+    const addArea = async (name: string) => {
+      await dispatch(dm, { type: 'addArea', name, shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 300, y: 200 } }] })
+      await expect(unsent(dm)).toHaveText('1 Unsent Change')
+    }
+    await addArea('Hall')
+    await send()
+    expect(await table.evaluate(() => window.__playerModel!.areas.length)).toBe(1)
     const players = await table.evaluate(() => JSON.stringify(window.__playerModel))
     expect(players).not.toContain('Cave.md')
     expect(players).not.toContain('windowArrangement')
 
-    await dispatch(dm, { type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 300, y: 200 } }] })
-    await expect(unsent(dm)).toHaveText('1 Unsent Change')
+    await addArea('Cellar')
     await dispatch(dm, { type: 'revert' })
     await expect(unsent(dm)).toHaveText('Players see everything')
     expect(await box(win(dm, 'Cave'))).toMatchObject({ x: 420, y: 90 })
@@ -223,7 +247,7 @@ test('on a smaller DM View all windows are in view; the saved places change only
     // The page follows its window a moment later.
     await expect.poll(async () => (await windowBox(dm)).width).toBeLessThanOrEqual(1000)
     const view = await windowBox(dm)
-    for (const name of LAID_OUT) await expect.poll(async () => inside(await box(name === 'Vault' ? vaultWindow(dm) : win(dm, name)), view), `${name} is in view`).toBe(true)
+    for (const name of LAID_OUT) await expect.poll(async () => inside(await box(hostOf(dm, name)), view), `${name} is in view`).toBe(true)
     const shown = await boxes(dm, ...LAID_OUT)
     for (const [name, b] of Object.entries(shown)) {
       expect(apart(b, await box(dock(dm))), `${name} is below the Dock`).toBe(true)
@@ -239,14 +263,14 @@ test('on a smaller DM View all windows are in view; the saved places change only
     await dm.mouse.down()
     await dm.mouse.move(title.x + 5, title.y + 5)
     await dm.mouse.up()
-    await expect.poll(() => nameOf(saved().windows.at(-1)!)).toMatch(/^pc-/)
+    await expect.poll(() => nameOf(saved().windows.at(-1)!)).toBe(nameOf(sheetOf(big)))
     for (const w of big.windows) expect(savedBox(nameOf(w)), nameOf(w)).toEqual(w.box)
     expect(saved().vault.box).toEqual(big.vault.box)
 
     await moveTo(dm, win(dm, 'Bran'), { x: 300, y: 90 })
     const moved = await box(win(dm, 'Bran'))
     expect(moved.x).toBe(300)
-    const bran = nameOf(big.windows.find((w) => nameOf(w).startsWith('pc-'))!)
+    const bran = nameOf(sheetOf(big))
     await expect.poll(() => savedBox(bran)).toEqual(moved)
     for (const w of big.windows) if (nameOf(w) !== bran) expect(savedBox(nameOf(w)), nameOf(w)).toEqual(w.box)
   }, userData)
@@ -254,9 +278,8 @@ test('on a smaller DM View all windows are in view; the saved places change only
   await withApp(async (app, dm) => {
     await resizeDm(app, dm, 1920, 1080)
     await expect(windows(dm)).toHaveCount(4)
-    const cave = big.windows.find((w) => nameOf(w) === 'Cave.md')!
-    expect(await box(win(dm, 'Cave'))).toEqual(cave.box)
-    expect((await box(win(dm, 'Bran'))).x).toBe(300)
+    await expect.poll(() => box(win(dm, 'Cave'))).toEqual(windowOf(big, 'Cave.md').box)
+    await expect.poll(async () => (await box(win(dm, 'Bran'))).x).toBe(300)
   }, userData)
 })
 
@@ -265,7 +288,7 @@ test('what no longer exists is left out, and a Library item with another id is f
   rmSync(join(notes, 'Cave.md'))
   edit((state) => {
     state.prep.pcs = []
-    const goblin = state.windowArrangement.windows.find((w) => nameOf(w) === 'goblin')!
+    const goblin = windowOf(state.windowArrangement, 'goblin')
     goblin.item = { kind: 'Stat Block', id: 'its-id-elsewhere', name: 'Goblin' }
     state.windowArrangement.windows.push({ ...goblin, item: { kind: 'Spell', id: 'nowhere', name: 'Nowhere' } })
   })
@@ -295,7 +318,7 @@ test('while the Notes folder can’t be found its windows are not shown but stay
       // A change is saved with the windows that wait.
       await moveTo(dm, win(dm, 'Goblin'), { x: 720, y: 350 })
       await expect.poll(() => savedBox('goblin')).toMatchObject({ x: 720, y: 350 })
-      for (const path of ['Cave.md', 'Bob.md']) expect(savedBox(path)).toEqual(before.windows.find((w) => nameOf(w) === path)!.box)
+      for (const path of ['Cave.md', 'Bob.md']) expect(savedBox(path)).toEqual(windowOf(before, path).box)
 
       // It comes back while the app runs, as a drive that is plugged in.
       const focused = () => dm.evaluate(() => document.activeElement?.closest('[role=dialog]')?.getAttribute('aria-label') ?? null)
@@ -303,7 +326,7 @@ test('while the Notes folder can’t be found its windows are not shown but stay
       renameSync(away, notes)
       await backToTheApp(dm)
       await expect(noteText(win(dm, 'Cave')).getByRole('heading', { level: 1 })).toHaveText('The Cave')
-      expect(await box(win(dm, 'Cave'))).toEqual(before.windows.find((w) => nameOf(w) === 'Cave.md')!.box)
+      await expect.poll(() => box(win(dm, 'Cave'))).toEqual(windowOf(before, 'Cave.md').box)
       await expect(windows(dm)).toHaveCount(4)
       expect(await focused()).toBe(had)
 
@@ -326,7 +349,7 @@ test('while the Notes folder can’t be found its windows are not shown but stay
       await notesSection(dm).getByRole('button', { name: 'Choose Notes folder' }).click()
       await expect(noteText(win(dm, 'Cave')).getByRole('heading', { level: 1 })).toHaveText('The Cave')
       await expect(windows(dm)).toHaveCount(4)
-      expect(await box(win(dm, 'Bob'))).toEqual(before.windows.find((w) => nameOf(w) === 'Bob.md')!.box)
+      await expect.poll(() => box(win(dm, 'Bob'))).toEqual(windowOf(before, 'Bob.md').box)
     }, userData)
   } finally {
     rmSync(away, { recursive: true, force: true })
@@ -343,7 +366,7 @@ test('while the Library can’t be read its windows wait in the file too, and a 
     await expect(win(dm, 'Bran')).toBeVisible()
     await expect(win(dm, 'Cave')).toBeVisible()
     await moveTo(dm, win(dm, 'Bran'), { x: 1400, y: 440 })
-    await expect.poll(() => saved().windows.find((w) => nameOf(w).startsWith('pc-'))!.box.x).toBe(1400)
+    await expect.poll(() => sheetOf(saved()).box.x).toBe(1400)
     await expect(win(dm, 'Goblin')).toHaveCount(0)
     expect(savedBox('goblin')).toMatchObject({ x: 700, y: 330 })
   }, userData)
@@ -351,7 +374,7 @@ test('while the Library can’t be read its windows wait in the file too, and a 
   await withApp(async (app, dm) => {
     await resizeDm(app, dm, 1920, 1080)
     await expect(win(dm, 'Goblin')).toContainText('Armor Class')
-    expect(await box(win(dm, 'Goblin'))).toMatchObject({ x: 700, y: 330 })
+    await expect.poll(() => box(win(dm, 'Goblin'))).toMatchObject({ x: 700, y: 330 })
   }, userData)
 })
 
@@ -359,9 +382,7 @@ test('opening another Project shows its windows in place of these, after asking 
   withApp(async (app, dm) => {
     const [cave, inn] = [join(work, 'cave.dndsplit'), join(work, 'inn.dndsplit')]
     const saveAs = async (path: string) => {
-      await app.evaluate(({ dialog }, filePath) => {
-        dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
-      }, path)
+      await saveTo(app, path)
       await dm.evaluate(() => window.dndSplitter.saveProjectAs())
     }
     const open = async (path: string) => {
@@ -401,9 +422,90 @@ test('opening another Project shows its windows in place of these, after asking 
     await expect(win(dm, 'Bob')).toBeVisible()
     await expect(windows(dm)).toHaveCount(2)
     await expect(vaultWindow(dm)).toHaveCount(0)
-    expect(await box(win(dm, 'Goblin'))).toEqual(goblin)
+    await expect.poll(() => box(win(dm, 'Goblin'))).toEqual(goblin)
     await expect(noteText(win(dm, 'Bob'))).not.toContainText('Not saved.')
     // Neither file got the other's windows.
     expect(saved(cave).windows.map(nameOf)).toEqual(['Cave.md'])
     expect(saved(inn).windows.map(nameOf)).toEqual(['goblin', 'Bob.md'])
+  }, userData))
+
+test('a Library item keeps its name in the file when the DM chooses another Library, where that name finds it after a restart', async () => {
+  const elsewhere = join(work, 'library')
+  await withApp(async (app, dm) => {
+    await importMap(dm)
+    await search(dm, 'Goblin')
+    await expect.poll(() => saved().windows.map((w) => w.item)).toEqual([{ kind: 'Stat Block', id: 'goblin', name: 'Goblin' }])
+
+    const library = JSON.parse(readFileSync(join(userData, 'library', 'library.json'), 'utf8'))
+    library.statBlocks.find((s: { id: string }) => s.id === 'goblin').id = 'its-id-elsewhere'
+    mkdirSync(elsewhere)
+    writeFileSync(join(elsewhere, 'library.json'), JSON.stringify(library))
+    await pickFile(app, elsewhere)
+    await openSettingsPage(dm, 'Folders')
+    await folderSetting(dm, 'Library folder').getByRole('button', { name: 'Choose…' }).click()
+    await expect(win(dm, 'goblin')).toContainText('Not in the Library any more.')
+    await dm.keyboard.press('Escape')
+    await moveTo(dm, win(dm, 'goblin'), { x: 420, y: 90 })
+    await expect.poll(() => savedBox('goblin')).toMatchObject({ x: 420, y: 90 })
+    expect(saved().windows[0].item).toEqual({ kind: 'Stat Block', id: 'goblin', name: 'Goblin' })
+  }, userData)
+  await withApp(async (_app, dm) => {
+    await expect(win(dm, 'Goblin')).toContainText('Armor Class')
+    await expect.poll(async () => (await box(win(dm, 'Goblin'))).x).toBe(420)
+    await expect.poll(() => saved().windows.map(nameOf)).toEqual(['its-id-elsewhere'])
+  }, userData)
+})
+
+test('importing the first Map keeps the Vault and the windows as the DM laid them out, after asking about unsaved edits', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1920, 1080)
+    await openNotes(dm)
+    await pickFile(app, notes)
+    await notesSection(dm).getByRole('button', { name: 'Choose Notes folder' }).click()
+    await search(dm, 'Cave')
+    await moveTo(dm, win(dm, 'Cave'), { x: 420, y: 90 })
+    await resizeTo(dm, win(dm, 'Cave'), 520, 300)
+    await openVault(dm, 'Conditions')
+    await moveTo(dm, vaultWindow(dm), { x: 1000, y: 100 })
+    await search(dm, 'Goblin', 'Enter')
+    await moveTo(dm, win(dm, 'Goblin'), { x: 380, y: 420 })
+    await noteText(win(dm, 'Cave')).locator('.cm-line').last().click()
+    await dm.keyboard.type('Not saved.')
+    const names = ['Vault', 'Goblin', 'Cave']
+    expect(await stack(dm)).toEqual(names)
+    const before = await boxes(dm, ...names)
+
+    const [map, project] = [join(work, 'cellar.png'), join(work, 'cellar.dndsplit')]
+    writeFileSync(map, solidPng(1200, 800, [60, 90, 60]))
+    await pickFile(app, map)
+    await saveTo(app, project)
+    const first = dm.getByRole('button', { name: 'Import a Map (PNG, JPG or .dd2vtt)' })
+    const importFirst = async () => (await openFile(dm)).getByRole('button', { name: 'Import Map…' }).click()
+    await importFirst()
+    await expect(question(dm)).toContainText('not saved')
+    await question(dm).getByRole('button', { name: 'Cancel' }).click()
+    await expect(first).toBeVisible()
+    await expect(noteText(win(dm, 'Cave'))).toContainText('Not saved.')
+    await importFirst()
+    await question(dm).getByRole('button', { name: 'Leave without saving' }).click()
+    await expect(first).toHaveCount(0)
+    await mapFollowed(dm)
+
+    await expect(noteText(win(dm, 'Cave')).getByRole('heading', { level: 1 })).toHaveText('The Cave')
+    await expect(noteText(win(dm, 'Cave'))).not.toContainText('Not saved.')
+    await expect(win(dm, 'Goblin')).toContainText('Armor Class')
+    await expect(windows(dm)).toHaveCount(2)
+    await expect(vaultSection(dm, 'Conditions')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => boxes(dm, ...names)).toEqual(before)
+    expect(await stack(dm)).toEqual(names)
+    await expect(keepOpen(win(dm, 'Cave'))).toHaveAttribute('aria-pressed', 'true')
+    await expect(keepOpen(win(dm, 'Goblin'))).toHaveAttribute('aria-pressed', 'false')
+    await shot(dm, 'first-map-1920')
+    expect(saved(project).windows.map(nameOf)).toEqual(['goblin', 'Cave.md'])
+
+    // Only here: a new Project starts with the Vault closed and no windows.
+    await (await openFile(dm)).getByRole('button', { name: 'New Project' }).click()
+    await expect(first).toBeVisible()
+    await expect(windows(dm)).toHaveCount(0)
+    await expect(vaultWindow(dm)).toHaveCount(0)
   }, userData))

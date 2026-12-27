@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { libraryEntries, type LibraryEntry } from '../../../core/libraryRefs'
 import type { DmViewModel } from '../../../core/types'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import type { ItemWindowsState } from './ItemWindows'
-import { arrangementOf, bringBackLibraryItems, bringBackNotes, itemKey, openedArrangement, setNotesAside } from './savedWindows'
+import { arrangementOf, bringBackLibraryItems, bringBackNotes, nameLibraryItems, openedArrangement, setNotesAside } from './savedWindows'
 import type { NotesList } from './useNotesList'
 
 /**
@@ -61,13 +61,14 @@ export function useSavedWindows({ floating, setFloating, unsaved }: ItemWindowsS
     if (notes.error !== null) setFloating((now) => setNotesAside(now, new Set(unsaved.keys())))
   }, [notes, unsaved, setFloating])
 
-  const names = useMemo(() => new Map(entries.map((e) => [itemKey(e), e.name])), [entries])
   useEffect(() => {
     if (shown !== opened) return
-    const arrangement = arrangementOf(floating, names)
+    // Named first, and saved with that: the Library that holds the names may be another one, or none, by the next change.
+    if (nameLibraryItems(floating, entries) !== floating) return setFloating((now) => nameLibraryItems(now, entries))
+    const arrangement = arrangementOf(floating)
     const json = JSON.stringify(arrangement)
     if (json === saved.current) return
     saved.current = json
     void api.arrangeWindows(opened, arrangement)
-  }, [floating, names, shown, opened])
+  }, [floating, entries, shown, opened, setFloating])
 }

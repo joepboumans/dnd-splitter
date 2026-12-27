@@ -75,9 +75,9 @@ const unsavedIn = (w: ItemWindow) => (w.item ? unsavedItem(w.item.kind) : UNSAVE
 export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   const [floating, setFloating] = useState(NO_FLOATING)
   const { windows, vault } = floating
-  /** Changes the Item windows; `vaultZ` is the place in the stack of the Vault, or of a window that waits above it. */
+  /** Changes the Item windows; `othersZ` is the highest place in the stack of the rest, the Vault or a window that waits (`topZ`). */
   const setWindows = useCallback(
-    (change: (ws: ItemWindow[], vaultZ: number) => ItemWindow[]) =>
+    (change: (ws: ItemWindow[], othersZ: number) => ItemWindow[]) =>
       setFloating((now) => {
         const windows = change(now.windows, stackTop({ ...now, windows: [] }))
         return windows === now.windows ? now : { ...now, windows }
@@ -113,9 +113,9 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   )
   const vaultOpen = useRef(vault.open)
   vaultOpen.current = vault.open
-  const open = useCallback((what: OpenItem, { underVault, ...how }: Omit<OpenHow, 'unsaved' | 'room' | 'vaultZ'> & { underVault?: boolean }) => {
+  const open = useCallback((what: OpenItem, { underVault, ...how }: Omit<OpenHow, 'unsaved' | 'room' | 'othersZ'> & { underVault?: boolean }) => {
     const [edited, room] = [new Set(unsaved.current.keys()), roomNow(underVault)]
-    setWindows((ws, vaultZ) => openItemWindow(ws, what, { ...how, room, unsaved: edited, vaultZ }))
+    setWindows((ws, othersZ) => openItemWindow(ws, what, { ...how, room, unsaved: edited, othersZ }))
   }, [setWindows])
   /** Opens an item from a row of the Vault, which folds first where the DM View is small (#400): drawn so before the room is measured, the item goes right under its bar. */
   const openFromVault = useCallback(
@@ -176,7 +176,7 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
       if (!win) return false
       const leaves = 'history' in stepOf(windowsRef.current, win, to)
       if (leaves && unsaved.current.has(id) && !(await leaveUnsaved(ask, UNSAVED, unsaved.current.get(id)!))) return false
-      setWindows((ws, vaultZ) => stepItemWindow(ws, id, to, vaultZ, target))
+      setWindows((ws, othersZ) => stepItemWindow(ws, id, to, othersZ, target))
       return true
     },
     [ask, setWindows],
@@ -235,7 +235,7 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
       room={useFloatingRoom(false)}
       z={win.z}
       quiet={win.quiet}
-      onUsed={() => setWindows((ws, vaultZ) => focusItemWindow(ws, id, vaultZ))}
+      onUsed={() => setWindows((ws, othersZ) => focusItemWindow(ws, id, othersZ))}
       onPlace={({ x, y, w, h }) => setWindows((ws) => placeItemWindow(ws, id, { x, y }, { width: w, height: h }))}
       onKeyDown={(e) => {
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.

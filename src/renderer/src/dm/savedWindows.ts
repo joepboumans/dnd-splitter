@@ -2,7 +2,7 @@
 // is opened. Pure; useItemWindows holds the state and useSavedWindows.ts brings the windows back and saves them.
 import type { LibraryEntry } from '../../../core/libraryRefs'
 import type { SavedItem, WindowArrangement } from '../../../core/windowArrangement'
-import type { ItemWindow } from './itemWindowList'
+import { shows, topZ, type ItemWindow, type LibraryItem } from './itemWindowList'
 import { currentNote, EMPTY_HISTORY, openInHistory } from './noteHistory'
 import { CLOSED_VAULT, type VaultWindow } from './vaultSections'
 
@@ -19,25 +19,38 @@ export interface Floating {
 
 export const NO_FLOATING: Floating = { windows: [], waiting: [], vault: CLOSED_VAULT }
 
-const highest = (ws: readonly ItemWindow[], of: (w: ItemWindow) => number) => Math.max(0, ...ws.map(of))
+const highestId = (ws: readonly ItemWindow[]) => Math.max(0, ...ws.map((w) => w.id))
 /** The highest place in the stack, of a window that waits too: what opens now goes above that. */
-export const stackTop = ({ windows, waiting, vault }: Floating) => Math.max(vault.z, highest([...windows, ...waiting], (w) => w.z))
+export const stackTop = ({ windows, waiting, vault }: Floating) => topZ([...windows, ...waiting], vault.z)
 
-/** The key of a Library item in a map of names (`arrangementOf`). */
-export const itemKey = ({ kind, id }: { kind: string; id: string }) => `${kind} ${id}`
+/** The Library item a window shows; null for a Note or a Character Sheet. */
+const libraryItem = ({ item }: ItemWindow): LibraryItem | null => (item && item.kind !== 'Character Sheet' ? item : null)
 
-const savedItem = ({ item, history }: ItemWindow, names: ReadonlyMap<string, string>): SavedItem => {
-  if (!item) return { path: currentNote(history)! }
-  return item.kind === 'Character Sheet' ? { kind: item.kind, id: item.id } : { kind: item.kind, id: item.id, name: names.get(itemKey(item)) ?? item.name ?? item.id }
+/**
+ * The windows with the names their Library items have now, among `entries`. One that is not there, as the DM chose another
+ * Library or this one can't be read, keeps the last name it had. The same object when no name changed.
+ */
+export function nameLibraryItems(now: Floating, entries: readonly LibraryEntry[]): Floating {
+  const windows = now.windows.map((w) => {
+    const item = libraryItem(w)
+    const name = item && entries.find((e) => e.kind === item.kind && e.id === item.id)?.name
+    return item && name && name !== item.name ? { ...w, item: { ...item, name } } : w
+  })
+  return windows.some((w, i) => w !== now.windows[i]) ? { ...now, windows } : now
 }
 
-/** What to save. `names` holds the names the Library's items have now, by `itemKey`. */
-export function arrangementOf({ windows, waiting, vault }: Floating, names: ReadonlyMap<string, string>): WindowArrangement {
+const savedItem = ({ item, history }: ItemWindow): SavedItem => {
+  if (!item) return { path: currentNote(history)! }
+  return item.kind === 'Character Sheet' ? { kind: item.kind, id: item.id } : { kind: item.kind, id: item.id, name: item.name ?? item.id }
+}
+
+/** What to save, once `nameLibraryItems` named the Library items. */
+export function arrangementOf({ windows, waiting, vault }: Floating): WindowArrangement {
   const stack = [...windows, ...waiting].sort((a, b) => a.z - b.z)
   const { open, folded, section, box } = vault
   return {
     vault: { open, folded, section, box: box && { x: box.x, y: box.y, width: box.w, height: box.h }, above: stack.filter((w) => w.z < vault.z).length },
-    windows: stack.map((w) => ({ item: savedItem(w, names), box: { ...w.at, ...w.size }, kept: w.kept })),
+    windows: stack.map((w) => ({ item: savedItem(w), box: { ...w.at, ...w.size }, kept: w.kept })),
   }
 }
 
@@ -47,7 +60,7 @@ export function arrangementOf({ windows, waiting, vault }: Floating, names: Read
  */
 export function openedArrangement(before: Floating, { vault, windows }: WindowArrangement, pcIds: readonly string[]): Floating {
   // Ids go on from the last Project's, so nothing of a window there stays in one here.
-  const id = highest([...before.windows, ...before.waiting], (w) => w.id) + 1
+  const id = highestId([...before.windows, ...before.waiting]) + 1
   const back = windows.map(({ item, box: { x, y, width, height }, kept }, i): ItemWindow => ({
     id: id + i,
     ...('path' in item ? { history: openInHistory(EMPTY_HISTORY, item.path) } : { history: EMPTY_HISTORY, item }),
@@ -66,12 +79,12 @@ export function openedArrangement(before: Floating, { vault, windows }: WindowAr
   }
 }
 
-const sameItem = (a: ItemWindow, b: ItemWindow) => (a.item ? a.item.kind === b.item?.kind && a.item.id === b.item.id : !b.item && currentNote(a.history) === currentNote(b.history))
+const sameItem = (a: ItemWindow, b: ItemWindow) => shows(a, b.item ?? { path: currentNote(b.history)! })
 
 /** Brings back the `returning` ones of those that wait, as `found` finds them; one it does not find, or that the DM opened meanwhile, is left out. */
 function bringBack(now: Floating, returning: (w: ItemWindow) => boolean, found: (w: ItemWindow) => ItemWindow | null): Floating {
   if (!now.waiting.some(returning)) return now
-  let id = highest([...now.windows, ...now.waiting], (w) => w.id)
+  let id = highestId([...now.windows, ...now.waiting])
   const windows = [...now.windows]
   for (const waited of now.waiting.filter(returning)) {
     const back = found(waited)
@@ -89,10 +102,10 @@ export function bringBackNotes(now: Floating, paths: readonly string[]): Floatin
 
 /** The Library was read: its items come back, each found by its id, else by kind and name. */
 export function bringBackLibraryItems(now: Floating, entries: readonly LibraryEntry[]): Floating {
-  return bringBack(now, (w) => !!w.item, (w) => {
-    const { kind, id, name } = w.item as { kind: string; id: string; name?: string }
-    const ofKind = entries.filter((e) => e.kind === kind)
-    const entry = ofKind.find((e) => e.id === id) ?? ofKind.find((e) => e.name.toLowerCase() === name?.toLowerCase())
+  return bringBack(now, (w) => !!libraryItem(w), (w) => {
+    const item = libraryItem(w)
+    const ofKind = entries.filter((e) => e.kind === item?.kind)
+    const entry = ofKind.find((e) => e.id === item?.id) ?? ofKind.find((e) => e.name.toLowerCase() === item?.name?.toLowerCase())
     return entry ? { ...w, item: { kind: entry.kind, id: entry.id, name: entry.name } } : null
   })
 }
