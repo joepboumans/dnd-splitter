@@ -109,14 +109,14 @@ flowchart TB
   rendererApi["renderer/src/api.ts<br/>window.dndSplitter"]
 
   subgraph dm["DM renderer (src/renderer/src/dm)"]
-    dmMain["main.tsx to App<br/>keyboard, dialogs, Dock"]
+    dmMain["main.tsx to App<br/>keyboard, dialogs, Dock, the Settings and File pop-ups under it"]
     dmHotbar["Hotbar, hotbarPlace<br/>Undo, Redo and the tools; above them the tool's options<br/>or the selected Effect Marker's Map box"]
     dmArrangement["panelArrangement<br/>what is open where: under the Dock,<br/>Combat Tracker, their widths, none over another"]
     dmMap["MapView + tools<br/>Pixi scene over the whole window, pointer input, previews, Paths"]
     dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map,<br/>what a new Item window opens clear of, and boxes as drawn"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
-    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note or a Library item;<br/>one Reading window, and those kept open (#394)"]
+    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note or a Library item;<br/>one Reading window, and those kept open (#394)<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
     dmPanels["On this Map, selected Areas, Library drawer, Notes drawer, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
     dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
@@ -147,11 +147,15 @@ flowchart TB
   dmWindows -- "the margin" --> dmHotbar
   dmFreeArea -- "the margin" --> dmHotbar
   dmFreeArea --> sharedParts
+  dmFreeArea -- "their room (floatingRoom)" --> dmWindows
   dmMain --> dmPins
   dmPins --> dmMap
   dmPins --> dmHandouts
   dmMain --> dmWindows
   dmWindows --> dmNotes
+  dmWindows --> dmMap
+  dmWindows --> dmFreeArea
+  dmWindows --> dmHotbar
   dmWindows -- "Library item cards and editors" --> dmPanels
   dmMain --> dmHotbar
   dmMain --> dmPanels
@@ -296,6 +300,8 @@ flowchart LR
   animationsNote -.-> handlers
   updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
   updateNote -.-> handlers
+  openFolderNote["Open folder (#405): dm:open-folder takes only the word library or notes, never a path.<br/>Main looks up where that folder is (settings.json, or the Session for the Notes folder), refuses what is not a folder,<br/>and shows it in the system’s file browser."]
+  openFolderNote -.-> handlers
   notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:add-file, notes:pick-files, notes:import-notion, notes:resolve-notion-import, notes:open-file, notes:move, notes:trash, notes:watch (every open Note: the drawer's and the Item windows', and every file a shown Handout read),<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:trash moves the item into the folder's .trash and answers its path there; notes:move back undoes it.<br/>notes:changed is a main-to-renderer event with a watched Note's new text.<br/>notes:list-changed is a main-to-renderer event after notes:create-note, add-file, pick-files, import-notion, resolve-notion-import, move or trash succeed, so the Map's pins list the folder again.<br/>app:command (#313) forwards the DM window's browser-backward/forward app-command (Windows mouse buttons) to the Notes drawer.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>notes:add-file (#326) saves the bytes of a file dropped or pasted in the renderer under a free name, never overwriting;<br/>notes:pick-files (#331) shows the computer's file dialog in main and copies the picked files the same way (paths never come from the renderer);<br/>notes:import-notion (#289) shows the file dialog in main for a Notion export's zip, copies its pages, images and attachments into a folder of the Notes folder (or updates the Notes there) and answers the summary, or null on Cancel;<br/>when Notes changed on both sides it writes nothing and answers their list: main keeps the import, and notes:resolve-notion-import finishes it with the DM's choices or drops it;<br/>notes:notion-progress (#372) is a main-to-renderer event with how far that import is, from 0 to 1;<br/>notes:open-file hands a file inside the Notes folder to shell.openPath.<br/>dm:set-notes-pane (#299) keeps the Notes drawer docked or floating, and where it floats,<br/>as a device setting in settings.json; it comes back in app:status."]
   notesNote -.-> handlers
 ```
@@ -777,7 +783,8 @@ Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
   `ItemWindows.tsx` (Item windows over the Map, one per Note, with the Notes drawer's `NoteView` and `useNoteFile`; or
   one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`), whose rules are in
-  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
+  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `Vault.tsx` (the Vault window in the same stack, #396: its rows from `vaultSections.ts`, Place through
+  `App`, a dragged row dropped by `StatBlockDrop.tsx`), sharing its frame with them (`FloatingBox.tsx`), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
   `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and
   `MAP_SETUP_TOOLS` for Map Pieces and Calibrate, which open from the Map tab's menu).

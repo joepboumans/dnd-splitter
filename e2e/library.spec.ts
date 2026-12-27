@@ -46,8 +46,8 @@ test('the sample Library opens on the right, under the Dock, searchable, with a 
     await library.getByRole('button', { name: 'Reload Library' }).click()
     await expect(library.getByRole('heading', { level: 2 })).toHaveText('Library (11)')
 
-    // L closes it again.
-    await dm.keyboard.press('l')
+    // The Dock closes it again.
+    await closeLibrary(dm)
     await expect(library).toBeHidden()
   }))
 

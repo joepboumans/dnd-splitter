@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, panelButton, selectEffectMarker, openTableViewSettings, tableViewSettingsDialog, toolButton } from './dmPanels'
+import { effectMarkersButton, effectMarkersMenu, filePopup, helpDialog, libraryDrawer, notesDrawer, panelButton, selectEffectMarker, openTableViewSettings, settingsPage, settingsPageButton, settingsPopup, toolButton } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, resizeDm, settled, withApp } from './electronApp'
 import { themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -102,7 +102,9 @@ const openings = (dm: Page, { tracker, row }: Parts): [string, () => Promise<voi
   // It stays in the page while closed, so it has to open softly every time.
   ['that menu again', () => tracker.getByLabel('Add PC', { exact: true }).click(), tracker.locator('.tracker-menu[open] .tracker-menu-body')],
   ['the Conditions box', () => row.getByRole('button', { name: 'Add a Condition to Goblin 1' }).click(), dm.getByRole('dialog', { name: 'Add a Condition to Goblin 1' })],
-  ['a dialog', () => panelButton(dm, 'File').click(), fileDialog(dm)],
+  ['a dialog', () => panelButton(dm, 'Help').click(), helpDialog(dm)],
+  ['File', () => panelButton(dm, 'File').click(), filePopup(dm)],
+  ['Settings', () => panelButton(dm, 'Settings').click(), settingsPopup(dm)],
   ['the search', () => dm.keyboard.press('Control+Space'), dm.getByRole('dialog', { name: 'Search all', exact: true })],
   ['the Library drawer', () => panelButton(dm, 'Library').click(), libraryDrawer(dm)],
   ['the Notes drawer', () => panelButton(dm, 'Notes').click(), notesDrawer(dm)],
@@ -140,7 +142,7 @@ const innerOpenings = (dm: Page): [string, () => Promise<unknown>, () => Promise
   return [
     ['the full text in the Turn box', async () => {}, () => dm.locator('.turn-line-text').first().click(), dm.locator('.turn-popover')],
     ['an Effect Marker’s duration', () => selectEffectMarker(dm, 'Fireball'), () => dm.getByRole('button', { name: 'Until deleted' }).click(), dm.getByRole('dialog', { name: 'Duration' })],
-    ['the Fog Edge menu', () => openTableViewSettings(dm), () => tableViewSettingsDialog(dm).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click(), dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })],
+    ['the Fog Edge menu', () => openTableViewSettings(dm), () => settingsPage(dm, 'Table View').getByRole('button', { name: 'Fog Edge and Backdrop…' }).click(), dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })],
     ['the guided tour', () => panelButton(dm, 'Help').click(), () => helpDialog(dm).getByRole('button', { name: /tour/i }).click(), dm.locator('.tour-bubble')],
     ['the Notes tree’s menu', () => panelButton(dm, 'Notes').click(), () => notes.getByRole('button', { name: 'Cave' }).click({ button: 'right' }), dm.getByRole('menu', { name: 'Notes tree menu' })],
     ['a Note’s / menu', async () => {
@@ -287,11 +289,14 @@ test('Esc, typing and a click work while a menu, dialog or drawer is still openi
     await menu.getByRole('menuitemradio', { name: 'Cone', exact: true }).click()
     await expect(menu).toHaveCount(0)
     await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Cone/)
-    const file = fileDialog(dm)
+    const file = filePopup(dm)
     await panelButton(dm, 'File').click()
     await expectOpening(file)
-    await file.getByRole('button', { name: 'Appearance…' }).click()
-    await expectOpening(dm.getByRole('dialog', { name: 'Appearance' }))
+    await dm.keyboard.press('Escape')
+    await panelButton(dm, 'Settings').click()
+    await expectOpening(settingsPopup(dm))
+    await settingsPageButton(dm, 'Appearance').click()
+    await expect(settingsPage(dm, 'Appearance')).toBeVisible()
   }))
 
 test('what opens is in its place from the first moment, so what is measured then holds (#421)', () =>

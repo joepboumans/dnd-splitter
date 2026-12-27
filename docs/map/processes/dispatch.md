@@ -26,7 +26,7 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 
 ## Steps
 
-1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:408`).
+1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:413`).
 2. Main refuses a Send while the Table View window is hidden, and `MAIN_ONLY_COMMANDS` always: main sends those itself
    (`src/main/index.ts:401`, `:400`, `src/core/types.ts:161`).
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
@@ -36,7 +36,7 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:406`–`:410`).
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
    `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:405`–`:407`, `:122`, `:177`).
-7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:580`).
+7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:621`).
 
 ## If you change this
 

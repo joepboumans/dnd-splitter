@@ -11,7 +11,6 @@ import { api } from '../api'
 import type { HelpSection } from './help'
 import { NumberField, RangeField } from './fields'
 import { rowDragOn } from './rowDrag'
-import { saveStatusText } from './saveStatus'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
 /** Esc closes what is open (`open` false: nothing is yet), without also reaching the DM View's own shortcuts. */
@@ -174,118 +173,8 @@ export async function startNewProject(ask: Ask, model: DmViewModel | null, statu
   return begin()
 }
 
-export function FileDialog({
-  model,
-  status,
-  report,
-  switchProject,
-  onChooseNotesFolder,
-  onAddMapPiece,
-  onAppearance,
-  onClose,
-}: {
-  model: DmViewModel | null
-  status: AppStatus | null
-  /** Add Map Piece (ADR-0017): another image or `.dd2vtt` onto the Map. */
-  onAddMapPiece: () => Promise<DispatchResponse>
-  report: (r: DispatchResponse) => DispatchResponse
-  /** Runs an action that may switch Project or Notes folder, asking first about unsaved Note edits. */
-  switchProject: (action: () => Promise<DispatchResponse>) => Promise<DispatchResponse>
-  onChooseNotesFolder: () => Promise<DispatchResponse>
-  /** Opens Appearance, which lives here rather than on the Dock (ADR-0033). */
-  onAppearance: () => void
-  onClose: () => void
-}) {
-  const run = (action: () => Promise<DispatchResponse>) => () =>
-    action()
-      .then(report)
-      .then((r) => r.ok && onClose())
-  const ask = useAsk()
-  const start = (begin: () => Promise<DispatchResponse>) => () => void startNewProject(ask, model, status, () => switchProject(begin)).then((r) => r && report(r).ok && onClose())
-  return (
-    <Dialog title="File" onClose={onClose}>
-      {model?.map && <p className="project-name">{model.projectName}</p>}
-      <p className={`muted small ${status?.lastError ? 'error' : ''}`}>
-        {status?.filePath ? <span title={status.filePath}>{status.filePath}</span> : 'Not saved to a file yet: autosaving to the app’s unsaved-Projects folder. Use Save as… to pick a place.'}
-        <br />
-        {saveStatusText(status)}
-      </p>
-      <div className="row wrap">
-        <button onClick={run(model?.maps.length ? api.importMap : () => switchProject(api.importMap))} title={model?.map ? 'Add a Map to this Project from an image or .dd2vtt' : 'Start a new Project from one image or .dd2vtt'}>
-          Import Map…
-        </button>
-        <button onClick={run(onAddMapPiece)} disabled={!model?.map} title="Add another image or .dd2vtt to this Map, just right of it, to drag into place">
-          Add Map Piece…
-        </button>
-        <button onClick={start(api.newProject)} title="Save this Project and start an empty one; the Table Display settings stay">
-          New Project
-        </button>
-        <button onClick={run(() => switchProject(api.openProject))}>Open…</button>
-        <button onClick={start(api.openSample)} title="Save this Project and open the sample: a forest ruin with its Grid set, one Area and two Goblins">
-          Open sample
-        </button>
-        <button onClick={run(api.saveProjectAs)}>Save as…</button>
-        <button onClick={onAppearance} title="The Theme of the DM View and of what is drawn on the Map: pick, customise, export or import one">
-          Appearance…
-        </button>
-      </div>
-      <div className="field">
-        <span>Notes folder</span>
-        <span className="muted small folder-path" title={model?.notesFolder ?? undefined}>
-          {model?.notesFolder ?? 'None'}
-        </span>
-        <button onClick={() => void onChooseNotesFolder().then((r) => !r.ok && report(r))} title="This Project's folder of Markdown Notes; an Obsidian vault works as it is. New Projects start with the last one picked">
-          Choose…
-        </button>
-      </div>
-      <div className="field">
-        <span>Updates</span>
-        <div className="segmented" role="group" aria-label="Updates">
-          {[
-            { automatic: true, label: 'Automatic', title: 'Look for a newer version when the app starts; it downloads in the background and installs when you quit' },
-            { automatic: false, label: 'Manual', title: 'Only look for a newer version when you press Check now' },
-          ].map(({ automatic, label, title }) => {
-            const on = (status?.checkForUpdates ?? true) === automatic
-            return (
-              <button key={label} className={on ? 'active' : ''} aria-pressed={on} title={title} onClick={() => void api.setCheckForUpdates(automatic)}>
-                {label}
-              </button>
-            )
-          })}
-        </div>
-        <CheckNow />
-      </div>
-    </Dialog>
-  )
-}
-
-/** Check now and a line saying what it found (#281); the check at start stays silent. */
-function CheckNow() {
-  const [found, setFound] = useState<string | null>(null)
-  const check = async () => {
-    setFound('Checking…')
-    const result = await api.checkForUpdates()
-    setFound(
-      result.found === 'failed'
-        ? 'Couldn’t check. Are you online?'
-        : result.found === 'unavailable'
-          ? 'Updates aren’t available in a development run'
-          : result.found === 'downloading'
-            ? `Downloading v${result.version}…`
-            : `Up to date${result.version ? ` (v${result.version})` : ''}`,
-    )
-  }
-  return (
-    <>
-      <button onClick={() => void check()} disabled={found === 'Checking…'} title="Look for a newer version now">
-        Check now
-      </button>
-      {found && <span className="muted small" role="status">{found}</span>}
-    </>
-  )
-}
-
-export function TableViewSettingsDialog({
+/** The Table View page of Settings: the Table View window, its Table Display and what players see on it. */
+export function TableViewSettings({
   model,
   status,
   dispatch,
@@ -297,6 +186,7 @@ export function TableViewSettingsDialog({
   dispatch: Dispatch
   /** Opens the Fog Edge and Backdrop menu instead. */
   onFogEdge: () => void
+  /** Closes Settings, once the Table View window is asked for. */
   onClose: () => void
 }) {
   const { display, gridOverlay } = model
@@ -305,7 +195,7 @@ export function TableViewSettingsDialog({
   const unit = status?.diagonalUnit ?? 'in'
   const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
   return (
-    <Dialog title="Table View settings" onClose={onClose} className="table-view-settings">
+    <>
       {status?.tableViewWindowShown ? (
         <button onClick={() => api.hideTableViewWindow()} title="Close the Table View window.">
           Hide Table View
@@ -468,7 +358,7 @@ export function TableViewSettingsDialog({
       <button disabled={!model.map} onClick={onFogEdge} title="How the Fog ends along Areas and Clearings on this Map, and the Backdrop colour. Players see changes after Send.">
         Fog Edge and Backdrop…
       </button>
-    </Dialog>
+    </>
   )
 }
 

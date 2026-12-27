@@ -27,7 +27,7 @@ refuses to overwrite assets of an already published release, and publishes a dra
 
 1. `new Updates(autoUpdater, …, app.isPackaged)`: auto-download, install on quit, no prereleases
    (`src/main/index.ts:96`; `src/main/updates.ts:15`).
-2. `updates.start(settings.checkForUpdates)` at ready (`src/main/index.ts:1120`; `src/main/updates.ts:40`).
+2. `updates.start(settings.checkForUpdates)` at ready (`src/main/index.ts:1131`; `src/main/updates.ts:40`).
 3. `update-downloaded` → `readyVersion` → `sendStatus` (`src/main/updates.ts:31`).
 4. DM: `dm:check-for-updates` → `check()`; `dm:restart-to-install` → `quitAndInstall`; `dm:set-check-for-updates`
    (`src/main/index.ts:577`, `:583`, `:585`).
@@ -36,7 +36,7 @@ refuses to overwrite assets of an already published release, and publishes a dra
 ## If you change this
 
 - **Hits:** `src/main/updates.ts`, `src/main/updates.test.ts`, `package.json` `build`, the release workflow, the
-  update settings in the DM View.
+  Updates page of Settings in the DM View (`src/renderer/src/dm/settingsPages.tsx`).
 - **Does not hit:** Projects, the Library, or core.
 
 ## Surfaces

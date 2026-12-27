@@ -1,11 +1,10 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { IPC, type AppStatus } from '../src/shared/api'
 import { apart, box, inside, windowBox, type Box } from './boxes'
 import {
   aboveHotbar, effectMarkersButton, effectMarkersMenu, hotbar, openAreas, openEffectMarkers, openLibrary, openNotes, panelButton, pickEffectMarkerTool, pickTool, redoButton, selectArea, selectedArea,
   selectEffectMarker, toolButton, toolOptions, dock, undoButton, combatColumn, sendBox, setDetailsWidth, type MarkerToolName, type ToolName,
 } from './dmPanels'
-import { barePoint, browserWindowShowing, mapFollowed, resizeDm, showTableViewWindow, startCombat, unsent, withApp } from './electronApp'
+import { barePoint, mapFollowed, resizeDm, showTableViewWindow, startCombat, tellStatus, unsent, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -83,14 +82,7 @@ for (const [width, height, rows] of [[1280, 800, 1], [1910, 1070, 1], [760, 800,
       }
       const rowsNow = () => hotbar(dm).getByRole('button').evaluateAll((all) => new Set(all.map((b) => b.getBoundingClientRect().top)).size)
       await expect.poll(rowsNow).toBe(rows)
-      // What the updates and a failed save send the DM View.
-      const status = await dm.evaluate(() => new Promise<AppStatus>((done) => {
-        const stop = window.dndSplitter.onStatus((s) => (stop(), done(s)))
-        window.dndSplitter.ready()
-      }))
-      await (await browserWindowShowing(app, 'dm.html')).evaluate((w, { channel, status }) => w!.webContents.send(channel, status), {
-        channel: IPC.status, status: { ...status, updateReady: '9.9.9', lastError: 'The Project could not be saved: the disk is full' },
-      })
+      await tellStatus(app, dm, { updateReady: '9.9.9', lastError: 'The Project could not be saved: the disk is full' })
       const [toast, notice] = [dm.getByRole('alert'), dm.locator('.update-notice')]
       await expect(toast).toContainText('the disk is full')
       await expect(notice).toContainText('Update ready')

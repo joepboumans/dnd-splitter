@@ -38,7 +38,7 @@ export function usePanelArrangement(status: AppStatus | null, leave: (drawer: Dr
     },
     [leaveDrawer],
   )
-  /** Opens or closes a drawer: L, J, the Dock, its ✕, Esc. */
+  /** Opens or closes a drawer: J, the Dock, its ✕, Esc. */
   const toggleDrawer = useCallback((drawer: Drawer) => rearrange((now) => toggled(now, drawer)), [rearrange])
   const toggleOnThisMap = useCallback(() => rearrange(toggledOnThisMap), [rearrange])
   const openFogEdge = useCallback(() => rearrange(openedFogEdge), [rearrange])

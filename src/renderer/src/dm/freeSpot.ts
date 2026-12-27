@@ -21,13 +21,13 @@ const hidesBar = (place: Rect, { x, y, width }: Rect) => overlapArea(place, { x,
  * Every place for a window of `size` that is `gap` clear of `blocks` and lies against the wished place, an edge of the DM View or one
  * of `marks` (or just far enough from its corner to leave its title bar in sight): the free place nearest to anywhere is always one of these.
  */
-function places({ window, wishedCorner }: Room, size: Size, gap: number, blocks: Rect[], marks: Rect[]): Rect[] {
+function places({ window, top, wishedCorner }: Room, size: Size, gap: number, blocks: Rect[], marks: Rect[]): Rect[] {
   const [right, bottom] = [window.width - gap - size.width, window.height - gap - size.height]
   const xs = [wishedCorner.x - size.width, gap, right, ...marks.flatMap((b) => [b.x - gap - size.width, b.x + b.width + gap, b.x - BAR_IN_SIGHT, b.x + BAR_IN_SIGHT])]
-  const ys = [wishedCorner.y, gap, bottom, ...marks.flatMap((b) => [b.y - gap - size.height, b.y + b.height + gap, b.y - BAR_IN_SIGHT, b.y + BAR_IN_SIGHT])]
-  const fit = (all: number[], last: number) => [...new Set(all)].filter((at) => at >= gap && at <= last)
-  return fit(xs, right)
-    .flatMap((x) => fit(ys, bottom).map((y) => ({ x, y, ...size })))
+  const ys = [wishedCorner.y, Math.max(top, gap), bottom, ...marks.flatMap((b) => [b.y - gap - size.height, b.y + b.height + gap, b.y - BAR_IN_SIGHT, b.y + BAR_IN_SIGHT])]
+  const fit = (all: number[], first: number, last: number) => [...new Set(all)].filter((at) => at >= first && at <= last)
+  return fit(xs, gap, right)
+    .flatMap((x) => fit(ys, Math.max(top, gap), bottom).map((y) => ({ x, y, ...size })))
     .filter((place) => blocks.every((b) => apart(place, b, gap)))
 }
 
@@ -44,7 +44,7 @@ const best = (all: Rect[], score: (place: Rect) => number[]) =>
  * The place and size of a new window: the largest size with a spot clear of `windows` and the panels, if need be right against
  * them, there the spot nearest `room.wishedCorner`, not over `from` (what it was opened from, such as a Note Pin) if it can. When not even the smallest fits, the
  * largest that is clear of the panels, hiding no title bar if it can and over as little of the windows as can be; then the smallest, over the panels too.
- * Always whole in the DM View.
+ * Always whole in the DM View, and not above `room.top`.
  */
 export function freeSpot(room: Room, windows: Rect[], from?: Rect): Rect {
   const everything = [...room.panels, ...windows]
@@ -68,11 +68,5 @@ export function freeSpot(room: Room, windows: Rect[], from?: Rect): Rect {
       if (found.length) return best(found, score(gap))
     }
   // A DM View hardly larger than the window itself.
-  return { x: 0, y: 0, ...smallest }
-}
-
-/** `box` moved the least it must to lie whole in a DM View of `view`; smaller only where it is larger than that. */
-export function broughtIntoView(box: Rect, view: Size): Rect {
-  const [width, height] = [Math.min(box.width, view.width), Math.min(box.height, view.height)]
-  return { x: Math.min(Math.max(box.x, 0), view.width - width), y: Math.min(Math.max(box.y, 0), view.height - height), width, height }
+  return { x: 0, y: room.top, ...smallest }
 }

@@ -29,12 +29,12 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   symlinks, wherever a file is written with content or opened in another app.
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
-- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:78`; what Esc closes, `:105`;
-  stacking, `:53`; a renamed or deleted Note, `:139`) and `src/renderer/src/dm/ItemWindows.tsx:63` (`useItemWindows`: every
+- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:88`; what Esc closes, `:115`;
+  stacking, `:59`; a renamed or deleted Note, `:148`) and `src/renderer/src/dm/ItemWindows.tsx:67` (`useItemWindows`: every
   way to open or close one, asking about unsaved edits). They show Library items too. A new one opens in a free spot
   (`src/renderer/src/dm/freeSpot.ts`, [DM View](../screens/dm-view.md)).
 - A move or delete in the tree first saves what is typed in the drawer and the Item windows, so nothing is lost
-  (`src/renderer/src/dm/NotesTree.tsx:173`, `:185`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:89`).
+  (`src/renderer/src/dm/NotesTree.tsx:173`, `:185`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:113`).
 - Tables: `src/core/noteTables.ts`; panes: `src/shared/notesPane.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;
@@ -50,7 +50,7 @@ Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:18
 ## If you change this
 
 - **Hits:** `src/main/notesStore.ts` path guards (security), the notes IPC channels in `src/shared/api.ts`,
-  `src/renderer/src/dm/NotesDrawer.tsx`, `NotesTree.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
+  the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx`), `src/renderer/src/dm/NotesDrawer.tsx`, `NotesTree.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
   `e2e/notesDrawer.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`.
 - **Does not hit:** the Project file's format (only the path is saved).
 

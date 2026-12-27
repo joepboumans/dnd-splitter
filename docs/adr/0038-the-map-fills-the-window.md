@@ -23,6 +23,9 @@ Map now fills the whole window. Everything else floats on it, and folds before i
 - **One Vault instead of two drawers**: a narrow window that finds and places everything, and Item windows that show it.
   The next item opened replaces the Reading window, unless the DM chose **Keep open**. Decided in
   [How do the Vault, Notes, Stat Block and Settings windows float?](https://github.com/joepboumans/dnd-splitter/issues/355).
+- **Settings is a pop-up under the Dock** with a page for each thing the DM sets once: the Table View first, then the
+  Appearance, which leaves the File dialog (ADR-0033). It dims nothing, so the DM sees the Map change, and a click outside
+  only closes it. File is one too, and one is open at a time. Decided in the same ticket.
 - **Panels never move the Map.** Opening, closing, dragging or resizing one leaves the Map where it is. Fitting the Map
   or jumping to a Token uses the free area between the Combat column, the Dock and the Hotbar.
 - **The Combat column's right edge** can be dragged from 280 px until just before the Hotbar

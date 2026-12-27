@@ -1,5 +1,5 @@
-// What Esc does on the DM View once nothing open takes it: the tool it leaves, the selection it clears, and the Ruler or
-// place under the Dock it closes. Pure; the keyboard handler is in App.tsx.
+// What Esc does on the DM View once nothing open takes it: the tool it leaves, the selection it clears, and the Ruler,
+// window or place under the Dock it closes. Pure; the keyboard handler is in App.tsx.
 import type { PlacingEffect } from './placeEffect'
 import { emptySelection, selectedTokenIds, type Selection } from './selectTool'
 import { MARKER_TOOLS, type Tool } from './tools/rail'
@@ -16,15 +16,15 @@ export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection
   return { tool: LEFT_BY_ESC.has(tool) ? 'select' : tool, selection: emptySelection }
 }
 
-/** Where the focus is when Esc reaches the DM View's shortcuts: a text field outside the drawers, a drawer (or its search with text in it), an Item window, or none of these. */
-export type EscFocus = 'map' | 'field' | 'drawer' | 'filled search' | 'window'
+/** Where the focus is when Esc reaches the DM View's shortcuts: a text field outside the drawers, a drawer (or its search with text in it), an Item window, the Vault, or none of these. */
+export type EscFocus = 'map' | 'field' | 'drawer' | 'filled search' | 'window' | 'vault'
 
 /**
- * Whose the Esc is: the drawer's or the Item window's from inside it (`closedByEsc`), unless the DM is placing something
+ * Whose the Esc is: the drawer's, the Item window's or the Vault's from inside it (`closedByEsc`), unless the DM is placing something
  * or is mid-drag on the Map; nobody's (null) in another text field, or in a search the browser clears first; else the
  * Map's (`afterEscape`, `escapeCloses`).
  */
-export function escapeTakenBy(focus: EscFocus, now: { busy: boolean; placing: boolean }): 'map' | 'drawer' | 'window' | null {
+export function escapeTakenBy(focus: EscFocus, now: { busy: boolean; placing: boolean }): 'map' | 'drawer' | 'window' | 'vault' | null {
   if (focus === 'field') return null
   if (focus === 'map' || now.busy || now.placing) return 'map'
   return focus === 'filled search' ? null : focus
@@ -32,13 +32,13 @@ export function escapeTakenBy(focus: EscFocus, now: { busy: boolean; placing: bo
 
 /**
  * What Esc takes off or closes, going from tool `from` to `to` with nothing in progress: nothing when it leaves a tool or
- * clears another selection; else the selected Ruler, then the Reading window, then what is open under the Dock or the
- * floating Notes (`panel`), then an unselected Ruler. A Map Piece does not
- * count: outside its own tools its selection does not show.
+ * clears another selection; else the selected Ruler, then the Reading window or the Vault (`floating`, one at a time:
+ * `closedByEsc`), then what is open under the Dock or the floating Notes (`panel`), then an unselected Ruler. A Map Piece
+ * does not count: outside its own tools its selection does not show.
  */
-export function escapeCloses(from: Tool, to: Tool, selection: Selection, open: { reading: boolean; panel: boolean }): 'ruler' | 'reading' | 'opened' | null {
+export function escapeCloses(from: Tool, to: Tool, selection: Selection, open: { floating: boolean; panel: boolean }): 'ruler' | 'floating' | 'opened' | null {
   const { areaIds, markerId, pcId, combatantId } = selection
   if (from !== to || areaIds.length || markerId || selectedTokenIds(selection).length || pcId || combatantId) return null
   if (selection.ruler) return 'ruler'
-  return open.reading ? 'reading' : open.panel ? 'opened' : 'ruler'
+  return open.floating ? 'floating' : open.panel ? 'opened' : 'ruler'
 }

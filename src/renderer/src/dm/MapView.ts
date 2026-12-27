@@ -95,7 +95,7 @@ function drawPath(g: Graphics, path: Point[], { colour, width, edge, short, clea
  * How long after a press on the Map a second one can still make it a double-click (ms): Windows' default of 500, and some for a
  * busy computer, on which the press is handled late.
  */
-const DOUBLE_CLICK_MS = 600
+export const DOUBLE_CLICK_MS = 600
 
 /** Panning the DM's own view: a right-drag anywhere, or a left-drag the active Tool declined. */
 interface Pan {

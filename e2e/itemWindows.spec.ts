@@ -226,7 +226,7 @@ test('Esc on the Map closes the Reading window and never a kept one, asking firs
     await expect(windows(dm)).toHaveCount(3)
 
     // The Reading window goes before what is open under the Dock, though a kept one is on top.
-    await dm.locator('body').press('l')
+    await openLibrary(dm)
     await expect(libraryDrawer(dm)).toBeVisible()
     await win(dm, 'Bob').locator('.item-window-title').click()
     await blur()
@@ -612,38 +612,35 @@ test('a window opened from a Note Pin leaves the pin in sight, and one opens cle
     expect(await lies(dm, 'Bob')).toEqual(FREE)
   }))
 
-test('a window dragged partly off screen stays there, but comes whole into view when an item opens in it or its own item is opened again (#395)', () =>
-  withPins(async (dm) => {
+test('a window stays whole in the DM View when dragged to its edges or when that gets smaller; the next item opens where it is, and its own place comes back with the room (#395)', () =>
+  withPins(async (dm, _folder, app) => {
+    await resizeDm(app, dm, 1920, 1080)
+    await mapFollowed(dm)
     await search(dm, 'Cave')
     await expect(win(dm, 'Cave')).toBeVisible()
     const { width, height } = await windowBox(dm)
-    /** Drags a window until `off` px of it are past the right and the bottom edge. */
-    const dragOff = async (host: Locator, off: { right: number; bottom: number }) => {
-      const at = await box(host)
-      await drag(dm, host, { x: width + off.right - at.x - at.width, y: height + off.bottom - at.y - at.height })
-      const now = await box(host)
-      expect(Math.abs(now.x + now.width - width - off.right), 'dragging avoids nothing').toBeLessThanOrEqual(1)
-      expect(Math.abs(now.y + now.height - height - off.bottom), 'dragging avoids nothing').toBeLessThanOrEqual(1)
-      return now
+    const at = await box(win(dm, 'Cave'))
+    await drag(dm, win(dm, 'Cave'), { x: width - at.x - at.width + 130, y: height - at.y - at.height + 200 })
+    const corner = { ...at, x: width - at.width, y: height - at.height }
+    expect(await box(win(dm, 'Cave'))).toEqual(corner)
+
+    await resizeDm(app, dm, 1280, 800)
+    const small = await windowBox(dm)
+    const shown = { ...at, x: small.width - at.width, y: small.height - at.height }
+    await expect.poll(() => box(win(dm, 'Cave'))).toEqual(shown)
+    // The next item in its place, then that item again, and a new window clear of where it is drawn.
+    for (const name of ['Bob', 'Bob']) {
+      await search(dm, name)
+      await expect(win(dm, name)).toBeVisible()
+      await expect(windows(dm)).toHaveCount(1)
+      expect(await box(win(dm, name))).toEqual(shown)
     }
-
-    // Into the Reading window: at the edges it was past, as large as it was.
-    const off = await dragOff(win(dm, 'Cave'), { right: 130, bottom: 200 })
-    await search(dm, 'Bob')
-    await expect(win(dm, 'Bob')).toBeVisible()
-    await expect(windows(dm)).toHaveCount(1)
-    expect(await box(win(dm, 'Bob'))).toEqual({ x: width - off.width, y: height - off.height, width: off.width, height: off.height })
-    if (shots) await dm.screenshot({ path: join(shots, 'back-in-view.png') })
-
-    // Its own item again: past one edge only, it moves only from that one.
-    const again = await dragOff(win(dm, 'Bob'), { right: 90, bottom: -60 })
-    await search(dm, 'Bob')
-    await expect.poll(() => box(win(dm, 'Bob'))).toEqual({ ...again, x: width - again.width })
-    // Whole in view it keeps its place.
-    await search(dm, 'Bob')
-    await search(dm, 'Inn')
+    await search(dm, 'Inn', 'Shift+Enter')
     await expect(win(dm, 'Inn')).toBeVisible()
-    expect(await box(win(dm, 'Inn'))).toEqual({ ...again, x: width - again.width })
+    expect(await lies(dm, 'Inn')).toEqual(FREE)
+    if (shots) await dm.screenshot({ path: join(shots, 'back-in-view.png') })
+    await resizeDm(app, dm, 1920, 1080)
+    await expect.poll(() => box(win(dm, 'Bob'))).toEqual(corner)
   }))
 
 test('a window opened from a Note Pin with a long name leaves the whole name in sight (#395)', () =>

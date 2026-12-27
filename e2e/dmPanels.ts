@@ -45,7 +45,7 @@ export async function pickEffectMarkerTool(dm: Page, name: MarkerToolName): Prom
 }
 
 /** The options of the tool in hand; a selected Effect Marker's Map box can have their place. */
-export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area'): Locator => aboveHotbar(dm).getByRole('region', { name: `${tool} options`, exact: true })
+export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area' | 'Place Token'): Locator => aboveHotbar(dm).getByRole('region', { name: `${tool} options`, exact: true })
 
 // ---- The Send box
 
@@ -76,8 +76,26 @@ export const dock = (dm: Page): Locator => dm.getByRole('navigation', { name: 'D
 export const underDock = (dm: Page): Locator => dm.locator('.under-dock')
 
 /** The buttons that open and close a part of the DM View; `aria-pressed` says whether it is open. */
-export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | 'Library' | 'Notes' | 'Table View settings' | 'File' | 'Help'): Locator =>
+export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | 'Vault' | 'Library' | 'Notes' | 'Settings' | 'File' | 'Help'): Locator =>
   dock(dm).getByRole('button', { name, exact: true })
+
+/** The Vault: a window over the Map that lists what the DM keeps, moved by its header (#396). */
+export const vaultWindow = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Vault', exact: true })
+/** Opens it at the section last used, or at `section`. */
+export async function openVault(dm: Page, section?: VaultSectionName): Promise<Locator> {
+  const vault = await opened(panelButton(dm, 'Vault'), vaultWindow(dm))
+  if (section) await vaultSection(dm, section).click()
+  return vault
+}
+/** Closes the Vault by its button. */
+export const closeVault = (dm: Page): Promise<void> => closed(panelButton(dm, 'Vault'), vaultWindow(dm))
+export type VaultSectionName = 'All' | 'Stat Blocks' | 'Spells' | 'Lair Actions' | 'Conditions'
+/** The button of a section of the Vault; `aria-pressed` says whether it shows. */
+export const vaultSection = (dm: Page, name: VaultSectionName): Locator => vaultWindow(dm).getByRole('group', { name: 'Sections' }).getByRole('button', { name, exact: true })
+/** An item's row in the Vault: a click opens the item, a drag of a Stat Block places a Token. */
+export const vaultRow = (dm: Page, name: string): Locator => vaultWindow(dm).getByRole('listitem').filter({ has: dm.getByRole('button', { name: `Open ${name}`, exact: true }) })
+/** Place on a Stat Block's or Spell's row. */
+export const vaultPlace = (dm: Page, name: string): Locator => vaultWindow(dm).getByRole('button', { name: `Place ${name}`, exact: true })
 
 export const libraryDrawer = (dm: Page): Locator => dm.getByRole('complementary', { name: 'Library' })
 export const openLibrary = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Library'), libraryDrawer(dm))
@@ -92,12 +110,29 @@ export const openNotes = (dm: Page): Promise<Locator> => opened(panelButton(dm, 
 /** Closes the Notes drawer by its button. */
 export const closeNotes = (dm: Page): Promise<void> => closed(panelButton(dm, 'Notes'), notesDrawer(dm))
 
-/** File: the Project file, Import Map and Appearance. */
-export const fileDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'File' })
-export const openFile = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'File'), fileDialog(dm))
+/** The File pop-up under the Dock: the Project file and Import Map. */
+export const filePopup = (dm: Page): Locator => dm.getByRole('dialog', { name: 'File' })
+export const openFile = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'File'), filePopup(dm))
 
-export const tableViewSettingsDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Table View settings' })
-export const openTableViewSettings = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Table View settings'), tableViewSettingsDialog(dm))
+/** The Settings pop-up under the Dock, with one of its pages open. */
+export const settingsPopup = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Settings', exact: true })
+export const openSettings = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Settings'), settingsPopup(dm))
+
+export type SettingsPageName = 'Table View' | 'Appearance' | 'Folders' | 'Updates' | 'Guided tour'
+/** The button in Settings that opens a page; `aria-pressed` says whether it is open. */
+export const settingsPageButton = (dm: Page, name: SettingsPageName): Locator =>
+  settingsPopup(dm).getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name, exact: true })
+/** A page with its controls. */
+export const settingsPage = (dm: Page, name: SettingsPageName): Locator => settingsPopup(dm).getByRole('region', { name, exact: true })
+/** Opens Settings on a page, whichever page it was left on. */
+export async function openSettingsPage(dm: Page, name: SettingsPageName): Promise<Locator> {
+  await openSettings(dm)
+  return opened(settingsPageButton(dm, name), settingsPage(dm, name))
+}
+export const openTableViewSettings = (dm: Page): Promise<Locator> => openSettingsPage(dm, 'Table View')
+export const openAppearance = (dm: Page): Promise<Locator> => openSettingsPage(dm, 'Appearance')
+/** The Library's part of the Folders page, or the Notes': its path, Choose… and Open folder. */
+export const folderSetting = (dm: Page, name: 'Library folder' | 'Notes folder'): Locator => settingsPage(dm, 'Folders').getByRole('group', { name, exact: true })
 
 export const helpDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Help', exact: true })
 export const openHelp = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Help'), helpDialog(dm))

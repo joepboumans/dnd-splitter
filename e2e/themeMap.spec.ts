@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { DARK, MAP_ROLES, type Theme } from '../src/shared/theme'
-import { openEffectMarkers, openFile, pickEffectMarkerTool, selectedDetails, openTableViewSettings, unfoldDetails } from './dmPanels'
+import { openAppearance, openEffectMarkers, pickEffectMarkerTool, selectedDetails, openTableViewSettings, unfoldDetails } from './dmPanels'
 import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 import { coloursIn, hex, onScreen, pixelsAt } from './pixels'
@@ -268,8 +268,7 @@ test('while the DM drags a Map colour only the DM View follows; the table gets t
     })
     const told = () => player.evaluate(() => (window as unknown as { told: Theme[] }).told)
 
-    await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
-    const dialog = dm.getByRole('dialog', { name: 'Appearance' })
+    const dialog = await openAppearance(dm)
     await dialog.getByText('On the Map', { exact: true }).click()
 
     let changes = 0

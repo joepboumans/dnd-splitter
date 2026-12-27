@@ -1,8 +1,9 @@
 // The free area: what the fixed panels leave uncovered of the DM View's window (ADR-0038). Fitting the Map and
-// bringing a Token into sight use it. Floating windows (an Item window, the popped-out Notes drawer) don't count for it, but a
-// new Item window opens clear of them too (`roomNow`, #395). All in page pixels, which are the Map canvas's too, as it fills the window.
+// bringing a Token into sight use it. Floating windows (an Item window, the Vault, the popped-out Notes drawer) don't count for it, but a
+// new Item window opens clear of those too (`roomNow`, #395). All in page pixels, which are the Map canvas's too, as it fills the window.
 import type { Point, Rect } from '../../../core/types'
 import { DEFAULT_PANEL_WIDTHS } from '../../../shared/panelWidths'
+import { floatingRoom } from './floatingRoom'
 import { MARGIN } from './hotbarPlace'
 
 export interface Size {
@@ -13,6 +14,8 @@ export interface Size {
 /** What a new Item window has to fit in, in page pixels. */
 export interface Room {
   window: Size
+  /** The highest it may lie: windows are drawn below the Dock (`floatingRoom`). */
+  top: number
   /** What it never covers while there is another place. */
   panels: Rect[]
   /** Where its top right corner goes when that is free, else as near to it as can be. */
@@ -60,6 +63,7 @@ const PANELS: Panel[] = [
   // A tool's options or a Map box.
   { at: '.above-hotbar > *', loose: true, windowsAvoid: true },
   { at: '.notes-drawer.floating', windowsAvoid: true },
+  { at: '.vault', windowsAvoid: true },
 ]
 
 /** Whether two boxes have `gap` or more between them; without a gap, whether they do not overlap. */
@@ -115,8 +119,10 @@ export function boxAround(...elements: (Element | null)[]): Rect | undefined {
 export function roomNow(): Room {
   const panels = PANELS.flatMap(({ at, windowsAvoid }) => (windowsAvoid && boxAround(document.querySelector(at))) || [])
   const [dock, under] = [boxOf('.dock'), boxOf('.under-dock')]
+  const view = { width: window.innerWidth, height: window.innerHeight }
   return {
-    window: { width: window.innerWidth, height: window.innerHeight },
+    window: view,
+    top: floatingRoom(view, dock, null).y,
     panels,
     wishedCorner: {
       x: (under?.width && under.height ? Math.floor(under.x) : window.innerWidth - MARGIN - DEFAULT_PANEL_WIDTHS.libraryDrawer) - MARGIN,

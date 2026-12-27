@@ -402,14 +402,14 @@ test('one Esc ends only a placing from Search all, also with the focus in an Ite
       for (const [item, options] of [['Goblin', 'Place Token'], ['Fireball', 'Place Area']]) {
         for (const kept of [false, true]) {
           const placing = dm.getByRole('region', { name: `${options} options` })
-          // The window is open first: the DM places, then clicks in its text.
+          // The window is open first: the DM places, and the focus goes in its text (the mouse goes through it, #396).
           await searchFor(dm, 'Zorblax')
           await dm.keyboard.press(kept ? 'Shift+Enter' : 'Enter')
           await expect(text).toBeVisible()
           await searchFor(dm, item)
           await dm.keyboard.press('Control+Enter')
           await expect(placing).toBeVisible()
-          await text.click()
+          await text.focus()
           await expect(text).toBeFocused()
           await dm.keyboard.press('Escape')
           await inHand('Select')

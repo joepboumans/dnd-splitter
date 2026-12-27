@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Locator, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
-import { IPC } from '../src/shared/api'
+import { IPC, type AppStatus } from '../src/shared/api'
 import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
-import { openFile, selectedDetails, setDetailsWidth, openTableViewSettings } from './dmPanels'
+import { openAppearance, selectedDetails, setDetailsWidth, openTableViewSettings } from './dmPanels'
 
 /**
  * Launches the built app with a throwaway user-data folder, runs `body` once the DM View is up, then closes the
@@ -85,6 +85,18 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
   )
 }
 
+/**
+ * Tells the DM View main's own status with `over` in it, as when a save failed or the Table Display is gone. It holds until
+ * main sends its next status, as it does after any change of the Project or a setting.
+ */
+export async function tellStatus(app: ElectronApplication, dm: Page, over: Partial<AppStatus>): Promise<void> {
+  const status = await dm.evaluate(() => new Promise<AppStatus>((done) => {
+    const stop = window.dndSplitter.onStatus((s) => (stop(), done(s)))
+    window.dndSplitter.ready()
+  }))
+  await (await browserWindowShowing(app, 'dm.html')).evaluate((w, [channel, status]) => w!.webContents.send(channel, status), [IPC.status, { ...status, ...over }] as const)
+}
+
 /** The DM View at `width`×`height`, whatever the screen it runs on. */
 export async function resizeDm(app: ElectronApplication, dm: Page, width: number, height: number): Promise<void> {
   await (await browserWindowShowing(app, 'dm.html')).evaluate((win, [width, height]) => {
@@ -107,7 +119,7 @@ export function unsent(dm: Page): Locator {
 }
 
 /**
- * Shows the Table View window from the Table View settings: picks the Table Display (a monitor's label from the
+ * Shows the Table View window from Settings, Table View: picks the Table Display (a monitor's label from the
  * dropdown, or Windowed) and presses Show, which closes the settings.
  */
 export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<void> {
@@ -134,10 +146,9 @@ export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
   return tracker
 }
 
-/** Picks a Theme in File, Appearance…, and closes that. */
+/** Picks a Theme in Settings, Appearance, and closes that. */
 export async function pickTheme(dm: Page, name: string) {
-  await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
-  await tick(dm.getByRole('dialog', { name: 'Appearance' }).getByRole('radio', { name, exact: true }))
+  await tick((await openAppearance(dm)).getByRole('radio', { name, exact: true }))
   await dm.keyboard.press('Escape')
   await expect(dm.getByRole('dialog')).toHaveCount(0)
 }

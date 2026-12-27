@@ -314,7 +314,7 @@ test('Curling mist moves on the Table View window unless its speed is 0, and nev
     expect(await changed()).toBe(0)
   }))
 
-test('the Fog Edge and Backdrop menu opens from the Table View settings dialog, previews a drag, and players see it after Send', () =>
+test('the Fog Edge and Backdrop menu opens from Settings, previews a drag, and players see it after Send', () =>
   withApp(async (app, dm) => {
     const settings = await openTableViewSettings(dm)
     await expect(settings.getByRole('button', { name: 'Fog Edge and Backdrop…' })).toBeDisabled()

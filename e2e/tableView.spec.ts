@@ -20,7 +20,7 @@ async function importGridMap(dm: Page, name: string) {
   )
 }
 
-test('every Table View window setting fits the dialog, at its default width and at 280 px', () =>
+test('every Table View window setting fits its page in Settings, at its default width and at 280 px', () =>
   withApp(async (_app, dm) => {
     await importGridMap(dm, 'Fits')
     const settings = await openTableViewSettings(dm)
@@ -30,20 +30,20 @@ test('every Table View window setting fits the dialog, at its default width and 
       option.textContent = '2 · Right · 2560×1440 · a very long monitor name'
       select.append(option)
     })
-    // Every control, Identify and Use detected among them, ends inside the dialog, and nothing scrolls sideways.
+    // Every control, Identify and Use detected among them, ends inside the page, and nothing scrolls sideways.
     const overflow = () =>
-      settings.evaluate((dialog) => {
-        const body = dialog.querySelector('.modal-body')!
+      settings.evaluate((body) => {
         const right = body.getBoundingClientRect().right + 0.5
         const sticking = [...body.querySelectorAll('button, select, input, label, span')]
           .filter((el) => el.getBoundingClientRect().right > right)
           .map((el) => el.textContent || el.getAttribute('aria-label'))
-        return { sticking, scrolls: dialog.scrollWidth > dialog.clientWidth || body.scrollWidth > body.clientWidth }
+        return { sticking, scrolls: body.scrollWidth > body.clientWidth }
       })
     expect(await overflow()).toEqual({ sticking: [], scrolls: false })
-    await settings.evaluate((dialog) => {
-      dialog.style.width = '280px'
-      dialog.style.boxSizing = 'border-box'
+    await settings.evaluate((page) => {
+      page.style.flex = 'none'
+      page.style.width = '280px'
+      page.style.boxSizing = 'border-box'
     })
     expect(await overflow()).toEqual({ sticking: [], scrolls: false })  }))
 
@@ -54,7 +54,7 @@ test('the DM can show and hide the Table View window, and its X hides it in Wind
       await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Show and hide' })
     }, png)
 
-    // Show and Hide live in the Table View settings dialog; Show opens it on the Table Display picked there and closes it.
+    // Show and Hide live in Settings, Table View; Show opens it on the Table Display picked there and closes it.
     const show = async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Show Table View' })
     const hide = async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Hide Table View' })
     const send = dm.getByRole('button', { name: /^Send/ })
