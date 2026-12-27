@@ -46,6 +46,8 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:112`), also when the button or text that had the focus is
   gone (`src/renderer/src/dm/keptFocus.ts:30`). From inside either, an Esc while the DM places something or draws on the Map ends only that. Every way to leave a drawer asks through `leaveDrawer`
   (`src/renderer/src/dm/usePanelArrangement.ts:32`).
+- Settings (`src/renderer/src/dm/Settings.tsx`, #404) is a pop-up over all that: `DockPopup.tsx` places it under the Dock and catches the
+  clicks outside it, so they reach neither the Map nor a panel. The Dock rises above that (`.dock.over`). `App` keeps the page last used.
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
   open. `src/renderer/src/dm/itemWindowList.ts:85` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:240` draws them.
 - The Map fills the window (`.map-host`) and the panels lie over it in `.frame`, which lets clicks between them through

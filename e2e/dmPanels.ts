@@ -76,7 +76,7 @@ export const dock = (dm: Page): Locator => dm.getByRole('navigation', { name: 'D
 export const underDock = (dm: Page): Locator => dm.locator('.under-dock')
 
 /** The buttons that open and close a part of the DM View; `aria-pressed` says whether it is open. */
-export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | 'Library' | 'Notes' | 'Table View settings' | 'File' | 'Help'): Locator =>
+export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | 'Library' | 'Notes' | 'Settings' | 'File' | 'Help'): Locator =>
   dock(dm).getByRole('button', { name, exact: true })
 
 export const libraryDrawer = (dm: Page): Locator => dm.getByRole('complementary', { name: 'Library' })
@@ -92,12 +92,27 @@ export const openNotes = (dm: Page): Promise<Locator> => opened(panelButton(dm, 
 /** Closes the Notes drawer by its button. */
 export const closeNotes = (dm: Page): Promise<void> => closed(panelButton(dm, 'Notes'), notesDrawer(dm))
 
-/** File: the Project file, Import Map and Appearance. */
+/** File: the Project file and Import Map. */
 export const fileDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'File' })
 export const openFile = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'File'), fileDialog(dm))
 
-export const tableViewSettingsDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Table View settings' })
-export const openTableViewSettings = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Table View settings'), tableViewSettingsDialog(dm))
+/** The Settings pop-up under the Dock, with one of its pages open. */
+export const settingsPopup = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Settings', exact: true })
+export const openSettings = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Settings'), settingsPopup(dm))
+
+export type SettingsPageName = 'Table View' | 'Appearance'
+/** The button in Settings that opens a page; `aria-pressed` says whether it is open. */
+export const settingsPageButton = (dm: Page, name: SettingsPageName): Locator =>
+  settingsPopup(dm).getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name, exact: true })
+/** A page with its controls. */
+export const settingsPage = (dm: Page, name: SettingsPageName): Locator => settingsPopup(dm).getByRole('region', { name, exact: true })
+/** Opens Settings on a page, whichever page it was left on. */
+export async function openSettingsPage(dm: Page, name: SettingsPageName): Promise<Locator> {
+  await openSettings(dm)
+  return opened(settingsPageButton(dm, name), settingsPage(dm, name))
+}
+export const openTableViewSettings = (dm: Page): Promise<Locator> => openSettingsPage(dm, 'Table View')
+export const openAppearance = (dm: Page): Promise<Locator> => openSettingsPage(dm, 'Appearance')
 
 export const helpDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Help', exact: true })
 export const openHelp = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Help'), helpDialog(dm))

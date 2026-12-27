@@ -346,7 +346,7 @@ function syncDisplayResolution() {
 function placeTableViewWindow() {
   const decision = decideTableDisplay(screen.getAllDisplays(), screen.getPrimaryDisplay().id, settings.playerDisplayId)
   if (decision.kind === 'ask') {
-    // Only ask the DM to pick a Table Display (in the Table View settings) once they want the Table View window up.
+    // Only ask the DM to pick a Table Display (in Settings, Table View) once they want the Table View window up.
     needsDisplayPick = tableViewWindowShown
   } else {
     needsDisplayPick = false
@@ -369,7 +369,7 @@ function showTableViewWindow() {
   broadcast()
 }
 
-/** Closes the Table View window; showing it again opens it on the Table Display picked in the Table View settings. */
+/** Closes the Table View window; showing it again opens it on the Table Display picked in Settings, Table View. */
 function hideTableViewWindow() {
   if (!tableViewWindowShown) return
   destroyTableViewWindow()

@@ -76,7 +76,7 @@ const STEPS: [string, (dm: Page, sample: boolean) => Locator, RegExp][] = [
   ['This is your DM View', (dm) => dm.locator('.map-gap'), /Players never see this window/],
   ['The Hotbar: your tools', hotbar, /options show right above/],
   ['The Dock', dock, /On this Map/],
-  ['The Table View window', (dm) => panelButton(dm, 'Table View settings'), /monitor/],
+  ['The Table View window', (dm) => panelButton(dm, 'Settings'), /monitor.*Settings/],
   ['The Send box', sendBox, /only see it when you Send/],
   ['Monsters', (dm) => panelButton(dm, 'Library'), /Library/],
   ['Combat', (dm, sample) => (sample ? dm.getByRole('complementary', { name: 'Combat Tracker' }) : panelButton(dm, 'Combat Tracker')), /left/],

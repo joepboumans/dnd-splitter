@@ -19,7 +19,7 @@ import {
 } from '../../../shared/theme'
 import { api } from '../api'
 import { isHexColour } from '../../../core/colour'
-import { Dialog, useAsk } from './dialogs'
+import { useAsk } from './dialogs'
 import { ColourField, TextField } from './fields'
 
 /**
@@ -45,11 +45,11 @@ const SECTIONS: { title: string; roles: readonly ThemeRole[] }[] = [
 const isReadyMade = (theme: Theme) => READY_MADE_THEMES.includes(theme)
 
 /**
- * The Appearance dialog (#177): pick a Theme, Customise a copy of it, edit a custom Theme live, and Export or Import
+ * The Appearance page of Settings (#177): pick a Theme, Customise a copy of it, edit a custom Theme live, and Export or Import
  * Theme files. A device setting: saved in settings.json, never in the Project. While a colour is dragged, `onDraft` gets
  * the Theme as it would be, for the DM View only; saving it takes it to the Table View too, and then the draft is null.
  */
-export function AppearanceDialog({ appearance, onDraft, onClose }: { appearance: Appearance; onDraft: (theme: Theme | null) => void; onClose: () => void }) {
+export function AppearanceSettings({ appearance, onDraft }: { appearance: Appearance; onDraft: (theme: Theme | null) => void }) {
   const ask = useAsk()
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   /** The titles of the sections folded open, kept while the DM looks at a ready-made Theme. */
@@ -111,7 +111,7 @@ export function AppearanceDialog({ appearance, onDraft, onClose }: { appearance:
   }
 
   return (
-    <Dialog title="Appearance" onClose={onClose} className="appearance">
+    <>
       <div className="segmented wrap" role="radiogroup" aria-label="Theme">
         {allThemes(appearance).map((t) => (
           <label key={t.name} className={`theme-choice${t.name === theme.name ? ' active' : ''}`}>
@@ -182,7 +182,7 @@ export function AppearanceDialog({ appearance, onDraft, onClose }: { appearance:
           </button>
         </section>
       )}
-    </Dialog>
+    </>
   )
 }
 

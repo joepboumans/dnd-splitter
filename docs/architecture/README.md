@@ -109,7 +109,7 @@ flowchart TB
   rendererApi["renderer/src/api.ts<br/>window.dndSplitter"]
 
   subgraph dm["DM renderer (src/renderer/src/dm)"]
-    dmMain["main.tsx to App<br/>keyboard, dialogs, Dock"]
+    dmMain["main.tsx to App<br/>keyboard, dialogs, Dock, the Settings pop-up under it"]
     dmHotbar["Hotbar, hotbarPlace<br/>Undo, Redo and the tools; above them the tool's options<br/>or the selected Effect Marker's Map box"]
     dmArrangement["panelArrangement<br/>what is open where: under the Dock,<br/>Combat Tracker, their widths, none over another"]
     dmMap["MapView + tools<br/>Pixi scene over the whole window, pointer input, previews, Paths"]

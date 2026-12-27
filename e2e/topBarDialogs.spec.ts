@@ -1,7 +1,7 @@
 import { renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { closeOnThisMap, fileDialog, openOnThisMap, panelButton, tableViewSettingsDialog } from './dmPanels'
+import { closeOnThisMap, fileDialog, openOnThisMap, panelButton, settingsPage } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -22,7 +22,7 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     await expect(file.getByText('Dialog test')).toBeVisible()
     await expect(file.getByText(/Not saved to a file yet/)).toBeVisible()
     await expect(file.getByText('All changes saved')).toBeVisible()
-    for (const action of ['Import Map…', 'Open…', 'Save as…', 'Appearance…']) await expect(file.getByRole('button', { name: action })).toBeVisible()
+    for (const action of ['Import Map…', 'Open…', 'Save as…']) await expect(file.getByRole('button', { name: action })).toBeVisible()
 
     await dm.keyboard.press('Escape')
     await expect(file).toBeHidden()
@@ -63,7 +63,7 @@ test('the File button opens a Project dialog that Esc, a click outside or a fini
     }
   }))
 
-test('the Table View settings button opens its dialog', () =>
+test('the Settings button opens the Table View window’s settings', () =>
   withApp(async (_app, dm) => {
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
@@ -73,8 +73,8 @@ test('the Table View settings button opens its dialog', () =>
     await expect(lists.getByRole('group', { name: 'Grid' })).toHaveCount(0)
     await closeOnThisMap(dm)
 
-    const settings = tableViewSettingsDialog(dm)
-    await panelButton(dm, 'Table View settings').click()
+    const settings = settingsPage(dm, 'Table View')
+    await panelButton(dm, 'Settings').click()
     await expect(settings).toBeVisible()
     await expect(settings.getByRole('button', { name: 'Show Table View' })).toBeVisible()
     await expect(settings.getByLabel('Table Display')).toBeVisible()
@@ -106,7 +106,7 @@ test('the Table View settings button opens its dialog', () =>
     await expect(diagonal).toHaveValue('101.6')
     await expect(readout).toBeVisible()
 
-    // Settings apply straight from the dialog.
+    // Settings apply straight from the page.
     const playerGrid = settings.getByRole('button', { name: 'Grid in the Table View window' })
     const wasOn = await playerGrid.getAttribute('aria-pressed')
     await playerGrid.click()

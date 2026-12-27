@@ -10,8 +10,9 @@ The Map fills the DM View's window, and the panels lie over it, never over each 
 Drag a panel's inner edge to make it wider or narrower, as far as the others leave room. The Hotbar at the
 bottom centre holds undo and redo, then the tools. The options of the tool in hand show right above it, or the controls
 of the Effect Marker you just selected. The Dock at the top right has a button for On this Map (the lists of Areas and Effect
-Markers), the Combat Tracker, Library, Notes, Table View settings, File and Help. On this Map, the Library and the Notes
-open under it, one at a time, and so do the details of the Area you select, until you deselect it. The Combat column on
+Markers), the Combat Tracker, Library, Notes, Settings, File and Help. On this Map, the Library and the Notes
+open under it, one at a time, and so do the details of the Area you select, until you deselect it. Settings opens over
+them, with a page for the Table View and one for the Appearance; Esc or a click anywhere outside closes only that. The Combat column on
 the left holds the Combat Tracker, with the Details of the selected Token or PC under it, or during Combat whose turn it
 is; closed during Combat, it leaves a small bar with whose turn it is and Next turn. It can be as wide as the room beside
 the Hotbar, so that whole names and action lines fit. The Map tabs are right of it. The Send box at the bottom right holds Revert,
@@ -45,11 +46,11 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    Shift+drag brushes Fog back over these **Clearings**; it never fogs a revealed Area. **Fog everything** in the
    tool's options removes them all. Clearings wait for Send like Reveal State.
    Both screens draw a **Fog Edge** along Areas and Clearings, always inside what is revealed. Each Map has its own:
-   **Fog Edge and Backdrop…** in the **Table View settings** opens a menu over the Map to pick its style (Plain, Ragged,
+   **Fog Edge and Backdrop…** in **Settings**, Table View, opens a menu over the Map to pick its style (Plain, Ragged,
    Curling mist or Tendrils), softness, reach, speed and density, and the Backdrop colour. It waits for Send too.
 5. Move the Table View rectangle with the **Table View** tool (V) or the arrow keys. Rotate it in the Table View
-   tool's options above the Hotbar. Set the Table Display's diagonal in inches or cm in the **Table View settings**
-   (sliders icon). The default is 58 cm, about 23 inches. The app detects the Table Display's resolution in physical
+   tool's options above the Hotbar. Set the Table Display's diagonal in inches or cm in **Settings** (the gear in the
+   Dock), Table View. The default is 58 cm, about 23 inches. The app detects the Table Display's resolution in physical
    panel pixels, ignoring the OS display scaling. Type another resolution to override it, or press **Use detected** to
    go back. When the Table View window is Windowed, the app uses the typed resolution. These settings apply at once.
 6. Place Effect Markers with the **Sphere**, **Cone**, **Line** and **Cube** tools. M cycles through them. Drag from
@@ -70,7 +71,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    action that deals fire, cold, lightning, acid, necrotic, radiant, poison or psychic damage has that as its moving
    outline: flames, ice crystals, bolts, slime, fog and so on, drawn from the edge of its area outward, so the edge is where the area ends.
    The outline is narrower on small markers, such as a 5 ft wide line, to leave the Squares beside them in sight.
-   **Animations** in the Table View settings turns both off, and stills the mist, on both screens at once.
+   **Animations** in Settings, Table View, turns both off, and stills the mist, on both screens at once.
 
    To change the outlines, open the Library's **Textures** tab. Each damage type can have any of the ten built-in ones,
    Darkness and Smoke included, or a plain line where that is its default. Its colour field repaints it, for green or blue
@@ -95,7 +96,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    15 ft; every second diagonal Square counts 10 ft, and a started Square counts whole. Hold Shift to measure Off-Grid,
    in a straight line to 0.1 ft. Then you are back in Select: drag an end or the line to change the Ruler, and
    press Delete, Esc or its ✕ to remove it. There is one at a time, and it is never saved.
-8. In the Table View settings, pick the Table Display or Windowed and press **Show Table View**. Then press **Send to
+8. In Settings, Table View, pick the Table Display or Windowed and press **Show Table View**. Then press **Send to
    table** whenever players should see your changes. Apart from Effect Markers, the Ruler, Pings, Combat and
    the Theme, the Table View window changes only on Send. It stays black until the first Send, and goes black again when you open a Project or import a
    Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes; point at the
@@ -153,12 +154,12 @@ the second one Sends.
 
 Ctrl+Z and Ctrl+Shift+Z undo and redo prep edits and Revert. Undo never takes back a reveal.
 
-The Table View window starts Hidden. Pick the Table Display in the Table View settings. **Identify** flashes each
+The Table View window starts Hidden. Pick the Table Display in Settings, Table View. **Identify** flashes each
 monitor's number in its top-left corner to help you choose. The app remembers your choice. **Show Table View** opens the
 window Fullscreen on the Table Display, or Windowed next to the DM View. Picking another Table Display while the window
 is shown moves it there. Escape on a Fullscreen Table View window switches it to Windowed.
 
-**Appearance…** in the File dialog picks the Theme: Default, Dark, Light, Parchment or High contrast. It colours the DM
+**Appearance** in Settings picks the Theme: Default, Dark, Light, Parchment or High contrast. It colours the DM
 View and, on both screens at once, what is drawn on the Map. A first
 start is in Default, and an update from v1.3.0 or older moves you from Dark to Default once; pick Dark again and it stays.
 **Customise** makes a copy to edit: four main colours, and the rest under **On the Map** and **All colours**, which fold

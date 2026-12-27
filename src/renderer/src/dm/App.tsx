@@ -14,11 +14,12 @@ import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isFogTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, TableViewSettingsDialog, startNewProject, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, TableViewSettings, startNewProject, type Ask } from './dialogs'
 import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
-import { appearanceOf, AppearanceDialog, applyTheme } from './Appearance'
+import { appearanceOf, AppearanceSettings, applyTheme } from './Appearance'
+import { Settings, type SettingsPage } from './Settings'
 import { currentTheme, mapColours, type Theme } from '../../../shared/theme'
 import { MapColoursContext } from './mapColoursContext'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
@@ -86,10 +87,11 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'General',
     rows: [
-      { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog open (with the Fog Edge and Backdrop menu open it Sends)' },
+      { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog or Settings open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo, like the first button in the Hotbar at the bottom of the Map (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo, like the button beside it (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Click outside Settings', action: 'Close Settings and nothing else: the click does nothing on the Map or in a panel. The Dock stays in reach, and its Settings button closes it too' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library under the Dock at the top right (also its button there). One thing at a time is open under the Dock; a selected Area covers it until you deselect it' },
       { keys: 'J', action: 'Open or close the Notes drawer under the Dock (also its button there), or floating where you popped it out' },
@@ -308,7 +310,7 @@ const HELP_SECTIONS: HelpSection[] = [
     notes: [
       'Players never interact with it; everything is done on the DM View.',
       'Apart from what is live (Effect Markers, Pings, the Ruler and Combat), it only changes on Send. Revert puts the DM View back to what players see.',
-      'Esc on a Fullscreen Table View window drops it to Windowed; pick the Table Display again in the Table View settings to put it back.',
+      'Esc on a Fullscreen Table View window drops it to Windowed; pick the Table Display again in Settings, Table View, to put it back.',
     ],
   },
 ]
@@ -337,7 +339,9 @@ export function App() {
   const [selection, setSelectionState] = useState<Selection>(emptySelection)
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [openDialog, setOpenDialog] = useState<'file' | 'tableViewSettings' | 'appearance' | 'help' | 'startCombat' | null>(null)
+  const [openDialog, setOpenDialog] = useState<'file' | 'settings' | 'help' | 'startCombat' | null>(null)
+  /** The page Settings opens on: the last one used, until the app restarts. */
+  const [settingsPage, setSettingsPage] = useState<SettingsPage>('tableView')
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   /** Bumped by Ctrl+Space to open the search afresh; 0 while it is closed. */
   const [noteSearch, setNoteSearch] = useState(0)
@@ -993,10 +997,12 @@ export function App() {
   )
 
   // The Table Display went away while the Table View window was up and there are several monitors left to choose
-  // from: open the Table View settings so the DM picks one there.
+  // from: open Settings on Table View so the DM picks one there.
   const needsDisplayPick = status?.needsDisplayPick ?? false
   useEffect(() => {
-    if (needsDisplayPick) setOpenDialog('tableViewSettings')
+    if (!needsDisplayPick) return
+    setSettingsPage('tableView')
+    setOpenDialog('settings')
   }, [needsDisplayPick])
 
   const inDock: Record<DockPlace, boolean> = {
@@ -1004,11 +1010,13 @@ export function App() {
     tracker: panels.tracker.open,
     library: under === 'library',
     notes: under === 'notes' || (panels.drawer === 'notes' && panels.notesPane.floating),
-    tableViewSettings: openDialog === 'tableViewSettings',
+    settings: openDialog === 'settings',
     file: openDialog === 'file',
     help: openDialog === 'help',
   }
   const toggleInDock = (place: DockPlace) => {
+    // The Dock stays in reach while Settings is open, which gives way to what its other buttons open.
+    if (openDialog === 'settings' && place !== 'settings') setOpenDialog(null)
     if (place === 'onThisMap') void toggleOnThisMap()
     else if (place === 'tracker') arrange(toggleTracker)
     else if (place === 'library' || place === 'notes') void toggleDrawer(place)
@@ -1226,21 +1234,30 @@ export function App() {
       </PlaceSheetSpellContext.Provider>
       </LibrarySpellsContext.Provider>
       {notionImportOpen && <NotionImportDialog onClose={() => setNotionImportOpen(false)} />}
-      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onAppearance={() => setOpenDialog('appearance')} onClose={() => setOpenDialog(null)} />}
-      {openDialog === 'tableViewSettings' && model && (
-        <TableViewSettingsDialog
-          model={model}
-          status={status}
-          dispatch={dispatch}
-          onFogEdge={() => {
-            setOpenDialog(null)
-            void openFogEdge()
-          }}
+      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'settings' && model && (
+        <Settings
+          page={settingsPage}
+          onPage={setSettingsPage}
           onClose={() => setOpenDialog(null)}
+          pages={{
+            tableView: (
+              <TableViewSettings
+                model={model}
+                status={status}
+                dispatch={dispatch}
+                onFogEdge={() => {
+                  setOpenDialog(null)
+                  void openFogEdge()
+                }}
+                onClose={() => setOpenDialog(null)}
+              />
+            ),
+            appearance: <AppearanceSettings appearance={appearance} onDraft={setDraftTheme} />,
+          }}
         />
       )}
       {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => arrange(openTracker)} onClose={() => setOpenDialog(null)} />}
-      {openDialog === 'appearance' && <AppearanceDialog appearance={appearance} onDraft={setDraftTheme} onClose={() => setOpenDialog(null)} />}
       {openDialog === 'help' && (
         <HelpDialog
           sections={HELP_SECTIONS}

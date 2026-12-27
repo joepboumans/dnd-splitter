@@ -100,7 +100,7 @@ Citations: `src/core/markerTexture.ts:15`, `:21`, `:27`, `:30`, `:53`, `:60`, `:
 
 | Surface | Role |
 |---|---|
-| DM View | sees them; chooses and uploads them in the Library's Textures tab and the Spell editor; turns Animations on or off in the Table View settings |
+| DM View | sees them; chooses and uploads them in the Library's Textures tab and the Spell editor; turns Animations on or off in Settings, Table View |
 | Table View window | sees them live |
 
 ## See

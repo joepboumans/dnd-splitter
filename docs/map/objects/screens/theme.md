@@ -33,6 +33,7 @@ PCs and sides, Concentration), the Grid, the Ruler, the Fog and the Backdrop are
   file lacks.
 - `themeFile` / `readThemeFile` for import and export; `usableAppearance` checks what settings hold,
   and keeps an own Theme named "Default" as "Default (2)".
+- The DM picks and edits it on the Appearance page of Settings (`AppearanceSettings` in `src/renderer/src/dm/Appearance.tsx`).
 - `movedFromDark`: `readSettings` moves Dark to Default once; `movedToDefaultTheme` in the settings remembers it.
 
 Citations: `src/shared/theme.ts:1`, `:9`, `:15`, `:42`, `:49`, `:62`, `:78`, `:91`, `:148`, `:151`, `:171`, `:194`, `:200`, `:221`;
