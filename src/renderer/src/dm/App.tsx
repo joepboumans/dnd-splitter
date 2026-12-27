@@ -13,7 +13,7 @@ import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isFogTool, isPlacingTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, HelpDialog, leaveUnsaved, TableViewSettings, startNewProject, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, dialogShows, HelpDialog, leaveUnsaved, TableViewSettings, startNewProject, type Ask } from './dialogs'
 import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
@@ -877,6 +877,8 @@ export function App() {
       // The confirm dialog keeps every key: Ctrl+Space, J or L must not open something over a question.
       if (askingRef.current) return
       // One press, one thing: something inside a window (a completion list, a menu) took this Esc, or it is held.
+      // Nor does any key reach what is under another dialog; Help keeps its own.
+      if (dialogShows() && openDialogRef.current !== 'help') return
       if (esc && (e.defaultPrevented || e.repeat)) return
       // Ctrl+Space (never a bare Space) opens the search, from text fields and the Note editor too.
       if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
@@ -899,8 +901,6 @@ export function App() {
       const escFocus: EscFocus = target.closest('.item-window') ? 'window' : inVault ? (filledSearch ? 'filled search' : 'vault') : inField && !closesFogEdge ? 'field' : 'map'
       const escTakenBy = escTaker(escFocus)
       if (esc ? !escTakenBy : inField && !undoOnSlider) return
-      // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
-      if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
       const m = modelRef.current
       // From an Item window or the Vault, Del and Backspace never take something off the Map: there they are about what the window shows.

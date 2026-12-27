@@ -383,6 +383,7 @@ h4:has(> .fold-bar) { display: grid; grid-template-columns: auto auto 1fr; colum
 .modal-backdrop.aside { top: auto; bottom: var(--above-the-hotbar); z-index: 90; background: none; pointer-events: none; }
 .modal-backdrop.aside .modal { pointer-events: auto; box-shadow: var(--shadow-window); }
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); padding: 20px 24px; max-width: 480px; }
+.modal:focus { outline: none; }
 .modal h2 { margin-top: 0; font-size: 18px; }
 .modal-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .modal-body > * { max-width: 100%; }
