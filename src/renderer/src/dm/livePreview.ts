@@ -136,30 +136,104 @@ const markRoom = (item: SyntaxNode): number => {
   return length > 1 ? 0.6 * length + 0.1 : 1.25
 }
 
-/** Whether line `n` is blank with a line below it. Under a heading that is drawn as a small gap (#406). */
-const blankBetween = (doc: Text, n: number) => n < doc.lines && !doc.line(n).text.trim()
+/** The `>` marks a line starts with, and the space after each. */
+const QUOTES = /^(?:\s*>\s?)*/
+const quoteDepth = (line: string) => QUOTES.exec(line)![0].split('>').length - 1
 
-/** Whether line `n` is the small gap under a heading. */
+/**
+ * Whether line `n` is the small gap under a heading (#406): a blank line right under it, with a line below. In a quote or
+ * callout a line with only its `>` is blank too, but not where a quote starts under a heading outside it.
+ */
 function isGap(state: EditorState, n: number): boolean {
-  if (n < 2 || !blankBetween(state.doc, n)) return false
-  const { from, to } = state.doc.line(n - 1)
+  const { doc } = state
+  if (n < 2 || n >= doc.lines) return false
+  const [above, { text }] = [doc.line(n - 1), doc.line(n)]
+  if (text.replace(QUOTES, '').trim() || quoteDepth(text) > quoteDepth(above.text)) return false
   let heading = false
-  syntaxTree(state).iterate({ from, to, enter: (node) => void (heading ||= node.name.startsWith('ATXHeading')) })
+  syntaxTree(state).iterate({ from: above.from, to: above.to, enter: (node) => void (heading ||= node.name.startsWith('ATXHeading')) })
   return heading
 }
 
-/** ↑/↓ stop at the small gap under a heading: CodeMirror looks half a line of text further, which is past it. */
+/**
+ * ↑/↓ stop at the small gap under a heading: CodeMirror looks half a line of text further, which is past it. The move can
+ * pass other lines before the gap, such as those of a table.
+ */
 const ontoGap = (by: 1 | -1, extend: boolean): Command => (view) => {
   const { state } = view
   const main = state.selection.main
   if (state.selection.ranges.length > 1 || (!extend && !main.empty)) return false
   const to = view.moveVertically(main, by > 0)
-  const n = state.doc.lineAt(main.head).number + by
-  if ((state.doc.lineAt(to.head).number - n) * by <= 0 || !isGap(state, n)) return false
-  const head = state.doc.line(n).from
+  const end = state.doc.lineAt(to.head).number
+  let n = state.doc.lineAt(main.head).number + by
+  while ((end - n) * by > 0 && !isGap(state, n)) n += by
+  if ((end - n) * by <= 0) return false
+  const gap = state.doc.line(n)
+  // After the `>` of a quote, so what is typed is in it.
+  const head = gap.from + QUOTES.exec(gap.text)![0].length
   const at = extend ? EditorSelection.range(main.anchor, head, to.goalColumn) : EditorSelection.cursor(head, 1, undefined, to.goalColumn)
   view.dispatch({ selection: EditorSelection.create([at]), scrollIntoView: true, userEvent: 'select' })
   return true
+}
+
+/** A line of a list item, set in by `lead` em; `hang`: how far its first row reaches back out, for what stands before its text. */
+const listLine = (at: number, lead: number, hang: number) =>
+  Decoration.line({ class: 'cm-lp-li', attributes: { style: `--lead: ${lead.toFixed(2)}em; --hang: ${hang.toFixed(2)}em` } }).range(at)
+
+/** A box of `width` em around what stands before a list item's text; `back`: it reaches back out by its own width, so it takes no room. */
+const leadBox = (from: number, to: number, width: number, back = false) => {
+  const em = `${width.toFixed(2)}em`
+  // `inclusiveStart`: else a bullet or tick at its start would stand before it instead of in it.
+  return Decoration.mark({ class: 'cm-lp-lead', attributes: { style: `width: ${em}${back ? `; margin-left: -${em}` : ''}` }, inclusiveStart: true }).range(from, to)
+}
+
+/** The paragraphs of a list item, also those in a quote in it. Not those in a callout, whose title has no room to set in. */
+const paragraphs = (doc: Text, node: SyntaxNode): SyntaxNode[] => [
+  ...node.getChildren('Paragraph'),
+  ...node.getChildren('Task'),
+  ...node.getChildren('Blockquote').flatMap((quote) => (CALLOUT.test(doc.lineAt(quote.from).text) ? [] : paragraphs(doc, quote))),
+]
+
+/**
+ * Hangs a list item's lines from its text (#406): the lines are set in by the room of its mark and of those of the items
+ * around it, and what stands before the text on a line gets boxes of just that width: the spaces and the mark take the
+ * room, the `>` of a quote takes none. `shown` says whether the `>` on a line show.
+ */
+function listItemLook(doc: Text, item: SyntaxNode, shown: (pos: number) => boolean): Range<Decoration>[] {
+  const listMark = item.getChild('ListMark')
+  if (!listMark) return []
+  const out: Range<Decoration>[] = []
+  const ownRoom = markRoom(item)
+  let outerRoom = 0
+  for (let up = item.parent; up; up = up.parent) if (up.name === 'ListItem') outerRoom += markRoom(up)
+  const totalRoom = outerRoom + ownRoom
+  /** Boxes the spaces and `>` between `from` and `to`: the last spaces take `room`. Whether there were any. */
+  const boxBefore = (from: number, to: number, room: number): boolean => {
+    const parts = [...doc.sliceString(from, to).matchAll(/(?:>\s?)+|\s+/g)]
+    const spaces = parts.filter(({ 0: part }) => part[0] !== '>')
+    for (const part of parts) {
+      const [start, end] = [from + part.index, from + part.index + part[0].length]
+      if (part[0][0] !== '>') out.push(leadBox(start, end, part === spaces[spaces.length - 1] ? room : 0))
+      else if (shown(start)) out.push(leadBox(start, end, 0.75 * quoteDepth(part[0]), true))
+    }
+    return spaces.length > 0
+  }
+  const first = doc.lineAt(listMark.from)
+  out.push(listLine(first.from, totalRoom, totalRoom))
+  // An item right behind another's mark (`- - text`) has that one's boxes before it.
+  if (/^[\s>]*$/.test(doc.sliceString(first.from, listMark.from))) boxBefore(first.from, listMark.from, outerRoom)
+  const marksEnd = (item.getChild('Task')?.getChild('TaskMarker') ?? listMark).to
+  const [spaces, quotes] = /^\s*((?:>\s?)*)/.exec(doc.sliceString(marksEnd, first.to))!
+  const quote = marksEnd + spaces.length - quotes.length
+  if (listMark.from < quote) out.push(leadBox(listMark.from, quote, ownRoom))
+  boxBefore(quote, marksEnd + spaces.length, 0)
+  for (const paragraph of paragraphs(doc, item)) {
+    for (let n = Math.max(doc.lineAt(paragraph.from).number, first.number + 1); n <= doc.lineAt(paragraph.to).number; n++) {
+      const { from, text } = doc.line(n)
+      const hangs = boxBefore(from, from + /^[\s>]*/.exec(text)![0].length, totalRoom)
+      out.push(listLine(from, totalRoom, hangs ? totalRoom : 0))
+    }
+  }
+  return out
 }
 
 /**
@@ -191,39 +265,6 @@ export function previewDecorations(
     const path = link ? host.resolve(link) : null
     widget(from, to, new ImageWidget(path && isImagePath(path) ? host.imageUrl(path) : null, alt))
   }
-  /**
-   * Hangs a list item's lines from its text (#406): the lines are set in by the room of its mark and of those of the items
-   * around it, and what stands before the text on a line (spaces, the mark) gets a box of just that width.
-   */
-  const listItem = (item: SyntaxNode) => {
-    const own = markRoom(item)
-    let around = 0
-    for (let up = item.parent; up; up = up.parent) if (up.name === 'ListItem') around += markRoom(up)
-    // `inclusiveStart`: else a bullet or tick at its start would stand before it instead of in it.
-    const box = (from: number, to: number, width: number) =>
-      from < to && out.push(Decoration.mark({ class: 'cm-lp-lead', attributes: { style: `width: ${width.toFixed(2)}em` }, inclusiveStart: true }).range(from, to))
-    const room = (around + own).toFixed(2)
-    const listMark = item.getChild('ListMark')
-    if (!listMark) return
-    const first = doc.lineAt(listMark.from)
-    /** Where a line's own text or mark starts, after the `>` of the quotes it is in, and the spaces after those. */
-    const start = (text: string) => /^(?:\s*>\s?)*/.exec(text)![0].length
-    line(first.from, 'cm-lp-li', { style: `--lead: ${room}em; --hang: ${room}em` })
-    const indent = first.from + start(first.text)
-    // An item right behind another's mark (`- - text`) has that one's box before it.
-    if (!doc.sliceString(indent, listMark.from).trim()) box(indent, listMark.from, around)
-    const marks = item.getChild('Task')?.getChild('TaskMarker') ?? listMark
-    box(listMark.from, marks.to + /^\s*/.exec(doc.sliceString(marks.to, first.to))![0].length, own)
-    for (const text of [...item.getChildren('Paragraph'), ...item.getChildren('Task')]) {
-      for (let n = Math.max(doc.lineAt(text.from).number, first.number + 1); n <= doc.lineAt(text.to).number; n++) {
-        const l = doc.line(n)
-        const from = l.from + start(l.text)
-        const spaces = /^\s*/.exec(l.text.slice(from - l.from))![0].length
-        line(l.from, 'cm-lp-li', { style: `--lead: ${room}em; --hang: ${spaces ? room : 0}em` })
-        box(from, from + spaces, around + own)
-      }
-    }
-  }
 
   for (const { from, to } of visible) {
     syntaxTree(state).iterate({
@@ -235,7 +276,7 @@ export function previewDecorations(
         if (heading) {
           line(node.from, `cm-lp-h cm-lp-h${heading[1]}`, { role: 'heading', 'aria-level': heading[1] })
           const under = doc.lineAt(node.from).number + 1
-          if (blankBetween(doc, under)) line(doc.line(under).from, 'cm-lp-gap')
+          if (isGap(state, under)) line(doc.line(under).from, 'cm-lp-gap')
           return
         }
         switch (name) {
@@ -320,7 +361,7 @@ export function previewDecorations(
             marker(node.from, node.to, onLine(node.from), true)
             return
           case 'ListItem':
-            listItem(node.node)
+            out.push(...listItemLook(doc, node.node, onLine))
             return
           case 'ListMark': {
             const bullet = /^[-*+]$/.test(doc.sliceString(node.from, node.to))

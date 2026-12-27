@@ -974,13 +974,17 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-live :is(.cm-lp-h3, .cm-lp-h4, .cm-lp-h5, .cm-lp-h6) { color: var(--text); padding-top: .4em; }
 /* The blank line Markdown wants under a heading is only a small gap; it is a line again once something is typed in it. */
 .note-live .cm-lp-gap { line-height: .45; }
+/* What CodeMirror puts beside the hidden `>` of a quote, and the `>` itself, are a whole line high. */
+.note-live .cm-lp-gap .cm-widgetBuffer { height: .45em; }
+.note-live .cm-lp-gap .cm-lp-mark { line-height: inherit; }
 .cm-lp-strong { font-weight: 700; }
 .cm-lp-em { font-style: italic; }
 .cm-lp-strike { text-decoration: line-through; color: var(--muted); }
 .cm-lp-code-inline { font: .88em var(--font-number); background: var(--input-bg); border-radius: var(--radius-chip); padding: 1px 4px; }
-.cm-lp-codeblock { font: 14px/1.5 var(--font-number); background: var(--input-bg); padding: 0 12px !important; }
-.cm-lp-codeblock-first { border-radius: var(--radius-control) var(--radius-control) 0 0; padding-top: 4px !important; }
-.cm-lp-codeblock-last { border-radius: 0 0 var(--radius-control) var(--radius-control); padding-bottom: 4px !important; }
+.cm-lp-codeblock { font: 14px/1.5 var(--font-number); background: var(--input-bg); }
+.note-live .cm-lp-codeblock { --left: 12px; --right: 12px; }
+.note-live .cm-lp-codeblock-first { border-radius: var(--radius-control) var(--radius-control) 0 0; padding-top: 4px; }
+.note-live .cm-lp-codeblock-last { border-radius: 0 0 var(--radius-control) var(--radius-control); padding-bottom: 4px; }
 .cm-lp-codelang { color: var(--muted); font-size: 11px; }
 .cm-lp-link { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .cm-lp-missing { color: var(--muted); text-decoration: underline dotted; cursor: text; }

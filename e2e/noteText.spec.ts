@@ -56,8 +56,8 @@ async function size(win: Locator, width: number, height: number): Promise<void> 
   await expect.poll(async () => (await win.boundingBox())!).toMatchObject({ width, height })
 }
 
-/** Picks a Theme, with the Note's window open beside the Settings. */
-async function pickTheme(dm: Page, name: string): Promise<void> {
+/** Picks a Theme as `pickTheme` does, but the Note's window, a dialog too, stays open. */
+async function pickThemeBesideNote(dm: Page, name: string): Promise<void> {
   await tick((await openAppearance(dm)).getByRole('radio', { name, exact: true }))
   await dm.keyboard.press('Escape')
   await expect(settingsPopup(dm)).toBeHidden()
@@ -141,8 +141,9 @@ test('a Note is 15.5 px in lines of at most 580 px, centred, and 14 px in a wind
     await expect(text(drawer)).toBeVisible()
     await expect(drawer).toHaveClass(/docked/)
     // Docked, the Note has what its tree leaves of the drawer.
-    const { width: pane } = await box(drawer.locator('.notes-main'))
-    expect(await lines(drawer, 'The road'), `the docked Notes drawer, ${pane} px for the Note`).toMatchObject(pane < 370 ? { size: '14px', height: 21 } : { size: '15.5px' })
+    const docked = await lines(drawer, 'The road')
+    const pane = docked.room
+    expect(docked, `the docked Notes drawer, ${pane} px for the Note`).toMatchObject(pane < 370 ? { size: '14px', height: 21 } : { size: '15.5px' })
     await drawer.getByRole('button', { name: 'Pop out' }).click()
     await expect(drawer).toHaveClass(/floating/)
     await drawer.evaluate((el) => Object.assign(el.style, { left: '60px', top: '60px', width: '1100px', height: '600px' }))
@@ -166,7 +167,7 @@ test('heading 1 is gold, heading 2 small purple capitals and heading 3 as the te
     await expect(h('Keep')).toBeVisible()
     expect((await box(h('Keep'))).height).toBeGreaterThan(20)
     for (const { name: theme } of READY_MADE_THEMES) {
-      await pickTheme(dm, theme)
+      await pickThemeBesideNote(dm, theme)
       await dm.mouse.move(0, 0)
       const [gold, accent, ink] = [await themeColour(dm, 'gold'), await themeColour(dm, 'accent'), await themeColour(dm, 'text')]
       // What buttons do on hover takes 80 ms; the text of a Note changes at once.
@@ -263,9 +264,96 @@ test('the blank line under a heading is a small gap the cursor reaches by keyboa
   })
 })
 
+/** Types `what` where the cursor is, sees the file become `there`, and takes it back. */
+async function typeAndUndo(dm: Page, file: string, what: string, there: string): Promise<void> {
+  await dm.keyboard.type(what)
+  await dm.keyboard.press('Control+s')
+  await expect.poll(() => readFileSync(file, 'utf8')).toBe(there)
+  await dm.keyboard.press('Control+z')
+}
+
+test('↑ from under a table stops at the small gap above it, and at what is nearer than a gap (#406)', async () => {
+  const table = '| a | b |\n| - | - |\n| 1 | 2 |\n'
+  const files = { 'Loot.md': `# Loot\n\n${table}\nAfter.\n`, 'Near.md': `# Near\n\nNearer.\n\n${table}\nAfter.\n`, 'Held.md': `# Held\n\n![[Loot]]\n\nAfter.\n` }
+  await withNotes(files, async (dm, folder) => {
+    const under = async (name: string) => {
+      const win = await openWindow(dm, name)
+      await size(win, 600, 700)
+      await text(win).locator('.cm-line', { hasText: 'After.' }).last().click()
+      await dm.keyboard.press('ArrowUp')
+      await dm.keyboard.press('ArrowUp')
+      return win
+    }
+    await under('Loot')
+    await typeAndUndo(dm, join(folder, 'Loot.md'), 'up', files['Loot.md'].replace('\n\n|', '\nup\n|'))
+    // An Embed right under the gap shows its own text, as the cursor is on it.
+    await expect(text(await under('Held'))).toContainText('![[Loot]]')
+    await under('Near')
+    await typeAndUndo(dm, join(folder, 'Near.md'), 'x', files['Near.md'].replace('Nearer.\n\n|', 'Nearer.\nx\n|'))
+  })
+})
+
+test('the blank > line under a heading in a quote or callout is a small gap too, and typing in it stays in the quote (#406)', async () => {
+  const NOTE = 'Top.\n\n> # Quoted\n>\n> First text.\n>\n> Second text.\n\n> [!note] Box\n> ## Boxed\n> \n> Third text.\n\n# Hall\n>\n> Fourth text.\n'
+  await withNotes({ 'Keep.md': NOTE }, async (dm, folder) => {
+    const file = join(folder, 'Keep.md')
+    const win = await openWindow(dm, 'Keep')
+    await size(win, 600, 700)
+    const row = (n: number) => text(win).locator('.cm-line').nth(n)
+    const tall = async (n: number) => (await box(row(n))).height
+    const small = async (n: number, when: string) => {
+      await expect.poll(() => tall(n), `line ${n + 1}, ${when}`).toBeLessThan(12)
+      expect(await tall(n), `line ${n + 1}, ${when}`).toBeGreaterThan(4)
+    }
+    for (const n of [3, 10]) await small(n, 'read')
+    // Not between two paragraphs, nor where a quote starts under a heading outside it.
+    for (const n of [5, 14]) expect(await tall(n), `line ${n + 1}`).toBeGreaterThan(20)
+    for (const [n, from, key, what, there] of [
+      [3, 2, 'ArrowDown', 'down', NOTE.replace('>\n> First', '>down\n> First')],
+      [3, 4, 'ArrowUp', 'up', NOTE.replace('>\n> First', '>up\n> First')],
+      [10, 9, 'ArrowDown', 'down', NOTE.replace('> \n> Third', '> down\n> Third')],
+      [10, 11, 'ArrowUp', 'up', NOTE.replace('> \n> Third', '> up\n> Third')],
+    ] as const) {
+      await row(from).click()
+      await dm.keyboard.press(key)
+      await small(n, `after ${key}`)
+      await typeAndUndo(dm, file, what, there)
+    }
+    // A press in it; what is typed has a whole line.
+    const gap = await box(row(3))
+    await dm.mouse.click(gap.x + 80, gap.y + gap.height / 2)
+    await small(3, 'pressed')
+    await dm.keyboard.type('in')
+    await expect.poll(() => tall(3)).toBeGreaterThan(20)
+    await expect(row(3)).toContainText('in')
+  })
+})
+
+test('a code block that starts beside its bullet has the bullet inside its box (#406)', async () => {
+  await withNotes({ 'Code.md': '# Code\n\n- ```js\n  const chest = 1\n  ```\n- After\n\n```\nalone\n```\n' }, async (dm) => {
+    const win = await openWindow(dm, 'Code')
+    await size(win, 600, 500)
+    if (shots) await win.screenshot({ path: `${shots}/note-code-in-list.png` })
+    const first = text(win).locator('.cm-line.cm-lp-codeblock-first').first()
+    const inBox = () => first.evaluate((line) => {
+      const range = document.createRange()
+      range.selectNodeContents(line)
+      const lefts = [...range.getClientRects()].filter((r) => r.width > 1).map((r) => r.left)
+      return Math.min(...lefts) - line.getBoundingClientRect().left
+    })
+    expect(await inBox(), 'read').toBeCloseTo(12, 0)
+    await first.click()
+    expect(await inBox(), 'edited').toBeCloseTo(12, 0)
+    if (shots) await win.screenshot({ path: `${shots}/note-code-in-list-edited.png` })
+    // A code block of its own keeps its look.
+    expect(await look(text(win).locator('.cm-line', { hasText: 'alone' }), 'padding-left', 'padding-right')).toEqual({ 'padding-left': '12px', 'padding-right': '12px' })
+  })
+})
+
 const LISTS = [
   '# Lists', '', `- Bullet ${LONG}`, `    - Nested ${LONG}`, `        - Deeper ${LONG}`, `1. Numbered ${LONG}`, `    - Under a number ${LONG}`, `10. Tenth ${LONG}`,
-  `100. Hundredth ${LONG}`, '', `- [ ] Open task ${LONG}`, `- [x] Done task ${LONG}`, `    - [ ] Nested task ${LONG}`, '', `* Star ${LONG}`, `  Goes on ${LONG}`, '', `> - Quoted ${LONG}`, '', `> [!note] Box\n> - Boxed ${LONG}`, '', 'Last.', '',
+  `100. Hundredth ${LONG}`, '', `- [ ] Open task ${LONG}`, `- [x] Done task ${LONG}`, `    - [ ] Nested task ${LONG}`, '', `* Star ${LONG}`, `  Goes on ${LONG}`, '', `> - Quoted ${LONG}`, `>   Quoting on ${LONG}`, `>     - Inner ${LONG}`, '', `> 1. Cited ${LONG}`, `>    Citing on ${LONG}`, '',
+  `> [!note] Box\n> - Boxed ${LONG}\n>   Boxing on ${LONG}\n> - [ ] Ticked ${LONG}`, '', `- > Said ${LONG}`, `  > Saying on ${LONG}`, '', '- Holds', '', `  > Held ${LONG}`, `  > Holding on ${LONG}`, `  > - Within ${LONG}`, '', 'Last.', '',
 ].join('\n')
 
 /** How far each line of text of the list item that holds `name` starts from the left, its mark left out. */
@@ -291,9 +379,9 @@ const starts = (host: Locator, name: string) =>
     return [...lefts.values()].map((x) => x - line.getBoundingClientRect().left)
   }, name)
 
-const ITEMS = ['Bullet', 'Nested', 'Deeper', 'Numbered', 'Under a number', 'Tenth', 'Hundredth', 'Open task', 'Done task', 'Nested task', 'Star', 'Goes on', 'Quoted', 'Boxed']
+const ITEMS = ['Bullet', 'Nested', 'Deeper', 'Numbered', 'Under a number', 'Tenth', 'Hundredth', 'Open task', 'Done task', 'Nested task', 'Star', 'Goes on', 'Quoted', 'Quoting on', 'Inner', 'Cited', 'Citing on', 'Boxed', 'Boxing on', 'Ticked', 'Said', 'Saying on', 'Held', 'Holding on', 'Within']
 
-test('the wrapped lines of a list item line up with its text: nested, numbered, tasks and in a callout, read and edited (#406)', async () => {
+test('the wrapped lines of a list item line up with its text: nested, numbered, tasks, in a quote or callout and around a quote, read and edited (#406)', async () => {
   await withNotes({ 'Lists.md': LISTS }, async (dm, folder) => {
     const win = await openWindow(dm, 'Lists')
     const editor = text(win)
@@ -322,9 +410,11 @@ test('the wrapped lines of a list item line up with its text: nested, numbered, 
       expect(read.Nested - read.Bullet).toBeGreaterThan(10)
       expect(read.Deeper - read.Nested).toBeCloseTo(read.Nested - read.Bullet, 0)
       expect(read.Deeper).toBeLessThan(80)
-      expect(read['Goes on']).toBeCloseTo(read.Star, 0)
+      for (const [on, item] of [['Goes on', 'Star'], ['Quoting on', 'Quoted'], ['Citing on', 'Cited'], ['Boxing on', 'Boxed'], ['Saying on', 'Said'], ['Held', 'Said'], ['Holding on', 'Held']]) {
+        expect(read[on], `${on} at ${w} px`).toBeCloseTo(read[item], 0)
+      }
       // With the cursor in it, where its marks show, the text stays where it was.
-      for (const name of ITEMS.filter((n) => n !== 'Quoted' && n !== 'Boxed')) {
+      for (const name of ITEMS) {
         await (await find(name)).click()
         await dm.keyboard.press('Home')
         expect(await aligned(name, 'edited'), `${name} edited at ${w} px`).toBeCloseTo(read[name], 0)
@@ -536,7 +626,7 @@ End.
 `
 
 /** A picture of each kind, for the DM to judge; it asserts nothing itself. */
-test('pictures of a Note at every size, in a dark and a light Theme (#406)', async () => {
+test('pictures of a Note at every size, in a dark and a light Theme (#406)', { tag: '@pictures' }, async () => {
   test.skip(!shots, 'needs E2E_SHOTS')
   test.slow()
   const art = solidPng(900, 420, [70, 80, 110], (x, y) => ((x >> 5) + (y >> 5)) % 2 ? [90, 100, 130] : undefined)
@@ -544,7 +634,7 @@ test('pictures of a Note at every size, in a dark and a light Theme (#406)', asy
     const win = await openWindow(dm, 'The Ruined Hall')
     const body = win.locator('.item-window-body')
     for (const theme of ['Default', 'Light', 'Parchment']) {
-      await pickTheme(dm, theme)
+      await pickThemeBesideNote(dm, theme)
       for (const [w, h] of [[280, 200], [360, 480], [440, 760], [780, 760]]) {
         await size(win, w, h)
         for (let part = 1, at = 0; part <= (h < 700 ? 1 : 4); part++) {
@@ -557,7 +647,7 @@ test('pictures of a Note at every size, in a dark and a light Theme (#406)', asy
         }
       }
     }
-    await pickTheme(dm, 'Default')
+    await pickThemeBesideNote(dm, 'Default')
     await size(win, 440, 760)
     await body.evaluate((b) => (b.scrollTop = 0))
     await text(win).getByRole('heading', { level: 1 }).click()
