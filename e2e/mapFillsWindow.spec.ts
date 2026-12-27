@@ -411,7 +411,7 @@ test('dialogs lie above every panel', () =>
       const dialog = await open()
       await expect(dialog).toBeVisible()
       for (const [i, b] of boxes.entries()) {
-        const covered = await dm.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.modal-backdrop'), [b.x + b.width / 2, b.y + b.height / 2])
+        const covered = await dm.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.modal-backdrop, .dock-popup, .dock-popup-behind'), [b.x + b.width / 2, b.y + b.height / 2])
         expect(covered, `panel ${i}`).toBe(true)
       }
       await dm.keyboard.press('Escape')
@@ -424,6 +424,7 @@ test('dialogs lie above every panel', () =>
     await aboveAll(startsCombat, [...fixed, libraryDrawer(dm)])
     await openNotes(dm)
     await notesDrawer(dm).getByRole('button', { name: 'Pop out' }).click()
-    await aboveAll(() => openTableViewSettings(dm), [...fixed, notesDrawer(dm)])
+    // Settings leaves the Dock in reach.
+    await aboveAll(() => openTableViewSettings(dm), [...fixed.slice(1), notesDrawer(dm)])
     await expect(panelButton(dm, 'Notes')).toHaveAttribute('aria-pressed', 'true')
   }))

@@ -10,7 +10,7 @@ export const TOUR: TourStep[] = [
   { at: '.map-gap', title: 'This is your DM View', text: 'You see the whole Map, hidden Areas too. Players never see this window.' },
   { at: '.hotbar', title: 'The Hotbar: your tools', text: 'Undo and Redo, then the tools: draw Areas, reveal them, place Effect Markers and move the Table View rectangle. Hover one to see its key. Its options show right above it. Map Pieces… and Calibrate… are in the ▾ menu on a Map’s tab.' },
   { at: '.dock', title: 'The Dock', text: 'These buttons open and close the rest. What they open lies over the Map and never moves it. On this Map, the first one, lists its Areas and Effect Markers.' },
-  { at: '.dock [aria-label="Table View settings"]', title: 'The Table View window', text: 'Show it on the monitor lying on the table.' },
+  { at: '.dock [aria-label="Settings"]', title: 'The Table View window', text: 'Show it on the monitor lying on the table, from the first page of Settings.' },
   { at: '.send-box', title: 'The Send box', text: 'Change as much as you like; players only see it when you Send. Point at the count to read what is unsent. Revert throws your changes away. The Table Zoom is here too, amber when it is not 1×.' },
   { at: '.dock [aria-label="Library"]', title: 'Monsters', text: 'Search the Library and place monsters as Tokens.' },
   // The Combat Tracker itself once it is open, as it is with the sample.

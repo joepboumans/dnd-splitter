@@ -181,7 +181,6 @@ export function FileDialog({
   switchProject,
   onChooseNotesFolder,
   onAddMapPiece,
-  onAppearance,
   onClose,
 }: {
   model: DmViewModel | null
@@ -192,8 +191,6 @@ export function FileDialog({
   /** Runs an action that may switch Project or Notes folder, asking first about unsaved Note edits. */
   switchProject: (action: () => Promise<DispatchResponse>) => Promise<DispatchResponse>
   onChooseNotesFolder: () => Promise<DispatchResponse>
-  /** Opens Appearance, which lives here rather than on the Dock (ADR-0033). */
-  onAppearance: () => void
   onClose: () => void
 }) {
   const run = (action: () => Promise<DispatchResponse>) => () =>
@@ -225,9 +222,6 @@ export function FileDialog({
           Open sample
         </button>
         <button onClick={run(api.saveProjectAs)}>Save as…</button>
-        <button onClick={onAppearance} title="The Theme of the DM View and of what is drawn on the Map: pick, customise, export or import one">
-          Appearance…
-        </button>
       </div>
       <div className="field">
         <span>Notes folder</span>
@@ -285,7 +279,8 @@ function CheckNow() {
   )
 }
 
-export function TableViewSettingsDialog({
+/** The Table View page of Settings: the Table View window, its Table Display and what players see on it. */
+export function TableViewSettings({
   model,
   status,
   dispatch,
@@ -297,6 +292,7 @@ export function TableViewSettingsDialog({
   dispatch: Dispatch
   /** Opens the Fog Edge and Backdrop menu instead. */
   onFogEdge: () => void
+  /** Closes Settings, once the Table View window is asked for. */
   onClose: () => void
 }) {
   const { display, gridOverlay } = model
@@ -305,7 +301,7 @@ export function TableViewSettingsDialog({
   const unit = status?.diagonalUnit ?? 'in'
   const source = resolutionSource(status?.detectedResolution ?? null, status?.resolutionOverride ?? null)
   return (
-    <Dialog title="Table View settings" onClose={onClose} className="table-view-settings">
+    <>
       {status?.tableViewWindowShown ? (
         <button onClick={() => api.hideTableViewWindow()} title="Close the Table View window.">
           Hide Table View
@@ -468,7 +464,7 @@ export function TableViewSettingsDialog({
       <button disabled={!model.map} onClick={onFogEdge} title="How the Fog ends along Areas and Clearings on this Map, and the Backdrop colour. Players see changes after Send.">
         Fog Edge and Backdrop…
       </button>
-    </Dialog>
+    </>
   )
 }
 

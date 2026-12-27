@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { IPC } from '../src/shared/api'
 import { READY_MADE_THEMES, THEME_ROLES } from '../src/shared/theme'
-import { fileDialog, openFile, dock } from './dmPanels'
+import { dock, openAppearance, settingsPopup } from './dmPanels'
 import { resizeDm, settled, startCombat, tick, withApp } from './electronApp'
 import { contrast, rgba } from './pixels'
 import { solidPng } from './pngFixture'
@@ -15,12 +15,6 @@ const shots = process.env.E2E_SHOTS
 const DEFAULT_BG = 'rgb(17, 17, 27)'
 const DARK_BG = 'rgb(21, 23, 28)'
 const LIGHT_BG = 'rgb(244, 245, 248)'
-
-/** Opens Appearance from the File dialog. */
-async function openAppearance(dm: Page) {
-  await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
-  return dm.getByRole('dialog', { name: 'Appearance' })
-}
 
 /** Runs `body` with a user-data folder whose settings.json holds `settings`, as an earlier version left it. */
 async function withSettings(settings: object, body: (userData: string) => Promise<void>) {
@@ -47,14 +41,10 @@ test('the DM picks a ready-made Theme, customises it, exports and imports Theme 
       // Default until the DM picks another Theme.
       await expect(dm.locator('body')).toHaveCSS('background-color', DEFAULT_BG)
 
-      // Appearance is in the File dialog; it opens in the File dialog's place.
-      await expect(dm.getByRole('button', { name: 'Appearance', exact: true })).toHaveCount(0)
-      await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
-      await expect(fileDialog(dm)).toHaveCount(0)
-      const dialog = dm.getByRole('dialog', { name: 'Appearance' })
+      const dialog = await openAppearance(dm)
       await tick(dialog.getByRole('radio', { name: 'Light', exact: true }))
       await expect(dm.locator('body')).toHaveCSS('background-color', LIGHT_BG)
-      await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+      await expect(settingsPopup(dm)).toHaveCSS('background-color', 'rgb(255, 255, 255)')
       await expect(dm.locator('html')).toHaveCSS('color-scheme', 'light')
       await expect(dialog.getByText('Ready-made Themes can’t be edited')).toBeVisible()
 
@@ -160,9 +150,9 @@ test('a DM on Dark from v1.3.0 opens in Default once, and Dark picked after that
       await expect(dm.locator('body')).toHaveCSS('background-color', DEFAULT_BG)
       const dialog = await openAppearance(dm)
       await expect(dialog.getByRole('radio', { name: 'Default', exact: true })).toBeChecked()
-      await expect(dialog).toHaveCSS('background-color', 'rgb(24, 24, 37)')
+      await expect(settingsPopup(dm)).toHaveCSS('background-color', 'rgb(24, 24, 37)')
 
-      // Default comes first of the choices, side by side, each inside the dialog, its swatch in its own colours.
+      // Default comes first of the choices, side by side, each inside the page, its swatch in its own colours.
       const choices = dialog.locator('.theme-choice')
       await expect(choices).toHaveText(['Default', 'Dark', 'Light', 'Parchment', 'High contrast'])
       const inside = (await dialog.boundingBox())!
@@ -244,7 +234,7 @@ test('the Theme editor shows four colours, folds the rest open from the keyboard
     expect(box.y).toBeGreaterThanOrEqual(16)
     expect(box.y + box.height).toBeLessThanOrEqual(page.height - 16)
     expect(box.width).toBeLessThanOrEqual(480)
-    const body = dialog.locator('.modal-body')
+    const body = dialog
     expect(await body.evaluate((el) => [el.scrollHeight > el.clientHeight, el.scrollWidth > el.clientWidth])).toEqual([true, false])
 
     const boxes = await rows.evaluateAll((rows) =>
@@ -268,7 +258,7 @@ test('the Theme editor shows four colours, folds the rest open from the keyboard
     if (shots) await dm.screenshot({ path: join(shots, 'theme-editor-end.png') })
 
     // It scrolls from top to bottom under its title.
-    const title = dialog.getByRole('heading', { name: 'Appearance' })
+    const title = settingsPopup(dm).getByRole('heading', { name: 'Settings' })
     await body.hover()
     await dm.mouse.wheel(0, -3000)
     await expect(dialog.getByRole('radio', { name: 'Default', exact: true })).toBeInViewport({ ratio: 1 })

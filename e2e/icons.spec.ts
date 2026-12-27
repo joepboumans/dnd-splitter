@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, effectMarkersButton, effectMarkersMenu, hotbar, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openTableViewSettings, toolButton, toolOptions, dock } from './dmPanels'
+import { closeNotes, effectMarkersButton, effectMarkersMenu, hotbar, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openTableViewSettings, openAppearance, toolButton, toolOptions, dock } from './dmPanels'
 import { openConditionsBox, panClear, putCondition, settled, showTableViewWindow, withApp } from './electronApp'
 import { drawingIn, iconFaults, phosphor } from './icons'
 import { pickFile } from './notionExport'
@@ -30,7 +30,7 @@ test('the Hotbar, the Dock and the Send box wear the Phosphor icons the DM appro
       'Combat Tracker': 'sword',
       Library: 'books',
       Notes: 'notebook',
-      'Table View settings': 'sliders-horizontal',
+      Settings: 'gear-six',
     }
     for (const [name, icon] of Object.entries(approved)) {
       const button = hotbar(dm).or(dock(dm)).getByRole('button', { name, exact: true })
@@ -199,14 +199,14 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('notes-tree-folded')
       await closeNotes(dm)
 
-      // An Item window, and the two dialogs from the Dock.
+      // An Item window, and Settings and File from the Dock.
       await panClear(dm, 500, 500)
       await dm.getByRole('button', { name: 'Note Pin Crypt' }).click()
       const itemWindow = dm.getByRole('dialog', { name: 'Item window Crypt' })
       await icon(itemWindow.getByRole('button', { name: 'Light the torches' }), 'check')
       await clean('item-window')
       await itemWindow.getByRole('button', { name: 'Close' }).click()
-      for (const [dialog, open] of [['Table View settings', openTableViewSettings], ['File', openFile]] as const) {
+      for (const [dialog, open] of [['Table View settings', openTableViewSettings], ['Appearance', openAppearance], ['File', openFile]] as const) {
         await expect(await open(dm)).toBeVisible()
         await clean(`dialog-${dialog.toLowerCase().replaceAll(' ', '-')}`)
         await dm.keyboard.press('Escape')

@@ -5,7 +5,7 @@ import { _electron as electron, expect, type ElectronApplication, type JSHandle,
 import type { BrowserWindow } from 'electron'
 import { IPC } from '../src/shared/api'
 import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
-import { openFile, selectedDetails, setDetailsWidth, openTableViewSettings } from './dmPanels'
+import { openAppearance, selectedDetails, setDetailsWidth, openTableViewSettings } from './dmPanels'
 
 /**
  * Launches the built app with a throwaway user-data folder, runs `body` once the DM View is up, then closes the
@@ -107,7 +107,7 @@ export function unsent(dm: Page): Locator {
 }
 
 /**
- * Shows the Table View window from the Table View settings: picks the Table Display (a monitor's label from the
+ * Shows the Table View window from Settings, Table View: picks the Table Display (a monitor's label from the
  * dropdown, or Windowed) and presses Show, which closes the settings.
  */
 export async function showTableViewWindow(dm: Page, on = 'Windowed'): Promise<void> {
@@ -134,10 +134,9 @@ export async function openNarrowCombatTracker(dm: Page): Promise<Locator> {
   return tracker
 }
 
-/** Picks a Theme in File, Appearance…, and closes that. */
+/** Picks a Theme in Settings, Appearance, and closes that. */
 export async function pickTheme(dm: Page, name: string) {
-  await (await openFile(dm)).getByRole('button', { name: 'Appearance…' }).click()
-  await tick(dm.getByRole('dialog', { name: 'Appearance' }).getByRole('radio', { name, exact: true }))
+  await tick((await openAppearance(dm)).getByRole('radio', { name, exact: true }))
   await dm.keyboard.press('Escape')
   await expect(dm.getByRole('dialog')).toHaveCount(0)
 }
