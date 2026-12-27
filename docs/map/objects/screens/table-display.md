@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-21 411320d
+status: verified: 2026-12-27 acf6860
 title: Table Display
 entity: src/main/displays.ts
 description: "Which monitor shows the Table View window, Table View Mode and Identify."
@@ -22,12 +22,12 @@ normal window. Table Scale needs the panel's real pixels, so Electron's scaled s
 
 - `decideTableDisplay` → `use` / `ask` / `window`; `physicalResolution`; `tableScaleResolution`.
 - Mode is main's `tableViewWindowShown` plus whether a display was picked (Fullscreen) or not (Windowed).
-- The DM picks it on the Table View page of Settings (`TableViewSettings`, `src/renderer/src/dm/dialogs.tsx:177`), which opens by itself when the
-  app has to `ask` (`needsDisplayPick`, `src/main/index.ts:350`), once nothing lies over it such as a question or the guided tour (`src/renderer/src/dm/App.tsx:1045`).
+- The DM picks it on the Table View page of Settings (`TableViewSettings`, `src/renderer/src/dm/dialogs.tsx:178`), which opens by itself when the
+  app has to `ask` (`needsDisplayPick`, `src/main/index.ts:348`), once nothing lies over it such as a question or the guided tour (`src/renderer/src/dm/App.tsx:1085`).
 - Identify: `identifyDisplays` (`src/main/identify.ts`) numbers each screen.
 - Choice saved in settings as `playerDisplayId` (a stored key, so it keeps its old name), never in a Project.
 
-Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:77`, `:253`, `:333`, `:1136`.
+Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:79`, `:265`, `:344`, `:1140`.
 
 ## Connected to
 
@@ -40,7 +40,7 @@ Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `
 
 - **Hits:** `src/main/displays.test.ts`, the display picker in the DM View, `e2e/tableView.spec.ts`.
 - **Does not hit:** core rules. It does reach the saved Project: a new resolution dispatches `setDisplay`, and
-  `SavedState.display` is saved (`src/main/index.ts:321`).
+  `SavedState.display` is saved (`src/main/index.ts:333`).
 
 ## Surfaces
 

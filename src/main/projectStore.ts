@@ -1,6 +1,5 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { movedFromDark, usableAppearance, type Appearance } from '../shared/theme'
-import { DEFAULT_NOTES_PANE, usableNotesPane, type NotesPane } from '../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, usablePanelWidths, type PanelWidths } from '../shared/panelWidths'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../core/tableScale'
 
@@ -77,14 +76,12 @@ export interface Settings {
   checkForUpdates: boolean
   /** The Notes folder last picked (#272), which a new Project starts with; null before the first pick. */
   lastNotesFolder: string | null
-  /** Whether the Notes drawer is docked or floating, and where it floats (#299). */
-  notesPane: NotesPane
   /** Whether Effect Markers animate, on both screens (#285). */
   animations: boolean
 }
 
 export function readSettings(path: string): Settings {
-  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), movedToDefaultTheme: true, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, notesPane: DEFAULT_NOTES_PANE, animations: true }
+  const defaults: Settings = { lastProjectPath: null, playerDisplayId: null, resolutionOverride: null, diagonalUnit: 'in', libraryFolder: null, panelWidths: DEFAULT_PANEL_WIDTHS, appearance: usableAppearance(undefined), movedToDefaultTheme: true, checkForUpdates: true, tourSeen: true, lastNotesFolder: null, animations: true }
   let saved: Partial<Settings>
   try {
     saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -106,7 +103,6 @@ export function readSettings(path: string): Settings {
     tourSeen: saved.tourSeen !== false,
     checkForUpdates: saved.checkForUpdates !== false,
     lastNotesFolder: typeof saved.lastNotesFolder === 'string' && saved.lastNotesFolder ? saved.lastNotesFolder : null,
-    notesPane: usableNotesPane(saved.notesPane),
     animations: saved.animations !== false,
   }
 }

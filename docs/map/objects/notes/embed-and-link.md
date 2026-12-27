@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-23 8df2b76
+status: verified: 2026-12-27 acf6860
 title: Embed and Link
 entity: src/core/noteLinks.ts
 description: "Wikilinks, Markdown links, embeds, Link previews and Library references in a Note."
@@ -27,9 +27,9 @@ In a table a link's `|` is written `\|`; its cell shows the link until the DM ed
 - `LIBRARY_KINDS`, `libraryEntries`, `resolveLibraryRef`, `libraryRefName`.
 - Safe names for links: `src/core/linkSafeName.ts`.
 - An Embed and a Link preview keep their own text size, whatever the Note's is (#406): `.note-embed` and `.note-preview`
-  in `src/renderer/src/dm/styles.css:1014`, `:1027`.
+  in `src/renderer/src/dm/styles.css:999`, `:1012`.
 
-Citations: `src/core/noteLinks.ts:7`, `:28`, `:47`, `:100`, `:129`; `src/core/noteEmbeds.ts:13`, `:24`, `:30`, `:59`;
+Citations: `src/core/noteLinks.ts:7`, `:28`, `:50`, `:103`, `:132`; `src/core/noteEmbeds.ts:13`, `:24`, `:30`, `:59`;
 `src/core/libraryRefs.ts:10`, `:21`, `:34`.
 
 ## Connected to

@@ -1,4 +1,5 @@
 import { MinusIcon, PlusIcon } from '@phosphor-icons/react'
+import { noteName } from '../../../../core/notePins'
 import { isTableScale, MAX_TABLE_ZOOM, snapZoom, ZOOM_NOTCHES, zoomLabel } from '../../../../core/tableZoom'
 import type { DmViewModel, Point, Rotation } from '../../../../core/types'
 import type { Dispatch } from '../../../../shared/api'
@@ -22,6 +23,8 @@ export interface ToolPanelProps {
   onCalibrated: () => void
   /** The Stat Block the Place Token tool places. */
   placing: Placing | null
+  /** The Note or image Pin on Map pins, by its path. */
+  pinning: string | null
   /** Whether the next Shape drawn creates an Inverse Area rather than a normal one. */
   newAreaInverse: boolean
   setNewAreaInverse: (inverse: boolean) => void
@@ -46,6 +49,7 @@ export function ToolPanel({
   newAreaInverse,
   setNewAreaInverse,
   placing,
+  pinning,
   setTool,
   fogBrushFt,
   setFogBrushFt,
@@ -62,6 +66,11 @@ export function ToolPanel({
           ) : (
             'Pick a Stat Block in the Library to place.'
           )}
+        </p>
+      )}
+      {tool === 'notePin' && pinning && (
+        <p className="small">
+          Pinning <strong>{noteName(pinning)}</strong>
         </p>
       )}
       {isFogTool(tool) ? (

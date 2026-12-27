@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-21 adeeda0
+status: verified: 2026-12-27 acf6860
 title: Library import
 description: "Stat Blocks and Spells into the Library: from files, from Open5e, and from an opened Project."
 consumes: [../objects/library/converter.md, ../objects/project/project.md]
@@ -30,8 +30,8 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 2. Open5e: `listOpen5eDocuments`, `downloadOpen5eCreatures` / `Spells` with main's `net.fetch`, then as files
    (`src/core/open5eWeb.ts:150`, `:167`).
 3. Project intake: `takeInLibrary(opened)` → `Session.libraryItems()` → `LibraryStore.takeInProject` → `projectIntake`;
-   clashes wait for `resolveClashes` (`src/main/index.ts:667`; `src/main/libraryStore.ts:389`, `:427`; `src/core/library.ts:809`).
-4. The DM View gets `library:intake` and shows Resolve duplicates (`src/main/index.ts:681`).
+   clashes wait for `resolveClashes` (`src/main/index.ts:673`; `src/main/libraryStore.ts:389`, `:427`; `src/core/library.ts:809`).
+4. The DM View gets `library:intake` and shows Resolve duplicates (`src/main/index.ts:685`).
 
 ## If you change this
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, effectMarkersButton, effectMarkersMenu, hotbar, openEffectMarkers, openFile, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openSettingsPage, openTableViewSettings, openAppearance, toolButton, toolOptions, dock } from './dmPanels'
+import { closeVault, effectMarkersButton, effectMarkersMenu, hotbar, openEffectMarkers, openFile, openLibrary, openNote, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openSettingsPage, openTableViewSettings, openAppearance, toolButton, toolOptions, dock } from './dmPanels'
 import { openConditionsBox, panClear, putCondition, settled, showTableViewWindow, withApp } from './electronApp'
 import { drawingIn, iconFaults, phosphor } from './icons'
 import { pickFile } from './notionExport'
@@ -29,7 +29,6 @@ test('the Hotbar, the Dock and the Send box wear the Phosphor icons the DM appro
       'On this Map': 'stack',
       'Combat Tracker': 'sword',
       Library: 'books',
-      Notes: 'notebook',
       Settings: 'gear-six',
     }
     for (const [name, icon] of Object.entries(approved)) {
@@ -187,17 +186,14 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await library.getByRole('button', { name: 'Cancel' }).last().click()
       await library.getByRole('button', { name: 'Close Library' }).click()
 
-      // The Notes drawer with a Note open: formatting bar, task ticks, the tree and its folded bar.
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('button', { name: 'Crypt' }).click()
-      const tick = drawer.getByRole('button', { name: 'Light the torches' })
-      await icon(tick, 'check')
-      await clean('notes-drawer')
-      await icon(drawer.getByRole('button', { name: 'Fold the Notes tree' }), 'caret-double-left')
-      await drawer.getByRole('button', { name: 'Fold the Notes tree' }).click()
-      await icon(drawer.getByRole('button', { name: 'Show the Notes tree' }), 'caret-double-right')
-      await clean('notes-tree-folded')
-      await closeNotes(dm)
+      // The Vault at Notes with its tree.
+      await openNotes(dm)
+      await clean('vault-notes')
+      const fromTree = await openNote(dm, 'Crypt')
+      await icon(fromTree.getByRole('button', { name: 'Light the torches' }), 'check')
+      await clean('vault-note-open')
+      await fromTree.getByRole('button', { name: 'Close' }).click()
+      await closeVault(dm)
 
       // An Item window, and Settings and File from the Dock.
       await panClear(dm, 500, 500)

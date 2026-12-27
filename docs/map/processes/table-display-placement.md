@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-21 adeeda0
+status: verified: 2026-12-27 acf6860
 title: Table Display placement
 description: "Where the Table View window opens, and keeping Table Scale in step with the display."
 consumes: [../objects/screens/table-display.md]
@@ -25,10 +25,10 @@ display, or the choice is asked again. The DM is asked to pick only once they wa
 
 ## Steps
 
-1. `placeTableViewWindow` → `decideTableDisplay` (`src/main/index.ts:332`; `src/main/displays.ts:16`).
-2. `syncDisplayResolution` → `tableScaleResolution` → `setDisplay`, autosave (`src/main/index.ts:321`; `src/main/displays.ts:35`).
-3. Show / hide: `showTableViewWindow`, `hideTableViewWindow` (`src/main/index.ts:351`, `:359`).
-4. `display-added` / `-removed` / `-metrics-changed` re-run placement or resync (`src/main/index.ts:1148`).
+1. `placeTableViewWindow` → `decideTableDisplay` (`src/main/index.ts:344`; `src/main/displays.ts:16`).
+2. `syncDisplayResolution` → `tableScaleResolution` → `setDisplay`, autosave (`src/main/index.ts:333`; `src/main/displays.ts:35`).
+3. Show / hide: `showTableViewWindow`, `hideTableViewWindow` (`src/main/index.ts:363`, `:371`).
+4. `display-added` / `-removed` / `-metrics-changed` re-run placement or resync (`src/main/index.ts:1140`).
 
 ## If you change this
 

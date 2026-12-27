@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { effectMarkersButton, effectMarkersMenu, filePopup, helpDialog, libraryDrawer, notesDrawer, panelButton, selectEffectMarker, openTableViewSettings, settingsPage, settingsPageButton, settingsPopup, toolButton } from './dmPanels'
+import { effectMarkersButton, effectMarkersMenu, filePopup, helpDialog, libraryDrawer, noteEntry, noteWindow, openNote, openNotes, panelButton, selectEffectMarker, openTableViewSettings, settingsPage, settingsPageButton, settingsPopup, toolButton } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, resizeDm, settled, withApp } from './electronApp'
 import { themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -107,7 +107,6 @@ const openings = (dm: Page, { tracker, row }: Parts): [string, () => Promise<voi
   ['Settings', () => panelButton(dm, 'Settings').click(), settingsPopup(dm)],
   ['the search', () => dm.keyboard.press('Control+Space'), dm.getByRole('dialog', { name: 'Search all', exact: true })],
   ['the Library drawer', () => panelButton(dm, 'Library').click(), libraryDrawer(dm)],
-  ['the Notes drawer', () => panelButton(dm, 'Notes').click(), notesDrawer(dm)],
 ]
 
 test('menus, dialogs and drawers open in 180 ms, and nothing on the Map moves with them (#421)', () =>
@@ -137,16 +136,16 @@ test('menus, dialogs and drawers open in 180 ms, and nothing on the Map moves wi
 
 /** What opens from inside a panel, a dialog or a drawer: how the DM gets there, how it opens, and what shows. */
 const innerOpenings = (dm: Page): [string, () => Promise<unknown>, () => Promise<unknown>, Locator][] => {
-  const [notes, library] = [notesDrawer(dm), libraryDrawer(dm)]
-  const text = notes.getByRole('textbox', { name: 'Note text' })
+  const library = libraryDrawer(dm)
+  const text = noteWindow(dm, 'Cave').getByRole('textbox', { name: 'Note text' })
   return [
     ['the full text in the Turn box', async () => {}, () => dm.locator('.turn-line-text').first().click(), dm.locator('.turn-popover')],
     ['an Effect Marker’s duration', () => selectEffectMarker(dm, 'Fireball'), () => dm.getByRole('button', { name: 'Until deleted' }).click(), dm.getByRole('dialog', { name: 'Duration' })],
     ['the Fog Edge menu', () => openTableViewSettings(dm), () => settingsPage(dm, 'Table View').getByRole('button', { name: 'Fog Edge and Backdrop…' }).click(), dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })],
     ['the guided tour', () => panelButton(dm, 'Help').click(), () => helpDialog(dm).getByRole('button', { name: /tour/i }).click(), dm.locator('.tour-bubble')],
-    ['the Notes tree’s menu', () => panelButton(dm, 'Notes').click(), () => notes.getByRole('button', { name: 'Cave' }).click({ button: 'right' }), dm.getByRole('menu', { name: 'Notes tree menu' })],
+    ['the Notes tree’s menu', () => openNotes(dm), () => noteEntry(dm, 'Cave').click({ button: 'right' }), dm.getByRole('menu', { name: 'Notes tree menu' })],
     ['a Note’s / menu', async () => {
-      await notes.getByRole('button', { name: 'Cave' }).click()
+      await openNote(dm, 'Cave')
       await text.press('Control+End')
       await text.press('Enter')
     }, () => text.press('/'), dm.locator('.cm-tooltip-autocomplete')],
@@ -156,6 +155,11 @@ const innerOpenings = (dm: Page): [string, () => Promise<unknown>, () => Promise
     }, () => text.press('['), dm.locator('.cm-tooltip-autocomplete')],
     ['the Feature picker', async () => {
       await text.press('Control+s')
+      const note = noteWindow(dm, 'Cave')
+      await expect(note.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+      // Under the folded Vault it stands where the Library opens (#400).
+      await note.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(note).toHaveCount(0)
       await panelButton(dm, 'Library').click()
       await library.getByRole('button', { name: 'New Stat Block' }).click()
     }, () => library.getByRole('button', { name: 'Add Actions from Library' }).click(), library.getByRole('dialog', { name: 'Add Actions from Library' })],

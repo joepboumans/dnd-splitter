@@ -60,6 +60,8 @@ test('Open sheet opens the whole Character Sheet, unfolded and read-only, in a w
     for (const panel of [combatColumnCard(dm), dock(dm), hotbar(dm), sendBox(dm)]) expect(apart(at, await box(panel))).toBe(true)
     expect([at.width, at.height]).toEqual([400, 560])
     await expect(host).toHaveCSS('background-color', await themeColour(dm, 'panel'))
+    // Its buttons stand at the right end of the title bar.
+    expect(right(at) - right(await box(host.getByRole('button', { name: 'Close', exact: true })))).toBeLessThan(16)
 
     // All of it in one read, with what the Details show in the Combat options instead, and nothing to open or click.
     const parts = ['Abilities and saves', 'Attacks', 'Actions', 'Reactions', 'Limited use', 'Skills', 'Class features', 'Feats', 'Spells']

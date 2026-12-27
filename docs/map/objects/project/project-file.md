@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-25 a206df1
+status: verified: 2026-12-27 acf6860
 title: Project file
 entity: src/core/projectFile.ts
 description: "The self-contained .dndsplit format and its versions (ADR-0005)."
@@ -31,7 +31,7 @@ Citations: `src/core/projectFile.ts:8`, `:20`, `:252`, `:258`, `:291`, `:312`, `
 
 - **owns:** nothing; it is the saved form of [Project](project.md).
 - **owned-by:** [Session](session.md) (`save` / `load`, the only importer of this file).
-- **joins:** `src/main/index.ts` reads and writes it (`:102`, `:463`, `:1100`); `src/main/projectStore.ts` autosaves.
+- **joins:** `src/main/index.ts` reads and writes it (`:104`, `:481`, `:1115`); `src/main/projectStore.ts` autosaves.
 - **looks-like-but-is-not:** the Library folder ([Library](../library/library.md)), which has its own schema.
 
 ## If you change this

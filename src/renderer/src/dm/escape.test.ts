@@ -21,6 +21,7 @@ describe('Esc', () => {
     expect(afterEscape('ping', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('ruler', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('token', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
+    expect(afterEscape('notePin', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('pieces', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('calibrate', null, caster)).toEqual({ tool: 'select', selection: emptySelection })
     expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })

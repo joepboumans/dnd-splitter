@@ -1,6 +1,6 @@
 import { acceptCompletion, closeCompletion, completionStatus, moveCompletionSelection } from '@codemirror/autocomplete'
 import { isolateHistory, redo, undo } from '@codemirror/commands'
-import { StateField, type EditorState, type Extension } from '@codemirror/state'
+import { StateField, type EditorState, type Extension, type Transaction } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, runScopeHandlers, type Command } from '@codemirror/view'
 import { parseLinks } from '../../../core/noteLinks'
 import { followLink, shownLink, type LivePreviewHost } from './livePreview'
@@ -42,16 +42,20 @@ function cellOf(view: EditorView, field: HTMLInputElement) {
 /** Set when a redrawn table took the focused field away, so follow() puts the focus back. */
 let lostFocus = false
 
+/** What a text's links show now: their names, and which lead nowhere. */
+const linksNow = (text: string, host: LivePreviewHost) => JSON.stringify(parseLinks(text).map((link) => shownLink(host, link)))
+
 /** Shows a cell's text with its links as links, over its field; CSS shows the field instead while it has the focus. */
 function drawLinks(field: HTMLInputElement, text: string, host: LivePreviewHost) {
   const old = field.previousElementSibling as HTMLElement | null
-  if (old?.dataset.source === text) return
+  const source = text + linksNow(text, host)
+  if (old?.dataset.source === source) return
   old?.remove()
   const links = parseLinks(text)
   if (!links.length) return
   const shown = document.createElement('span')
   shown.className = 'cm-note-cell-text'
-  shown.dataset.source = text
+  shown.dataset.source = source
   let at = 0
   for (const link of links) {
     const { text: name, cls, missing } = shownLink(host, link)
@@ -294,14 +298,16 @@ function wire(dom: HTMLElement, view: EditorView, host: LivePreviewHost) {
 }
 
 class TableWidget extends WidgetType {
+  readonly links: string
   constructor(
     readonly text: string,
     readonly host: LivePreviewHost,
   ) {
     super()
+    this.links = linksNow(text, host)
   }
   eq(o: TableWidget) {
-    return o.text === this.text
+    return o.text === this.text && o.links === this.links
   }
   toDOM(view: EditorView) {
     const dom = document.createElement('div')
@@ -327,9 +333,12 @@ const build = (state: EditorState, host: LivePreviewHost) => {
   return Decoration.set(findTables(doc).map((t) => Decoration.replace({ widget: new TableWidget(doc.slice(t.from, t.to), host), block: true }).range(t.from, t.to)))
 }
 
+/** An empty dispatch: the Notes folder or the Library changed, so links may lead elsewhere (NoteView.tsx). */
+const linksMayDiffer = (tr: Transaction) => !tr.selection && !tr.effects.length
+
 export function noteTables(host: LivePreviewHost): Extension {
   return [
-    StateField.define({ create: (state) => build(state, host), update: (d, tr) => (tr.docChanged ? build(tr.state, host) : d), provide: (f) => EditorView.decorations.from(f) }),
+    StateField.define({ create: (state) => build(state, host), update: (d, tr) => (tr.docChanged || linksMayDiffer(tr) ? build(tr.state, host) : d), provide: (f) => EditorView.decorations.from(f) }),
     ViewPlugin.define((view) => ({
       update(u) {
         // After the update: moving the focus sets off focus handlers that may dispatch.

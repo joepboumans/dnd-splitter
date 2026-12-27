@@ -1,7 +1,7 @@
 import type { LibraryKind } from '../../../core/libraryRefs'
 import { inTrash } from '../../../core/notePins'
 import type { Point, Rect } from '../../../core/types'
-import { clampFloat } from '../../../shared/notesPane'
+import { clampFloat } from '../../../shared/floatRect'
 import type { Room, Size } from './freeArea'
 import { freeSpot } from './freeSpot'
 import { EMPTY_HISTORY, currentNote, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
@@ -44,13 +44,15 @@ export interface ItemWindow {
   z: number
   /** The heading the link that opened it names, or the line (from 1) the search found, to scroll to: a new object each time. */
   heading?: NoteTarget
+  /** It came to the front without taking the focus, which stays on the row of the Notes tree the DM clicked. */
+  quiet?: boolean
 }
 
 /** The highest place in the stack, the Vault's (`vaultZ`) included: every function that stacks a window asks for it, or that could end up under the Vault. */
 export const topZ = (ws: ItemWindow[], vaultZ: number) => Math.max(vaultZ, ...ws.map((w) => w.z))
 const change = (ws: ItemWindow[], id: number, to: Partial<ItemWindow>) => ws.map((w) => (w.id === id ? { ...w, ...to } : w))
-/** On top even when it was already: a new `z` tells its window to take the focus. */
-const toFront = (ws: ItemWindow[], id: number, vaultZ: number, to: Partial<ItemWindow> = {}) => change(ws, id, { ...to, z: topZ(ws, vaultZ) + 1 })
+/** On top even when it was already: a new `z` tells its window to take the focus, unless `quiet`. */
+const toFront = (ws: ItemWindow[], id: number, vaultZ: number, to: Partial<ItemWindow> = {}) => change(ws, id, { quiet: false, ...to, z: topZ(ws, vaultZ) + 1 })
 
 /** Where window `w` is drawn in the `room` there is now (`FloatingBox`), which the place the DM left it at may lie partly outside. */
 const drawnBox = ({ at, size }: ItemWindow, { window, top }: Room): Rect => {
@@ -80,6 +82,8 @@ export interface OpenHow {
   keep?: boolean
   /** The heading or line to scroll a Note to. */
   target?: NoteTarget
+  /** Leave the focus where it is. */
+  quiet?: boolean
   /** The windows with unsaved edits, which are never replaced. */
   unsaved?: ReadonlySet<number>
   /** The Vault's place in the stack; the opened window goes above it. */
@@ -88,23 +92,24 @@ export interface OpenHow {
 
 /**
  * Opens an item (#394). One window per item: one already open comes to the front, and stays kept or not unless `keep`. Else
- * the item replaces the Reading window's, at its place and size. With `keep`, or without a Reading window, it opens in a new window
+ * the item replaces the Reading window's, at its place and size, and a Note there goes on from the Notes read before it (Back). With `keep`, or without a Reading window, it opens in a new window
  * in a free spot; a Reading window with unsaved edits stays as it is, kept open from then on.
  */
-export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep = false, target, unsaved, vaultZ }: OpenHow): ItemWindow[] {
+export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep = false, target, quiet = false, unsaved, vaultZ }: OpenHow): ItemWindow[] {
   const scroll = target && { heading: target }
   const open = ws.find((w) => shows(w, what))
-  if (open) return toFront(ws, open.id, vaultZ, { ...scroll, kept: open.kept || keep })
+  if (open) return toFront(ws, open.id, vaultZ, { ...scroll, quiet, kept: open.kept || keep })
   const reading = keep ? undefined : ws.find((w) => !w.kept)
   const replaced = reading && !unsaved?.has(reading.id) ? reading : undefined
   const place = replaced ? { at: replaced.at, size: replaced.size } : placed(freeSpot(room, ws.map((w) => drawnBox(w, room)), from))
   const opened: ItemWindow = {
     // A replaced window's successor is a new one, so nothing of the last item (its scroll, its Edit) stays in it.
     id: Math.max(0, ...ws.map((w) => w.id)) + 1,
-    ...('path' in what ? { history: openInHistory(EMPTY_HISTORY, what.path) } : { history: EMPTY_HISTORY, item: { kind: what.kind, id: what.id } }),
+    ...('path' in what ? { history: openInHistory(replaced?.history ?? EMPTY_HISTORY, what.path) } : { history: EMPTY_HISTORY, item: { kind: what.kind, id: what.id } }),
     kept: keep,
     ...place,
     z: topZ(ws, vaultZ) + 1,
+    quiet,
     ...scroll,
   }
   if (replaced) return ws.map((w) => (w === replaced ? opened : w))
@@ -162,6 +167,12 @@ export function moveInItemWindows(ws: ItemWindow[], from: string, to: string): I
     left = change(left, id, { history: { ...win.history, at } })
   }
   return left.filter((w) => w.item || currentNote(w.history) !== null)
+}
+
+/** The Note of the Note window last used, which the Notes tree marks; null without one. */
+export const lastUsedNote = (ws: ItemWindow[]): string | null => {
+  const last = ws.reduce<ItemWindow | null>((top, w) => (w.item || (top && top.z > w.z) ? top : w), null)
+  return last && currentNote(last.history)
 }
 
 /** Closes the windows whose PC is not among `pcIds`, those with a Character Sheet now (#402). */

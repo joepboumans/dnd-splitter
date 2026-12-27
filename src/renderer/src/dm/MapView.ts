@@ -150,6 +150,8 @@ export class MapView {
   private selection: Selection = emptySelection
   /** The Stat Block the Place Token tool places. */
   private placing: Placing | null = null
+  /** The Note Pin on Map pins. */
+  private pinning: string | null = null
   /** What the Place Area tool places. */
   private placingEffect: PlacingEffect | null = null
   /** The Fog brush's radius in feet. */
@@ -205,6 +207,7 @@ export class MapView {
       selection: () => this.selection,
       screenPx: () => 1 / this.world.scale.x,
       placing: () => this.placing,
+      pinning: () => this.pinning,
       placingEffect: () => this.placingEffect,
       fogBrushFt: () => this.fogBrushFt,
       dispatch: api.dispatch,
@@ -377,6 +380,12 @@ export class MapView {
   /** What the Place Token tool places; null when no Stat Block is picked. */
   setPlacing(placing: Placing | null) {
     this.placing = placing
+    this.drawOverlays()
+  }
+
+  /** The Note or image Pin on Map pins, by its path; null when none is picked. */
+  setPinning(path: string | null) {
+    this.pinning = path
     this.drawOverlays()
   }
 

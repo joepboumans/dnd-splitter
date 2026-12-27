@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { openNote } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -27,9 +27,8 @@ test('an Embed being edited shows its raw text with the image, Note or Library c
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Camp', exact: true }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const camp = await openNote(dm, 'Camp')
+      const editor = camp.getByRole('textbox', { name: 'Note text' })
       const image = editor.getByRole('img', { name: 'Campfire.png' })
       const card = editor.locator('.note-library-embed')
       const note = editor.locator('.note-embed', { hasText: 'Old stories' })
@@ -87,7 +86,7 @@ test('an Embed being edited shows its raw text with the image, Note or Library c
       await expect(raw('![[Lore]]')).toHaveCount(0)
       await expect(card).toHaveCount(1)
       await expectUnder(card, raw('![[@Goblin]]'))
-      if (shots) await drawer.screenshot({ path: join(shots, 'embed-while-editing.png') })
+      if (shots) await camp.screenshot({ path: join(shots, 'embed-while-editing.png') })
       await dm.keyboard.press('ArrowLeft')
       await dm.keyboard.press('ArrowLeft')
       await dm.keyboard.type('x')
@@ -101,10 +100,10 @@ test('an Embed being edited shows its raw text with the image, Note or Library c
       const box = (await card.boundingBox())!
       await dm.mouse.click(box.x + box.width / 2, box.y + box.height - 10)
       await expect(editor.locator('.cm-line')).toHaveCount(lines)
-      // On a smaller screen the Note is longer than the drawer: scroll to its end, where room is kept under the card.
-      await drawer.locator('.notes-body').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      // On a smaller screen the Note is longer than its window: scroll to its end, where room is kept under the card.
+      await camp.locator('.item-window-body').evaluate((el) => el.scrollTo(0, el.scrollHeight))
       const under = (await card.boundingBox())!
-      const body = (await drawer.locator('.notes-body').boundingBox())!
+      const body = (await camp.locator('.item-window-body').boundingBox())!
       expect(body.y + body.height - (under.y + under.height)).toBeGreaterThan(120)
       await dm.mouse.click(under.x + 40, body.y + body.height - 60)
       await expect(raw('![[@Goblin]]')).toHaveCount(0)

@@ -103,7 +103,7 @@ for (const [w, h] of [[1280, 800], [1920, 1080]])
           const stop = window.dndSplitter.onStatus((s) => (stop(), done(s)))
           window.dndSplitter.ready()
         }))
-        expect(status.panelWidths).toEqual({ rightPanel: 330, libraryDrawer: 400, notesDrawer: 0, combatColumn: widest - 20 })
+        expect(status.panelWidths).toEqual({ rightPanel: 330, libraryDrawer: 400, combatColumn: widest - 20 })
       }, userData)
     } finally {
       rmSync(userData, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })

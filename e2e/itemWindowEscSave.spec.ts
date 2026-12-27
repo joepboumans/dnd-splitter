@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { openNote } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -133,18 +133,15 @@ test('leaving a Note with unsaved edits offers Save first: it saves and goes on,
       await expect(windows).toHaveCount(0)
       await expect.poll(() => readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\nOwes 5 gp.')
 
-      // The Notes drawer: opening another Note offers Save too.
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Bob' }).click()
-      const drawerEditor = drawer.getByRole('textbox', { name: 'Note text' })
-      await expect(drawerEditor.getByRole('heading', { level: 1 })).toHaveText('Bob')
-      await drawerEditor.locator('.cm-line').last().click()
-      await drawerEditor.press('Control+End')
-      await drawerEditor.pressSequentially(' Drawer.')
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Lila' }).click()
+      // A link in it that opens in the same window: Save saves it and goes on.
+      writeFileSync(join(folder, 'Bob.md'), '# Bob\n\nSee [[Lila]].\n')
+      const bob = await openNote(dm, 'Bob')
+      await typeIn(dm, 'Bob', 'Owes 6 gp.')
+      await bob.getByRole('link', { name: 'Lila' }).click()
       await question.getByRole('button', { name: 'Save', exact: true }).click()
-      await expect(drawerEditor.getByRole('heading', { level: 1 })).toHaveText('Lila')
-      expect(readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\nOwes 5 gp. Drawer.')
+      await expect(dm.getByRole('dialog', { name: 'Item window Lila' }).getByRole('heading', { level: 1 })).toHaveText('Lila')
+      await expect(windows).toHaveCount(1)
+      expect(readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\n\nSee [[Lila]].\nOwes 6 gp.')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

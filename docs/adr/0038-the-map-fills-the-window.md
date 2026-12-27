@@ -49,6 +49,7 @@ Map now fills the whole window. Everything else floats on it, and folds before i
 - No fixed panel covers another at 1280×800. Where they would, what is open under the Dock and the Combat column are narrower
   than the DM made them, for as long as the other is there. So docked Notes can be narrower than half the window: at
   1280×800 in Combat, with a tool in hand, 602 px instead of 632 beside the Combat column at its first width. The width the DM chose is kept and comes back.
+  (Amended by [#399](https://github.com/joepboumans/dnd-splitter/issues/399): the Notes moved into the Vault, so of the two drawers only the Library is still docked.)
 - Without a Map there is nothing to Send or zoom, so the Send box is a pill without the Table Zoom and Show Table View.
 - A panel can open over a Token the DM is looking at, until they pan.
 - A Project file holds the names of the Notes and Library items that were open. Whoever gets the file can read them.

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { closeLibrary, libraryDrawer, openLibrary, openNotes, panelButton } from './dmPanels'
+import { closeLibrary, closeVault, libraryDrawer, openLibrary, openNote, panelButton } from './dmPanels'
 import { apart, windowBox } from './boxes'
 import { withApp } from './electronApp'
 
@@ -18,7 +18,7 @@ test('Library items open in an Item window (#337): Enter in Search all or a refe
       // The Library is read again when its drawer closes.
       await openLibrary(dm)
       await closeLibrary(dm)
-      await expect(panelButton(dm, 'Notes')).toBeVisible()
+      await expect(panelButton(dm, 'Vault')).toBeVisible()
       const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
       const box = dm.getByRole('dialog', { name: 'Search all', exact: true })
 
@@ -84,15 +84,16 @@ test('Library items open in an Item window (#337): Enter in Search all or a refe
       await spellWin.getByRole('button', { name: 'Close' }).click()
 
       // A Library reference in a Note opens its item in an Item window; one window per item.
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
-      const link = drawer.getByRole('textbox', { name: 'Note text' }).getByRole('link', { name: 'Goblin', exact: true })
+      const plans = await openNote(dm, 'Plans')
+      const link = plans.getByRole('textbox', { name: 'Note text' }).getByRole('link', { name: 'Goblin', exact: true })
       await link.click()
       const goblin = dm.getByRole('dialog', { name: 'Item window Goblin' })
       await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toContainText('Armor Class')
       await link.click()
-      await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(1)
+      await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(2)
       await expect(libraryDrawer(dm)).toHaveCount(0)
+      await plans.getByRole('button', { name: 'Close' }).click()
+      await closeVault(dm)
       if (shots) await goblin.screenshot({ path: `${shots}/stat-block-window.png` })
 
       // Another window opens beside the Goblin's, not on top of it (#395).

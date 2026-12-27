@@ -89,7 +89,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
      same in every Theme (ADR-0037).
    - **Place**: inside the window; after, below or beside what it should follow; in the right order.
    - **Overlap**: neighbouring boxes are disjoint, and each row is at least as tall as its text, so nothing is clipped.
-   - **Every host**: a thing shown in two places (Notes drawer and Item window, DM View and Table View window) is
+   - **Every host**: a thing shown in two places (the Vault and an Item window, DM View and Table View window) is
      checked in both.
    - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`. On Linux a screenshot
      of part of the DM View moves the mouse, so take one of the whole window while the mouse drags or aims something.
@@ -98,7 +98,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 Done when every visible change has a looks assertion that goes red when it breaks, and you have looked at its
 screenshot.
 
-Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in the drawer and in an Item window),
+Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
 images. Reach the tools and their options, the Library, Notes, File, the pages of Settings, the Areas and Effect Markers
@@ -139,5 +139,7 @@ Any other failure is real.
   alone (#479)
 - `mapFillsWindow.spec.ts`: "a Map that opens with the Combat column is fitted clear of the Send box…", once in the PR
   pipeline (#478): it measures the Send box before that has moved above the Hotbar
-- `notesDrawer.spec.ts`: "unsaved edits survive a move…", once in the PR pipeline (#478): it reads the moved Note's file
-  before that is there, and the error ends the poll
+- `forgedFit.spec.ts`: "the Details show their whole HP row at every width…", once in the PR pipeline (#487): the HP numbers were
+  17.6 px under the ±HP box instead of more than 25, right after the Details got narrower; cause unknown
+- `ping.spec.ts`: "K picks the Ping tool, and each click pings", once on Windows in a run of 61 specs (#487), 60 of 60 alone: a Ping lasts
+  2.5 seconds, so on a busy computer the Table View's may be over before the test looks

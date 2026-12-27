@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { bottom, box, inside, onTopAt, right, themeColour, windowBox, apart, type Box } from './boxes'
-import { combatColumn, dock, hotbar, notesDrawer, openRow, openVault, panelButton, selectedDetails, sendBox, vaultFold, vaultRow, vaultSection, vaultWindow } from './dmPanels'
+import { combatColumn, dock, hotbar, openRow, openVault, panelButton, selectedDetails, sendBox, vaultFold, vaultRow, vaultSection, vaultWindow } from './dmPanels'
 import { fight, setTable } from './dragonFight'
 import { browserWindowShowing, mapFollowed, mapPoint, resizeDm, withApp } from './electronApp'
 import { dispatch } from './pixels'
@@ -85,7 +85,7 @@ test('at 1280×800 in Combat a Stat Block opened from the Vault folds it to its 
     for (const panel of [combatColumn(dm), hotbar(dm), dock(dm), sendBox(dm)]) for (const w of [at, bar]) expect(apart(w, await box(panel))).toBe(true)
 
     // Its button, in the theme's colours: a whole caret, and a box like that of the ✕ beside it.
-    await expect(vaultWindow(dm).locator('.notes-header')).toHaveCSS('background-color', await themeColour(dm, 'bg'))
+    await expect(vaultWindow(dm).locator('.floating-bar')).toHaveCSS('background-color', await themeColour(dm, 'bg'))
     const caret = vaultFold(dm).locator('svg')
     expect((await box(caret)).width).toBeGreaterThanOrEqual(16)
     expect(inside(await box(caret), await box(vaultFold(dm)))).toBe(true)
@@ -212,15 +212,15 @@ test('L, J and the Dock’s button unfold the Vault; folded it is dragged by its
     await panelButton(dm, 'Vault').click()
     await unfolded('the Dock')
 
-    // J, which still opens the Notes drawer; the Vault stands beside that.
-    await fold()
-    await dm.keyboard.press('j')
-    await unfolded('J')
-    await expect(notesDrawer(dm)).toBeVisible()
-    await expect.poll(async () => apart(await box(vault), await box(notesDrawer(dm)))).toBe(true)
-    await dm.keyboard.press('j')
-    await expect(notesDrawer(dm)).toHaveCount(0)
-    await expect.poll(() => box(vault)).toEqual(full)
+    // J unfolds it at the Notes, also when those showed before it was folded (#399).
+    for (const from of ['Stat Blocks', 'Notes'] as const) {
+      await fold()
+      await dm.keyboard.press('j')
+      await expect(vaultFold(dm), from).toHaveAttribute('aria-expanded', 'true')
+      await expect(vaultSection(dm, 'Notes'), from).toHaveAttribute('aria-pressed', 'true')
+      expect(await box(vault), from).toEqual(full)
+    }
+    await vaultSection(dm, 'Stat Blocks').click()
 
     // The bar goes further down than the whole Vault can, but stays above the Hotbar and the Send box, its buttons in reach.
     const bar = await fold()

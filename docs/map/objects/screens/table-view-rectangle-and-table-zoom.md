@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-21 411320d
+status: verified: 2026-12-27 acf6860
 title: Table View rectangle and Table Zoom
 entity: src/core/tableZoom.ts
 description: "What part of the Map the players see, at Table Scale or zoomed (ADR-0003, 0009)."
@@ -28,8 +28,8 @@ down to ⅛×, and the corner may sit anywhere.
 - Looks (#428), on the DM View: a frame with heavy corners, a thicker edge for the top of the glass and its text in a tab;
   in another Theme colour (`map-table-view-zoomed`) when not at Table Scale (`drawOverlays`).
 
-Citations: `src/core/session/state.ts:84`, `:220`; `src/core/types.ts:320`–`:330`; `src/core/tableZoom.ts:5`, `:16`,
-`:21`, `:48`, `:73`; `src/core/tableScale.ts:24`, `:31`; `src/renderer/src/dm/MapView.ts:774`.
+Citations: `src/core/session/state.ts:90`, `:226`; `src/core/types.ts:320`–`:330`; `src/core/tableZoom.ts:5`, `:16`,
+`:21`, `:48`, `:73`; `src/core/tableScale.ts:25`, `:31`; `src/renderer/src/dm/MapView.ts:783`.
 
 ## Connected to
 

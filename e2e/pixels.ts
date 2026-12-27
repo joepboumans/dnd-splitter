@@ -165,18 +165,21 @@ export interface Picture {
   where: (matches: (rgb: number[], x: number, y: number) => boolean) => { x: number; y: number }[]
 }
 
-/** A picture of the square reaching `reach` page pixels round a page point, less what is outside the window; decoded on a canvas in `decoder`. */
-export async function pictureRound(window: Page, decoder: Page, centre: { x: number; y: number }, reach: number): Promise<Picture> {
+/**
+ * A picture of the square reaching `reach` page pixels round a page point, less what is outside the window; decoded on a canvas in `decoder`.
+ * `partOnly: false` takes it from the whole window, for a test whose mouse drags or aims something there, as with `pixelsAt`.
+ */
+export async function pictureRound(window: Page, decoder: Page, centre: { x: number; y: number }, reach: number, { partOnly = true } = {}): Promise<Picture> {
   const size = await window.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   const [x, y] = [Math.max(0, Math.floor(centre.x - reach)), Math.max(0, Math.floor(centre.y - reach))]
   const clip = { x, y, width: Math.min(size.width, Math.ceil(centre.x + reach)) - x, height: Math.min(size.height, Math.ceil(centre.y + reach)) - y }
-  const raw = await decoded(await drawnScreenshot(window, { clip, scale: 'css' }), decoder, (canvas) =>
-    canvas.evaluate((context) => {
-      const { data } = context.getImageData(0, 0, context.canvas.width, context.canvas.height)
+  const raw = await decoded(await drawnScreenshot(window, { ...(partOnly && { clip }), scale: 'css' }), decoder, (canvas) =>
+    canvas.evaluate((context, { x, y, width, height }) => {
+      const { data } = context.getImageData(x, y, width, height)
       let text = ''
       for (let i = 0; i < data.length; i += 32768) text += String.fromCharCode(...data.subarray(i, i + 32768))
       return btoa(text)
-    }),
+    }, partOnly ? { ...clip, x: 0, y: 0 } : clip),
   )
   const data = Buffer.from(raw, 'base64')
   const at = (px: number, py: number) => {

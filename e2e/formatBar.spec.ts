@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { openNote } from './dmPanels'
 import { withApp } from './electronApp'
 
 test('the formatting bar, / menu and shortcuts write Markdown, and ticks keep their style (#309)', async () => {
@@ -11,10 +11,9 @@ test('the formatting bar, / menu and shortcuts write Markdown, and ticks keep th
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
-      const bar = drawer.getByRole('toolbar', { name: 'Formatting' })
+      const note = await openNote(dm, 'Plans')
+      const editor = note.getByRole('textbox', { name: 'Note text' })
+      const bar = note.getByRole('toolbar', { name: 'Formatting' })
       await expect(bar).toBeVisible()
 
       // The bar never covers the Note's first line.

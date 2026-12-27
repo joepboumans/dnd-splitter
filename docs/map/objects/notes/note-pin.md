@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-26 fe89dc8
+status: verified: 2026-12-27 acf6860
 title: Note Pin
 entity: src/core/session/index.ts
 description: "A Note pinned to a spot on the Map; DM-only unless shown as a Handout (#317)."
@@ -27,11 +27,13 @@ shows as missing.
 - Looks (#429): a slip of paper with a folded corner (`Slip` in `NotePins.tsx`), in the Theme's `gold` and the
   `accent-ink` that reads on it; the two swapped while shown to players, grey and dashed when missing. Its square stays 28 px.
 - A click opens its Note in the Reading window, Ctrl+click or Keep open in its split button in a window that is kept open
-  (`openPin`, `src/renderer/src/dm/App.tsx:498`; `src/renderer/src/dm/NotePins.tsx:133`, `:196`, `:211`), which leaves the pin as drawn, its whole name too, in sight (`pinBox`, `:13`). In the interface "Pin" means only this: a window is "kept open" (#394).
+  (`openPin`, `src/renderer/src/dm/App.tsx:484`; `src/renderer/src/dm/NotePins.tsx:133`, `:196`, `:211`), which leaves the pin as drawn, its whole name too, in sight (`pinBox`, `:13`). In the interface "Pin" means only this: a window is "kept open" (#394).
+- Made from the Vault window's Notes (#399): Pin on Map on a Note's or image's row, then one click on the Map (`notePinTool`, `src/renderer/src/dm/tools/notePin.ts:5`),
+  or by dragging the row there, also over an Item window. Other files and folders cannot be pinned (`isNoteOrImage`, `src/core/noteLinks.ts`).
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.
 
 Citations: `src/core/types.ts:975`; `src/core/session/state.ts:176`, `:178`; `src/core/session/index.ts:131`, `:493`, `:643`, `:867`,
-`:873`, `:880`, `:885`; `src/renderer/src/dm/NotePins.tsx:16`; `src/renderer/src/dm/styles.css:1072`, `:1082`, `:1148`; `src/core/notePins.ts:2`, `:5`, `:11`.
+`:873`, `:880`, `:885`; `src/renderer/src/dm/NotePins.tsx:16`; `src/renderer/src/dm/styles.css:1060`, `:1067`, `:1133`; `src/core/notePins.ts:2`, `:5`, `:11`.
 
 ## Connected to
 
@@ -42,7 +44,7 @@ Citations: `src/core/types.ts:975`; `src/core/session/state.ts:176`, `:178`; `sr
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/NotePins.tsx`, `noteDrop.ts`, Revert's `revertedPins`, `src/core/notePinSession.test.ts`,
+- **Hits:** `src/renderer/src/dm/NotePins.tsx`, `noteDrop.ts`, `tools/notePin.ts`, Revert's `revertedPins`, `src/core/notePinSession.test.ts`,
   `e2e/notePins.spec.ts` (known flaky drag).
 - **Does not hit:** the Note's file.
 
@@ -50,7 +52,7 @@ Citations: `src/core/types.ts:975`; `src/core/session/state.ts:176`, `:178`; `sr
 
 | Surface | Role |
 |---|---|
-| DM View | drops Notes on the Map, opens them from pins |
+| DM View | pins Notes from the Vault, opens them from pins |
 
 ## See
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NO_FILTERS, type StatBlock } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
 import { NO_SPELL_FILTERS } from '../../../core/spells'
-import { filtersOn, FIND_ALL, firstVaultBox, shownRows, topSpell, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind } from './vaultSections'
+import { CLOSED_VAULT, filtersOn, FIND_ALL, firstVaultBox, foundNotes, shownRows, toggledSection, topSpell, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind } from './vaultSections'
 
 const monster = (id: string, name: string): StatBlock => ({ id, name, size: 'small', ac: 15, hp: 7, speed: '30 ft.' })
 const library = {
@@ -32,6 +32,11 @@ describe('the sections of the Vault', () => {
     const groups = vaultGroups(entries, 'All')
     expect(groups.map((g) => g.kind)).toEqual(['Stat Block', 'Spell', 'Lair Actions', 'Condition'])
     expect(groups.flatMap((g) => g.rows)).toHaveLength(entries.length)
+  })
+
+  it('has the Notes after All; they are a tree of their own, not rows of the Library', () => {
+    expect(VAULT_SECTIONS).toEqual(['All', 'Note', 'Stat Block', 'Spell', 'Lair Actions', 'Condition'])
+    expect(vaultGroups(entries, 'Note')).toEqual([])
   })
 
   it('marks the built-in Spells, and tells two Spells with one name apart by their source', () => {
@@ -121,7 +126,7 @@ describe('the search and filters of the Vault', () => {
   })
 
   it('counts the filters that are on in a section', () => {
-    expect(VAULT_SECTIONS.map((s) => filtersOn(filters, s))).toEqual([0, 1, 2, 0, 0])
+    expect(VAULT_SECTIONS.map((s) => filtersOn(filters, s))).toEqual([0, 0, 1, 2, 0, 0])
   })
 
   it('lists the Recent Spells first, marked, only while the search is empty', () => {
@@ -138,11 +143,54 @@ describe('the search and filters of the Vault', () => {
   })
 })
 
+describe('the Notes a search of the Vault finds', () => {
+  const note = (path: string, folder = false) => ({ path, folder })
+  const entries = [note('NPCs', true), note('NPCs/Lila the Bold.md'), note('NPCs/Old Bob.md'), note('Bob.md'), note('Places/Bobbing Docks.png'), note('Rumours.md')]
+  const paths = (query: string) => foundNotes(entries, query)?.map((e) => e.path)
+
+  it('has the best name first, and never a folder', () => {
+    expect(paths('bob')).toEqual(['Bob.md', 'Places/Bobbing Docks.png', 'NPCs/Old Bob.md'])
+    expect(paths('npcs')).toEqual(['NPCs/Lila the Bold.md', 'NPCs/Old Bob.md'])
+    expect(paths('NPCS bob')).toEqual(['NPCs/Old Bob.md'])
+  })
+
+  it('looks in the name the DM sees, so not in ".md"', () => {
+    expect(paths('md')).toEqual([])
+    expect(paths('png')).toEqual(['Places/Bobbing Docks.png'])
+  })
+
+  it('is nothing to go by without a search, and finds none in a folder that is not there', () => {
+    expect(foundNotes(entries, '  ')).toBeNull()
+    expect(foundNotes(null, 'bob')).toEqual([])
+  })
+})
+
 describe('where the Vault opens first', () => {
   it('at the right of the free area, narrow and clear of the Send box', () => {
     expect(firstVaultBox({ x: 350, y: 56, width: 914, height: 660 }, 600)).toEqual({ x: 924, y: 66, w: 330, h: 524 })
     // No taller than it needs, and never wider than there is room.
     expect(firstVaultBox({ x: 0, y: 56, width: 1920, height: 950 }, null).h).toBe(560)
     expect(firstVaultBox({ x: 350, y: 56, width: 310, height: 660 }, null)).toMatchObject({ x: 360, w: 290 })
+  })
+})
+
+describe('the key of a section (J for the Notes)', () => {
+  it('opens the Vault there, goes there from another section, and closes it when that shows', () => {
+    const open = { ...CLOSED_VAULT, open: true }
+    expect(toggledSection(CLOSED_VAULT, 'Note')).toEqual({ open: true, folded: false, section: 'Note' })
+    expect(toggledSection({ ...CLOSED_VAULT, section: 'Note' }, 'Note')).toEqual({ open: true, folded: false, section: 'Note' })
+    for (const section of ['All', 'Spell'] as const) expect(toggledSection({ ...open, section }, 'Note')).toEqual({ open: true, folded: false, section: 'Note' })
+    expect(toggledSection({ ...open, section: 'Note' }, 'Note')).toEqual({ open: false, folded: false, section: 'Note' })
+  })
+
+  it('unfolds a folded Vault, there, and never closes it (#400)', () => {
+    const folded = { ...CLOSED_VAULT, open: true, folded: true, section: 'Note' } as const
+    for (const section of [undefined, 'Note'] as const) expect(toggledSection(folded, section)).toEqual({ open: true, folded: false, section: 'Note' })
+    expect(toggledSection({ ...folded, section: 'Spell' }, 'Note')).toEqual({ open: true, folded: false, section: 'Note' })
+  })
+
+  it('without a section (L) opens it where it was last, and closes it', () => {
+    expect(toggledSection({ ...CLOSED_VAULT, section: 'Spell' })).toEqual({ open: true, folded: false, section: 'Spell' })
+    expect(toggledSection({ ...CLOSED_VAULT, open: true, section: 'Spell' })).toEqual({ open: false, folded: false, section: 'Spell' })
   })
 })

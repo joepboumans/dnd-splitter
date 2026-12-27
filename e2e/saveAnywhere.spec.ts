@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { noteEntry, openNote } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('Ctrl+S saves the Note last worked in from anywhere on the DM View: an Item window after a click on the Map, the drawer after a click in the tree (#325)', async () => {
+test('Ctrl+S saves the Note last worked in from anywhere on the DM View: an Item window after a click on the Map, another after a click in the Vault (#325)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-save-anywhere-e2e-'))
   writeFileSync(join(folder, 'Bob.md'), '# Bob\n')
   writeFileSync(join(folder, 'Inn.md'), '# The Inn\n')
@@ -24,7 +24,7 @@ test('Ctrl+S saves the Note last worked in from anywhere on the DM View: an Item
       )
       const read = (name: string) => () => readFileSync(join(folder, name), 'utf8')
 
-      await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
+      await dm.getByRole('button', { name: 'Note Pin Bob' }).click({ modifiers: ['Control'] })
       const bob = dm.getByRole('dialog', { name: 'Item window Bob' })
       const windowEditor = bob.getByRole('textbox', { name: 'Note text' })
       await windowEditor.click()
@@ -38,20 +38,17 @@ test('Ctrl+S saves the Note last worked in from anywhere on the DM View: an Item
       await expect.poll(read('Bob.md')).toBe('# Bob\nOwes 5 gp.')
       await expect(bob.getByRole('button', { name: 'Save' })).toBeDisabled()
 
-      const drawer = await openNotes(dm)
-      const tree = drawer.getByRole('list', { name: 'Notes folder' })
-      await tree.getByRole('button', { name: 'Inn' }).click()
-      const drawerEditor = drawer.getByRole('textbox', { name: 'Note text' })
-      await expect(drawerEditor.getByRole('heading', { level: 1 })).toHaveText('The Inn')
-      await drawerEditor.click()
-      await drawerEditor.press('Control+End')
-      await drawerEditor.pressSequentially('Rooms 2 sp.')
+      const innEditor = (await openNote(dm, 'Inn')).getByRole('textbox', { name: 'Note text' })
+      await expect(innEditor.getByRole('heading', { level: 1 })).toHaveText('The Inn')
+      await innEditor.click()
+      await innEditor.press('Control+End')
+      await innEditor.pressSequentially('Rooms 2 sp.')
       // Away from the Note: a click on a folder in the tree.
-      await tree.getByRole('button', { name: 'NPCs' }).click()
-      await expect(drawerEditor).not.toBeFocused()
+      await noteEntry(dm, 'NPCs').click()
+      await expect(innEditor).not.toBeFocused()
       await dm.keyboard.press('Control+s')
       await expect.poll(read('Inn.md')).toBe('# The Inn\nRooms 2 sp.')
-      // The Item window's Note was not the last one worked in, and has no edits: it stays as saved.
+      // Bob, in the other window, was not the last one worked in, and has no edits: it stays as saved.
       expect(read('Bob.md')()).toBe('# Bob\nOwes 5 gp.')
     })
   } finally {

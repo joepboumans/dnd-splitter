@@ -1,10 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, right } from './boxes'
 import {
-  aboveHotbar, areasList, combatColumn, dock, effectMarkersList, helpDialog, hotbar, libraryDrawer, notesDrawer, onThisMap, openAreas, openLibrary, openNotes, openOnThisMap, openTableViewSettings, panelButton,
+  aboveHotbar, areasList, combatColumn, dock, effectMarkersList, helpDialog, hotbar, libraryDrawer, notesSection, onThisMap, openAreas, openLibrary, openOnThisMap, openTableViewSettings, panelButton,
   pickTool, selectArea, selectedArea, selectedAreas, sendBox, toolOptions, underDock, vaultWindow, filePopup, settingsPopup,
 } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
@@ -18,7 +15,7 @@ const SIZES = [[1280, 800], [1910, 1070]] as const
 const PANEL = 'rgb(24, 24, 37)'
 const ACCENT = 'rgb(203, 166, 247)'
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' } as const
-const NAMES = ['On this Map', 'Combat Tracker', 'Vault', 'Library', 'Notes', 'Settings', 'File', 'Help'] as const
+const NAMES = ['On this Map', 'Combat Tracker', 'Vault', 'Library', 'Settings', 'File', 'Help'] as const
 
 const inner = (dm: Page) => dm.evaluate(() => ({ width: innerWidth, height: innerHeight }))
 const tabs = (dm: Page) => dm.locator('.map-tabs')
@@ -94,7 +91,7 @@ for (const size of SIZES)
       expect(await pressed(dm)).toEqual([])
       await shot(dm, `dock-${size[0]}`)
 
-      const places = { 'On this Map': onThisMap(dm), Library: libraryDrawer(dm), Notes: notesDrawer(dm) }
+      const places = { 'On this Map': onThisMap(dm), Library: libraryDrawer(dm) }
       for (const [name, place] of Object.entries(places) as [keyof typeof places, Locator][]) {
         await panelButton(dm, name).click()
         await expectUnderDock(dm, place)
@@ -119,10 +116,10 @@ for (const size of SIZES)
         await expect(dialog).toHaveCount(0)
         expect(await pressed(dm)).toEqual([])
       }
-      // T, L, J and ? too.
+      // T, L and ? too, and J opens the Vault at Notes.
       const at = await barePoint(dm)
       await dm.mouse.click(at.x, at.y)
-      for (const [key, name, place] of [['t', 'Combat Tracker', tracker(dm)], ['l', 'Vault', vaultWindow(dm)], ['j', 'Notes', notesDrawer(dm)], ['?', 'Help', helpDialog(dm)]] as const) {
+      for (const [key, name, place] of [['t', 'Combat Tracker', tracker(dm)], ['l', 'Vault', vaultWindow(dm)], ['?', 'Help', helpDialog(dm)]] as const) {
         await dm.keyboard.press(key)
         await expect(place).toBeVisible()
         expect(await pressed(dm)).toEqual([name])
@@ -130,6 +127,12 @@ for (const size of SIZES)
         await dm.keyboard.press(key)
         await expect(place).toHaveCount(0)
       }
+      await dm.keyboard.press('j')
+      await expect(notesSection(dm)).toBeVisible()
+      expect(await pressed(dm)).toEqual(['Vault'])
+      await expect(panelButton(dm, 'Vault')).toHaveAttribute('title', /Notes.*J opens/s)
+      await dm.keyboard.press('j')
+      await expect(vaultWindow(dm)).toHaveCount(0)
     }))
 
 for (const size of SIZES)
@@ -213,8 +216,8 @@ test('one thing at a time under the Dock; the Fog Edge and Backdrop menu opens t
     const openFogEdge = async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     const only = async (shown: Locator) => {
       await expect(shown).toBeVisible()
-      for (const place of [onThisMap(dm), libraryDrawer(dm), notesDrawer(dm), fogEdgeMenu(dm)]) await expect(place).toHaveCount((await place.isVisible()) ? 1 : 0)
-      const visible = await Promise.all([onThisMap(dm), libraryDrawer(dm), notesDrawer(dm), fogEdgeMenu(dm)].map((l) => l.isVisible()))
+      for (const place of [onThisMap(dm), libraryDrawer(dm), fogEdgeMenu(dm)]) await expect(place).toHaveCount((await place.isVisible()) ? 1 : 0)
+      const visible = await Promise.all([onThisMap(dm), libraryDrawer(dm), fogEdgeMenu(dm)].map((l) => l.isVisible()))
       expect(visible.filter(Boolean)).toHaveLength(1)
     }
     await openLibrary(dm)
@@ -225,8 +228,8 @@ test('one thing at a time under the Dock; the Fog Edge and Backdrop menu opens t
     await only(fogEdgeMenu(dm))
     await expectUnderDock(dm, fogEdgeMenu(dm))
     await shot(dm, 'fog-edge')
-    await openNotes(dm)
-    await only(notesDrawer(dm))
+    await openLibrary(dm)
+    await only(libraryDrawer(dm))
     await openFogEdge()
     await only(fogEdgeMenu(dm))
     await dm.keyboard.press('Escape')
@@ -251,7 +254,6 @@ test('leaving a drawer with unsaved edits for something else under the Dock asks
 
     for (const leave of [
       () => panelButton(dm, 'On this Map').click(),
-      () => panelButton(dm, 'Notes').click(),
       () => panelButton(dm, 'Library').click(),
       async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click(),
     ]) {
@@ -265,32 +267,6 @@ test('leaving a drawer with unsaved edits for something else under the Dock asks
     await expect(onThisMap(dm)).toBeVisible()
     await expect(libraryDrawer(dm)).toHaveCount(0)
   }))
-
-test('the popped-out Notes float beside what is open under the Dock, and take its place when docked', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-dock-e2e-'))
-  writeFileSync(join(folder, 'A.md'), '# Alpha\n')
-  try {
-    await withApp(async (app, dm) => {
-      await openMap(app, dm, [1280, 800])
-      await dispatch(dm, { type: 'setNotesFolder', path: folder })
-      await openNotes(dm)
-      await notesDrawer(dm).getByRole('button', { name: 'Pop out' }).click()
-      await expect(notesDrawer(dm)).toHaveCSS('position', 'fixed')
-      await expect(underDock(dm)).toBeHidden()
-      expect(await pressed(dm)).toEqual(['Notes'])
-      const floats = await box(notesDrawer(dm))
-      await openOnThisMap(dm)
-      expect(await pressed(dm)).toEqual(['On this Map', 'Notes'])
-      expect(await box(notesDrawer(dm))).toEqual(floats)
-      await shot(dm, 'floating-notes')
-      await notesDrawer(dm).getByRole('button', { name: 'Dock' }).click()
-      await expect(onThisMap(dm)).toHaveCount(0)
-      await expectUnderDock(dm, notesDrawer(dm))
-    })
-  } finally {
-    rmSync(folder, { recursive: true, force: true })
-  }
-})
 
 for (const size of SIZES)
   test(`in Combat in a ${size.join('x')} window nothing meets the Dock or what is under it, and a tool's options stand clear of it`, () =>
@@ -315,19 +291,16 @@ for (const size of SIZES)
       const oneRow = async () => expect(new Set(await hotbar(dm).getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top))).size).toBe(1)
       await oneRow()
       const bar = await box(hotbar(dm))
-      for (const [name, place] of [['On this Map', onThisMap(dm)], ['Library', libraryDrawer(dm)], ['Notes', notesDrawer(dm)]] as const) {
+      for (const [name, place] of [['On this Map', onThisMap(dm)], ['Library', libraryDrawer(dm)]] as const) {
         await panelButton(dm, name).click()
         await expectUnderDock(dm, place, [combatColumn(dm)])
         await clear(name, [...fixed, place])
         expect(await box(hotbar(dm)), 'the tools stay where they are').toEqual(bar)
-        // At 1280 the Notes leave less than the options need.
-        if (name !== 'Notes' || size[0] > 1280) {
-          await pickTool(dm, 'Fog')
-          await expect(toolOptions(dm, 'Fog')).toBeVisible()
-          await clear(`${name} with options`, [...fixed, place, aboveHotbar(dm)])
-          expect((await box(aboveHotbar(dm))).width).toBeGreaterThanOrEqual(280)
-          expect(bar.y - bottom(await box(aboveHotbar(dm)))).toBe(8)
-        }
+        await pickTool(dm, 'Fog')
+        await expect(toolOptions(dm, 'Fog')).toBeVisible()
+        await clear(`${name} with options`, [...fixed, place, aboveHotbar(dm)])
+        expect((await box(aboveHotbar(dm))).width).toBeGreaterThanOrEqual(280)
+        expect(bar.y - bottom(await box(aboveHotbar(dm)))).toBe(8)
         await shot(dm, `combat-${name.replaceAll(' ', '-').toLowerCase()}-${size[0]}`)
         await dm.keyboard.press('s')
         await panelButton(dm, name).click()

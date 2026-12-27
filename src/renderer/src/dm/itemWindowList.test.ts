@@ -6,6 +6,7 @@ import {
   closedByEsc,
   focusItemWindow,
   keepItemWindow,
+  lastUsedNote,
   moveInItemWindows,
   openItemWindow,
   placeItemWindow,
@@ -50,6 +51,26 @@ describe('what an open replaces', () => {
     // Another window to the DM View: nothing of the last item stays in it.
     expect(topItemWindow(ws, vaultZ)!.id).not.toBe(cave)
     expect(topItemWindow(ws, vaultZ)!.history.paths).toEqual(['Inn.md'])
+  })
+
+  it('a Note that replaces a Note goes on from the Notes read there, for Back; what was ahead of it is gone', () => {
+    let ws = read(read(read([], 'Cave.md'), 'Bob.md'), 'Inn.md')
+    expect(ws).toMatchObject([{ history: { paths: ['Cave.md', 'Bob.md', 'Inn.md'], at: 2 } }])
+    ws = read(stepItemWindow(ws, ws[0].id, back, vaultZ), 'Lila.md')
+    expect(ws).toMatchObject([{ history: { paths: ['Cave.md', 'Bob.md', 'Lila.md'], at: 2 } }])
+    // One in a new window has only its own, and leaves the other's as it was.
+    ws = read(ws, 'Inn.md', { unsaved: new Set([ws[0].id]) })
+    expect(ws.map((w) => w.history.paths)).toEqual([['Cave.md', 'Bob.md', 'Lila.md'], ['Inn.md']])
+    expect(read(ws, 'Map key.md', { keep: true })[2].history.paths).toEqual(['Map key.md'])
+  })
+
+  it('a quiet open leaves the focus alone, also when its window was open; the next time it comes to the front it takes it', () => {
+    let ws = read([], 'Cave.md', { quiet: true })
+    expect(ws[0].quiet).toBe(true)
+    expect(read(ws, 'Cave.md')[0].quiet).toBe(false)
+    ws = read(read(ws, 'Cave.md'), 'Cave.md', { quiet: true, keep: true })
+    expect(ws).toMatchObject([{ quiet: true, kept: true }])
+    expect(focusItemWindow(ws, ws[0].id, ws[0].z + 1)[0].quiet).toBe(false)
   })
 
   it('never a window that is kept open: the next item opens beside it, in a new Reading window', () => {
@@ -239,6 +260,19 @@ describe('the Item windows', () => {
     const ws = openItemWindow(kept('NPCs/Bob.md', 'Cave.md'), goblin, { room, vaultZ })
     expect(shown(moveInItemWindows(ws, 'NPCs', 'People'))).toEqual(['People/Bob.md', 'Cave.md', 'g1'])
     expect(shown(moveInItemWindows(ws, 'Cave.md', '.trash/Cave.md'))).toEqual(['NPCs/Bob.md', 'g1'])
+  })
+})
+
+describe('the Note marked in the Notes tree', () => {
+  it('is that of the Note window last used, also behind the Vault or a Library item', () => {
+    expect(lastUsedNote([])).toBeNull()
+    let ws = kept('Bob.md', 'Lila.md')
+    expect(lastUsedNote(ws)).toBe('Lila.md')
+    ws = focusItemWindow(ws, named(ws, 'Bob.md').id, 50)
+    expect(lastUsedNote(ws)).toBe('Bob.md')
+    ws = openItemWindow(ws, goblin, { room, vaultZ, keep: true })
+    expect(lastUsedNote(ws)).toBe('Bob.md')
+    expect(lastUsedNote(ws.filter((w) => w.item))).toBeNull()
   })
 })
 

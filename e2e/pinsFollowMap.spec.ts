@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { notesDrawer, panelButton } from './dmPanels'
+import { libraryDrawer, panelButton } from './dmPanels'
 import { mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dmPixel, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -35,7 +35,7 @@ async function underPin(dm: Page): Promise<{ tip: string; card: string }> {
   return out
 }
 
-for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and its Handout outline stay on their Map spot through pan, zoom, arrow keys, the Notes drawer and a window resize`, async () => {
+for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and its Handout outline stay on their Map spot through pan, zoom, arrow keys, the Library drawer and a window resize`, async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-pins-follow-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
   try {
@@ -82,12 +82,12 @@ for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and 
       await dm.keyboard.press('ArrowUp')
       await expect.poll(() => underPin(dm), { message: 'arrow keys' }).toEqual(onMark)
 
-      // The Notes drawer docked beside the Map narrows its host, and closing it widens it again.
-      const notes = panelButton(dm, 'Notes')
-      await notes.click()
-      await expect(notesDrawer(dm)).toBeVisible()
+      // A drawer that opens over the Map, and closes again.
+      const library = panelButton(dm, 'Library')
+      await library.click()
+      await expect(libraryDrawer(dm)).toBeVisible()
       await expect.poll(() => underPin(dm), { message: 'drawer open' }).toEqual(onMark)
-      await notes.click()
+      await library.click()
       await expect.poll(() => underPin(dm), { message: 'drawer closed' }).toEqual(onMark)
 
       // The window resized.

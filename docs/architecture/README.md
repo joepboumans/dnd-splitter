@@ -103,7 +103,7 @@ flowchart TB
 
   subgraph shared["Shared contract (src/shared)"]
     api["api.ts<br/>DndSplitterApi, IPC channels,<br/>request/response DTOs"]
-    sharedParts["panelWidths, notesPane, theme, displayNames,<br/>electronDisplay"]
+    sharedParts["panelWidths, floatRect, theme, displayNames,<br/>electronDisplay"]
   end
 
   rendererApi["renderer/src/api.ts<br/>window.dndSplitter"]
@@ -116,9 +116,9 @@ flowchart TB
     dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map,<br/>what a new Item window opens clear of, and boxes as drawn"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
-    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note, a Library item or a Character Sheet;<br/>one Reading window, and those kept open (#394)<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
-    dmPanels["On this Map, selected Areas, Library drawer, Notes drawer, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
-    dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
+    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note, a Library item or a Character Sheet;<br/>one Reading window, and those kept open (#394)<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>NotesSection, useNotesUndo: its tree of the Notes folder, with Undo (#399)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
+    dmPanels["On this Map, selected Areas, Library drawer, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
+    dmNotes["Parts of a Note's window: NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
@@ -159,7 +159,6 @@ flowchart TB
   dmWindows -- "Library item cards and editors, the Character Sheet" --> dmPanels
   dmMain --> dmHotbar
   dmMain --> dmPanels
-  dmPanels --> dmNotes
   dmMain --> rendererApi
   dmMap --> layers
   playerMain --> layers
@@ -302,7 +301,7 @@ flowchart LR
   updateNote -.-> handlers
   openFolderNote["Open folder (#405): dm:open-folder takes only the word library or notes, never a path.<br/>Main looks up where that folder is (settings.json, or the Session for the Notes folder), refuses what is not a folder,<br/>and shows it in the system’s file browser."]
   openFolderNote -.-> handlers
-  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:add-file, notes:pick-files, notes:import-notion, notes:resolve-notion-import, notes:open-file, notes:move, notes:trash, notes:watch (every open Note: the drawer's and the Item windows', and every file a shown Handout read),<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:trash moves the item into the folder's .trash and answers its path there; notes:move back undoes it.<br/>notes:changed is a main-to-renderer event with a watched Note's new text.<br/>notes:list-changed is a main-to-renderer event after notes:create-note, add-file, pick-files, import-notion, resolve-notion-import, move or trash succeed, so the Map's pins list the folder again.<br/>app:command (#313) forwards the DM window's browser-backward/forward app-command (Windows mouse buttons) to the Notes drawer.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>notes:add-file (#326) saves the bytes of a file dropped or pasted in the renderer under a free name, never overwriting;<br/>notes:pick-files (#331) shows the computer's file dialog in main and copies the picked files the same way (paths never come from the renderer);<br/>notes:import-notion (#289) shows the file dialog in main for a Notion export's zip, copies its pages, images and attachments into a folder of the Notes folder (or updates the Notes there) and answers the summary, or null on Cancel;<br/>when Notes changed on both sides it writes nothing and answers their list: main keeps the import, and notes:resolve-notion-import finishes it with the DM's choices or drops it;<br/>notes:notion-progress (#372) is a main-to-renderer event with how far that import is, from 0 to 1;<br/>notes:open-file hands a file inside the Notes folder to shell.openPath.<br/>dm:set-notes-pane (#299) keeps the Notes drawer docked or floating, and where it floats,<br/>as a device setting in settings.json; it comes back in app:status."]
+  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:add-file, notes:pick-files, notes:import-notion, notes:resolve-notion-import, notes:open-file, notes:move, notes:trash, notes:watch (every Note open in an Item window, and every file a shown Handout read),<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:trash moves the item into the folder's .trash and answers its path there; notes:move back undoes it.<br/>notes:changed is a main-to-renderer event with a watched Note's new text.<br/>notes:list-changed is a main-to-renderer event after notes:create-note, add-file, pick-files, import-notion, resolve-notion-import, move or trash succeed, so the Map's pins list the folder again.<br/>app:command (#313) forwards the DM window's browser-backward/forward app-command (Windows mouse buttons) to the Item window under the pointer.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>notes:add-file (#326) saves the bytes of a file dropped or pasted in the renderer under a free name, never overwriting;<br/>notes:pick-files (#331) shows the computer's file dialog in main and copies the picked files the same way (paths never come from the renderer);<br/>notes:import-notion (#289) shows the file dialog in main for a Notion export's zip, copies its pages, images and attachments into a folder of the Notes folder (or updates the Notes there) and answers the summary, or null on Cancel;<br/>when Notes changed on both sides it writes nothing and answers their list: main keeps the import, and notes:resolve-notion-import finishes it with the DM's choices or drops it;<br/>notes:notion-progress (#372) is a main-to-renderer event with how far that import is, from 0 to 1;<br/>notes:open-file hands a file inside the Notes folder to shell.openPath."]
   notesNote -.-> handlers
 ```
 
@@ -766,7 +765,7 @@ The contract between processes: types, IPC channel names and small pure helpers,
 modules.
 
 - **Entrypoints:** `api.ts` (`DndSplitterApi`, the `IPC` channel names, response unions and DTOs such as `AppStatus`,
-  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `notesPane.ts` (where the Notes drawer sits: docked or floating, and the floating window kept inside the app window), `theme.ts` (Themes: colour roles, those of the Map among them, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
+  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `floatRect.ts` (the box of a floating window, kept inside the app window), `theme.ts` (Themes: colour roles, those of the Map among them, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
   Node launcher can load it too).
 - **Imports:** core types only. **Imported by:** main, preload, renderer-dm, renderer-player, renderer-render,
   `renderer/src/api.ts`.
@@ -781,10 +780,10 @@ Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
-  `ItemWindows.tsx` (Item windows over the Map, one per Note, with the Notes drawer's `NoteView` and `useNoteFile`; or
+  `ItemWindows.tsx` (Item windows over the Map, one per Note, with `NoteView` and `useNoteFile`; or
   one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`; or a PC's Character Sheet to read, #402), whose rules are in
-  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `Vault.tsx` (the Vault window in the same stack, #396, which folds to its title bar, #400: its rows, searched and filtered with core's rules for the Library, from `vaultSections.ts`, Place through
-  `App`, a dragged row dropped by `StatBlockDrop.tsx`), sharing its frame with them (`FloatingBox.tsx`), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
+  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `Vault.tsx` (the Vault window in the same stack, #396, which folds to its title bar, #400: its rows, searched and filtered with core's rules for the Library, from `vaultSections.ts`, what a search says around them from `VaultFound.tsx`, Place through
+  `App`, a dragged row dropped by `StatBlockDrop.tsx`; its Notes from `NotesSection.tsx`, with the list `useNotesList.ts` reads once for it and the windows and the Undo `useNotesUndo.ts` holds for each folder, #399), sharing its frame with them (`FloatingBox.tsx`), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
   `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and
   `MAP_SETUP_TOOLS` for Map Pieces and Calibrate, which open from the Map tab's menu).

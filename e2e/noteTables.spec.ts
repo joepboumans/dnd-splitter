@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { noteWindow, openNote } from './dmPanels'
 import { withApp } from './electronApp'
 
 test('tables are edited in their cells: typing, Tab, Ctrl+Enter, undo, [[, Bold and the right-click menu (#311)', async () => {
@@ -12,9 +12,8 @@ test('tables are edited in their cells: typing, Tab, Ctrl+Enter, undo, [[, Bold 
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Loot' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const note = await openNote(dm, 'Loot')
+      const editor = note.getByRole('textbox', { name: 'Note text' })
       const cell = (name: string) => editor.getByRole('textbox', { name, exact: true })
 
       // Drawn as a table, with the cells' text in fields.
@@ -68,6 +67,36 @@ test('tables are edited in their cells: typing, Tab, Ctrl+Enter, undo, [[, Bold 
       await expect
         .poll(() => readFileSync(join(folder, 'Loot.md'), 'utf8'))
         .toBe('Loot\n\n| **Item** |\n| --- |\n| Rope |\n| [[Rope]] |\n|  |\n\nEnd\n')
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('a link in a table cell is drawn again when the Note it names is deleted or made, without a change to the text (#399)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-tables-e2e-'))
+  writeFileSync(join(folder, 'Plans.md'), 'Plans\n\n| Who | Where |\n| --- | --- |\n| [[Lila]] | [[Inn]] |\n')
+  writeFileSync(join(folder, 'Lila.md'), 'An elf.\n')
+  try {
+    await withApp(async (_app, dm) => {
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      const table = (await openNote(dm, 'Plans')).locator('.cm-note-table')
+      const link = (name: string) => table.locator('.cm-lp-link', { hasText: name })
+      await expect(link('Lila')).not.toHaveClass(/cm-lp-missing/)
+      await expect(link('Inn')).toHaveClass(/cm-lp-missing/)
+      const colour = (name: string) => link(name).evaluate((el) => getComputedStyle(el).color)
+      const [found, missing] = [await colour('Lila'), await colour('Inn')]
+      expect(found).not.toBe(missing)
+
+      // The files change on disk, and the DM comes back to the app.
+      writeFileSync(join(folder, 'Inn.md'), 'Ale.\n')
+      rmSync(join(folder, 'Lila.md'))
+      await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(link('Lila')).toHaveClass(/cm-lp-missing/)
+      await expect(link('Lila')).not.toHaveAttribute('role', 'link')
+      expect([await colour('Lila'), await colour('Inn')]).toEqual([missing, found])
+      await link('Inn').click()
+      await expect(noteWindow(dm, 'Inn')).toBeVisible()
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

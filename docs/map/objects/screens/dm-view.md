@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-27 70068e2
+status: verified: 2026-12-27 acf6860
 title: DM View
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -43,32 +43,34 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
   `src/renderer/src/dm/escape.ts` says what it does: the Reading window goes first, then the Vault window, then what is open under the Dock
   (`escapeCloses`, `:39`). With focus in a drawer it closes the drawer (`escapeTakenBy`, `:27`), and in an Item window that
-  window, in the Vault window the Reading window and then the Vault window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:121`), also when the button or text that had the focus is
-  gone (`src/renderer/src/dm/keptFocus.ts:30`). From inside either, an Esc while the DM places something or draws on the Map ends only that. Every way to leave a drawer asks through `leaveDrawer`
-  (`src/renderer/src/dm/usePanelArrangement.ts:32`).
+  window, in the Vault window the Reading window and then the Vault window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:126`), also when the button or text that had the focus is
+  gone (`src/renderer/src/dm/keptFocus.ts:30`). From inside either, an Esc while the DM places something or draws on the Map ends only that. Every way to leave the Library drawer asks first
+  (`rearrange`, `src/renderer/src/dm/usePanelArrangement.ts:26`).
 - Settings (`src/renderer/src/dm/Settings.tsx:16`, #404; its small pages in `src/renderer/src/dm/settingsPages.tsx:8`, `:42`, `:91`) and File
-  (`src/renderer/src/dm/FilePopup.tsx:9`, #405) are pop-ups over all that, one at a time (`DOCK_POPUPS`, `src/renderer/src/dm/Dock.tsx:29`):
+  (`src/renderer/src/dm/FilePopup.tsx:9`, #405) are pop-ups over all that, one at a time (`DOCK_POPUPS`, `src/renderer/src/dm/Dock.tsx:28`):
   `src/renderer/src/dm/DockPopup.tsx:9` places them under the Dock and catches the clicks outside them, so they reach neither the Map nor a
   panel. The Dock rises above that (`.dock.over`, `src/renderer/src/dm/styles.css:105`); its button of a panel that shows closes only the
-  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1062`). `App` keeps the page last used (`:365`).
+  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1102`). `App` keeps the page last used (`:362`).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
-  open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:94` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:266` draws them.
+  open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:98` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:280` draws them.
 - A new Item window opens in a free spot (#395): `src/renderer/src/dm/freeSpot.ts` (pure) tries sizes from 400×560 down to 280×200
   clear of the open windows, the Vault window and the panels, nearest the place left of what the Dock opens; then right against them, without
   the 10 px margin; and overlaps when nothing fits. `roomNow` (`src/renderer/src/dm/freeArea.ts`) measures the panels (`PANELS`, those with
   `windowsAvoid`), and the open windows count where they are drawn. Dragging and resizing avoid nothing.
 - The Vault window (#396, `src/renderer/src/dm/Vault.tsx`) is one more window in that stack; `useItemWindows` holds where it is, its
   section and whether it is open. Its box on screen is that of `.vault`. While the DM places something or drags one of its
-  rows (`data-faded` on `.item-windows`), all these windows fade and let the mouse through to the Map.
-  `src/renderer/src/dm/StatBlockDrop.tsx` takes the dropped row. Its search and filters (#397) narrow the rows in `vaultGroups`
-  (`src/renderer/src/dm/vaultSections.ts`): the text lives as long as the window is open, the filters in `App` until a restart. Esc in the
-  search with text in it is the browser's, which clears it (`filled search` in `escape.ts`).
-- The Vault window folds to its title bar (#400): `folded` in `VaultWindow` (`src/renderer/src/dm/vaultSections.ts:23`), beside its `box`,
-  which keeps the size it unfolds to. Its button does it at any size (`src/renderer/src/dm/Vault.tsx:101`); an item opened from a row does it under
-  `VAULT_FOLDS_UNDER` (1600 px, `src/renderer/src/dm/vaultSections.ts:38`; `openFromVault`, `src/renderer/src/dm/ItemWindows.tsx:111`), and `freeSpot` then puts a new window right
-  under the bar (`Room.under`, `src/renderer/src/dm/freeArea.ts:24`; `rightUnder`, `src/renderer/src/dm/freeSpot.ts:35`). The rows stay in the DOM, so the list keeps its scroll. L, J and the Dock's button unfold it (`src/renderer/src/dm/ItemWindows.tsx:94`, `:98`).
+  rows (`data-faded` on `.item-windows`), all these windows fade and let the mouse through to the Map; while a Note is dragged the
+  Vault window does not, as its folders take the Note too. Its Notes section is `NotesSection.tsx` ([Note](../notes/note.md), #399).
+  `src/renderer/src/dm/StatBlockDrop.tsx` takes the dropped row. The Vault's search and filters (#397) narrow the rows in `vaultGroups`
+  (`src/renderer/src/dm/vaultSections.ts`), and the Notes in `foundNotes` there, whose hits take the place of the tree: the text lives as long as
+  the window is open, the filters in `App` until a restart. Esc in the search with text in it is the browser's, which clears it (`filled search` in `escape.ts`).
+- The Vault window folds to its title bar (#400): `folded` in `VaultWindow` (`src/renderer/src/dm/vaultSections.ts:26`), beside its `box`,
+  which keeps the size it unfolds to. Its button does it at any size (`src/renderer/src/dm/Vault.tsx:118`); an item opened from a row does it under
+  `VAULT_FOLDS_UNDER` (1600 px, `src/renderer/src/dm/vaultSections.ts:47`; `openFromVault`, `src/renderer/src/dm/ItemWindows.tsx:116`), and `freeSpot` then puts a new window right
+  under the bar (`Room.under`, `src/renderer/src/dm/freeArea.ts:24`; `rightUnder`, `src/renderer/src/dm/freeSpot.ts:35`). The rows stay in the DOM, so the list keeps its scroll. L, J and the Dock's button unfold it (`src/renderer/src/dm/ItemWindows.tsx:97`; `toggledSection`, `src/renderer/src/dm/vaultSections.ts`).
+  A Note opened from the tree leaves the focus on its row, but where the Vault folds its window has it.
   Where the row is no longer under the mouse after the first click, the fast clicks that follow in the same place are taken: the second
-  keeps the item open and none reaches the Map (`takeSecondClick`, `src/renderer/src/dm/Vault.tsx:228`). The browser counts them.
+  keeps the item open and none reaches the Map (`takeSecondClick`, `src/renderer/src/dm/secondClick.ts:21`). The browser counts them.
 - All these windows share a frame (`src/renderer/src/dm/FloatingBox.tsx`), which draws them whole below the Dock, and the Vault window
   also beside what is open under it (`src/renderer/src/dm/floatingRoom.ts`). In a smaller room only where they are drawn changes; the
   place the DM chose is kept until the DM moves or resizes the window.
@@ -76,23 +78,24 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   (ADR-0038). No panel moves the Map. `MapView` fits it when it opens and when the window changes size, until the DM pans
   or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).
 - The first click of a double-click can open a panel under the pointer. So after a press on the Map the panels let clicks
-  through until the pointer moves or `DOUBLE_CLICK_MS` has passed (`awaitSecondClick` in `MapView`).
+  through until the pointer moves or `DOUBLE_CLICK_MS` has passed (`awaitSecondClick` in `MapView`). A click on a
+  row of the Vault window does the same for the window it opens (`openOnClick`, `src/renderer/src/dm/secondClick.ts:6`).
 - Both use the free area: `src/renderer/src/dm/freeArea.ts` lists the panels and the edge each takes its room from
   (`PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that one list, which also says what lies over a Token and what a new Item window keeps clear of.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:97`, `:344`, `:350`, `:459`, `:632`, `:844`, `:908`, `:1105`, `:1114`, `:562`;
-`src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:126`; `src/renderer/src/dm/usePanelArrangement.ts:12`, `:32`, `:37`;
+Citations: `src/renderer/src/dm/App.tsx:97`, `:340`, `:346`, `:446`, `:624`, `:884`, `:950`, `:1151`, `:1204`, `:550`;
+`src/renderer/src/dm/panelArrangement.ts:16`, `:37`, `:75`, `:106`; `src/renderer/src/dm/usePanelArrangement.ts:11`, `:26`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:17`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
-`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:405`, `:122`;
-`src/renderer/src/dm/MapView.ts:98`, `:496`, `:506`, `:558`, `:983`; `src/renderer/src/dm/freeArea.ts:55`, `:95`, `:124`; `src/renderer/src/dm/freeSpot.ts:55`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`, `:99`;
+`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:403`, `:121`;
+`src/renderer/src/dm/MapView.ts:98`, `:505`, `:515`, `:567`, `:992`; `src/renderer/src/dm/freeArea.ts:55`, `:94`, `:123`; `src/renderer/src/dm/freeSpot.ts:55`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:985`.
 
 ## Connected to
 
 - **owns:** panels, drawers, tools, the guided tour (`tourSteps.ts`, which names each control it points at), local drag previews.
 - **owned-by:** main (the DM window).
-- **joins:** [Session](../project/session.md) through `api.dispatch` (`src/shared/api.ts:241`); [Theme](theme.md).
+- **joins:** [Session](../project/session.md) through `api.dispatch` (`src/shared/api.ts:238`); [Theme](theme.md).
 - **looks-like-but-is-not:** the [Table View window](table-view-window.md), which draws from a different model.
 
 ## If you change this

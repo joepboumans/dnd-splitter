@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-23 8df2b76
+status: verified: 2026-12-27 acf6860
 title: Notion import
 entity: src/main/notionImport/index.ts
 description: "Copies a Notion Markdown & CSV export into a folder of the Notes folder, as Notes with working links, images and callouts, databases as tables, and updates them on the next import (#289)."
@@ -87,9 +87,9 @@ heading, for a column of the database in which that row has a value: anything el
 Citations: `src/main/notionImport/index.ts:49`, `readExport.ts:37`, `zipFile.ts:56`, `planNotes.ts:51`,
 `importFolder.ts:9`, `matchNotes.ts:43`, `matchFiles.ts:26`, `linkTargets.ts:17`, `convertNotes.ts:15`,
 `convertPage.ts:11`, `readDatabase.ts:30`, `pageSource.ts:18`, `stamp.ts:13`, `:37`, `:46`, `:58`, `:73`, `:79`,
-`compareNotes.ts:44`, `keepLinks.ts:13`, `writeNotes.ts:29`, `names.ts:4`, `:18`, `:21`, `:38`; `src/main/index.ts:758`,
-`:821`, `:835`, `:1146`;
-`src/shared/api.ts:363`, `:368`, `:465`, `:467`.
+`compareNotes.ts:44`, `keepLinks.ts:13`, `writeNotes.ts:29`, `names.ts:4`, `:18`, `:21`, `:38`; `src/main/index.ts:750`,
+`:827`, `:841`, `:1154`;
+`src/shared/api.ts:360`, `:365`, `:461`, `:462`.
 
 ## Connected to
 
@@ -103,7 +103,7 @@ Citations: `src/main/notionImport/index.ts:49`, `readExport.ts:37`, `zipFile.ts:
 
 - **Hits:** `src/main/notionImport/notionImport.test.ts`, `databases.test.ts`, `reimport.test.ts`, `readExport.test.ts`,
   `src/renderer/src/dm/NotionImportDialog.tsx`, `NotionConflicts.tsx` (the conflict list), `src/renderer/src/dm/App.tsx` (holds the box),
-  `src/renderer/src/dm/NotesTree.tsx` (its menu), `src/renderer/src/dm/livePreview.ts` (shows `![[file.pdf]]` as a link),
+  `src/renderer/src/dm/NotesSection.tsx` (its menu), `src/renderer/src/dm/livePreview.ts` (shows `![[file.pdf]]` as a link),
   `e2e/notionImport.spec.ts`, `e2e/notionReimport.spec.ts`, `NotesStore.move` (`relinked`). A change to what `noteHash` covers makes every Note imported
   before look changed by the DM; one to what `noteConverter` makes of a page makes it look changed in Notion.
 - **Does not hit:** the Project file; Notes the import did not write.

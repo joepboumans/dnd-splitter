@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { bottom, box, right as rightOf, type Box } from './boxes'
-import { closeLibrary, closeNotes, combatColumn, combatColumnResizer, hotbar, libraryDrawer, notesDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, onThisMapResizer, closeOnThisMap, pickTool, sendBox, sendWarning, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox, detailsTab } from './dmPanels'
+import { closeLibrary, closeVault, combatColumn, combatColumnResizer, hotbar, libraryDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, onThisMapResizer, closeOnThisMap, pickTool, sendBox, sendWarning, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox, detailsTab, vaultWindow } from './dmPanels'
 import { mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -126,13 +126,9 @@ for (const size of SIZES)
         await stays('Library closed')
 
         await openNotes(dm)
-        await stays('Notes open')
-        await notesDrawer(dm).getByRole('button', { name: 'Pop out' }).click()
-        await stays('Notes floating')
-        await notesDrawer(dm).getByRole('button', { name: 'Dock' }).click()
-        await stays('Notes docked')
-        await closeNotes(dm)
-        await stays('Notes closed')
+        await stays('Vault open')
+        await closeVault(dm)
+        await stays('Vault closed')
 
         // The first Token opens the Combat Tracker.
         const id = await addGoblin(dm, 625, 375)
@@ -425,7 +421,6 @@ test('dialogs lie above every panel', () =>
     await openLibrary(dm)
     await aboveAll(startsCombat, [...fixed, libraryDrawer(dm)])
     await openNotes(dm)
-    await notesDrawer(dm).getByRole('button', { name: 'Pop out' }).click()
-    await aboveAll(() => openTableViewSettings(dm), [...underPopups, notesDrawer(dm)])
-    await expect(panelButton(dm, 'Notes')).toHaveAttribute('aria-pressed', 'true')
+    await aboveAll(() => openTableViewSettings(dm), [...underPopups, vaultWindow(dm)])
+    await expect(panelButton(dm, 'Vault')).toHaveAttribute('aria-pressed', 'true')
   }))

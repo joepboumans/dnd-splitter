@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ArrowRightIcon, DotsSixIcon, FloppyDiskIcon, PencilSimpleIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, DotsSixIcon, FloppyDiskIcon, PencilSimpleIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { spellCatalogue } from '../../../core/areaEffects'
@@ -23,6 +23,8 @@ import {
   closedByEsc,
   focusItemWindow,
   keepItemWindow,
+  lastUsedNote,
+  moveInItemWindows,
   openItemWindow,
   placeItemWindow,
   showSavedItem,
@@ -44,7 +46,8 @@ import { closeLinkPreview } from './noteEmbeds'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
-import { CLOSED_VAULT, VAULT_FOLDS_UNDER, firstVaultBox, type VaultWindow } from './vaultSections'
+import type { NotesList } from './useNotesList'
+import { CLOSED_VAULT, VAULT_FOLDS_UNDER, firstVaultBox, toggledSection, type VaultSection, type VaultWindow } from './vaultSections'
 
 const UNSAVED = 'This Note has edits you have not saved.'
 const unsavedItem = (kind: string) => `This ${kind} has edits you have not saved. Leave it without saving?`
@@ -91,11 +94,13 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     () => setFloating((now) => (topItemWindow(now.windows, now.vault.z) ? raiseVault(now) : now)),
     [],
   )
-  const toggleVault = useCallback(() => {
+  const toggleVault = useCallback((section?: VaultSection) => {
     const first = firstVaultBox(freeAreaNow(), document.querySelector('.send-box-stack')?.getBoundingClientRect().top ?? null)
-    setFloating((now) => (now.vault.open && !now.vault.folded ? { ...now, vault: { ...now.vault, open: false } } : raiseVault(now, { open: true, folded: false, box: now.vault.box ?? first })))
+    setFloating((now) => {
+      const to = toggledSection(now.vault, section)
+      return to.open ? raiseVault(now, { ...to, box: now.vault.box ?? first }) : { ...now, vault: { ...now.vault, ...to } }
+    })
   }, [])
-  const unfoldVault = useCallback(() => setFloating((now) => (now.vault.open && now.vault.folded ? raiseVault(now, { folded: false }) : now)), [])
   const unsaved = useRef<Unsaved>(new Map())
   /** Before a switch of Project or Notes folder, which closes them all; until it does, a window's edits still count as unsaved. */
   const leave = useCallback(async () => !unsaved.current.size || leaveUnsaved(ask, UNSAVED, saveAll([...unsaved.current.values()])), [ask])
@@ -109,10 +114,10 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   }, [setWindows])
   /** Opens an item from a row of the Vault, which folds first where the DM View is small (#400): drawn so before the room is measured, the item goes right under its bar. */
   const openFromVault = useCallback(
-    (what: OpenItem, how: { keep: boolean }) => {
+    (what: OpenItem, { keep, quiet = false }: { keep: boolean; quiet?: boolean }) => {
       const folds = window.innerWidth < VAULT_FOLDS_UNDER
       if (folds) flushSync(() => changeVault({ folded: true }))
-      open(what, { ...how, underVault: folds })
+      open(what, { keep, quiet: quiet && !folds, underVault: folds })
     },
     [open, changeVault],
   )
@@ -136,6 +141,16 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     const save = saveAll(edited.map((w) => unsaved.current.get(w.id)!))
     return !!save && save()
   }, [])
+  /** Counts the moves and deletes in the Notes tree, after which the open Notes are read again: links in them may be rewritten. */
+  const [moves, setMoves] = useState(0)
+  /** A Note or folder moved from `from` to `to`, or was deleted (`to` in `.trash`). */
+  const noteMoved = useCallback(
+    (from: string, to: string) => {
+      setWindows((ws) => moveInItemWindows(ws, from, to))
+      setMoves((n) => n + 1)
+    },
+    [setWindows],
+  )
   /** Whether a window with a Library item has unsaved edits. */
   const libraryUnsaved = useCallback(() => windowsRef.current.some((w) => w.item && unsaved.current.has(w.id)), [])
   /** Whether Esc on the Map has a window to close, the Vault included. */
@@ -161,20 +176,18 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     },
     [ask, setWindows],
   )
-  const vaultState = useMemo<VaultState>(() => ({ ...vault, change: changeVault, toFront: vaultToFront, toggle: toggleVault, unfold: unfoldVault, openItem: openFromVault }), [vault, changeVault, vaultToFront, toggleVault, unfoldVault, openFromVault])
-  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, libraryUnsaved, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
+  const vaultState = useMemo<VaultState>(() => ({ ...vault, change: changeVault, toFront: vaultToFront, toggle: toggleVault, openItem: openFromVault }), [vault, changeVault, vaultToFront, toggleVault, openFromVault])
+  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
 }
 /** The Vault window as it is now, and what changes it: all that `Vault` needs of the stack it shares with the Item windows. */
 export interface VaultState extends VaultWindow {
   change: (to: Partial<VaultWindow>) => void
   /** The DM used it: it comes on top. */
   toFront: () => void
-  /** Opens it, on top, where and at the section it was last, or unfolds it; unfolded, closes it. */
-  toggle: () => void
-  /** Unfolds it, on top, when it is folded. */
-  unfold: () => void
-  /** Opens an item one of its rows shows, in the Reading window or one that is kept open. */
-  openItem: (what: OpenItem, how: { keep: boolean }) => void
+  /** Opens it, on top, where it was last, at `section` or the one it was last at, or unfolds it there; or closes it (`toggledSection`). */
+  toggle: (section?: VaultSection) => void
+  /** Opens an item one of its rows shows, in the Reading window or one that is kept open; `quiet` leaves the focus on the row, unless that folds away. */
+  openItem: (what: OpenItem, how: { keep: boolean; quiet?: boolean }) => void
 }
 export type ItemWindowsState = ReturnType<typeof useItemWindows>
 
@@ -216,6 +229,7 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
       least={ITEM_WINDOW_LEAST}
       room={useFloatingRoom(false)}
       z={win.z}
+      quiet={win.quiet}
       onUsed={() => setWindows((ws, vaultZ) => focusItemWindow(ws, id, vaultZ))}
       onPlace={({ x, y, w, h }) => setWindows((ws) => placeItemWindow(ws, id, { x, y }, { width: w, height: h }))}
       onKeyDown={(e) => {
@@ -258,12 +272,12 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
 }
 
 /**
- * The Item windows floating over the DM Map: each shows one Note with the drawer's live view, moves by its header,
+ * The Item windows floating over the DM Map: each shows one Note as one live view (#298), moves by its header,
  * resizes by its corner and closes; links open in the same window (with Back and Forward), Ctrl+click in one that is kept
  * open. The next opened item replaces the Reading window, the one that is not kept (`openItemWindow`).
  * Or one Library item (#337), its card and the Library drawer's editor; or a PC's Character Sheet, to read (#402). DM-only and never saved with the Project.
  */
-export function ItemWindows({ state, folder, library, pcs, onLibraryChange, ask, onError, onFilesAdded, headerActions, faded, children }: {
+export function ItemWindows({ state, folder, notes, library, pcs, onLibraryChange, ask, onError, onFilesAdded, headerActions, faded, children }: {
   state: ItemWindowsState
   /** The Library, for the windows showing its items. */
   library: LibraryView | null
@@ -271,28 +285,22 @@ export function ItemWindows({ state, folder, library, pcs, onLibraryChange, ask,
   pcs: PcView[]
   /** The Library after an item was changed in a window. */
   onLibraryChange: (library: LibraryView) => void
-  /** The Notes folder, to list its Notes again when the DM picks another. */
+  /** The Notes folder, to read the open Notes again when the DM picks another. */
   folder: string | null
+  /** What is in it. */
+  notes: NotesList
   ask: Ask
   onError: (message: string) => void
   /** Files were dropped or pasted into a Note (their paths), for the tree's Undo. */
   onFilesAdded: (paths: string[]) => void
   /** More buttons for a window's header, for the Note it shows (Show to players, #319). */
   headerActions?: (path: string) => ReactNode
-  /** The DM is placing something: the windows fade, and clicks go through them to the Map. */
-  faded: boolean
+  /** What fades and lets clicks through to the Map: all the windows while the DM places something, or the Item windows only while they drag a Note, which the Vault's folders take too. */
+  faded: 'all' | 'windows' | null
   /** The Vault, in the same stack. */
   children?: ReactNode
 }) {
   const { windows } = state
-  /** Null until listed: a Note view draws its links against the list it starts with. */
-  const [paths, setPaths] = useState<string[] | null>(null)
-  const refresh = useCallback(async () => {
-    const r = await api.listNotes()
-    setPaths(r.ok ? r.value.filter((e) => !e.folder).map((e) => e.path) : [])
-  }, [])
-  const open = windows.some((w) => !w.item)
-  useEffect(() => void (open && refresh()), [open, folder, refresh])
   return (
     <div className="item-windows" data-faded={faded || undefined}>
       {windows.map((w) =>
@@ -305,10 +313,9 @@ export function ItemWindows({ state, folder, library, pcs, onLibraryChange, ask,
           key={w.id}
           win={w}
           folder={folder}
-          paths={paths}
+          notes={notes}
           state={state}
           onError={onError}
-          onCreated={refresh}
           onFilesAdded={onFilesAdded}
           headerActions={headerActions}
         />
@@ -319,25 +326,27 @@ export function ItemWindows({ state, folder, library, pcs, onLibraryChange, ask,
   )
 }
 
-function NoteWindowBox({ win, folder, paths, state, onError, onCreated, onFilesAdded, headerActions }: {
+function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, headerActions }: {
   win: ItemWindow
   folder: string | null
-  paths: string[] | null
+  notes: NotesList
   state: ItemWindowsState
   onError: (message: string) => void
-  onCreated: () => Promise<void>
   onFilesAdded: (paths: string[]) => void
   headerActions?: (path: string) => ReactNode
 }) {
   const current = currentNote(win.history)!
-  const { text, setDraft, loaded, dirty, save, viewLoads } = useNoteFile(current, folder, onError)
+  const { text, setDraft, loaded, dirty, save, viewLoads } = useNoteFile(current, folder, state.moves, onError)
+  // Null until listed: a Note view draws its links against the list it starts with.
+  const { paths, refresh } = notes
   const [heading, setHeading] = useState<NoteTarget | null>(null)
+  // An outside change reloads the view at its top.
   useEffect(() => setHeading(null), [viewLoads])
   useEffect(() => setHeading(win.heading ?? null), [win.heading])
   useUnsaved(state.unsaved, win.id, dirty, save)
   const navigate = (step: (h: NoteHistory) => NoteHistory, target?: NoteTarget) => state.step(win.id, step, target)
   const box = useRef<HTMLElement>(null)
-  const historyInput = useHistoryInput(box, navigate)
+  const historyInput = useHistoryInput(box, navigate, lastUsedNote(state.windows) === current)
   const onEditorFocus = useLastNoteEditor(save)
 
   return (
@@ -362,8 +371,13 @@ function NoteWindowBox({ win, folder, paths, state, onError, onCreated, onFilesA
       }
       actions={
         <>
-          <span className="notes-header-fill" />
+          <span className="floating-bar-fill" />
           {headerActions?.(current)}
+          {notes.obsidian && (
+            <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then((r) => !r.ok && onError(r.error))}>
+              <ArrowSquareOutIcon size={16} />
+            </button>
+          )}
           {!isImagePath(current) && (
             <button className="primary small" aria-label="Save" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
               <FloppyDiskIcon size={14} /> <span className="save-label">Save</span>
@@ -392,11 +406,11 @@ function NoteWindowBox({ win, folder, paths, state, onError, onCreated, onFilesA
               onCreateNote={(path) =>
                 void api.createNote(path).then(async (r) => {
                   if (!r.ok) return onError(r.error)
-                  await onCreated()
+                  await refresh()
                   void navigate((h) => openInHistory(h, path))
                 })
               }
-              onFilesAdded={(added) => (void onCreated(), onFilesAdded(added))}
+              onFilesAdded={(added) => (void refresh(), onFilesAdded(added))}
               onError={onError}
             />
           )
@@ -422,7 +436,7 @@ function SheetWindowBox({ win, pc, state }: { win: ItemWindow; pc: PcView | unde
       actions={
         <>
           <span className="muted small">Character Sheet</span>
-          <span className="notes-header-fill" />
+          <span className="floating-bar-fill" />
         </>
       }
     >
@@ -528,7 +542,7 @@ function LibraryWindowBox({ win, item, library, ask, state, onLibraryChange }: {
       actions={
         <>
           <span className="muted small">{item.kind}</span>
-          <span className="notes-header-fill" />
+          <span className="floating-bar-fill" />
         </>
       }
     >

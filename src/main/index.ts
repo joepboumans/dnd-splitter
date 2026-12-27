@@ -33,7 +33,6 @@ import { build } from '../../package.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
-import { usableNotesPane } from '../shared/notesPane'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { trayIcon, windowIcon } from './appIcon'
@@ -161,7 +160,6 @@ function status(): AppStatus {
     resolutionOverride: settings.resolutionOverride,
     diagonalUnit: settings.diagonalUnit,
     panelWidths: settings.panelWidths,
-    notesPane: settings.notesPane,
     appearance: settings.appearance,
     tourSeen: settings.tourSeen,
     checkForUpdates: settings.checkForUpdates,
@@ -238,7 +236,7 @@ function createDmWindow() {
     dmWindow = null
     app.quit()
   })
-  // Windows sends the mouse Back/Forward buttons to the app window, not the page (#313); the Notes drawer takes them.
+  // Windows sends the mouse Back/Forward buttons to the app window, not the page (#313); an Item window with a Note takes them.
   dmWindow.on('app-command', (_event, command) => {
     if (command === 'browser-backward' || command === 'browser-forward') dmWindow?.webContents.send(IPC.appCommand, command)
   })
@@ -566,12 +564,6 @@ function registerIpc() {
 
   ipcMain.handle(IPC.setPanelWidth, (_event, panel: ResizablePanel, width: number) => {
     settings.panelWidths = usablePanelWidths({ ...settings.panelWidths, [panel]: width })
-    writeSettings(settingsPath(), settings)
-    sendStatus()
-  })
-
-  ipcMain.handle(IPC.setNotesPane, (_event, pane: unknown) => {
-    settings.notesPane = usableNotesPane(pane)
     writeSettings(settingsPath(), settings)
     sendStatus()
   })

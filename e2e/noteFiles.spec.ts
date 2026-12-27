@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { notesTree, openNote, openNotes } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -36,10 +36,10 @@ test('the DM drops an image and a PDF onto a Note, pastes a screenshot, drops a 
         shell.openPath = async (path: string) => ((globalThis as { opened?: string[] }).opened!.push(path), '')
       })
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      const tree = drawer.getByRole('list', { name: 'Notes folder' })
-      await tree.getByRole('button', { name: 'Cave' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const notes = await openNotes(dm)
+      const tree = notesTree(dm)
+      const cave = await openNote(dm, 'Cave')
+      const editor = cave.getByRole('textbox', { name: 'Note text' })
       await expect(editor).toContainText('Drop here.')
 
       // Copied next to the Note, a taken name numbered, and one link each where they were dropped.
@@ -49,7 +49,7 @@ test('the DM drops an image and a PDF onto a Note, pastes a screenshot, drops a 
       ])
       await expect.poll(() => existsSync(join(folder, 'Places', 'Handout.pdf'))).toBe(true)
       // The tree's Undo can take them back, as files dropped on the tree.
-      await expect(drawer.getByText('Added Handout.pdf')).toBeVisible()
+      await expect(notes.getByText('Added Handout.pdf')).toBeVisible()
       expect(readFileSync(join(folder, 'Places', 'map.png'), 'utf8')).toBe('taken')
       expect([...readFileSync(join(folder, 'Places', 'map 1.png'))]).toEqual(png)
       await expect(editor.locator('img.cm-lp-image')).toHaveCount(1)
@@ -72,10 +72,10 @@ test('the DM drops an image and a PDF onto a Note, pastes a screenshot, drops a 
       await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened)).toEqual([join(folder, 'Places', 'Handout.pdf')])
 
       // Dropped on a tree folder: copied there, and Undo in the tree offers to take it back.
-      await dropFiles(tree.getByRole('button', { name: 'Handouts' }), [{ name: 'Letter.pdf', type: 'application/pdf', bytes: pdf }])
+      await dropFiles(tree.getByRole('button', { name: 'Handouts', exact: true }), [{ name: 'Letter.pdf', type: 'application/pdf', bytes: pdf }])
       await expect.poll(() => existsSync(join(folder, 'Handouts', 'Letter.pdf'))).toBe(true)
-      await expect(tree.getByRole('button', { name: 'Letter.pdf' })).toBeVisible()
-      await expect(drawer.getByText('Added Letter.pdf')).toBeVisible()
+      await expect(tree.getByRole('button', { name: 'Letter.pdf', exact: true })).toBeVisible()
+      await expect(notes.getByText('Added Letter.pdf')).toBeVisible()
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
@@ -98,18 +98,18 @@ test('the DM adds files with Add file… in a Note and Add files here… on a tr
           dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog
         }, filePaths)
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      const tree = drawer.getByRole('list', { name: 'Notes folder' })
-      await tree.getByRole('button', { name: 'Cave' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const notes = await openNotes(dm)
+      const tree = notesTree(dm)
+      const cave = await openNote(dm, 'Cave')
+      const editor = cave.getByRole('textbox', { name: 'Note text' })
       await expect(editor).toContainText('Pick here.')
 
       // Image ▾ › Add file…: copied next to the Note, a taken name numbered, linked at the cursor.
       await stubDialog([join(computer, 'map.png'), join(computer, 'Handout.pdf')])
       await editor.press('Control+End')
-      await drawer.getByRole('button', { name: 'Image', exact: true }).click()
-      await drawer.getByRole('menuitem', { name: 'Add file…' }).click()
-      await expect(drawer.getByText('Added Handout.pdf')).toBeVisible()
+      await cave.getByRole('button', { name: 'Image', exact: true }).click()
+      await cave.getByRole('menuitem', { name: 'Add file…' }).click()
+      await expect(notes.getByText('Added Handout.pdf')).toBeVisible()
       expect(readFileSync(join(folder, 'Places', 'map.png'), 'utf8')).toBe('taken')
       expect(readFileSync(join(folder, 'Places', 'map 1.png'))).toEqual(readFileSync(join(computer, 'map.png')))
       await editor.press('Control+s')
@@ -117,15 +117,15 @@ test('the DM adds files with Add file… in a Note and Add files here… on a tr
 
       // Right-click a tree folder › Add files here…: copied into it, and Undo in the tree takes it back (asking first, as for a drop).
       await stubDialog([join(computer, 'Handout.pdf')])
-      await tree.getByRole('button', { name: 'Handouts' }).click({ button: 'right' })
+      await tree.getByRole('button', { name: 'Handouts', exact: true }).click({ button: 'right' })
       await dm.getByRole('menuitem', { name: 'Add files here…' }).click()
       // Places has its own Handout.pdf from Add file… above, so the tree now lists two.
-      await expect(tree.getByRole('button', { name: 'Handout.pdf' })).toHaveCount(2)
+      await expect(tree.getByRole('button', { name: 'Handout.pdf', exact: true })).toHaveCount(2)
       expect(readFileSync(join(folder, 'Handouts', 'Handout.pdf'), 'utf8')).toBe('%PDF-1.4 handout')
-      await drawer.getByRole('button', { name: 'Undo' }).click()
+      await notes.getByRole('button', { name: 'Undo' }).click()
       await dm.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
       await expect.poll(() => existsSync(join(folder, 'Handouts', 'Handout.pdf'))).toBe(false)
-      await expect(tree.getByRole('button', { name: 'Handout.pdf' })).toHaveCount(1)
+      await expect(tree.getByRole('button', { name: 'Handout.pdf', exact: true })).toHaveCount(1)
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

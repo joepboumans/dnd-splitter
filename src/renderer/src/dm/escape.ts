@@ -5,7 +5,7 @@ import { emptySelection, selectedTokenIds, type Selection } from './selectTool'
 import { MARKER_TOOLS, type Tool } from './tools/rail'
 
 /** The tools Esc leaves for Select; it stays in any other. */
-const LEFT_BY_ESC: ReadonlySet<Tool> = new Set<Tool>([...MARKER_TOOLS, 'token', 'area', 'pieces', 'calibrate', 'ping', 'ruler'])
+const LEFT_BY_ESC: ReadonlySet<Tool> = new Set<Tool>([...MARKER_TOOLS, 'token', 'area', 'notePin', 'pieces', 'calibrate', 'ping', 'ruler'])
 
 /**
  * The tool and selection after Esc: back to the tool a Spell was picked in, keeping the selection (the caster, or the PC whose sheet it is on); else
@@ -16,7 +16,7 @@ export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection
   return { tool: LEFT_BY_ESC.has(tool) ? 'select' : tool, selection: emptySelection }
 }
 
-/** Where the focus is when Esc reaches the DM View's shortcuts: a text field outside the drawers, a drawer or the Vault (or the search of either with text in it), an Item window, or none of these. */
+/** Where the focus is when Esc reaches the DM View's shortcuts: a text field outside the Library drawer, that drawer or the Vault (or the search of either with text in it), an Item window, or none of these. */
 export type EscFocus = 'map' | 'field' | 'drawer' | 'filled search' | 'window' | 'vault'
 
 /**
@@ -33,7 +33,7 @@ export function escapeTakenBy(focus: EscFocus, now: { busy: boolean; placing: bo
 /**
  * What Esc takes off or closes, going from tool `from` to `to` with nothing in progress: nothing when it leaves a tool or
  * clears another selection; else the selected Ruler, then the Reading window or the Vault (`floating`, one at a time:
- * `closedByEsc`), then what is open under the Dock or the floating Notes (`panel`), then an unselected Ruler. A Map Piece
+ * `closedByEsc`), then what is open under the Dock (`panel`), then an unselected Ruler. A Map Piece
  * does not count: outside its own tools its selection does not show.
  */
 export function escapeCloses(from: Tool, to: Tool, selection: Selection, open: { floating: boolean; panel: boolean }): 'ruler' | 'floating' | 'opened' | null {

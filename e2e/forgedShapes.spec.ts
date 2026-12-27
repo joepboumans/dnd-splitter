@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeNotes, combatColumnCard, effectMarkersButton, effectMarkersMenu, openAppearance, openAreas, openEffectMarkers, openFile, openLibrary, openNotes, openSheetSection, selectedDetails, clearSelection } from './dmPanels'
+import { closeVault, combatColumnCard, effectMarkersButton, effectMarkersMenu, openAppearance, openAreas, openEffectMarkers, openFile, openLibrary, openNote, openNotes, openSheetSection, selectedDetails, clearSelection } from './dmPanels'
 import { clickMap, openConditionsBox, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -163,7 +163,7 @@ test('names in lists, and the titles of drawers and boxes, are in the heading fo
     await library.getByRole('button', { name: 'Cancel' }).last().click()
     await library.getByRole('tab', { name: 'Conditions' }).click()
     await expectFont(dm, library.locator('td.name').first(), HEADING)
-    await expectFont(dm, (await openNotes(dm)).locator('.notes-header strong'), HEADING)
+    await expectFont(dm, (await openNotes(dm)).getByRole('heading', { level: 3 }).first(), HEADING)
   }))
 
 test('a Handout’s outline on the Map is drawn in the font of its card on the Table View, headings too (#418)', async () => {
@@ -291,7 +291,7 @@ test('chips, buttons and fields have 4 px corners, menus 8 px and windows 12 px,
     await check()
   }))
 
-test('Notes take the fonts, corners and shadows too, in the drawer and in an Item window (#418)', async () => {
+test('Notes take the fonts, corners and shadows too, opened from the Vault and from a pin (#418)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-forged-e2e-'))
   writeFileSync(join(folder, 'Plans.md'), '# The marsh\n\nBeware the goblins.\n\n![[Clue]]\n\nLast line.\n')
   writeFileSync(join(folder, 'Clue.md'), 'A torn map.\n')
@@ -317,11 +317,11 @@ test('Notes take the fonts, corners and shadows too, in the drawer and in an Ite
         await expectFont(dm, embed.locator('.note-embed-title'), HEADING)
       }
 
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
-      await checkNote(drawer)
-      if (shots) await dm.screenshot({ path: join(shots, 'forged-note-drawer.png') })
-      await closeNotes(dm)
+      const plans = await openNote(dm, 'Plans')
+      await checkNote(plans)
+      if (shots) await dm.screenshot({ path: join(shots, 'forged-note-from-vault.png') })
+      await plans.getByRole('button', { name: 'Close' }).click()
+      await closeVault(dm)
 
       const pin = dm.getByRole('button', { name: 'Note Pin Plans' })
       await pin.click()

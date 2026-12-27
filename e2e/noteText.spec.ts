@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { READY_MADE_THEMES } from '../src/shared/theme'
 import { box, themeColour } from './boxes'
-import { openAppearance, openNotes, settingsPopup } from './dmPanels'
+import { openAppearance, settingsPopup } from './dmPanels'
 import { resizeDm, settled, showTableViewWindow, tick, windowFor, withApp } from './electronApp'
 import { contrast, dispatch, rgba } from './pixels'
 import { solidPng } from './pngFixture'
@@ -101,7 +101,7 @@ const lines = (host: Locator, holds: string) =>
     }
   })
 
-test('a Note is 15.5 px in lines of at most 580 px, centred, and 14 px in a window under 370 px, in every place it shows (#406)', async () => {
+test('a Note is 15.5 px in lines of at most 580 px, centred, and 14 px in a window under 370 px (#406)', async () => {
   await withNotes({ 'Road.md': `# Road\n\n${LONG}\n` }, async (dm) => {
     const win = await openWindow(dm, 'Road')
     for (const [w, h] of [[280, 200], [360, 300], [369, 300]]) {
@@ -136,22 +136,6 @@ test('a Note is 15.5 px in lines of at most 580 px, centred, and 14 px in a wind
     await dm.keyboard.press('Control+z')
     await win.getByRole('button', { name: 'Close' }).click()
 
-    const drawer = await openNotes(dm)
-    await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Road' }).click()
-    await expect(text(drawer)).toBeVisible()
-    await expect(drawer).toHaveClass(/docked/)
-    // Docked, the Note has what its tree leaves of the drawer.
-    const docked = await lines(drawer, 'The road')
-    const pane = docked.room
-    expect(docked, `the docked Notes drawer, ${pane} px for the Note`).toMatchObject(pane < 370 ? { size: '14px', height: 21 } : { size: '15.5px' })
-    await drawer.getByRole('button', { name: 'Pop out' }).click()
-    await expect(drawer).toHaveClass(/floating/)
-    await drawer.evaluate((el) => Object.assign(el.style, { left: '60px', top: '60px', width: '1100px', height: '600px' }))
-    await expect.poll(async () => (await lines(drawer, 'The road')).width).toBe(580)
-    await centred(drawer, 'the floating Notes drawer')
-    // Beside its tree the Note has less than 370 px.
-    await drawer.evaluate((el) => Object.assign(el.style, { width: '500px' }))
-    await expect.poll(() => lines(drawer, 'The road')).toMatchObject({ size: '14px', height: 21 })
   })
 })
 

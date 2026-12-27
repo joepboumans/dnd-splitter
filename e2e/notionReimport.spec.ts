@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
-import { openNotes } from './dmPanels'
+import { notesTree, openNotes } from './dmPanels'
 import { settled, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 
@@ -25,7 +25,8 @@ test('importing again lists only the Notes changed on both sides, and writes not
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       const theme = (name: string) => themeColour(dm, name)
-      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
+      await openNotes(dm)
+      const tree = notesTree(dm)
       const box = dm.getByRole('dialog', { name: 'Import from Notion' })
       const importZip = async (name: string) => {
         await pickFile(app, join(computer, name))
@@ -135,7 +136,7 @@ test('importing again lists only the Notes changed on both sides, and writes not
       expect(goneBox.x + goneBox.width).toBeLessThan(outer.x + outer.width)
       if (shots) await box.screenshot({ path: `${shots}/again-summary.png` })
       await box.getByRole('button', { name: 'Close' }).click()
-      await expect(tree.getByRole('button', { name: 'Orc (Notion)' })).toBeVisible()
+      await expect(tree.getByRole('button', { name: 'Orc (Notion)', exact: true })).toBeVisible()
       expect(read('Goblin')).toContain('says the DM, twice.')
       expect(read('Orc')).toContain('says the DM.')
       expect(read('Orc (Notion)')).toBe('Huge.')

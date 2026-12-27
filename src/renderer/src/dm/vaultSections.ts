@@ -5,16 +5,19 @@ import { searchLairActions } from '../../../core/libraryLairActions'
 import { LIBRARY_KINDS, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellKey, spellTitle, type SpellFilters } from '../../../core/spells'
 import type { Rect } from '../../../core/types'
-import type { FloatRect } from '../../../shared/notesPane'
+import type { NoteEntry } from '../../../shared/api'
+import type { FloatRect } from '../../../shared/floatRect'
 import { MARGIN } from './hotbarPlace'
+import { dirOf, shownName } from './noteFiles'
 import { spellSummary } from './spellSearch'
 import { SIZE_NAMES } from './StatBlockView'
 
-export const VAULT_SECTIONS = ['All', ...LIBRARY_KINDS] as const
+/** The Notes and every kind of the Library, in the order All has them. */
+export const VAULT_SECTIONS = ['All', 'Note', ...LIBRARY_KINDS] as const
 export type VaultSection = (typeof VAULT_SECTIONS)[number]
 
 /** What a kind's section and its heading are called. */
-export const SECTION_NAMES: Record<VaultSection, string> = { All: 'All', 'Stat Block': 'Stat Blocks', Spell: 'Spells', 'Lair Actions': 'Lair Actions', Condition: 'Conditions' }
+export const SECTION_NAMES: Record<VaultSection, string> = { All: 'All', Note: 'Notes', 'Stat Block': 'Stat Blocks', Spell: 'Spells', 'Lair Actions': 'Lair Actions', Condition: 'Conditions' }
 
 /** The Vault's window. Closed, it keeps its section and place for the next time. */
 export interface VaultWindow {
@@ -29,6 +32,12 @@ export interface VaultWindow {
 }
 
 export const CLOSED_VAULT: VaultWindow = { open: false, folded: false, section: 'All', box: null, z: 0 }
+
+/** After the key or button of `section` (J for the Notes): opens or unfolds the Vault there, or closes it when that shows; without one (L), at the section it was last. */
+export function toggledSection({ open, folded, section: shown }: VaultWindow, section = shown): Pick<VaultWindow, 'open' | 'folded' | 'section'> {
+  const shows = open && !folded && section === shown
+  return { open: !shows, folded: false, section }
+}
 
 /** The least it can be used at. */
 export const VAULT_LEAST = { w: 280, h: 220 }
@@ -125,6 +134,22 @@ function found(entries: readonly LibraryEntry[], kind: LibraryKind, { query, fil
   }
 }
 
+/**
+ * The Notes and other files `query` finds: every word in the name or the folder, ignoring case, the best name first. Null
+ * without a search, when the Notes are their tree (NotesSection.tsx).
+ */
+export function foundNotes(entries: readonly NoteEntry[] | null, query: string): NoteEntry[] | null {
+  if (!query.trim()) return null
+  const matches = wordMatcher(query)
+  const best = byNameMatch(query)
+  return (entries ?? [])
+    .filter((e) => !e.folder)
+    .map((entry) => ({ entry, name: shownName(entry.path) }))
+    .filter(({ entry, name }) => matches(`${name}\n${dirOf(entry.path)}`))
+    .sort(best)
+    .map(({ entry }) => entry)
+}
+
 export interface VaultGroup {
   kind: LibraryKind
   rows: VaultRow[]
@@ -135,7 +160,7 @@ export interface VaultGroup {
 }
 
 /**
- * What `section` lists of what `find` finds, each kind a group of its own. All has every kind, whatever the filters of
+ * What `section` lists of the Library, of what `find` finds, each kind a group of its own; none for the Notes, which are a tree (NotesSection.tsx). All has every kind, whatever the filters of
  * their own sections; while searching only those with a hit or with `skipped` entries, which are named whatever it finds.
  */
 export function vaultGroups(entries: readonly LibraryEntry[], section: VaultSection, find: VaultFind = FIND_ALL, skipped: Partial<Record<LibraryKind, readonly LibraryEntryError[]>> = {}): VaultGroup[] {
@@ -150,7 +175,7 @@ export function vaultGroups(entries: readonly LibraryEntry[], section: VaultSect
     return { entry, title: titleOf(entry), about: aboutOf(entry), builtIn: spell && entry.spell.kind === 'srd', recent: spell && recent.has(spellKey(entry.name)) }
   }
   const all = section === 'All'
-  return (all ? LIBRARY_KINDS : [section])
+  return LIBRARY_KINDS.filter((kind) => all || section === kind)
     .map((kind) => ({ kind, rows: found(entries, kind, all ? { ...find, filters: NO_VAULT_FILTERS } : find).map(rowOf), total: entries.filter((e) => e.kind === kind).length, skipped: skipped[kind] ?? [] }))
     .filter((g) => !all || !searching || g.rows.length > 0 || g.skipped.length > 0)
 }

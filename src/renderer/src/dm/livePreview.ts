@@ -21,11 +21,11 @@ export interface LivePreviewHost {
   imageUrl: (path: string) => string
   /** Follows a link the DM clicked; only called for links that resolve. */
   open: (link: NoteLink, path: string) => void
-  /** Follows a link the DM Ctrl+clicked (in an Item window that is kept open, #394); without it Ctrl+click puts the cursor in the link. */
-  openNew?: (link: NoteLink, path: string) => void
+  /** Follows a link the DM Ctrl+clicked (in an Item window that is kept open, #394). */
+  openNew: (link: NoteLink, path: string) => void
   /** The Library item a Library reference (#327) names; null when it is not in the Library. */
   library?: (link: NoteLink) => LibraryEntry | null
-  /** Opens a Library item the DM clicked a reference to in the Library drawer. */
+  /** Opens a Library item the DM clicked a reference to in an Item window. */
   openLibrary?: (entry: LibraryEntry) => void
 }
 
@@ -322,7 +322,7 @@ export function previewDecorations(
             const source = doc.sliceString(node.from, node.to)
             const link = parseLinks(source)[0]
             const resolved = link ? host.resolve(link) !== null : false
-            // A web link shows as text: the drawer cannot open a browser. Inside the link it is text to edit, not a click target.
+            // A web link shows as text: the DM View cannot open a browser. Inside the link it is text to edit, not a click target.
             const cls = !link ? 'cm-lp-external' : resolved ? 'cm-lp-link' : 'cm-lp-link cm-lp-missing'
             mark(label.from, label.to, cls, resolved && !show ? { 'data-lp-href': source, role: 'link' } : undefined)
             marker(node.from, label.from, show)
@@ -428,10 +428,8 @@ export function shownLink(host: Pick<LivePreviewHost, 'resolve' | 'library'>, li
   }
 }
 
-/** Follows a rendered link the DM pressed on, with Ctrl anew; false when it leads nowhere or Ctrl+click is for editing it. */
+/** Follows a rendered link the DM pressed on, with Ctrl anew; false when it leads nowhere. */
 export function followLink(host: LivePreviewHost, link: NoteLink, e: MouseEvent): boolean {
-  const mod = e.ctrlKey || e.metaKey
-  if (mod && !host.openNew) return false
   const entry = link.kind === 'library' && host.library?.(link)
   if (entry && host.openLibrary) {
     e.preventDefault()
@@ -441,7 +439,7 @@ export function followLink(host: LivePreviewHost, link: NoteLink, e: MouseEvent)
   const path = host.resolve(link)
   if (!path) return false
   e.preventDefault()
-  ;(mod ? host.openNew! : host.open)(link, path)
+  ;(e.ctrlKey || e.metaKey ? host.openNew : host.open)(link, path)
   return true
 }
 
@@ -472,7 +470,7 @@ export function livePreview(host: LivePreviewHost): Extension {
         eventHandlers: {
           mousedown(e) {
             const a = (e.target as HTMLElement).closest('[data-lp-href]') as HTMLElement | null
-            // A plain click follows a rendered link; Ctrl+click opens it anew, or puts the cursor in it to edit. A link holding the cursor carries no href.
+            // A plain click follows a rendered link; Ctrl+click opens it anew. A link holding the cursor carries no href.
             const link = a && parseLinks(a.dataset.lpHref!)[0]
             return !!link && followLink(host, link, e)
           },

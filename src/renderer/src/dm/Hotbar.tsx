@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BoundingBoxIcon, BroadcastIcon, CloudFogIcon, CornersOutIcon, CrosshairSimpleIcon, FootprintsIcon, GridNineIcon, ImagesIcon, MapPinIcon, PolygonIcon, RulerIcon, ShapesIcon, SquareIcon } from '@phosphor-icons/react'
+import { ArrowUUpLeftIcon, ArrowUUpRightIcon, BoundingBoxIcon, BroadcastIcon, CloudFogIcon, CornersOutIcon, CrosshairSimpleIcon, FootprintsIcon, GridNineIcon, ImagesIcon, MapPinIcon, PolygonIcon, PushPinIcon, RulerIcon, ShapesIcon, SquareIcon } from '@phosphor-icons/react'
 import { isFogTool, isMarkerTool, MARKER_ICONS, MARKER_NAMES, nameWithShortcut, RAIL_GROUPS, type Tool, type ToolInfo } from './tools/rail'
 import { type InterfaceIcon, SelectIcon } from './keptLucideIcons'
 import { HotbarMenu } from './HotbarMenu'
@@ -23,6 +23,7 @@ const ICONS: Record<Tool, InterfaceIcon> = {
   token: MapPinIcon,
   // Not on the Hotbar: placing an area starts from a Token's Stat Block.
   area: CrosshairSimpleIcon,
+  notePin: PushPinIcon,
   ...MARKER_ICONS,
 }
 

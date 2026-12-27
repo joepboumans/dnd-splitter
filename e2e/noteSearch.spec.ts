@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { closeLibrary, notesDrawer, openLibrary, panelButton } from './dmPanels'
+import { closeLibrary, openLibrary, panelButton, vaultWindow } from './dmPanels'
 import { withApp } from './electronApp'
 
 test('Ctrl+Space opens the search over Notes and the Library: Enter opens in the Reading window, Shift+Enter in one that is kept open, a Note at its heading (#330, #337, #394)', async () => {
@@ -17,15 +17,15 @@ test('Ctrl+Space opens the search over Notes and the Library: Enter opens in the
       // The Library is read again when its drawer closes.
       await openLibrary(dm)
       await closeLibrary(dm)
-      const drawer = notesDrawer(dm)
+      const vault = vaultWindow(dm)
       const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
 
-      await expect(panelButton(dm, 'Notes')).toBeVisible()
+      await expect(panelButton(dm, 'Vault')).toBeVisible()
       // A bare Space does not open it.
       await dm.keyboard.press('Space')
       await expect(search).toHaveCount(0)
 
-      // Enter opens a Note in the Reading window; the Notes drawer stays closed.
+      // Enter opens a Note in the Reading window; the Vault stays closed.
       await dm.keyboard.press('Control+Space')
       await expect(search).toBeFocused()
       await search.pressSequentially('bbark')
@@ -34,7 +34,7 @@ test('Ctrl+Space opens the search over Notes and the Library: Enter opens in the
       await expect(search).toHaveCount(0)
       const bob = dm.getByRole('dialog', { name: 'Item window Bob the Barkeep' })
       await expect(bob.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('Bob')
-      await expect(drawer).toHaveCount(0)
+      await expect(vault).toHaveCount(0)
 
       // Shift+Enter opens a heading hit in a window that is kept open, at that heading, beside the Reading window.
       await dm.keyboard.press('Control+Space')
@@ -56,7 +56,7 @@ test('Ctrl+Space opens the search over Notes and the Library: Enter opens in the
       await expect(dm.getByRole('dialog', { name: 'Item window Searing Fan' }).getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'false')
       await expect(bob).toHaveCount(0)
       await expect(session).toBeVisible()
-      await expect(drawer).toHaveCount(0)
+      await expect(vault).toHaveCount(0)
 
       // Shift+click on a row keeps it open too.
       await dm.keyboard.press('Control+Space')

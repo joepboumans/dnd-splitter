@@ -16,12 +16,16 @@ export function movedInto(path: string, folder: string): string | null {
   return joinPath(folder, nameOf(path))
 }
 
-/** A file action in the Notes tree that Undo takes back: create, rename, move or delete. Per session, apart from the Map's Undo. */
-export interface UndoStep {
-  label: string
-  undo: () => Promise<unknown>
-}
+/** A file action in the Notes tree that Undo takes back, apart from the Map's Undo: a rename, move or delete by moving `from` back `to` where it was; a new Note, file or folder (`created`) by deleting it. */
+export type UndoStep = { label: string } & ({ from: string; to: string } | { created: string; folder: boolean })
+
+/** A file copied into the Notes folder, dropped or picked in the tree or in a Note. */
+export const addedStep = (path: string): UndoStep => ({ label: `Added ${shownName(path)}`, created: path, folder: false })
 
 const UNDO_LIMIT = 20
 
-export const pushUndo = (stack: readonly UndoStep[], step: UndoStep): UndoStep[] => [...stack.slice(1 - UNDO_LIMIT), step]
+/** The steps of each Notes folder, by its path, the newest last: one folder's would act on another's files. */
+export type UndoLists = ReadonlyMap<string, readonly UndoStep[]>
+
+export const rememberStep = (lists: UndoLists, folder: string, step: UndoStep): UndoLists => new Map(lists).set(folder, [...(lists.get(folder) ?? []).slice(1 - UNDO_LIMIT), step])
+export const takeStep = (lists: UndoLists, folder: string, step: UndoStep): UndoLists => new Map(lists).set(folder, (lists.get(folder) ?? []).filter((s) => s !== step))

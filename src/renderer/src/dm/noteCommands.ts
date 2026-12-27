@@ -180,7 +180,7 @@ const ALL = [...HEADINGS, ...INLINE, ...QUOTES, ...INSERTS, LIBRARY]
 export const formatKeymap: KeyBinding[] = ALL.filter((f) => f.key).map((f) => ({ key: f.key, preventDefault: true, run: (v) => (f.run(v), true) }))
 
 /** The help overlay's rows for the formatting shortcuts, read from the choices so the two never drift apart. */
-export const formatHelp = (): HelpRow[] => ALL.filter((f) => f.shortcut).map((f) => ({ keys: `${f.shortcut} (Notes drawer)`, action: `${f.label}${f.id.startsWith('h') || f.id === 'p' ? '' : ' (again to undo it)'}` }))
+export const formatHelp = (): HelpRow[] => ALL.filter((f) => f.shortcut).map((f) => ({ keys: `${f.shortcut} (Note)`, action: `${f.label}${f.id.startsWith('h') || f.id === 'p' ? '' : ' (again to undo it)'}` }))
 
 /** `/` and the words typed after it: one space between them, none right after the `/`. */
 const SLASH = /\/(?:\w+(?: \w+)* ?)?$/

@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeLibrary, closeNotes, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openVault, vaultFold, vaultFilters, vaultFiltersButton, vaultPlace, vaultRow, vaultSearch, vaultSection, vaultWindow, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab, filePopup, openAppearance, openSettingsPage, settingsPage } from './dmPanels'
+import { areasList, closeLibrary, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, helpDialog, libraryDrawer, noteEntry, noteWindow, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openVault, pinOnMap, vaultFold, vaultFilters, vaultFiltersButton, vaultPlace, vaultRow, vaultSearch, vaultSection, vaultWindow, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab, filePopup, openAppearance, openSettingsPage, settingsPage } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -107,7 +107,6 @@ function tourOf(app: ElectronApplication, dm: Page, folder: string, pictures: st
     button: (name: string) => dm.getByRole('button', { name, exact: true }),
     dialog: (name: string) => dm.getByRole('dialog', { name, exact: true }),
     library: libraryDrawer(dm),
-    notes: notesDrawer(dm),
     detail: selectedDetails(dm),
     row: (name: string) => tracker.getByRole('listitem', { name, exact: true }).locator('.row-name'),
   }
@@ -263,15 +262,22 @@ part('D', 'Library', async ({ app, dm, folder, stop, step, dialog, library }) =>
   })
 })
 
-part('E', 'Notes', async ({ dm, stop, step, button, dialog, notes }) => {
-  const text = notes.getByRole('textbox', { name: 'Note text' })
-  await stop('notes-drawer', notes.getByRole('button', { name: 'The Ruined Hall' }), () => openNotes(dm), stay)
-  await stop('notes-note-open', text, () => notes.getByRole('button', { name: 'The Ruined Hall' }).click(), stay)
+part('E', 'Notes', async ({ dm, stop, step, button, dialog }) => {
+  const note = noteWindow(dm, 'The Ruined Hall')
+  const text = note.getByRole('textbox', { name: 'Note text' })
+  await stop('vault-notes', noteEntry(dm, 'The Ruined Hall'), () => openNotes(dm), stay)
+  await stop('vault-notes-pin-on-map', toolOptions(dm, 'Pin on Map'), async () => {
+    await noteEntry(dm, 'The Ruined Hall').hover()
+    await pinOnMap(dm, 'The Ruined Hall').click()
+  })
+  // Before a Note is open: at 1280x800 opening one folds the Vault.
+  await stop('vault-notes-menu', dm.getByRole('menu', { name: 'Notes tree menu' }), () => noteEntry(dm, 'The Ruined Hall').click({ button: 'right' }), stay)
+  await stop('vault-notes-move-to', dialog('Move The Ruined Hall to…'), () => dm.getByRole('menuitem', { name: 'Move to…' }).click())
+  await stop('notes-note-open', text, () => noteEntry(dm, 'The Ruined Hall').click(), stay)
   await stop('notes-hover-card', dm.locator('.note-library-preview').getByText('Armor Class'), () => text.getByRole('link', { name: 'Goblin', exact: true }).hover(), () => dm.mouse.move(0, 0))
-  await stop('notes-menu-heading', dm.getByRole('menu', { name: 'Heading' }), () => notes.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Heading', exact: true }).click())
-  await stop('notes-menu-tree', dm.getByRole('menu', { name: 'Notes tree menu' }), () => notes.getByRole('button', { name: 'The Ruined Hall' }).click({ button: 'right' }), stay)
-  await stop('notes-move-to', dialog('Move The Ruined Hall to…'), () => dm.getByRole('menuitem', { name: 'Move to…' }).click())
-  await step('closing the Notes', () => closeNotes(dm))
+  await stop('notes-menu-heading', dm.getByRole('menu', { name: 'Heading' }), () => note.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Heading', exact: true }).click())
+  await step('closing the Note', () => note.getByRole('button', { name: 'Close' }).click())
+  await step('closing the Vault', () => closeVault(dm))
   const [hall, bob] = [dialog('Item window The Ruined Hall'), dialog('Item window Bob')]
   await stop('item-window', hall, () => button('Note Pin The Ruined Hall').click(), stay)
   // From its link: at 1280x800 the first window covers Bob's Note Pin.
@@ -336,7 +342,7 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
   })
 })
 
-part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder, stop, step, dialog, detail, notes, row, tracker }) => {
+part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder, stop, step, dialog, detail, row, tracker }) => {
   // ---- Character Sheet
   await stop('details-pc', detail.getByRole('button', { name: 'Import sheet…' }), () => row('Aria').click(), stay)
   const sheet = detail.getByRole('article', { name: 'Character Sheet of Aria' })
@@ -362,7 +368,7 @@ part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder,
   const box = dialog('Import from Notion')
   const pick = box.getByRole('button', { name: 'Pick the zip…' })
   const openBox = async () => {
-    await notes.getByRole('button', { name: 'The Ruined Hall' }).click({ button: 'right' })
+    await noteEntry(dm, 'The Ruined Hall').click({ button: 'right' })
     await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
   }
   await step('opening the Notes', () => openNotes(dm))

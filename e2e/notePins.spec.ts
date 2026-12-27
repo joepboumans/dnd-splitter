@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { notesTree, openNotes } from './dmPanels'
 import { mapFit, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -20,9 +20,9 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
         },
         { path: folder },
       )
-      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
+      await openNotes(dm)
+      const tree = notesTree(dm)
       await expect(tree.getByRole('button', { name: 'Bob', exact: true })).toBeVisible()
-      // With the drawer open, so the Map is fitted beside it.
       await dm.evaluate((png) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' }), png)
       const fit = await mapFit(dm)
       const dragToMap = async (name: string, at: { x: number; y: number }) => {

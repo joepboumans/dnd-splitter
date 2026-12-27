@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-26 fe89dc8
+status: verified: 2026-12-27 acf6860
 title: Ruler
 entity: src/core/ruler.ts
 description: "A distance in feet the DM measures between two points; live, over Fog, and never saved."
@@ -39,7 +39,7 @@ use it: a Token's Off-Grid move is rounded to 5 ft, the Ruler shows 0.1 ft.
   otherwise only when Esc has nothing else to do and no Reading window, Vault window or drawer to close (`escapeCloses`).
 
 Citations: `src/core/ruler.ts:15`, `:30`; `src/core/types.ts:155`, `:285`; `src/core/session/index.ts:323`, `:408`, `:1052`,
-`:1343`; `src/main/index.ts:405`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;
+`:1343`; `src/main/index.ts:403`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;
 `src/renderer/src/dm/escape.ts:39`; `src/renderer/src/render/ruler.ts:12`.
 
 ## Connected to

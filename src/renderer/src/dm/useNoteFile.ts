@@ -5,19 +5,18 @@ import { api } from '../api'
 import { useAsk } from './dialogs'
 
 /**
- * The open Note's text as read, the DM's edits to it, and saving them; shared by the Notes drawer and the Item windows
+ * The open Note's text as read, the DM's edits to it, and saving them; for an Item window
  * (#318). The DM View watches every open Note (`api.watchNotes`); a change on disk reloads the Note only while it has
- * no unsaved edits. A save over a change made since (in the other copy of a Note open in two places, or another app)
+ * no unsaved edits. So does a move in the Notes tree (`moves` counts them), which may rewrite its links while the watching starts
+ * afresh. A save over a change made since (in the other copy of a Note open in two places, or another app)
  * asks first, so neither copy's edits are lost unasked.
  */
-export function useNoteFile(current: string | null, folder: string | null, onError: (message: string) => void) {
+export function useNoteFile(current: string, folder: string | null, moves: number, onError: (message: string) => void) {
   /** The open Note's text as saved, and with the DM's edits. */
   const [text, setText] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
   /** The Note `text` was read from: for one render after a switch it is still the last Note's. */
   const [loaded, setLoaded] = useState<string | null>(null)
-  /** Bumped to load the open Note again, after a move rewrote its links. */
-  const [reloads, setReloads] = useState(0)
   /** Bumped to load outside changes into the Note view. */
   const [viewLoads, setViewLoads] = useState(0)
   const dirty = draft !== null && draft !== text
@@ -28,7 +27,7 @@ export function useNoteFile(current: string | null, folder: string | null, onErr
   useEffect(() => {
     setText(null)
     setDraft(null)
-    if (!current || isImagePath(current)) return
+    if (isImagePath(current)) return
     let live = true
     void api.readNote(current).then((r) => {
       if (!live) return
@@ -40,22 +39,28 @@ export function useNoteFile(current: string | null, folder: string | null, onErr
     return () => {
       live = false
     }
-  }, [current, reloads, onError, folder])
-  useEffect(
-    () =>
-      api.onNoteChanged((change) => {
-        const { dirty, text } = live.current
-        if (change.path !== current || dirty || change.text === text) return
-        setText(change.text)
-        setDraft(change.text)
-        setViewLoads((n) => n + 1)
-      }),
-    [current],
-  )
+  }, [current, onError, folder])
+  /** Shows `onDisk`, unless the DM has unsaved edits. */
+  const reload = useCallback((onDisk: string) => {
+    const { dirty, text } = live.current
+    if (dirty || onDisk === text) return
+    setText(onDisk)
+    setDraft(onDisk)
+    setViewLoads((n) => n + 1)
+  }, [])
+  useEffect(() => api.onNoteChanged((change) => change.path === current && reload(change.text)), [current, reload])
+  const seenMoves = useRef(moves)
+  useEffect(() => {
+    if (seenMoves.current === moves) return
+    seenMoves.current = moves
+    if (isImagePath(current)) return
+    // Without a text it is being read already: it was moved itself.
+    void api.readNote(current).then((r) => r.ok && live.current.text !== null && reload(r.value))
+  }, [moves, current, reload])
 
   /** Writes the open Note's edits; true when there were none or they are saved. */
   const save = useCallback(async (): Promise<boolean> => {
-    if (!current || draft === null || draft === text) return true
+    if (draft === null || draft === text) return true
     const onDisk = await api.readNote(current)
     const question = `${noteName(current)} was changed elsewhere since it was opened here. Save over those changes?`
     if (onDisk.ok && onDisk.value !== text && !(await ask(question, 'Save over them'))) return false
@@ -65,5 +70,5 @@ export function useNoteFile(current: string | null, folder: string | null, onErr
     return true
   }, [current, draft, text, onError, ask])
 
-  return { text, setDraft, loaded, dirty, save, viewLoads, reload: () => setReloads((n) => n + 1) }
+  return { text, setDraft, loaded, dirty, save, viewLoads }
 }

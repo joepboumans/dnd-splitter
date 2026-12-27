@@ -253,7 +253,7 @@ test('at 1280×800 the Effect Markers menu opens upwards, whole on screen, whate
     await openLibrary(dm)
     await opensUpwards('tracker-library')
     await openNotes(dm)
-    await opensUpwards('tracker-notes')
+    await opensUpwards('tracker-vault')
     // With the Fog tool's options open under it.
     await pickTool(dm, 'Fog')
     await opensUpwards('options')

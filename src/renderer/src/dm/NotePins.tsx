@@ -1,6 +1,6 @@
 import { EyeIcon, EyeSlashIcon, FileTextIcon, ImageIcon, PictureInPictureIcon, PushPinIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { isImagePath } from '../../../core/noteLinks'
+import { isImagePath, isNoteOrImage } from '../../../core/noteLinks'
 import { pinLabel, pinMissing } from '../../../core/notePins'
 import type { Command, NotePin, Point } from '../../../core/types'
 import { api } from '../api'
@@ -95,7 +95,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
     const drop = (e: DragEvent) => {
       const path = e.dataTransfer?.getData('text/plain')
       setGhost(null)
-      if (!path || !paths?.includes(path)) return
+      if (!path || !paths?.includes(path) || !isNoteOrImage(path)) return
       e.preventDefault()
       const at = view.toMap(local(e))
       dispatch({ type: 'addNotePin', path, x: at.x, y: at.y })

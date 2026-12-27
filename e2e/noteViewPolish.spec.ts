@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { closeNotes, openNotes } from './dmPanels'
+import { openNote } from './dmPanels'
 import { showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -30,7 +30,7 @@ async function hoverGoblin(dm: Page, editor: Locator): Promise<Locator> {
   return card
 }
 
-test('the Library hover card looks the same in the docked Notes drawer as in an Item window: bounded, in the Theme’s colour and on screen (#334)', async () => {
+test('the Library hover card in a Note is bounded, in the Theme’s colour and on screen (#334)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-polish-e2e-'))
   writeFileSync(join(folder, 'Plans.md'), '# Plans\n\nBeware [[@Goblin]].\n')
   try {
@@ -45,79 +45,48 @@ test('the Library hover card looks the same in the docked Notes drawer as in an 
         },
         { path: folder, bytes: png },
       )
-      const panel = 'rgb(24, 24, 37)'
-
-      const drawer = await openNotes(dm)
-      await expect(drawer).toHaveClass(/docked/)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
-      const inDrawer = await cardLook(await hoverGoblin(dm, drawer.getByRole('textbox', { name: 'Note text' })))
-      if (shots) await dm.screenshot({ path: join(shots, 'drawer-hover-card.png') })
-      expect(inDrawer.width).toBeLessThanOrEqual(400)
-      expect(inDrawer.background).toBe(panel)
-      expect(inDrawer.inside).toBe(true)
-      await closeNotes(dm)
-
       await dm.getByRole('button', { name: 'Note Pin Plans' }).click()
       const win = dm.getByRole('dialog', { name: 'Item window Plans' })
       const inWindow = await cardLook(await hoverGoblin(dm, win.getByRole('textbox', { name: 'Note text' })))
       expect(inWindow.width).toBeLessThanOrEqual(400)
-      expect(inWindow.background).toBe(panel)
+      expect(inWindow.background).toBe('rgb(24, 24, 37)')
       expect(inWindow.inside).toBe(true)
+      if (shots) await dm.screenshot({ path: join(shots, 'note-hover-card.png') })
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
 })
 
-/** Clicks well below the last line of the Note in `pane`, near the bottom of its scrolling `body` (above its padding). */
-async function clickBelow(dm: Page, pane: Locator, body: string): Promise<void> {
+/** Clicks well below the last line of the Note in `pane`, near the bottom of its scrolling body (above its padding). */
+async function clickBelow(dm: Page, pane: Locator): Promise<void> {
   const last = (await pane.locator('.cm-line').last().boundingBox())!
-  const box = (await pane.locator(body).boundingBox())!
+  const box = (await pane.locator('.item-window-body').boundingBox())!
   expect(box.y + box.height - (last.y + last.height)).toBeGreaterThan(160)
   await dm.mouse.click(last.x + 40, box.y + box.height - 60)
 }
 
-test('a click below a Note\'s last line puts the cursor on an empty last line, adding one after text, in the drawer and an Item window (#334)', async () => {
+test('a click below a Note\'s last line puts the cursor on an empty last line, adding one after text (#334)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-polish-e2e-'))
   writeFileSync(join(folder, 'Short.md'), '# Short\n\nLast line.')
-  writeFileSync(join(folder, 'Pinned.md'), '# Pinned\n\nText.')
   const read = (name: string) => readFileSync(join(folder, name), 'utf8')
   try {
     await withApp(async (_app, dm) => {
-      const png = [...solidPng(700, 700, [60, 90, 60])]
-      await dm.evaluate(
-        async ({ path, bytes }) => {
-          const api = window.dndSplitter
-          await api.dispatch({ type: 'setNotesFolder', path })
-          await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Marsh' })
-          await api.dispatch({ type: 'addNotePin', path: 'Pinned.md', x: 350, y: 350 })
-        },
-        { path: folder, bytes: png },
-      )
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Short' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
+      const note = await openNote(dm, 'Short')
+      const editor = note.getByRole('textbox', { name: 'Note text' })
       await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Short')
-      await clickBelow(dm, drawer, '.notes-body')
+      await clickBelow(dm, note)
       await dm.keyboard.type('New line.')
       await dm.keyboard.press('Control+s')
       await expect.poll(() => read('Short.md')).toBe('# Short\n\nLast line.\nNew line.')
       // Below an empty last line: the cursor goes there, no line added.
       await dm.keyboard.press('Enter')
       await editor.getByRole('heading', { level: 1 }).click()
-      await clickBelow(dm, drawer, '.notes-body')
+      await clickBelow(dm, note)
       await dm.keyboard.type('Then.')
       await dm.keyboard.press('Control+s')
       await expect.poll(() => read('Short.md')).toBe('# Short\n\nLast line.\nNew line.\nThen.')
-      await closeNotes(dm)
-
-      await dm.getByRole('button', { name: 'Note Pin Pinned' }).click()
-      const win = dm.getByRole('dialog', { name: 'Item window Pinned' })
-      await expect(win.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })).toHaveText('Pinned')
-      await clickBelow(dm, win, '.item-window-body')
-      await dm.keyboard.type('More.')
-      await dm.keyboard.press('Control+s')
-      await expect.poll(() => read('Pinned.md')).toBe('# Pinned\n\nText.\nMore.')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
@@ -133,15 +102,13 @@ test('below a Note\'s last line a drag still selects and Shift+click extends; a 
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      const list = drawer.getByRole('list', { name: 'Notes folder' })
-      await list.getByRole('button', { name: 'Short' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const note = await openNote(dm, 'Short')
+      const editor = note.getByRole('textbox', { name: 'Note text' })
       await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Short')
 
       // Drag from below the last line up to the start of it: selects that line, adds none.
-      const last = (await drawer.locator('.cm-line').last().boundingBox())!
-      const body = (await drawer.locator('.notes-body').boundingBox())!
+      const last = (await note.locator('.cm-line').last().boundingBox())!
+      const body = (await note.locator('.item-window-body').boundingBox())!
       await dm.mouse.move(last.x + 40, body.y + body.height - 60)
       await dm.mouse.down()
       await dm.mouse.move(last.x + 20, last.y + last.height / 2, { steps: 5 })
@@ -154,23 +121,23 @@ test('below a Note\'s last line a drag still selects and Shift+click extends; a 
       // Shift+click below extends the selection from the cursor to the end.
       await dm.keyboard.press('Control+Home')
       await dm.keyboard.down('Shift')
-      await clickBelow(dm, drawer, '.notes-body')
+      await clickBelow(dm, note)
       await dm.keyboard.up('Shift')
       await dm.keyboard.type('Y')
       await dm.keyboard.press('Control+s')
       await expect.poll(() => read('Short.md')).toBe('Y')
 
-      await list.getByRole('button', { name: 'Pic' }).click()
-      const image = editor.locator('img.cm-lp-image')
+      const pic = await openNote(dm, 'Pic')
+      const image = pic.locator('img.cm-lp-image')
       await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(240)
       const box = (await image.boundingBox())!
       expect(box.height).toBeGreaterThan(60)
-      await expect(drawer.locator('.cm-line')).toHaveCount(3)
+      await expect(pic.locator('.cm-line')).toHaveCount(3)
       await dm.mouse.click(box.x + box.width / 2, box.y + box.height - 10)
-      await expect(drawer.locator('.cm-line')).toHaveCount(3)
+      await expect(pic.locator('.cm-line')).toHaveCount(3)
       await dm.keyboard.press('Control+s')
       await expect.poll(() => read('Pic.md')).toBe('# Pic\n\n![[cave.png]]')
-      if (shots) await drawer.screenshot({ path: join(shots, 'note-click-image-last-line.png') })
+      if (shots) await pic.screenshot({ path: join(shots, 'note-click-image-last-line.png') })
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

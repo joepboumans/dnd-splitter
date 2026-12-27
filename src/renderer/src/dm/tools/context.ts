@@ -33,6 +33,8 @@ export interface MapViewCallbacks {
   onMarkerPlaced(markerId: string, keepTool: boolean): void
   /** The Place Area tool dropped its Effect Marker. */
   onAreaPlaced(markerId: string): void
+  /** Pin on Map pinned its Note. */
+  onNotePinned(): void
   /** The Ruler tool measured a distance. */
   onRulerPlaced(): void
   /** A press on the Ruler in the Select tool. */
@@ -58,6 +60,8 @@ export interface ToolContext {
   screenPx(): number
   /** What the Place Token tool places, or null when no Stat Block is picked. */
   placing(): Placing | null
+  /** The Note or image, by its path, that Pin on Map pins, or null when none is picked. */
+  pinning(): string | null
   /** What the Place Area tool places, or null when nothing is picked. */
   placingEffect(): PlacingEffect | null
   /** The Fog brush's radius in feet (ADR-0030). */

@@ -1,25 +1,21 @@
 // What is open where on the DM View, and how wide: what is under the Dock and the Combat Tracker. What the Details under
 // the tracker show, and so whether they are open, follows the selection (`detailView` in combatTrackerRules.ts). Pure;
 // usePanelArrangement.ts holds it, App.tsx draws it.
-import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
-import { DEFAULT_PANEL_WIDTHS, maxPanelWidth, MIN_PANEL_WIDTH, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
+import { DEFAULT_PANEL_WIDTHS, maxPanelWidth, MIN_PANEL_WIDTH, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { HOTBAR_WIDTH, MARGIN, OPTIONS_ROOM } from './hotbarPlace'
 
-/** The drawers the Dock opens (ADR-0033); the Notes can also float. */
-export type Drawer = 'library' | 'notes'
+/** The drawer the Dock opens (ADR-0033). */
+export type Drawer = 'library'
 
 /** What can be open under the Dock (GLOSSARY), one thing at a time (ADR-0038). */
 export type UnderDock = 'area' | 'onThisMap' | 'fogEdge' | Drawer
 
 /** The remembered width each has; the Fog Edge and Backdrop menu has one of its own, which the DM can't change. */
-export const UNDER_DOCK_WIDTH: Record<UnderDock, ResizablePanel | null> = { area: 'rightPanel', onThisMap: 'rightPanel', library: 'libraryDrawer', notes: 'notesDrawer', fogEdge: null }
+export const UNDER_DOCK_WIDTH: Record<UnderDock, ResizablePanel | null> = { area: 'rightPanel', onThisMap: 'rightPanel', library: 'libraryDrawer', fogEdge: null }
 
 export interface PanelArrangement {
-  /** The open drawer, one at a time. */
   drawer: Drawer | null
-  /** Where the Notes drawer sits when open: docked under the Dock, or floating over the Map. */
-  notesPane: NotesPane
-  /** What else is open under the Dock: "On this Map", or the Fog Edge and Backdrop menu. Never with a docked drawer. */
+  /** What else is open under the Dock: "On this Map", or the Fog Edge and Backdrop menu. Never with a drawer. */
   panel: 'onThisMap' | 'fogEdge' | null
   /** Whether Areas are selected, whose details cover what is open there, or are behind what the DM opened after that. */
   area: 'front' | 'behind' | null
@@ -31,18 +27,15 @@ export interface PanelArrangement {
 
 export const initialArrangement: PanelArrangement = {
   drawer: null,
-  notesPane: DEFAULT_NOTES_PANE,
   panel: null,
   area: null,
   tracker: { open: false, closedByDm: false },
   widths: DEFAULT_PANEL_WIDTHS,
 }
 
-const docked = ({ drawer, notesPane }: PanelArrangement): Drawer | null => (drawer === 'notes' && notesPane.floating ? null : drawer)
-
-/** What shows under the Dock, if anything: what the DM did last. Floating Notes are not there. */
+/** What shows under the Dock, if anything: what the DM did last. */
 export function underDock(now: PanelArrangement): UnderDock | null {
-  const opened = docked(now) ?? now.panel
+  const opened = now.drawer ?? now.panel
   return now.area && (now.area === 'front' || !opened) ? 'area' : opened
 }
 
@@ -54,18 +47,12 @@ export function showSelectedAreas(now: PanelArrangement, selected: boolean): Pan
   return { ...now, area: selected ? 'front' : null }
 }
 
-/** J, a drawer's button, its ✕ and Esc: closes a drawer that shows, else opens it, in the other one's place. */
+/** The drawer's button, its ✕ and Esc: closes it when it shows, else opens it. */
 export function toggleDrawer(now: PanelArrangement, drawer: Drawer): PanelArrangement {
-  const shows = now.drawer === drawer && (docked(now) === null || underDock(now) === drawer)
-  return shows ? { ...now, drawer: null } : openDrawer(now, drawer)
+  return underDock(now) === drawer ? { ...now, drawer: null } : inFront({ ...now, drawer, panel: null })
 }
 
-export function openDrawer(now: PanelArrangement, drawer: Drawer): PanelArrangement {
-  const next = { ...now, drawer }
-  return docked(next) ? inFront({ ...next, panel: null }) : next
-}
-
-const openPanel = (now: PanelArrangement, panel: 'onThisMap' | 'fogEdge'): PanelArrangement => inFront({ ...now, panel, drawer: docked(now) ? null : now.drawer })
+const openPanel = (now: PanelArrangement, panel: 'onThisMap' | 'fogEdge'): PanelArrangement => inFront({ ...now, panel, drawer: null })
 
 /** The Dock's "On this Map" button. */
 export function toggleOnThisMap(now: PanelArrangement): PanelArrangement {
@@ -79,13 +66,6 @@ export function openFogEdge(now: PanelArrangement): PanelArrangement {
 /** Closes "On this Map" or the Fog Edge and Backdrop menu. */
 export function closePanel(now: PanelArrangement): PanelArrangement {
   return { ...now, panel: null }
-}
-
-/** Docks the Notes drawer or floats it over the Map, whether or not it is open. */
-export function placeNotes(now: PanelArrangement, notesPane: NotesPane): PanelArrangement {
-  const next = { ...now, notesPane }
-  const docks = now.drawer === 'notes' && now.notesPane.floating && !notesPane.floating
-  return docks ? openDrawer(next, 'notes') : next
 }
 
 /**
@@ -129,18 +109,16 @@ export function widestPanels(windowWidth: number, room: number): PanelWidths {
   return {
     rightPanel: within('rightPanel', under),
     libraryDrawer: within('libraryDrawer', under),
-    notesDrawer: within('notesDrawer', under),
     combatColumn: within('combatColumn', Math.floor((windowWidth - HOTBAR_WIDTH) / 2 - MARGIN - COLUMN_EDGES)),
   }
 }
 
 /**
- * The widths to draw: those the DM chose, the Notes drawer about half the window until they do, as far as there is room
+ * The widths to draw: those the DM chose, as far as there is room
  * ({@link widestPanels}). The chosen ones are kept, for when there is.
  */
 export function shownWidths({ widths }: PanelArrangement, windowWidth: number, room: number): PanelWidths {
-  const chosen = { ...widths, notesDrawer: notesDrawerWidth(widths.notesDrawer, windowWidth) }
   const widest = widestPanels(windowWidth, room)
-  const shown = (panel: ResizablePanel) => Math.min(chosen[panel], widest[panel])
-  return { rightPanel: shown('rightPanel'), libraryDrawer: shown('libraryDrawer'), notesDrawer: shown('notesDrawer'), combatColumn: shown('combatColumn') }
+  const shown = (panel: ResizablePanel) => Math.min(widths[panel], widest[panel])
+  return { rightPanel: shown('rightPanel'), libraryDrawer: shown('libraryDrawer'), combatColumn: shown('combatColumn') }
 }

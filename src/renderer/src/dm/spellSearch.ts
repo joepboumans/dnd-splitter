@@ -34,10 +34,10 @@ export function pickSheetSpell(spell: Spell, casterPcId: string, from: Tool, onS
 
 /**
  * The tool Esc goes back to for a Spell picked now: the active one, or while placing already, the one before that.
- * Select while placing a Stat Block, as picking the Spell ends that and leaves Place Token nothing to place.
+ * Select while placing a Stat Block or pinning a Note, as picking the Spell ends that and leaves the tool nothing to place.
  */
 export function toolBeforePlacing(tool: Tool, placing: PlacingEffect | null): Tool {
-  if (tool === 'token') return 'select'
+  if (tool === 'token' || tool === 'notePin') return 'select'
   return tool === 'area' ? (placing?.returnTo ?? 'select') : tool
 }
 
