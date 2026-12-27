@@ -301,6 +301,7 @@ A copy of what a player's More Purple More Better sheet holds (stats, saves, ski
 attached to a PC so the DM can read it in its Details. The DM imports it from the sheet's PDF and imports it again
 when the player levels up; the Charges spent and the spells the DM ticked as prepared stay. Players never see it here;
 they keep their own sheets. It has no HP to track. Its sections fold to bars with a count; saves and attacks are open at first.
+Open sheet shows all of it, unfolded and only to read, in an Item window that is kept open.
 _Avoid_: Stat Block (which is a monster's), character, PC sheet
 
 **Charge**:
@@ -481,7 +482,8 @@ _Avoid_: Marker (which is for Effect Markers), bookmark
 
 **Item window**:
 A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions or Condition,
-and edits it there. A row of the Vault window, a Note Pin, Search all or a Library reference opens it. It is either the Reading window or kept open;
+and edits it there. It can also show a PC's Character Sheet, only to read, which is no item of the Vault. A row of the Vault window,
+a Note Pin, Search all, a Library reference or, for a Character Sheet, Open sheet in the PC's Details opens it. It is either the Reading window or kept open;
 an item is open in one window at a time. A new one opens right under the Vault window when that folded for it, else in a free spot, where it covers no other window, the Vault window or a fixed panel,
 smaller if needed; only when nothing fits does it overlap. It always shows whole in the DM View, below the Dock.
 _Avoid_: Note window (its old name), popup, pinned window

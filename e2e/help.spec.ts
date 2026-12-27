@@ -3,6 +3,8 @@ import { helpDialog, libraryDrawer, openLibrary, panelButton, selectArea } from 
 import { showTableViewWindow, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
+const shots = process.env.E2E_SHOTS
+
 test('the help opens from the Dock and with ?, and ? closes it again', () =>
   withApp(async (_app, dm) => {
     const help = helpDialog(dm)
@@ -18,6 +20,8 @@ test('the help opens from the Dock and with ?, and ? closes it again', () =>
     await expect(help.getByRole('row', { name: /^Right-click \(Map Pieces\) Turn/ })).toBeVisible()
     await expect(help.getByRole('row', { name: /^(I|C|R \/ Shift\+R)\b/ })).toHaveCount(0)
     await expect(help.getByRole('row', { name: /^N Next turn/ })).toBeVisible()
+    await expect(help.getByRole('row', { name: /^Open sheet .*spells by name.*range, duration and description.*Combat options/ })).toBeVisible()
+    if (shots) await help.getByRole('row', { name: /^Open sheet / }).screenshot({ path: `${shots}/help-open-sheet.png` })
     await expect(help.getByRole('row', { name: /^T Open or close the Combat Tracker/ }).first()).toBeVisible()
     await dm.mouse.click(5, 300)
     await expect(help).toBeHidden()

@@ -1,6 +1,6 @@
 // A PC's Combat options (#413): what it can do in a fight, worked out from its Character Sheet. Pure: the DM View
 // draws it.
-import { attackLine, bareName, byLevel, type CharacterSheet, type KnownSheetSpell, type SheetAction, type SheetLimitedFeature, type SheetSpell, type SheetSpellSlots } from './characterSheet'
+import { attackLine, bareName, byLevel, type CharacterSheet, type CharacterSheetData, type KnownSheetSpell, type SheetAction, type SheetLimitedFeature, type SheetSpell, type SheetSpellSlots } from './characterSheet'
 import { chargesOf, isCounted, type ChargeCount, type SheetTracking } from './sheetTracking'
 
 /** The Charges of a limited-use feature, as shown with an option. */
@@ -56,9 +56,7 @@ export interface CombatOptions {
 export function combatOptions({ data }: Pick<CharacterSheet, 'data'>, tracking?: SheetTracking): CombatOptions | null {
   const { attacks, limitedFeatures, spells } = data
   const { actions, bonusActions, reactions } = data.actionLines ?? { actions: [], bonusActions: [], reactions: [] }
-  const optionCharges = ({ name, uses, recovery }: SheetLimitedFeature, sameName: boolean): OptionCharges => ({
-    feature: name, sameName, count: isCounted(uses) ? chargesOf(data, tracking, { feature: name }) : null, max: uses, recovery,
-  })
+  const optionCharges = (feature: SheetLimitedFeature, sameName: boolean) => featureCharges(data, tracking, feature, sameName)
   // An attack has no source, so only its name can match.
   const attackLines = attacks.map(({ name }): SheetAction => ({ text: name, sources: [] }))
   // In the group of a class's spells, which are cast with spell slots.
@@ -93,6 +91,11 @@ export function combatOptions({ data }: Pick<CharacterSheet, 'data'>, tracking?:
   const parts = all.filter((part) => part.rows.length || part.spells.length)
   const needsReimport = data.actionLines === null || [...spells.known, ...spells.canPrepare].some((spell) => spell.key === null)
   return spells.slots.length || parts.length || needsReimport || untimed ? { slots: spells.slots.map((slot) => ({ ...slot, count: chargesOf(data, tracking, slot) })), parts, needsReimport, untimedSpells: untimed } : null
+}
+
+/** The Charges of a limited-use feature. One without a number to count has no count, also when another of its `bareName` has. */
+export function featureCharges(data: CharacterSheetData, tracking: SheetTracking | undefined, { name, uses, recovery }: SheetLimitedFeature, sameName: boolean): OptionCharges {
+  return { feature: name, sameName, count: isCounted(uses) ? chargesOf(data, tracking, { feature: name }) : null, max: uses, recovery }
 }
 
 type CastingTime = 'action' | 'bonus action' | 'reaction'
@@ -150,10 +153,16 @@ function isNamedAfter({ name, key }: SheetSpell, feature: SheetLimitedFeature): 
 /** When Charges come back, in the sheet's words. */
 export const recoveryText = (recovery: string | null) => (recovery ? `back after ${recovery}` : 'recovery not on the sheet')
 
-/** Charges that are no number to count: "Charges: ∞ · back after short rest", with the feature's name in front when the option has another. */
-export function chargesLine({ feature, sameName, max, recovery }: OptionCharges): string {
-  const count = max ? `Charges: ${max}` : 'Charges not on the sheet'
-  return `${sameName ? '' : `${feature}: `}${count} · ${recoveryText(recovery)}`
+/** How many Charges are left: "2 of 3". */
+export const chargesLeft = ({ spent, max }: ChargeCount) => `${max - spent} of ${max}`
+
+/**
+ * Charges as text: "Charges: 2 of 3 left · back after short rest", or in the sheet's words when they are no number to count
+ * ("Charges: ∞"), with the feature's name in front when the option has another.
+ */
+export function chargesLine({ feature, sameName, count, max, recovery }: OptionCharges): string {
+  const charges = count ? `Charges: ${chargesLeft(count)} left` : max ? `Charges: ${max}` : 'Charges not on the sheet'
+  return `${sameName ? '' : `${feature}: `}${charges} · ${recoveryText(recovery)}`
 }
 
 /**

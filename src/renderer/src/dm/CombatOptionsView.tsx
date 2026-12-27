@@ -4,7 +4,7 @@ import { combatOptions, type CombatOptions, type SpellOption } from '../../../co
 import type { CombatantView, PcView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { ChargeCounter, OptionChargesList, type OnSpend } from './Charges'
-import { ordinal, Section } from './characterSheetParts'
+import { ordinal, ReimportNotice, Section, SpellSlots } from './characterSheetParts'
 import { CombatSpells, placeOf } from './CombatSpells'
 import { ConcentrateButton } from './ConcentrateButton'
 import { usePopoverEscape } from './dialogs'
@@ -42,24 +42,10 @@ function Options({ pcId, label, options, onSpend, concentrate }: { pcId: string;
   usePopoverEscape(() => setOpen(null), open !== null && !placing)
   return (
     <section className="stat-block combat-options" aria-label={label}>
-      {needsReimport && (
-        <p className="ended-notice" role="status">
-          Imported before the app read all that is in the Combat options. Re-import fills in the rest.
-        </p>
-      )}
-      {slots.length > 0 && (
-        <div className="co-slots">
-          <span className="muted">Spell slots</span>
-          <ul className="cs-slots" aria-label="Spell slots">
-            {slots.map(({ level, total, count }, i) => (
-              <li key={i}>
-                <span className="muted">{ordinal(level)}</span>
-                {count ? <ChargeCounter what={`${ordinal(level)} level spell slots`} count={count} onChange={(spent) => onSpend({ level }, spent)} /> : total}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {needsReimport && <ReimportNotice />}
+      <SpellSlots title="Spell slots" slots={slots}>
+        {({ level, total, count }) => (count ? <ChargeCounter what={`${ordinal(level)} level spell slots`} count={count} onChange={(spent) => onSpend({ level }, spent)} /> : total)}
+      </SpellSlots>
       {parts.map(({ title, rows, spells }) => (
         <Section key={title} title={title}>
           {rows.length > 0 && (
