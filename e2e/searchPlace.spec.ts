@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { box, inside, right, windowBox, type Box } from './boxes'
-import { closeLibrary, combatTabs, detailsTab, libraryDrawer, openLibrary, openNotes, openTableViewSettings, pickTool, selectedDetails, toolButton, turnBox, turnTab } from './dmPanels'
+import { closeVault, combatTabs, detailsTab, openNotes, openVault, openTableViewSettings, pickTool, selectedDetails, toolButton, turnBox, turnTab, vaultPlace, vaultRow, vaultWindow } from './dmPanels'
 import { clickMap, mapPoint, openNarrowCombatTracker, resizeDm, settled, startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -75,10 +75,10 @@ for (const [way, place] of WAYS) {
       await searchFor(dm, 'Goblin')
       await place(dm, 'Goblin')
       await expect(searchBox(dm)).toHaveCount(0)
-      // Neither its Item window nor the Library opens.
+      // Neither its Item window nor the Vault opens.
       await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
       await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(0)
-      await expect(libraryDrawer(dm)).toHaveCount(0)
+      await expect(vaultWindow(dm)).toHaveCount(0)
 
       await clickMap(dm, 245, 245)
       await expect.poll(placed).toMatchObject({ tokens: ['Goblin 1'] })
@@ -109,7 +109,7 @@ for (const [way, place] of WAYS) {
       await expect(searchBox(dm)).toHaveCount(0)
       await expect(toolButton(dm, 'Ruler')).toHaveAttribute('aria-pressed', 'false')
       await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(0)
-      await expect(libraryDrawer(dm)).toHaveCount(0)
+      await expect(vaultWindow(dm)).toHaveCount(0)
       await dm.keyboard.press('Escape')
       await expect(toolButton(dm, 'Ruler')).toHaveAttribute('aria-pressed', 'true')
       // The mouse measures again on the Map, and nothing is placed.
@@ -271,22 +271,22 @@ test('placing from Search all while placing starts over with the new item, and o
     expect(await placed()).toMatchObject({ tokens: ['Goblin 1', 'Last 1'], markers: ['Fireball'] })
   }))
 
-for (const [name, open] of [['Library drawer', openLibrary], ['Vault', openNotes]] as const) {
-  test(`with the ${name} open, placing from Search all leaves it open; Esc ends the placing first, then closes it (#343)`, () =>
+for (const [name, open] of [['at Stat Blocks', (dm: Page) => openVault(dm, 'Stat Blocks')], ['at Notes', async (dm: Page) => (await openNotes(dm), vaultWindow(dm))]] as const) {
+  test(`with the Vault open ${name}, placing from Search all leaves it open; Esc ends the placing first, then closes it (#343)`, () =>
     withApp(async (_app, dm) => {
       const { placed } = await arena(dm)
-      const drawer = await open(dm)
+      const vault = await open(dm)
       await searchFor(dm, 'Goblin')
       await dm.keyboard.press('Control+Enter')
       await expect(searchBox(dm)).toHaveCount(0)
-      await expect(drawer).toBeVisible()
+      await expect(vault).toBeVisible()
       await clickMap(dm, 105, 245)
       await expect.poll(placed).toMatchObject({ tokens: ['Goblin 1'] })
       await dm.keyboard.press('Escape')
       await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
-      await expect(drawer).toBeVisible()
+      await expect(vault).toBeVisible()
       await dm.keyboard.press('Escape')
-      await expect(drawer).toHaveCount(0)
+      await expect(vault).toHaveCount(0)
     }))
 }
 
@@ -306,16 +306,17 @@ for (const [kind, item] of [['Stat Block', 'Goblin'], ['Spell', 'Fireball']]) {
     }))
 }
 
-test('two Spells with one name show their source in Search all, as in the Library, and Place says which (#343)', () =>
+test('two Spells with one name show their source in Search all, as in the Vault, and Place says which (#343)', () =>
   withApp(async (_app, dm) => {
     const { placed } = await arena(dm)
     await dm.evaluate(async () => {
       await window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Zorb Burst', shape: 'sphere', size: 20, source: 'XPHB' } })
       await window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Zorb Burst', shape: 'sphere', size: 10, source: 'Homebrew' } })
     })
-    // The Library is read again when its drawer closes.
-    await openLibrary(dm)
-    await closeLibrary(dm)
+    // The Library is read again when the Vault opens.
+    await openVault(dm, 'Spells')
+    for (const source of ['XPHB', 'Homebrew']) await expect(vaultRow(dm, `Zorb Burst · ${source}`)).toHaveCount(1)
+    await closeVault(dm)
     await searchFor(dm, 'zorb burst', 'Zorb Burst')
     const search = searchBox(dm)
     const options = search.getByRole('option')
@@ -343,9 +344,10 @@ test('a Note, Image, Lair Actions or Condition has no Place in Search all, and C
       await arena(dm)
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       await dm.evaluate(() => window.dndSplitter.library({ type: 'createLairActions', lairActions: { name: 'Zorblax Lair', actions: [{ name: 'Quake', text: 'The floor shakes.' }] } }))
-      // The Library is read again when its drawer closes.
-      await openLibrary(dm)
-      await closeLibrary(dm)
+      // The Library is read again when the Vault opens.
+      await openVault(dm, 'Lair Actions')
+      await expect(vaultRow(dm, 'Zorblax Lair')).toBeVisible()
+      await closeVault(dm)
       const search = searchBox(dm)
       const options = search.getByRole('option')
       const itemWindows = dm.getByRole('dialog', { name: /^Item window / })
@@ -487,7 +489,7 @@ test('on a Stat Block or Spell in Search all, Ctrl+click opens it in a window th
     }
   }))
 
-test('Place in Search all looks like the Library’s, last in its row, with every name and kind lined up, long names cut short, at 1280x800 (#343)', async () => {
+test('Place in Search all looks like the Vault’s, last in its row, with every name and kind lined up, long names cut short, at 1280x800 (#343)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-search-place-e2e-'))
   writeFileSync(join(folder, 'Goblin plans.md'), '# Ambush\n')
   try {
@@ -496,14 +498,14 @@ test('Place in Search all looks like the Library’s, last in its row, with ever
       await arena(dm)
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       await dm.evaluate((name) => window.dndSplitter.library({ type: 'createSpell', spell: { name, shape: 'cone', size: 15 } }), LONG_NAME)
-      const library = await openLibrary(dm)
+      await openVault(dm, 'Stat Blocks')
       const look = (l: Locator) =>
         l.evaluate((el) => {
           const { backgroundColor, color, borderRadius, width, height } = getComputedStyle(el)
           return { backgroundColor, color, borderRadius, width, height }
         })
-      const inLibrary = await look(library.getByRole('button', { name: 'Place Goblin', exact: true }))
-      await closeLibrary(dm)
+      const inVault = await look(vaultPlace(dm, 'Goblin'))
+      await closeVault(dm)
 
       const search = searchBox(dm)
       const options = search.getByRole('option')
@@ -557,7 +559,7 @@ test('Place in Search all looks like the Library’s, last in its row, with ever
       const mixed = await checkRows()
       expect(new Set(mixed.map((r) => r.place))).toEqual(new Set([true, false]))
       const place = search.getByRole('button', { name: 'Place Goblin', exact: true })
-      expect(await look(place)).toEqual(inLibrary)
+      expect(await look(place)).toEqual(inVault)
       expect((await box(place)).width).toBeGreaterThan(20)
       expect((await box(place.locator('svg'))).width).toBeCloseTo(14, 0)
       expect(inside(await box(search), await windowBox(dm))).toBe(true)

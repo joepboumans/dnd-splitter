@@ -29,7 +29,7 @@ export const NO_TEXTURES: ChosenMarkerTextures['spells'] = {}
 export const SpellTexturesContext = createContext(NO_TEXTURES)
 
 /**
- * Creates one of the DM's own Spells (ADR-0022), or edits one, in the Library drawer. Every change is checked the way
+ * Creates one of the DM's own Spells (ADR-0022), or edits one, in an Item window. Every change is checked the way
  * loading checks the Library, and Save stays off while something is wrong, so the Library never becomes unreadable.
  */
 export function SpellEditor({
@@ -107,7 +107,7 @@ export function SpellEditor({
         void save()
       }}
     >
-      <h3>{spell ? `Edit ${spell.name}` : 'New Spell'}</h3>
+      {spell && <h3>{`Edit ${spell.name}`}</h3>}
       <EditorField label="Name">
         <input aria-label="Name" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
       </EditorField>

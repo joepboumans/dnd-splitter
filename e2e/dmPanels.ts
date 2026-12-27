@@ -3,8 +3,9 @@ import type { FoldingSection } from '../src/core/turnFolds'
 import type { TurnBoxSection } from '../src/core/turnBox'
 import type { SheetFold } from '../src/renderer/src/dm/useSheetFolds'
 import type { ResizablePanel } from '../src/shared/panelWidths'
+import { box, windowBox } from './boxes'
 
-// Where things are on the DM View: the one file that names the Hotbar, the Dock and what opens under it, the Library drawer and the
+// Where things are on the DM View: the one file that names the Hotbar, the Dock and what opens under it, the Vault and the
 // Combat column, so a layout change moves them here and not in every spec (#377, #382). A spec about one of those panels itself
 // may still name it.
 //
@@ -76,7 +77,7 @@ export const dock = (dm: Page): Locator => dm.getByRole('navigation', { name: 'D
 export const underDock = (dm: Page): Locator => dm.locator('.under-dock')
 
 /** The buttons that open and close a part of the DM View; `aria-pressed` says whether it is open. */
-export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | 'Vault' | 'Library' | 'Settings' | 'File' | 'Help'): Locator =>
+export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | 'Vault' | 'Settings' | 'File' | 'Help'): Locator =>
   dock(dm).getByRole('button', { name, exact: true })
 
 /** The Vault: a window over the Map that lists what the DM keeps, moved by its header (#396). */
@@ -88,7 +89,7 @@ export async function openVault(dm: Page, section?: VaultSectionName): Promise<L
   if (section) {
     await vaultSection(dm, section).click()
     // Its rows replace the last section's a moment after its button answers: until then a row found is about to go.
-    const kinds = expect(vault.getByRole('heading', { level: 3 }))
+    const kinds = expect(vault.getByRole('heading', { level: 3 }).filter({ visible: true, hasNotText: 'On Stat Blocks' }))
     await (section === 'All' ? kinds.not : kinds).toHaveCount(1)
   }
   return vault
@@ -100,13 +101,55 @@ export async function closeVault(dm: Page): Promise<void> {
   await openVault(dm)
   await closed(panelButton(dm, 'Vault'), vaultWindow(dm))
 }
-export type VaultSectionName = 'All' | 'Notes' | 'Stat Blocks' | 'Spells' | 'Lair Actions' | 'Conditions'
+export type VaultSectionName = 'All' | 'Notes' | 'Stat Blocks' | 'Spells' | 'Lair Actions' | 'Conditions' | 'Feature Templates' | 'Marker Textures' | 'Import and export'
 /** The button of a section of the Vault; `aria-pressed` says whether it shows. */
 export const vaultSection = (dm: Page, name: VaultSectionName): Locator => vaultWindow(dm).getByRole('group', { name: 'Sections' }).getByRole('button', { name, exact: true })
 /** An item's row in the Vault: a click opens the item, a drag of a Stat Block places a Token. */
 export const vaultRow = (dm: Page, name: string): Locator => vaultWindow(dm).getByRole('listitem').filter({ has: dm.getByRole('button', { name: `Open ${name}`, exact: true }) })
 /** The part of an item's row that opens it. */
 export const openRow = (dm: Page, name: string): Locator => vaultRow(dm, name).getByRole('button', { name: `Open ${name}`, exact: true })
+/** What the button beside the Vault's search makes, by the section it is there in (#398). */
+const NEW_ITEMS = { 'New Stat Block': 'Stat Blocks', 'New Spell': 'Spells', 'New Lair Actions': 'Lair Actions', 'New Custom Condition': 'Conditions', 'New Feature Template': 'Feature Templates' } as const
+export type NewItemName = keyof typeof NEW_ITEMS
+/** The window over the Map that shows an item: a Note, one of the Library, or a new one by what its editor is called. */
+export const itemWindow = (dm: Page, name: string): Locator => dm.getByRole('dialog', { name: `Item window ${name}`, exact: true })
+/** Makes an Item window or the Vault `width` px wide by its corner, moved left first where the edge of the DM View would stop it. */
+export async function setItemWindowWidth(dm: Page, win: Locator, width: number): Promise<void> {
+  const from = await box(win)
+  const over = from.x + width + 12 - (await windowBox(dm)).width
+  if (over > 0) {
+    await dm.mouse.move(from.x + 14, from.y + 14)
+    await dm.mouse.down()
+    await dm.mouse.move(from.x + 14 - over, from.y + 14, { steps: 4 })
+    await dm.mouse.up()
+    await expect.poll(async () => (await box(win)).x).toBeLessThan(from.x)
+  }
+  const { x, y, width: now, height } = await box(win)
+  await dm.mouse.move(x + now - 4, y + height - 4)
+  await dm.mouse.down()
+  await dm.mouse.move(x + width - 4, y + height - 4, { steps: 4 })
+  await dm.mouse.up()
+  await expect.poll(async () => Math.round((await box(win)).width)).toBe(width)
+}
+/** Opens an item from its row in the Vault, in the Reading window, and returns that. In a small DM View the Vault folds. */
+export async function openItem(dm: Page, section: VaultSectionName, name: string): Promise<Locator> {
+  await openVault(dm, section)
+  await openRow(dm, name).click()
+  return shown(itemWindow(dm, name))
+}
+/** Opens the editor for a new item from the Vault, and returns its window. */
+export async function newItem(dm: Page, name: NewItemName): Promise<Locator> {
+  await openVault(dm, NEW_ITEMS[name])
+  await vaultWindow(dm).getByRole('button', { name, exact: true }).click()
+  return shown(itemWindow(dm, name))
+}
+/** Opens an item and its editor, and returns its window. */
+export async function editItem(dm: Page, section: VaultSectionName, name: string): Promise<Locator> {
+  const card = await openItem(dm, section, name)
+  await card.getByRole('button', { name: `Edit ${name}`, exact: true }).click()
+  await shown(card.getByRole('form'))
+  return card
+}
 /** Place on a Stat Block's or Spell's row. */
 export const vaultPlace = (dm: Page, name: string): Locator => vaultWindow(dm).getByRole('button', { name: `Place ${name}`, exact: true })
 
@@ -117,12 +160,12 @@ export const vaultFiltersButton = (dm: Page): Locator => vaultWindow(dm).getByRo
 /** The filters of the section, opened. */
 export const vaultFilters = (dm: Page): Locator => vaultWindow(dm).getByRole('group', { name: /^(Library|Spells) filters$/ })
 
-export const libraryDrawer = (dm: Page): Locator => dm.getByRole('complementary', { name: 'Library' })
-export const openLibrary = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Library'), libraryDrawer(dm))
-/** Closes the Library by its button. */
-export const closeLibrary = (dm: Page): Promise<void> => closed(panelButton(dm, 'Library'), libraryDrawer(dm))
-/** Makes the Library `width` px wide, open or not, as dragging its edge does. */
-export const setLibraryWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'libraryDrawer', width)
+/** Import and export in the Vault, with the Library folder. */
+export const transferSection = (dm: Page): Locator => vaultWindow(dm).getByRole('region', { name: 'Import and export', exact: true })
+/** Opens the Vault at Import and export. */
+export const openTransfer = async (dm: Page): Promise<Locator> => (await openVault(dm, 'Import and export'), shown(transferSection(dm)))
+/** Reads library.json again: the button in the Vault, which is open. */
+export const reloadLibrary = (dm: Page): Promise<void> => vaultWindow(dm).getByRole('button', { name: 'Reload Library' }).filter({ visible: true }).click()
 
 /** The Vault's Notes section: the Notes folder's tree and what goes with it (#399). */
 export const notesSection = (dm: Page): Locator => vaultWindow(dm).getByRole('region', { name: 'Notes', exact: true })
@@ -274,6 +317,9 @@ export async function openSheetSection(dm: Page, name: SheetSectionName): Promis
 
 /** Makes the Details `width` px wide, open or not, as dragging the Combat column's edge does. */
 export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'combatColumn', width)
+
+/** Makes "On this Map" and a selected Area's details `width` px wide, open or not, as dragging their edge does. */
+export const setOnThisMapWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'rightPanel', width)
 
 // ----
 

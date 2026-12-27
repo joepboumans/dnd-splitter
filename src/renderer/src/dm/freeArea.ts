@@ -2,7 +2,6 @@
 // bringing a Token into sight use it. Floating windows (an Item window, the Vault) don't count for it, but a
 // new Item window opens clear of those too (`roomNow`, #395). All in page pixels, which are the Map canvas's too, as it fills the window.
 import type { Point, Rect } from '../../../core/types'
-import { DEFAULT_PANEL_WIDTHS } from '../../../shared/panelWidths'
 import { floatingRoom } from './floatingRoom'
 import { MARGIN } from './hotbarPlace'
 
@@ -23,6 +22,9 @@ export interface Room {
   /** The title bar of the Vault the item was opened from, which folded to it (#400). `wishedCorner` is then right under it, and the window goes there when it fits. */
   under?: Rect
 }
+
+/** How far from the right edge the first new Item window opens (px): beside the place where the Vault does. */
+const BESIDE_THE_VAULT = 390
 
 /** A fixed panel's box, and the edge of the window it takes its room from. */
 export interface Cover {
@@ -117,7 +119,7 @@ export function boxAround(...elements: (Element | null)[]): Rect | undefined {
 }
 
 /**
- * What a new Item window has to fit in, as the DM View is drawn now: beside what is open under the Dock, or the Library's place there
+ * What a new Item window has to fit in, as the DM View is drawn now: beside what is open under the Dock, or the Vault's first place
  * while nothing is; `underVault`: under the Vault, folded.
  */
 export function roomNow(underVault = false): Room {
@@ -131,7 +133,7 @@ export function roomNow(underVault = false): Room {
     panels,
     under: bar,
     wishedCorner: bar ? { x: bar.x + bar.width, y: bar.y + bar.height + MARGIN } : {
-      x: (under?.width && under.height ? Math.floor(under.x) : window.innerWidth - MARGIN - DEFAULT_PANEL_WIDTHS.libraryDrawer) - MARGIN,
+      x: (under?.width && under.height ? Math.floor(under.x) : window.innerWidth - BESIDE_THE_VAULT) - MARGIN,
       y: Math.ceil((dock?.y ?? 0) + (dock?.height ?? 0)) + MARGIN,
     },
   }

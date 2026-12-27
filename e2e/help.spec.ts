@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { helpDialog, libraryDrawer, openLibrary, panelButton, selectArea } from './dmPanels'
+import { helpDialog, openOnThisMap, onThisMap, openVault, panelButton, selectArea } from './dmPanels'
 import { showTableViewWindow, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -60,7 +60,7 @@ test('with the help open, Esc only closes it and Enter does not Send', () =>
     await expect(send).toBeEnabled()
   }))
 
-test('a dialog draws above the Combat Tracker header, the Map tabs, the Library drawer, the Turn box and the Send box (#215)', () =>
+test('a dialog draws above the Combat Tracker header, the Map tabs, On this Map, the Vault, the Turn box and the Send box (#215)', () =>
   withApp(async (_app, dm) => {
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
@@ -72,12 +72,12 @@ test('a dialog draws above the Combat Tracker header, the Map tabs, the Library 
       await api.dispatch({ type: 'startCombat' })
     }, png)
     await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeVisible()
-    await openLibrary(dm)
-    await expect(libraryDrawer(dm)).toBeVisible()
-    // The Library opens under the Dock, clear of the Turn box.
-    const drawerLeft = (await libraryDrawer(dm).boundingBox())!.x
+    await openVault(dm)
+    await openOnThisMap(dm)
+    // On this Map opens under the Dock, clear of the Turn box.
+    const listLeft = (await onThisMap(dm).boundingBox())!.x
     const turnBox = (await dm.locator('.turn-box').boundingBox())!
-    expect(turnBox.x + turnBox.width).toBeLessThanOrEqual(drawerLeft)
+    expect(turnBox.x + turnBox.width).toBeLessThanOrEqual(listLeft)
 
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('?')
@@ -87,14 +87,14 @@ test('a dialog draws above the Combat Tracker header, the Map tabs, the Library 
     // Each panel's centre hit-tests to the dialog's backdrop, not to the panel.
     const hits = await dm.evaluate(() => {
       const backdrop = document.querySelector('.modal-backdrop')!
-      return ['.tracker-header', '.map-tabs', '.library-drawer', '.turn-box', '.send-box'].map((selector) => {
+      return ['.tracker-header', '.map-tabs', '.under-dock', '.vault', '.turn-box', '.send-box'].map((selector) => {
         const el = document.querySelector(selector)
         if (!el) return `${selector} missing`
         const r = el.getBoundingClientRect()
         return `${selector} ${backdrop.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) ? 'covered' : 'on top'}`
       })
     })
-    expect(hits).toEqual(['.tracker-header covered', '.map-tabs covered', '.library-drawer covered', '.turn-box covered', '.send-box covered'])
+    expect(hits).toEqual(['.tracker-header covered', '.map-tabs covered', '.under-dock covered', '.vault covered', '.turn-box covered', '.send-box covered'])
     // The dialog's heading is the topmost element at its own position.
     const topmost = await help.getByRole('heading', { name: 'Help', level: 2 }).evaluate((h) => {
       const r = h.getBoundingClientRect()

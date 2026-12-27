@@ -4,6 +4,7 @@ import { createContext } from 'react'
 import type { AreaEffect } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
 import type { LibraryEntry } from '../../../core/libraryRefs'
+import type { LibraryView } from '../../../shared/api'
 import type { OpenHow } from './itemWindowList'
 import type { Tool } from './tools/rail'
 
@@ -34,6 +35,9 @@ export interface LibraryRefs {
   open: (entry: LibraryEntry, how: Pick<OpenHow, 'keep'>) => void
 }
 export const LibraryRefsContext = createContext<LibraryRefs>({ entries: [], open: () => {} })
+
+/** Called with the Library after something outside the Vault and the Item windows changed it, such as a Custom Condition made in the Conditions box. */
+export const LibraryChangedContext = createContext<(library: LibraryView) => void>(() => {})
 
 /** What the Place Area tool places, and from which Token. */
 export interface PlacingEffect {

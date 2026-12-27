@@ -1,15 +1,14 @@
 import { expect, test } from '@playwright/test'
-import { closeLibrary, openAreas, openLibrary, openOnThisMap, closeOnThisMap, selectedDetails } from './dmPanels'
+import { closeVault, itemWindow, newItem, openAreas, openOnThisMap, openVault, vaultPlace, vaultSearch, closeOnThisMap, selectedDetails } from './dmPanels'
 import { clickMap, mapFit, openNarrowCombatTracker, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 test('a Token placed from the Library in a hidden Area reaches the Table View window only after reveal and Send', { tag: '@core' }, () =>
   withApp(async (app, dm) => {
-    // The Map is fitted to the view when it arrives, so let the view come up, with the Combat Tracker and Library open, first.
+    // The Map is fitted to the view when it arrives, so let the view come up, with the Combat Tracker and the Vault open, first.
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const tracker = await openNarrowCombatTracker(dm)
-    const library = await openLibrary(dm)
-    await expect(library.getByRole('searchbox', { name: 'Search the Library' })).toBeVisible()
+    await openVault(dm, 'Stat Blocks')
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
       const api = window.dndSplitter
@@ -19,9 +18,9 @@ test('a Token placed from the Library in a hidden Area reaches the Table View wi
     }, png)
 
     // Pick the Goblin and click once inside the Den; Esc stops placing.
-    await library.getByRole('searchbox', { name: 'Search the Library' }).fill('goblin')
-    await library.getByRole('button', { name: 'Place Goblin', exact: true }).click()
-    await expect(library.getByRole('button', { name: 'Place Goblin', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await vaultSearch(dm).fill('goblin')
+    await vaultPlace(dm, 'Goblin').click()
+    await expect(vaultPlace(dm, 'Goblin')).toHaveAttribute('aria-pressed', 'true')
     const { onCanvas } = await mapFit(dm)
     await dm.locator('.map-host canvas').click({ position: onCanvas(250, 260) })
     await dm.keyboard.press('Escape')
@@ -29,7 +28,7 @@ test('a Token placed from the Library in a hidden Area reaches the Table View wi
     // The Token is listed in the Combat Tracker; On this Map has no Tokens list.
     const tokens = tracker.getByRole('list', { name: 'Tokens and PCs' })
     await expect(tokens.getByRole('listitem', { name: 'Goblin 1', exact: true })).toBeVisible()
-    await closeLibrary(dm)
+    await closeVault(dm)
     await expect((await openOnThisMap(dm)).getByRole('region', { name: 'Tokens' })).toHaveCount(0)
     await closeOnThisMap(dm)
 
@@ -59,8 +58,7 @@ test('a Token placed from a new Stat Block keeps its copy when the Stat Block is
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const tracker = await openNarrowCombatTracker(dm)
-    const library = await openLibrary(dm)
-    await expect(library.getByRole('searchbox', { name: 'Search the Library' })).toBeVisible()
+    await openVault(dm, 'Stat Blocks')
     const png = [...solidPng(700, 700, [60, 90, 60])]
     await dm.evaluate(async (bytes) => {
       const api = window.dndSplitter
@@ -68,19 +66,20 @@ test('a Token placed from a new Stat Block keeps its copy when the Stat Block is
       await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
     }, png)
 
-    // Create a Stat Block in the Library drawer.
-    await library.getByRole('button', { name: 'New Stat Block' }).click()
-    const editor = library.getByRole('form', { name: 'New Stat Block' })
+    // Create a Stat Block from the Vault.
+    const editor = await newItem(dm, 'New Stat Block')
     await editor.getByLabel('Name', { exact: true }).fill('Cave Troll')
     await editor.getByLabel('Size').selectOption('large')
     await editor.getByLabel('AC', { exact: true }).fill('15')
     await editor.getByLabel('HP', { exact: true }).fill('84')
     await editor.getByRole('button', { name: 'Save' }).click()
-    await expect(library.getByLabel('Cave Troll Stat Block')).toBeVisible()
+    const troll = itemWindow(dm, 'Cave Troll')
+    await expect(troll.getByLabel('Cave Troll Stat Block')).toBeVisible()
 
     // Place a Token from it.
-    await library.getByRole('searchbox', { name: 'Search the Library' }).fill('troll')
-    await library.getByRole('button', { name: 'Place Cave Troll', exact: true }).click()
+    await openVault(dm, 'Stat Blocks')
+    await vaultSearch(dm).fill('troll')
+    await vaultPlace(dm, 'Cave Troll').click()
     await clickMap(dm, 210, 210)
     await dm.keyboard.press('Escape')
     const tokens = tracker.getByRole('list', { name: 'Tokens and PCs' })
@@ -88,12 +87,12 @@ test('a Token placed from a new Stat Block keeps its copy when the Stat Block is
     await expect(row('Cave Troll 1')).toBeVisible()
 
     // Editing the Stat Block changes the next Token placed, not the one already on the Map.
-    await library.getByRole('button', { name: 'Edit Cave Troll' }).click()
-    const edit = library.getByRole('form', { name: 'Edit Cave Troll' })
+    await troll.getByRole('button', { name: 'Edit Cave Troll' }).click()
+    const edit = troll.getByRole('form', { name: 'Edit Cave Troll' })
     await edit.getByLabel('HP', { exact: true }).fill('100')
     await edit.getByRole('button', { name: 'Save' }).click()
-    await expect(library.getByLabel('Cave Troll Stat Block')).toContainText('Hit Points100')
-    await library.getByRole('button', { name: 'Place Cave Troll', exact: true }).click()
+    await expect(troll.getByLabel('Cave Troll Stat Block')).toContainText('Hit Points100')
+    await vaultPlace(dm, 'Cave Troll').click()
     await clickMap(dm, 490, 490)
     await dm.keyboard.press('Escape')
     await expect(row('Cave Troll 2')).toBeVisible()

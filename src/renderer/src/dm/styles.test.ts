@@ -29,7 +29,7 @@ describe('styles.css', () => {
     expect(loose('font', /^(inherit|.* var\(--font-[a-z]+\))$/)).toEqual([])
   })
 
-  it('opens every menu, dialog and drawer softly, but for those named here (#421)', () => {
+  it('opens every menu, dialog and panel softly, but for those named here (#421)', () => {
     const still: Record<string, string> = {
       tour: 'its bubble opens; the dimming behind it is there at once, as behind a dialog',
       'item-window': 'stands on the Map',

@@ -2,12 +2,13 @@
 // puts Conditions and Concentrating on a Combatant. Step 1 picks from one searchable list (see conditionsBoxList.ts);
 // step 2 asks how long, and for Concentrating the spell. What a Condition does is unchanged; only the controls moved.
 import { BrainIcon, CheckIcon, XIcon } from '@phosphor-icons/react'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { CustomCondition } from '../../../core/conditions'
 import type { CombatantView, CombatView, DmViewModel, TurnDuration } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { api } from '../api'
+import { LibraryChangedContext } from './placeEffect'
 import { IconPreview } from './ConditionIconPreview'
 import { ConditionChips } from './ConditionsEditor'
 import { conditionsBoxEntries, entryLabel, moveHighlight, putOnCommand, takeOffCommand, type BoxEntry } from './conditionsBoxList'
@@ -212,6 +213,7 @@ function EntryIcon({ entry: e, fiveEIcons }: { entry: BoxEntry; fiveEIcons: DmVi
  * changed or clicked; tabbing past them changes nothing. Put on (or Enter) adds it and closes the box; Back returns.
  */
 function HowLong({ step, combatant: c, combat, dispatch, onBack, onDone, onNotSaved }: { step: Step; combatant: CombatantView; combat: CombatView; dispatch: Dispatch; onBack: () => void; onDone: () => void; onNotSaved: (error: string) => void }) {
+  const libraryChanged = useContext(LibraryChangedContext)
   const entry = 'entry' in step ? step.entry : null
   const was = !entry ? c.concentrating?.ends : null
   const [timed, setTimed] = useState(!!was)
@@ -231,6 +233,7 @@ function HowLong({ step, combatant: c, combat, dispatch, onBack, onDone, onNotSa
     if (entry?.kind === 'new' && 'custom' in command && command.custom) {
       const saved = await api.library({ type: 'addCustomCondition', entry: command.custom })
       if (!saved.ok) return onNotSaved(`On ${c.name}, but not saved to the Library: ${saved.error}`)
+      libraryChanged(saved.library)
     }
     onDone()
   }

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, box, inside, themeColour, windowBox } from './boxes'
-import { combatColumnCard, dock, hotbar, libraryDrawer, openFile, openLibrary, notesTree, openNote, openNotes, panelButton, sendBox, setDetailsWidth, underDock, vaultWindow } from './dmPanels'
+import { combatColumnCard, dock, hotbar, onThisMap, openFile, openOnThisMap, notesTree, openNote, openNotes, panelButton, sendBox, setDetailsWidth, underDock, vaultWindow } from './dmPanels'
 import { mapFit, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -223,16 +223,16 @@ test('Esc on the Map closes the Reading window and never a kept one, asking firs
     await expect(windows(dm)).toHaveCount(3)
 
     // The Reading window goes before what is open under the Dock, though a kept one is on top.
-    await openLibrary(dm)
-    await expect(libraryDrawer(dm)).toBeVisible()
+    await openOnThisMap(dm)
+    await expect(onThisMap(dm)).toBeVisible()
     await win(dm, 'Bob').locator('.item-window-title').click()
     await blur()
     await dm.keyboard.press('Escape')
     await expect(win(dm, 'Cave')).toHaveCount(0)
     await expect(windows(dm)).toHaveCount(2)
-    await expect(libraryDrawer(dm)).toBeVisible()
+    await expect(onThisMap(dm)).toBeVisible()
     await dm.keyboard.press('Escape')
-    await expect(libraryDrawer(dm)).toBeHidden()
+    await expect(onThisMap(dm)).toBeHidden()
     await dm.keyboard.press('Escape')
     await expect(windows(dm)).toHaveCount(2)
 
@@ -522,15 +522,15 @@ test('at 1920x1080 three windows open whole beside each other, clear of every pa
       expect([width, height], `${name} has the size it likes: there is room`).toEqual([400, 560])
       await expect(win(dm, name)).toHaveCSS('background-color', await themeColour(dm, 'panel'))
     }
-    // In a row, the first beside the place where the Library opens, 380 px wide.
+    // In a row, the first beside the place under the Dock, where On this Map opens, 380 px wide.
     const [cave, inn, goblin] = await Promise.all(names.map((name) => box(win(dm, name))))
     const { width: edge } = await windowBox(dm)
     expect(cave.x + cave.width).toBe(edge - 10 - 380 - 10)
     expect([inn.y, goblin.y]).toEqual([cave.y, cave.y])
     expect([inn.x, goblin.x]).toEqual([cave.x - 410, cave.x - 820])
 
-    // The Library then covers none.
-    await openLibrary(dm)
+    // On this Map then covers none.
+    await openOnThisMap(dm)
     for (const name of names) expect((await lies(dm, name)).over, name).toEqual([])
 
     // Dragged over another it stays there.
@@ -541,11 +541,11 @@ test('at 1920x1080 three windows open whole beside each other, clear of every pa
     expect((await lies(dm, 'Inn')).over).toEqual(['Item window Cave'])
   }))
 
-test('with the Combat column and the Library open, windows get smaller before they overlap and never open partly off screen or over a panel; the Reading window keeps its place (#395)', () =>
+test('with the Combat column and On this Map open, windows get smaller before they overlap and never open partly off screen or over a panel; the Reading window keeps its place (#395)', () =>
   withPins(async (dm, _folder, app) => {
     for (const name of ['Aria', 'Bram', 'Zaso']) await dispatch(dm, { type: 'addPc', name })
     await setDetailsWidth(dm, 440)
-    await openLibrary(dm)
+    await openOnThisMap(dm)
     if (!(await combatColumnCard(dm).isVisible())) await panelButton(dm, 'Combat Tracker').click()
     await startCombat(dm)
     const names = ['Cave', 'Inn', 'Goblin', 'Long']
@@ -578,12 +578,12 @@ test('with the Combat column and the Library open, windows get smaller before th
     }
 
     // The next item takes the Reading window's place, also where a panel has opened over it since.
-    await panelButton(dm, 'Library').click()
-    await expect(libraryDrawer(dm)).toBeHidden()
+    await panelButton(dm, 'On this Map').click()
+    await expect(onThisMap(dm)).toBeHidden()
     await search(dm, 'Cave')
     await drag(dm, win(dm, 'Cave'), { x: 120, y: 0 })
     const place = await box(win(dm, 'Cave'))
-    expect(apart(place, await box(await openLibrary(dm)))).toBe(false)
+    expect(apart(place, await box(await openOnThisMap(dm)))).toBe(false)
     await search(dm, 'Bob')
     await expect(win(dm, 'Bob')).toBeVisible()
     await expect(windows(dm)).toHaveCount(1)
@@ -593,7 +593,7 @@ test('with the Combat column and the Library open, windows get smaller before th
 test('a window opened from a Note Pin leaves the pin in sight, and one opens clear of the Vault (#395)', () =>
   withPins(async (dm, _folder, app) => {
     await resizeDm(app, dm, 1920, 1080)
-    // A pin where a window opens first: left of the Library's place under the Dock.
+    // A pin where a window opens first: left of the place under the Dock.
     const { onPage } = await mapFit(dm)
     const [from, one] = [onPage(0, 0), onPage(1, 1)]
     const { width } = await windowBox(dm)

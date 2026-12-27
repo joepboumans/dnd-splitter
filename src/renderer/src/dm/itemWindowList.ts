@@ -12,10 +12,20 @@ export type NoteTarget = { name: string } | { line: number }
 /** The least an Item window can be used at. */
 export const ITEM_WINDOW_LEAST = { w: 280, h: 180 }
 
+/** What the Library keeps that has an Item window: what a Library reference can name, and the Vault's supporting items (#398). */
+export type ItemKind = LibraryKind | 'Feature Template' | 'Marker Texture'
+
+/** What the button and the editor for a new item of `kind` are called. */
+export const newItemName = (kind: ItemKind) => `New ${kind === 'Condition' ? 'Custom Condition' : kind}`
+
+/** The question before unsaved edits of a `kind` are lost; a Library item is saved only by its editor's own button. */
+export const unsavedItem = (kind: string) => `${kind === 'Lair Actions' ? 'These Lair Actions have' : `This ${kind} has`} edits you have not saved. Leave without saving?`
+
 /** A Library item an Item window shows (#337). */
 export interface LibraryItem {
-  kind: LibraryKind
-  id: string
+  kind: ItemKind
+  /** Null for a new item, until it is saved; a Feature Template's place in the Library's list, a Marker Texture's damage type. */
+  id: string | null
 }
 
 /** A PC's Character Sheet an Item window shows (#402), by the PC's id: no item of the Vault. */
@@ -105,7 +115,7 @@ export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, k
   const opened: ItemWindow = {
     // A replaced window's successor is a new one, so nothing of the last item (its scroll, its Edit) stays in it.
     id: Math.max(0, ...ws.map((w) => w.id)) + 1,
-    ...('path' in what ? { history: openInHistory(replaced?.history ?? EMPTY_HISTORY, what.path) } : { history: EMPTY_HISTORY, item: { kind: what.kind, id: what.id } }),
+    ...('path' in what ? { history: openInHistory(replaced?.history ?? EMPTY_HISTORY, what.path) } : { history: EMPTY_HISTORY, item: what }),
     kept: keep,
     ...place,
     z: topZ(ws, vaultZ) + 1,
@@ -181,6 +191,15 @@ export function closeGoneSheets(ws: ItemWindow[], pcIds: string[]): ItemWindow[]
   return left.length === ws.length ? ws : left
 }
 
-/** After window `id`'s Library item was saved: it may have another id (a built-in Spell saved as a Library copy). */
+/** After window `id`'s Library item was saved: it may have another id (a new item, or a built-in Spell saved as a Library copy). */
 export const showSavedItem = (ws: ItemWindow[], id: number, itemId: string): ItemWindow[] =>
   ws.map((w) => (w.id === id && w.item ? { ...w, item: { ...w.item, id: itemId } } : w))
+
+/** After `item` was deleted from the Library: its window closes. The Feature Templates after a deleted one each move up a place. */
+export const closeDeletedItem = (ws: ItemWindow[], item: LibraryItem): ItemWindow[] =>
+  ws
+    .filter((w) => !shows(w, item))
+    .map((w) => (item.kind === 'Feature Template' && w.item?.kind === item.kind && Number(w.item.id) > Number(item.id) ? { ...w, item: { ...w.item, id: String(Number(w.item.id) - 1) } } : w))
+
+/** After the DM chose another Library: a new item was for the one that went, and a Feature Template's place names another one there. */
+export const closeOnLibrarySwitch = (ws: ItemWindow[]): ItemWindow[] => ws.filter((w) => !w.item || (w.item.id !== null && w.item.kind !== 'Feature Template'))

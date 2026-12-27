@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { Room } from './freeArea'
 import { back, currentNote, forward, openInHistory } from './noteHistory'
 import {
+  closeDeletedItem,
   closeGoneSheets,
+  closeOnLibrarySwitch,
   closedByEsc,
   focusItemWindow,
   keepItemWindow,
@@ -16,6 +18,7 @@ import {
   topItemWindow,
   type ItemWindow,
   type OpenHow,
+  type OpenItem,
 } from './itemWindowList'
 
 /** A DM View of 1920x1080 without panels: the first window opens at the top right. */
@@ -293,5 +296,51 @@ describe('a window with a Character Sheet', () => {
     expect(shown(closeGoneSheets(ws, []))).toEqual(['Cave.md', 'g1'])
     // The same list when there is nothing to close, so that nothing is drawn again.
     expect(closeGoneSheets(ws, ['aria', 'bran', 'cid'])).toBe(ws)
+  })
+})
+
+describe('a window with a new item, which is not in the Library yet (#398)', () => {
+  const made = { kind: 'Stat Block', id: null } as const
+  const open = (ws: ItemWindow[], what: OpenItem, how: Partial<OpenHow> = {}) => openItemWindow(ws, what, { room, vaultZ, ...how })
+
+  it('is one per kind: asking for another brings it to the front, with what was typed', () => {
+    const ws = open(open([], made), { kind: 'Spell', id: null }, { keep: true })
+    expect(ws).toHaveLength(2)
+    expect(open(ws, made)).toHaveLength(2)
+    expect(topItemWindow(open(ws, made), vaultZ)?.item).toEqual(made)
+  })
+
+  it('makes room for the next item while it is untouched, and never once something was typed', () => {
+    const ws = open([], made)
+    expect(shown(open(ws, goblin))).toEqual(['g1'])
+    const edited = open(ws, goblin, { unsaved: new Set([ws[0].id]) })
+    expect(edited.map((w) => w.item)).toEqual([made, goblin])
+    expect(edited[0].kept).toBe(true)
+  })
+
+  it('shows the item once it is saved, where it was', () => {
+    const ws = open([], made)
+    expect(showSavedItem(ws, ws[0].id, 'bugbear')).toEqual([{ ...ws[0], item: { kind: 'Stat Block', id: 'bugbear' } }])
+  })
+})
+
+describe('the windows of Library items that go', () => {
+  const template = (id: string) => ({ kind: 'Feature Template', id }) as const
+  const keep = (...items: OpenItem[]) => items.reduce<ItemWindow[]>((ws, what) => openItemWindow(ws, what, { room, keep: true, vaultZ }), [])
+
+  it('the one of a deleted item closes, and no other', () => {
+    expect(shown(closeDeletedItem(keep(goblin, spell, note('Cave.md')), goblin))).toEqual(['g1', 'Cave.md'])
+  })
+
+  it('Feature Templates, known by their place in the list, stay with their own after one before them is deleted', () => {
+    const three = keep(template('0'), template('1'), template('2'), goblin)
+    const left = closeDeletedItem(three, template('1'))
+    expect(shown(left)).toEqual(['0', '1', 'g1'])
+    expect(left[1].id).toBe(three[2].id)
+  })
+
+  it('with another Library, those of new items and Feature Templates close: they are no items of it', () => {
+    const ws = keep({ kind: 'Spell', id: null }, template('0'), goblin, note('Cave.md'), sheet('pc'))
+    expect(shown(closeOnLibrarySwitch(ws))).toEqual(['g1', 'Cave.md', 'pc'])
   })
 })

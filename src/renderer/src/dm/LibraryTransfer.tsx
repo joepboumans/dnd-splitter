@@ -1,5 +1,5 @@
-import { FileArrowDownIcon, FileArrowUpIcon, GlobeIcon, ListChecksIcon, XIcon } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
+import { FileArrowDownIcon, FileArrowUpIcon, FolderOpenIcon, GlobeIcon, ListChecksIcon, XIcon } from '@phosphor-icons/react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { CONVERTERS } from '../../../core/converters'
 import type { FileImportReport, ImportReport } from '../../../core/converters/converter'
 import type { LibraryView } from '../../../shared/api'
@@ -12,23 +12,39 @@ type Outcome =
   | { kind: 'export'; format: string; path: string; count: number; spellCount: number; notes: { label: string; message: string }[] }
   | { kind: 'error'; message: string }
 
+const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
+
+/** The Library folder, which every Project shares (ADR-0011): its name, and the button that picks another. */
+export const LibraryFolder = ({ folder, onChoose, children }: { folder: string | null; onChoose: () => void; children: ReactNode }) => (
+  <div className="row">
+    <span className="muted small library-folder" title={folder ?? undefined}>
+      {folder ? `Library folder: ${folderName(folder)}` : 'Loading…'}
+    </span>
+    {children}
+    <button className="icon" aria-label="Choose Library folder" title="Choose another Library folder" onClick={onChoose}>
+      <FolderOpenIcon size={16} />
+    </button>
+  </div>
+)
+
 /**
  * Import into and export from the Library in outside formats (ADR-0011), one row per converter. Export takes the
- * whole Library, Spells included (ADR-0028), or the Stat Blocks the DM ticks while choosing.
+ * whole Library, Spells included (ADR-0028), or the Stat Blocks the DM ticks in their section of the Vault (ADR-0023).
  */
 export function LibraryTransfer({
   onImported,
   chosen,
   onChoose,
-  shownIds,
+  onExported,
 }: {
   /** Called with the Library as it is after an import. */
   onImported: (library: LibraryView) => void
   /** The ticked Stat Blocks while choosing which to export; null when not choosing. */
-  chosen: Set<string> | null
-  onChoose: (chosen: Set<string> | null) => void
-  /** The Stat Blocks the search and filters show, for "Tick all shown"; ticks on hidden ones stay (ADR-0023). */
-  shownIds: string[]
+  chosen: ReadonlySet<string> | null
+  /** Goes to the Stat Blocks to tick them, or stops choosing. */
+  onChoose: (on: boolean) => void
+  /** An export was written. */
+  onExported: () => void
 }) {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [busy, setBusy] = useState(false)
@@ -62,28 +78,22 @@ export function LibraryTransfer({
       const response = await api.exportLibrary(format, chosen ? [...chosen] : undefined)
       if (!response.ok) return { kind: 'error', message: response.error }
       if (!response.path) return null
-      onChoose(null)
+      onExported()
       return { kind: 'export', format, path: response.path, count: response.count, spellCount: response.spellCount, notes: response.notes }
     })
 
   const exportLabel = chosen ? `Export ${plural(chosen.size, 'chosen Stat Block')}` : 'Export the whole Library'
 
   return (
-    <details className="small library-transfer">
-      <summary>Import and export</summary>
-      <div className="library-transfer-body">
-        <div className="row">
-          <button
-            className="small toggle"
-            aria-pressed={!!chosen}
-            onClick={() => onChoose(chosen ? null : new Set())}
-            title="Choose Stat Blocks to export"
-          >
+    <>
+      <div className="small library-transfer">
+        <div className="row wrap">
+          <button className="small toggle" aria-pressed={!!chosen} onClick={() => onChoose(!chosen)} title={chosen ? 'Export the whole Library again' : 'Tick the Stat Blocks to export, in their section'}>
             <ListChecksIcon size={14} /> Choose Stat Blocks
           </button>
           {chosen && (
-            <button className="small" onClick={() => onChoose(new Set([...chosen, ...shownIds]))} title="Tick every Stat Block the search and filters show">
-              Tick all shown
+            <button className="small" onClick={() => onChoose(true)} title="Back to the Stat Blocks, to tick more or fewer">
+              {`${chosen.size} chosen…`}
             </button>
           )}
         </div>
@@ -122,7 +132,7 @@ export function LibraryTransfer({
           }}
         />
       )}
-    </details>
+    </>
   )
 }
 

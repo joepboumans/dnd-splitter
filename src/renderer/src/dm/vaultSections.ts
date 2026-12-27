@@ -1,7 +1,8 @@
 // The Vault (GLOSSARY, ADR-0038, #396): what each of its sections lists and finds (#397), and where it first opens. Pure; Vault.tsx draws
 // it, and useItemWindows holds it beside the Item windows, which it is stacked with.
 import { activeFilterCount, byNameMatch, filterStatBlocks, NO_FILTERS, searchStatBlocks, wordMatcher, type LibraryEntryError, type LibraryFilters, type Spell } from '../../../core/library'
-import { searchLairActions } from '../../../core/libraryLairActions'
+import type { LibraryFeatureTemplate } from '../../../core/libraryFeatureTemplates'
+import { searchLairActions, type LairActions } from '../../../core/libraryLairActions'
 import { LIBRARY_KINDS, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellKey, spellTitle, type SpellFilters } from '../../../core/spells'
 import type { Rect } from '../../../core/types'
@@ -14,10 +15,12 @@ import { SIZE_NAMES } from './StatBlockView'
 
 /** The Notes and every kind of the Library, in the order All has them. */
 export const VAULT_SECTIONS = ['All', 'Note', ...LIBRARY_KINDS] as const
-export type VaultSection = (typeof VAULT_SECTIONS)[number]
+/** The supporting items (#398): what the others are made with, and the Library's import and export. Not in All. */
+export const VAULT_SUPPORT = ['Feature Template', 'Marker Texture', 'Transfer'] as const
+export type VaultSection = (typeof VAULT_SECTIONS)[number] | (typeof VAULT_SUPPORT)[number]
 
 /** What a kind's section and its heading are called. */
-export const SECTION_NAMES: Record<VaultSection, string> = { All: 'All', Note: 'Notes', 'Stat Block': 'Stat Blocks', Spell: 'Spells', 'Lair Actions': 'Lair Actions', Condition: 'Conditions' }
+export const SECTION_NAMES: Record<VaultSection, string> = { All: 'All', Note: 'Notes', 'Stat Block': 'Stat Blocks', Spell: 'Spells', 'Lair Actions': 'Lair Actions', Condition: 'Conditions', 'Feature Template': 'Feature Templates', 'Marker Texture': 'Marker Textures', Transfer: 'Import and export' }
 
 /** The Vault's window. Closed, it keeps its section and place for the next time. */
 export interface VaultWindow {
@@ -91,16 +94,16 @@ export interface VaultFind {
 }
 export const FIND_ALL: VaultFind = { query: '', filters: NO_VAULT_FILTERS, recent: [] }
 
+const actionCount = ({ length }: { length: number }) => `${length} action${length === 1 ? '' : 's'}`
+
 function aboutOf(entry: LibraryEntry): string {
   switch (entry.kind) {
     case 'Stat Block':
       return `${SIZE_NAMES[entry.statBlock.size]} · AC ${entry.statBlock.ac} · HP ${entry.statBlock.hp}`
     case 'Spell':
       return spellSummary(entry.spell)
-    case 'Lair Actions': {
-      const { length } = entry.lairActions.actions
-      return `${length} action${length === 1 ? '' : 's'}`
-    }
+    case 'Lair Actions':
+      return actionCount(entry.lairActions.actions)
     case 'Condition':
       return entry.custom ? entry.description || 'Custom' : '5e'
   }
@@ -113,8 +116,7 @@ function searchConditions(conditions: Extract<LibraryEntry, { kind: 'Condition' 
 }
 
 /**
- * The items of `kind` that `find` finds. Stat Blocks and Spells by the Library drawer's rules and in its order; Lair Actions
- * by its rules, but the best name first, where it has them as the file does. Conditions the drawer does not search: theirs are the Vault's own.
+ * The items of `kind` that `find` finds, the best name first.
  */
 function found(entries: readonly LibraryEntry[], kind: LibraryKind, { query, filters, recent }: VaultFind): LibraryEntry[] {
   /** Searches the kind's own objects, and gives back the entries they came from. */
@@ -195,4 +197,25 @@ export function shownRows<T>(groups: readonly { rows: readonly T[] }[], short: b
 export function topSpell(entries: readonly LibraryEntry[], find: VaultFind) {
   const top = found(entries, 'Spell', find)[0]
   return top?.kind === 'Spell' ? top : null
+}
+
+/** A Stat Block with lair actions of its own: the Lair section lists it too, to add those to the Lair (ADR-0031). */
+export interface LairOnStatBlock {
+  row: VaultRow
+  lair: Pick<LairActions, 'name' | 'actions'>
+}
+
+/** The Stat Blocks with lair actions that `query` finds, by their name or what the actions do, as Lair Actions are. */
+export function lairsOnStatBlocks(entries: readonly LibraryEntry[], query: string): LairOnStatBlock[] {
+  const on = entries.flatMap((entry) => (entry.kind === 'Stat Block' && entry.statBlock.lairActions?.length ? [{ entry, id: entry.id, name: entry.name, actions: entry.statBlock.lairActions.map(({ name, text }) => ({ name, text })) }] : []))
+  return searchLairActions(on, query)
+    .sort(byNameMatch(query))
+    .map(({ entry, name, actions }) => ({ row: { entry, title: name, about: actionCount(actions), builtIn: false, recent: false }, lair: { name, actions } }))
+}
+
+/** The Feature Templates with every word of `query` in their name or text, the best name first; as the file has them without one. */
+export function foundTemplates(templates: readonly LibraryFeatureTemplate[], query: string): LibraryFeatureTemplate[] {
+  if (!query.trim()) return [...templates]
+  const matches = wordMatcher(query)
+  return templates.filter((t) => matches(`${t.name}\n${t.template}`)).sort(byNameMatch(query))
 }

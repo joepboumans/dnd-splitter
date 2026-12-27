@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NO_FILTERS, type StatBlock } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
 import { NO_SPELL_FILTERS } from '../../../core/spells'
-import { CLOSED_VAULT, filtersOn, FIND_ALL, firstVaultBox, foundNotes, shownRows, toggledSection, topSpell, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind } from './vaultSections'
+import { CLOSED_VAULT, filtersOn, FIND_ALL, firstVaultBox, foundNotes, foundTemplates, lairsOnStatBlocks, SECTION_NAMES, shownRows, toggledSection, topSpell, VAULT_SECTIONS, VAULT_SUPPORT, vaultGroups, type VaultFilters, type VaultFind } from './vaultSections'
 
 const monster = (id: string, name: string): StatBlock => ({ id, name, size: 'small', ac: 15, hp: 7, speed: '30 ft.' })
 const library = {
@@ -192,5 +192,29 @@ describe('the key of a section (J for the Notes)', () => {
   it('without a section (L) opens it where it was last, and closes it', () => {
     expect(toggledSection({ ...CLOSED_VAULT, section: 'Spell' })).toEqual({ open: true, folded: false, section: 'Spell' })
     expect(toggledSection({ ...CLOSED_VAULT, open: true, section: 'Spell' })).toEqual({ open: false, folded: false, section: 'Spell' })
+  })
+})
+
+describe('the supporting items of the Vault (#398)', () => {
+  it('come after the sections with what the DM keeps, and are not in All', () => {
+    expect(VAULT_SUPPORT.map((s) => SECTION_NAMES[s])).toEqual(['Feature Templates', 'Marker Textures', 'Import and export'])
+    for (const section of VAULT_SUPPORT) expect(vaultGroups(entries, section)).toEqual([])
+  })
+
+  it('finds Feature Templates by name and text, the best name first; all of them in the file’s order without a search', () => {
+    const templates = [
+      { index: 0, name: 'Tail', section: 'actions' as const, template: 'A bite of the tail: {atk:str} to hit.' },
+      { index: 2, name: 'Bite', section: 'actions' as const, template: '{atk:str} to hit.' },
+    ]
+    expect(foundTemplates(templates, '').map((t) => t.name)).toEqual(['Tail', 'Bite'])
+    expect(foundTemplates(templates, 'bite').map((t) => t.name)).toEqual(['Bite', 'Tail'])
+    expect(foundTemplates(templates, 'claw')).toEqual([])
+  })
+
+  it('lists the Stat Blocks with lair actions beside the Lair Actions, found by name or what happens', () => {
+    const lair = libraryEntries({ ...library, statBlocks: [monster('g', 'goblin'), { ...monster('a', 'Ancient Red Dragon'), lairActions: [{ name: 'Magma', text: 'Erupts from the ground.' }] }] })
+    const found = lairsOnStatBlocks(lair, 'erupts')
+    expect(found.map((l) => [l.row.title, l.row.about, l.lair.actions[0].name])).toEqual([['Ancient Red Dragon', '1 action', 'Magma']])
+    expect(lairsOnStatBlocks(lair, 'goblin')).toEqual([])
   })
 })

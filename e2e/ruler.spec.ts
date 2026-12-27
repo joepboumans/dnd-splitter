@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { type ToolName, closeLibrary, effectMarkersButton, openLibrary, pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
+import { type ToolName, closeVault, effectMarkersButton, openVault, pickEffectMarkerTool, selectedDetails, toolButton, vaultPlace, vaultSearch } from './dmPanels'
 import { mapFit, openNarrowCombatTracker, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -309,17 +309,15 @@ test('Ruler: Esc while aiming a Spell or an Effect Marker keeps it, and it stays
     await drag([105, 105], [385, 105])
     await expect(remove).toBeVisible()
 
-    // A Spell from the Library, with the Ruler selected.
-    const library = await openLibrary(dm)
-    await library.getByRole('tab', { name: 'Spells' }).click()
-    const search = library.getByRole('searchbox', { name: 'Spell search' })
-    await search.fill('Fireball')
-    await library.getByRole('list', { name: 'Spells' }).getByRole('listitem').first().getByRole('button', { name: /^Place/ }).click()
+    // A Spell from the Vault, with the Ruler selected.
+    await openVault(dm, 'Spells')
+    await vaultSearch(dm).fill('Fireball')
+    await vaultPlace(dm, 'Fireball').click()
     await moveTo(300, 300)
     await expect(tool('Select')).toHaveAttribute('aria-pressed', 'false')
     await dm.keyboard.press('Escape')
     await expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
-    await closeLibrary(dm)
+    await closeVault(dm)
     await dm.waitForTimeout(200)
     expect(await playersSee()).toEqual(measured)
 

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
 import { onTopAt } from './boxes'
-import { aboveHotbar, filePopup, hotbar, libraryDrawer, openEffectMarkers, openFile, openLibrary, openNote, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock, vaultWindow } from './dmPanels'
+import { aboveHotbar, filePopup, hotbar, openEffectMarkers, openFile, closeVault, newItem, openItem, openVault, openNote, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock, vaultWindow } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -96,26 +96,25 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     await expect(anywhere('Calibrate')).toHaveCount(0)
     await expect(lit).toHaveAttribute('aria-label', 'Select')
 
-    // The Library stays open beside the options; another tool leaves them.
-    await expect(await openLibrary(dm)).toBeVisible()
+    // The Vault stays open beside the options; another tool leaves them.
+    const vault = await openVault(dm, 'Stat Blocks')
     await pick('Tavern', 'Calibrate…')
     await expect(panel('Calibrate')).toBeVisible()
-    await expect(libraryDrawer(dm)).toBeVisible()
+    await expect(vault).toBeVisible()
     await pickTool(dm, 'Polygon')
     await expect(anywhere('Calibrate')).toHaveCount(0)
     await expect(panel('Polygon')).toBeVisible()
 
-    // Add Map Piece in File opens Map Pieces with the new piece selected, the Library still open.
+    // Add Map Piece in File opens Map Pieces with the new piece selected, the Vault still open.
     const yard = join(await app.evaluate(({ app }) => app.getPath('userData')), 'Yard.png')
     writeFileSync(yard, solidPng(140, 140, [60, 60, 90]))
     await app.evaluate(({ dialog }, filePaths) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog
     }, [yard])
-    await openLibrary(dm)
     await (await openFile(dm)).getByRole('button', { name: /^Add Map Piece/ }).click()
     await expect(panel('Map Pieces').getByRole('listitem').filter({ hasText: 'Yard' })).toHaveClass(/selected/)
     await expect(panel('Map Pieces').getByRole('button', { name: '↻ Turn' })).toBeVisible()
-    await expect(libraryDrawer(dm)).toBeVisible()
+    await expect(vault).toBeVisible()
   }))
 
 test('a right-click turns a Map Piece, during a drag too as one undo step; a right-drag pans; I and C do nothing (#345)', { tag: '@local' }, () =>
@@ -237,7 +236,6 @@ async function hall(dm: Page) {
   return {
     pieceNames: async () => (await pieces()).map((p) => p.name),
     select: toolButton(dm, 'Select'),
-    library: libraryDrawer(dm),
     panel: (name: 'Map Pieces' | 'Calibrate') => toolOptions(dm, name),
     question: dm.getByRole('alertdialog'),
     setUp: async (item: string) => {
@@ -251,16 +249,14 @@ async function hall(dm: Page) {
   }
 }
 
-test('Map Pieces…, Calibrate… and Add Map Piece leave the Library open with its unsaved edit, and ask nothing (#385)', () =>
+test('Map Pieces…, Calibrate… and Add Map Piece leave a new Stat Block open with its unsaved edit, and ask nothing (#385)', () =>
   withApp(async (app, dm) => {
-    const { pieceNames, library, panel, question, setUp, addMapPiece } = await hall(dm)
+    const { pieceNames, panel, question, setUp, addMapPiece } = await hall(dm)
     const sheet = join(await app.evaluate(({ app }) => app.getPath('userData')), 'Yard.png')
     writeFileSync(sheet, solidPng(140, 140, [60, 60, 90]))
     await pickFile(app, sheet)
-    await openLibrary(dm)
-    await library.getByRole('tab', { name: 'Stat Blocks' }).click()
-    await library.getByRole('button', { name: 'New Stat Block' }).click()
-    const name = library.getByRole('form', { name: 'New Stat Block' }).getByRole('textbox', { name: 'Name', exact: true })
+    const win = await newItem(dm, 'New Stat Block')
+    const name = win.getByRole('textbox', { name: 'Name', exact: true })
     await name.fill('Half an ogre')
     const kept = async () => {
       await expect(question).toHaveCount(0)
@@ -276,10 +272,10 @@ test('Map Pieces…, Calibrate… and Add Map Piece leave the Library open with 
     await expect(panel('Map Pieces').getByRole('listitem').filter({ hasText: 'Yard' })).toHaveClass(/selected/)
     expect(await pieceNames()).toEqual(['Hall', 'Yard'])
     await kept()
-    if (shots) await dm.screenshot({ path: `${shots}/library-unsaved.png` })
+    if (shots) await dm.screenshot({ path: `${shots}/new-item-while-placing.png` })
 
-    // Closing the Library still asks, over everything.
-    await panelButton(dm, 'Library').click()
+    // Closing its window still asks, over everything.
+    await win.getByRole('button', { name: 'Close' }).click()
     await expect(question).toContainText('not saved')
     const over = (await question.boundingBox())!
     expect(await dm.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[role="alertdialog"]'), { x: over.x + over.width / 2, y: over.y + 5 })).toBe(true)
@@ -330,9 +326,9 @@ test('Add Map Piece leaves the window of an unsaved Note open (#385)', async () 
   }
 })
 
-test('opening the Library or the Vault keeps Map Pieces and Calibrate in hand with their options in reach (#385)', () =>
+test('opening the Vault and an item keeps Map Pieces and Calibrate in hand with their options in reach (#385)', () =>
   withApp(async (_app, dm) => {
-    const { select, library, panel, setUp } = await hall(dm)
+    const { select, panel, setUp } = await hall(dm)
     const vault = vaultWindow(dm)
     const inReach = async (tool: 'Map Pieces' | 'Calibrate', what: string) => {
       await expect(select, what).toHaveAttribute('aria-pressed', 'false')
@@ -342,15 +338,12 @@ test('opening the Library or the Vault keeps Map Pieces and Calibrate in hand wi
     }
     for (const tool of ['Map Pieces', 'Calibrate'] as const) {
       await setUp(`${tool}…`)
-      for (const [name, drawer] of [['Library', library], ['Vault', vault]] as const) {
-        await panelButton(dm, name).click()
-        await expect(drawer).toBeVisible()
-        await inReach(tool, `${tool}, ${name}`)
-      }
-      await expect(library).toBeVisible()
-      for (const [name, drawer] of [['Library', library], ['Vault', vault]] as const) {
-        await panelButton(dm, name).click()
-        await expect(drawer).toHaveCount(0)
-      }
+      await panelButton(dm, 'Vault').click()
+      await expect(vault).toBeVisible()
+      await inReach(tool, `${tool}, Vault`)
+      const ogre = await openItem(dm, 'Stat Blocks', 'Ogre')
+      await inReach(tool, `${tool}, an item`)
+      await ogre.getByRole('button', { name: 'Close' }).click()
+      await closeVault(dm)
     }
   }))

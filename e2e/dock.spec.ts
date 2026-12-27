@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, right } from './boxes'
 import {
-  aboveHotbar, areasList, combatColumn, dock, effectMarkersList, helpDialog, hotbar, libraryDrawer, notesSection, onThisMap, openAreas, openLibrary, openOnThisMap, openTableViewSettings, panelButton,
+  aboveHotbar, areasList, combatColumn, dock, effectMarkersList, helpDialog, hotbar, notesSection, onThisMap, openAreas, openOnThisMap, openTableViewSettings, panelButton,
   pickTool, selectArea, selectedArea, selectedAreas, sendBox, toolOptions, underDock, vaultWindow, filePopup, settingsPopup,
 } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
@@ -15,13 +15,12 @@ const SIZES = [[1280, 800], [1910, 1070]] as const
 const PANEL = 'rgb(24, 24, 37)'
 const ACCENT = 'rgb(203, 166, 247)'
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' } as const
-const NAMES = ['On this Map', 'Combat Tracker', 'Vault', 'Library', 'Settings', 'File', 'Help'] as const
+const NAMES = ['On this Map', 'Combat Tracker', 'Vault', 'Settings', 'File', 'Help'] as const
 
 const inner = (dm: Page) => dm.evaluate(() => ({ width: innerWidth, height: innerHeight }))
 const tabs = (dm: Page) => dm.locator('.map-tabs')
 const tracker = (dm: Page) => dm.getByRole('complementary', { name: 'Combat Tracker' })
 const fogEdgeMenu = (dm: Page) => dm.getByRole('dialog', { name: 'Fog Edge and Backdrop' })
-const question = (dm: Page) => dm.getByRole('alertdialog')
 const shot = async (dm: Page, name: string) => void (shots && (await dm.screenshot({ path: `${shots}/${name}.png` })))
 
 async function openMap(app: ElectronApplication, dm: Page, [width, height]: readonly [number, number]) {
@@ -91,7 +90,7 @@ for (const size of SIZES)
       expect(await pressed(dm)).toEqual([])
       await shot(dm, `dock-${size[0]}`)
 
-      const places = { 'On this Map': onThisMap(dm), Library: libraryDrawer(dm) }
+      const places = { 'On this Map': onThisMap(dm) }
       for (const [name, place] of Object.entries(places) as [keyof typeof places, Locator][]) {
         await panelButton(dm, name).click()
         await expectUnderDock(dm, place)
@@ -153,7 +152,7 @@ for (const size of SIZES)
       await expect(underDock(dm)).toBeHidden()
 
       // Each place gives way to the Area, and comes back once it is deselected: by Esc, by a click on bare Map, by its ✕.
-      for (const [name, place] of [['On this Map', onThisMap(dm)], ['Library', libraryDrawer(dm)]] as const) {
+      for (const [name, place] of [['On this Map', onThisMap(dm)]] as const) {
         await panelButton(dm, name).click()
         await expect(place).toBeVisible()
         await clickMapAt(dm, ...CRYPT)
@@ -216,56 +215,22 @@ test('one thing at a time under the Dock; the Fog Edge and Backdrop menu opens t
     const openFogEdge = async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()
     const only = async (shown: Locator) => {
       await expect(shown).toBeVisible()
-      for (const place of [onThisMap(dm), libraryDrawer(dm), fogEdgeMenu(dm)]) await expect(place).toHaveCount((await place.isVisible()) ? 1 : 0)
-      const visible = await Promise.all([onThisMap(dm), libraryDrawer(dm), fogEdgeMenu(dm)].map((l) => l.isVisible()))
+      for (const place of [onThisMap(dm), fogEdgeMenu(dm)]) await expect(place).toHaveCount((await place.isVisible()) ? 1 : 0)
+      const visible = await Promise.all([onThisMap(dm), fogEdgeMenu(dm)].map((l) => l.isVisible()))
       expect(visible.filter(Boolean)).toHaveLength(1)
     }
-    await openLibrary(dm)
-    await only(libraryDrawer(dm))
     await openAreas(dm)
     await only(onThisMap(dm))
     await openFogEdge()
     await only(fogEdgeMenu(dm))
     await expectUnderDock(dm, fogEdgeMenu(dm))
     await shot(dm, 'fog-edge')
-    await openLibrary(dm)
-    await only(libraryDrawer(dm))
+    await openAreas(dm)
+    await only(onThisMap(dm))
     await openFogEdge()
     await only(fogEdgeMenu(dm))
     await dm.keyboard.press('Escape')
     await expect(underDock(dm)).toBeHidden()
-  }))
-
-test('leaving a drawer with unsaved edits for something else under the Dock asks; a selected Area only covers it', () =>
-  withApp(async (app, dm) => {
-    await openMap(app, dm, [1280, 800])
-    await openLibrary(dm)
-    await libraryDrawer(dm).getByRole('button', { name: 'New Stat Block' }).click()
-    const name = libraryDrawer(dm).getByRole('form', { name: 'New Stat Block' }).getByRole('textbox').first()
-    await name.fill('Owlbear')
-
-    // The Area hides the editor and gives it back as it was, so there is nothing to ask.
-    await clickMapAt(dm, ...CRYPT)
-    await expect(selectedArea(dm)).toBeVisible()
-    await expect(question(dm)).toHaveCount(0)
-    await panelButton(dm, 'Library').click()
-    await expect(question(dm)).toHaveCount(0)
-    await expect(name).toHaveValue('Owlbear')
-
-    for (const leave of [
-      () => panelButton(dm, 'On this Map').click(),
-      () => panelButton(dm, 'Library').click(),
-      async () => (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click(),
-    ]) {
-      await leave()
-      await expect(question(dm)).toContainText('The Library has edits you have not saved')
-      await question(dm).getByRole('button', { name: 'Cancel' }).click()
-      await expect(name).toHaveValue('Owlbear')
-    }
-    await panelButton(dm, 'On this Map').click()
-    await question(dm).getByRole('button', { name: 'Leave' }).click()
-    await expect(onThisMap(dm)).toBeVisible()
-    await expect(libraryDrawer(dm)).toHaveCount(0)
   }))
 
 for (const size of SIZES)
@@ -291,7 +256,7 @@ for (const size of SIZES)
       const oneRow = async () => expect(new Set(await hotbar(dm).getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top))).size).toBe(1)
       await oneRow()
       const bar = await box(hotbar(dm))
-      for (const [name, place] of [['On this Map', onThisMap(dm)], ['Library', libraryDrawer(dm)]] as const) {
+      for (const [name, place] of [['On this Map', onThisMap(dm)]] as const) {
         await panelButton(dm, name).click()
         await expectUnderDock(dm, place, [combatColumn(dm)])
         await clear(name, [...fixed, place])

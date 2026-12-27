@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { flushSync } from 'react-dom'
-import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
+import type { Spell } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
-import { NO_SPELL_FILTERS, type SpellFilters } from '../../../core/spells'
 import type { Command, DmViewModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
 import { isImagePath } from '../../../core/noteLinks'
-import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, LibraryView } from '../../../shared/api'
+import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView } from '../../../shared/api'
 import { api } from '../api'
 import { MapView } from './MapView'
 import { Dock, DOCK_WIDTH, isDockPopup, type DockPlace } from './Dock'
@@ -31,9 +30,8 @@ import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
 import { placeTokenCommand } from './tools/token'
-import { prepareLibraryImages } from './libraryImages'
 import { StatBlockDrop } from './StatBlockDrop'
-import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, PlaceSheetSpellContext, type LibraryRefs, type PlaceEffect, type PlaceSheetSpell, type PlacingEffect } from './placeEffect'
+import { LibraryChangedContext, LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, PlaceSheetSpellContext, type LibraryRefs, type PlaceEffect, type PlaceSheetSpell, type PlacingEffect } from './placeEffect'
 import { AnimationsContext } from './animations'
 import { NO_TEXTURES, SpellTexturesContext } from './SpellEditor'
 import { afterEscape, escapeCloses, escapeTakenBy, type EscFocus } from './escape'
@@ -47,9 +45,8 @@ import { Details } from './Details'
 import { FOG_EDGE_MENU_WIDTH, FogEdgeMenu } from './FogEdgeMenu'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { detailView, groupableCombatants } from './combatTrackerRules'
-import { closePanel, closeTracker, openTracker, resizePanel, showSelectedAreas, shownWidths, toggleTracker, trackerAfterModel, underDock, UNDER_DOCK_WIDTH, widestPanels } from './panelArrangement'
+import { closePanel, closeTracker, openFogEdge, openTracker, resizePanel, showSelectedAreas, shownWidths, toggleOnThisMap, toggleTracker, trackerAfterModel, underDock, UNDER_DOCK_WIDTH, widestPanels } from './panelArrangement'
 import { usePanelArrangement } from './usePanelArrangement'
-import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
 import { QuickSearch } from './QuickSearch'
 import type { PlaceableEntry } from './noteMatch'
 import { NotionImportDialog } from './NotionImportDialog'
@@ -57,7 +54,9 @@ import { noteEditors } from './lastNoteEditor'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { ItemWindows, useItemWindows } from './ItemWindows'
-import { closeGoneSheets, lastUsedNote, type OpenHow } from './itemWindowList'
+import { closeGoneSheets, closeOnLibrarySwitch, lastUsedNote, type OpenHow } from './itemWindowList'
+import type { LairList } from './LairActionsCard'
+import { useLibrary, type LibraryShelf } from './useLibrary'
 import { currentNote } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import type { ResizablePanel } from '../../../shared/panelWidths'
@@ -102,20 +101,23 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog, Settings or File open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo, like the first button in the Hotbar at the bottom of the Map (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo, like the button beside it (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Vault, the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open) or Pin on Map, clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then the Vault, then what is open under the Dock (On this Map or the Library), then removes an unselected Ruler. In the Library drawer it closes that at once, after anything open in it (a menu, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Vault, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open) or Pin on Map, clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then the Vault, then On this Map, then removes an unselected Ruler. Unsaved edits are asked about first' },
       { keys: 'Click outside Settings or File', action: 'Close it and nothing else: the click does nothing on the Map or in a panel. The Dock stays in reach: the same button closes it too, and another opens its own in its place' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
-      { keys: 'L', action: 'Open or close the Vault, or unfold it when it is folded (also its button in the Dock at the top right): a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All, a dot marking one with filters on; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
+      { keys: 'L', action: 'Open or close the Vault, or unfold it when it is folded (also its button in the Dock at the top right): a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All, a dot marking one with filters on; Built-in marks the Spells that come with the app. After the line come your Feature Templates, the Marker Textures, and Import and export with the Library folder. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
       { keys: 'J', action: 'Open the Vault at your Notes, or go there from another section; close it when they show, or unfold it when it is folded. The Notes are the tree of your Notes folder; without one, Choose Notes folder there picks it' },
       { keys: 'Fold button (Vault)', action: 'Fold the Vault to its title bar, or unfold it, where it is; L and J unfold it too. In a window under 1600 px wide it folds by itself when you open an item from it, and the item opens right under its bar where it fits. Unfolding it moves no window' },
       { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, and any other file opens in its default app; the row clicked there keeps the focus, so F2, Del and Ctrl+Z are for the tree, unless the Vault folds: then the Note has it' },
-      { keys: 'Search and Filters (Vault)', action: 'Search the section that shows, or everything in All: Notes and files by name or folder, Stat Blocks by name or type, Spells by name, shape, damage type or source, Lair Actions by name or what happens, Conditions by name or description. The best match of the name comes first. In All each kind shows its first few; Show more lists the rest. Stat Blocks and Spells have Filters, for their own section only; they last until the app restarts, also while the Vault is closed, and are not those of the Library drawer. Esc in the search clears it first' },
+      { keys: 'Search and Filters (Vault)', action: 'Search the section that shows, or everything in All: Notes and files by name or folder, Stat Blocks by name or type, Spells by name, shape, damage type or source, Lair Actions by name or what happens, Conditions by name or description. The best match of the name comes first. In All each kind shows its first few; Show more lists the rest. Stat Blocks and Spells have Filters, for their own section only; they last until the app restarts, also while the Vault is closed. Esc in the search clears it first' },
       { keys: 'Enter (Vault, Spell search)', action: 'In the Spells section, place the top result, as its Place does. With the search empty this Project’s recent Spells come first' },
+      { keys: '+ beside the search (Vault)', action: 'Make a new Stat Block, Spell, Lair Actions, Custom Condition or Feature Template, by the section that shows: its editor opens in the Reading window, and never makes way for another item once you typed something. After Save it shows its card there, and its row in the section' },
+      { keys: 'Reload beside the search (Vault)', action: 'Read library.json again after editing it, and try the Token Images that failed once more. Also at Import and export' },
+      { keys: 'Add to Lair on a row (Vault, Lair Actions)', action: 'Copy those lair actions into this Project’s Lair. The Stat Blocks that have some are listed there too' },
+      { keys: 'Import and export (Vault)', action: 'Bring Stat Blocks and Spells in from Open5e or files, and export the Library, or only the Stat Blocks you tick: Choose Stat Blocks puts a tick on each row of their section, where Tick all shown ticks what the search and filters show, and Done brings you back to Export…' },
       { keys: 'Place on a row (Vault)', action: 'Place a Stat Block or Spell: then click the Map, for a Stat Block as often as you want Tokens; Esc stops. Meanwhile the Vault and the Item windows fade, and clicks go through them to the Map' },
       { keys: 'Pin on Map on a Note or image (Vault)', action: 'Pin it where you click the Map next, as a Note Pin, which only you see; Esc cancels, as does opening another Project or Notes folder. There once a Map is open. Meanwhile the Vault and the Item windows fade, and clicks go through them to the Map' },
       { keys: 'Drag a Stat Block’s row onto the Map (Vault)', action: 'Place one Token where you drop it; a circle shows where it lands. Hold Shift as you drop it: Off-Grid. The tool in hand stays' },
       { keys: 'Esc (Vault)', action: 'Close the Reading window, then the Vault; windows kept open stay. While you place something, Esc ends only that' },
-      { keys: 'Library button (Dock)', action: 'Open or close the Library drawer under the Dock, to make, edit, import and delete what the Vault lists. One thing at a time is open under the Dock; a selected Area covers it until you deselect it' },
       { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in the Reading window, Shift+Enter in one that is kept open, Ctrl+Enter or Place places a Stat Block or Spell, Esc or a click outside closes. Works while editing a Note too' },
       { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note or Library item in the Reading window / in a window that is kept open, a Note at its heading, or at the line for a text hit; one already open comes to the front. A click on a row does as Enter, Shift+click or Ctrl+click as Shift+Enter' },
       { keys: 'Ctrl+Enter or Place (search)', action: 'Close the search and place the picked Stat Block or Spell, as Place in the Vault does: then click the Map, Esc cancels. On anything else Ctrl+Enter does nothing' },
@@ -141,7 +143,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there, or a PC\'s Character Sheet, to read; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot near the top right, clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window; in the Reading window also to the Notes opened there before), Open in Obsidian (in an Obsidian vault), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ go back and forward too: in the window you work in, else the one under the pointer; the keys, right after a click in the Notes tree, in the window that opened' },
       { keys: 'Keep open or double-click the title bar (Item window)', action: 'Keep the window: the next item then opens beside it, and Esc on the Map leaves it. Click Keep open again to let the next item replace it' },
       { keys: 'Esc (Item window)', action: 'Close the Item window that has focus, kept open or not (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card. While you place something, or draw or drag on the Map, Esc ends only that and every window stays' },
-      { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from the Vault, Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first.' },
+      { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions, Condition or Feature Template opened from the Vault, Search all or a Library reference shows its card; Edit swaps in its editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first, as do another Project and another Library folder. A new item is only its editor until you save it, and Cancel or Esc closes that' },
+      { keys: 'Duplicate / the bin (Item window of a Library item)', action: 'Add a copy of a Stat Block, to make a variant, and open it / delete the item from the Library, after a second click: what is on the Map or in a Project keeps its own copy' },
+      { keys: 'Icon… and ↺ (Item window of a Condition)', action: 'Upload a PNG, WebP or JPEG as its Condition Icon / go back to the built-in one, or a Custom Condition’s two letters' },
       { keys: 'Click a link / Ctrl+click a link (Item window)', action: 'Open the linked Note or image in the same window, at the heading the link names (Back returns) / in a window that is kept open. A Note already open in another window comes to the front there' },
       { keys: 'Show to players / Hide (Item window header)', action: 'Show the Note or image in the Table View window as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
       { keys: 'Show HP and AC (shown card on the Map)', action: 'Next to Hide on a shown card whose Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
@@ -229,18 +233,18 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click (Effect Marker tool)', action: 'Place an Effect Marker at the default size. Then you are back in Select with it selected' },
       { keys: 'Alt while placing an Effect Marker', action: 'Keep the tool: held as you let go, the Effect Marker tool stays active to place another' },
       {
-        keys: 'Spell search (Vault, Spells section, or Library drawer, Spells tab)',
-        action: 'Type in the search over the Spells to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Search all (Ctrl+Space) places a Spell by its name too. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then closes the Vault (after the Reading window) or the Library',
+        keys: 'Spell search (Vault, Spells section)',
+        action: 'Type in the search over the Spells to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Search all (Ctrl+Space) places a Spell by its name too. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then closes the Vault (after the Reading window)',
         detail: 'Searches the SRD 5.1 spells with an area plus your Library\'s Spells. Cones and lines start at the selected Token, or in Combat at the Token whose turn it is; otherwise everything follows the mouse.',
       },
       {
         keys: 'Texture (editing a Spell)',
-        action: 'The moving outline of the Spell\'s Effect Markers on both screens: From damage type (chosen in the Library\'s Textures tab), Built-in (any of the ten, in its original colour or yours) or Own (a PNG you upload). Darkness and Fog Cloud come with Darkness and Smoke',
+        action: 'The moving outline of the Spell\'s Effect Markers on both screens: From damage type (chosen in the Vault\'s Marker Textures), Built-in (any of the ten, in its original colour or yours) or Own (a PNG you upload). Darkness and Fog Cloud come with Darkness and Smoke',
         detail: 'Back at From damage type it stays so, also when you open an older Project with another texture for the Spell.',
       },
       {
-        keys: 'Texture and ↺ (Library drawer, Textures tab)',
-        action: 'The moving outline of every Effect Marker of a damage type: any built-in one, or Your upload, which stays in the list while you use a built-in one. ↺ goes back to the default and deletes the upload',
+        keys: 'Texture and ↺ (Item window of a Marker Texture)',
+        action: 'The moving outline of every Effect Marker of a damage type, opened from the Vault\'s Marker Textures: any built-in one, or Your upload, which stays in the list while you use a built-in one. ↺ goes back to the default and deletes the upload',
         detail: 'The default stays, also when you open an older Project with another texture for that damage type.',
       },
       { keys: 'Click an Effect Marker in the list', action: 'Select it; its controls show above the Hotbar until you take another tool, whose options then show there. During Map Pieces, Calibrate, Place Token and Place Area their options stay there instead' },
@@ -255,13 +259,13 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Drag (Ruler)', action: 'Measure a distance; each end snaps to the nearest Square centre, corner or edge midpoint. Every second diagonal Square counts 10 ft, and a started Square counts whole; players see it at once, over Fog too, with a bar every 15 ft. Shift: Off-Grid, in a straight line to 0.1 ft. Then you are back in Select with the Ruler selected; a new one replaces it' },
       { keys: 'Drag its end / its line (Select)', action: 'Change its length and direction (click the Ruler first to select it) / move all of it in half Squares. Shift: Off-Grid' },
-      { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, and an unselected one once it has nothing else to do and no Reading window, Vault or drawer to close; opening another Map also removes it' },
+      { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, and an unselected one once it has nothing else to do and no Reading window, Vault or On this Map to close; opening another Map also removes it' },
     ],
   },
   {
     title: 'Tokens',
     rows: [
-      { keys: 'Place (Vault, Library)', action: 'Pick a Stat Block to place Tokens of; or drag its row from the Vault onto the Map for one Token' },
+      { keys: 'Place (Vault)', action: 'Pick a Stat Block to place Tokens of; or drag its row onto the Map for one Token' },
       { keys: 'Click (Place Token)', action: 'Place a Token; each click places another. Shift: Off-Grid. Esc stops' },
       { keys: 'Drag a Token (Select)', action: 'Move it; Shift: Off-Grid. A readout above it shows its speeds and how far it moves' },
       { keys: 'Click (Path)', action: 'With one Token selected, add a waypoint from where it is (snapped to Square centres; free points for an Off-Grid Token). Without one, select the Token clicked. A readout above the Token shows its speeds (amber once passed, red past double) and the feet' },
@@ -363,11 +367,6 @@ export function App() {
   const [newAreaInverse, setNewAreaInverse] = useState(false)
   /** Bumped by Ctrl+Space to open the search afresh; 0 while it is closed. */
   const [noteSearch, setNoteSearch] = useState(0)
-  /** The Library filters, kept while the drawer is closed and cleared when the app restarts (ADR-0023). */
-  const [libraryFilters, setLibraryFilters] = useState<LibraryFilters>(NO_FILTERS)
-  /** The drawer's tab and the Spells filters, kept like the Library filters until the app restarts (ADR-0031). */
-  const [libraryTab, setLibraryTab] = useState<LibraryTab>('statBlocks')
-  const [spellFilters, setSpellFilters] = useState<SpellFilters>(NO_SPELL_FILTERS)
   /** The room between the panels, to tell where the Hotbar stands. */
   const [mapArea, setMapArea] = useState({ left: 0, width: 0 })
   const mapAreaRef = useRef<HTMLDivElement>(null)
@@ -383,10 +382,10 @@ export function App() {
   const [placingEffect, setPlacingEffect] = useState<PlacingEffect | null>(null)
   const placingEffectRef = useRef(placingEffect)
   placingEffectRef.current = placingEffect
-  /** The filters of the Vault's sections (#397), kept likewise and apart from the drawer's. */
+  /** The filters of the Vault's sections (#397), kept while it is closed and cleared when the app restarts (ADR-0023). */
   const [vaultFilters, setVaultFilters] = useState<VaultFilters>(NO_VAULT_FILTERS)
   /** The Library as last read: its Spells for the Spell search and Stat Blocks' "place" buttons (ADR-0022), all of it for Library references (#327). */
-  const [library, setLibrary] = useState<LibraryView | null>(null)
+  const { library, setLibrary, show: showLibrary, reload: reloadLibrary, imageFailures } = useLibrary(setError)
   const librarySpells = useMemo(() => library?.spells ?? [], [library])
   const newAreaInverseRef = useRef(newAreaInverse)
   newAreaInverseRef.current = newAreaInverse
@@ -436,28 +435,19 @@ export function App() {
     const r = await switchProject(() => api.chooseNotesFolder().then((r): DispatchResponse => (r.ok ? { ok: true, result: r.value ? {} : { canceled: true } } : r)))
     if (!r.ok) setError(r.error)
   }, [switchProject])
-  /** The editor open in the Library drawer has unsaved edits. */
-  const libraryUnsaved = useRef(false)
-  const setLibraryUnsaved = useCallback((unsaved: boolean) => void (libraryUnsaved.current = unsaved), [])
-  const leaveLibraryEdits = useCallback(() => leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'), [ask])
-  /** The question asked before the Library drawer closes: about its editor's edits. */
-  const askToLeave = useCallback(async () => !libraryUnsaved.current || leaveLibraryEdits(), [leaveLibraryEdits])
   /** What is open where, and how wide (panelArrangement.ts). */
-  const { panels, panelsRef, widthsKnown, arrange, toggleDrawer, toggleOnThisMap, openFogEdge } = usePanelArrangement(status, askToLeave)
-  const libraryOpen = panels.drawer === 'library'
-  /** Bumped after each switch to another Library folder, so an open Library drawer starts afresh on it. */
-  const [librarySwitches, setLibrarySwitches] = useState(0)
+  const { panels, panelsRef, widthsKnown, arrange } = usePanelArrangement(status)
   /**
-   * Lets the DM pick another Library folder, from Settings or the Library drawer, first asking about unsaved edits in the
-   * drawer and in every Item window with a Library item: they belong to the Library that goes. Notes stay as they are.
+   * Lets the DM pick another Library folder, from Settings or the Vault, first asking about unsaved edits in every Item
+   * window with a Library item: they belong to the Library that goes. Notes stay as they are.
    */
   const chooseLibraryFolder = async () => {
-    if ((libraryUnsaved.current || itemWindowsLibraryUnsaved()) && !(await leaveLibraryEdits())) return
+    if (itemWindowsLibraryUnsaved() && !(await leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'))) return
     const r = await api.chooseLibraryFolder()
     if (!r.ok) return setError(r.error)
     if (r.library.folder === library?.folder) return
-    setLibrary(r.library)
-    setLibrarySwitches((n) => n + 1)
+    setItemWindows(closeOnLibrarySwitch)
+    showLibrary(r.library)
   }
   /** Show to players closes the Note's window, leaving only its Handout outline (#329). */
   const closeShownNote = useCallback((path: string) => void closeItemWindows(path), [closeItemWindows])
@@ -690,9 +680,6 @@ export function App() {
     }),
     [placingArea],
   )
-  // The Library: read on start, when the Vault opens and when the Library drawer closes; while the drawer is open it passes
-  // up each Library it loads or changes, so what is edited there is found at once.
-  const libraryChanged = useCallback((changed: LibraryView) => setLibrary(changed), [])
   // Opening a Project adds what it holds to the Library (ADR-0036): say how many, reload, and ask about clashes.
   const [intake, setIntake] = useState<LibraryIntake | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -703,26 +690,25 @@ export function App() {
         setIntake(next.clashes.length ? next : null)
         void api.loadLibrary().then((r) => r.ok && setLibrary(r.library))
       }),
-    [],
+    [setLibrary],
   )
   useEffect(() => {
     if (!notice) return
     const t = setTimeout(() => setNotice(null), 6000)
     return () => clearTimeout(t)
   }, [notice])
+  // The Library is read on start, without its Token Images and quietly, and again each time the Vault opens.
+  useEffect(() => void api.loadLibrary().then((r) => r.ok && setLibrary(r.library)), [setLibrary])
   useEffect(() => {
-    if (libraryOpen) return
-    let current = true
-    void api.loadLibrary().then((r) => {
-      if (!current) return
-      if (!r.ok) return vault.open ? setError(r.error) : undefined
-      setLibrary(r.library)
-      if (vault.open) void prepareLibraryImages(r.library, { stopped: () => !current, stored: setLibrary })
-    })
-    return () => {
-      current = false
-    }
-  }, [libraryOpen, vault.open])
+    if (vault.open) void reloadLibrary()
+  }, [vault.open, reloadLibrary])
+  const addToLair = useCallback(({ name, actions }: LairList) => dispatch({ type: 'addLairActions', heading: name, actions }).then((r) => r.ok), [dispatch])
+  // Every change of the Project brings new objects for the same icons and textures, and must not draw the Vault's rows again.
+  const [iconsKey, texturesKey] = [JSON.stringify(model?.fiveEIcons ?? {}), JSON.stringify(model?.markerTextures.damageTypes ?? {})]
+  const shelf = useMemo<LibraryShelf>(
+    () => ({ library, imageFailures, fiveEIcons: JSON.parse(iconsKey), damageTypeTextures: JSON.parse(texturesKey), onChange: showLibrary, onAddToLair: addToLair, onError: setError }),
+    [library, imageFailures, iconsKey, texturesKey, showLibrary, addToLair],
+  )
   const libraryRefs = useMemo<LibraryRefs>(
     () => ({
       entries: library ? libraryEntries(library) : [],
@@ -742,9 +728,9 @@ export function App() {
     setTool('token')
   }, [])
 
-  /** Before placing something picked over the Map: as opening the drawer does, or the first Esc would close that menu and not end the placing. */
+  /** Before placing something picked over the Map, or the first Esc would close that menu and not end the placing. */
   const leaveFogEdge = useCallback(() => arrange((now) => (now.panel === 'fogEdge' ? closePanel(now) : now)), [arrange])
-  /** Place on a row of Search all (#343) or the Vault (#396): what the Library drawer's Place does. */
+  /** Place on a row of Search all (#343) or the Vault (#396). */
   const placeEntry = useCallback(
     (entry: PlaceableEntry) => {
       leaveFogEdge()
@@ -887,11 +873,10 @@ export function App() {
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
       const esc = e.key === 'Escape'
       const closesFogEdge = esc && !!target.closest('.fog-edge-menu')
-      const inDrawer = esc ? target.closest<HTMLElement>('.library-drawer') : null
       const inVault = target.closest<HTMLElement>('.vault')
       // The confirm dialog keeps every key: Ctrl+Space, J or L must not open something over a question.
       if (askingRef.current) return
-      // One press, one thing: something inside a window or drawer (a completion list, a menu) took this Esc, or it is held.
+      // One press, one thing: something inside a window (a completion list, a menu) took this Esc, or it is held.
       if (esc && (e.defaultPrevented || e.repeat)) return
       // Ctrl+Space (never a bare Space) opens the search, from text fields and the Note editor too.
       if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
@@ -911,7 +896,7 @@ export function App() {
       const inField = !!target.closest('input, textarea, select, [contenteditable="true"]')
       // A search field with text in it is cleared first, by the browser.
       const filledSearch = target.matches('input[type=search]') && !!(target as HTMLInputElement).value
-      const escFocus: EscFocus = target.closest('.item-window') ? 'window' : inVault || inDrawer ? (filledSearch ? 'filled search' : inVault ? 'vault' : 'drawer') : inField && !closesFogEdge ? 'field' : 'map'
+      const escFocus: EscFocus = target.closest('.item-window') ? 'window' : inVault ? (filledSearch ? 'filled search' : 'vault') : inField && !closesFogEdge ? 'field' : 'map'
       const escTakenBy = escTaker(escFocus)
       if (esc ? !escTakenBy : inField && !undoOnSlider) return
       // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
@@ -934,26 +919,18 @@ export function App() {
         arrange(closePanel)
       } else if (esc) {
         const drawingPath = toolRef.current === 'path' && busy
-        if (inDrawer && escTakenBy === 'drawer') {
-          if (panelsRef.current.drawer) void toggleDrawer(panelsRef.current.drawer)
-          return
-        }
-        // Placing a Spell found in the Spell search keeps the search, and the next Esc closes the drawer or the Vault.
-        const searchedIn = inDrawer ?? inVault
-        if (searchedIn) {
+        // Placing a Spell found in the Spell search keeps the search, and the next Esc closes the Vault.
+        if (inVault) {
           e.preventDefault()
-          searchedIn.focus()
+          inVault.focus()
         }
         viewRef.current?.cancelDraft()
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
-        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, { floating: escCloses(), panel: !!panelsRef.current.panel || !!panelsRef.current.drawer })
+        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, { floating: escCloses(), panel: !!panelsRef.current.panel })
         if (closes === 'ruler' && m?.ruler) dispatch({ type: 'clearRuler' })
         if (closes === 'floating') closeByEsc(null)
-        if (closes === 'opened') {
-          if (panelsRef.current.panel) arrange(closePanel)
-          else if (panelsRef.current.drawer) void toggleDrawer(panelsRef.current.drawer)
-        }
+        if (closes === 'opened') arrange(closePanel)
         setTool(after.tool)
         setCalibrationPoints([])
         setSelection(after.selection)
@@ -1019,7 +996,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected, toggleDrawer, panelsRef, arrange, escCloses, closeByEsc, toggleVault])
+  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected, panelsRef, arrange, escCloses, closeByEsc, toggleVault])
 
   useEffect(() => {
     if (!error) return
@@ -1094,7 +1071,6 @@ export function App() {
     onThisMap: under === 'onThisMap',
     tracker: panels.tracker.open,
     vault: vault.open,
-    library: under === 'library',
     settings: openDialog === 'settings',
     file: openDialog === 'file',
     help: openDialog === 'help',
@@ -1105,10 +1081,9 @@ export function App() {
       setOpenDialog(null)
       if (inDock[place]) return
     }
-    if (place === 'onThisMap') void toggleOnThisMap()
+    if (place === 'onThisMap') arrange(toggleOnThisMap)
     else if (place === 'tracker') arrange(toggleTracker)
     else if (place === 'vault') toggleVault()
-    else if (place === 'library') void toggleDrawer(place)
     else setOpenDialog((open) => (open === place ? null : place))
   }
 
@@ -1137,6 +1112,7 @@ export function App() {
       <LibrarySpellsContext.Provider value={librarySpells}>
       <PlaceSheetSpellContext.Provider value={placeSheetSpell}>
       <LibraryRefsContext.Provider value={libraryRefs}>
+      <LibraryChangedContext.Provider value={showLibrary}>
       <MapColoursContext.Provider value={onTheMap}>
       <AnimationsContext.Provider value={animations}>
       <SpellTexturesContext.Provider value={model?.markerTextures.spells ?? NO_TEXTURES}>
@@ -1148,8 +1124,8 @@ export function App() {
             <StatBlockDrop view={mapView} statBlock={dragged} calibration={model.calibration} onDrop={(at, offGrid) => void withTokenImage(dragged).then((placing) => dispatch(placeTokenCommand(placing, at, offGrid)))} />
           )}
         </div>
-        <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} library={library} pcs={model?.pcs ?? []} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => paths.forEach((path) => notesUndo.remember(addedStep(path)))} headerActions={handoutActions} faded={windowsFade}>
-          {vault.open && <Vault vault={vault} entries={libraryRefs.entries} library={library} notes={vaultNotes} filters={vaultFilters} onFiltersChange={setVaultFilters} recentSpells={model?.recentSpells ?? []} onPlace={placeEntry} onDrag={setDraggedId} />}
+        <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} shelf={shelf} pcs={model?.pcs ?? []} ask={ask} onError={setError} onFilesAdded={(paths) => paths.forEach((path) => notesUndo.remember(addedStep(path)))} headerActions={handoutActions} faded={windowsFade}>
+          {vault.open && <Vault vault={vault} entries={libraryRefs.entries} shelf={shelf} notes={vaultNotes} filters={vaultFilters} onFiltersChange={setVaultFilters} recentSpells={model?.recentSpells ?? []} casterName={casterName} placingId={placing?.statBlock.id ?? null} onPlace={placeEntry} onDrag={setDraggedId} onReload={() => void reloadLibrary()} onChooseFolder={() => void chooseLibraryFolder()} />}
         </ItemWindows>
         <div className="frame">
         {model && (panels.tracker.open || detail || model.combat) && (
@@ -1213,39 +1189,12 @@ export function App() {
             )}
             <div className="map-corner">
               <Dock open={inDock} onToggle={toggleInDock} ready={!!model} saveStatus={saveStatusText(status)} saveFails={!!saveError} />
-              {/* One thing at a time. A selected Area covers an open drawer, which stays as it is behind it, unsaved edits and all. */}
-              <div className={`under-dock${under === 'library' ? ' fills' : ''}`}>
+              {/* One thing at a time. A selected Area covers what is open, which shows again after it. */}
+              <div className="under-dock">
                 {underPanel && resizer(underPanel)}
                 {model && under === 'area' && <SelectedAreas model={model} areas={areas} dispatch={dispatch} width={widths.rightPanel} onClose={() => setSelection(emptySelection)} />}
                 {model && under === 'onThisMap' && <OnThisMap model={model} dispatch={dispatch} setSelection={setSelection} width={widths.rightPanel} />}
                 {model && under === 'fogEdge' && <FogEdgeMenu model={model} dispatch={dispatch} onPreview={previewFogEdge} onClose={() => arrange(closePanel)} />}
-                {libraryOpen && (
-                  <div className="drawer-place" hidden={under !== 'library'}>
-                    <LibraryDrawer
-                      key={librarySwitches}
-                      onChooseFolder={() => void chooseLibraryFolder()}
-                      onClose={() => void toggleDrawer('library')}
-                      tab={libraryTab}
-                      onTabChange={setLibraryTab}
-                      filters={libraryFilters}
-                      onFiltersChange={setLibraryFilters}
-                      spellFilters={spellFilters}
-                      onSpellFiltersChange={setSpellFilters}
-                      recentSpells={model?.recentSpells ?? []}
-                      casterName={casterName}
-                      onPlaceSpell={placeSpell}
-                      dispatch={dispatch}
-                      fiveEIcons={model?.fiveEIcons ?? {}}
-                      damageTypeTextures={model?.markerTextures.damageTypes ?? {}}
-                      onLibraryChange={libraryChanged}
-                      onDirtyChange={setLibraryUnsaved}
-                      onPlace={(s) => void placeFromLibrary(s)}
-                      placingId={placing?.statBlock.id ?? null}
-                      shared={library}
-                      width={widths.libraryDrawer}
-                    />
-                  </div>
-                )}
               </div>
               <div className="send-box-slot">
                 {model && <div className="send-box-stack">
@@ -1301,6 +1250,7 @@ export function App() {
       </SpellTexturesContext.Provider>
       </AnimationsContext.Provider>
       </MapColoursContext.Provider>
+      </LibraryChangedContext.Provider>
       </LibraryRefsContext.Provider>
       </PlaceSheetSpellContext.Provider>
       </LibrarySpellsContext.Provider>
@@ -1319,7 +1269,7 @@ export function App() {
                 dispatch={dispatch}
                 onFogEdge={() => {
                   setOpenDialog(null)
-                  void openFogEdge()
+                  arrange(openFogEdge)
                 }}
                 onClose={() => setOpenDialog(null)}
               />

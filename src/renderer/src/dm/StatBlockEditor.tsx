@@ -37,7 +37,7 @@ interface PickedImage {
 }
 
 /**
- * Creates a Stat Block, or edits one, in the Library drawer. Every change is checked the way loading checks the
+ * Creates a Stat Block, or edits one, in an Item window. Every change is checked the way loading checks the
  * Library, and Save stays off while something is wrong, so the Library never becomes unreadable.
  */
 export function StatBlockEditor({
@@ -123,7 +123,7 @@ export function StatBlockEditor({
         void save()
       }}
     >
-      <h3>{statBlock ? `Edit ${statBlock.name}` : 'New Stat Block'}</h3>
+      {statBlock && <h3>{`Edit ${statBlock.name}`}</h3>}
       {text('Name', 'name')}
       <EditorField label="Size">
         <select aria-label="Size" value={draft.size} onChange={(e) => set({ size: e.target.value as StatBlockDraft['size'] })}>
