@@ -396,14 +396,19 @@ export function centredSquare(width: number, height: number, max = 128): { sx: n
   return { sx: Math.floor((width - side) / 2), sy: Math.floor((height - side) / 2), side, size: Math.min(side, max) }
 }
 
+/** Whether a text holds every word of `query`, in any order and ignoring case. */
+export function wordMatcher(query: string): (text: string) => boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return (text) => {
+    const lower = text.toLowerCase()
+    return words.every((w) => lower.includes(w))
+  }
+}
+
 /** The Library panel's search: every word must appear in the name or the type line, ignoring case (ADR-0023). */
 export function searchStatBlocks<T extends StatBlock>(statBlocks: T[], query: string): T[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = statBlocks.filter((s) => {
-    const text = `${s.name}\n${s.type ?? ''}`.toLowerCase()
-    return words.every((w) => text.includes(w))
-  })
-  return matches.sort((a, b) => a.name.localeCompare(b.name))
+  const matches = wordMatcher(query)
+  return statBlocks.filter((s) => matches(`${s.name}\n${s.type ?? ''}`)).sort((a, b) => a.name.localeCompare(b.name))
 }
 
 // ---------------------------------------------------------------- Library filters (ADR-0023)

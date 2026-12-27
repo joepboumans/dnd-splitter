@@ -31,7 +31,7 @@ missing `source` (ADR-0020, ADR-0023).
 - Image: downloaded, shrunk to 512 px WebP into `images/` (ADR-0012).
 - Editor draft: `src/core/statBlockDraft.ts`.
 
-Citations: `src/core/library.ts:26`, `:36`, `:52`, `:383`, `:560`, `:612`, `:687`, `:692`, `:711`, `:920`;
+Citations: `src/core/library.ts:26`, `:36`, `:52`, `:383`, `:565`, `:617`, `:692`, `:697`, `:716`, `:925`;
 `src/core/session/state.ts:78`; `src/main/libraryStore.ts:155`, `:173`.
 
 ## Connected to

@@ -716,6 +716,30 @@ test('what cannot be read: a skipped entry is named under its kind, and with lib
     }
     await expect(vault.getByRole('region', { name: 'Conditions', exact: true }).getByText('skipped')).toHaveCount(0)
 
+    // A search hides none of them, also where it finds nothing of the kind, or nothing at all (#397).
+    const list = await box(vault.locator('.vault-rows'))
+    for (const [query, headings] of [['boss', [/^Stat Blocks 1 of 1$/, /^Spells 0 of \d+$/, /^Lair Actions 0 of 0$/]], ['xyzzy', [/^Stat Blocks 0 of 1$/, /^Spells 0 of \d+$/, /^Lair Actions 0 of 0$/]]] as const) {
+      await vaultSearch(dm).fill(query)
+      await expect(vault.getByRole('heading', { level: 3 })).toHaveText([...headings])
+      let above = list.y
+      const nothing = vault.getByText('Nothing in the Vault matches “xyzzy”.', { exact: true })
+      await expect(nothing).toHaveCount(query === 'xyzzy' ? 1 : 0)
+      if (query === 'xyzzy') above = bottom(await box(nothing))
+      // Said once, not under each kind again.
+      await expect(vault.getByText(/^No .* match/)).toHaveCount(0)
+      for (const [section, skipped] of [['Stat Blocks', '1 Stat Block skipped'], ['Spells', '1 Spell skipped'], ['Lair Actions', '1 Lair Actions skipped']] as const) {
+        const group = vault.getByRole('region', { name: section, exact: true })
+        const line = group.getByText(skipped, { exact: true })
+        await expect(line).toHaveCSS('color', await themeColour(dm, 'danger'))
+        const [head, at] = [await box(group.getByRole('heading')), await box(line)]
+        expect(head.y, `${section} below what is before it`).toBeGreaterThanOrEqual(above)
+        expect(at.y).toBeGreaterThanOrEqual(bottom(head))
+        expect(inside(at, list), `${skipped} in sight`).toBe(true)
+        above = bottom(await box(group))
+      }
+      await shot(dm, `skipped-search-${query}`)
+    }
+
     const folder = await dm.evaluate(() => window.dndSplitter.loadLibrary().then((r) => (r.ok ? r.library.folder : '')))
     writeFileSync(join(folder, 'library.json'), '{ "statBlocks": [')
     await closeVault(dm)
@@ -887,8 +911,25 @@ for (const size of SIZES)
         await expect(vault.getByRole('heading', { level: 3 })).toHaveText(new RegExp(`^${section}`))
         const total = (await listed(vault)).length
         const shut = await box(vault)
-        const dot = () => vaultSection(dm, section).evaluate((el) => getComputedStyle(el, '::after').content)
-        expect(await dot()).toBe('none')
+        /** The dot of the section's button, and where it is on the page; null without one. */
+        const dot = () =>
+          vaultSection(dm, section).evaluate((el) => {
+            const { content, width, height, top, left, backgroundColor } = getComputedStyle(el, '::after')
+            if (content === 'none') return null
+            const at = el.getBoundingClientRect()
+            return { colour: backgroundColor, at: { x: at.x + el.clientLeft + parseFloat(left), y: at.y + el.clientTop + parseFloat(top), width: parseFloat(width), height: parseFloat(height) } }
+          })
+        /** It is 6 px, in `role`'s colour, on the button at the top right corner of its icon. */
+        const expectDot = async (role: string) => {
+          const mark = (await dot())!
+          const [button, icon] = [await box(vaultSection(dm, section)), await box(vaultSection(dm, section).locator('svg'))]
+          expect(mark.colour).toBe(await themeColour(dm, role))
+          expect(mark.at).toMatchObject({ width: 6, height: 6 })
+          expect(inside(mark.at, button)).toBe(true)
+          expect(Math.abs(mark.at.x - right(icon)), 'beside the icon').toBeLessThanOrEqual(2)
+          expect(bottom(mark.at), 'at its top').toBeLessThanOrEqual(icon.y + icon.height / 2)
+        }
+        expect(await dot()).toBeNull()
         await vaultFiltersButton(dm).click()
         const panel = vaultFilters(dm)
         await expect(panel).toBeVisible()
@@ -920,11 +961,11 @@ for (const size of SIZES)
         // Folded away they are still on, and their section's button has a dot, also from another section.
         await vaultFiltersButton(dm).click()
         await expect(panel).toHaveCount(0)
+        await expect(vaultSection(dm, section)).toHaveCSS('background-color', await themeColour(dm, 'accent'))
+        await expectDot('accent-ink')
         await shot(dm, `filtered-${section.toLowerCase().replace(' ', '-')}-${size[0]}`)
         await vaultSection(dm, 'All').click()
-        expect(await dot()).toBe('""')
-        const mark = await vaultSection(dm, section).evaluate((el) => (({ width, height, backgroundColor }) => ({ width, height, backgroundColor }))(getComputedStyle(el, '::after')))
-        expect(mark).toEqual({ width: '6px', height: '6px', backgroundColor: await themeColour(dm, 'accent') })
+        await expectDot('accent')
         await expect(vaultSection(dm, section)).toHaveAttribute('title', /1 filter on/)
         await expect(vault.getByRole('region', { name: section, exact: true }).getByRole('listitem')).toHaveCount(total)
       }

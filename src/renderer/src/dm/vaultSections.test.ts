@@ -81,6 +81,15 @@ describe('the search and filters of the Vault', () => {
     expect(found('All', {}).map(([kind]) => kind)).toEqual(['Stat Block', 'Spell', 'Lair Actions', 'Condition'])
   })
 
+  it('All keeps a kind whose entries could not all be read, hit or not', () => {
+    const skipped = { Spell: [{ index: 0, label: 'Half a Spell', message: '"shape" is missing' }], 'Lair Actions': [] }
+    const groups = vaultGroups(beasts, 'All', { ...FIND_ALL, query: 'wolf' }, skipped)
+    expect(groups.map((g) => [g.kind, g.rows.map((r) => r.title), g.skipped])).toEqual([
+      ['Stat Block', ['Wolf'], []],
+      ['Spell', [], skipped.Spell],
+    ])
+  })
+
   it('narrows a section by its own filters and the search together, and leaves All whole', () => {
     expect(found('Stat Block', { filters })).toEqual([['Stat Block', ['Cat', 'Wolf']]])
     expect(found('Stat Block', { filters, query: 'wo' })).toEqual([['Stat Block', ['Wolf']]])

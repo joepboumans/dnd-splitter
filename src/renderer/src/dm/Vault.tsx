@@ -1,6 +1,6 @@
 import { CastleTurretIcon, DotsSixIcon, MapPinIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
 import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
-import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
+import type { LibraryEntry } from '../../../core/libraryRefs'
 import type { LibraryView } from '../../../shared/api'
 import { FloatingBox } from './FloatingBox'
 import { useFloatingRoom } from './floatingRoom'
@@ -21,6 +21,14 @@ const SEARCHES: Record<VaultSection, { label: string; hint: string }> = {
   Spell: { label: 'Spell search', hint: 'Name, shape, damage or source' },
   'Lair Actions': { label: 'Search Lair Actions', hint: 'Name or what happens' },
   Condition: { label: 'Search Conditions', hint: 'Name or description' },
+}
+
+/** `list`, the same one as long as the names in it are: every change of the Project makes a new list, and must not draw the rows again. */
+function useSameList(list: readonly string[]): readonly string[] {
+  const [kept, setKept] = useState(list)
+  if (kept.length === list.length && kept.every((name, i) => name === list[i])) return kept
+  setKept(list)
+  return list
 }
 
 type ChangeFilters = (change: (now: VaultFilters) => VaultFilters) => void
@@ -55,9 +63,8 @@ export function Vault({ vault, entries, library, filters, onFiltersChange, recen
 } & RowActions) {
   const box = useRef<HTMLElement>(null)
   const [query, setQuery] = useState('')
-  // By what is in it: every change of the Project makes a new list, and must not draw the rows again.
-  const recentKey = JSON.stringify(recentSpells)
-  const find = useMemo<VaultFind>(() => ({ query, filters, recent: JSON.parse(recentKey) as string[] }), [query, filters, recentKey])
+  const recent = useSameList(recentSpells)
+  const find = useMemo<VaultFind>(() => ({ query, filters, recent }), [query, filters, recent])
   const { section } = vault
   // The buttons and the search answer at once, and the rows, maybe hundreds, follow without holding up a frame.
   const listed = useDeferredValue(useMemo(() => ({ section, find }), [section, find]))
@@ -122,19 +129,8 @@ export function Vault({ vault, entries, library, filters, onFiltersChange, recen
   )
 }
 
-/** The entries of a kind that could not be read. A Custom Condition that can't be is not reported anywhere. */
-function Skipped({ kind, library }: { kind: LibraryKind; library: LibraryView }) {
-  switch (kind) {
-    case 'Stat Block':
-      return <SkippedEntries errors={library.entryErrors} one="Stat Block" />
-    case 'Spell':
-      return <SkippedEntries errors={library.spellErrors} one="Spell" />
-    case 'Lair Actions':
-      return <SkippedEntries errors={library.lairActionErrors} one="Lair Actions" many="Lair Actions" />
-    case 'Condition':
-      return null
-  }
-}
+/** The entries of each kind that could not be read. A Custom Condition that can't be is not reported anywhere. */
+const skippedIn = (library: LibraryView) => ({ 'Stat Block': library.entryErrors, Spell: library.spellErrors, 'Lair Actions': library.lairActionErrors })
 
 /** That nothing matches, and why; with filters on, the way to clear them. */
 function NoMatch({ what, query, onClear }: { what: string; query: string; onClear?: () => void }) {
@@ -160,24 +156,26 @@ const Rows = memo(function Rows({ entries, library, section, find, onFiltersChan
   find: VaultFind
   onFiltersChange: ChangeFilters
 } & RowActions) {
-  const groups = useMemo(() => vaultGroups(entries, section, find), [entries, section, find])
+  const groups = useMemo(() => vaultGroups(entries, section, find, library ? skippedIn(library) : {}), [entries, section, find, library])
   const list = useRef<HTMLDivElement>(null)
   const { query, filters } = find
   // What is found starts at its best match.
   useLayoutEffect(() => void list.current?.scrollTo(0, 0), [query, filters])
   const filtered = filtersOn(filters, section) > 0
+  // Said once for All, whose kinds without a hit show only for their skipped entries.
+  const all = section === 'All'
   const narrowed = filtered || query.trim() !== ''
   return (
     <div className="vault-rows" ref={list}>
-      {library && !groups.length && <NoMatch what="Nothing in the Vault matches" query={query} />}
-      {groups.map(({ kind, rows, total }) => (
+      {library && all && groups.every((g) => !g.rows.length) && <NoMatch what="Nothing in the Vault matches" query={query} />}
+      {groups.map(({ kind, rows, total, skipped }) => (
         <section key={kind} aria-label={SECTION_NAMES[kind]}>
           <h3>
             {SECTION_NAMES[kind]} <span>{narrowed ? `${rows.length} of ${total}` : rows.length}</span>
           </h3>
-          {library && <Skipped kind={kind} library={library} />}
+          <SkippedEntries errors={skipped} one={kind} many={SECTION_NAMES[kind]} />
           {total === 0 && library && !library.error && <p className="muted small">None yet. Make or import some in the Library.</p>}
-          {total > 0 && !rows.length && <NoMatch what={`No ${kind} ${kind === 'Lair Actions' ? 'match' : 'matches'}`} query={query} onClear={filtered ? () => onFiltersChange((now) => withoutFilters(now, section)) : undefined} />}
+          {!all && total > 0 && !rows.length && <NoMatch what={`No ${kind} ${kind === 'Lair Actions' ? 'match' : 'matches'}`} query={query} onClear={filtered ? () => onFiltersChange((now) => withoutFilters(now, section)) : undefined} />}
           <ul className="list vault-list">
             {rows.map((row) => (
               <Row key={row.entry.id} row={row} {...actions} />

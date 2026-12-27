@@ -1,6 +1,6 @@
 // The Vault (GLOSSARY, ADR-0038, #396): what each of its sections lists and finds (#397), and where it first opens. Pure; Vault.tsx draws
 // it, and useItemWindows holds it beside the Item windows, which it is stacked with.
-import { activeFilterCount, filterStatBlocks, NO_FILTERS, searchStatBlocks, type LibraryFilters, type Spell } from '../../../core/library'
+import { activeFilterCount, filterStatBlocks, NO_FILTERS, searchStatBlocks, wordMatcher, type LibraryEntryError, type LibraryFilters, type Spell } from '../../../core/library'
 import { searchLairActions } from '../../../core/libraryLairActions'
 import { LIBRARY_KINDS, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellKey, spellTitle, type SpellFilters } from '../../../core/spells'
@@ -93,12 +93,15 @@ function aboutOf(entry: LibraryEntry): string {
 
 /** The Conditions with every word of `query` in their name or description, ignoring case, A to Z. */
 function searchConditions(conditions: Extract<LibraryEntry, { kind: 'Condition' }>[], query: string) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return conditions.filter((c) => words.every((w) => `${c.name}\n${c.description ?? ''}`.toLowerCase().includes(w))).sort(byName)
+  const matches = wordMatcher(query)
+  return conditions.filter((c) => matches(`${c.name}\n${c.description ?? ''}`)).sort(byName)
 }
 const byName = (a: LibraryEntry, b: LibraryEntry) => a.name.localeCompare(b.name)
 
-/** The items of `kind` that `find` finds, in the order the Library drawer's search lists them, from the same rules. */
+/**
+ * The items of `kind` that `find` finds. Stat Blocks and Spells by the Library drawer's rules and in its order; Lair Actions
+ * by its rules, but A to Z, where it has them as the file does. Conditions the drawer does not search: theirs are the Vault's own.
+ */
 function found(entries: readonly LibraryEntry[], kind: LibraryKind, { query, filters, recent }: VaultFind): LibraryEntry[] {
   /** Searches the kind's own objects, and gives back the entries they came from. */
   const via = <T extends object>(own: (e: LibraryEntry) => T | null, search: (all: T[]) => T[]) => {
@@ -122,13 +125,15 @@ export interface VaultGroup {
   rows: VaultRow[]
   /** How many items of the kind there are, found or not. */
   total: number
+  /** Its entries that could not be read. */
+  skipped: readonly LibraryEntryError[]
 }
 
 /**
  * What `section` lists of what `find` finds, each kind a group of its own. All has every kind, whatever the filters of
- * their own sections; while searching only those with a hit.
+ * their own sections; while searching only those with a hit or with `skipped` entries, which are named whatever it finds.
  */
-export function vaultGroups(entries: readonly LibraryEntry[], section: VaultSection, find: VaultFind = FIND_ALL): VaultGroup[] {
+export function vaultGroups(entries: readonly LibraryEntry[], section: VaultSection, find: VaultFind = FIND_ALL, skipped: Partial<Record<LibraryKind, readonly LibraryEntryError[]>> = {}): VaultGroup[] {
   // By name: comparing every Spell with every other takes long in a large Library.
   const namesakes = new Map<string, Spell[]>()
   for (const e of entries) if (e.kind === 'Spell') namesakes.set(spellKey(e.name), [...(namesakes.get(spellKey(e.name)) ?? []), e.spell])
@@ -141,8 +146,8 @@ export function vaultGroups(entries: readonly LibraryEntry[], section: VaultSect
   }
   const all = section === 'All'
   return (all ? LIBRARY_KINDS : [section])
-    .map((kind) => ({ kind, rows: found(entries, kind, all ? { ...find, filters: NO_VAULT_FILTERS } : find).map(rowOf), total: entries.filter((e) => e.kind === kind).length }))
-    .filter((g) => !all || !searching || g.rows.length > 0)
+    .map((kind) => ({ kind, rows: found(entries, kind, all ? { ...find, filters: NO_VAULT_FILTERS } : find).map(rowOf), total: entries.filter((e) => e.kind === kind).length, skipped: skipped[kind] ?? [] }))
+    .filter((g) => !all || !searching || g.rows.length > 0 || g.skipped.length > 0)
 }
 
 /** The Spell that Enter in the Spell search places: the first it lists. */
