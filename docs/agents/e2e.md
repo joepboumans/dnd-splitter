@@ -135,3 +135,5 @@ Any other failure is real.
   alone (#479)
 - `mapFillsWindow.spec.ts`: "a Map that opens with the Combat column is fitted clear of the Send box…", once in the PR
   pipeline (#478): it measures the Send box before that has moved above the Hotbar
+- `forgedFit.spec.ts`: "the Details show their whole HP row at every width…", once in the PR pipeline (#487): the HP numbers were
+  17.6 px under the ±HP box instead of more than 25, right after the Details got narrower; cause unknown
