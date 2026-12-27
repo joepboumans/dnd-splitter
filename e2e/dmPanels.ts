@@ -92,7 +92,7 @@ export const openNotes = (dm: Page): Promise<Locator> => opened(panelButton(dm, 
 /** Closes the Notes drawer by its button. */
 export const closeNotes = (dm: Page): Promise<void> => closed(panelButton(dm, 'Notes'), notesDrawer(dm))
 
-/** File: the Project file and Import Map. */
+/** The File pop-up under the Dock: the Project file and Import Map. */
 export const fileDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'File' })
 export const openFile = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'File'), fileDialog(dm))
 
@@ -100,7 +100,7 @@ export const openFile = (dm: Page): Promise<Locator> => opened(panelButton(dm, '
 export const settingsPopup = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Settings', exact: true })
 export const openSettings = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Settings'), settingsPopup(dm))
 
-export type SettingsPageName = 'Table View' | 'Appearance'
+export type SettingsPageName = 'Table View' | 'Appearance' | 'Folders' | 'Updates' | 'Guided tour'
 /** The button in Settings that opens a page; `aria-pressed` says whether it is open. */
 export const settingsPageButton = (dm: Page, name: SettingsPageName): Locator =>
   settingsPopup(dm).getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name, exact: true })
@@ -113,6 +113,8 @@ export async function openSettingsPage(dm: Page, name: SettingsPageName): Promis
 }
 export const openTableViewSettings = (dm: Page): Promise<Locator> => openSettingsPage(dm, 'Table View')
 export const openAppearance = (dm: Page): Promise<Locator> => openSettingsPage(dm, 'Appearance')
+/** The Library's part of the Folders page, or the Notes': its path, Choose… and Open folder. */
+export const folderSetting = (dm: Page, name: 'Library folder' | 'Notes folder'): Locator => settingsPage(dm, 'Folders').getByRole('group', { name, exact: true })
 
 export const helpDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Help', exact: true })
 export const openHelp = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Help'), helpDialog(dm))

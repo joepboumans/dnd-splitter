@@ -391,9 +391,6 @@ h4:has(> .fold-bar) { display: grid; grid-template-columns: auto auto 1fr; colum
 .modal h2 { margin-top: 0; font-size: 18px; }
 .modal-body { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .modal-body > * { max-width: 100%; }
-/* A folder's path breaks where it must, so the button after it stays in the dialog. */
-.folder-path { min-width: 0; overflow-wrap: anywhere; }
-.folder-path + button { flex: none; }
 /* A pop-up under the Dock (DockPopup.tsx, #380): over the panels and floating windows, under the search and the tour (90) and
    the modals (100). It ends above the Hotbar and the Send box. */
 .dock-popup-behind { position: fixed; inset: 0; z-index: 79; }
@@ -413,6 +410,17 @@ h4:has(> .fold-bar) { display: grid; grid-template-columns: auto auto 1fr; colum
 /* Rows wrap, a button drops under its field, the Table Display dropdown ellipsizes. */
 .settings-page > :is(.field, .row), .settings-page > :is(.field, .row) .segmented { flex-wrap: wrap; }
 .settings-page > .field select { flex: 1 1 80px; min-width: 0; text-overflow: ellipsis; }
+/* The Folders page: a folder's path breaks where it must, so the buttons after it stay in the page. */
+.folder-setting { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.folder-setting + .folder-setting { margin-top: 10px; }
+.folder-setting > h3 { margin: 0; font-size: 14px; }
+.folder-setting > p { margin: 0; }
+.folder-path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.folder-path ~ button { flex: none; }
+/* File (FilePopup.tsx): the Project and how it is saved, then its buttons two by two. */
+.file-popup { display: flex; flex-direction: column; gap: 10px; width: 340px; max-width: 100%; padding: 14px 16px; overflow-y: auto; }
+.file-popup > p { margin: 0; overflow-wrap: anywhere; }
+.file-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .modal.help { max-width: 760px; max-height: 85vh; display: flex; flex-direction: column; }
 .modal.help .modal-body { overflow-y: auto; min-height: 0; align-items: stretch; gap: 12px; }
 .help-section h3 { margin: 0 0 4px; font-size: 14px; }

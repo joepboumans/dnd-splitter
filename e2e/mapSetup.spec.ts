@@ -105,7 +105,7 @@ test('Map Pieces and Calibrate are in each Map tab’s menu, open their Map and 
     await expect(anywhere('Calibrate')).toHaveCount(0)
     await expect(panel('Polygon')).toBeVisible()
 
-    // Add Map Piece in the File dialog opens Map Pieces with the new piece selected, the Library still open.
+    // Add Map Piece in File opens Map Pieces with the new piece selected, the Library still open.
     const yard = join(await app.evaluate(({ app }) => app.getPath('userData')), 'Yard.png')
     writeFileSync(yard, solidPng(140, 140, [60, 60, 90]))
     await app.evaluate(({ dialog }, filePaths) => {

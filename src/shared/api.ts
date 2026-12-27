@@ -278,6 +278,8 @@ export interface DndSplitterApi {
   setCheckForUpdates(on: boolean): Promise<void>
   /** Checks for a newer version now; a found one downloads and then shows as `updateReady`. */
   checkForUpdates(): Promise<UpdateCheck>
+  /** Shows the Library folder or the open Project's Notes folder in the system's file browser (#405); main knows where each is, so it takes no path. */
+  openFolder(which: 'library' | 'notes'): Promise<NotesResponse>
   /** Quits, installs the downloaded update and opens the app again. */
   restartToInstall(): Promise<void>
   /** Reads the Library again from disk (Reload). The first time, sets up the sample Library if none was picked. */
@@ -429,6 +431,7 @@ export const IPC = {
   setCheckForUpdates: 'dm:set-check-for-updates',
   checkForUpdates: 'dm:check-for-updates',
   restartToInstall: 'dm:restart-to-install',
+  openFolder: 'dm:open-folder',
   loadLibrary: 'library:load',
   chooseLibraryFolder: 'library:choose-folder',
   libraryImageSource: 'library:image-source',
