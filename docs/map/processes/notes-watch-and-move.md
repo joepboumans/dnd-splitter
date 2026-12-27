@@ -25,8 +25,8 @@ to a path that no longer exists.
 
 ## Steps
 
-1. `watchNotes(paths)` → `NotesStore.watch` (poll 300 ms) → `IPC.noteChanged` (`src/main/index.ts:746`; `src/main/notesStore.ts:208`).
-2. Calls that add, move or delete files send `IPC.notesListChanged` (`src/main/index.ts:796`).
+1. `watchNotes(paths)` → `NotesStore.watch` (poll 300 ms) → `IPC.noteChanged` (`src/main/index.ts:748`; `src/main/notesStore.ts:208`).
+2. Calls that add, move or delete files send `IPC.notesListChanged` (`src/main/index.ts:798`).
 3. `NotesStore.move` renames and `rewriteLinks` in every `.md` (`src/main/notesStore.ts:159`; `src/core/noteLinks.ts:132`).
 4. DM View dispatches `moveNotePins`; Session moves pins in every Map, undo step and Sent Handout
    (`src/renderer/src/dm/App.tsx:784`; `src/core/session/index.ts:891`).

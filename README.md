@@ -109,7 +109,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    and Conditions. Search the section you are in, or everything in All (which shows the first few of each kind, and the rest with **Show more**), and narrow the Stat Blocks and Spells with
    **Filters**. Click a row to read it, press **Place** and click the Map, or drag a Stat Block's row onto the Map. In a
    window under 1600 px wide the Vault folds to its title bar when you open an item; its fold button, or L, unfolds it.
-   The Vault and the windows you opened from it are saved in the Project, and are back when you open it, also on another computer.
+   The Vault and all open Item windows, such as a Note's or a PC's Character Sheet, are saved in the Project, and are back when you open it, also on another computer.
    **Notes** (J opens the Vault there) shows this Project's Notes folder, a folder of Markdown files such as an Obsidian vault: click a Note to read
    and edit it, and pin it to a spot on the Map with **Pin on Map** or by dragging it there. Right-click for New Note, Rename, Move to…,
    Delete, Add files here… and Import from Notion…. Only you see Notes and their pins, until you show one to players. The

@@ -28,7 +28,7 @@ display, or the choice is asked again. The DM is asked to pick only once they wa
 1. `placeTableViewWindow` → `decideTableDisplay` (`src/main/index.ts:348`; `src/main/displays.ts:16`).
 2. `syncDisplayResolution` → `tableScaleResolution` → `setDisplay`, autosave (`src/main/index.ts:337`; `src/main/displays.ts:35`).
 3. Show / hide: `showTableViewWindow`, `hideTableViewWindow` (`src/main/index.ts:367`, `:375`).
-4. `display-added` / `-removed` / `-metrics-changed` re-run placement or resync (`src/main/index.ts:1153`).
+4. `display-added` / `-removed` / `-metrics-changed` re-run placement or resync (`src/main/index.ts:1155`).
 
 ## If you change this
 

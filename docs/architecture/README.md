@@ -510,7 +510,9 @@ sequenceDiagram
   DM->>Main: invoke importMap()
   Main->>Main: showOpenDialog(image or .dd2vtt) and read bytes
   Main->>Session: session.emptyProject() (keeps the display settings), dispatch(importImageMap or importDd2vtt)
-  Main->>Main: showSaveDialog, then replaceSession()
+  Main->>Main: showSaveDialog
+  Main->>Session: dispatch(arrangeWindows) with the Window arrangement of the empty Project, whose windows stay (#401)
+  Main->>Main: replaceSession()
   Main-->>DM: model:dm and app:status
   Main-->>Player: black until Send
 

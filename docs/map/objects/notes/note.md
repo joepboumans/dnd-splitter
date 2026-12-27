@@ -29,8 +29,8 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   symlinks, wherever a file is written with content or opened in another app.
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
-- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:100`; what Esc closes, `:128`;
-  stacking, `:57`; a renamed or deleted Note, `:161`) and `src/renderer/src/dm/ItemWindows.tsx:75` (`useItemWindows`: every
+- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:104`; what Esc closes, `:132`;
+  stacking, `:60`; a renamed or deleted Note, `:165`) and `src/renderer/src/dm/ItemWindows.tsx:75` (`useItemWindows`: every
   way to open or close one, asking about unsaved edits). They show Library items and Character Sheets too. A new one opens in a free spot
   (`src/renderer/src/dm/freeSpot.ts`, [DM View](../screens/dm-view.md)).
 - The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:165`): it opens, makes, renames, moves, deletes and
@@ -50,7 +50,7 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:292`;
-`src/core/session/index.ts:1094`; `src/main/index.ts:448`, `:739`, `:749`, `:796`, `:813`.
+`src/core/session/index.ts:1094`; `src/main/index.ts:448`, `:741`, `:751`, `:798`, `:815`.
 
 ## Connected to
 

@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-27 3db7dae
+status: verified: 2026-12-27 19868fa
 title: Dispatch
 description: "A Command from the DM View through Session to both screens, then autosave."
 consumes: [../objects/project/session.md]
@@ -37,7 +37,7 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
    `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:407`–`:409`, `:124`, `:178`).
    `arrangeWindows` comes over its own channel, `dm:arrange-windows`, with the number of the Project it is of; main drops one of an
-   earlier Project, and saves the rest without a broadcast (#401).
+   earlier Project, and saves the rest without a broadcast (#401; `src/main/index.ts:417`–`:423`, `src/preload/index.ts:58`, `src/shared/api.ts:477`).
 7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:621`).
 
 ## If you change this

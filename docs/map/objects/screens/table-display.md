@@ -27,7 +27,7 @@ normal window. Table Scale needs the panel's real pixels, so Electron's scaled s
 - Identify: `identifyDisplays` (`src/main/identify.ts`) numbers each screen.
 - Choice saved in settings as `playerDisplayId` (a stored key, so it keeps its old name), never in a Project.
 
-Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:82`, `:269`, `:348`, `:1153`.
+Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:82`, `:269`, `:348`, `:1155`.
 
 ## Connected to
 
