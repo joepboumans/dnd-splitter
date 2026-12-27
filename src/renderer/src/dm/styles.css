@@ -1109,6 +1109,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 /* A long list stays smooth: only the rows in sight are laid out and drawn, each as tall as the next. */
 .vault-list li { height: 30px; content-visibility: auto; contain-intrinsic-height: 30px; padding: 0 2px 0 6px; }
 .vault-list li:hover { background: var(--panel-2); }
+.vault-more { margin: 4px 6px 6px; }
 .vault-list li > svg { flex: none; }
 .vault-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0; border: 0; background: none; text-align: left; }
 .vault-row:focus-visible { outline-offset: -2px; }

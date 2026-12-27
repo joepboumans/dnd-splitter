@@ -33,11 +33,11 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
   which also opens it (`dm:open-folder`, `src/main/index.ts:862`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:465`), which first
   asks about unsaved edits in the drawer and in the Item windows with a Library item.
 - Import cycle: `library.ts` ↔ `libraryLairActions.ts`.
-- Filters and search: `searchStatBlocks`, `filterStatBlocks`, `LibraryFilters` (ADR-0023), used by the Library drawer and,
+- Filters and search: `searchStatBlocks`, `byNameMatch`, `filterStatBlocks`, `LibraryFilters` (ADR-0023), used by the Library drawer and,
   through `vaultGroups` (`src/renderer/src/dm/vaultSections.ts`), by the Vault window (#397). Both show `LibraryFiltersPanel.tsx`; `App`
   holds the filters of each in memory.
 
-Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:488`, `:534`, `:792`; `src/main/libraryStore.ts:83`, `:90`,
+Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:505`, `:551`, `:809`; `src/main/libraryStore.ts:83`, `:90`,
 `:104`, `:215`, `:389`, `:427`, `:573`; `src/main/index.ts:632`, `:635`, `:667`, `:949`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
 
 ## Connected to

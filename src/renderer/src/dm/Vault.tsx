@@ -1,6 +1,6 @@
 import { CastleTurretIcon, DotsSixIcon, MapPinIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
 import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
-import type { LibraryEntry } from '../../../core/libraryRefs'
+import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
 import type { LibraryView } from '../../../shared/api'
 import { FloatingBox } from './FloatingBox'
 import { useFloatingRoom } from './floatingRoom'
@@ -10,7 +10,7 @@ import { DOUBLE_CLICK_MS } from './MapView'
 import { isPlaceable, type PlaceableEntry } from './noteMatch'
 import { SkippedEntries } from './SkippedEntries'
 import { pastDragThreshold } from './tools/context'
-import { filtersOn, SECTION_NAMES, topSpell, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
+import { filtersOn, SECTION_NAMES, shownRows, topSpell, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
 
 const ICONS: Record<VaultSection, Icon> = { All: StackIcon, 'Stat Block': SkullIcon, Spell: SparkleIcon, 'Lair Actions': CastleTurretIcon, Condition: TagIcon }
 
@@ -164,11 +164,16 @@ const Rows = memo(function Rows({ entries, library, section, find, onFiltersChan
   const filtered = filtersOn(filters, section) > 0
   // Said once for All, whose kinds without a hit show only for their skipped entries.
   const all = section === 'All'
-  const narrowed = filtered || query.trim() !== ''
+  const searching = query.trim() !== ''
+  const narrowed = filtered || searching
+  const short = useMemo(() => shownRows(groups, all && searching), [groups, all, searching])
+  // The kinds the DM asked for the rest of; another search starts short again.
+  const [more, setMore] = useState<{ query: string; kinds: readonly LibraryKind[] }>({ query, kinds: [] })
+  const open = more.query === query ? more.kinds : []
   return (
     <div className="vault-rows" ref={list}>
       {library && all && groups.every((g) => !g.rows.length) && <NoMatch what="Nothing in the Vault matches" query={query} />}
-      {groups.map(({ kind, rows, total, skipped }) => (
+      {groups.map(({ kind, rows, total, skipped }, i) => (
         <section key={kind} aria-label={SECTION_NAMES[kind]}>
           <h3>
             {SECTION_NAMES[kind]} <span>{narrowed ? `${rows.length} of ${total}` : rows.length}</span>
@@ -177,10 +182,19 @@ const Rows = memo(function Rows({ entries, library, section, find, onFiltersChan
           {total === 0 && library && !library.error && <p className="muted small">None yet. Make or import some in the Library.</p>}
           {!all && total > 0 && !rows.length && <NoMatch what={`No ${kind} ${kind === 'Lair Actions' ? 'match' : 'matches'}`} query={query} onClear={filtered ? () => onFiltersChange((now) => withoutFilters(now, section)) : undefined} />}
           <ul className="list vault-list">
-            {rows.map((row) => (
+            {(open.includes(kind) ? rows : short[i]).map((row) => (
               <Row key={row.entry.id} row={row} {...actions} />
             ))}
           </ul>
+          {short[i].length < rows.length && (
+            <button
+              className="small vault-more"
+              aria-expanded={open.includes(kind)}
+              onClick={() => setMore({ query, kinds: open.includes(kind) ? open.filter((k) => k !== kind) : [...open, kind] })}
+            >
+              {open.includes(kind) ? 'Show fewer' : `Show ${rows.length - short[i].length} more`}
+            </button>
+          )}
         </section>
       ))}
     </div>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { NO_FILTERS, type StatBlock } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
 import { NO_SPELL_FILTERS } from '../../../core/spells'
-import { filtersOn, FIND_ALL, firstVaultBox, topSpell, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind } from './vaultSections'
+import { filtersOn, FIND_ALL, firstVaultBox, shownRows, topSpell, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind } from './vaultSections'
 
 const monster = (id: string, name: string): StatBlock => ({ id, name, size: 'small', ac: 15, hp: 7, speed: '30 ft.' })
 const library = {
@@ -73,6 +73,26 @@ describe('the search and filters of the Vault', () => {
     expect(found('Lair Actions', { query: 'blind' })).toEqual([['Lair Actions', ['Swamp']]])
     expect(found('Condition', { query: 'hunter' })).toEqual([['Condition', ['Marked']]])
     expect(found('Condition', { query: 'bli' })).toEqual([['Condition', ['Blinded']]])
+  })
+
+  it('puts a match in the name of Lair Actions and Conditions before one in their text', () => {
+    const swamps = libraryEntries({
+      statBlocks: [],
+      spells: [],
+      lairActions: [{ id: 'bog', name: 'Bog', actions: [{ name: 'Gas', text: 'From the swamp.' }] }, { id: 'swamp', name: 'Swamp', actions: [{ name: 'Mud', text: 'Slow.' }] }],
+      customConditions: [{ name: 'Lost', description: 'In a swamp.' }, { name: 'Swamped' }],
+    })
+    expect(vaultGroups(swamps, 'All', { ...FIND_ALL, query: 'swamp' }).map((g) => g.rows.map((r) => r.title))).toEqual([['Swamp', 'Bog'], ['Swamped', 'Lost']])
+  })
+
+  it('shortens a kind with many hits while All is searched, so the next kinds show, but not to save one row', () => {
+    const many = (n: number, kind: string) => ({ rows: Array.from({ length: n }, (_, i) => `${kind} ${i}`) })
+    const shown = (...counts: number[]) => shownRows(counts.map((n, i) => many(n, `${i}`)), true).map((rows) => rows.length)
+    expect(shown(20, 6, 5, 1)).toEqual([4, 4, 5, 1])
+    // With hits in one kind only there is nothing to make room for.
+    expect(shown(20, 0)).toEqual([20, 0])
+    expect(shownRows([many(20, 'a'), many(9, 'b')], false).map((rows) => rows.length)).toEqual([20, 9])
+    expect(shownRows([many(20, 'a'), many(9, 'b')], true)[0]).toEqual(['a 0', 'a 1', 'a 2', 'a 3'])
   })
 
   it('All searches every kind and leaves out those without a hit', () => {

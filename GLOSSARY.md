@@ -199,7 +199,7 @@ _Avoid_: Library (which is only the shared part), Obsidian vault (which can be a
 
 **Vault window**:
 The one window over the Map that lists the Vault in sections; the app calls it the Vault. For now it lists the Library's
-part, without the Notes. Its search is over the section that shows, or over everything in All. A row opens its item in an Item window, and a Stat Block or Spell is placed from its row. While
+part, without the Notes. Its search is over the section that shows, or over everything in All, the best match of the name first; a search in All shows the first few of each kind, and the rest on request. A row opens its item in an Item window, and a Stat Block or Spell is placed from its row. While
 the DM places something it fades with the Item windows, and clicks go through them to the Map. Esc closes it after the
 Reading window.
 _Avoid_: Library drawer (which edits the Library, under the Dock), browser, sidebar

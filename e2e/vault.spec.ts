@@ -838,6 +838,54 @@ test('the search of the Vault finds and orders Stat Blocks and Spells as the Lib
     await expect.poll(() => rows.evaluate((el) => el.scrollTop)).toBe(0)
   }))
 
+test('a search in All puts the best name first and shows a few of each kind, so a Spell is in sight below many Stat Blocks; the rest are one click away (#397)', () =>
+  withLibrary({
+    statBlocks: ['Bugbear', 'Dust Fire Goblin', 'Fire Goblin', 'Fire Goblin Boss', 'Hobfire', 'Magmin', 'Salamander', 'Fire Giant'].map((name) => ({ id: name, name, type: 'elemental (fire)', size: 'small', ac: 15, hp: 7, speed: '30 ft.' })),
+  }, {}, async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const vault = await openVault(dm, 'All')
+    await vaultSearch(dm).fill('fire')
+    const statBlocks = vault.getByRole('region', { name: 'Stat Blocks', exact: true })
+    const spells = vault.getByRole('region', { name: 'Spells', exact: true })
+    await expect(statBlocks.getByRole('heading')).toHaveText('Stat Blocks 8 of 8')
+    expect(await listed(statBlocks)).toEqual(['Fire Giant', 'Fire Goblin', 'Fire Goblin Boss', 'Dust Fire Goblin'])
+    expect(await listed(spells)).toHaveLength(4)
+    expect((await listed(spells))[0]).toMatch(/^Fire/)
+
+    // Both kinds are in sight, each with its button right below its rows, in the Theme's colours.
+    const list = await box(vault.locator('.vault-rows'))
+    const more = statBlocks.getByRole('button', { name: 'Show 4 more', exact: true })
+    for (const row of [vaultRow(dm, 'Fire Giant'), vaultRow(dm, 'Dust Fire Goblin'), more, vaultRow(dm, (await listed(spells))[3])]) expect(inside(await box(row), list)).toBe(true)
+    const [last, button, next] = [await box(vaultRow(dm, 'Dust Fire Goblin')), await box(more), await box(spells.getByRole('heading'))]
+    expect(button.y).toBeGreaterThanOrEqual(bottom(last))
+    expect(button.height).toBeGreaterThanOrEqual(18)
+    expect(next.y).toBeGreaterThanOrEqual(bottom(button))
+    await expect(more).toHaveCSS('color', await themeColour(dm, 'text'))
+    await expect(more).toHaveAttribute('aria-expanded', 'false')
+    await shot(dm, 'search-all-short-1280')
+
+    // The rest of one kind, and back; the other kind stays short.
+    await more.click()
+    expect(await listed(statBlocks)).toEqual(['Fire Giant', 'Fire Goblin', 'Fire Goblin Boss', 'Dust Fire Goblin', 'Hobfire', 'Bugbear', 'Magmin', 'Salamander'])
+    expect(await listed(spells)).toHaveLength(4)
+    await shot(dm, 'search-all-more-1280')
+    await statBlocks.getByRole('button', { name: 'Show fewer', exact: true }).click()
+    expect(await listed(statBlocks)).toHaveLength(4)
+
+    // Another search starts short again; the section itself, and All without a search, list everything.
+    await more.click()
+    await vaultSearch(dm).fill('fir')
+    await expect(statBlocks.getByRole('button', { name: 'Show 4 more', exact: true })).toBeVisible()
+    await vaultSearch(dm).fill('')
+    await expect(vault.getByRole('button', { name: /^Show / })).toHaveCount(0)
+    await expect.poll(async () => (await listed(statBlocks)).length).toBe(8)
+    await vaultSection(dm, 'Stat Blocks').click()
+    await vaultSearch(dm).fill('fire')
+    await expect(vault.getByRole('heading', { level: 3 })).toHaveText(['Stat Blocks 8 of 8'])
+    expect(await listed(vault)).toHaveLength(8)
+  }))
+
 test('Enter in the Spell search of the Vault places the top result and Esc keeps the text; with the search empty the Recent Spells come first (#397)', () =>
   withApp(async (app, dm) => {
     await resizeDm(app, dm, 1280, 800)

@@ -29,7 +29,7 @@ converters (ADR-0028); one whose fields and text give no area is skipped (`NO_AR
   `topSpell` in `src/renderer/src/dm/vaultSections.ts`) use the same.
 - Built-ins: `SRD_SPELLS` and `spellCatalogue` in `src/core/areaEffects.ts`.
 
-Citations: `src/core/library.ts:89`, `:963`, `:999`, `:1015`, `:1060`, `:1070`; `src/core/spells.ts:8`, `:13`, `:19`, `:74`, `:93`;
+Citations: `src/core/library.ts:89`, `:980`, `:1016`, `:1032`, `:1077`, `:1087`; `src/core/spells.ts:8`, `:13`, `:19`, `:74`, `:93`;
 `src/core/areaEffects.ts:197`, `:219`; `src/core/converters/converter.ts:32`; `src/core/sheetSpellMatch.ts:11`.
 
 ## Connected to

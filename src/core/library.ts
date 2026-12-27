@@ -405,10 +405,27 @@ export function wordMatcher(query: string): (text: string) => boolean {
   }
 }
 
-/** The Library panel's search: every word must appear in the name or the type line, ignoring case (ADR-0023). */
+/**
+ * Orders found items by how well their name matches `query`: names that start with it, then those with words that start
+ * with its words, then those that hold them anywhere, then items found by something else; A to Z within each.
+ */
+export function byNameMatch(query: string): (a: { name: string }, b: { name: string }) => number {
+  const text = query.trim().toLowerCase()
+  const words = text.split(/\s+/)
+  const rank = (item: { name: string }) => {
+    const name = item.name.toLowerCase()
+    if (name.startsWith(text)) return 0
+    const parts = name.split(/[^\p{L}\p{N}]+/u)
+    if (words.every((w) => parts.some((part) => part.startsWith(w)))) return 1
+    return words.every((w) => name.includes(w)) ? 2 : 3
+  }
+  return (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)
+}
+
+/** The Library's search: every word must appear in the name or the type line, ignoring case (ADR-0023); the best name first. */
 export function searchStatBlocks<T extends StatBlock>(statBlocks: T[], query: string): T[] {
   const matches = wordMatcher(query)
-  return statBlocks.filter((s) => matches(`${s.name}\n${s.type ?? ''}`)).sort((a, b) => a.name.localeCompare(b.name))
+  return statBlocks.filter((s) => matches(`${s.name}\n${s.type ?? ''}`)).sort(byNameMatch(query))
 }
 
 // ---------------------------------------------------------------- Library filters (ADR-0023)
