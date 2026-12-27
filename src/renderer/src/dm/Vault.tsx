@@ -1,0 +1,152 @@
+import { CastleTurretIcon, DotsSixIcon, MapPinIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
+import { memo, useDeferredValue, useMemo, useRef, type DragEvent, type MouseEvent } from 'react'
+import type { LibraryEntry } from '../../../core/libraryRefs'
+import { clampFloat } from '../../../shared/notesPane'
+import { FloatingBox } from './FloatingBox'
+import type { ItemWindowsState } from './ItemWindows'
+import { DOUBLE_CLICK_MS } from './MapView'
+import type { PlaceableEntry } from './noteMatch'
+import { pastDragThreshold } from './tools/context'
+import { SECTION_NAMES, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultRow, type VaultSection } from './vaultSections'
+
+const ICONS: Record<VaultSection, Icon> = { All: StackIcon, 'Stat Block': SkullIcon, Spell: SparkleIcon, 'Lair Actions': CastleTurretIcon, Condition: TagIcon }
+
+interface RowActions {
+  /** A click opens the item in the Reading window; a double click or Ctrl+click in one that is kept open. */
+  onOpen: (entry: LibraryEntry, how: { keep: boolean }) => void
+  /** Starts placing it, as Place in the Library drawer does. */
+  onPlace: (entry: PlaceableEntry) => void
+  /** The Stat Block (its id) whose row the DM drags, or null once that ends. */
+  onDrag: (statBlockId: string | null) => void
+}
+
+/** A dragged row carries its Stat Block's id as this, so nothing but the Map takes it (a Note's row carries text). */
+const DRAG_TYPE = 'application/x-dnd-splitter-stat-block'
+
+/**
+ * The Vault (GLOSSARY, #396): a narrow window over the Map that lists what the DM keeps, a section for each kind. It moves
+ * by its header, resizes by its corner, and is stacked with the Item windows its rows open.
+ */
+export function Vault({ state, entries, error, ...actions }: {
+  state: ItemWindowsState
+  /** Every item of the Library. */
+  entries: readonly LibraryEntry[]
+  /** Why the Library can't be read. */
+  error: string | null
+} & RowActions) {
+  const { vault, changeVault } = state
+  const box = useRef<HTMLElement>(null)
+  // The section's button answers at once, and its rows, maybe hundreds, follow without holding up a frame.
+  const listed = useDeferredValue(vault.section)
+  // Drawn whole inside the window, also after that got smaller; where the DM left it is kept.
+  const { x, y, w, h } = clampFloat(vault.box!, { width: window.innerWidth, height: window.innerHeight }, VAULT_LEAST)
+  return (
+    <FloatingBox
+      box={box}
+      className="vault"
+      label="Vault"
+      at={{ x, y }}
+      size={{ width: w, height: h }}
+      z={vault.z}
+      onUsed={state.useVault}
+      onMove={(at) => changeVault({ box: { ...at, w, h } })}
+      onResize={({ width, height }) => changeVault({ box: { x, y, w: width, h: height } })}
+      barTitle="Drag to move"
+      bar={
+        <>
+          <DotsSixIcon size={16} className="muted" />
+          <strong className="vault-title">Vault</strong>
+          <button className="icon" aria-label="Close Vault" title="Close the Vault (L)" onClick={() => changeVault({ open: false })}>
+            <XIcon size={16} />
+          </button>
+        </>
+      }
+    >
+      <div className="vault-sections" role="group" aria-label="Sections">
+        {VAULT_SECTIONS.map((section) => {
+          const Icon = ICONS[section]
+          const name = SECTION_NAMES[section]
+          return (
+            <button key={section} className={`icon${section === vault.section ? ' active' : ''}`} aria-label={name} aria-pressed={section === vault.section} title={name} onClick={() => changeVault({ section })}>
+              <Icon size={18} />
+            </button>
+          )
+        })}
+      </div>
+      {error ? <p className="small error vault-rows">{error}</p> : <Rows key={listed} entries={entries} section={listed} {...actions} />}
+    </FloatingBox>
+  )
+}
+
+/** The rows of a section, each kind under its heading. Apart from the window, so moving that never draws hundreds of them again. */
+const Rows = memo(function Rows({ entries, section, ...actions }: { entries: readonly LibraryEntry[]; section: VaultSection } & RowActions) {
+  const groups = useMemo(() => vaultGroups(entries, section), [entries, section])
+  return (
+    <div className="vault-rows">
+      {groups.map(({ kind, rows }) => (
+        <section key={kind} aria-label={SECTION_NAMES[kind]}>
+          <h3>
+            {SECTION_NAMES[kind]} <span>{rows.length}</span>
+          </h3>
+          {rows.length === 0 && <p className="muted small">None yet. Make or import some in the Library.</p>}
+          <ul className="list">
+            {rows.map((row) => (
+              <Row key={row.entry.id} row={row} {...actions} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+})
+
+/** Until the pointer moves or a second click is too late, clicks go through the Item windows: one just opened over the row leaves it the second click of a double click. */
+function awaitSecondClick(e: MouseEvent) {
+  const layer = e.currentTarget.closest('.item-windows')!
+  const from = { x: e.clientX, y: e.clientY }
+  const over = new AbortController()
+  layer.classList.add('awaits-second-click')
+  const timer = setTimeout(() => over.abort(), DOUBLE_CLICK_MS)
+  over.signal.onabort = () => (clearTimeout(timer), layer.classList.remove('awaits-second-click'))
+  window.addEventListener('pointermove', (m) => pastDragThreshold(from, { x: m.clientX, y: m.clientY }) && over.abort(), { signal: over.signal, capture: true })
+}
+
+function Row({ row: { entry, title, about, builtIn }, onOpen, onPlace, onDrag }: { row: VaultRow } & RowActions) {
+  const Icon = ICONS[entry.kind]
+  const drags = entry.kind === 'Stat Block'
+  const startDrag = (e: DragEvent) => {
+    e.dataTransfer.setData(DRAG_TYPE, entry.id)
+    e.dataTransfer.effectAllowed = 'copy'
+    // Fading the Vault at once would end the drag: clicks then go through the row being dragged.
+    setTimeout(() => onDrag(entry.id))
+  }
+  return (
+    <li draggable={drags} onDragStart={drags ? startDrag : undefined} onDragEnd={drags ? () => onDrag(null) : undefined}>
+      <Icon size={14} className="muted" aria-hidden />
+      <button
+        className="vault-row"
+        aria-label={`Open ${title}`}
+        title={`${title}\n${about}\nClick to open it, double-click or Ctrl+click to keep it open${drags ? '. Drag it onto the Map to place one Token' : ''}`}
+        onClick={(e) => {
+          const keep = e.ctrlKey || e.metaKey || e.detail > 1
+          if (!keep) awaitSecondClick(e)
+          onOpen(entry, { keep })
+        }}
+      >
+        <span className="name">{title}</span>
+        {builtIn && <span className="built-in">Built-in</span>}
+        <span className="about muted small">{about}</span>
+      </button>
+      {(entry.kind === 'Stat Block' || entry.kind === 'Spell') && (
+        <button
+          className="icon small"
+          aria-label={`Place ${title}`}
+          title={`Place ${title}\nThen click the Map${drags ? ': each click places a Token (Shift: Off-Grid). Esc stops.' : '. Esc cancels.'}`}
+          onClick={() => onPlace(entry)}
+        >
+          <MapPinIcon size={14} />
+        </button>
+      )}
+    </li>
+  )
+}

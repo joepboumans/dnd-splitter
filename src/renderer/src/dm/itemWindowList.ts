@@ -44,15 +44,17 @@ export interface ItemWindow {
   heading?: NoteTarget
 }
 
-const topZ = (ws: ItemWindow[]) => Math.max(0, ...ws.map((w) => w.z))
+/** The highest place in the stack, the Vault's (`vaultZ`) included. */
+export const topZ = (ws: ItemWindow[], vaultZ = 0) => Math.max(vaultZ, ...ws.map((w) => w.z))
 const change = (ws: ItemWindow[], id: number, to: Partial<ItemWindow>) => ws.map((w) => (w.id === id ? { ...w, ...to } : w))
 /** On top even when it was already: a new `z` tells its window to take the focus. */
-const toFront = (ws: ItemWindow[], id: number, to: Partial<ItemWindow> = {}) => change(ws, id, { ...to, z: topZ(ws) + 1 })
+const toFront = (ws: ItemWindow[], id: number, vaultZ: number | undefined, to: Partial<ItemWindow> = {}) => change(ws, id, { ...to, z: topZ(ws, vaultZ) + 1 })
 
-export const topItemWindow = (ws: ItemWindow[]): ItemWindow | undefined => ws.find((w) => w.z === topZ(ws))
+/** The window on top; undefined when the Vault is. */
+export const topItemWindow = (ws: ItemWindow[], vaultZ?: number): ItemWindow | undefined => ws.find((w) => w.z === topZ(ws, vaultZ))
 
-/** The DM used window `id`: it comes on top. */
-export const focusItemWindow = (ws: ItemWindow[], id: number): ItemWindow[] => (topItemWindow(ws)?.id === id ? ws : toFront(ws, id))
+/** The DM used window `id`: it comes on top, the Vault included. */
+export const focusItemWindow = (ws: ItemWindow[], id: number, vaultZ = 0): ItemWindow[] => (topItemWindow(ws, vaultZ)?.id === id ? ws : toFront(ws, id, vaultZ))
 
 /** `at`, or moved down and to the right past every open window's corner, so a new window never hides one exactly. */
 function cascade(ws: ItemWindow[], at: Point): Point {
@@ -75,6 +77,8 @@ export interface OpenHow {
   target?: NoteTarget
   /** The windows with unsaved edits, which are never replaced. */
   unsaved?: ReadonlySet<number>
+  /** The Vault's place in the stack; the opened window goes above it. */
+  vaultZ?: number
 }
 
 /**
@@ -82,10 +86,10 @@ export interface OpenHow {
  * the item replaces the Reading window's, at its place and size. With `keep`, or without a Reading window, it opens in a
  * new window at `at`; a Reading window with unsaved edits stays as it is, kept open from then on.
  */
-export function openItemWindow(ws: ItemWindow[], what: OpenItem, { at, keep = false, target, unsaved }: OpenHow): ItemWindow[] {
+export function openItemWindow(ws: ItemWindow[], what: OpenItem, { at, keep = false, target, unsaved, vaultZ }: OpenHow): ItemWindow[] {
   const scroll = target && { heading: target }
   const open = ws.find((w) => shows(w, what))
-  if (open) return toFront(ws, open.id, { ...scroll, kept: open.kept || keep })
+  if (open) return toFront(ws, open.id, vaultZ, { ...scroll, kept: open.kept || keep })
   const reading = keep ? undefined : ws.find((w) => !w.kept)
   const replaced = reading && !unsaved?.has(reading.id) ? reading : undefined
   const opened: ItemWindow = {
@@ -95,7 +99,7 @@ export function openItemWindow(ws: ItemWindow[], what: OpenItem, { at, keep = fa
     kept: keep,
     at: replaced?.at ?? cascade(ws, at),
     size: replaced?.size ?? DEFAULT_SIZE,
-    z: topZ(ws) + 1,
+    z: topZ(ws, vaultZ) + 1,
     ...scroll,
   }
   if (replaced) return ws.map((w) => (w === replaced ? opened : w))
@@ -108,8 +112,9 @@ export const keepItemWindow = (ws: ItemWindow[], id: number): ItemWindow[] => ch
 /** The Keep open button: keeps the Reading window; a kept window becomes the Reading window, and the one there was is kept. */
 export const toggleKept = (ws: ItemWindow[], id: number): ItemWindow[] => ws.map((w) => (w.id === id ? { ...w, kept: !w.kept } : w.kept ? w : { ...w, kept: true }))
 
-/** The window Esc closes: the one with the focus (`inside`), kept open or not; from the Map (null) the Reading window. */
-export const closedByEsc = (ws: ItemWindow[], inside: number | null): number | null => ws.find((w) => (inside === null ? !w.kept : w.id === inside))?.id ?? null
+/** What Esc closes: the window with the focus (`inside`), kept open or not; from the Map or the Vault (null) the Reading window, then an open Vault. */
+export const closedByEsc = (ws: ItemWindow[], inside: number | null, vaultOpen = false): number | 'vault' | null =>
+  ws.find((w) => (inside === null ? !w.kept : w.id === inside))?.id ?? (inside === null && vaultOpen ? 'vault' : null)
 
 export const moveItemWindow = (ws: ItemWindow[], id: number, at: Point): ItemWindow[] => change(ws, id, { at })
 
@@ -132,11 +137,11 @@ export function stepOf(ws: ItemWindow[], win: ItemWindow, step: (h: NoteHistory)
 }
 
 /** Moves one window through its history, or brings the window that shows the Note to the front (`stepOf`). */
-export function stepItemWindow(ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory, target?: NoteTarget): ItemWindow[] {
+export function stepItemWindow(ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory, target?: NoteTarget, vaultZ?: number): ItemWindow[] {
   const from = ws.find((w) => w.id === id)
   if (!from) return ws
   const to = stepOf(ws, from, step)
-  return 'front' in to ? toFront(ws, to.front, target && { heading: target }) : change(ws, id, { history: to.history, heading: target })
+  return 'front' in to ? toFront(ws, to.front, vaultZ, target && { heading: target }) : change(ws, id, { history: to.history, heading: target })
 }
 
 /**

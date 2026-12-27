@@ -343,10 +343,10 @@ test('opening the Library or the Notes drawer, docked or floating, keeps Map Pie
     }
     for (const tool of ['Map Pieces', 'Calibrate'] as const) {
       await setUp(`${tool}…`)
-      for (const [key, drawer] of [['l', library], ['j', notes]] as const) {
-        await dm.keyboard.press(key)
+      for (const [name, drawer] of [['Library', library], ['Notes', notes]] as const) {
+        await panelButton(dm, name).click()
         await expect(drawer).toBeVisible()
-        await inReach(tool, `${tool}, ${key}`)
+        await inReach(tool, `${tool}, ${name}`)
       }
       await notes.getByRole('button', { name: 'Pop out' }).click()
       await expect(notes).toHaveClass(/floating/)

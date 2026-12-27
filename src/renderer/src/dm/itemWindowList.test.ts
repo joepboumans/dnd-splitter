@@ -117,6 +117,15 @@ describe('what Esc closes', () => {
   it('inside a window: that window, kept open or not', () => {
     for (const w of ws) expect(closedByEsc(ws, w.id)).toBe(w.id)
   })
+
+  it('with the Vault open, on the Map or in the Vault: the Reading window, then the Vault, then nothing', () => {
+    expect(closedByEsc(ws, null, true)).toBe(named(ws, 'Inn.md').id)
+    expect(closedByEsc(kept('Cave.md', 'Bob.md'), null, true)).toBe('vault')
+    expect(closedByEsc([], null, true)).toBe('vault')
+    expect(closedByEsc(kept('Cave.md', 'Bob.md'), null, false)).toBeNull()
+    // Inside a window it is still that window's.
+    expect(closedByEsc(ws, ws[0].id, true)).toBe(ws[0].id)
+  })
 })
 
 describe('the Item windows', () => {
@@ -131,6 +140,20 @@ describe('the Item windows', () => {
     const ws = kept('Cave.md', 'Bob.md')
     expect(top(ws)).toBe('Bob.md')
     expect(top(focusItemWindow(ws, ws[0].id))).toBe('Cave.md')
+  })
+
+  it('goes above the Vault when it is used after it: the top window, an opened, replaced or followed one', () => {
+    const vaultZ = 40
+    const ws = read(kept('Cave.md', 'Bob.md'), 'Inn.md')
+    const above = (after: ItemWindow[], path: string) => expect(named(after, path).z).toBeGreaterThan(vaultZ)
+    above(focusItemWindow(ws, named(ws, 'Inn.md').id, vaultZ), 'Inn.md')
+    above(focusItemWindow(ws, named(ws, 'Cave.md').id, vaultZ), 'Cave.md')
+    above(read(ws, 'New.md', { vaultZ }), 'New.md')
+    above(read(ws, 'Bob.md', { vaultZ }), 'Bob.md')
+    above(stepItemWindow(ws, named(ws, 'Inn.md').id, (h) => openInHistory(h, 'Bob.md'), undefined, vaultZ), 'Bob.md')
+    // One already above it stays where it is.
+    const used = focusItemWindow(ws, named(ws, 'Cave.md').id, vaultZ)
+    expect(focusItemWindow(used, named(used, 'Cave.md').id, vaultZ)).toBe(used)
   })
 
   it('gives each window its own back and forward through the links followed in it', () => {

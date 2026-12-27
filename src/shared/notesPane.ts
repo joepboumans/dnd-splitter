@@ -32,10 +32,10 @@ export function docksOnDrop(pointerX: number, windowWidth: number): boolean {
   return pointerX >= windowWidth - DOCK_EDGE
 }
 
-/** The floating window kept whole inside the app window, no smaller than it can be used at, in whole pixels. */
-export function clampFloat(rect: FloatRect, view: { width: number; height: number }): FloatRect {
-  const w = Math.round(Math.max(MIN_W, Math.min(rect.w, view.width)))
-  const h = Math.round(Math.max(MIN_H, Math.min(rect.h, view.height)))
+/** A floating window kept whole inside the app window, no smaller than it can be used at (`least`), in whole pixels. */
+export function clampFloat(rect: FloatRect, view: { width: number; height: number }, least = { w: MIN_W, h: MIN_H }): FloatRect {
+  const w = Math.round(Math.max(least.w, Math.min(rect.w, view.width)))
+  const h = Math.round(Math.max(least.h, Math.min(rect.h, view.height)))
   const x = Math.round(Math.max(0, Math.min(rect.x, view.width - w)))
   const y = Math.round(Math.max(0, Math.min(rect.y, view.height - h)))
   return { x, y, w, h }

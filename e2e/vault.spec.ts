@@ -1,0 +1,592 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { StatBlock } from '../src/core/library'
+import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
+import { closeVault, dock, hotbar, libraryDrawer, openLibrary, openVault, panelButton, pickTool, selectedDetails, sendBox, toolButton, vaultPlace, vaultRow, vaultSection, vaultWindow, type VaultSectionName } from './dmPanels'
+import { clickMap, mapFit, mapFollowed, mapPoint, openNarrowCombatTracker, resizeDm, startCombat, withApp } from './electronApp'
+import { dispatch } from './pixels'
+import { solidPng } from './pngFixture'
+
+// The Vault (#396): what it lists, how it opens items and places them, and how it floats among the Item windows.
+
+const shots = process.env.E2E_SHOTS
+const SIZES = [[1280, 800], [1920, 1080]] as const
+const shot = async (dm: Page, name: string) => void (shots && (await dm.screenshot({ path: `${shots}/vault-${name}.png` })))
+
+/** A 1200 x 800 Map with Squares of 50 px. */
+async function openMap(dm: Page) {
+  await dm.evaluate(async (bytes) => {
+    const api = window.dndSplitter
+    await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Arena' })
+    await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
+  }, [...solidPng(1200, 800, [40, 60, 40])])
+  await expect(dm.locator('.map-tabs')).toContainText('Arena')
+  await mapFollowed(dm)
+}
+
+/** The names a section lists, in order. */
+const listed = (list: Locator) => list.getByRole('button', { name: /^Open / }).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')!.slice(5)))
+
+for (const size of SIZES)
+  test(`the Vault lists every item of each kind in its section, in a narrow window clear of the fixed panels at ${size.join('x')} (#396)`, () =>
+    withApp(async (app, dm) => {
+      await resizeDm(app, dm, size[0], size[1])
+      await openMap(dm)
+      await dm.evaluate(async () => {
+        const api = window.dndSplitter
+        await api.library({ type: 'createLairActions', lairActions: { name: 'Cave', actions: [{ name: 'Rocks', text: 'They fall.' }, { name: 'Mud', text: 'Slow.' }] } })
+        await api.library({ type: 'createSpell', spell: { name: 'Searing Fan', shape: 'cone', size: 10 } })
+        await api.library({ type: 'addCustomCondition', entry: { name: 'Marked', description: 'The hunter knows where it is.' } })
+      })
+      await dm.keyboard.press('l')
+      const vault = vaultWindow(dm)
+      await expect(vault).toBeVisible()
+      await expect(panelButton(dm, 'Vault')).toHaveAttribute('aria-pressed', 'true')
+
+      // Narrow, inside the window, and over no fixed panel.
+      const at = await box(vault)
+      expect(at.width).toBeGreaterThanOrEqual(280)
+      expect(at.width).toBeLessThanOrEqual(360)
+      expect(at.height).toBeGreaterThan(400)
+      expect(inside(at, await windowBox(dm))).toBe(true)
+      for (const panel of [dock(dm), hotbar(dm), sendBox(dm), dm.locator('.map-tabs')]) expect(apart(at, await box(panel))).toBe(true)
+      await expect(vault).toHaveCSS('background-color', await themeColour(dm, 'panel'))
+      await expect(vault).toHaveCSS('border-top-left-radius', '12px')
+
+      // Its sections in one row, the one that shows in the accent.
+      const NAMES = ['All', 'Stat Blocks', 'Spells', 'Lair Actions', 'Conditions'] as const
+      const buttons = await Promise.all(NAMES.map((name) => box(vaultSection(dm, name))))
+      buttons.forEach((b, i) => {
+        expect(b.y).toBe(buttons[0].y)
+        if (i) expect(b.x).toBeGreaterThanOrEqual(right(buttons[i - 1]))
+        expect(inside(b, at)).toBe(true)
+      })
+      for (const name of NAMES) expect((await box(vaultSection(dm, name).locator('svg'))).width).toBeGreaterThanOrEqual(16)
+
+      const library = await dm.evaluate(() => window.dndSplitter.loadLibrary().then((r) => (r.ok ? { statBlocks: r.library.statBlocks.map((s) => s.name) } : null)))
+      const section = async (name: VaultSectionName) => {
+        await vaultSection(dm, name).click()
+        await expect(vaultSection(dm, name)).toHaveAttribute('aria-pressed', 'true')
+        await dm.mouse.move(5, 5)
+        await expect(vaultSection(dm, name)).toHaveCSS('background-color', await themeColour(dm, 'accent'))
+        await shot(dm, `${name.toLowerCase().replace(' ', '-')}-${size[0]}`)
+        return listed(vault)
+      }
+      const monsters = await section('Stat Blocks')
+      expect(monsters).toEqual([...library!.statBlocks].sort((a, b) => a.localeCompare(b)))
+      expect(monsters.length).toBeGreaterThan(5)
+      await expect(vaultRow(dm, 'Goblin')).toContainText('Small · AC 15 · HP 7')
+
+      // Every Spell the drawer lists, the built-in ones marked, their marks drawn whole.
+      const spells = await section('Spells')
+      expect(spells.length).toBeGreaterThan(50)
+      expect(spells).toContain('Searing Fan')
+      const marked = vaultRow(dm, 'Burning Hands').getByText('Built-in', { exact: true })
+      await expect(marked).toBeVisible()
+      expect(await marked.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await expect(vaultRow(dm, 'Searing Fan').getByText('Built-in')).toHaveCount(0)
+      await expect(vault.getByText('Built-in', { exact: true })).toHaveCount(spells.length - 1)
+
+      expect(await section('Lair Actions')).toEqual(['Cave'])
+      await expect(vaultRow(dm, 'Cave')).toContainText('2 actions')
+      const conditions = await section('Conditions')
+      expect(conditions).toHaveLength(16)
+      await expect(vaultRow(dm, 'Marked')).toContainText('The hunter knows where it is.')
+
+      // All of them, each kind under its heading.
+      const all = await section('All')
+      expect(all).toEqual([...monsters, ...spells, 'Cave', ...conditions])
+      await expect(vault.getByRole('heading', { level: 3 })).toHaveText([`Stat Blocks ${monsters.length}`, `Spells ${spells.length}`, 'Lair Actions 1', 'Conditions 16'])
+
+      // Rows as tall as their text, below each other, with nothing sticking out.
+      const rows = await vault.getByRole('listitem').evaluateAll((all) => all.slice(0, 12).map((r) => ({ top: r.getBoundingClientRect().top, bottom: r.getBoundingClientRect().bottom, fits: r.scrollWidth <= r.clientWidth && r.scrollHeight <= r.clientHeight })))
+      rows.forEach((r, i) => {
+        expect(r.bottom - r.top).toBeGreaterThanOrEqual(24)
+        expect(r.fits).toBe(true)
+        if (i) expect(r.top).toBeGreaterThanOrEqual(rows[i - 1].bottom)
+      })
+      for (const name of ['Goblin', 'Marked']) {
+        const title = vaultRow(dm, name).getByText(name, { exact: true })
+        await title.scrollIntoViewIfNeeded()
+        expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth), `${name} is whole`).toBe(true)
+      }
+    }))
+
+const windows = (dm: Page) => dm.getByRole('dialog', { name: /^Item window / })
+const win = (dm: Page, name: string) => dm.getByRole('dialog', { name: `Item window ${name}`, exact: true })
+const kept = (host: Locator) => host.getByRole('button', { name: 'Keep open' })
+const openRow = (dm: Page, name: string) => vaultRow(dm, name).getByRole('button', { name: `Open ${name}`, exact: true })
+
+/** Drags from a page point by (dx, dy). */
+async function drag(dm: Page, from: { x: number; y: number }, dx: number, dy: number) {
+  await dm.mouse.move(from.x, from.y)
+  await dm.mouse.down()
+  await dm.mouse.move(from.x + dx, from.y + dy, { steps: 6 })
+  await dm.mouse.up()
+}
+
+test('a click on a row opens the item in the Reading window, the next in its place; a double click or Ctrl+click keeps it open, also where the window opens over the row (#396)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    await openVault(dm, 'Stat Blocks')
+    await openRow(dm, 'Goblin').click()
+    await expect(win(dm, 'Goblin').getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
+    await expect(kept(win(dm, 'Goblin'))).toHaveAttribute('aria-pressed', 'false')
+    const place = await box(win(dm, 'Goblin'))
+    await openRow(dm, 'Ogre').click()
+    await expect(windows(dm)).toHaveCount(1)
+    expect(await box(win(dm, 'Ogre'))).toEqual(place)
+    await shot(dm, 'reading-window-1280')
+
+    // Every other kind opens too.
+    for (const [section, name] of [['Spells', 'Fireball'], ['Conditions', 'Blinded']] as const) {
+      await vaultSection(dm, section).click()
+      await openRow(dm, name).click()
+      await expect(win(dm, name)).toBeVisible()
+      await expect(windows(dm)).toHaveCount(1)
+    }
+
+    await vaultSection(dm, 'Stat Blocks').click()
+    await openRow(dm, 'Wolf').click({ modifiers: ['Control'] })
+    await expect(kept(win(dm, 'Wolf'))).toHaveAttribute('aria-pressed', 'true')
+    await expect(windows(dm)).toHaveCount(2)
+    await win(dm, 'Wolf').getByRole('button', { name: 'Close', exact: true }).click()
+    await win(dm, 'Blinded').getByRole('button', { name: 'Close', exact: true }).click()
+
+    // The Vault in the middle, where the Reading window opens over it: the second click still reaches the row.
+    const bar = await box(vaultWindow(dm).getByText('Vault', { exact: true }))
+    const to = place.x - (await box(vaultWindow(dm))).x + 60
+    await drag(dm, { x: bar.x + 100, y: bar.y + 8 }, to, 0)
+    const row = await box(openRow(dm, 'Orc'))
+    await dm.mouse.dblclick(row.x + 40, row.y + 10)
+    await expect(win(dm, 'Orc')).toBeVisible()
+    await expect(kept(win(dm, 'Orc'))).toHaveAttribute('aria-pressed', 'true')
+    await expect(windows(dm)).toHaveCount(1)
+    expect(apart(await box(win(dm, 'Orc')), row), 'the window is over the row').toBe(false)
+    // On top, with its buttons working again.
+    await win(dm, 'Orc').getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(windows(dm)).toHaveCount(0)
+  }))
+
+test('L, the Dock and its ✕ open and close the Vault at the section and place last used; it moves by its header, resizes by its corner and stays in the window (#396)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const vault = vaultWindow(dm)
+    await dm.keyboard.press('l')
+    await expect(vaultSection(dm, 'All')).toHaveAttribute('aria-pressed', 'true')
+    // The Library drawer is still there, from the Dock.
+    await expect(libraryDrawer(dm)).toHaveCount(0)
+    await vaultSection(dm, 'Spells').click()
+    await dm.keyboard.press('l')
+    await expect(vault).toHaveCount(0)
+    await expect(panelButton(dm, 'Vault')).toHaveAttribute('aria-pressed', 'false')
+    await panelButton(dm, 'Vault').click()
+    await expect(vaultSection(dm, 'Spells')).toHaveAttribute('aria-pressed', 'true')
+
+    const first = await box(vault)
+    await drag(dm, { x: first.x + 100, y: first.y + 15 }, -500, 40)
+    expect(await box(vault)).toEqual({ ...first, x: first.x - 500, y: first.y + 40 })
+    await drag(dm, { x: first.x - 500 + first.width - 4, y: first.y + 40 + first.height - 4 }, 60, -90)
+    const left = await box(vault)
+    expect(left).toEqual({ x: first.x - 500, y: first.y + 40, width: first.width + 60, height: first.height - 90 })
+    await vault.getByRole('button', { name: 'Close Vault' }).click()
+    await expect(vault).toHaveCount(0)
+    await dm.keyboard.press('l')
+    await expect(vault).toBeVisible()
+    expect(await box(vault)).toEqual(left)
+
+    // Never out of the window: dragged off it, or the window made smaller; where the DM left it comes back with the room.
+    await drag(dm, { x: left.x + 100, y: left.y + 15 }, 560, 0)
+    const edge = await box(vault)
+    expect(right(edge)).toBe((await windowBox(dm)).width)
+    await resizeDm(app, dm, 1000, 700)
+    await expect.poll(async () => inside(await box(vault), await windowBox(dm))).toBe(true)
+    await resizeDm(app, dm, 1280, 800)
+    await expect.poll(() => box(vault)).toEqual(edge)
+    await openLibrary(dm)
+    await expect(vault).toBeVisible()
+    await closeVault(dm)
+    await expect(libraryDrawer(dm)).toBeVisible()
+  }))
+
+test('the Vault lies under a window used after it, and over the windows used before it (#396)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    await openVault(dm, 'Stat Blocks')
+    const vault = vaultWindow(dm)
+    const at = await box(vault)
+    await drag(dm, { x: at.x + 100, y: at.y + 15 }, -250, 0)
+    await openRow(dm, 'Goblin').click({ modifiers: ['Control'] })
+    const goblin = win(dm, 'Goblin')
+    await expect(goblin).toBeVisible()
+    const [a, b] = [await box(vault), await box(goblin)]
+    const common = { x: (Math.max(a.x, b.x) + Math.min(right(a), right(b))) / 2, y: (Math.max(a.y, b.y) + Math.min(bottom(a), bottom(b))) / 2 }
+    expect(apart(a, b), 'they overlap').toBe(false)
+    expect(await onTopAt(goblin, common)).toBe(true)
+    await shot(dm, 'under-a-window')
+    // The Vault used: a press on its header.
+    await dm.mouse.click(right(a) - 60, a.y + 15)
+    expect(await onTopAt(vault, common)).toBe(true)
+    await goblin.locator('.item-window-title').click({ position: { x: 5, y: 5 } })
+    expect(await onTopAt(goblin, common)).toBe(true)
+    // Closing the window on top leaves the order: the next one opened is over the Vault again.
+    await goblin.getByRole('button', { name: 'Close', exact: true }).click()
+    await openRow(dm, 'Cat').click()
+    await expect(win(dm, 'Cat')).toBeVisible()
+    // It takes clicks once the mouse has moved on.
+    await dm.mouse.move(common.x, common.y)
+    expect(await onTopAt(win(dm, 'Cat'), common)).toBe(true)
+  }))
+
+test('Esc on the Map and in the Vault closes the Reading window, then the Vault, never a window kept open (#396)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    for (const from of ['the Map', 'the Vault'] as const) {
+      await openLibrary(dm)
+      await openVault(dm, 'Stat Blocks')
+      await openRow(dm, 'Wolf').click({ modifiers: ['Control'] })
+      await openRow(dm, 'Goblin').click()
+      await expect(windows(dm)).toHaveCount(2)
+      const focus = () => (from === 'the Map' ? dm.evaluate(() => (document.activeElement as HTMLElement).blur()) : vaultSection(dm, 'Stat Blocks').click())
+      await focus()
+      await dm.keyboard.press('Escape')
+      await expect(win(dm, 'Goblin'), from).toHaveCount(0)
+      await expect(vaultWindow(dm), from).toBeVisible()
+      await expect(win(dm, 'Wolf'), from).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(vaultWindow(dm), from).toHaveCount(0)
+      await expect(win(dm, 'Wolf'), from).toBeVisible()
+      // Then what is under the Dock; the kept window stays.
+      await expect(libraryDrawer(dm), from).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(libraryDrawer(dm), from).toHaveCount(0)
+      await dm.keyboard.press('Escape')
+      await expect(win(dm, 'Wolf'), from).toBeVisible()
+      await win(dm, 'Wolf').getByRole('button', { name: 'Close', exact: true }).click()
+    }
+  }))
+
+interface Placed {
+  tokens: { name: string; x: number; y: number; image: boolean; inCombat: boolean }[]
+  markers: { label: string; x: number; y: number }[]
+  recent: readonly string[]
+}
+
+/** Reads what is on the Map, and the Recent Spells. */
+async function followPlaced(dm: Page) {
+  await dm.evaluate(() => {
+    const seen = window as unknown as { placed: Placed }
+    window.dndSplitter.onDmModel((m) => (seen.placed = {
+      tokens: m.tokens.map((t) => ({ name: t.name, ...t.centre, image: !!t.imageId, inCombat: !!t.combatantId })),
+      markers: m.effectMarkers.filter((e) => !e.placer).map((e) => ({ label: e.label, ...e.origin })),
+      recent: m.recentSpells,
+    }))
+    window.dndSplitter.ready()
+  })
+  return () => dm.evaluate(() => (window as unknown as { placed: Placed }).placed)
+}
+const names = async (placed: () => Promise<Placed>) => (await placed()).tokens.map((t) => t.name)
+
+const FADED = '0.25'
+
+test('Place on a Stat Block row: windows fade and let the clicks through to the Map, each click places a Token, and Esc ends it (#396)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const placed = await followPlaced(dm)
+    await openVault(dm, 'Stat Blocks')
+    await openRow(dm, 'Wolf').click({ modifiers: ['Control'] })
+    await openRow(dm, 'Ogre').click()
+    const both = [vaultWindow(dm), win(dm, 'Ogre')]
+    for (const w of both) await expect(w).toHaveCSS('opacity', '1')
+    const button = await box(vaultPlace(dm, 'Goblin'))
+    expect(inside(button, await box(vaultRow(dm, 'Goblin')))).toBe(true)
+    expect(button.width).toBeGreaterThanOrEqual(22)
+    expect((await box(vaultPlace(dm, 'Goblin').locator('svg'))).width).toBeGreaterThanOrEqual(14)
+
+    await vaultPlace(dm, 'Goblin').click()
+    await expect(dm.getByRole('region', { name: 'Place Token options' })).toContainText('Goblin')
+    for (const w of [...both, win(dm, 'Wolf')]) await expect(w).toHaveCSS('opacity', FADED)
+
+    // Clicks inside the Item window and inside the Vault: they land on the Map under them.
+    const fit = await mapFit(dm)
+    const origin = fit.onPage(0, 0)
+    const scale = fit.onPage(1, 0).x - origin.x
+    const [vault, ogre] = [await box(both[0]), await box(both[1])]
+    const through = [{ x: vault.x + 60, y: vault.y + 200 }, { x: ogre.x + 60, y: ogre.y + 15 }]
+    for (const [i, at] of through.entries()) {
+      await dm.mouse.click(at.x, at.y)
+      await expect.poll(async () => (await placed()).tokens.length).toBe(i + 1)
+      const token = (await placed()).tokens[i]
+      const [x, y] = [(at.x - origin.x) / scale, (at.y - origin.y) / scale]
+      expect(Math.hypot(token.x - x, token.y - y), 'on the Square under the click').toBeLessThanOrEqual(36)
+    }
+    expect(await names(placed)).toEqual(['Goblin 1', 'Goblin 2'])
+    await shot(dm, 'placing-1280')
+
+    // One Esc ends the placing and nothing else; the next ones close as always.
+    await dm.keyboard.press('Escape')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    for (const w of both) await expect(w).toHaveCSS('opacity', '1')
+    await dm.keyboard.press('Escape')
+    await expect(win(dm, 'Ogre')).toHaveCount(0)
+    await dm.keyboard.press('Escape')
+    await expect(vaultWindow(dm)).toHaveCount(0)
+    await expect(win(dm, 'Wolf')).toBeVisible()
+
+    // Also straight from its button, with the focus still in the Vault.
+    await dm.keyboard.press('l')
+    await vaultPlace(dm, 'Goblin').click()
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
+    await dm.keyboard.press('Escape')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    await expect(vaultWindow(dm)).toBeVisible()
+    await dm.keyboard.press('Escape')
+    await expect(vaultWindow(dm)).toHaveCount(0)
+    expect(await names(placed)).toHaveLength(2)
+
+    // In a big window too.
+    await resizeDm(app, dm, 1920, 1080)
+    await openVault(dm)
+    await vaultPlace(dm, 'Goblin').click()
+    await expect(vaultWindow(dm)).toHaveCSS('opacity', FADED)
+    const big = await box(vaultWindow(dm))
+    await dm.mouse.click(big.x + 20, big.y + 300)
+    await expect.poll(async () => (await placed()).tokens.length).toBe(3)
+    await shot(dm, 'placing-1920')
+  }))
+
+test('Place on a Spell row places it from the caster, goes back to the tool before on Esc and makes it a Recent Spell; a Lair Actions or Condition row has no Place (#396)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const placed = await followPlaced(dm)
+    const mage = { id: 'mage', name: 'Mage', size: 'medium', ac: 12, hp: 40, speed: '30 ft.' } as const
+    await dispatch(dm, { type: 'addToken', statBlock: mage, at: { x: 125, y: 625 } })
+    // No caster: the cone starts at the mouse.
+    await openVault(dm, 'Spells')
+    await vaultPlace(dm, 'Burning Hands').click()
+    await clickMap(dm, 625, 225)
+    await expect.poll(async () => (await placed()).markers.length).toBe(1)
+    await expect.poll(async () => (await placed()).recent).toEqual(['Burning Hands'])
+    // The selected Token casts, and the tool before comes back.
+    await pickTool(dm, 'Select')
+    await clickMap(dm, 125, 625)
+    await expect(selectedDetails(dm)).toContainText('Mage')
+    await pickTool(dm, 'Ruler')
+    await vaultPlace(dm, 'Burning Hands').click()
+    await dm.keyboard.press('Escape')
+    await expect(toolButton(dm, 'Ruler')).toHaveAttribute('aria-pressed', 'true')
+    await vaultPlace(dm, 'Burning Hands').click()
+    await clickMap(dm, 625, 625)
+    await expect.poll(async () => (await placed()).markers.length).toBe(2)
+    const cast = (await placed()).markers[1]
+    expect(Math.hypot(cast.x - 125, cast.y - 625)).toBeLessThanOrEqual(51)
+    for (const section of ['Lair Actions', 'Conditions'] as const) {
+      await vaultSection(dm, section).click()
+      await expect(vaultWindow(dm).getByRole('button', { name: /^Place / })).toHaveCount(0)
+    }
+  }))
+
+test('a Token placed or dragged from the Vault during Combat joins it (#396)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    const placed = await followPlaced(dm)
+    await openNarrowCombatTracker(dm)
+    await openMap(dm)
+    await dispatch(dm, { type: 'addToken', statBlock: { id: 'mage', name: 'Mage', size: 'medium', ac: 12, hp: 40, speed: '30 ft.' }, at: { x: 125, y: 625 } })
+    await startCombat(dm)
+    await openVault(dm, 'Stat Blocks')
+    await vaultPlace(dm, 'Goblin').click()
+    await clickMap(dm, 325, 325)
+    await expect.poll(() => names(placed)).toEqual(['Mage 1', 'Goblin 1'])
+    await dm.keyboard.press('Escape')
+    await dragRow(dm, 'Wolf', await mapPoint(dm, 525, 325))
+    await expect.poll(() => names(placed)).toEqual(['Mage 1', 'Goblin 1', 'Wolf 1'])
+    expect((await placed()).tokens.map((t) => t.inCombat)).toEqual([true, true, true])
+    await shot(dm, 'in-combat-1280')
+  }))
+
+/** Drags a row's name to a page point with the mouse; `before` the button is let go. */
+async function dragRow(dm: Page, name: string, to: { x: number; y: number }, before?: () => Promise<void>) {
+  const from = await box(openRow(dm, name))
+  await dm.mouse.move(from.x + 30, from.y + 12)
+  await dm.mouse.down()
+  await dm.mouse.move(to.x - 40, to.y - 20, { steps: 8 })
+  await dm.mouse.move(to.x, to.y, { steps: 4 })
+  await before?.()
+  await dm.mouse.up()
+}
+
+test('dragging a Stat Block row onto the Map with the mouse places one Token where it is dropped, showing where it lands; the windows fade meanwhile (#396)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const placed = await followPlaced(dm)
+    await openVault(dm, 'Stat Blocks')
+    const landing = dm.locator('.token-landing')
+
+    const to = await mapPoint(dm, 330, 420)
+    await dragRow(dm, 'Ogre', to, async () => {
+      await expect(vaultWindow(dm)).toHaveCSS('opacity', FADED)
+      // The ring is as big as an Ogre, two Squares, on the Grid.
+      await expect(landing).toBeVisible()
+      const ring = await box(landing)
+      const [from, until] = [await mapPoint(dm, 300, 350), await mapPoint(dm, 400, 450)]
+      const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1.5)
+      near(ring.width, until.x - from.x)
+      near(ring.height, until.y - from.y)
+      expect(Math.abs(ring.x + ring.width / 2 - to.x)).toBeLessThanOrEqual(ring.width / 4 + 2)
+      expect(await landing.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(await themeColour(dm, 'map-token'))
+      await shot(dm, 'dragging-1280')
+    })
+    await expect.poll(() => names(placed)).toEqual(['Ogre 1'])
+    const ogre = (await placed()).tokens[0]
+    expect(Math.hypot(ogre.x - 330, ogre.y - 420)).toBeLessThanOrEqual(36)
+    expect([ogre.x % 50, ogre.y % 50]).toEqual([0, 0])
+    // Only one, no tool changed, no item opened, and everything as before.
+    await expect(vaultWindow(dm)).toHaveCSS('opacity', '1')
+    await expect(landing).toHaveCount(0)
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    await expect(windows(dm)).toHaveCount(0)
+
+    // Over the Vault's own place, on the Map under it; Shift held as it drops: Off-Grid.
+    const vault = await box(vaultWindow(dm))
+    const own = { x: vault.x + 47, y: vault.y + 303 }
+    await dragRow(dm, 'Goblin', own, async () => {
+      await dm.keyboard.down('Shift')
+      await dm.mouse.move(own.x + 1, own.y)
+      await dm.mouse.move(own.x, own.y)
+    })
+    await dm.keyboard.up('Shift')
+    await expect.poll(() => names(placed)).toEqual(['Ogre 1', 'Goblin 1'])
+    const fit = await mapFit(dm)
+    const goblin = (await placed()).tokens[1]
+    const centre = fit.onPage(goblin.x, goblin.y)
+    expect(Math.hypot(centre.x - vault.x - 47, centre.y - vault.y - 303)).toBeLessThanOrEqual(1.5)
+
+    // Dropped on a panel: nothing. A Spell's row does not drag.
+    const bar = await box(hotbar(dm))
+    await dragRow(dm, 'Cat', { x: bar.x + 100, y: bar.y + 20 })
+    await vaultSection(dm, 'Spells').click()
+    await dragRow(dm, 'Fireball', to)
+    await expect(vaultWindow(dm)).toHaveCSS('opacity', '1')
+    await dispatch(dm, { type: 'addToken', statBlock: { id: 'last', name: 'Last', size: 'medium', ac: 10, hp: 1, speed: '30 ft.' }, at: { x: 625, y: 625 } })
+    await expect.poll(() => names(placed)).toEqual(['Ogre 1', 'Goblin 1', 'Last 1'])
+    expect((await placed()).markers).toEqual([])
+
+    // In a big window the circle grows with the Map.
+    await resizeDm(app, dm, 1920, 1080)
+    await vaultSection(dm, 'Stat Blocks').click()
+    await dragRow(dm, 'Ogre', await mapPoint(dm, 330, 420), async () => {
+      const wide = (await mapPoint(dm, 400, 450)).x - (await mapPoint(dm, 300, 450)).x
+      await expect.poll(async () => Math.abs((await box(landing)).width - wide)).toBeLessThanOrEqual(1.5)
+      await shot(dm, 'dragging-1920')
+    })
+    await expect.poll(async () => (await placed()).tokens.length).toBe(4)
+  }))
+
+/** Starts the app with these Stat Blocks as its Library, and `files` beside library.json. */
+async function withLibrary(statBlocks: StatBlock[], files: Record<string, Uint8Array>, body: Parameters<typeof withApp>[0]) {
+  const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-vault-e2e-'))
+  mkdirSync(join(userData, 'library'))
+  writeFileSync(join(userData, 'library', 'library.json'), JSON.stringify({ schemaVersion: 1, statBlocks }))
+  for (const [name, bytes] of Object.entries(files)) writeFileSync(join(userData, 'library', name), bytes)
+  try {
+    await withApp(body, userData)
+  } finally {
+    rmSync(userData, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
+  }
+}
+
+test('a Token from the Vault has its Token Image without the Library drawer ever opened, clicked or dragged (#396)', () =>
+  withLibrary([{ id: 'boss', name: 'Boss', size: 'large', ac: 15, hp: 60, speed: '30 ft.', image: 'art.png' }], { 'art.png': solidPng(140, 140, [200, 40, 40]) }, async (_app, dm) => {
+    await openMap(dm)
+    const placed = await followPlaced(dm)
+    await openVault(dm, 'Stat Blocks')
+    // Shrunk into the Library's images/, as when the drawer opens.
+    await expect.poll(() => dm.evaluate(() => window.dndSplitter.loadLibrary().then((r) => r.ok && r.library.statBlocks[0].imageState))).toBe('ready')
+    await vaultPlace(dm, 'Boss').click()
+    await clickMap(dm, 200, 200)
+    await expect.poll(() => names(placed)).toEqual(['Boss 1'])
+    await dm.keyboard.press('Escape')
+    await dragRow(dm, 'Boss', await mapPoint(dm, 500, 500))
+    await expect.poll(() => names(placed)).toEqual(['Boss 1', 'Boss 2'])
+    expect((await placed()).tokens.map((t) => t.image)).toEqual([true, true])
+  }))
+
+const MANY = 800
+const many = Array.from({ length: MANY }, (_, i): StatBlock => ({ id: `m${i}`, name: `Monster ${String(i).padStart(3, '0')}`, size: 'medium', ac: 12, hp: 10 + i, speed: '30 ft.' }))
+
+test('a list of hundreds of rows draws only those in sight, and its last row opens and places like the first (#396)', () =>
+  withLibrary(many, {}, async (_app, dm) => {
+    await openMap(dm)
+    const vault = await openVault(dm, 'Stat Blocks')
+    const rows = vault.getByRole('listitem')
+    await expect(rows).toHaveCount(MANY)
+    const drawn = () => rows.evaluateAll((all) => all.filter((r) => r.firstElementChild!.checkVisibility({ contentVisibilityAuto: true })).length)
+    await expect.poll(drawn).toBeLessThan(80)
+    expect(await drawn()).toBeGreaterThan(10)
+    const list = vault.locator('.vault-rows')
+    // Every row counts for the length of the list, so the scrollbar never jumps.
+    const height = await list.evaluate((el) => el.scrollHeight)
+    expect(height).toBeGreaterThan(MANY * 30)
+    await list.hover()
+    await list.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await expect(vaultRow(dm, `Monster ${MANY - 1}`)).toBeInViewport()
+    expect(await list.evaluate((el) => el.scrollHeight)).toBe(height)
+    await expect.poll(drawn).toBeLessThan(80)
+    await openRow(dm, `Monster ${MANY - 1}`).click()
+    await expect(win(dm, `Monster ${MANY - 1}`)).toBeVisible()
+    await vaultPlace(dm, `Monster ${MANY - 1}`).click()
+    await expect(dm.getByRole('region', { name: 'Place Token options' })).toContainText(`Monster ${MANY - 1}`)
+  }))
+
+test('scrolling and moving the Vault with hundreds of rows keeps up with the screen @local (#396)', () =>
+  withLibrary(many, {}, async (_app, dm) => {
+    await openMap(dm)
+    const vault = await openVault(dm, 'All')
+    const measure = async (what: string, act: () => Promise<void>) => {
+      await dm.evaluate(() => {
+        const seen = window as unknown as { gaps: number[]; stop: boolean }
+        seen.gaps = []
+        seen.stop = false
+        let last = performance.now()
+        const tick = (now: number) => {
+          seen.gaps.push(now - last)
+          last = now
+          if (!seen.stop) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+      await act()
+      const gaps = await dm.evaluate(() => {
+        const seen = window as unknown as { gaps: number[]; stop: boolean }
+        seen.stop = true
+        return seen.gaps.slice(1).sort((a, b) => a - b)
+      })
+      const at = (part: number) => Math.round(gaps[Math.floor((gaps.length - 1) * part)])
+      console.log(`${what}: ${gaps.length} frames, median ${at(0.5)} ms, 95% ${at(0.95)} ms, worst ${at(1)} ms`)
+      expect(at(0.95), what).toBeLessThanOrEqual(50)
+    }
+    await vault.locator('.vault-rows').hover()
+    await measure('scrolling', async () => {
+      for (let i = 0; i < 60; i++) await dm.mouse.wheel(0, 400)
+    })
+    const at = await box(vault)
+    await measure('moving', () => (async () => {
+      await dm.mouse.move(at.x + 100, at.y + 15)
+      await dm.mouse.down()
+      await dm.mouse.move(at.x - 400, at.y + 60, { steps: 60 })
+      await dm.mouse.up()
+    })())
+    await measure('changing section', async () => {
+      for (const name of ['Stat Blocks', 'Spells', 'All', 'Conditions', 'All'] as const) await vaultSection(dm, name).click()
+    })
+  }))

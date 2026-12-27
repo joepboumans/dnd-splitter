@@ -33,6 +33,8 @@ describe('styles.css', () => {
     const still: Record<string, string> = {
       tour: 'its bubble opens; the dimming behind it is there at once, as behind a dialog',
       'item-window': 'stands on the Map',
+      vault: 'stands on the Map',
+      className: 'FloatingBox, which gets its class from those two',
       'map-box': 'comes with a selection on the Map',
       hotbar: 'always there',
       dock: 'always there',

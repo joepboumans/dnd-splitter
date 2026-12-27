@@ -65,7 +65,7 @@ describe('searchNotes', () => {
 
 describe('searchNotes over Notes and the Library', () => {
   const notes = [{ path: 'Goblin camp.md', headings: ['Tents'], text: 'The goblin boss sleeps.\n' }]
-  const fireball: LibraryEntry = { kind: 'Condition', id: 'x', name: 'Fireball' }
+  const fireball: LibraryEntry = { kind: 'Condition', id: 'x', name: 'Fireball', custom: false }
   const goblin = { kind: 'Stat Block', id: 'g', name: 'Goblin', statBlock: {} } as LibraryEntry
   const library = [fireball, goblin]
 

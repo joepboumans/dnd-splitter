@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { BooksIcon, FolderIcon, NotebookIcon, QuestionIcon, SlidersHorizontalIcon, StackIcon, SwordIcon, type Icon } from '@phosphor-icons/react'
+import { BooksIcon, FolderIcon, NotebookIcon, QuestionIcon, SlidersHorizontalIcon, StackIcon, SwordIcon, VaultIcon, type Icon } from '@phosphor-icons/react'
 
 /** The Dock's width with its buttons in one row (px), to keep the Map tabs clear of it. */
-export const DOCK_WIDTH = 274
+export const DOCK_WIDTH = 312
 
 interface DockButton {
   name: string
@@ -15,7 +15,8 @@ interface DockButton {
 const BUTTONS = {
   onThisMap: { name: 'On this Map', icon: StackIcon, hint: 'The Areas and Effect Markers of the open Map: reveal, hide or select them' },
   tracker: { name: 'Combat Tracker', icon: SwordIcon, shortcut: 'T', hint: 'Every Token and PC; Start combat from its header' },
-  library: { name: 'Library', icon: BooksIcon, shortcut: 'L', hint: 'Your monsters and NPCs: search them, read their Stat Blocks and place them as Tokens' },
+  vault: { name: 'Vault', icon: VaultIcon, shortcut: 'L', hint: 'Your Stat Blocks, Spells, Lair Actions and Conditions: open them and place them on the Map' },
+  library: { name: 'Library', icon: BooksIcon, hint: 'Your Library in a drawer: search and filter it, make, edit, import and export what is in it' },
   notes: { name: 'Notes', icon: NotebookIcon, shortcut: 'J', hint: 'Your Notes folder (an Obsidian vault works): read, edit and link Notes' },
   tableViewSettings: { name: 'Table View settings', icon: SlidersHorizontalIcon, hint: 'Show or hide the Table View window, Table Display, grid overlays' },
   file: { name: 'File', icon: FolderIcon, hint: 'Project file: Import Map, Open, Save as, Appearance' },

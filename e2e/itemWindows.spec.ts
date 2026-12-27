@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { closeNotes, hotbar, libraryDrawer, notesDrawer, openFile, openNotes } from './dmPanels'
+import { closeNotes, hotbar, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes } from './dmPanels'
 import { mapFollowed, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -217,7 +217,7 @@ test('Esc on the Map closes the Reading window and never a kept one, asking firs
     await expect(windows(dm)).toHaveCount(3)
 
     // The Reading window goes before what is open under the Dock, though a kept one is on top.
-    await dm.locator('body').press('l')
+    await openLibrary(dm)
     await expect(libraryDrawer(dm)).toBeVisible()
     await win(dm, 'Bob').locator('.item-window-title').click()
     await blur()
