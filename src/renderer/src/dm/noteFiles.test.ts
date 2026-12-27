@@ -1,5 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { dropFolder, movedInto, rememberStep, takeStep, type UndoLists, type UndoStep } from './noteFiles'
+import { depthOf, dropFolder, folderCounts, movedInto, rememberStep, takeStep, type UndoLists, type UndoStep } from './noteFiles'
+
+describe('the folders of the Notes tree', () => {
+  it('count what is in them and in their subfolders, images and other files too, folders not', () => {
+    const entries = [
+      { path: 'Inbox.md', folder: false },
+      { path: 'Places', folder: true },
+      { path: 'Places/Camp.md', folder: false },
+      { path: 'Places/Cave', folder: true },
+      { path: 'Places/Cave/Map.png', folder: false },
+      { path: 'Places/Cave/Pool.md', folder: false },
+      { path: 'Places/Empty', folder: true },
+      { path: 'Places and more', folder: true },
+      { path: 'Places and more/Inn.md', folder: false },
+    ]
+    expect([...folderCounts(entries)]).toEqual([['Places', 3], ['Places/Cave', 2], ['Places/Empty', 0], ['Places and more', 1]])
+  })
+
+  it('know how deep an entry is', () => {
+    expect(['Inbox.md', 'Places/Camp.md', 'Places/Cave/Pool.md'].map(depthOf)).toEqual([0, 1, 2])
+  })
+})
 
 describe('dropping on the Notes tree', () => {
   it('moves into a folder dropped on, the folder of a Note dropped on, or the top level for the empty tree', () => {

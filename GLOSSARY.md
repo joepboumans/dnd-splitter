@@ -455,7 +455,7 @@ _Avoid_: Page, document, entry
 
 **Notes tree**:
 The Vault window's Notes section: the Notes folder's files and subfolders, which the DM opens, makes, renames, moves,
-deletes and adds there, with an Undo of its own for each Notes folder until the app quits. A Note opens from it in an Item window, as one live view: it reads rendered and the
+deletes and adds there, with an Undo of its own for each Notes folder until the app quits. A folder's count is of every Note and other file in it, subfolders too. A Note opens from it in an Item window, as one live view: it reads rendered and the
 DM edits it in place. Pin on Map on its row, or dragging the row onto the Map, makes a Note Pin.
 _Avoid_: Notes drawer (its old place), Notes panel, sidebar, journal
 

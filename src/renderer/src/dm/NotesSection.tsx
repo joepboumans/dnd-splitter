@@ -1,5 +1,5 @@
-import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MagnifyingGlassIcon, MapPinIcon } from '@phosphor-icons/react'
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react'
+import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MapPinIcon } from '@phosphor-icons/react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import { linkSafeName } from '../../../core/linkSafeName'
 import { isImagePath, isNoteOrImage } from '../../../core/noteLinks'
@@ -7,13 +7,14 @@ import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
 import { useCloseOutside } from './MoveToMap'
-import { addedStep, dirOf, dropFolder, joinPath, movedInto, nameOf, shownName } from './noteFiles'
+import { addedStep, depthOf, dirOf, dropFolder, folderCounts, joinPath, movedInto, nameOf, shownName } from './noteFiles'
 import { openOnClick } from './secondClick'
 import type { NotesList } from './useNotesList'
 import type { NotesUndo } from './useNotesUndo'
 import { NoMatch, ShowMore } from './VaultFound'
 
-const depthOf = (path: string) => path.split('/').length - 1
+/** How deep a row is in the tree, for the room and the guide lines before it (styles.css). */
+const atDepth = (depth: number) => ({ '--depth': depth }) as CSSProperties
 
 /** The inline name field in the tree: a new Note or folder in `parent`, or a new name for `path`. */
 type Naming = { kind: 'note' | 'folder'; parent: string } | { kind: 'rename'; path: string } | null
@@ -144,7 +145,6 @@ export interface NotesSectionProps {
   onPin: ((path: string) => void) | null
   /** The Note or image the DM drags, or null once that ends. */
   onDrag: (path: string | null) => void
-  onSearch: () => void
   onChooseFolder: () => void
   /** Opens the import box, which the DM View holds: an import outlives the Vault. */
   onImportNotion: () => void
@@ -190,7 +190,7 @@ export const NotesSection = memo(function NotesSection({ hidden, ...props }: Not
  * tree) for create, rename, move and delete. Delete moves to `.trash` in the Notes folder, after asking. While the DM
  * searches (#397) it lists what is found instead, each with its folder, with the same actions.
  */
-function NotesTree({ search, folder, list: { entries, obsidian, refresh }, current, onOpen, onPin, onDrag, onSearch, onChooseFolder, onImportNotion, ask, onError, undos, saveNotes, onMoved }: Omit<NotesSectionProps, 'hidden'>) {
+function NotesTree({ search, folder, list: { entries, obsidian, refresh }, current, onOpen, onPin, onDrag, onChooseFolder, onImportNotion, ask, onError, undos, saveNotes, onMoved }: Omit<NotesSectionProps, 'hidden'>) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   /** The tree entry last clicked; `current` until one is. */
   const [picked, setPicked] = useState<string | null>(null)
@@ -217,6 +217,9 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
   }, [focusOn])
 
   const folders = useMemo(() => (entries ?? []).filter((e) => e.folder).map((e) => e.path), [entries])
+  const counts = useMemo(() => folderCounts(entries ?? []), [entries])
+  // Of the whole tree, so folding a folder never moves the other rows sideways.
+  const deepest = useMemo(() => Math.max(1, ...(entries ?? []).map((e) => depthOf(e.path))), [entries])
   const isFolder = (path: string) => folders.includes(path)
   const target = picked ?? current
   /** The folder a new Note goes in: the picked folder, or the folder of the picked or open Note. */
@@ -332,7 +335,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
   }
 
   const nameField = (initial: string, depth: number, label: string) => (
-    <li key={`naming ${label}`} className="notes-naming" style={{ paddingLeft: depth * 14 }}>
+    <li key={`naming ${label}`} className="notes-naming" style={atDepth(depth)}>
       <input
         autoFocus
         aria-label={label}
@@ -411,11 +414,13 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
     /** It opens in an Item window and can be pinned; any other file opens in its own app. */
     const opens = !e.folder && isNoteOrImage(e.path)
     const name = /\.md$/i.test(e.path) && !e.folder ? shownName(e.path) : nameOf(e.path)
+    const count = e.folder ? (counts.get(e.path) ?? 0) : 0
+    const counted = `${count} ${count === 1 ? 'Note or file' : 'Notes and files'}`
     rows.push(
       <li
         key={e.path}
-        className={`${e.path === target ? 'selected' : ''} ${dropTarget !== null && dropTarget === e.path ? 'drop-target' : ''}`}
-        style={{ paddingLeft: depth * 14 }}
+        className={`${e.path === current ? 'open' : ''} ${e.path === target ? 'selected' : ''} ${dropTarget !== null && dropTarget === e.path ? 'drop-target' : ''}`}
+        style={atDepth(depth)}
         draggable
         onDragStart={(ev) => {
           dragged.current = e.path
@@ -441,8 +446,9 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
         <button
           className="notes-entry"
           data-path={e.path}
-          title={e.folder ? e.path : `${e.path}\n${opens ? 'Click to open it, double-click or Ctrl+click to keep it open. Drag it onto the Map to pin it' : 'Click to open it in its own app'}`}
+          title={e.folder ? `${e.path}\n${counted}` : `${e.path}\n${opens ? 'Click to open it, double-click or Ctrl+click to keep it open. Drag it onto the Map to pin it' : 'Click to open it in its own app'}`}
           aria-current={e.path === current ? 'page' : undefined}
+          aria-description={e.folder ? counted : undefined}
           aria-expanded={e.folder ? !collapsed.has(e.path) : undefined}
           onKeyDown={(ev) => {
             if (ev.key !== 'F2' && ev.key !== 'Delete') return
@@ -464,6 +470,11 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
         >
           {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
           <span className="cut-short">{name}</span>
+          {e.folder && (
+            <span className="count" aria-hidden>
+              {count}
+            </span>
+          )}
           {search && <span className="about muted small">{dirOf(e.path)}</span>}
         </button>
         {opens && (
@@ -504,9 +515,6 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
         <button className="icon" aria-label="New folder" title={`New folder\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('folder', folderFor(target))}>
           <FolderPlusIcon size={16} />
         </button>
-        <button className="icon" aria-label="Search all" title="Search all (Ctrl+Space)" onClick={onSearch}>
-          <MagnifyingGlassIcon size={16} />
-        </button>
         <button className="icon" aria-label="Choose Notes folder" title="Choose another Notes folder" onClick={onChooseFolder}>
           <FolderOpenIcon size={16} />
         </button>
@@ -514,6 +522,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
       <ul
         className={`list notes-tree ${search ? 'found' : ''} ${dropTarget === '' ? 'drop-target' : ''}`}
         aria-label="Notes folder"
+        style={{ '--deepest': deepest } as CSSProperties}
         onContextMenu={(e) => {
           e.preventDefault()
           setMenu({ x: e.clientX, y: e.clientY, path: null })

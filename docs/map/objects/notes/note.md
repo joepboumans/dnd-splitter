@@ -37,16 +37,19 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   adds files. Its Undo is held outside it, for each Notes folder until the app quits, so it goes on while the Vault is closed
   (`src/renderer/src/dm/useNotesUndo.ts:13`; rules in `noteFiles.ts`). The focus stays in the tree after a click or an action. `useNotesList.ts:24` reads the folder once for the tree and the windows, so links in
   an open Note know a renamed one at once. Pin on Map is a tool of one click (`tools/notePin.ts:5`).
+- The tree's look (#407): a folder shows how many files are in it and its subfolders (`folderCounts`, `src/renderer/src/dm/noteFiles.ts:14`), images and other
+  files too, as the section's heading counts them, from the same list, so it follows that. Guide lines and the room before a row come from its
+  `--depth` in `styles.css:878`, `:880`; the steps get smaller in a narrow Vault with deep folders. The open Note's row is filled, the row last clicked, where New Note goes, only outlined.
 - A search of the Vault finds Notes and files by name or folder, the best name first (`foundNotes`, `src/renderer/src/dm/vaultSections.ts`); what it finds takes the place of
   the tree, with the same actions, and New Note ends it. Their text is searched only by Search all.
 - A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
-  (`src/renderer/src/dm/NotesSection.tsx:245`, `:259`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:139`). A window follows its Note, and the others
+  (`src/renderer/src/dm/NotesSection.tsx:248`, `:262`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:139`). A window follows its Note, and the others
   read theirs again, as main has rewritten the links in them (`noteMoved`, `:147`).
 - How its text looks (#406): `src/renderer/src/dm/livePreview.ts` marks the lines (headings, `:277`; the small gap under
   one, in a quote too, `isGap`, `:147`; list items set in by their marks' room, `listItemLook`, `:201`) and
-  `src/renderer/src/dm/styles.css` (`.note-live`, `:945`) draws them. Only the look: the file's text is never changed for it, so
+  `src/renderer/src/dm/styles.css` (`.note-live`, `:955`) draws them. Only the look: the file's text is never changed for it, so
   the gap is still a blank line and ↑/↓ stop at it (`ontoGap`, `livePreview.ts:161`). A window under 370 px has smaller text
-  (`styles.css:946`), by the `note-window` container that each window showing a Note must be (`:944`).
+  (`styles.css:956`), by the `note-window` container that each window showing a Note must be (`:954`).
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;
@@ -63,7 +66,7 @@ Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:18
 
 - **Hits:** `src/main/notesStore.ts` path guards (security), the notes IPC channels in `src/shared/api.ts`,
   the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx`), `src/renderer/src/dm/NotesSection.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
-  `e2e/vaultNotes.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`, `e2e/noteText.spec.ts`.
+  `e2e/vaultNotes.spec.ts`, `e2e/notesTree.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`, `e2e/noteText.spec.ts`.
 - **Does not hit:** the Project file's format (only the path is saved); a change of the text's look does not reach
   [Handouts](handout.md), which have their own (`src/renderer/src/render/handoutCard.ts:34`).
 

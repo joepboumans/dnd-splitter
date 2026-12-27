@@ -75,6 +75,9 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   in the small gap under a heading and in a list, and for a code block in a list, a Handout, an Embed and a Link preview:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/noteText.spec.ts` (1 minute; its other tests run too). When you change how
   something in a Note is drawn, put it in its Note.
+- **The Notes tree's pictures** are the same for the Vault's Notes, at its first width and its narrowest, with deep folders and long names, at the
+  top and scrolled, in a dark and a light Theme, at both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/notesTree.spec.ts` (1 minute; its other tests run too).
 - **The Settings and File pictures** are the same for File and every page of Settings, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/settingsPictures.spec.ts` (half a minute). When you add a page, add a picture of it.
 

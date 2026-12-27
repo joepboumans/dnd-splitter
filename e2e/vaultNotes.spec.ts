@@ -52,7 +52,7 @@ test('the DM opens a Note as one live view, follows a wikilink, types a heading,
     withApp(async (_app, dm) => {
       await setFolder(dm, folder)
       await openNotes(dm)
-      await expect(notesTree(dm).locator('.notes-entry')).toHaveText(['NPCs', 'Bob the Barkeep', 'Session 1'])
+      await expect(notesTree(dm).locator('.notes-entry .cut-short')).toHaveText(['NPCs', 'Bob the Barkeep', 'Session 1'])
 
       const session = await openNote(dm, 'Session 1')
       // One view: rendered and editable at once, with no Edit button.
@@ -122,7 +122,7 @@ for (const [width, height] of [[1280, 800], [1920, 1080]] as const)
         expect((await box(noteEntry(dm, 'Bob').locator('svg'))).width).toBe(14)
         await expect(noteEntry(dm, 'Bob')).toHaveCSS('color', await themeColour(dm, 'text'))
         // Its buttons in one row in the window, and the tree down to the foot, so a drop below the last row lands in it.
-        const names = ['New Note', 'New folder', 'Search all', 'Choose Notes folder']
+        const names = ['New Note', 'New folder', 'Choose Notes folder']
         const buttons = await Promise.all(names.map((name) => box(notes.getByRole('button', { name, exact: true }))))
         buttons.forEach((b, i) => {
           expect(inside(b, frame), names[i]).toBe(true)
@@ -750,7 +750,7 @@ test('without a Notes folder the section offers Choose Notes folder and the Vaul
     }),
   ))
 
-test('in an Obsidian vault a Note’s menu opens it in Obsidian; Search all is a button on the section (#399)', () =>
+test('in an Obsidian vault a Note’s menu opens it in Obsidian (#399)', () =>
   withNotes({ '.obsidian/': '', 'NPCs/Bob.md': '# Bob\n' }, (folder) =>
     withNotes({ 'Lila.md': '# Lila\n' }, (plain) =>
       withApp(async (app, dm) => {
@@ -758,7 +758,7 @@ test('in an Obsidian vault a Note’s menu opens it in Obsidian; Search all is a
           shell.openExternal = async (url: string) => void ((globalThis as { url?: string }).url = url)
         })
         await setFolder(dm, folder)
-        const notes = await openNotes(dm)
+        await openNotes(dm)
         const item = dm.getByRole('menuitem', { name: 'Open in Obsidian' })
         await noteEntry(dm, 'Bob').click({ button: 'right' })
         await item.click()
@@ -802,9 +802,6 @@ test('in an Obsidian vault a Note’s menu opens it in Obsidian; Search all is a
         await expect(dm.getByRole('menuitem', { name: 'Rename', exact: true })).toBeVisible()
         await expect(item).toHaveCount(0)
         await dm.keyboard.press('Escape')
-
-        await notes.getByRole('button', { name: 'Search all' }).click()
-        await expect(dm.getByRole('combobox', { name: 'Search Notes and the Library' })).toBeFocused()
       }),
     ),
   ))
