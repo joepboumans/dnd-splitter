@@ -14,12 +14,14 @@ import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
 import { isFogTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
-import { AskContext, ConfirmDialog, FileDialog, HelpDialog, leaveUnsaved, TableViewSettings, startNewProject, type Ask } from './dialogs'
+import { AskContext, ConfirmDialog, HelpDialog, leaveUnsaved, TableViewSettings, startNewProject, type Ask } from './dialogs'
 import { Tour } from './Tour'
 import { saveStatusText, windowTitle } from './saveStatus'
 import { StartCombatDialog } from './StartCombatDialog'
 import { appearanceOf, AppearanceSettings, applyTheme } from './Appearance'
+import { FilePopup } from './FilePopup'
 import { Settings, type SettingsPage } from './Settings'
+import { FoldersSettings, TourSettings, UpdatesSettings } from './settingsPages'
 import { currentTheme, mapColours, type Theme } from '../../../shared/theme'
 import { MapColoursContext } from './mapColoursContext'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
@@ -87,11 +89,11 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'General',
     rows: [
-      { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog or Settings open (with the Fog Edge and Backdrop menu open it Sends)' },
+      { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog, Settings or File open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo, like the first button in the Hotbar at the bottom of the Map (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo, like the button beside it (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
-      { keys: 'Click outside Settings', action: 'Close Settings and nothing else: the click does nothing on the Map or in a panel. The Dock stays in reach, and its Settings button closes it too' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Click outside Settings or File', action: 'Close it and nothing else: the click does nothing on the Map or in a panel. The Dock stays in reach: the same button closes it too, and another opens its own in its place' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Library under the Dock at the top right (also its button there). One thing at a time is open under the Dock; a selected Area covers it until you deselect it' },
       { keys: 'J', action: 'Open or close the Notes drawer under the Dock (also its button there), or floating where you popped it out' },
@@ -433,6 +435,16 @@ export function App() {
   /** What is open where, and how wide (panelArrangement.ts). */
   const { panels, panelsRef, widthsKnown, arrange, toggleDrawer, toggleOnThisMap, openFogEdge } = usePanelArrangement(status, askToLeave)
   const libraryOpen = panels.drawer === 'library'
+  /** Bumped when Settings picks another Library folder, so an open Library drawer starts afresh on it. */
+  const [libraryChoices, setLibraryChoices] = useState(0)
+  const chooseLibraryFolder = async () => {
+    if (!(await askToLeave(null))) return
+    const r = await api.chooseLibraryFolder()
+    if (!r.ok) return setError(r.error)
+    if (r.library.folder === library?.folder) return
+    setLibrary(r.library)
+    setLibraryChoices((n) => n + 1)
+  }
   /** Show to players closes the Note's window, leaving only its Handout outline (#329). */
   const closeShownNote = useCallback((path: string) => void closeItemWindows(path), [closeItemWindows])
   const modelRef = useRef(model)
@@ -517,6 +529,10 @@ export function App() {
   useEffect(() => {
     if (status?.tourSeen === false) setTouring(true)
   }, [status?.tourSeen])
+  const startTour = () => {
+    setOpenDialog(null)
+    setTouring(true)
+  }
   const endTour = () => {
     setTouring(false)
     void api.markTourSeen()
@@ -1015,8 +1031,8 @@ export function App() {
     help: openDialog === 'help',
   }
   const toggleInDock = (place: DockPlace) => {
-    // The Dock stays in reach while Settings is open, which gives way to what its other buttons open.
-    if (openDialog === 'settings' && place !== 'settings') setOpenDialog(null)
+    // The Dock stays in reach while a pop-up is open, which gives way to what its other buttons open.
+    if ((openDialog === 'settings' || openDialog === 'file') && place !== openDialog) setOpenDialog(null)
     if (place === 'onThisMap') void toggleOnThisMap()
     else if (place === 'tracker') arrange(toggleTracker)
     else if (place === 'library' || place === 'notes') void toggleDrawer(place)
@@ -1127,6 +1143,7 @@ export function App() {
                 {libraryOpen && (
                   <div className="drawer-place" hidden={under !== 'library'}>
                     <LibraryDrawer
+                      key={libraryChoices}
                       onClose={() => void toggleDrawer('library')}
                       tab={libraryTab}
                       onTabChange={setLibraryTab}
@@ -1234,7 +1251,7 @@ export function App() {
       </PlaceSheetSpellContext.Provider>
       </LibrarySpellsContext.Provider>
       {notionImportOpen && <NotionImportDialog onClose={() => setNotionImportOpen(false)} />}
-      {openDialog === 'file' && <FileDialog model={model} status={status} report={report} switchProject={switchProject} onChooseNotesFolder={chooseNotesFolder} onAddMapPiece={addMapPiece} onClose={() => setOpenDialog(null)} />}
+      {openDialog === 'file' && <FilePopup model={model} status={status} report={report} switchProject={switchProject} onAddMapPiece={addMapPiece} onClose={() => setOpenDialog((open) => (open === 'file' ? null : open))} />}
       {openDialog === 'settings' && model && (
         <Settings
           page={settingsPage}
@@ -1254,6 +1271,17 @@ export function App() {
               />
             ),
             appearance: <AppearanceSettings appearance={appearance} onDraft={setDraftTheme} />,
+            folders: (
+              <FoldersSettings
+                library={library?.folder ?? null}
+                notes={model.notesFolder}
+                onChooseLibrary={() => void chooseLibraryFolder()}
+                onChooseNotes={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
+                onError={setError}
+              />
+            ),
+            updates: <UpdatesSettings status={status} />,
+            tour: <TourSettings onTour={startTour} />,
           }}
         />
       )}
@@ -1261,10 +1289,7 @@ export function App() {
       {openDialog === 'help' && (
         <HelpDialog
           sections={HELP_SECTIONS}
-          onTour={() => {
-            setOpenDialog(null)
-            setTouring(true)
-          }}
+          onTour={startTour}
           onClose={() => setOpenDialog(null)}
         />
       )}

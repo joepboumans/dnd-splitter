@@ -35,6 +35,7 @@ const api: DndSplitterApi = {
   checkForUpdates: () => ipcRenderer.invoke(IPC.checkForUpdates),
   restartToInstall: () => ipcRenderer.invoke(IPC.restartToInstall),
   loadLibrary: () => ipcRenderer.invoke(IPC.loadLibrary),
+  openFolder: (which) => ipcRenderer.invoke(IPC.openFolder, which),
   chooseLibraryFolder: () => ipcRenderer.invoke(IPC.chooseLibraryFolder),
   libraryImageSource: (statBlockId) => ipcRenderer.invoke(IPC.libraryImageSource, statBlockId),
   storeLibraryImage: (statBlockId, webp) => ipcRenderer.invoke(IPC.storeLibraryImage, statBlockId, webp),

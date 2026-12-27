@@ -110,7 +110,7 @@ for (const size of SIZES)
       expect(await pressed(dm)).toEqual(['Combat Tracker'])
       await panelButton(dm, 'Combat Tracker').click()
       await expect(tracker(dm)).toHaveCount(0)
-      // Dialogs cover the Dock, so the keyboard closes them; it closes the Settings pop-up too.
+      // Help covers the Dock, so the keyboard closes it; it closes the Settings and File pop-ups too.
       for (const [name, dialog] of [['Settings', settingsPopup(dm)], ['File', fileDialog(dm)], ['Help', helpDialog(dm)]] as const) {
         await panelButton(dm, name).click()
         await expect(dialog).toBeVisible()

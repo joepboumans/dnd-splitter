@@ -28,7 +28,8 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
 - `parseLibrary` → statBlocks, spells and per-entry errors, or one whole-file error.
 - `LibraryStore`: `load`, `apply(command)`, add / update / delete per kind, `importFiles`, `exportFile`,
   `takeInProject` and `resolveClashes` (Project intake), images, Condition Icons and Marker Textures.
-- Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`.
+- Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`. The DM
+  picks it in the Library drawer or on the Folders page of Settings, which also opens it (`dm:open-folder`).
 - Import cycle: `library.ts` ↔ `libraryLairActions.ts`.
 - Filters and search: `searchStatBlocks`, `filterStatBlocks`, `LibraryFilters` (ADR-0023).
 

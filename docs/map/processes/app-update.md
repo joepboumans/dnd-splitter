@@ -36,7 +36,7 @@ refuses to overwrite assets of an already published release, and publishes a dra
 ## If you change this
 
 - **Hits:** `src/main/updates.ts`, `src/main/updates.test.ts`, `package.json` `build`, the release workflow, the
-  update settings in the DM View.
+  Updates page of Settings in the DM View (`src/renderer/src/dm/settingsPages.tsx`).
 - **Does not hit:** Projects, the Library, or core.
 
 ## Surfaces

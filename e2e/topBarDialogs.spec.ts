@@ -1,11 +1,11 @@
 import { renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { closeOnThisMap, fileDialog, openOnThisMap, panelButton, settingsPage } from './dmPanels'
+import { closeOnThisMap, fileDialog, openOnThisMap, openSettingsPage, panelButton, settingsPage } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('the File button opens a Project dialog that Esc, a click outside or a finished action closes', () =>
+test('the File button opens the Project’s pop-up, which Esc, a click outside or a finished action closes', () =>
   withApp(async (app, dm) => {
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Dialog test' }), png)
@@ -129,11 +129,10 @@ test('the Settings button opens the Table View window’s settings', () =>
     await expect(settings).toBeHidden()
   }))
 
-test('in the File dialog Updates is Automatic or Manual, and Check now says what it found (#281)', () =>
+test('on the Updates page of Settings updates are Automatic or Manual, and Check now says what it found (#281)', () =>
   withApp(async (_app, dm) => {
-    const file = fileDialog(dm)
-    await panelButton(dm, 'File').click()
-    const updates = file.getByRole('group', { name: 'Updates' })
+    const page = await openSettingsPage(dm, 'Updates')
+    const updates = page.getByRole('group', { name: 'Updates' })
     await expect(updates.getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'true')
 
     await updates.getByRole('button', { name: 'Manual' }).click()
@@ -141,6 +140,6 @@ test('in the File dialog Updates is Automatic or Manual, and Check now says what
     await expect(updates.getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'false')
 
     // A build that is not packaged has nothing to update, and says so.
-    await file.getByRole('button', { name: 'Check now' }).click()
-    await expect(file.getByRole('status')).toHaveText('Updates aren’t available in a development run')
+    await page.getByRole('button', { name: 'Check now' }).click()
+    await expect(page.getByRole('status')).toHaveText('Updates aren’t available in a development run')
   }))

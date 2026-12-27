@@ -1,10 +1,13 @@
-import { MonitorIcon, PaletteIcon, type Icon } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, FolderOpenIcon, MonitorIcon, PaletteIcon, SignpostIcon, type Icon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import { DockPopup } from './DockPopup'
 
 const PAGES = {
   tableView: { name: 'Table View', icon: MonitorIcon },
   appearance: { name: 'Appearance', icon: PaletteIcon },
+  folders: { name: 'Folders', icon: FolderOpenIcon },
+  updates: { name: 'Updates', icon: ArrowsClockwiseIcon },
+  tour: { name: 'Guided tour', icon: SignpostIcon },
 } satisfies Record<string, { name: string; icon: Icon }>
 
 export type SettingsPage = keyof typeof PAGES
