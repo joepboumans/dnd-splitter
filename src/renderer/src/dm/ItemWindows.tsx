@@ -59,6 +59,14 @@ function saveAll(saves: ((() => Promise<boolean>) | null)[]) {
   }
 }
 
+/** The windows floating over the Map: one stack. */
+interface Floating {
+  windows: ItemWindow[]
+  vault: VaultWindow
+}
+/** The Vault changed and brought on top. */
+const raiseVault = (now: Floating, to: Partial<VaultWindow> = {}): Floating => ({ ...now, vault: { ...now.vault, ...to, z: topZ(now.windows, now.vault.z) + 1 } })
+
 const unsavedIn = (w: ItemWindow) => (w.item ? unsavedItem(w.item.kind) : UNSAVED)
 
 /**
@@ -66,7 +74,7 @@ const unsavedIn = (w: ItemWindow) => (w.item ? unsavedItem(w.item.kind) : UNSAVE
  * What is open, and every way to open, change and close one that asks about unsaved edits. `mapTakesEsc` says whether an Esc inside a window goes to the Map (`escapeTakenBy`).
  */
 export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
-  const [{ windows, vault }, setFloating] = useState<{ windows: ItemWindow[]; vault: VaultWindow }>({ windows: [], vault: CLOSED_VAULT })
+  const [{ windows, vault }, setFloating] = useState<Floating>({ windows: [], vault: CLOSED_VAULT })
   /** Changes the Item windows; `vaultZ` is the Vault's place in the stack. */
   const setWindows = useCallback(
     (change: (ws: ItemWindow[], vaultZ: number) => ItemWindow[]) =>
@@ -78,17 +86,14 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   )
   const changeVault = useCallback((to: Partial<VaultWindow>) => setFloating((now) => ({ ...now, vault: { ...now.vault, ...to } })), [])
   const vaultToFront = useCallback(
-    () => setFloating((now) => (!topItemWindow(now.windows, now.vault.z) ? now : { ...now, vault: { ...now.vault, z: topZ(now.windows, now.vault.z) + 1 } })),
+    () => setFloating((now) => (topItemWindow(now.windows, now.vault.z) ? raiseVault(now) : now)),
     [],
   )
   const toggleVault = useCallback(() => {
     const first = firstVaultBox(freeAreaNow(), document.querySelector('.send-box-stack')?.getBoundingClientRect().top ?? null)
-    setFloating((now) => ({ ...now, vault: now.vault.open && !now.vault.folded ? { ...now.vault, open: false } : { ...now.vault, open: true, folded: false, box: now.vault.box ?? first, z: topZ(now.windows, now.vault.z) + 1 } }))
+    setFloating((now) => (now.vault.open && !now.vault.folded ? { ...now, vault: { ...now.vault, open: false } } : raiseVault(now, { open: true, folded: false, box: now.vault.box ?? first })))
   }, [])
-  const unfoldVault = useCallback(
-    () => setFloating((now) => (now.vault.open && now.vault.folded ? { ...now, vault: { ...now.vault, folded: false, z: topZ(now.windows, now.vault.z) + 1 } } : now)),
-    [],
-  )
+  const unfoldVault = useCallback(() => setFloating((now) => (now.vault.open && now.vault.folded ? raiseVault(now, { folded: false }) : now)), [])
   const unsaved = useRef<Unsaved>(new Map())
   /** Before a switch of Project or Notes folder, which closes them all; until it does, a window's edits still count as unsaved. */
   const leave = useCallback(async () => !unsaved.current.size || leaveUnsaved(ask, UNSAVED, saveAll([...unsaved.current.values()])), [ask])

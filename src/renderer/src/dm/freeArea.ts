@@ -20,7 +20,7 @@ export interface Room {
   panels: Rect[]
   /** Where its top right corner goes when that is free, else as near to it as can be. */
   wishedCorner: Point
-  /** The title bar of the Vault the item was opened from, which folded to it (#400): the window goes right under it when it fits there. */
+  /** The title bar of the Vault the item was opened from, which folded to it (#400). `wishedCorner` is then right under it, and the window goes there when it fits. */
   under?: Rect
 }
 

@@ -32,10 +32,9 @@ function places({ window, top, wishedCorner }: Room, size: Size, gap: number, bl
 }
 
 /** The largest place right under a folded Vault's title bar (#400), their right edges in line, or else their left ones; undefined when nothing fits there. */
-function rightUnder({ window, panels }: Room, bar: Rect, windows: Rect[]): Rect | undefined {
-  const y = bar.y + bar.height + GAP
+function rightUnder({ window, panels, wishedCorner: { x: right, y } }: Room, bar: Rect, windows: Rect[]): Rect | undefined {
   const fits = (p: Rect) => p.x >= GAP && p.x + p.width <= window.width - GAP && p.y + p.height <= window.height - GAP && [...panels, ...windows].every((b) => apart(p, b, GAP))
-  return SIZES.flatMap((size) => [bar.x + bar.width - size.width, bar.x].map((x) => ({ x, y, ...size }))).find(fits)
+  return SIZES.flatMap((size) => [right - size.width, bar.x].map((x) => ({ x, y, ...size }))).find(fits)
 }
 
 /** The place with the lowest score, compared number by number. */
