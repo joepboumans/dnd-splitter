@@ -1,5 +1,5 @@
 import { FlipHorizontalIcon } from '@phosphor-icons/react'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
 import { STRIP_SIZES } from '../../../core/stripSize'
@@ -17,7 +17,8 @@ import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } fro
 export function useEscape(onClose: () => void, open = true) {
   const close = useRef(onClose)
   close.current = onClose
-  useEffect(() => {
+  // Before it is drawn: with useEffect an Esc right after it showed got lost.
+  useLayoutEffect(() => {
     if (!open) return
     // Capture phase, so it runs before the shortcuts. During a row drag (ADR-0018) Esc cancels the drag instead.
     const onKey = (e: KeyboardEvent) => {
@@ -37,7 +38,7 @@ export function useEscape(onClose: () => void, open = true) {
 export function usePopoverEscape(onClose: () => void, open: boolean) {
   const close = useRef(onClose)
   close.current = onClose
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return
     // On the document, before the DM View's shortcuts on the window but after what listens in the capture phase.
     const onKey = (e: KeyboardEvent) => {

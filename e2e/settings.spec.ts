@@ -166,6 +166,7 @@ test('Settings opens on Table View first, then on the page last used, until the 
 
     // A reload of the DM View starts it afresh, as a restart does.
     await openAppearance(dm)
+    await tellStatus(app, dm, { needsDisplayPick: false })
     await dm.reload()
     await openSettings(dm)
     await expect(settingsPage(dm, 'Table View')).toBeVisible()
@@ -556,6 +557,34 @@ test('when the Table Display disappears, Settings opens by itself, but only once
     await expect(tour).toContainText('This is your DM View')
     await expect(popup).toHaveCount(0)
     await escClosesOne('the guided tour', tour)
+  }))
+
+test('Settings that opened by itself takes an Esc from the moment it shows (#487)', () =>
+  withApp(async (app, dm) => {
+    await openMap(app, dm, [1280, 800])
+    // As on a slow computer: drawing the pop-up takes a while, and the page itself presses Esc as soon as it is there.
+    await dm.evaluate(() => {
+      for (const name of ['appendChild', 'insertBefore'] as const) {
+        const insert = Node.prototype[name] as (...args: unknown[]) => unknown
+        Object.assign(Node.prototype, {
+          [name](this: Node, ...args: unknown[]) {
+            const done = insert.apply(this, args)
+            if (args[0] instanceof Element && args[0].matches('.dock-popup, :has(> .dock-popup)')) for (const until = performance.now() + 50; performance.now() < until; );
+            return done
+          },
+        })
+      }
+      const watch = new MutationObserver(() => {
+        if (!document.querySelector('.dock-popup')) return
+        watch.disconnect()
+        document.body.dataset.escPressed = 'true'
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      })
+      watch.observe(document.body, { childList: true, subtree: true })
+    })
+    await tellStatus(app, dm, { needsDisplayPick: true })
+    await expect(dm.locator('body')).toHaveAttribute('data-esc-pressed', 'true')
+    await expect(settingsPopup(dm)).toHaveCount(0)
   }))
 
 for (const route of ['Settings', 'the Library drawer'] as const)

@@ -137,3 +137,5 @@ Any other failure is real.
   pipeline (#478): it measures the Send box before that has moved above the Hotbar
 - `forgedFit.spec.ts`: "the Details show their whole HP row at every width…", once in the PR pipeline (#487): the HP numbers were
   17.6 px under the ±HP box instead of more than 25, right after the Details got narrower; cause unknown
+- `ping.spec.ts`: "K picks the Ping tool, and each click pings", once on Windows in a run of 61 specs (#487), 60 of 60 alone: a Ping lasts
+  2.5 seconds, so on a busy computer the Table View's may be over before the test looks

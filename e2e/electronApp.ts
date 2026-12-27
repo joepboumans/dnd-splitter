@@ -87,14 +87,26 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
 
 /**
  * Tells the DM View main's own status with `over` in it, as when a save failed or the Table Display is gone. It holds until
- * main sends its next status, as it does after any change of the Project or a setting.
+ * the next call, also in what main sends meanwhile, as it does after any change of the Project or a setting.
  */
 export async function tellStatus(app: ElectronApplication, dm: Page, over: Partial<AppStatus>): Promise<void> {
+  const page = await browserWindowShowing(app, 'dm.html')
+  await page.evaluate((w, [channel]) => {
+    const contents = w!.webContents as Electron.WebContents & { over?: object }
+    if (!contents.over) {
+      const send = contents.send.bind(contents)
+      contents.send = (to, ...args) => send(to, ...(to === channel ? [{ ...args[0], ...contents.over }] : args))
+    }
+    contents.over = {}
+  }, [IPC.status] as const)
   const status = await dm.evaluate(() => new Promise<AppStatus>((done) => {
     const stop = window.dndSplitter.onStatus((s) => (stop(), done(s)))
     window.dndSplitter.ready()
   }))
-  await (await browserWindowShowing(app, 'dm.html')).evaluate((w, [channel, status]) => w!.webContents.send(channel, status), [IPC.status, { ...status, ...over }] as const)
+  await page.evaluate((w, [channel, status, over]) => {
+    Object.assign(w!.webContents, { over })
+    w!.webContents.send(channel, status)
+  }, [IPC.status, status, over] as const)
 }
 
 /** The DM View at `width`×`height`, whatever the screen it runs on. */
