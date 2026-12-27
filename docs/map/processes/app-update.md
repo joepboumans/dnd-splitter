@@ -26,12 +26,12 @@ refuses to overwrite assets of an already published release, and publishes a dra
 ## Steps
 
 1. `new Updates(autoUpdater, …, app.isPackaged)`: auto-download, install on quit, no prereleases
-   (`src/main/index.ts:100`; `src/main/updates.ts:15`).
-2. `updates.start(settings.checkForUpdates)` at ready (`src/main/index.ts:1139`; `src/main/updates.ts:40`).
+   (`src/main/index.ts:103`; `src/main/updates.ts:15`).
+2. `updates.start(settings.checkForUpdates)` at ready (`src/main/index.ts:1152`; `src/main/updates.ts:40`).
 3. `update-downloaded` → `readyVersion` → `sendStatus` (`src/main/updates.ts:31`).
 4. DM: `dm:check-for-updates` → `check()`; `dm:restart-to-install` → `quitAndInstall`; `dm:set-check-for-updates`
-   (`src/main/index.ts:589`, `:591`, `:583`).
-5. Release: tag `v*` → workflow builds a draft (`.github/workflows/release.yml:1`, `:8`, `:37`); feed: `package.json` `build.publish`.
+   (`src/main/index.ts:602`, `:604`, `:596`).
+5. Release: tag `v*` → workflow builds a draft (`.github/workflows/release.yml:1`, `:8`, `:38`); feed: `package.json` `build.publish`.
 
 ## If you change this
 
