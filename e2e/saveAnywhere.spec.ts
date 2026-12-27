@@ -6,7 +6,7 @@ import { openNotes } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
-test('Ctrl+S saves the Note last worked in from anywhere on the DM View: a Note window after a click on the Map, the drawer after a click in the tree (#325)', async () => {
+test('Ctrl+S saves the Note last worked in from anywhere on the DM View: an Item window after a click on the Map, the drawer after a click in the tree (#325)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-save-anywhere-e2e-'))
   writeFileSync(join(folder, 'Bob.md'), '# Bob\n')
   writeFileSync(join(folder, 'Inn.md'), '# The Inn\n')
@@ -25,7 +25,7 @@ test('Ctrl+S saves the Note last worked in from anywhere on the DM View: a Note 
       const read = (name: string) => () => readFileSync(join(folder, name), 'utf8')
 
       await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
-      const bob = dm.getByRole('dialog', { name: 'Note window Bob' })
+      const bob = dm.getByRole('dialog', { name: 'Item window Bob' })
       const windowEditor = bob.getByRole('textbox', { name: 'Note text' })
       await windowEditor.click()
       await windowEditor.press('Control+End')
@@ -51,7 +51,7 @@ test('Ctrl+S saves the Note last worked in from anywhere on the DM View: a Note 
       await expect(drawerEditor).not.toBeFocused()
       await dm.keyboard.press('Control+s')
       await expect.poll(read('Inn.md')).toBe('# The Inn\nRooms 2 sp.')
-      // The Note window's Note was not the last one worked in, and has no edits: it stays as saved.
+      // The Item window's Note was not the last one worked in, and has no edits: it stays as saved.
       expect(read('Bob.md')()).toBe('# Bob\nOwes 5 gp.')
     })
   } finally {

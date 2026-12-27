@@ -752,7 +752,7 @@ test('every built-in Marker Texture has a solid edge on the true boundary, all a
     }
   }))
 
-test('with Animations off the previews are still pictures too, built-in ones and uploads, in the drawer and in a Note window', () =>
+test('with Animations off the previews are still pictures too, built-in ones and uploads, in the drawer and in an Item window', () =>
   withApp(async (app, dm) => {
     await arena(app, dm)
     await dm.evaluate(
@@ -792,11 +792,11 @@ test('with Animations off the previews are still pictures too, built-in ones and
     await dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('combobox').fill('Darkness')
     await expect(dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('option').first()).toContainText('Darkness')
     await dm.keyboard.press('Enter')
-    const win = dm.getByRole('dialog', { name: 'Note window Darkness' })
+    const win = dm.getByRole('dialog', { name: 'Item window Darkness' })
     await win.getByRole('button', { name: 'Edit Darkness' }).click()
     const { preview } = spellTexture(win)
     await expect.poll(() => previewShare(preview, (p) => Math.max(...p.slice(0, 3)) < 40)).toBeGreaterThan(0.3)
-    expect(await picturesLive(preview), 'it stands still in a Note window').toBe(1)
+    expect(await picturesLive(preview), 'it stands still in an Item window').toBe(1)
     await dm.evaluate(() => window.dndSplitter.setAnimations(true))
     await expect.poll(() => pictures(preview)).toBeGreaterThan(3)
   }))
@@ -1456,18 +1456,18 @@ test('Darkness and Fog Cloud have their own textures as they come, and a Library
     await filled([0xff, 0x7a, 0x1a], "Dark's colour")
     await dm.keyboard.press('Control+z')
 
-    // In a Note window the editor shows the same: Darkness, animating, in controls that stay inside the window.
+    // In an Item window the editor shows the same: Darkness, animating, in controls that stay inside the window.
     await dm.keyboard.press('Control+Space')
     await dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('combobox').fill('Darkness')
     await expect(dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('option').first()).toContainText('Darkness')
     await dm.keyboard.press('Enter')
-    const win = dm.getByRole('dialog', { name: 'Note window Darkness' })
+    const win = dm.getByRole('dialog', { name: 'Item window Darkness' })
     await win.getByRole('button', { name: 'Edit Darkness' }).click()
     const inWindow = spellTexture(win)
     await expect(inWindow.choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
     await expect(inWindow.texture.locator('option:checked')).toHaveText('Darkness')
     await expect.poll(() => previewShare(inWindow.preview, (p) => Math.max(...p.slice(0, 3)) < 40)).toBeGreaterThan(0.3)
-    if (shots) await win.screenshot({ path: `${shots}/spell-built-in-note-window.png` })
+    if (shots) await win.screenshot({ path: `${shots}/spell-built-in-item-window.png` })
     const around = (await win.boundingBox())!
     for (const l of [inWindow.choice('From damage type'), inWindow.choice('Built-in'), inWindow.choice('Own'), inWindow.preview, inWindow.texture, inWindow.colour, inWindow.original]) {
       const b = (await l.boundingBox())!
@@ -1837,7 +1837,7 @@ test('a default put back stays when the DM opens an older Project with another c
     await openOlder()
     await shows('plain', 'plain')
 
-    // The Spell editor in a Note window does the same, with another Library that never had a choice.
+    // The Spell editor in an Item window does the same, with another Library that never had a choice.
     await useLibrary(app, dm)
     await dm.evaluate((spell) => window.dndSplitter.library({ type: 'createSpell', spell }), spell)
     await library.getByRole('button', { name: 'Reload Library' }).click()
@@ -1848,7 +1848,7 @@ test('a default put back stays when the DM opens an older Project with another c
     await search.getByRole('combobox').fill('Boom')
     await expect(search.getByRole('option', { selected: true })).toContainText('Boom')
     await dm.keyboard.press('Enter')
-    const win = dm.getByRole('dialog', { name: 'Note window Boom' })
+    const win = dm.getByRole('dialog', { name: 'Item window Boom' })
     const form = win.getByRole('form', { name: 'Edit Boom' })
     const inWindow = spellTexture(form)
     await win.getByRole('button', { name: 'Edit Boom' }).click()
@@ -1860,7 +1860,7 @@ test('a default put back stays when the DM opens an older Project with another c
     expect(picture.height).toBeGreaterThan(5)
     expect(picture.x).toBeGreaterThanOrEqual(around.x)
     expect(picture.x + picture.width).toBeLessThanOrEqual(around.x + around.width)
-    if (shots) await win.screenshot({ path: `${shots}/project-only-spell-note-window.png` })
+    if (shots) await win.screenshot({ path: `${shots}/project-only-spell-item-window.png` })
     await form.getByRole('textbox', { name: 'Duration' }).fill('1 minute')
     await inWindow.save.click()
     await expect(form).toBeHidden()

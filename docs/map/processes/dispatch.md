@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-23 bcde957
+status: verified: 2026-12-26 be2c334
 title: Dispatch
 description: "A Command from the DM View through Session to both screens, then autosave."
 consumes: [../objects/project/session.md]
@@ -26,17 +26,17 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 
 ## Steps
 
-1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:406`).
+1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:408`).
 2. Main refuses a Send while the Table View window is hidden, and `MAIN_ONLY_COMMANDS` always: main sends those itself
-   (`src/main/index.ts:386`, `:387`, `src/core/types.ts:161`).
+   (`src/main/index.ts:401`, `:400`, `src/core/types.ts:161`).
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
-   of `prep` before, restored on a throw (`src/core/session/index.ts:399`, `:416`, `:126`, `:429`, `:437`).
+   of `prep` before, restored on a throw (`src/core/session/index.ts:403`, `:416`, `:125`, `:428`, `:436`).
 4. `apply` switches on the type, handing area Commands to `src/core/session/combat.ts`, `markers.ts`, `tokens.ts`, `areas.ts`,
-   `handouts.ts` (`src/core/session/index.ts:851`).
-5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:407`–`:411`).
+   `handouts.ts` (`src/core/session/index.ts:849`).
+5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:406`–`:410`).
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
-   `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:391`–`:393`, `:117`, `:172`).
-7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:613`).
+   `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:405`–`:407`, `:122`, `:177`).
+7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:598`).
 
 ## If you change this
 

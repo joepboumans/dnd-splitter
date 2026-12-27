@@ -25,6 +25,8 @@ Map now fills the whole window. Everything else floats on it, and folds before i
   [How do the Vault, Notes, Stat Block and Settings windows float?](https://github.com/joepboumans/dnd-splitter/issues/355).
 - **Panels never move the Map.** Opening, closing, dragging or resizing one leaves the Map where it is. Fitting the Map
   or jumping to a Token uses the free area between the Combat column, the Dock and the Hotbar.
+- **The Combat column's right edge** can be dragged from 280 px until just before the Hotbar
+  ([#392](https://github.com/joepboumans/dnd-splitter/issues/392)).
 - **The window arrangement is saved in the Project file**, so a Project prepared on one computer opens the same on
   another. It is not a Project change: no Undo, no Unsent Change, and players never see it. Panel widths and the Theme
   stay per computer, as they suit a screen and not a Project.
@@ -43,7 +45,7 @@ Map now fills the whole window. Everything else floats on it, and folds before i
 
 - No fixed panel covers another at 1280×800. Where they would, what is open under the Dock and the Combat column are narrower
   than the DM made them, for as long as the other is there. So docked Notes can be narrower than half the window: at
-  1280×800 in Combat, with a tool in hand, 502 px instead of 632. The width the DM chose is kept and comes back.
+  1280×800 in Combat, with a tool in hand, 602 px instead of 632 beside the Combat column at its first width. The width the DM chose is kept and comes back.
 - Without a Map there is nothing to Send or zoom, so the Send box is a pill without the Table Zoom and Show Table View.
 - A panel can open over a Token the DM is looking at, until they pan.
 - A Project file holds the names of the Notes and Library items that were open. Whoever gets the file can read them.

@@ -49,7 +49,8 @@ export function oneStepPerClick(now: () => number = Date.now) {
   }
 }
 
-const under = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
+/** Whether `path` is the Note or folder `folder`, or in it. */
+export const under = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
 
 /** After `from` (a Note or folder) was renamed or moved to `to`. */
 export function moveInHistory(h: NoteHistory, from: string, to: string): NoteHistory {

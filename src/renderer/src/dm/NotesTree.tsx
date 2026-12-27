@@ -98,7 +98,7 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
  * named in place, drag and drop onto folders (files from the computer too, #326), Move to…, F2 and Del, and Undo (Ctrl+Z in the tree) for create, rename,
  * move and delete. Delete moves to `.trash` in the Notes folder, after asking.
  */
-export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onSearch, onChooseFolder, onImportNotion, ask, onError, refresh, filesAdded, beforeMove, afterMove }: {
+export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onSearch, onChooseFolder, onImportNotion, ask, onError, refresh, filesAdded, beforeMove, beforeDelete, afterMove }: {
   /** The Project's Notes folder, for its name. */
   folder: string | null
   entries: NoteEntry[] | null
@@ -119,8 +119,10 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   refresh: () => Promise<void>
   /** Files dropped or pasted into a Note; each new object adds them to Undo, as files dropped on the tree are. */
   filesAdded?: { paths: string[] } | null
-  /** Saves the open Note before a move reloads it; false when that failed. */
+  /** Saves the open Notes, in the drawer and the Item windows, before a move reloads them; false when that failed. */
   beforeMove: () => Promise<boolean>
+  /** Saves those `path` holds before it is deleted, so `.trash` has what was typed; false when that failed. */
+  beforeDelete: (path: string) => Promise<boolean>
   /** `from` moved to `to`, or was deleted (`to` in `.trash`), so the drawer's history and Note Pins follow it. */
   afterMove: (from: string, to: string) => void
 }) {
@@ -180,6 +182,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   /** Deletes into `.trash`. With a `label` it asks first, and Undo moves it back; without, it takes back an empty create. */
   async function remove(path: string, label?: string) {
     if (label && !(await ask(`Delete ${isFolder(path) ? 'the folder ' : ''}${path}? It goes to .trash in the Notes folder; Ctrl+Z in the tree brings it back.`, 'Delete'))) return
+    if (!(await beforeDelete(path))) return
     const r = await api.trashNote(path)
     if (!check(r)) return
     afterMove(path, r.value)
@@ -196,7 +199,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
       empty = r.ok && !r.value.some((e) => e.path.startsWith(`${path}/`))
     } else {
       // Unsaved edits in the new Note count as text.
-      if (!(await beforeMove())) return
+      if (!(await beforeDelete(path))) return
       const r = await api.readNote(path)
       empty = r.ok && !r.value.trim()
     }

@@ -169,7 +169,7 @@ test("a Note Pin is a slip of paper with a folded corner in the Theme's gold and
       // A click at the very corner of its square, where the paper is folded away, still opens it.
       const box = (await slip('Cave').boundingBox())!
       await dm.mouse.click(box.x + 27, box.y + 1)
-      await expect(dm.getByRole('dialog', { name: 'Note window Cave' })).toBeVisible()
+      await expect(dm.getByRole('dialog', { name: 'Item window Cave' })).toBeVisible()
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

@@ -7,7 +7,7 @@ import { withApp } from './electronApp'
 
 const shots = process.env.LIBRARY_WINDOW_SCREENSHOTS
 
-test('Library items open in a Note window (#337): Enter in Search all or a reference click shows the card, Edit and Save change the Library; Shift+Enter opens the drawer; the joined Headings | All text switch', async () => {
+test('Library items open in an Item window (#337): Enter in Search all or a reference click shows the card, Edit and Save change the Library; Shift+Enter keeps it open; the joined Headings | All text switch', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-library-windows-e2e-'))
   writeFileSync(join(folder, 'Plans.md'), '# Plans\n\nBeware [[@Goblin]].\n')
   try {
@@ -23,7 +23,7 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
 
       // The hint, and the switch: one pill whose halves touch, the active half filled with the accent.
       await dm.keyboard.press('Control+Space')
-      await expect(box.getByText('Enter opens in a floating window · Shift+Enter in the panel · Ctrl+Enter places · Tab switches Headings / All text', { exact: true })).toBeVisible()
+      await expect(box.getByText('Enter opens the Reading window · Shift+Enter keeps it open · Ctrl+Enter places · Tab switches Headings / All text', { exact: true })).toBeVisible()
       const headings = box.getByRole('button', { name: 'Headings', exact: true })
       const allText = box.getByRole('button', { name: 'All text', exact: true })
       await expect(headings).toHaveAttribute('aria-pressed', 'true')
@@ -45,11 +45,11 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       expect(parseFloat(look.radius)).toBeGreaterThan(6)
       if (shots) await box.screenshot({ path: `${shots}/search-switch.png` })
 
-      // Enter on a Spell opens it in a Note window in the middle of the Map, its card showing.
+      // Enter on a Spell opens it in an Item window in the middle of the Map, its card showing.
       await search.pressSequentially('searing')
       await expect(dm.getByRole('option', { selected: true })).toContainText('Spell')
       await search.press('Enter')
-      const spellWin = dm.getByRole('dialog', { name: 'Note window Searing Fan' })
+      const spellWin = dm.getByRole('dialog', { name: 'Item window Searing Fan' })
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('Cone')
       const host = (await dm.locator('.map-gap').boundingBox())!
       const win = (await spellWin.boundingBox())!
@@ -70,25 +70,28 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('1 minute')
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('Homebrew')
 
-      // Shift+Enter opens it in the Library drawer, which shows the saved change; its Note window closes.
+      // Shift+Enter keeps its window open; the Library drawer shows the saved change.
       await dm.keyboard.press('Control+Space')
       await search.pressSequentially('searing')
       await search.press('Shift+Enter')
-      const library = libraryDrawer(dm)
-      await expect(library.locator('.library-spell-list li.selected')).toContainText('Searing Fan')
+      await expect(spellWin.getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(1)
+      const library = await openLibrary(dm)
+      await library.getByRole('tab', { name: 'Spells' }).click()
+      await library.getByRole('list', { name: 'Spells' }).getByText('Searing Fan').click()
       await expect(library.getByLabel('Searing Fan Spell')).toContainText('1 minute')
-      await expect(spellWin).toHaveCount(0)
       await closeLibrary(dm)
+      await spellWin.getByRole('button', { name: 'Close' }).click()
 
-      // A Library reference in a Note opens its item in a Note window; one window per item.
+      // A Library reference in a Note opens its item in an Item window; one window per item.
       const drawer = await openNotes(dm)
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
       const link = drawer.getByRole('textbox', { name: 'Note text' }).getByRole('link', { name: 'Goblin', exact: true })
       await link.click()
-      const goblin = dm.getByRole('dialog', { name: 'Note window Goblin' })
+      const goblin = dm.getByRole('dialog', { name: 'Item window Goblin' })
       await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toContainText('Armor Class')
       await link.click()
-      await expect(dm.getByRole('dialog', { name: /^Note window / })).toHaveCount(1)
+      await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(1)
       await expect(libraryDrawer(dm)).toHaveCount(0)
       if (shots) await goblin.screenshot({ path: `${shots}/stat-block-window.png` })
 
@@ -110,18 +113,17 @@ test('Library items open in a Note window (#337): Enter in Search all or a refer
       await goblin.getByRole('button', { name: 'Cancel' }).click()
       await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
 
-      // An edit made only with a button (Add a Feature) is unsaved too: Close asks. Open in drawer asks, then closes the window.
+      // An edit made only with a button (Add a Feature) is unsaved too: Close asks.
       await goblin.getByRole('button', { name: 'Edit Goblin' }).click()
       await goblin.getByRole('form', { name: 'Edit Goblin' }).getByRole('button', { name: 'Add', exact: true }).first().click()
-      await expect(goblin.locator('.note-window-title')).toContainText('•')
+      await expect(goblin.locator('.item-window-title')).toContainText('•')
       await goblin.getByRole('button', { name: 'Close' }).click()
       await expect(question).toContainText('Stat Block has edits you have not saved')
       await question.getByRole('button', { name: 'Cancel' }).click()
-      await goblin.getByRole('button', { name: 'Open in drawer' }).click()
+      await goblin.getByRole('button', { name: 'Close' }).click()
       await expect(question).toContainText('not saved')
       await question.getByRole('button', { name: 'Leave without saving' }).click()
       await expect(goblin).toHaveCount(0)
-      await expect(library.getByLabel('Goblin Stat Block')).toBeVisible()
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

@@ -10,14 +10,22 @@ export interface CanPrepareProps {
   /** The keys of those ticked. */
   prepared: string[]
   onPrepare: (key: string, prepared: boolean) => void
+  open: boolean
+  onFold: () => void
 }
 
-export function CanPrepare({ spells, prepared, onPrepare }: CanPrepareProps) {
+export function CanPrepare({ spells, prepared, onPrepare, open, onFold }: CanPrepareProps) {
   // Without keys the sheet is an old one: nothing can be ticked, and the Combat options ask for a Re-import.
   const canTick = spells.some(({ key }) => key !== null)
   return (
-    <details className="cs-can-prepare">
-      <summary>
+    <details className="cs-can-prepare" open={open}>
+      <summary
+        onClick={(e) => {
+          // React opens it, so that it stays so while the Details are away.
+          e.preventDefault()
+          onFold()
+        }}
+      >
         Can prepare ({spells.length}){canTick && ` · ${prepared.length} ticked`}
       </summary>
       {byLevel(spells).map(({ level, spells }) => (

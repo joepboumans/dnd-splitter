@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-23 8df2b76
+status: verified: 2026-12-26 fe89dc8
 title: Note and Notes folder
 entity: src/main/notesStore.ts
 description: "Markdown files in the DM's Notes folder, read and watched on disk."
@@ -29,10 +29,15 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   symlinks, wherever a file is written with content or opened in another app.
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
+- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:85`; what Esc closes, `:112`;
+  stacking, `:55`; a renamed or deleted Note, `:146`) and `src/renderer/src/dm/ItemWindows.tsx:62` (`useItemWindows`: every
+  way to open or close one, asking about unsaved edits). They show Library items too.
+- A move or delete in the tree first saves what is typed in the drawer and the Item windows, so nothing is lost
+  (`src/renderer/src/dm/NotesTree.tsx:173`, `:185`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:88`).
 - Tables: `src/core/noteTables.ts`; panes: `src/shared/notesPane.ts`.
 
-Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:285`;
-`src/core/session/index.ts:1090`; `src/main/index.ts:423`, `:719`, `:730`, `:777`.
+Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;
+`src/core/session/index.ts:1088`; `src/main/index.ts:437`, `:734`, `:744`, `:791`, `:808`.
 
 ## Connected to
 
@@ -44,15 +49,15 @@ Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:18
 ## If you change this
 
 - **Hits:** `src/main/notesStore.ts` path guards (security), the notes IPC channels in `src/shared/api.ts`,
-  `src/renderer/src/dm/NotesDrawer.tsx`, `NotesTree.tsx`, `NoteView.tsx`, `NoteWindows.tsx`, `src/main/notesStore.test.ts`,
-  `e2e/notesDrawer.spec.ts`, `e2e/noteFiles.spec.ts`.
+  `src/renderer/src/dm/NotesDrawer.tsx`, `NotesTree.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
+  `e2e/notesDrawer.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`.
 - **Does not hit:** the Project file's format (only the path is saved).
 
 ## Surfaces
 
 | Surface | Role |
 |---|---|
-| DM View | Notes drawer, Note windows, editor |
+| DM View | Notes drawer, Item windows, editor |
 | the Notes folder | also edited by Obsidian or any editor |
 
 ## See

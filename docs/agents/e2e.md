@@ -59,10 +59,18 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 - **The floating frame's pictures** are the same for the DM View's fixed panels: every place, Combat with 8 Combatants, each tool's
   options, the Send box, an empty Project and the guided tour, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/floatingFramePictures.spec.ts` (2 minutes).
+- **The Combat column's pictures** are the same for a dragon's, a PC's, the Lair's and a Group member's turn, a selected Token,
+  many Conditions, the closed tracker and the column at its widest, at both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/combatColumnPictures.spec.ts` (1 minute). When you add a part to the
+  column, add a picture of it.
 - **The Turn Order Strip's pictures** are the same for the Strip on the Table View window: fights of 5, 14 and 20
   Combatants and one with Groups, on every edge, flipped, upright and turned:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/turnOrderStripPictures.spec.ts` (2 minutes). When you change what a
   card shows, put it on one of its fighters.
+
+- **The Character Sheet's pictures** are the same for a PC's Character Sheet in the Details: a PC with a full sheet, one without and
+  one whose PDF changed, in and out of Combat, at both sizes with the column 340 px wide:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
 
 ## Writing a UI test
 
@@ -75,7 +83,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
      same in every Theme (ADR-0037).
    - **Place**: inside the window; after, below or beside what it should follow; in the right order.
    - **Overlap**: neighbouring boxes are disjoint, and each row is at least as tall as its text, so nothing is clipped.
-   - **Every host**: a thing shown in two places (Notes drawer and Note window, DM View and Table View window) is
+   - **Every host**: a thing shown in two places (Notes drawer and Item window, DM View and Table View window) is
      checked in both.
    - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`.
 4. **Screenshot.** Save one with `E2E_SHOTS` and open the PNG yourself.
@@ -83,7 +91,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 Done when every visible change has a looks assertion that goes red when it breaks, and you have looked at its
 screenshot.
 
-Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in the drawer and in a Note window),
+Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place, in the drawer and in an Item window),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
 images. Reach the tools and their options, the Library, Notes, File, Table View settings, the Areas and Effect Markers

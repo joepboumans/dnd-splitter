@@ -5,7 +5,7 @@ import { api } from '../api'
 import { firstHits, headingsOf, hitKind, placeableOf, searchNotes, type PlaceableEntry, type SearchHit, type SearchableNote } from './noteMatch'
 import { useEscape } from './dialogs'
 import { LibraryRefsContext } from './placeEffect'
-import type { NoteTarget } from './noteWindowList'
+import type { OpenHow } from './itemWindowList'
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
@@ -15,13 +15,14 @@ let inTextMode = false
 /**
  * Search all (Ctrl+Space, #294, #330, #332, #343): a box floating in the middle of the DM View, fuzzy over Note names and
  * headings and the Library's items by name, and with All text (Tab, #328) over the Notes' lines too; ↑/↓ to move,
- * Enter to open in a Note window (Shift+Enter in the Notes or Library drawer), Ctrl+Enter or the row's Place button to
- * place a Stat Block or Spell, Esc or a click outside to close. Lists nothing until something is typed, and at most 50
- * hits. Notes are listed and read once each time it opens: names are searchable at once, headings and text as they come.
+ * Enter or a click to open in the Reading window (with Shift, or a Ctrl+click, in one that is kept open, #394), Ctrl+Enter
+ * or the row's Place button to place a Stat Block or Spell, Esc or a click outside to close. Lists nothing until something
+ * is typed, and at most 50 hits. Notes are listed and read once each time it opens: names are searchable at once, headings
+ * and text as they come.
  */
 export function QuickSearch({ onPickNote, onPlace, onClose }: {
-  /** Opens `path` (in the Notes drawer when `inDrawer`, Shift+Enter), at the heading or line (from 1) the hit was. */
-  onPickNote: (path: string, at: NoteTarget | undefined, inDrawer: boolean) => void
+  /** Opens `path` (in a window that is kept open when `keep`, Shift+Enter), at the heading or line (from 1) the hit was (`target`). */
+  onPickNote: (path: string, how: Pick<OpenHow, 'keep' | 'target'>) => void
   /** Starts placing a Library item, as its Place button in the Library drawer does. */
   onPlace: (entry: PlaceableEntry) => void
   onClose: () => void
@@ -59,10 +60,10 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
   /** What a row is called; a Spell as the Library drawer shows it, with its source when another has the same name. */
   const titleOf = (hit: SearchHit) => (!('entry' in hit) ? nameOf(hit.path) : hit.entry.kind === 'Spell' ? spellTitle(hit.entry.spell, spells) : hit.entry.name)
   const picked = Math.min(at, hits.length - 1)
-  const pick = (hit: SearchHit, inDrawer = false) => {
+  const pick = (hit: SearchHit, keep: boolean) => {
     onClose()
-    if ('entry' in hit) library.open(hit.entry, inDrawer)
-    else onPickNote(hit.path, hit.line ? { line: hit.line } : hit.heading !== undefined ? { name: hit.heading } : undefined, inDrawer)
+    if ('entry' in hit) library.open(hit.entry, { keep })
+    else onPickNote(hit.path, { target: hit.line ? { line: hit.line } : hit.heading !== undefined ? { name: hit.heading } : undefined, keep })
   }
   const place = (entry: PlaceableEntry) => {
     onClose()
@@ -98,7 +99,7 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
     <div className="note-search-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
     <div className="note-search" role="dialog" aria-labelledby="note-search-title">
       <h2 id="note-search-title">Search all</h2>
-      <p className="muted small">Enter opens in a floating window · Shift+Enter in the panel · Ctrl+Enter places · Tab switches Headings / All text</p>
+      <p className="muted small">Enter opens the Reading window · Shift+Enter keeps it open · Ctrl+Enter places · Tab switches Headings / All text</p>
       <div className="note-search-box">
         <input
           autoFocus
@@ -142,7 +143,7 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
               aria-selected={i === picked}
               className={i === picked ? 'selected' : undefined}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => pick(hit, e.shiftKey)}
+              onClick={(e) => pick(hit, e.shiftKey || e.ctrlKey || e.metaKey)}
             >
               <span className="note-search-name">{title}</span>
               <span className="note-search-where muted">{'entry' in hit ? '' : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>

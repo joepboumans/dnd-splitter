@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { areaEffectOfSpell, spellCatalogue } from '../../../core/areaEffects'
-import { afterEscape, escapeCloses } from './escape'
+import { afterEscape, escapeCloses, escapeTakenBy } from './escape'
 import { emptySelection, selectAreas, selectMarker, selectPc, selectRuler, selectToken } from './selectTool'
 import { pickSpell } from './spellSearch'
 
@@ -26,20 +26,40 @@ describe('Esc', () => {
     expect(afterEscape('polygon', null, caster)).toEqual({ tool: 'polygon', selection: emptySelection })
   })
 
-  it('takes the selected Ruler off first, then closes the open drawer, then takes the unselected Ruler off', () => {
-    for (const drawerOpen of [true, false]) expect(escapeCloses('select', 'select', selectRuler(), drawerOpen)).toBe('ruler')
-    for (const tool of ['select', 'polygon'] as const) {
-      expect(escapeCloses(tool, tool, emptySelection, true)).toBe('opened')
-      expect(escapeCloses(tool, tool, emptySelection, false)).toBe('ruler')
+  it('goes to the Map from the Map, to nobody from a text field outside the drawers, and to the drawer or Item window from inside one', () => {
+    const idle = { busy: false, placing: false }
+    expect(escapeTakenBy('map', idle)).toBe('map')
+    expect(escapeTakenBy('field', idle)).toBeNull()
+    expect(escapeTakenBy('drawer', idle)).toBe('drawer')
+    expect(escapeTakenBy('window', idle)).toBe('window')
+    // The browser clears it first; the next Esc is the drawer's.
+    expect(escapeTakenBy('filled search', idle)).toBeNull()
+  })
+
+  it('goes to the Map from inside a drawer or Item window while the DM places something or drags on the Map, never from another text field', () => {
+    for (const now of [{ busy: true, placing: false }, { busy: false, placing: true }]) {
+      for (const focus of ['map', 'drawer', 'filled search', 'window'] as const) expect(escapeTakenBy(focus, now)).toBe('map')
+      expect(escapeTakenBy('field', now)).toBeNull()
     }
   })
 
-  it('leaves the drawer and the Ruler while Esc leaves a tool or clears another selection', () => {
-    for (const drawerOpen of [true, false]) {
-      expect(escapeCloses('area', 'select', emptySelection, drawerOpen)).toBeNull()
-      expect(escapeCloses('area', 'select', selectRuler(), drawerOpen)).toBeNull()
-      expect(escapeCloses('ruler', 'select', emptySelection, drawerOpen)).toBeNull()
-      for (const selection of [caster, selectMarker('m1'), selectAreas(['a1']), selectPc('p1'), { ...emptySelection, tokenIds: ['t1', 't2'] }]) expect(escapeCloses('select', 'select', selection, drawerOpen)).toBeNull()
+  const states = [true, false].flatMap((reading) => [true, false].map((panel) => ({ reading, panel })))
+
+  it('takes the selected Ruler off first, then closes the Reading window, then the open drawer, then takes the unselected Ruler off', () => {
+    for (const open of states) expect(escapeCloses('select', 'select', selectRuler(), open)).toBe('ruler')
+    for (const tool of ['select', 'polygon'] as const) {
+      for (const panel of [true, false]) expect(escapeCloses(tool, tool, emptySelection, { reading: true, panel })).toBe('reading')
+      expect(escapeCloses(tool, tool, emptySelection, { reading: false, panel: true })).toBe('opened')
+      expect(escapeCloses(tool, tool, emptySelection, { reading: false, panel: false })).toBe('ruler')
+    }
+  })
+
+  it('leaves the Reading window, the drawer and the Ruler while Esc leaves a tool or clears another selection', () => {
+    for (const open of states) {
+      expect(escapeCloses('area', 'select', emptySelection, open)).toBeNull()
+      expect(escapeCloses('area', 'select', selectRuler(), open)).toBeNull()
+      expect(escapeCloses('ruler', 'select', emptySelection, open)).toBeNull()
+      for (const selection of [caster, selectMarker('m1'), selectAreas(['a1']), selectPc('p1'), { ...emptySelection, tokenIds: ['t1', 't2'] }]) expect(escapeCloses('select', 'select', selection, open)).toBeNull()
     }
   })
 })

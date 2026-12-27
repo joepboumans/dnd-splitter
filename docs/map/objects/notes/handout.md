@@ -37,7 +37,7 @@ Citations: `src/core/session/handouts.ts:8`, `:17`, `:24`, `:80`, `:93`, `:102`;
 - **owns:** its rendered content and images.
 - **owned-by:** [Note Pin](note-pin.md).
 - **joins:** [Note](note.md), [Unsent Changes](../screens/unsent-changes.md) (`handouts`), [Table View window](../screens/table-view-window.md).
-- **looks-like-but-is-not:** a Note window, which is DM-only.
+- **looks-like-but-is-not:** an Item window, which is DM-only.
 
 ## If you change this
 

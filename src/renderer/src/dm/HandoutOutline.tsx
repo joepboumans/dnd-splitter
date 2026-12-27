@@ -152,7 +152,7 @@ export function HandoutOutline({ view, pin, at, content, statBlock, rotation, sq
 }
 
 /**
- * A Note window's Show to players / Hide, for its Note's pins on the open Map: on shows each of them as a Handout,
+ * An Item window's Show to players / Hide, for its Note's pins on the open Map: on shows each of them as a Handout,
  * off hides them all. Players get it on the next Send. Nothing when the Note is not pinned here.
  */
 export function HandoutToggle({ path, pins, dispatch, onShow }: { path: string; pins: NotePin[]; dispatch: (command: Command) => unknown; onShow: (path: string) => void }) {

@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeNotes, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions, readUnsent, sendBox } from './dmPanels'
+import { areasList, closeNotes, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -272,17 +272,18 @@ part('E', 'Notes', async ({ dm, stop, step, button, dialog, notes }) => {
   await stop('notes-menu-tree', dm.getByRole('menu', { name: 'Notes tree menu' }), () => notes.getByRole('button', { name: 'The Ruined Hall' }).click({ button: 'right' }), stay)
   await stop('notes-move-to', dialog('Move The Ruined Hall to…'), () => dm.getByRole('menuitem', { name: 'Move to…' }).click())
   await step('closing the Notes', () => closeNotes(dm))
-  const [hall, bob] = [dialog('Note window The Ruined Hall'), dialog('Note window Bob')]
-  await stop('note-window', hall, () => button('Note Pin The Ruined Hall').click(), stay)
+  const [hall, bob] = [dialog('Item window The Ruined Hall'), dialog('Item window Bob')]
+  await stop('item-window', hall, () => button('Note Pin The Ruined Hall').click(), stay)
   // From its link: at 1280x800 the first window covers Bob's Note Pin.
-  await stop('note-window-two', bob, () => hall.getByRole('link', { name: 'old inn', exact: true }).click({ modifiers: ['Control'] }), stay)
-  for (const win of [bob, hall]) await step('closing a Note window', () => win.getByRole('button', { name: 'Close' }).click())
+  await stop('item-window-two', bob, () => hall.getByRole('link', { name: 'old inn', exact: true }).click({ modifiers: ['Control'] }), stay)
+  for (const win of [bob, hall]) await step('closing an Item window', () => win.getByRole('button', { name: 'Close' }).click())
   const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
   await stop('search-all', dm.getByRole('listbox', { name: 'Found' }).getByRole('option').first(), async () => {
     await dm.keyboard.press('Control+Space')
     await search.pressSequentially('goblin')
   }, stay)
-  await stop('library-window', dialog('Note window Goblin'), () => search.press('Enter'))
+  await stop('library-window', dialog('Item window Goblin'), () => search.press('Enter'), stay)
+  await stop('item-window-kept', dialog('Item window Goblin').getByRole('button', { name: 'Keep open', pressed: true }), () => dialog('Item window Goblin').getByRole('button', { name: 'Keep open' }).click())
 })
 
 part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app, dm, save, stop, step, tracker, button, dialog }) => {
@@ -301,6 +302,9 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
   const turnBox = dm.getByRole('region', { name: 'Turn box' })
   await stop('combat', turnBox, stay, stay)
   await stop('turn-box-full-text', turnBox.getByRole('dialog'), () => turnBox.locator('.turn-line-text').first().click())
+  await stop('turn-bar', turnBar(dm), () => panelButton(dm, 'Combat Tracker').click(), () => panelButton(dm, 'Combat Tracker').click())
+  await stop('combat-tab-details', detail, () => row('Goblin 1').click(), stay)
+  await stop('combat-tab-turn', turnBox, () => turnTab(dm).click(), () => detailsTab(dm).click())
   await stop('conditions-box', dialog('Add a Condition to Goblin 1'), async () => {
     if (!(await detail.isVisible())) await row('Goblin 1').click()
     await openConditionsBox(dm, 'Goblin 1')
@@ -342,6 +346,7 @@ part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder,
     await pickFile(app, pdf)
     await detail.getByRole('button', { name: 'Import sheet…' }).click()
   }, stay)
+  await sheet.getByRole('button', { name: /^Spells/ }).click()
   for (const [name, part] of [
     ['character-sheet', sheet.getByRole('heading', { name: 'Brannor Vale' })],
     ['character-sheet-spells', sheet.getByRole('region', { name: 'Spells' })],

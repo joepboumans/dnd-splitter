@@ -122,10 +122,10 @@ test('menus, dialogs and drawers open in 180 ms, and nothing on the Map moves wi
       await expect(box, what).toHaveCount(0)
     }
 
-    // A Note Pin and the Note window it opens stand on the Map: they show at once.
+    // A Note Pin and the Item window it opens stand on the Map: they show at once.
     const pin = dm.getByRole('button', { name: 'Note Pin Cave' })
     await pin.click()
-    const cave = dm.getByRole('dialog', { name: 'Note window Cave' })
+    const cave = dm.getByRole('dialog', { name: 'Item window Cave' })
     await expect(cave).toBeVisible()
     for (const still of [pin, cave]) {
       await expect(still).toHaveCSS('animation-name', 'none')
@@ -176,6 +176,8 @@ for (const reduced of [false, true])
             await expect(box, what).toBeVisible()
             expect(await opacity(box), what).toBe(1)
           } else await expectOpening(box)
+          // The editor draws its menus far off screen until it has measured where they go.
+          await expect(box, what).toBeInViewport()
           const first = (await box.boundingBox())!
           const times = await box.evaluate((el) => el.getAnimations().map((a) => {
             const { duration } = a.effect!.getTiming()

@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { AppStatus } from '../src/shared/api'
 import { box } from './boxes'
-import { closeLibrary, combatColumnResizer, libraryDrawer, onThisMapResizer, openLibrary, openOnThisMap, panelButton, setLibraryWidth } from './dmPanels'
-import { mapPoint, resizeDm, withApp } from './electronApp'
+import { closeLibrary, combatColumnResizer, libraryDrawer, onThisMapResizer, openLibrary, openNotes, openOnThisMap, panelButton, setDetailsWidth, setLibraryWidth } from './dmPanels'
+import { mapPoint, resizeDm, settled, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -16,7 +17,7 @@ async function dragBy(dm: Page, handle: Locator, dx: number) {
   await dm.mouse.up()
 }
 
-test('On this Map, the Library drawer and the Combat Tracker resize by their inner edge, within 280-700 px, and the app remembers it', () =>
+test('On this Map, the Library drawer and the Combat Tracker resize by their inner edge, the first two within 280-700 px, and the app remembers it', () =>
   withApp(async (_app, dm) => {
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const png = [...solidPng(700, 700, [60, 90, 60])]
@@ -96,10 +97,55 @@ test('On this Map, the Library drawer and the Combat Tracker resize by their inn
     await expect.poll(async () => (await box(dm.getByRole('complementary', { name: 'Combat Tracker' }))).width).toBeCloseTo(trackerWidth + 100, 0)
   }))
 
+test('an edge dragged and put back where it began is no choice: a wider width stays for when there is room, and undragged Notes stay half the window', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await setLibraryWidth(dm, 700)
+    await setDetailsWidth(dm, 600)
+    await dm.locator('body').click({ position: { x: 5, y: 5 } })
+    await dm.keyboard.press('t')
+    const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
+    await expect(tracker).toBeVisible()
+    /** Drags an edge away, so that the panel follows, and back. */
+    const thereAndBack = async (edge: Locator, panel: Locator, dx: number) => {
+      // Once the panel has come in.
+      await settled(dm)
+      const [b, before] = [await box(edge), (await box(panel)).width]
+      // Its outer side: docked Notes lie over the rest.
+      const [x, y] = [b.x + 2, b.y + b.height / 2]
+      await dm.mouse.move(x, y)
+      await dm.mouse.down()
+      await dm.mouse.move(x + dx, y, { steps: 4 })
+      await expect.poll(async () => (await box(panel)).width).toBeCloseTo(before - Math.abs(dx), 0)
+      await dm.mouse.move(x, y, { steps: 4 })
+      await dm.mouse.up()
+      await expect.poll(async () => (await box(panel)).width).toBe(before)
+    }
+    await thereAndBack(combatColumnResizer(dm), tracker, -50)
+    const library = await openLibrary(dm)
+    await thereAndBack(dm.getByRole('separator', { name: 'Resize the Library' }), library, 50)
+    await closeLibrary(dm)
+    const notes = await openNotes(dm)
+    await thereAndBack(dm.getByRole('separator', { name: 'Resize the Notes' }), notes, 50)
+    const widths = () => dm.evaluate(() => new Promise<AppStatus>((done) => {
+      const stop = window.dndSplitter.onStatus((s) => (stop(), done(s)))
+      window.dndSplitter.ready()
+    }).then((s) => s.panelWidths))
+    expect(await widths()).toMatchObject({ combatColumn: 600, libraryDrawer: 700, notesDrawer: 0 })
+
+    // With the room for them, on this screen too.
+    await resizeDm(app, dm, 1910, 1070)
+    await expect.poll(async () => (await box(tracker)).width).toBe(600)
+    await panelButton(dm, 'Combat Tracker').click()
+    await expect.poll(async () => (await box(notes)).width).toBe(Math.round((await dm.evaluate(() => innerWidth)) / 2))
+    await expect.poll(async () => (await box(await openLibrary(dm))).width).toBe(700)
+  }))
+
 test('an arrow key on the edge of a panel that is as wide as there is room for keeps the wider width the DM chose, for when there is', () =>
   withApp(async (app, dm) => {
     await resizeDm(app, dm, 1280, 800)
     await setLibraryWidth(dm, 700)
+    await setDetailsWidth(dm, 700)
     await dm.locator('body').click({ position: { x: 5, y: 5 } })
     await dm.keyboard.press('t')
     await expect(dm.getByRole('complementary', { name: 'Combat Tracker' })).toBeVisible()

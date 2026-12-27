@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-26 5e50e1b
+status: verified: 2026-12-26 be2c334
 title: DM View
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -25,11 +25,12 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
 - What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
   opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Details are
-  open, in the Turn box's place, while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`).
-- Where each is: the Combat column (`CombatTracker.tsx`, under it `TurnBox.tsx` or `Details.tsx`) on the left, the Map tabs right of
+  there while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`), during Combat in a tab
+  beside the turn's (`src/renderer/src/dm/combatTabs.ts`, pure, held by `useCombatTabs.ts`).
+- Where each is: the Combat column (`CombatTracker.tsx`, under it `TurnBox.tsx` or `Details.tsx`, with `CombatTabBar.tsx` while there are both; `TurnBar.tsx` for a closed tracker in Combat) on the left, the Map tabs right of
   it, the Dock (`Dock.tsx`) at the top right with what it opens under it, the Hotbar at the bottom centre and the Send box
-  (`SendBox.tsx`) at the bottom right. None covers another: `widestPanels` in `panelArrangement.ts` narrows the Combat column and
-  what is under the Dock where a tool's options need the room. `e2e/frameFits.spec.ts` checks every combination.
+  (`SendBox.tsx`) at the bottom right. None covers another: `widestPanels` in `panelArrangement.ts` ends the Combat column just before
+  the Hotbar in the middle of the window, and narrows what is under the Dock where a tool's options need the room. The widths the DM chose are kept (`src/shared/panelWidths.ts`). `e2e/frameFits.spec.ts` checks every combination.
 - Keyboard handler in `App.tsx`, with the help overlay's list above it (`HELP_SECTIONS`); the tool rows in that list come
   from the tools' own list (`toolHelp` in `src/renderer/src/dm/help.ts`).
 - Tools and their keys: `RAIL_GROUPS` in `src/renderer/src/dm/tools/rail.ts`, drawn by `src/renderer/src/dm/Hotbar.tsx`
@@ -40,22 +41,27 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - Where the Hotbar goes between the panels: `src/renderer/src/dm/hotbarPlace.ts`. It is centred with padding, never with
   a CSS transform: that would move its fixed menu.
 - Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
-  `src/renderer/src/dm/escape.ts` says what it does, and with focus in a drawer it closes the drawer. Every way to leave
-  a drawer asks through `leaveDrawer`.
+  `src/renderer/src/dm/escape.ts` says what it does: the Reading window goes before what is open under the Dock
+  (`escapeCloses`, `:39`). With focus in a drawer it closes the drawer (`escapeTakenBy`, `:27`), and in an Item window that
+  window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:112`), also when the button or text that had the focus is
+  gone (`src/renderer/src/dm/keptFocus.ts:30`). From inside either, an Esc while the DM places something or draws on the Map ends only that. Every way to leave a drawer asks through `leaveDrawer`
+  (`src/renderer/src/dm/usePanelArrangement.ts:32`).
+- Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
+  open. `src/renderer/src/dm/itemWindowList.ts:85` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:240` draws them.
 - The Map fills the window (`.map-host`) and the panels lie over it in `.frame`, which lets clicks between them through
   (ADR-0038). No panel moves the Map. `MapView` fits it when it opens and when the window changes size, until the DM pans
   or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).
 - The first click of a double-click can open a panel under the pointer. So after a press on the Map the panels let clicks
   through until the pointer moves or `DOUBLE_CLICK_MS` has passed (`awaitSecondClick` in `MapView`).
 - Both use the free area: `src/renderer/src/dm/freeArea.ts` lists the fixed panels and the edge each takes its room from
-  (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar. A new or moved fixed panel changes that list.
+  (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that list.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:80`, `:312`, `:318`, `:412`, `:613`, `:769`, `:878`, `:958`, `:1039`;
-`src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:125`; `src/renderer/src/dm/usePanelArrangement.ts:21`, `:33`, `:35`;
-`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:25`;
-`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:391`, `:117`;
-`src/renderer/src/dm/MapView.ts:98`, `:496`, `:506`, `:558`, `:983`; `src/renderer/src/dm/freeArea.ts:21`, `:52`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`, `:99`;
+Citations: `src/renderer/src/dm/App.tsx:84`, `:321`, `:327`, `:430`, `:598`, `:806`, `:866`, `:1048`, `:1052`, `:528`;
+`src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:126`; `src/renderer/src/dm/usePanelArrangement.ts:12`, `:32`, `:37`;
+`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
+`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:405`, `:122`;
+`src/renderer/src/dm/MapView.ts:98`, `:496`, `:506`, `:558`, `:983`; `src/renderer/src/dm/freeArea.ts:24`, `:56`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`, `:99`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:985`.
 
 ## Connected to

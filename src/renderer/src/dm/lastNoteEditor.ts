@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 type Save = () => void
 
-/** The Note editor (the drawer's or a Note window's) the DM last worked in, which Ctrl+S saves from anywhere on the DM View (#325). */
+/** The Note editor (the drawer's or an Item window's) the DM last worked in, which Ctrl+S saves from anywhere on the DM View (#325). */
 export function lastNoteEditor() {
   let last: Save | null = null
   return {

@@ -1,6 +1,6 @@
 # Spells and Lair Actions are found in the Library drawer
 
-_Amended by v1.2 (#330, #337), and after it (#343): the Library drawer is still where Library items are managed, but Search all (Ctrl+Space) also finds Stat Blocks, Spells, Lair Actions and Conditions, and a Note window can show and edit one. Shift+Enter in Search all opens the Library drawer at the item. Ctrl+Enter there, or Place on the row, places a Stat Block or Spell as the drawer's Place does, without opening the drawer._
+_Amended by v1.2 (#330, #337), and after it (#343, #394): the Library drawer is still where Library items are managed, but Search all (Ctrl+Space) also finds Stat Blocks, Spells, Lair Actions and Conditions, and an Item window can show and edit one. Ctrl+Enter there, or Place on the row, places a Stat Block or Spell as the drawer's Place does, without opening the drawer._
 
 _Amended by ADR-0038, from v1.5: the Library drawer's tabs become sections of the Vault, and its items open in Item
 windows._
