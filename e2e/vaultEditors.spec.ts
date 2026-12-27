@@ -88,7 +88,7 @@ const EDITORS: { make: NewItemName; section: VaultSectionName; called: string; f
 ]
 
 for (const { make, section, called, fill } of EDITORS) {
-  test(`${make} opens its editor in an Item window, usable at 280 px and roomy at 440 px; saved, its card and its row show (#398)`, { tag: make === 'New Stat Block' ? '@core' : [] }, () =>
+  test(`${make} opens its editor in an Item window, usable at 280 px and roomy at 440 px; saved, its card and its row show (#398)`, () =>
     withApp(async (app, dm) => {
       await resizeDm(app, dm, 1700, 1000)
       const win = await newItem(dm, make)

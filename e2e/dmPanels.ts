@@ -158,7 +158,7 @@ export const vaultSearch = (dm: Page): Locator => vaultWindow(dm).getByRole('sea
 /** The button that opens the filters of the Vault's section, with how many are on. */
 export const vaultFiltersButton = (dm: Page): Locator => vaultWindow(dm).getByRole('button', { name: /^Filters( \(\d\))?$/ })
 /** The filters of the section, opened. */
-export const vaultFilters = (dm: Page): Locator => vaultWindow(dm).getByRole('group', { name: /^(Library|Spells) filters$/ })
+export const vaultFilters = (dm: Page): Locator => vaultWindow(dm).getByRole('group', { name: /^(Stat Blocks|Spells) filters$/ })
 
 /** Import and export in the Vault, with the Library folder. */
 export const transferSection = (dm: Page): Locator => vaultWindow(dm).getByRole('region', { name: 'Import and export', exact: true })

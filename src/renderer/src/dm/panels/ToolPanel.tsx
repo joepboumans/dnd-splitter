@@ -64,7 +64,7 @@ export function ToolPanel({
               Placing <strong>{placing.statBlock.name}</strong> ({SIZE_NAMES[placing.statBlock.size]})
             </>
           ) : (
-            'Pick a Stat Block in the Library to place.'
+            'Pick a Stat Block in the Vault to place.'
           )}
         </p>
       )}

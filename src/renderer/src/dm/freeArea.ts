@@ -23,8 +23,8 @@ export interface Room {
   under?: Rect
 }
 
-/** How far from the right edge the first new Item window opens (px): beside the place where the Vault does. */
-const BESIDE_THE_VAULT = 390
+/** How large the Vault first opens, at the right edge (`firstVaultBox`); the first new Item window opens beside that place. */
+export const VAULT_FIRST = { w: 330, h: 560 }
 
 /** A fixed panel's box, and the edge of the window it takes its room from. */
 export interface Cover {
@@ -133,7 +133,7 @@ export function roomNow(underVault = false): Room {
     panels,
     under: bar,
     wishedCorner: bar ? { x: bar.x + bar.width, y: bar.y + bar.height + MARGIN } : {
-      x: (under?.width && under.height ? Math.floor(under.x) : window.innerWidth - BESIDE_THE_VAULT) - MARGIN,
+      x: (under?.width && under.height ? Math.floor(under.x) : window.innerWidth - MARGIN - VAULT_FIRST.w) - MARGIN,
       y: Math.ceil((dock?.y ?? 0) + (dock?.height ?? 0)) + MARGIN,
     },
   }

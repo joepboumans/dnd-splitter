@@ -522,10 +522,10 @@ test('at 1920x1080 three windows open whole beside each other, clear of every pa
       expect([width, height], `${name} has the size it likes: there is room`).toEqual([400, 560])
       await expect(win(dm, name)).toHaveCSS('background-color', await themeColour(dm, 'panel'))
     }
-    // In a row, the first beside the place under the Dock, where On this Map opens, 380 px wide.
+    // In a row, the first beside the place under the Dock where the Vault first opens, 330 px wide.
     const [cave, inn, goblin] = await Promise.all(names.map((name) => box(win(dm, name))))
     const { width: edge } = await windowBox(dm)
-    expect(cave.x + cave.width).toBe(edge - 10 - 380 - 10)
+    expect(cave.x + cave.width).toBe(edge - 10 - 330 - 10)
     expect([inn.y, goblin.y]).toEqual([cave.y, cave.y])
     expect([inn.x, goblin.x]).toEqual([cave.x - 410, cave.x - 820])
 

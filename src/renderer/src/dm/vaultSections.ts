@@ -8,6 +8,7 @@ import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, s
 import type { Rect } from '../../../core/types'
 import type { NoteEntry } from '../../../shared/api'
 import type { FloatRect } from '../../../shared/floatRect'
+import { VAULT_FIRST } from './freeArea'
 import { MARGIN } from './hotbarPlace'
 import { dirOf, shownName } from './noteFiles'
 import { spellSummary } from './spellSearch'
@@ -48,14 +49,13 @@ export const VAULT_LEAST = { w: 280, h: 220 }
 export const VAULT_BAR = 38
 /** In a DM View narrower than this it folds by itself when an item opens from it, to leave the Map in sight. */
 export const VAULT_FOLDS_UNDER = 1600
-const FIRST = { w: 330, h: 560 }
 
 /** Where it first opens: at the right of the `free` area, ending above the Send box, whose top is at `sendBox`. */
 export function firstVaultBox(free: Rect, sendBox: number | null): FloatRect {
-  const w = Math.min(FIRST.w, free.width - 2 * MARGIN)
+  const w = Math.min(VAULT_FIRST.w, free.width - 2 * MARGIN)
   const y = free.y + MARGIN
   const bottom = Math.min(free.y + free.height, sendBox ?? Infinity) - MARGIN
-  return { x: free.x + free.width - MARGIN - w, y, w, h: Math.min(FIRST.h, bottom - y) }
+  return { x: free.x + free.width - MARGIN - w, y, w, h: Math.min(VAULT_FIRST.h, bottom - y) }
 }
 
 export interface VaultRow {

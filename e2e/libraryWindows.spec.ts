@@ -54,7 +54,7 @@ test('Library items open in an Item window (#337): Enter in Search all or a refe
       const spellWin = dm.getByRole('dialog', { name: 'Item window Searing Fan' })
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('Cone')
       const win = (await spellWin.boundingBox())!
-      expect(win.x + win.width).toBe((await windowBox(dm)).width - 400)
+      expect(win.x + win.width).toBe((await windowBox(dm)).width - 350)
 
       // Edit swaps in the Library's Spell editor; Esc goes back to the card, asking first when something changed.
       await spellWin.getByRole('button', { name: 'Edit Searing Fan' }).click()
