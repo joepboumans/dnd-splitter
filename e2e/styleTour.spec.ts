@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeNotes, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab } from './dmPanels'
+import { areasList, closeLibrary, closeNotes, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openVault, vaultPlace, vaultRow, vaultSection, vaultWindow, tableViewSettingsDialog, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -398,6 +398,32 @@ part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder,
     await pick.click()
   }, stay)
   await stop('notion-import-again-summary', box.getByRole('list', { name: 'No longer in Notion' }), () => box.getByRole('button', { name: 'Import' }).click(), () => box.getByRole('button', { name: 'Close' }).click())
+})
+
+part('H', 'the Vault', async ({ dm, stop, step, dialog, onPage }) => {
+  const vault = vaultWindow(dm)
+  await stop('vault', vaultRow(dm, 'Goblin'), () => openVault(dm, 'All'), stay)
+  for (const section of ['Stat Blocks', 'Spells', 'Lair Actions', 'Conditions'] as const)
+    await stop(`vault-${section.toLowerCase().replace(' ', '-')}`, vault.getByRole('region', { name: section, exact: true }), () => vaultSection(dm, section).click(), stay)
+  await stop('vault-reading-window', dialog('Item window Blinded'), () => vaultRow(dm, 'Blinded').getByRole('button', { name: 'Open Blinded' }).click(), stay)
+  await step('back to Stat Blocks', () => vaultSection(dm, 'Stat Blocks').click())
+  await stop('vault-placing', toolOptions(dm, 'Place Token'), async () => {
+    await vaultPlace(dm, 'Goblin').click()
+    const p = await onPage(300, 600)
+    await dm.mouse.move(p.x, p.y)
+  })
+  await step('closing the Item window', async () => {
+    await dm.keyboard.press('Escape')
+    await expect(dialog('Item window Blinded')).toBeHidden()
+  })
+  await stop('vault-beside-library', libraryDrawer(dm), () => openLibrary(dm), stay)
+  await step('closing the Library', () => closeLibrary(dm))
+  await stop('vault-unreadable', vault.getByText(/not valid JSON/), async () => {
+    const library = await dm.evaluate(() => window.dndSplitter.loadLibrary().then((r) => (r.ok ? r.library.folder : '')))
+    writeFileSync(join(library, 'library.json'), '{')
+    await closeVault(dm)
+    await openVault(dm)
+  })
 })
 
 /** A Notion export of the page Campaign with `pages` under it, by name. */

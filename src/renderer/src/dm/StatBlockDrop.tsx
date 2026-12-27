@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { StatBlock } from '../../../core/library'
-import { snapTokenCentre, tokenSquares } from '../../../core/tokens'
 import type { Calibration, Point } from '../../../core/types'
 import type { MapView } from './MapView'
+import { landingCircle } from './tools/token'
 
 /**
  * While the DM drags a Stat Block's row from the Vault (#396): lets it be dropped on the Map, and shows there the circle
@@ -10,7 +10,7 @@ import type { MapView } from './MapView'
  */
 export function StatBlockDrop({ view, statBlock, calibration, onDrop }: { view: MapView; statBlock: StatBlock; calibration: Calibration; onDrop: (at: Point, offGrid: boolean) => void }) {
   const layer = useRef<HTMLDivElement>(null)
-  const [landing, setLanding] = useState<Point | null>(null)
+  const [landing, setLanding] = useState<ReturnType<typeof landingCircle> | null>(null)
   const latest = useRef(onDrop)
   latest.current = onDrop
   useEffect(() => {
@@ -22,7 +22,7 @@ export function StatBlockDrop({ view, statBlock, calibration, onDrop }: { view: 
     const over = (e: DragEvent) => {
       e.preventDefault()
       e.dataTransfer!.dropEffect = 'copy'
-      setLanding(e.shiftKey ? onMap(e) : snapTokenCentre(onMap(e), statBlock.size, calibration))
+      setLanding(landingCircle(onMap(e), statBlock.size, calibration, e.shiftKey))
     }
     const leave = (e: DragEvent) => !host.contains(e.relatedTarget as Node | null) && setLanding(null)
     const drop = (e: DragEvent) => {
@@ -38,7 +38,7 @@ export function StatBlockDrop({ view, statBlock, calibration, onDrop }: { view: 
       host.removeEventListener('drop', drop)
     }
   }, [view, statBlock, calibration])
-  const at = landing && view.toScreen(landing)
-  const across = tokenSquares(statBlock.size) * calibration.pixelsPerSquare * view.zoom
-  return <div ref={layer}>{at && <div className="token-landing" style={{ left: at.x, top: at.y, width: across, height: across }} aria-hidden />}</div>
+  const at = landing && view.toScreen(landing.centre)
+  const across = landing && 2 * landing.radius * view.zoom
+  return <div ref={layer}>{at && across && <div className="token-landing" style={{ left: at.x, top: at.y, width: across, height: across }} aria-hidden />}</div>
 }

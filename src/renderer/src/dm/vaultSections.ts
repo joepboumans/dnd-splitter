@@ -27,7 +27,7 @@ export interface VaultWindow {
 
 export const CLOSED_VAULT: VaultWindow = { open: false, section: 'All', box: null, z: 0 }
 
-/** The least it can be used at; styles.css sets the same on `.vault`. */
+/** The least it can be used at. */
 export const VAULT_LEAST = { w: 280, h: 220 }
 const FIRST = { w: 330, h: 560 }
 

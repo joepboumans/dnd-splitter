@@ -6,6 +6,7 @@ import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { useDirty } from './dialogs'
 import { EditorField } from './StatBlockEditor'
+import { SkippedEntries } from './SkippedEntries'
 
 type Action = LairActions['actions'][number]
 
@@ -93,21 +94,7 @@ export function LibraryLairActionsTab({
       <ul className="list" aria-label="Lair actions on Stat Blocks">
         {onStatBlocks.map((entry) => entryItem(entry, false))}
       </ul>
-      {library.lairActionErrors.length > 0 && (
-        <details className="small">
-          <summary className="error">
-            {library.lairActionErrors.length} Lair Actions skipped
-          </summary>
-          <ul className="list compact">
-            {library.lairActionErrors.map((e) => (
-              <li key={e.index}>
-                <span>{e.label}</span>
-                <span className="muted">{e.message}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <SkippedEntries errors={library.lairActionErrors} one="Lair Actions" many="Lair Actions" />
     </section>
   )
 }

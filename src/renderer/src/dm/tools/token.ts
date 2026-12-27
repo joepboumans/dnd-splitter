@@ -1,14 +1,19 @@
 // Placing and moving Tokens (ADR-0010). Both preview where the Token would land, snapped as the Session will snap it.
 import type { CreatureSize } from '../../../../core/library'
 import { snapTokenCentre, tokenSquares } from '../../../../core/tokens'
-import type { Command, Point, TokenView } from '../../../../core/types'
+import type { Calibration, Command, Point, TokenView } from '../../../../core/types'
 import { emptyPreview, offGridFlag, pastDragThreshold, run, type MapTool, type MovingToken, type Placing, type PointerInput, type Preview, type ToolContext } from './context'
 
-/** The circle a Token would cover with its centre near `p`: snapped, or exactly at `p` with Shift. */
+/** The circle a Token would cover with its centre near `p`, in Map pixels: snapped as the Session will snap it, or exactly at `p` Off-Grid. */
+export const landingCircle = (p: Point, size: CreatureSize, calibration: Calibration, offGrid: boolean): { centre: Point; radius: number } => ({
+  centre: offGrid ? p : snapTokenCentre(p, size, calibration),
+  radius: (tokenSquares(size) * calibration.pixelsPerSquare) / 2,
+})
+
+/** That circle as a line of the preview. */
 function landing(ctx: ToolContext, p: Point, size: CreatureSize, offGrid: boolean): Preview['lines'][number] {
-  const { calibration } = ctx.model()
-  const centre = offGrid ? p : snapTokenCentre(p, size, calibration)
-  return { points: [centre], closed: true, radius: (tokenSquares(size) * calibration.pixelsPerSquare) / 2 }
+  const { centre, radius } = landingCircle(p, size, ctx.model().calibration, offGrid)
+  return { points: [centre], closed: true, radius }
 }
 
 /** Places one Token of a Stat Block at `at`: a click of Place Token, or its row dropped on the Map (#396). */

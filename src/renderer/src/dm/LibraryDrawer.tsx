@@ -17,6 +17,7 @@ import { LibraryTransfer } from './LibraryTransfer'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
 import { prepareLibraryImages } from './libraryImages'
 import { IconTick } from './IconTick'
+import { SkippedEntries } from './SkippedEntries'
 
 const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
 
@@ -285,21 +286,7 @@ export function LibraryDrawer({
             <FeatureTemplatesSection library={library} onDirtyChange={onDirtyChange} onChanged={(changed) => show({ ok: true, library: changed })} />
           </>
         )}
-        {library && tab === 'statBlocks' && library.entryErrors.length > 0 && (
-          <details className="small">
-            <summary className="error">
-              {library.entryErrors.length} entr{library.entryErrors.length === 1 ? 'y' : 'ies'} skipped
-            </summary>
-            <ul className="list compact">
-              {library.entryErrors.map((e) => (
-                <li key={e.index}>
-                  <span>{e.label}</span>
-                  <span className="muted">{e.message}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        {library && tab === 'statBlocks' && <SkippedEntries errors={library.entryErrors} one="entry" many="entries" />}
         {selected && tab === 'statBlocks' && (
           <StatBlockDetails
             statBlock={selected}

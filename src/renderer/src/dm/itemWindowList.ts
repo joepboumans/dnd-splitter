@@ -13,6 +13,9 @@ interface Size {
 
 const DEFAULT_SIZE: Size = { width: 440, height: 360 }
 
+/** The least an Item window can be used at. */
+export const ITEM_WINDOW_LEAST = { w: 280, h: 180 }
+
 /** The room a new Item window takes in the Map host: its size and a margin. */
 export const ITEM_WINDOW_ROOM: Size = { width: DEFAULT_SIZE.width + 20, height: DEFAULT_SIZE.height + 20 }
 
@@ -44,17 +47,17 @@ export interface ItemWindow {
   heading?: NoteTarget
 }
 
-/** The highest place in the stack, the Vault's (`vaultZ`) included. */
-export const topZ = (ws: ItemWindow[], vaultZ = 0) => Math.max(vaultZ, ...ws.map((w) => w.z))
+/** The highest place in the stack, the Vault's (`vaultZ`) included: every function that stacks a window asks for it, or that could end up under the Vault. */
+export const topZ = (ws: ItemWindow[], vaultZ: number) => Math.max(vaultZ, ...ws.map((w) => w.z))
 const change = (ws: ItemWindow[], id: number, to: Partial<ItemWindow>) => ws.map((w) => (w.id === id ? { ...w, ...to } : w))
 /** On top even when it was already: a new `z` tells its window to take the focus. */
-const toFront = (ws: ItemWindow[], id: number, vaultZ: number | undefined, to: Partial<ItemWindow> = {}) => change(ws, id, { ...to, z: topZ(ws, vaultZ) + 1 })
+const toFront = (ws: ItemWindow[], id: number, vaultZ: number, to: Partial<ItemWindow> = {}) => change(ws, id, { ...to, z: topZ(ws, vaultZ) + 1 })
 
 /** The window on top; undefined when the Vault is. */
-export const topItemWindow = (ws: ItemWindow[], vaultZ?: number): ItemWindow | undefined => ws.find((w) => w.z === topZ(ws, vaultZ))
+export const topItemWindow = (ws: ItemWindow[], vaultZ: number): ItemWindow | undefined => ws.find((w) => w.z === topZ(ws, vaultZ))
 
 /** The DM used window `id`: it comes on top, the Vault included. */
-export const focusItemWindow = (ws: ItemWindow[], id: number, vaultZ = 0): ItemWindow[] => (topItemWindow(ws, vaultZ)?.id === id ? ws : toFront(ws, id, vaultZ))
+export const focusItemWindow = (ws: ItemWindow[], id: number, vaultZ: number): ItemWindow[] => (topItemWindow(ws, vaultZ)?.id === id ? ws : toFront(ws, id, vaultZ))
 
 /** `at`, or moved down and to the right past every open window's corner, so a new window never hides one exactly. */
 function cascade(ws: ItemWindow[], at: Point): Point {
@@ -78,7 +81,7 @@ export interface OpenHow {
   /** The windows with unsaved edits, which are never replaced. */
   unsaved?: ReadonlySet<number>
   /** The Vault's place in the stack; the opened window goes above it. */
-  vaultZ?: number
+  vaultZ: number
 }
 
 /**
@@ -116,10 +119,8 @@ export const toggleKept = (ws: ItemWindow[], id: number): ItemWindow[] => ws.map
 export const closedByEsc = (ws: ItemWindow[], inside: number | null, vaultOpen = false): number | 'vault' | null =>
   ws.find((w) => (inside === null ? !w.kept : w.id === inside))?.id ?? (inside === null && vaultOpen ? 'vault' : null)
 
-export const moveItemWindow = (ws: ItemWindow[], id: number, at: Point): ItemWindow[] => change(ws, id, { at })
-
-export const resizeItemWindow = (ws: ItemWindow[], id: number, size: Size): ItemWindow[] =>
-  ws.some((w) => w.id === id && (w.size.width !== size.width || w.size.height !== size.height)) ? change(ws, id, { size }) : ws
+/** The DM moved or resized window `id`. */
+export const placeItemWindow = (ws: ItemWindow[], id: number, at: Point, size: Size): ItemWindow[] => change(ws, id, { at, size })
 
 /**
  * Where a step (a link followed, Back, Forward) takes window `win`: Back and Forward go past the Notes other windows show.
@@ -137,7 +138,7 @@ export function stepOf(ws: ItemWindow[], win: ItemWindow, step: (h: NoteHistory)
 }
 
 /** Moves one window through its history, or brings the window that shows the Note to the front (`stepOf`). */
-export function stepItemWindow(ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory, target?: NoteTarget, vaultZ?: number): ItemWindow[] {
+export function stepItemWindow(ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory, vaultZ: number, target?: NoteTarget): ItemWindow[] {
   const from = ws.find((w) => w.id === id)
   if (!from) return ws
   const to = stepOf(ws, from, step)

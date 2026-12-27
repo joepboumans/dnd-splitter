@@ -45,7 +45,7 @@ export async function pickEffectMarkerTool(dm: Page, name: MarkerToolName): Prom
 }
 
 /** The options of the tool in hand; a selected Effect Marker's Map box can have their place. */
-export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area'): Locator => aboveHotbar(dm).getByRole('region', { name: `${tool} options`, exact: true })
+export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area' | 'Place Token'): Locator => aboveHotbar(dm).getByRole('region', { name: `${tool} options`, exact: true })
 
 // ---- The Send box
 

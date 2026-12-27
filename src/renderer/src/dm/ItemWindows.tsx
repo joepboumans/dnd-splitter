@@ -16,16 +16,17 @@ import { leaveUnsaved, type Ask } from './dialogs'
 import { back, currentNote, forward, openInHistory, under, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
 import {
+  ITEM_WINDOW_LEAST,
   closedByEsc,
   focusItemWindow,
   keepItemWindow,
-  moveItemWindow,
   openItemWindow,
-  resizeItemWindow,
+  placeItemWindow,
   showSavedItem,
   stepItemWindow,
   stepOf,
   toggleKept,
+  topItemWindow,
   topZ,
   type ItemWindow,
   type LibraryItem,
@@ -34,6 +35,7 @@ import {
   type OpenItem,
 } from './itemWindowList'
 import { FloatingBox } from './FloatingBox'
+import { useFloatingRoom } from './floatingRoom'
 import { freeAreaNow } from './freeArea'
 import { closeLinkPreview } from './noteEmbeds'
 import { useHistoryInput } from './useHistoryInput'
@@ -74,12 +76,10 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     [],
   )
   const changeVault = useCallback((to: Partial<VaultWindow>) => setFloating((now) => ({ ...now, vault: { ...now.vault, ...to } })), [])
-  /** The DM used the Vault: it comes on top. */
-  const useVault = useCallback(
-    () => setFloating((now) => (now.vault.z > topZ(now.windows) ? now : { ...now, vault: { ...now.vault, z: topZ(now.windows, now.vault.z) + 1 } })),
+  const vaultToFront = useCallback(
+    () => setFloating((now) => (!topItemWindow(now.windows, now.vault.z) ? now : { ...now, vault: { ...now.vault, z: topZ(now.windows, now.vault.z) + 1 } })),
     [],
   )
-  /** Opens the Vault, on top, where and at the section it was last; or closes it. */
   const toggleVault = useCallback(() => {
     const first = firstVaultBox(freeAreaNow(), document.querySelector('.send-box-stack')?.getBoundingClientRect().top ?? null)
     setFloating((now) => ({ ...now, vault: now.vault.open ? { ...now.vault, open: false } : { ...now.vault, open: true, box: now.vault.box ?? first, z: topZ(now.windows, now.vault.z) + 1 } }))
@@ -133,12 +133,21 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
       if (!win) return false
       const leaves = 'history' in stepOf(windowsRef.current, win, to)
       if (leaves && unsaved.current.has(id) && !(await leaveUnsaved(ask, UNSAVED, unsaved.current.get(id)!))) return false
-      setWindows((ws, vaultZ) => stepItemWindow(ws, id, to, target, vaultZ))
+      setWindows((ws, vaultZ) => stepItemWindow(ws, id, to, vaultZ, target))
       return true
     },
     [ask, setWindows],
   )
-  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, escCloses, closeByEsc, mapTakesEsc, step, vault, changeVault, useVault, toggleVault }
+  const vaultState = useMemo<VaultState>(() => ({ ...vault, change: changeVault, toFront: vaultToFront, toggle: toggleVault }), [vault, changeVault, vaultToFront, toggleVault])
+  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
+}
+/** The Vault window as it is now, and what changes it: all that `Vault` needs of the stack it shares with the Item windows. */
+export interface VaultState extends VaultWindow {
+  change: (to: Partial<VaultWindow>) => void
+  /** The DM used it: it comes on top. */
+  toFront: () => void
+  /** Opens it, on top, where and at the section it was last; or closes it. */
+  toggle: () => void
 }
 export type ItemWindowsState = ReturnType<typeof useItemWindows>
 
@@ -176,12 +185,12 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
       box={box}
       className="item-window"
       label={`Item window ${name}`}
-      at={win.at}
-      size={win.size}
+      place={{ ...win.at, w: win.size.width, h: win.size.height }}
+      least={ITEM_WINDOW_LEAST}
+      room={useFloatingRoom(false)}
       z={win.z}
       onUsed={() => setWindows((ws, vaultZ) => focusItemWindow(ws, id, vaultZ))}
-      onMove={(at) => setWindows((ws) => moveItemWindow(ws, id, at))}
-      onResize={(size) => setWindows((ws) => resizeItemWindow(ws, id, size))}
+      onPlace={({ x, y, w, h }) => setWindows((ws) => placeItemWindow(ws, id, { x, y }, { width: w, height: h }))}
       onKeyDown={(e) => {
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
         // While the DM places something, the Esc goes on to the Map and ends that; the window stays (#343).

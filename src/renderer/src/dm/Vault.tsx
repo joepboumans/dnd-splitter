@@ -1,11 +1,13 @@
 import { CastleTurretIcon, DotsSixIcon, MapPinIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
 import { memo, useDeferredValue, useMemo, useRef, type DragEvent, type MouseEvent } from 'react'
-import type { LibraryEntry } from '../../../core/libraryRefs'
-import { clampFloat } from '../../../shared/notesPane'
+import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
+import type { LibraryView } from '../../../shared/api'
 import { FloatingBox } from './FloatingBox'
-import type { ItemWindowsState } from './ItemWindows'
+import { useFloatingRoom } from './floatingRoom'
+import type { VaultState } from './ItemWindows'
 import { DOUBLE_CLICK_MS } from './MapView'
-import type { PlaceableEntry } from './noteMatch'
+import { isPlaceable, type PlaceableEntry } from './noteMatch'
+import { SkippedEntries } from './SkippedEntries'
 import { pastDragThreshold } from './tools/context'
 import { SECTION_NAMES, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultRow, type VaultSection } from './vaultSections'
 
@@ -27,36 +29,35 @@ const DRAG_TYPE = 'application/x-dnd-splitter-stat-block'
  * The Vault (GLOSSARY, #396): a narrow window over the Map that lists what the DM keeps, a section for each kind. It moves
  * by its header, resizes by its corner, and is stacked with the Item windows its rows open.
  */
-export function Vault({ state, entries, error, ...actions }: {
-  state: ItemWindowsState
+export function Vault({ vault, entries, library, ...actions }: {
+  vault: VaultState
   /** Every item of the Library. */
   entries: readonly LibraryEntry[]
-  /** Why the Library can't be read. */
-  error: string | null
+  /** Those entries' Library: what of it can't be read. Null until it was read. */
+  library: LibraryView | null
 } & RowActions) {
-  const { vault, changeVault } = state
   const box = useRef<HTMLElement>(null)
   // The section's button answers at once, and its rows, maybe hundreds, follow without holding up a frame.
   const listed = useDeferredValue(vault.section)
-  // Drawn whole inside the window, also after that got smaller; where the DM left it is kept.
-  const { x, y, w, h } = clampFloat(vault.box!, { width: window.innerWidth, height: window.innerHeight }, VAULT_LEAST)
+  // It first opens where the Library drawer does: beside whatever is open there, or it would hide that.
+  const room = useFloatingRoom(true)
   return (
     <FloatingBox
       box={box}
       className="vault"
       label="Vault"
-      at={{ x, y }}
-      size={{ width: w, height: h }}
+      place={vault.box!}
+      least={VAULT_LEAST}
+      room={room}
       z={vault.z}
-      onUsed={state.useVault}
-      onMove={(at) => changeVault({ box: { ...at, w, h } })}
-      onResize={({ width, height }) => changeVault({ box: { x, y, w: width, h: height } })}
+      onUsed={vault.toFront}
+      onPlace={(box) => vault.change({ box })}
       barTitle="Drag to move"
       bar={
         <>
           <DotsSixIcon size={16} className="muted" />
           <strong className="vault-title">Vault</strong>
-          <button className="icon" aria-label="Close Vault" title="Close the Vault (L)" onClick={() => changeVault({ open: false })}>
+          <button className="icon" aria-label="Close Vault" title="Close the Vault (L)" onClick={() => vault.change({ open: false })}>
             <XIcon size={16} />
           </button>
         </>
@@ -67,19 +68,34 @@ export function Vault({ state, entries, error, ...actions }: {
           const Icon = ICONS[section]
           const name = SECTION_NAMES[section]
           return (
-            <button key={section} className={`icon${section === vault.section ? ' active' : ''}`} aria-label={name} aria-pressed={section === vault.section} title={name} onClick={() => changeVault({ section })}>
+            <button key={section} className={`icon${section === vault.section ? ' active' : ''}`} aria-label={name} aria-pressed={section === vault.section} title={name} onClick={() => vault.change({ section })}>
               <Icon size={18} />
             </button>
           )
         })}
       </div>
-      {error ? <p className="small error vault-rows">{error}</p> : <Rows key={listed} entries={entries} section={listed} {...actions} />}
+      {library?.error && <p className="small error vault-error">{library.error}</p>}
+      <Rows key={listed} entries={entries} library={library} section={listed} {...actions} />
     </FloatingBox>
   )
 }
 
+/** The entries of a kind that could not be read. A Custom Condition that can't be is not reported anywhere. */
+function Skipped({ kind, library }: { kind: LibraryKind; library: LibraryView }) {
+  switch (kind) {
+    case 'Stat Block':
+      return <SkippedEntries errors={library.entryErrors} one="Stat Block" />
+    case 'Spell':
+      return <SkippedEntries errors={library.spellErrors} one="Spell" />
+    case 'Lair Actions':
+      return <SkippedEntries errors={library.lairActionErrors} one="Lair Actions" many="Lair Actions" />
+    case 'Condition':
+      return null
+  }
+}
+
 /** The rows of a section, each kind under its heading. Apart from the window, so moving that never draws hundreds of them again. */
-const Rows = memo(function Rows({ entries, section, ...actions }: { entries: readonly LibraryEntry[]; section: VaultSection } & RowActions) {
+const Rows = memo(function Rows({ entries, library, section, ...actions }: { entries: readonly LibraryEntry[]; library: LibraryView | null; section: VaultSection } & RowActions) {
   const groups = useMemo(() => vaultGroups(entries, section), [entries, section])
   return (
     <div className="vault-rows">
@@ -88,8 +104,9 @@ const Rows = memo(function Rows({ entries, section, ...actions }: { entries: rea
           <h3>
             {SECTION_NAMES[kind]} <span>{rows.length}</span>
           </h3>
-          {rows.length === 0 && <p className="muted small">None yet. Make or import some in the Library.</p>}
-          <ul className="list">
+          {library && <Skipped kind={kind} library={library} />}
+          {rows.length === 0 && library && !library.error && <p className="muted small">None yet. Make or import some in the Library.</p>}
+          <ul className="list vault-list">
             {rows.map((row) => (
               <Row key={row.entry.id} row={row} {...actions} />
             ))}
@@ -137,7 +154,7 @@ function Row({ row: { entry, title, about, builtIn }, onOpen, onPlace, onDrag }:
         {builtIn && <span className="built-in">Built-in</span>}
         <span className="about muted small">{about}</span>
       </button>
-      {(entry.kind === 'Stat Block' || entry.kind === 'Spell') && (
+      {isPlaceable(entry) && (
         <button
           className="icon small"
           aria-label={`Place ${title}`}

@@ -213,6 +213,86 @@ test('L, the Dock and its ✕ open and close the Vault at the section and place 
     await expect(libraryDrawer(dm)).toBeVisible()
   }))
 
+test('the Vault keeps clear of the Dock and of what opens under it, and an Item window’s title bar of the Dock; the corner stops at the edge of the window (#396)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const vault = await openVault(dm, 'Stat Blocks')
+    const first = await box(vault)
+    // Its place first opened is where the Library drawer goes: the drawer takes it, and the Vault stands beside it.
+    await openLibrary(dm)
+    const drawer = libraryDrawer(dm)
+    await expect.poll(async () => apart(await box(vault), await box(drawer))).toBe(true)
+    await drawer.getByRole('searchbox', { name: 'Search the Library' }).click()
+    await dm.keyboard.type('ogre')
+    await expect(drawer.getByText('Ogre', { exact: true })).toBeVisible()
+    await shot(dm, 'beside-the-drawer-1280')
+    await vault.getByRole('button', { name: 'Close Vault' }).click()
+    await dm.keyboard.press('Tab')
+    await panelButton(dm, 'Vault').click()
+    await expect.poll(async () => apart(await box(vault), await box(drawer))).toBe(true)
+    await drawer.getByRole('button', { name: 'Close Library' }).click()
+    await expect(drawer).toHaveCount(0)
+    // Back where the DM left it.
+    await expect.poll(() => box(vault)).toEqual(first)
+
+    // The corner dragged past the right and bottom edges: the size stops there, and the place stays.
+    await drag(dm, { x: first.x + 100, y: first.y + 15 }, -150, 0)
+    const moved = await box(vault)
+    const page = await windowBox(dm)
+    await dm.mouse.move(right(moved) - 4, bottom(moved) - 4)
+    await dm.mouse.down()
+    await dm.mouse.move(page.width - 20, page.height - 20, { steps: 10 })
+    await dm.mouse.move(page.width + 80, page.height + 80, { steps: 10 })
+    await dm.mouse.up()
+    expect(await box(vault)).toEqual({ x: moved.x, y: moved.y, width: page.width - moved.x, height: page.height - moved.y })
+    // Nor does it grow by itself once there is room: in a larger window, or moved away from the edge.
+    await resizeDm(app, dm, 1500, 1000)
+    await dm.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    expect(await box(vault)).toEqual({ x: moved.x, y: moved.y, width: page.width - moved.x, height: page.height - moved.y })
+    await resizeDm(app, dm, 1280, 800)
+    await expect.poll(() => windowBox(dm)).toEqual(page)
+    await drag(dm, { x: moved.x + 100, y: moved.y + 15 }, -200, 0)
+    expect(await box(vault)).toEqual({ x: moved.x - 200, y: moved.y, width: page.width - moved.x, height: page.height - moved.y })
+    await drag(dm, { x: page.width - 204, y: page.height - 4 }, 0, -300)
+
+    // Dragged up under the Dock, or the window made low: the header stays below the Dock, its ✕ in reach.
+    await openRow(dm, 'Goblin').click()
+    const goblin = win(dm, 'Goblin')
+    const windows = [
+      { it: goblin, title: goblin.locator('.item-window-title'), close: goblin.getByRole('button', { name: 'Close', exact: true }) },
+      { it: vault, title: vault.getByText('Vault', { exact: true }), close: vault.getByRole('button', { name: 'Close Vault' }) },
+    ]
+    const reachable = async (name: string) => {
+      for (const { it, close } of windows) {
+        await expect.poll(async () => apart(await box(it), await box(dock(dm))), name).toBe(true)
+        await expect.poll(async () => inside(await box(it), await windowBox(dm)), name).toBe(true)
+        const x = await box(close)
+        await it.focus()
+        expect(await onTopAt(close, { x: x.x + x.width / 2, y: x.y + x.height / 2 }), name).toBe(true)
+      }
+    }
+    for (const { it, title } of windows) {
+      const [at, bar] = [await box(it), await box(title)]
+      await drag(dm, { x: bar.x + 10, y: bar.y + 6 }, page.width - right(at), 20 - at.y)
+    }
+    await reachable('dragged')
+    await shot(dm, 'under-the-dock-1280')
+    for (const { it, title } of windows) {
+      const bar = await box(title)
+      await drag(dm, { x: bar.x + 10, y: bar.y + 6 }, 0, page.height - bottom(await box(it)))
+    }
+    await resizeDm(app, dm, 1280, 500)
+    await reachable('window made low')
+    await shot(dm, 'low-window')
+    await resizeDm(app, dm, 1000, 700)
+    await reachable('window made small')
+    for (const { it, close } of windows) {
+      await close.click()
+      await expect(it).toHaveCount(0)
+    }
+  }))
+
 test('the Vault lies under a window used after it, and over the windows used before it (#396)', () =>
   withApp(async (app, dm) => {
     await resizeDm(app, dm, 1280, 800)
@@ -394,6 +474,64 @@ test('Place on a Spell row places it from the caster, goes back to the tool befo
     }
   }))
 
+test('placing from the Vault goes on after L closes it and on another Map, and ends when another tool is taken; Esc cancels a drag (#396)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Cellar' }), [...solidPng(1200, 800, [60, 40, 40])])
+    await dm.getByRole('tab', { name: 'Arena', exact: true }).click()
+    await mapFollowed(dm)
+    const placed = await followPlaced(dm)
+    const vault = await openVault(dm, 'Stat Blocks')
+    const placing = dm.getByRole('region', { name: 'Place Token options' })
+
+    // Esc during a drag: nothing placed, the circle gone and the windows whole again; the Vault stays.
+    await dragRow(dm, 'Ogre', await mapPoint(dm, 330, 420), async () => {
+      await expect(dm.locator('.token-landing')).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(dm.locator('.token-landing')).toHaveCount(0)
+    })
+    await expect(vault).toHaveCSS('opacity', '1')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+
+    // Another tool ends the placing; a click then places nothing.
+    await vaultPlace(dm, 'Goblin').click()
+    await expect(vault).toHaveCSS('opacity', FADED)
+    await pickTool(dm, 'Ping')
+    await expect(vault).toHaveCSS('opacity', '1')
+    await expect(placing).toHaveCount(0)
+    await clickMap(dm, 330, 420)
+    await pickTool(dm, 'Select')
+
+    // L closes the Vault, and brings it back faded; the clicks go on placing.
+    await vaultPlace(dm, 'Goblin').click()
+    await expect(placing).toContainText('Goblin')
+    await dm.keyboard.press('l')
+    await expect(vault).toHaveCount(0)
+    await clickMap(dm, 225, 225)
+    await expect.poll(() => names(placed)).toEqual(['Goblin 1'])
+    await dm.keyboard.press('l')
+    await expect(vault).toHaveCSS('opacity', FADED)
+    await dm.keyboard.press('l')
+
+    // On another Map too.
+    await dm.getByRole('tab', { name: 'Cellar', exact: true }).click()
+    await mapFollowed(dm)
+    await expect.poll(() => names(placed)).toEqual([])
+    await expect(placing).toContainText('Goblin')
+    await clickMap(dm, 425, 425)
+    await expect.poll(async () => (await placed()).tokens.length).toBe(1)
+    await dm.keyboard.press('Escape')
+    await expect(placing).toHaveCount(0)
+    await clickMap(dm, 625, 225)
+    await dispatch(dm, { type: 'addToken', statBlock: { id: 'last', name: 'Last', size: 'medium', ac: 10, hp: 1, speed: '30 ft.' }, at: { x: 725, y: 625 } })
+    await expect.poll(async () => (await placed()).tokens.length).toBe(2)
+    expect((await names(placed))[1]).toMatch(/^Last/)
+    // Nothing more on the first Map either: not from the drag, nor from the click with Ping in hand.
+    await dm.getByRole('tab', { name: 'Arena', exact: true }).click()
+    await expect.poll(() => names(placed)).toEqual(['Goblin 1'])
+  }))
+
 test('a Token placed or dragged from the Vault during Combat joins it (#396)', () =>
   withApp(async (app, dm) => {
     await resizeDm(app, dm, 1280, 800)
@@ -492,11 +630,11 @@ test('dragging a Stat Block row onto the Map with the mouse places one Token whe
     await expect.poll(async () => (await placed()).tokens.length).toBe(4)
   }))
 
-/** Starts the app with these Stat Blocks as its Library, and `files` beside library.json. */
-async function withLibrary(statBlocks: StatBlock[], files: Record<string, Uint8Array>, body: Parameters<typeof withApp>[0]) {
+/** Starts the app with these items as its Library, and `files` beside library.json. */
+async function withLibrary(items: { statBlocks: unknown[]; spells?: unknown[]; lairActions?: unknown[] }, files: Record<string, Uint8Array>, body: Parameters<typeof withApp>[0]) {
   const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-vault-e2e-'))
   mkdirSync(join(userData, 'library'))
-  writeFileSync(join(userData, 'library', 'library.json'), JSON.stringify({ schemaVersion: 1, statBlocks }))
+  writeFileSync(join(userData, 'library', 'library.json'), JSON.stringify({ schemaVersion: 1, ...items }))
   for (const [name, bytes] of Object.entries(files)) writeFileSync(join(userData, 'library', name), bytes)
   try {
     await withApp(body, userData)
@@ -506,7 +644,7 @@ async function withLibrary(statBlocks: StatBlock[], files: Record<string, Uint8A
 }
 
 test('a Token from the Vault has its Token Image without the Library drawer ever opened, clicked or dragged (#396)', () =>
-  withLibrary([{ id: 'boss', name: 'Boss', size: 'large', ac: 15, hp: 60, speed: '30 ft.', image: 'art.png' }], { 'art.png': solidPng(140, 140, [200, 40, 40]) }, async (_app, dm) => {
+  withLibrary({ statBlocks: [{ id: 'boss', name: 'Boss', size: 'large', ac: 15, hp: 60, speed: '30 ft.', image: 'art.png' }] }, { 'art.png': solidPng(140, 140, [200, 40, 40]) }, async (_app, dm) => {
     await openMap(dm)
     const placed = await followPlaced(dm)
     await openVault(dm, 'Stat Blocks')
@@ -521,11 +659,55 @@ test('a Token from the Vault has its Token Image without the Library drawer ever
     expect((await placed()).tokens.map((t) => t.image)).toEqual([true, true])
   }))
 
+test('what cannot be read: a skipped entry is named under its kind, and with library.json unreadable the built-in Spells and Conditions stay, under the reason (#396)', () =>
+  withLibrary({ statBlocks: [{ id: 'boss', name: 'Boss', size: 'large', ac: 15, hp: 60, speed: '30 ft.' }, { name: 'Half a Troll' }], spells: [{ name: 'Half a Spell' }], lairActions: [{ name: 'Half a Lair' }] }, {}, async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const vault = await openVault(dm, 'All')
+    for (const [section, skipped, name] of [['Stat Blocks', '1 Stat Block skipped', 'Half a Troll'], ['Spells', '1 Spell skipped', 'Half a Spell'], ['Lair Actions', '1 Lair Actions skipped', 'Half a Lair']] as const) {
+      const group = vault.getByRole('region', { name: section, exact: true })
+      const line = group.getByText(skipped, { exact: true })
+      await line.scrollIntoViewIfNeeded()
+      await expect(line).toHaveCSS('color', await themeColour(dm, 'danger'))
+      expect((await box(line)).y).toBeGreaterThanOrEqual(bottom(await box(group.getByRole('heading'))))
+      await line.click()
+      await expect(group.getByText(name)).toBeVisible()
+      // Drawn whole: the name and the reason, above the rows.
+      const why = group.locator('details')
+      expect(await why.evaluate((el) => [el, ...el.querySelectorAll('li, li > *')].every((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === 'inline'))).toBe(true)
+      const lines = await why.locator('li').evaluateAll((all) => all.map((li) => ({ bottom: li.getBoundingClientRect().bottom, text: Math.max(...[...li.children].map((c) => c.getBoundingClientRect().bottom)) })))
+      for (const l of lines) expect(l.text).toBeLessThanOrEqual(l.bottom + 1)
+      await shot(dm, `skipped-${section.toLowerCase().replace(' ', '-')}`)
+    }
+    await expect(vault.getByRole('region', { name: 'Conditions', exact: true }).getByText('skipped')).toHaveCount(0)
+
+    const folder = await dm.evaluate(() => window.dndSplitter.loadLibrary().then((r) => (r.ok ? r.library.folder : '')))
+    writeFileSync(join(folder, 'library.json'), '{ "statBlocks": [')
+    await closeVault(dm)
+    await openVault(dm)
+    const error = vault.getByText(/not valid JSON/)
+    await expect(error).toBeVisible()
+    await expect(error).toHaveCSS('color', await themeColour(dm, 'danger'))
+    expect(inside(await box(error), await box(vault))).toBe(true)
+    await expect(vaultRow(dm, 'Boss')).toHaveCount(0)
+    // Its Library cannot be read, so it does not say there is nothing in it.
+    await expect(vault.getByText(/None yet/)).toHaveCount(0)
+    await expect(vaultRow(dm, 'Blinded')).toHaveCount(1)
+    await vaultSection(dm, 'Spells').click()
+    await expect(error).toBeVisible()
+    // The rows follow the section's button a moment later.
+    await expect(vault.getByRole('heading', { level: 3 })).toHaveCount(1)
+    expect((await box(vaultRow(dm, 'Alarm'))).y).toBeGreaterThanOrEqual(bottom(await box(error)))
+    await shot(dm, 'unreadable-1280')
+    await openRow(dm, 'Fireball').click()
+    await expect(win(dm, 'Fireball')).toContainText('20 ft radius')
+  }))
+
 const MANY = 800
 const many = Array.from({ length: MANY }, (_, i): StatBlock => ({ id: `m${i}`, name: `Monster ${String(i).padStart(3, '0')}`, size: 'medium', ac: 12, hp: 10 + i, speed: '30 ft.' }))
 
 test('a list of hundreds of rows draws only those in sight, and its last row opens and places like the first (#396)', () =>
-  withLibrary(many, {}, async (_app, dm) => {
+  withLibrary({ statBlocks: many }, {}, async (_app, dm) => {
     await openMap(dm)
     const vault = await openVault(dm, 'Stat Blocks')
     const rows = vault.getByRole('listitem')
@@ -548,8 +730,8 @@ test('a list of hundreds of rows draws only those in sight, and its last row ope
     await expect(dm.getByRole('region', { name: 'Place Token options' })).toContainText(`Monster ${MANY - 1}`)
   }))
 
-test('scrolling and moving the Vault with hundreds of rows keeps up with the screen @local (#396)', () =>
-  withLibrary(many, {}, async (_app, dm) => {
+test('scrolling and moving the Vault with hundreds of rows keeps up with the screen (#396)', { tag: '@local' }, () =>
+  withLibrary({ statBlocks: many }, {}, async (_app, dm) => {
     await openMap(dm)
     const vault = await openVault(dm, 'All')
     const measure = async (what: string, act: () => Promise<void>) => {
