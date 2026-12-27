@@ -340,7 +340,11 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
         placeholder={label}
         onFocus={(e) => e.currentTarget.select()}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') void commitNaming(e.currentTarget.value)
+          if (e.key === 'Enter') {
+            // Its row gets the focus at once, and this key would press it too: that opens the Note.
+            e.preventDefault()
+            void commitNaming(e.currentTarget.value)
+          }
           if (e.key === 'Escape') {
             e.stopPropagation()
             leaveNaming()

@@ -105,9 +105,10 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Vault, the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open) or Pin on Map, clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then the Vault, then what is open under the Dock (On this Map or the Library), then removes an unselected Ruler. In the Library drawer it closes that at once, after anything open in it (a menu, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Click outside Settings or File', action: 'Close it and nothing else: the click does nothing on the Map or in a panel. The Dock stays in reach: the same button closes it too, and another opens its own in its place' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
-      { keys: 'L', action: 'Open or close the Vault (also its button in the Dock at the top right): a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All, a dot marking one with filters on; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
-      { keys: 'J', action: 'Open the Vault at your Notes, or go there from another section; close it when they show. The Notes are the tree of your Notes folder; without one, Choose Notes folder there picks it' },
-      { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, and any other file opens in its default app; the row clicked there keeps the focus, so F2, Del and Ctrl+Z are for the tree' },
+      { keys: 'L', action: 'Open or close the Vault, or unfold it when it is folded (also its button in the Dock at the top right): a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All, a dot marking one with filters on; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
+      { keys: 'J', action: 'Open the Vault at your Notes, or go there from another section; close it when they show, or unfold it when it is folded. The Notes are the tree of your Notes folder; without one, Choose Notes folder there picks it' },
+      { keys: 'Fold button (Vault)', action: 'Fold the Vault to its title bar, or unfold it, where it is; L and J unfold it too. In a window under 1600 px wide it folds by itself when you open an item from it, and the item opens right under its bar where it fits. Unfolding it moves no window' },
+      { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, and any other file opens in its default app; the row clicked there keeps the focus, so F2, Del and Ctrl+Z are for the tree, unless the Vault folds: then the Note has it' },
       { keys: 'Search and Filters (Vault)', action: 'Search the section that shows, or everything in All: Notes and files by name or folder, Stat Blocks by name or type, Spells by name, shape, damage type or source, Lair Actions by name or what happens, Conditions by name or description. The best match of the name comes first. In All each kind shows its first few; Show more lists the rest. Stat Blocks and Spells have Filters, for their own section only; they last until the app restarts, also while the Vault is closed, and are not those of the Library drawer. Esc in the search clears it first' },
       { keys: 'Enter (Vault, Spell search)', action: 'In the Spells section, place the top result, as its Place does. With the search empty this Project’s recent Spells come first' },
       { keys: 'Place on a row (Vault)', action: 'Place a Stat Block or Spell: then click the Map, for a Stat Block as often as you want Tokens; Esc stops. Meanwhile the Vault and the Item windows fade, and clicks go through them to the Map' },
@@ -413,7 +414,7 @@ export function App() {
   )
   const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]))
   const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
-  const { toggle: toggleVault } = vault
+  const { toggle: toggleVault, openItem: openFromVault } = vault
   /** Bumped after each switch of Project or Notes folder, which closes the Item windows. */
   const [projectSwitches, setProjectSwitches] = useState(0)
   /**
@@ -477,9 +478,9 @@ export function App() {
   useEffect(() => void api.watchNotes(JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
   const openPin = useCallback((pin: NotePin, how: Pick<OpenHow, 'keep' | 'from'>) => openItem({ path: pin.path }, how), [openItem])
   /** Opens a Note the search found, in the Reading window or one that is kept open. */
-  const openNote = useCallback((path: string, how: Pick<OpenHow, 'keep' | 'target' | 'quiet'>) => openItem({ path }, how), [openItem])
-  /** Opens one from the Vault's tree, whose row keeps the focus: F2, Del and Ctrl+Z are the tree's right after the click. */
-  const openFromTree = useCallback((path: string, { keep }: { keep: boolean }) => openNote(path, { keep, quiet: true }), [openNote])
+  const openNote = useCallback((path: string, how: Pick<OpenHow, 'keep' | 'target'>) => openItem({ path }, how), [openItem])
+  /** Opens one from the Vault's tree, whose row keeps the focus while it is in sight: F2, Del and Ctrl+Z are the tree's right after the click. */
+  const openFromTree = useCallback((path: string, { keep }: { keep: boolean }) => openFromVault({ path }, { keep, quiet: true }), [openFromVault])
   const notesList = useNotesList(notesFolder, vault.open || openNotes.some(Boolean))
   const notesUndo = useNotesUndo(notesFolder)
   const statusRef = useRef(status)
@@ -1143,7 +1144,7 @@ export function App() {
           )}
         </div>
         <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} library={library} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => paths.forEach((path) => notesUndo.remember(addedStep(path)))} headerActions={handoutActions} faded={windowsFade}>
-          {vault.open && <Vault vault={vault} entries={libraryRefs.entries} library={library} notes={vaultNotes} filters={vaultFilters} onFiltersChange={setVaultFilters} recentSpells={model?.recentSpells ?? []} onOpen={libraryRefs.open} onPlace={placeEntry} onDrag={setDraggedId} />}
+          {vault.open && <Vault vault={vault} entries={libraryRefs.entries} library={library} notes={vaultNotes} filters={vaultFilters} onFiltersChange={setVaultFilters} recentSpells={model?.recentSpells ?? []} onPlace={placeEntry} onDrag={setDraggedId} />}
         </ItemWindows>
         <div className="frame">
         {model && (panels.tracker.open || detail || model.combat) && (

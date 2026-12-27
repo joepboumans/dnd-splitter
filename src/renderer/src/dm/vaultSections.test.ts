@@ -177,14 +177,20 @@ describe('where the Vault opens first', () => {
 describe('the key of a section (J for the Notes)', () => {
   it('opens the Vault there, goes there from another section, and closes it when that shows', () => {
     const open = { ...CLOSED_VAULT, open: true }
-    expect(toggledSection(CLOSED_VAULT, 'Note')).toEqual({ open: true, section: 'Note' })
-    expect(toggledSection({ ...CLOSED_VAULT, section: 'Note' }, 'Note')).toEqual({ open: true, section: 'Note' })
-    for (const section of ['All', 'Spell'] as const) expect(toggledSection({ ...open, section }, 'Note')).toEqual({ open: true, section: 'Note' })
-    expect(toggledSection({ ...open, section: 'Note' }, 'Note')).toEqual({ open: false, section: 'Note' })
+    expect(toggledSection(CLOSED_VAULT, 'Note')).toEqual({ open: true, folded: false, section: 'Note' })
+    expect(toggledSection({ ...CLOSED_VAULT, section: 'Note' }, 'Note')).toEqual({ open: true, folded: false, section: 'Note' })
+    for (const section of ['All', 'Spell'] as const) expect(toggledSection({ ...open, section }, 'Note')).toEqual({ open: true, folded: false, section: 'Note' })
+    expect(toggledSection({ ...open, section: 'Note' }, 'Note')).toEqual({ open: false, folded: false, section: 'Note' })
+  })
+
+  it('unfolds a folded Vault, there, and never closes it (#400)', () => {
+    const folded = { ...CLOSED_VAULT, open: true, folded: true, section: 'Note' } as const
+    for (const section of [undefined, 'Note'] as const) expect(toggledSection(folded, section)).toEqual({ open: true, folded: false, section: 'Note' })
+    expect(toggledSection({ ...folded, section: 'Spell' }, 'Note')).toEqual({ open: true, folded: false, section: 'Note' })
   })
 
   it('without a section (L) opens it where it was last, and closes it', () => {
-    expect(toggledSection({ ...CLOSED_VAULT, section: 'Spell' })).toEqual({ open: true, section: 'Spell' })
-    expect(toggledSection({ ...CLOSED_VAULT, open: true, section: 'Spell' })).toEqual({ open: false, section: 'Spell' })
+    expect(toggledSection({ ...CLOSED_VAULT, section: 'Spell' })).toEqual({ open: true, folded: false, section: 'Spell' })
+    expect(toggledSection({ ...CLOSED_VAULT, open: true, section: 'Spell' })).toEqual({ open: false, folded: false, section: 'Spell' })
   })
 })

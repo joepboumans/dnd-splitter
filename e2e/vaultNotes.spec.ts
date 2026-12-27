@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
 import { IPC } from '../src/shared/api'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
-import { closeVault, dock, hotbar, noteEntry, notesSection, notesTree, noteWindow, openFile, openNote, openNotes, openVault, pickTool, pinOnMap, selectedDetails, sendBox, toolButton, toolOptions, vaultRow, vaultSearch, vaultSection, vaultWindow } from './dmPanels'
+import { closeVault, dock, hotbar, noteEntry, notesSection, notesTree, noteWindow, openFile, openNote, openNotes, openVault, pickTool, pinOnMap, selectedDetails, sendBox, toolButton, toolOptions, vaultFold, vaultRow, vaultSearch, vaultSection, vaultWindow } from './dmPanels'
 import { clickMap, mapFit, mapFollowed, resizeDm, settled, withApp } from './electronApp'
 import { dispatch, pictureRound } from './pixels'
 import { solidPng } from './pngFixture'
@@ -134,11 +134,14 @@ for (const [width, height] of [[1280, 800], [1920, 1080]] as const)
 
         // The open Note is marked in the tree, in the Theme's gold; the next one takes the mark.
         await noteEntry(dm, 'Bob').click()
+        expect(apart(await box(noteWindow(dm, 'Bob')), await box(vault))).toBe(true)
+        // In the small window the Vault folded as the Note opened (#400).
+        await openNotes(dm)
         await expect(noteEntry(dm, 'Bob')).toHaveAttribute('aria-current', 'page')
         await expect(noteEntry(dm, 'Bob')).toHaveCSS('color', await themeColour(dm, 'gold'))
-        expect(apart(await box(noteWindow(dm, 'Bob')), await box(vault))).toBe(true)
         await shot(dm, `open-${width}`)
         await noteEntry(dm, 'Session 1').click()
+        await openNotes(dm)
         await expect(noteEntry(dm, 'Session 1')).toHaveAttribute('aria-current', 'page')
         await expect(noteEntry(dm, 'Bob')).not.toHaveAttribute('aria-current', 'page')
 
@@ -181,6 +184,11 @@ test('the search of the Vault finds Notes by name or folder, the best name first
       // A row there opens, is renamed, and is pinned as in the tree.
       await old.click()
       await expect(noteWindow(dm, 'Old Goblin')).toBeVisible()
+      // The Vault folded with the search in it, and unfolds with it (#400).
+      await openNotes(dm)
+      await expect(heading).toHaveText('Notes 6 of 8')
+      // The Enter that names it does not open it, which would fold the Vault.
+      await old.focus()
       await dm.keyboard.press('F2')
       await notes.getByRole('textbox', { name: 'New name' }).fill('Goblin king')
       await dm.keyboard.press('Enter')
@@ -323,10 +331,50 @@ test('a click on a Note opens it in the Reading window, the next in its place; a
     }),
   ))
 
+test('under 1600 px wide the Vault folds when a Note opens from it, and the Note, right under its bar, has the focus; from there on the row keeps it (#399, #400)', () =>
+  withNotes({ 'Bob.md': '# Bob\n', 'Lila.md': '# Lila\n' }, (folder) =>
+    withApp(async (app, dm) => {
+      await resizeDm(app, dm, 1280, 800)
+      await setFolder(dm, folder)
+      await importMap(dm)
+      await openNotes(dm)
+      await noteEntry(dm, 'Bob').click()
+      const bob = noteWindow(dm, 'Bob')
+      await expect(title(bob)).toHaveText('Bob')
+      await expect(vaultFold(dm)).toHaveAttribute('aria-expanded', 'false')
+      await expect(notesTree(dm)).toBeHidden()
+      const [bar, under] = [await box(vaultWindow(dm)), await box(bob)]
+      expect(bar.height).toBeLessThan(50)
+      expect(right(under)).toBe(right(bar))
+      expect(under.y - bottom(bar)).toBeGreaterThan(0)
+      expect(under.y - bottom(bar)).toBeLessThan(24)
+      // Its row is out of sight, so the keys are the window's: Del deletes nothing, and Esc closes it.
+      await expect.poll(() => bob.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+      await shot(dm, 'folded-1280')
+      await dm.keyboard.press('Delete')
+      await expect(question(dm)).toHaveCount(0)
+      await dm.keyboard.press('Escape')
+      await expect(bob).toHaveCount(0)
+      expect(existsSync(join(folder, 'Bob.md'))).toBe(true)
+
+      // A double click folds it at the first, and keeps the Note open.
+      await dm.keyboard.press('j')
+      await noteEntry(dm, 'Lila').dblclick()
+      await expect(noteWindow(dm, 'Lila').getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'true')
+
+      await resizeDm(app, dm, 1700, 900)
+      await openNotes(dm)
+      await noteEntry(dm, 'Bob').click()
+      await expect(bob).toBeVisible()
+      await expect(vaultFold(dm)).toHaveAttribute('aria-expanded', 'true')
+      await expect(noteEntry(dm, 'Bob')).toBeFocused()
+    }),
+  ))
+
 test('Pin on Map pins a Note with the next click on the Map, through the faded windows, once; Esc cancels only that (#399)', () =>
   withNotes({ 'Bob.md': '# Bob\n', 'Cave.png': solidPng(40, 30, [40, 90, 160]) }, (folder) =>
     withApp(async (app, dm) => {
-      await resizeDm(app, dm, 1280, 800)
+      await resizeDm(app, dm, 1700, 900)
       await setFolder(dm, folder)
       await importMap(dm)
       const bob = await openNote(dm, 'Bob')
@@ -335,7 +383,7 @@ test('Pin on Map pins a Note with the next click on the Map, through the faded w
       await pinOnMap(dm, 'Bob').click()
       for (const w of [bob, vault]) await expect(w).toHaveCSS('opacity', '0.25')
       await expect(toolOptions(dm, 'Pin on Map')).toContainText('Bob')
-      await shot(dm, 'pinning-1280')
+      await shot(dm, 'pinning-1700')
       await dm.keyboard.press('Escape')
       await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
       for (const w of [bob, vault]) await expect(w).toHaveCSS('opacity', '1')
@@ -367,7 +415,7 @@ test('Pin on Map pins a Note with the next click on the Map, through the faded w
 test('a Note dragged from the tree is pinned where it is dropped on the Map, also under an Item window; the Vault stays, for its folders (#399)', () =>
   withNotes({ 'Bob.md': '# Bob\n', 'Lila.md': '# Lila\n', 'NPCs/': '' }, (folder) =>
     withApp(async (app, dm) => {
-      await resizeDm(app, dm, 1280, 800)
+      await resizeDm(app, dm, 1700, 900)
       await setFolder(dm, folder)
       await importMap(dm)
       const bob = await openNote(dm, 'Bob')
@@ -977,6 +1025,7 @@ test('the tree’s Undo outlives the Vault’s window and a Notes folder that is
         const notes = await openNotes(dm)
         const bar = notes.locator('.notes-undo')
         const cave = await openNote(dm, 'Cave')
+        await openNotes(dm)
         await noteEntry(dm, 'Bob').click({ button: 'right' })
         await dm.getByRole('menuitem', { name: 'Delete', exact: true }).click()
         await question(dm).getByRole('button', { name: 'Delete' }).click()

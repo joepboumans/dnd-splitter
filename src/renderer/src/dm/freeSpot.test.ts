@@ -73,6 +73,33 @@ describe('where a new window opens on a crowded screen', () => {
   })
 })
 
+describe('where an item opened from a Vault that folded opens (#400)', () => {
+  const room = (bar: Rect, more: Rect[] = []): Room => {
+    const { window, top, panels } = bare(1280, 800)
+    return { window, top, panels: [...panels, bar, ...more], wishedCorner: { x: bar.x + bar.width, y: bar.y + bar.height + 10 }, under: bar }
+  }
+
+  it('right under its bar, their right edges in line, as large as fits there', () => {
+    expect(freeSpot(room(rect(940, 68, 330, 36)), [])).toEqual(rect(870, 114, 400, 560))
+    // The Send box higher up: smaller under the bar, not larger beside it.
+    expect(freeSpot(room(rect(940, 68, 330, 36), [rect(860, 600, 410, 42)]), [])).toEqual(rect(910, 114, 360, 440))
+  })
+
+  it('in line with the left edge of a bar at the left of the window', () => {
+    expect(freeSpot(room(rect(10, 68, 330, 36)), [])).toEqual(rect(10, 114, 400, 560))
+  })
+
+  it('in a free spot near the bar where a window or the edge of the DM View is right under it', () => {
+    const bar = rect(940, 68, 330, 36)
+    const kept = rect(870, 114, 400, 560)
+    expect(freeSpot(room(bar), [kept])).toEqual(rect(460, 114, 400, 560))
+    const low = rect(500, 640, 330, 36)
+    const place = freeSpot(room(low), [])
+    expect(apart(place, low)).toBe(true)
+    expect(place).toMatchObject({ width: 400, height: 560 })
+  })
+})
+
 describe('where a new window opens when nothing fits', () => {
   const whole = (w: Rect, { window }: Room) => w.x >= 0 && w.y >= 0 && w.x + w.width <= window.width && w.y + w.height <= window.height
   /** The room between the Combat column and the Library at 1280x800, which one window fills. */

@@ -20,6 +20,8 @@ export interface Room {
   panels: Rect[]
   /** Where its top right corner goes when that is free, else as near to it as can be. */
   wishedCorner: Point
+  /** The title bar of the Vault the item was opened from, which folded to it (#400). `wishedCorner` is then right under it, and the window goes there when it fits. */
+  under?: Rect
 }
 
 /** A fixed panel's box, and the edge of the window it takes its room from. */
@@ -114,16 +116,21 @@ export function boxAround(...elements: (Element | null)[]): Rect | undefined {
   return { x, y, width: Math.ceil(Math.max(...boxes.map((r) => r.right))) - x, height: Math.ceil(Math.max(...boxes.map((r) => r.bottom))) - y }
 }
 
-/** What a new Item window has to fit in, as the DM View is drawn now: beside what is open under the Dock, or the Library's place there while nothing is. */
-export function roomNow(): Room {
+/**
+ * What a new Item window has to fit in, as the DM View is drawn now: beside what is open under the Dock, or the Library's place there
+ * while nothing is; `underVault`: under the Vault, folded.
+ */
+export function roomNow(underVault = false): Room {
   const panels = PANELS.flatMap(({ at, windowsAvoid }) => (windowsAvoid && boxAround(document.querySelector(at))) || [])
   const [dock, under] = [boxOf('.dock'), boxOf('.under-dock')]
   const view = { width: window.innerWidth, height: window.innerHeight }
+  const bar = underVault ? boxAround(document.querySelector('.vault')) : undefined
   return {
     window: view,
     top: floatingRoom(view, dock, null).y,
     panels,
-    wishedCorner: {
+    under: bar,
+    wishedCorner: bar ? { x: bar.x + bar.width, y: bar.y + bar.height + MARGIN } : {
       x: (under?.width && under.height ? Math.floor(under.x) : window.innerWidth - MARGIN - DEFAULT_PANEL_WIDTHS.libraryDrawer) - MARGIN,
       y: Math.ceil((dock?.y ?? 0) + (dock?.height ?? 0)) + MARGIN,
     },

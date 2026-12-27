@@ -30,7 +30,7 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
 - Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:92`; what Esc closes, `:120`;
-  stacking, `:49`; a renamed or deleted Note, `:153`) and `src/renderer/src/dm/ItemWindows.tsx:70` (`useItemWindows`: every
+  stacking, `:49`; a renamed or deleted Note, `:153`) and `src/renderer/src/dm/ItemWindows.tsx:79` (`useItemWindows`: every
   way to open or close one, asking about unsaved edits). They show Library items too. A new one opens in a free spot
   (`src/renderer/src/dm/freeSpot.ts`, [DM View](../screens/dm-view.md)).
 - The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:165`): it opens, makes, renames, moves, deletes and
@@ -40,8 +40,8 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
 - A search of the Vault finds Notes and files by name or folder, the best name first (`foundNotes`, `src/renderer/src/dm/vaultSections.ts`); what it finds takes the place of
   the tree, with the same actions, and New Note ends it. Their text is searched only by Search all.
 - A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
-  (`src/renderer/src/dm/NotesSection.tsx:245`, `:259`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:119`). A window follows its Note, and the others
-  read theirs again, as main has rewritten the links in them (`noteMoved`, `:127`).
+  (`src/renderer/src/dm/NotesSection.tsx:245`, `:259`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:137`). A window follows its Note, and the others
+  read theirs again, as main has rewritten the links in them (`noteMoved`, `:145`).
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;

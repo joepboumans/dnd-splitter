@@ -1066,12 +1066,14 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .item-window-body .note-image { max-width: 100%; }
 /* While the DM places something, the windows fade and clicks go through them to the Map; while they drag a Note only the Item windows do. */
 .item-windows[data-faded='all'] > *, .item-windows[data-faded] > .item-window { opacity: 0.25; transition: opacity var(--motion-press); pointer-events: none; }
-/* An Item window that opens over the row just clicked in the Vault leaves it the second click of a double click. */
-.item-windows.awaits-second-click > .item-window { pointer-events: none; }
 /* Where the Token of a Stat Block dragged from the Vault lands, a circle on the Map. */
 .token-landing { position: absolute; z-index: 4; transform: translate(-50%, -50%); border: 2px dashed var(--map-token); border-radius: 50%; background: color-mix(in srgb, var(--map-token) 20%, transparent); pointer-events: none; }
 /* The Vault (Vault.tsx): its sections, then the rows of the one that shows. */
 .vault-title { flex: 1; }
+/* Folded to its title bar (#400). What is in it stays, so its list is where it was. */
+.vault.folded { resize: none; }
+.vault.folded > .floating-bar { flex: 1; border-bottom: 0; }
+.vault.folded > :not(.floating-bar) { display: none; }
 .vault-sections { flex: none; display: flex; justify-content: space-between; gap: 2px; padding: 6px 8px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .vault-sections button { flex: 1; position: relative; }
 /* A dot: filters are on in it, also seen from another section. */

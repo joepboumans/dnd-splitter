@@ -1,4 +1,4 @@
-import { CastleTurretIcon, DotsSixIcon, MapPinIcon, NotebookIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
+import { CaretDownIcon, CaretUpIcon, CastleTurretIcon, DotsSixIcon, MapPinIcon, NotebookIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
 import { memo, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
 import type { LibraryView } from '../../../shared/api'
@@ -11,7 +11,7 @@ import { NotesSection, type NotesSectionProps } from './NotesSection'
 import { openOnClick } from './secondClick'
 import { SkippedEntries } from './SkippedEntries'
 import { NoMatch, ShowMore } from './VaultFound'
-import { filtersOn, foundNotes, SECTION_NAMES, shownRows, topSpell, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind, type VaultGroup, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
+import { filtersOn, foundNotes, SECTION_NAMES, shownRows, topSpell, VAULT_BAR, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind, type VaultGroup, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
 
 const ICONS: Record<VaultSection, Icon> = { All: StackIcon, Note: NotebookIcon, 'Stat Block': SkullIcon, Spell: SparkleIcon, 'Lair Actions': CastleTurretIcon, Condition: TagIcon }
 
@@ -49,10 +49,10 @@ const DRAG_TYPE = 'application/x-dnd-splitter-stat-block'
 
 /**
  * The Vault (GLOSSARY, #396): a narrow window over the Map that lists what the DM keeps, a section for each kind. It moves
- * by its header, resizes by its corner, and is stacked with the Item windows its rows open. Its search (#397) is over the
- * section that shows, and Stat Blocks and Spells have the Library drawer's filters.
+ * by its header, resizes by its corner, folds to its title bar (#400), and is stacked with the Item windows its rows open. Its
+ * search (#397) is over the section that shows, and Stat Blocks and Spells have the Library drawer's filters.
  */
-export function Vault({ vault, entries, library, notes, filters, onFiltersChange, recentSpells, ...actions }: {
+export function Vault({ vault, entries, library, notes, filters, onFiltersChange, recentSpells, onPlace, onDrag }: {
   vault: VaultState
   /** Every item of the Library. */
   entries: readonly LibraryEntry[]
@@ -64,7 +64,11 @@ export function Vault({ vault, entries, library, notes, filters, onFiltersChange
   filters: VaultFilters
   onFiltersChange: ChangeFilters
   recentSpells: readonly string[]
-} & RowActions) {
+} & Omit<RowActions, 'onOpen'>) {
+  const { folded, openItem } = vault
+  const place = vault.box!
+  const onOpen = useCallback<RowActions['onOpen']>((entry, how) => openItem({ kind: entry.kind, id: entry.id }, how), [openItem])
+  const Caret = folded ? CaretDownIcon : CaretUpIcon
   const box = useRef<HTMLElement>(null)
   const [query, setQuery] = useState('')
   const recent = useSameList(recentSpells)
@@ -87,23 +91,34 @@ export function Vault({ vault, entries, library, notes, filters, onFiltersChange
   // A search of All leaves the Notes out without a hit, but not that their folder can't be read, as for skipped entries.
   const showsNotes = listed.section === 'Note' || (all && (!hits || hits.length > 0 || (noFiles !== null && notes.folder !== null)))
   // It first opens where the Library drawer does: beside whatever is open there, or it would hide that.
-  const room = useFloatingRoom(true)
+  const beside = useFloatingRoom(true)
+  // Folded it goes no lower than the whole Vault can at its smallest: its bar would get under the Hotbar and the Send box.
+  const room = folded ? { ...beside, height: beside.height - (VAULT_LEAST.h - VAULT_BAR) } : beside
   return (
     <FloatingBox
       box={box}
-      className="vault"
+      className={`vault${folded ? ' folded' : ''}`}
       label="Vault"
-      place={vault.box!}
-      least={VAULT_LEAST}
+      place={folded ? { ...place, h: VAULT_BAR } : place}
+      least={folded ? { ...VAULT_LEAST, h: VAULT_BAR } : VAULT_LEAST}
       room={room}
       z={vault.z}
       onUsed={vault.toFront}
-      onPlace={(box) => vault.change({ box })}
+      onPlace={(box) => vault.change({ box: folded ? { ...box, h: place.h } : box })}
       barTitle="Drag to move"
       bar={
         <>
           <DotsSixIcon size={16} className="muted" />
           <strong className="vault-title">Vault</strong>
+          <button
+            className="icon"
+            aria-label={folded ? 'Unfold the Vault' : 'Fold the Vault'}
+            aria-expanded={!folded}
+            title={folded ? 'Unfold the Vault (L)' : 'Fold the Vault to this bar'}
+            onClick={() => vault.change({ folded: !folded })}
+          >
+            <Caret size={16} />
+          </button>
           <button className="icon" aria-label="Close Vault" title="Close the Vault (L)" onClick={() => vault.change({ open: false })}>
             <XIcon size={16} />
           </button>
@@ -134,7 +149,7 @@ export function Vault({ vault, entries, library, notes, filters, onFiltersChange
             if (e.key !== 'Enter' || section !== 'Spell') return
             e.preventDefault()
             const top = topSpell(entries, find)
-            if (top) actions.onPlace(top)
+            if (top) onPlace(top)
           }}
         />
         {section === 'Stat Block' && <LibraryFiltersPanel statBlocks={statBlocks} filters={filters.statBlocks} onChange={(statBlocks) => onFiltersChange((now) => ({ ...now, statBlocks }))} />}
@@ -145,7 +160,7 @@ export function Vault({ vault, entries, library, notes, filters, onFiltersChange
         {library && all && hits?.length === 0 && groups.every((g) => !g.rows.length) && <NoMatch what="Nothing in the Vault matches" query={listed.find.query} />}
         {/* Kept while another section shows, with its folded folders. */}
         <NotesSection hidden={!showsNotes} search={notesSearch} {...notes} />
-        <Rows key={listed.section} groups={groups} short={short} library={library} {...listed} onFiltersChange={onFiltersChange} {...actions} />
+        <Rows key={listed.section} groups={groups} short={short} library={library} {...listed} onFiltersChange={onFiltersChange} onOpen={onOpen} onPlace={onPlace} onDrag={onDrag} />
       </div>
     </FloatingBox>
   )
