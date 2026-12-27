@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Locator, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
-import { IPC } from '../src/shared/api'
+import { IPC, type AppStatus } from '../src/shared/api'
 import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
 import { openAppearance, selectedDetails, setDetailsWidth, openTableViewSettings } from './dmPanels'
 
@@ -83,6 +83,18 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
     ({ BrowserWindow }, page) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && !w.webContents.isDestroyed() && w.webContents.getURL().includes(page)) ?? null,
     page,
   )
+}
+
+/**
+ * Tells the DM View main's own status with `over` in it, as when a save failed or the Table Display is gone. It holds until
+ * main sends its next status, as it does after any change of the Project or a setting.
+ */
+export async function tellStatus(app: ElectronApplication, dm: Page, over: Partial<AppStatus>): Promise<void> {
+  const status = await dm.evaluate(() => new Promise<AppStatus>((done) => {
+    const stop = window.dndSplitter.onStatus((s) => (stop(), done(s)))
+    window.dndSplitter.ready()
+  }))
+  await (await browserWindowShowing(app, 'dm.html')).evaluate((w, [channel, status]) => w!.webContents.send(channel, status), [IPC.status, { ...status, ...over }] as const)
 }
 
 /** The DM View at `width`×`height`, whatever the screen it runs on. */

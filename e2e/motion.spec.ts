@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, panelButton, selectEffectMarker, openTableViewSettings, settingsPage, settingsPageButton, settingsPopup, toolButton } from './dmPanels'
+import { effectMarkersButton, effectMarkersMenu, filePopup, helpDialog, libraryDrawer, notesDrawer, panelButton, selectEffectMarker, openTableViewSettings, settingsPage, settingsPageButton, settingsPopup, toolButton } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, resizeDm, settled, withApp } from './electronApp'
 import { themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -102,7 +102,8 @@ const openings = (dm: Page, { tracker, row }: Parts): [string, () => Promise<voi
   // It stays in the page while closed, so it has to open softly every time.
   ['that menu again', () => tracker.getByLabel('Add PC', { exact: true }).click(), tracker.locator('.tracker-menu[open] .tracker-menu-body')],
   ['the Conditions box', () => row.getByRole('button', { name: 'Add a Condition to Goblin 1' }).click(), dm.getByRole('dialog', { name: 'Add a Condition to Goblin 1' })],
-  ['a dialog', () => panelButton(dm, 'File').click(), fileDialog(dm)],
+  ['a dialog', () => panelButton(dm, 'Help').click(), helpDialog(dm)],
+  ['File', () => panelButton(dm, 'File').click(), filePopup(dm)],
   ['Settings', () => panelButton(dm, 'Settings').click(), settingsPopup(dm)],
   ['the search', () => dm.keyboard.press('Control+Space'), dm.getByRole('dialog', { name: 'Search all', exact: true })],
   ['the Library drawer', () => panelButton(dm, 'Library').click(), libraryDrawer(dm)],
@@ -288,7 +289,7 @@ test('Esc, typing and a click work while a menu, dialog or drawer is still openi
     await menu.getByRole('menuitemradio', { name: 'Cone', exact: true }).click()
     await expect(menu).toHaveCount(0)
     await expect(effectMarkersButton(dm)).toHaveAttribute('title', /^Cone/)
-    const file = fileDialog(dm)
+    const file = filePopup(dm)
     await panelButton(dm, 'File').click()
     await expectOpening(file)
     await dm.keyboard.press('Escape')

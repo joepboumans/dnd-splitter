@@ -93,8 +93,8 @@ export const openNotes = (dm: Page): Promise<Locator> => opened(panelButton(dm, 
 export const closeNotes = (dm: Page): Promise<void> => closed(panelButton(dm, 'Notes'), notesDrawer(dm))
 
 /** The File pop-up under the Dock: the Project file and Import Map. */
-export const fileDialog = (dm: Page): Locator => dm.getByRole('dialog', { name: 'File' })
-export const openFile = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'File'), fileDialog(dm))
+export const filePopup = (dm: Page): Locator => dm.getByRole('dialog', { name: 'File' })
+export const openFile = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'File'), filePopup(dm))
 
 /** The Settings pop-up under the Dock, with one of its pages open. */
 export const settingsPopup = (dm: Page): Locator => dm.getByRole('dialog', { name: 'Settings', exact: true })

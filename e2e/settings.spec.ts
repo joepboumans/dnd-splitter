@@ -1,14 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, parse, sep } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { IPC, type AppStatus } from '../src/shared/api'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
 import {
-  dock, fileDialog, folderSetting, helpDialog, hotbar, notesDrawer, onThisMap, openAppearance, openFile, openLibrary, openNotes, openSettings, openSettingsPage, openTableViewSettings, panelButton, pickTool,
-  selectArea, sendBox, settingsPage, settingsPageButton, settingsPopup, toolButton, type SettingsPageName,
+  dock, filePopup, folderSetting, helpDialog, hotbar, notesDrawer, onThisMap, openAppearance, openFile, openLibrary, openNotes, openSettings, openSettingsPage, openTableViewSettings, panelButton, pickTool,
+  selectArea, sendBox, combatColumn, libraryDrawer, settingsPage, settingsPageButton, settingsPopup, toolButton, type SettingsPageName,
 } from './dmPanels'
-import { mapFollowed, resizeDm, settled, withApp } from './electronApp'
+import { mapFollowed, resizeDm, settled, tellStatus, withApp } from './electronApp'
 import { onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -36,6 +35,30 @@ const CRYPT = { x: 150, y: 450 }
 const at = async (dm: Page, point: { x: number; y: number }) => (await onScreen(dm, [point]))[0]!
 const question = (dm: Page) => dm.getByRole('alertdialog')
 
+/** What the system's folder picker answers from now on: `folder`, or null when the DM cancels it. */
+const pickFolder = (app: ElectronApplication, folder: string | null) =>
+  app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = (async () => ({ canceled: !folder, filePaths: folder ? [folder] : [] })) as typeof dialog.showOpenDialog
+  }, folder)
+
+/** The Map as the DM sees it left of the pop-ups: its size, its place and some of its colours. */
+async function mapNow(dm: Page) {
+  const seen = await onScreen(dm, [CRYPT, { x: 20, y: 700 }, { x: 60, y: 560 }])
+  return { map: await box(dm.locator('.map-host canvas').first()), at: seen, colours: await pixelsAt(dm, dm, seen) }
+}
+
+/** `popup` stands right under the Dock, clear of the tools and the Send box, with the look of a panel. Returns its box. */
+async function expectUnderDock(dm: Page, popup: Locator) {
+  const [card, bar, window] = [await box(popup), await box(dock(dm)), await windowBox(dm)]
+  expect(card.y - bottom(bar), 'gap to the Dock').toBe(10)
+  expect(window.width - right(card), 'gap to the right edge').toBe(10)
+  expect(apart(card, await box(hotbar(dm))) && apart(card, await box(sendBox(dm)))).toBe(true)
+  await expect(popup).toHaveCSS('background-color', await themeColour(dm, 'panel'))
+  await expect(popup).toHaveCSS('border-top-left-radius', '12px')
+  await expect(popup).toHaveCSS('box-shadow', /42px/)
+  return card
+}
+
 /** No control or text on the page ends outside it, and it never scrolls sideways. */
 const fitsAcross = (page: Locator) =>
   page.evaluate((el) => {
@@ -51,9 +74,7 @@ for (const size of SIZES)
   test(`Settings opens under the Dock of a ${size.join('x')} window with every page whole, and leaves the Map as it is`, () =>
     withApp(async (app, dm) => {
       await openMap(app, dm, size)
-      const canvas = dm.locator('.map-host canvas').first()
-      const seen = [CRYPT, { x: 20, y: 700 }, { x: 60, y: 560 }]
-      const before = { map: await box(canvas), at: await onScreen(dm, seen), colours: await pixelsAt(dm, dm, await onScreen(dm, seen)) }
+      const before = await mapNow(dm)
 
       const popup = await openSettings(dm)
       await expect(popup.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
@@ -66,18 +87,13 @@ for (const size of SIZES)
           for (const section of ['On the Map', 'All colours']) await page.locator('summary', { hasText: section }).click()
         }
         await settled(dm)
-        const [card, bar, window, inPage, pages] = [await box(popup), await box(dock(dm)), await windowBox(dm), await box(page), await box(popup.getByRole('navigation'))]
-        expect(card.y - bottom(bar), 'gap to the Dock').toBe(10)
-        expect(window.width - right(card), 'gap to the right edge').toBe(10)
-        // Clear of the tools and the Send box, and less than half of the Map covered.
-        expect(apart(card, await box(hotbar(dm))) && apart(card, await box(sendBox(dm)))).toBe(true)
-        expect(card.width).toBeLessThanOrEqual(window.width / 2)
+        const card = await expectUnderDock(dm, popup)
+        const [inPage, pages] = [await box(page), await box(popup.getByRole('navigation'))]
+        // Less than half of the Map covered.
+        expect(card.width).toBeLessThanOrEqual((await windowBox(dm)).width / 2)
         expect(card.width).toBeGreaterThanOrEqual(480)
         expect(inside(inPage, card) && inside(pages, card) && apart(pages, inPage), 'the page beside the list of pages').toBe(true)
         expect(await fitsAcross(page)).toEqual({ out: [], sideways: false })
-        await expect(popup).toHaveCSS('background-color', await themeColour(dm, 'panel'))
-        await expect(popup).toHaveCSS('border-top-left-radius', '12px')
-        await expect(popup).toHaveCSS('box-shadow', /42px/)
         // Which page is open shows in the Theme's accent; the others don't.
         for (const other of PAGES) {
           await expect(settingsPageButton(dm, other)).toHaveAttribute('aria-pressed', String(other === name))
@@ -95,7 +111,7 @@ for (const size of SIZES)
       }
 
       // Nothing dims the Map, and it has neither moved nor changed size.
-      expect({ map: await box(canvas), at: await onScreen(dm, seen), colours: await pixelsAt(dm, dm, await onScreen(dm, seen)) }).toEqual(before)
+      expect(await mapNow(dm)).toEqual(before)
     }))
 
 test('every control of the old Table View, Appearance and File dialogs is on one page of Settings or in File, once', () =>
@@ -145,16 +161,7 @@ test('Settings opens on Table View first, then on the page last used, until the 
     await dm.keyboard.press('Escape')
 
     // When the Table Display is gone, the DM has to pick one: Settings then opens on Table View by itself.
-    const status = await dm.evaluate(
-      () =>
-        new Promise<AppStatus>((resolve) => {
-          window.dndSplitter.onStatus(resolve)
-          void window.dndSplitter.setAnimations(false)
-        }),
-    )
-    await app.evaluate(({ BrowserWindow }, [channel, status]) => {
-      BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!.webContents.send(channel, status)
-    }, [IPC.status, { ...status, needsDisplayPick: true }] as const)
+    await tellStatus(app, dm, { needsDisplayPick: true })
     await expect(settingsPage(dm, 'Table View').getByRole('status')).toContainText('no longer connected')
 
     // A reload of the DM View starts it afresh, as a restart does.
@@ -245,7 +252,7 @@ test('Settings lies above the panels and windows but leaves the Dock in reach, w
     await shot(dm, 'settings-over-notes')
 
     await panelButton(dm, 'File').click()
-    await expect(fileDialog(dm)).toBeVisible()
+    await expect(filePopup(dm)).toBeVisible()
     await expect(popup).toHaveCount(0)
     await dm.keyboard.press('Escape')
     await openSettings(dm)
@@ -257,6 +264,38 @@ test('Settings lies above the panels and windows but leaves the Dock in reach, w
     await panelButton(dm, 'On this Map').click()
     await expect(onThisMap(dm)).toBeVisible()
     await expect(popup).toHaveCount(0)
+  }))
+
+test('with Settings or File open, the Dock button of a panel that shows closes only the pop-up; a closed panel opens on that click', () =>
+  withApp(async (app, dm) => {
+    await openMap(app, dm, [1280, 800])
+    const opensThere = async (name: 'Library' | 'Notes' | 'On this Map' | 'Combat Tracker', panel: Locator) => {
+      for (const [popup, open] of [[settingsPopup(dm), openSettings], [filePopup(dm), openFile]] as const) {
+        await open(dm)
+        await panelButton(dm, name).click()
+        await expect(popup).toHaveCount(0)
+        await expect(panel, name).toBeVisible()
+        await expect(panelButton(dm, name)).toHaveAttribute('aria-pressed', 'true')
+      }
+      // Without a pop-up it closes the panel, as always.
+      await panelButton(dm, name).click()
+      await expect(panel, name).toHaveCount(0)
+    }
+    // The first pop-up finds each closed, the second open.
+    await opensThere('Library', libraryDrawer(dm))
+    await opensThere('On this Map', onThisMap(dm))
+    await opensThere('Combat Tracker', combatColumn(dm).getByRole('complementary', { name: 'Combat Tracker' }))
+    await opensThere('Notes', notesDrawer(dm))
+    await openNotes(dm)
+    await notesDrawer(dm).getByRole('button', { name: 'Pop out' }).click()
+    await opensThere('Notes', notesDrawer(dm))
+
+    // Behind a selected Area the list doesn't show, so its button brings it to the front.
+    await selectArea(dm, 'Crypt')
+    await openSettings(dm)
+    await panelButton(dm, 'On this Map').click()
+    await expect(settingsPopup(dm)).toHaveCount(0)
+    await expect(onThisMap(dm)).toBeVisible()
   }))
 
 test('a question lies above Settings, and answering it or not leaves Settings open', () =>
@@ -306,23 +345,14 @@ for (const size of SIZES)
   test(`File opens under the Dock of a ${size.join('x')} window with its text and buttons whole, and leaves the Map as it is`, () =>
     withApp(async (app, dm) => {
       await openMap(app, dm, size)
-      const canvas = dm.locator('.map-host canvas').first()
-      const seen = [CRYPT, { x: 20, y: 700 }, { x: 60, y: 560 }]
-      const now = async () => ({ map: await box(canvas), at: await onScreen(dm, seen), colours: await pixelsAt(dm, dm, await onScreen(dm, seen)) })
-      const before = await now()
+      const before = await mapNow(dm)
       const popup = await openFile(dm)
       await settled(dm)
       await expect(panelButton(dm, 'File')).toHaveAttribute('aria-pressed', 'true')
       await expect(popup.getByRole('heading', { name: 'File', exact: true })).toBeVisible()
-      const [card, bar, window] = [await box(popup), await box(dock(dm)), await windowBox(dm)]
-      expect(card.y - bottom(bar), 'gap to the Dock').toBe(10)
-      expect(window.width - right(card), 'gap to the right edge').toBe(10)
+      const card = await expectUnderDock(dm, popup)
       expect(card.width).toBeGreaterThanOrEqual(300)
       expect(card.width).toBeLessThanOrEqual(420)
-      expect(apart(card, await box(hotbar(dm))) && apart(card, await box(sendBox(dm)))).toBe(true)
-      await expect(popup).toHaveCSS('background-color', await themeColour(dm, 'panel'))
-      await expect(popup).toHaveCSS('border-top-left-radius', '12px')
-      await expect(popup).toHaveCSS('box-shadow', /42px/)
       expect(await fitsAcross(popup)).toEqual({ out: [], sideways: false })
       // The Project and how it is saved, then the buttons, none over another.
       const parts = [popup.getByText('Demo', { exact: true }), popup.getByText(/Not saved to a file yet/), ...(await popup.locator('.file-actions').getByRole('button').all())]
@@ -333,13 +363,13 @@ for (const size of SIZES)
         for (const other of boxes.slice(i + 1)) expect(apart(one, other)).toBe(true)
       }
       await shot(dm, `file-${size[0]}`)
-      expect(await now(), 'the Map').toEqual(before)
+      expect(await mapNow(dm), 'the Map').toEqual(before)
     }))
 
 test('Esc, the Dock button, its ✕ or a click outside closes File and does nothing else; a question over it leaves it open', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1280, 800])
-    const file = fileDialog(dm)
+    const file = filePopup(dm)
     const selected = await selectArea(dm, 'Crypt')
     const [bare] = await onScreen(dm, [{ x: 60, y: 720 }])
     for (const [how, close] of [
@@ -366,7 +396,7 @@ test('Esc, the Dock button, its ✕ or a click outside closes File and does noth
 test('only one pop-up is open: File, Settings and Help take each other’s place, and the Library opens instead of File', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1280, 800])
-    const popups = { File: fileDialog(dm), Settings: settingsPopup(dm), Help: helpDialog(dm) }
+    const popups = { File: filePopup(dm), Settings: settingsPopup(dm), Help: helpDialog(dm) }
     const only = async (open: keyof typeof popups | null) => {
       for (const [name, popup] of Object.entries(popups)) await expect(popup, name).toHaveCount(name === open ? 1 : 0)
     }
@@ -397,10 +427,6 @@ test('Open folder shows the Library folder or the Project’s Notes folder in th
         shell.openPath = async (path: string) => (opened.push(path), '')
       })
       const opened = () => app.evaluate(() => (globalThis as { opened?: string[] }).opened)
-      const pick = (folder: string | null) =>
-        app.evaluate(({ dialog }, folder) => {
-          dialog.showOpenDialog = (async () => ({ canceled: !folder, filePaths: folder ? [folder] : [] })) as typeof dialog.showOpenDialog
-        }, folder)
       const appLibrary = join(await app.evaluate(({ app }) => app.getPath('userData')), 'library')
 
       const page = await openSettingsPage(dm, 'Folders')
@@ -409,22 +435,23 @@ test('Open folder shows the Library folder or the Project’s Notes folder in th
       await expect(ofLibrary.getByText(appLibrary, { exact: true })).toBeVisible()
       await expect(ofNotes.getByText('None', { exact: true })).toBeVisible()
       await expect(open(ofNotes)).toBeDisabled()
+      // With a separator at the end: without it, Windows may start a Notes.exe that is beside the folder Notes.
       await open(ofLibrary).click()
-      await expect.poll(opened).toEqual([appLibrary])
+      await expect.poll(opened).toEqual([appLibrary + sep])
 
       // Choose… leaves Settings open, and what it picks is what opens.
-      await pick(notes)
+      await pickFolder(app, notes)
       await ofNotes.getByRole('button', { name: 'Choose…' }).click()
       await expect(ofNotes.getByText(notes, { exact: true })).toBeVisible()
       await open(ofNotes).click()
-      await expect.poll(opened).toEqual([appLibrary, notes])
-      await pick(library)
+      await expect.poll(opened).toEqual([appLibrary + sep, notes + sep])
+      await pickFolder(app, library)
       await ofLibrary.getByRole('button', { name: 'Choose…' }).click()
       await expect(ofLibrary.getByText(library, { exact: true })).toBeVisible()
       expect(existsSync(join(library, 'library.json'))).toBe(true)
       await open(ofLibrary).click()
-      await expect.poll(opened).toEqual([appLibrary, notes, library])
-      await pick(null)
+      await expect.poll(opened).toEqual([appLibrary + sep, notes + sep, library + sep])
+      await pickFolder(app, null)
       await ofLibrary.getByRole('button', { name: 'Choose…' }).click()
       await expect(ofLibrary.getByText(library, { exact: true })).toBeVisible()
       await expect(page).toBeVisible()
@@ -448,7 +475,13 @@ test('Open folder shows the Library folder or the Project’s Notes folder in th
       // Main takes only the two names, never a path.
       const asked = await dm.evaluate((path) => window.dndSplitter.openFolder(path as 'notes'), root)
       expect(asked.ok).toBe(false)
-      expect(await opened()).toEqual([appLibrary, notes, library])
+      expect(await opened()).toEqual([appLibrary + sep, notes + sep, library + sep])
+      // A drive's own folder ends in a separator already.
+      const drive = parse(root).root
+      await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), drive)
+      await expect(ofNotes.getByText(drive, { exact: true })).toBeVisible()
+      await open(ofNotes).click()
+      await expect.poll(opened).toEqual([appLibrary + sep, notes + sep, library + sep, drive])
     })
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -460,9 +493,7 @@ test('another Library chosen in Settings shows in the open Library drawer, askin
   try {
     await withApp(async (app, dm) => {
       await openMap(app, dm, [1280, 800])
-      await app.evaluate(({ dialog }, folder) => {
-        dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog
-      }, library)
+      await pickFolder(app, library)
       const drawer = await openLibrary(dm)
       await drawer.getByRole('button', { name: 'New Stat Block' }).click()
       const name = drawer.getByRole('textbox', { name: 'Name', exact: true })
@@ -482,6 +513,152 @@ test('another Library chosen in Settings shows in the open Library drawer, askin
     rmSync(library, { recursive: true, force: true })
   }
 })
+
+test('when the Table Display disappears, Settings opens by itself, but only once nothing lies over it', () =>
+  withApp(async (app, dm) => {
+    await openMap(app, dm, [1280, 800])
+    const [popup, tour] = [settingsPopup(dm), dm.getByRole('dialog', { name: 'Guided tour' })]
+    // The update notice comes in with it, and tells that the DM View has it.
+    const notice = dm.locator('.update-notice')
+    const gone = async () => (await tellStatus(app, dm, { needsDisplayPick: true, updateReady: '9.9.9' }), await expect(notice).toBeVisible())
+    const back = async () => (await tellStatus(app, dm, { needsDisplayPick: false }), await expect(notice).toHaveCount(0))
+    /** One Esc closes only `above`, and leaves the DM with the page to pick a display on; the next closes that. */
+    const escClosesOne = async (what: string, above: Locator) => {
+      await expect(above, what).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(above, what).toHaveCount(0)
+      await expect(settingsPage(dm, 'Table View').getByRole('combobox', { name: 'Table Display' }), what).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(popup, what).toHaveCount(0)
+    }
+
+    await (await openFile(dm)).getByRole('button', { name: 'New Project' }).click()
+    await expect(question(dm)).toBeVisible()
+    await gone()
+    await escClosesOne('a question', question(dm))
+    // It opened once: a later question doesn't bring it back.
+    await (await openFile(dm)).getByRole('button', { name: 'New Project' }).click()
+    await expect(question(dm)).toBeVisible()
+    await dm.keyboard.press('Escape')
+    await expect(question(dm)).toHaveCount(0)
+    await expect(filePopup(dm)).toBeVisible()
+    await expect(popup).toHaveCount(0)
+    await dm.keyboard.press('Escape')
+    await back()
+
+    await dm.keyboard.press('Control+Space')
+    const search = dm.getByRole('dialog', { name: 'Search all', exact: true })
+    await expect(search).toBeVisible()
+    await gone()
+    await escClosesOne('the search', search)
+    await back()
+
+    await (await openSettingsPage(dm, 'Guided tour')).getByRole('button', { name: 'Take the tour again' }).click()
+    await expect(tour).toContainText('Start with a Map')
+    await gone()
+    await tour.getByRole('button', { name: 'Next' }).click()
+    await expect(tour).toContainText('This is your DM View')
+    await expect(popup).toHaveCount(0)
+    await escClosesOne('the guided tour', tour)
+  }))
+
+for (const route of ['Settings', 'the Library drawer'] as const)
+  test(`another Library chosen in ${route} asks about the edits in the drawer and every Item window with a Library item, and leaves the Notes alone`, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dnd-splitter-library-edits-e2e-'))
+    const [notes, library] = [join(root, 'Notes'), join(root, 'Library')]
+    for (const dir of [notes, library]) mkdirSync(dir)
+    writeFileSync(join(notes, 'Cave.md'), '# The Cave\n')
+    // The other Library has a Goblin of its own under the same id, and no Searing Fan.
+    const theirs = JSON.stringify({ schemaVersion: 1, statBlocks: [{ id: 'goblin', name: 'Goblin', size: 'small', ac: 99, hp: 7, speed: '30 ft.' }] })
+    writeFileSync(join(library, 'library.json'), theirs)
+    try {
+      await withApp(async (app, dm) => {
+        await openMap(app, dm, [1910, 1070])
+        await dm.evaluate(async (path) => {
+          await window.dndSplitter.dispatch({ type: 'setNotesFolder', path })
+          await window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Searing Fan', shape: 'cone', size: 15 } })
+        }, notes)
+        const drawer = await openLibrary(dm)
+        await drawer.getByRole('tab', { name: 'Spells' }).click()
+        /** Opens a hit of Search all in a window that is kept open, dragged to `x` so none covers another. */
+        const openWindow = async (name: string, x: number) => {
+          await dm.keyboard.press('Control+Space')
+          await dm.getByRole('combobox', { name: 'Search Notes and the Library' }).pressSequentially(name)
+          await expect(dm.getByRole('option', { selected: true })).toContainText(name)
+          await dm.keyboard.press('Shift+Enter')
+          const win = dm.getByRole('dialog', { name: `Item window ${name}` })
+          const bar = await box(win.locator('.item-window-title'))
+          await dm.mouse.move(bar.x + 5, bar.y + 5)
+          await dm.mouse.down()
+          await dm.mouse.move(x, 150, { steps: 4 })
+          await dm.mouse.up()
+          return win
+        }
+        const [goblin, spell, cave] = [await openWindow('Goblin', 60), await openWindow('Searing Fan', 480), await openWindow('Cave', 900)]
+        const text = cave.getByRole('textbox', { name: 'Note text' })
+        await text.press('Control+End')
+        await text.pressSequentially('Wet and cold')
+        await expect(cave.locator('.item-window-title')).toContainText('•')
+
+        if (route === 'Settings') await openSettingsPage(dm, 'Folders')
+        const choose = route === 'Settings' ? folderSetting(dm, 'Library folder').getByRole('button', { name: 'Choose…' }) : drawer.getByRole('button', { name: 'Choose Library folder' })
+        const edit = async (where: Locator, name: string, field: string, value: string) => {
+          if (route === 'Settings') await dm.keyboard.press('Escape')
+          await where.getByRole('button', { name }).click()
+          await where.getByRole('textbox', { name: field, exact: true }).fill(value)
+          if (route === 'Settings') await openSettings(dm)
+        }
+        const leaves = async (answer: 'Cancel' | 'Leave without saving') => {
+          await choose.click()
+          await expect(question(dm)).toContainText('The Library has edits you have not saved')
+          await question(dm).getByRole('button', { name: answer }).click()
+          await expect(question(dm)).toHaveCount(0)
+        }
+        const [ac, duration, made] = [goblin.getByLabel('AC', { exact: true }), spell.getByLabel('Duration'), drawer.getByRole('textbox', { name: 'Name', exact: true })]
+
+        // Each place with edits is enough to be asked, one question for them all.
+        await edit(goblin, 'Edit Goblin', 'AC', '16')
+        await pickFolder(app, library)
+        await leaves('Cancel')
+        await edit(spell, 'Edit Searing Fan', 'Duration', '1 minute')
+        await edit(drawer, 'New Spell', 'Name', 'Half made')
+        await leaves('Cancel')
+        // Nor does cancelling the folder picker, or picking the same folder, lose anything.
+        await pickFolder(app, null)
+        await leaves('Leave without saving')
+        await pickFolder(app, join(await app.evaluate(({ app }) => app.getPath('userData')), 'library'))
+        await leaves('Leave without saving')
+        await expect(ac).toHaveValue('16')
+        await expect(duration).toHaveValue('1 minute')
+        await expect(made).toHaveValue('Half made')
+
+        await pickFolder(app, library)
+        await leaves('Leave without saving')
+        // The windows show the new Library: its own Goblin to read, not the old draft to save over it.
+        await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toContainText('99')
+        await expect(goblin.getByRole('form')).toHaveCount(0)
+        await expect(goblin.locator('.item-window-title')).not.toContainText('•')
+        await expect(dm.locator('.item-window', { hasText: 'Not in the Library any more.' })).toHaveCount(1)
+        await expect(spell, 'under its name').toHaveCount(0)
+        await expect(drawer.getByRole('heading', { name: 'Library (1)' })).toBeVisible()
+        await expect(made).toHaveCount(0)
+        await settled(dm)
+        await shot(dm, `library-switched-${route === 'Settings' ? 'settings' : 'drawer'}`)
+        expect(readFileSync(join(library, 'library.json'), 'utf8')).toBe(theirs)
+        // The Note is as it was, unsaved text and all.
+        await expect(text).toContainText('Wet and cold')
+        await expect(cave.locator('.item-window-title')).toContainText('•')
+        // Only a Note is unsaved now, so there is no question; back in the old Library the Goblin has its old AC.
+        await pickFolder(app, join(await app.evaluate(({ app }) => app.getPath('userData')), 'library'))
+        await choose.click()
+        await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toContainText('15')
+        await expect(goblin.getByRole('form')).toHaveCount(0)
+        await expect(question(dm)).toHaveCount(0)
+      })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 
 test('Take the tour again on the Guided tour page closes Settings and starts the tour', () =>
   withApp(async (app, dm) => {

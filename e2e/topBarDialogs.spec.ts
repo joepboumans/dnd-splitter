@@ -1,7 +1,7 @@
 import { renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { closeOnThisMap, fileDialog, openOnThisMap, openSettingsPage, panelButton, settingsPage } from './dmPanels'
+import { closeOnThisMap, filePopup, openOnThisMap, openSettingsPage, panelButton, settingsPage } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -16,7 +16,7 @@ test('the File button opens the Project’s pop-up, which Esc, a click outside o
     await closeOnThisMap(dm)
     await expect(dm).toHaveTitle('Dialog test — All changes saved')
 
-    const file = fileDialog(dm)
+    const file = filePopup(dm)
     await panelButton(dm, 'File').click()
     await expect(file).toBeVisible()
     await expect(file.getByText('Dialog test')).toBeVisible()

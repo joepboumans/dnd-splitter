@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { Session } from '../src/core'
-import { fileDialog, openFile } from './dmPanels'
+import { filePopup, openFile } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -14,7 +14,7 @@ test('File → New Project asks for a never-saved Project with content (Cancel, 
     const png = [...solidPng(140, 140, [60, 90, 60])]
     await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Crypt' }), png)
     await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'setDisplay', diagonalCm: 81 }))
-    const file = fileDialog(dm)
+    const file = filePopup(dm)
     const empty = dm.getByRole('button', { name: 'Import a Map (PNG, JPG or .dd2vtt)' })
 
     const saveTo = (filePath: string | null) =>

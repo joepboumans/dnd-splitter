@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
 import { onTopAt } from './boxes'
-import { aboveHotbar, fileDialog, hotbar, libraryDrawer, notesDrawer, openEffectMarkers, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock } from './dmPanels'
+import { aboveHotbar, filePopup, hotbar, libraryDrawer, notesDrawer, openEffectMarkers, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -245,7 +245,7 @@ async function hall(dm: Page) {
       await dm.getByRole('menuitem', { name: item, exact: true }).click()
     },
     addMapPiece: async () => {
-      await expect(fileDialog(dm)).toBeHidden()
+      await expect(filePopup(dm)).toBeHidden()
       await (await openFile(dm)).getByRole('button', { name: /^Add Map Piece/ }).click()
     },
   }

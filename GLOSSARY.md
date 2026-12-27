@@ -48,7 +48,7 @@ selected Areas, which cover the others until they are deselected. The Notes can 
 _Avoid_: Menu bar, top bar, Tool Rail (the old bar on the left)
 
 **Settings**:
-The pop-up under the Dock with what the DM sets once, a page each: Table View (the Table View window, its Table Display and what players see on it) Appearance (the Theme), Folders (where the Library and the Project's Notes are, each with Open folder), Updates and Guided tour. It lies over the panels and floating windows and dims nothing, so the DM sees the Map change. It opens on the page last used, on Table View after a start, and Esc or a click outside closes only that. The Fog Edge and Backdrop belong to a Map and are not in it; its Table View page only opens their menu.
+The pop-up under the Dock with what the DM sets once, a page each: Table View (the Table View window, its Table Display and what players see on it), Appearance (the Theme), Folders (where the Library and the Project's Notes are, each with Open folder), Updates and Guided tour. It lies over the panels and floating windows and dims nothing, so the DM sees the Map change. It opens on the page last used, on Table View after a start, and Esc or a click outside closes only that. The Fog Edge and Backdrop belong to a Map and are not in it; its Table View page only opens their menu.
 _Avoid_: Preferences, options, Table View settings (its old dialog), Appearance dialog
 
 **File**:

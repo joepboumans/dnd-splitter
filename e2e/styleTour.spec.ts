@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeNotes, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openAppearance, openSettingsPage, openTableViewSettings, settingsPage, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab } from './dmPanels'
+import { areasList, closeNotes, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, filePopup, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openAppearance, openSettingsPage, openTableViewSettings, settingsPage, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -288,7 +288,7 @@ part('E', 'Notes', async ({ dm, stop, step, button, dialog, notes }) => {
 
 part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app, dm, save, stop, step, tracker, button, dialog }) => {
   // ---- dialogs
-  await stop('file', fileDialog(dm), () => openFile(dm))
+  await stop('file', filePopup(dm), () => openFile(dm))
   await stop('settings-appearance', settingsPage(dm, 'Appearance'), () => openAppearance(dm))
   await stop('settings-table-view', settingsPage(dm, 'Table View'), () => openTableViewSettings(dm))
   for (const page of ['Folders', 'Updates', 'Guided tour'] as const) await stop(`settings-${page.replace(' ', '-').toLowerCase()}`, settingsPage(dm, page), () => openSettingsPage(dm, page))

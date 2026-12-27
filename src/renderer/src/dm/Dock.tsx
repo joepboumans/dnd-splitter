@@ -24,6 +24,10 @@ const BUTTONS = {
 
 export type DockPlace = keyof typeof BUTTONS
 
+/** The places that open in a pop-up under the Dock (DockPopup.tsx), one at a time. */
+const DOCK_POPUPS: readonly DockPlace[] = ['settings', 'file']
+export const isDockPopup = (dialog: string | null) => DOCK_POPUPS.some((place) => place === dialog)
+
 /**
  * The Dock at the DM View's top right (GLOSSARY, ADR-0038): a button for each place it opens and closes. `open` says which
  * are open; `saveStatus` is File's, with a warning dot when `saveFails`. It lies over the surroundings of the Settings and File pop-ups, to stay in reach.
@@ -49,7 +53,7 @@ export function Dock({ open, onToggle, ready, saveStatus, saveFails }: { open: R
     )
   }
   return (
-    <nav className={`dock${open.settings || open.file ? ' over' : ''}`} aria-label="Dock">
+    <nav className={`dock${DOCK_POPUPS.some((place) => open[place]) ? ' over' : ''}`} aria-label="Dock">
       {(Object.keys(BUTTONS) as DockPlace[]).map((place) => button(place, place === 'file' && saveFails && <span className="warning-dot" aria-hidden />))}
     </nav>
   )

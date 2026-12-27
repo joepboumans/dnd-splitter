@@ -90,6 +90,8 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     const save = saveAll(edited.map((w) => unsaved.current.get(w.id)!))
     return !!save && save()
   }, [])
+  /** Whether a window with a Library item has unsaved edits. */
+  const libraryUnsaved = useCallback(() => windowsRef.current.some((w) => w.item && unsaved.current.has(w.id)), [])
   /** Whether Esc on the Map has a window to close. */
   const readingWindowOpen = useCallback(() => closedByEsc(windowsRef.current, null) !== null, [])
   /** Esc inside window `inside`, or on the Map (null). */
@@ -112,7 +114,7 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     },
     [ask],
   )
-  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, readingWindowOpen, closeByEsc, mapTakesEsc, step }
+  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, libraryUnsaved, readingWindowOpen, closeByEsc, mapTakesEsc, step }
 }
 type ItemWindowsState = ReturnType<typeof useItemWindows>
 
@@ -384,13 +386,17 @@ function LibraryWindowBox({ win, item, library, ask, state, onLibraryChange }: {
   onLibraryChange: (library: LibraryView) => void
 }) {
   const entry = useMemo(() => library && libraryEntries(library).find((e) => e.kind === item.kind && e.id === item.id), [library, item])
-  const [editing, setEditing] = useState(false)
+  /** The folder of the Library whose item is being edited, or null. */
+  const [editingIn, setEditingIn] = useState<string | null>(null)
+  // Another Library was chosen: its item with the same id is not the one in the editor, so back to the card.
+  if (editingIn !== null && library && library.folder !== editingIn) setEditingIn(null)
+  const editing = editingIn !== null
   /** The editor's draft differs from the saved item, whether typed or changed with a button. */
   const [changed, setChanged] = useState(false)
   const dirty = editing && changed
   useUnsaved(state.unsaved, win.id, dirty, null)
   const leave = async () => !dirty || leaveUnsaved(ask, unsavedItem(item.kind))
-  const back = () => (setEditing(false), setChanged(false))
+  const back = () => (setEditingIn(null), setChanged(false))
   /** After a Save: the Library changed, and the item may have a new id (a built-in Spell saved as a Library copy). */
   const saved = (changed: LibraryView, id: string) => {
     onLibraryChange(changed)
@@ -398,7 +404,7 @@ function LibraryWindowBox({ win, item, library, ask, state, onLibraryChange }: {
     back()
   }
   const name = entry?.name ?? item.id
-  const edit = () => setEditing(true)
+  const edit = () => library && setEditingIn(library.folder)
   const itemBox = useRef<HTMLElement>(null)
 
   let body: ReactNode = <p className="muted small">Not in the Library any more.</p>
