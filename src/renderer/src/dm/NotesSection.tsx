@@ -3,7 +3,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragE
 import { createPortal } from 'react-dom'
 import { linkSafeName } from '../../../core/linkSafeName'
 import { isImagePath, isNoteOrImage } from '../../../core/noteLinks'
-import type { NotesResponse } from '../../../shared/api'
+import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
 import { useCloseOutside } from './MoveToMap'
@@ -11,6 +11,7 @@ import { addedStep, dirOf, dropFolder, joinPath, movedInto, nameOf, shownName } 
 import { openOnClick } from './secondClick'
 import type { NotesList } from './useNotesList'
 import type { NotesUndo } from './useNotesUndo'
+import { NoMatch, ShowMore } from './VaultFound'
 
 const depthOf = (path: string) => path.split('/').length - 1
 
@@ -115,9 +116,22 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
   )
 }
 
+/** A search of the Vault, as the Notes show it. */
+export interface NotesSearch {
+  query: string
+  /** The Notes and files it found, the best first. */
+  hits: readonly NoteEntry[]
+  /** How many of them show until the DM asks for the rest. */
+  short: number
+  /** Clears it, so the whole tree shows. */
+  onEnd: () => void
+}
+
 export interface NotesSectionProps {
   /** Another section shows. */
   hidden: boolean
+  /** What the DM searches the Vault for; null without a search. */
+  search: NotesSearch | null
   /** The Project's Notes folder; null when it has none yet. */
   folder: string | null
   /** What is in it. */
@@ -173,9 +187,10 @@ export const NotesSection = memo(function NotesSection({ hidden, ...props }: Not
 /**
  * The Notes folder's file tree (#308), like an editor's explorer: a right-click menu, New Note named in place, drag and drop
  * onto folders (files from the computer too, #326) and of Notes onto the Map, Move to…, F2 and Del, and Undo (Ctrl+Z in the
- * tree) for create, rename, move and delete. Delete moves to `.trash` in the Notes folder, after asking.
+ * tree) for create, rename, move and delete. Delete moves to `.trash` in the Notes folder, after asking. While the DM
+ * searches (#397) it lists what is found instead, each with its folder, with the same actions.
  */
-function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOpen, onPin, onDrag, onSearch, onChooseFolder, onImportNotion, ask, onError, undos, saveNotes, onMoved }: Omit<NotesSectionProps, 'hidden'>) {
+function NotesTree({ search, folder, list: { entries, obsidian, refresh }, current, onOpen, onPin, onDrag, onSearch, onChooseFolder, onImportNotion, ask, onError, undos, saveNotes, onMoved }: Omit<NotesSectionProps, 'hidden'>) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   /** The tree entry last clicked; `current` until one is. */
   const [picked, setPicked] = useState<string | null>(null)
@@ -220,6 +235,8 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
   }, [dropTarget, collapsed])
 
   function startNew(kind: 'note' | 'folder', parent: string) {
+    // Named in its place in the tree, where a search would not show it.
+    search?.onEnd()
     setCollapsed((c) => new Set([...c].filter((f) => parent !== f && !parent.startsWith(`${f}/`))))
     setNaming({ kind, parent })
   }
@@ -371,13 +388,17 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
     else if (e.dataTransfer.files.length) void copyInto([...e.dataTransfer.files], folder)
   }
 
-  const folded = (path: string) => [...collapsed].some((c) => path.startsWith(`${c}/`))
+  /** The search the DM asked all the hits of; another one starts short again. */
+  const [allOf, setAllOf] = useState<string | null>(null)
+  const showsAll = search !== null && allOf === search.query
+  const listed = search ? (showsAll ? search.hits : search.hits.slice(0, search.short)) : (entries ?? [])
+  const folded = (path: string) => !search && [...collapsed].some((c) => path.startsWith(`${c}/`))
   const newLabel = naming?.kind === 'folder' ? 'New folder name' : 'New Note name'
   const rows: ReactElement[] = []
   if (naming && naming.kind !== 'rename' && naming.parent === '') rows.push(nameField('', 0, newLabel))
-  for (const e of entries ?? []) {
+  for (const e of listed) {
     if (folded(e.path)) continue
-    const depth = depthOf(e.path)
+    const depth = search ? 0 : depthOf(e.path)
     if (naming?.kind === 'rename' && naming.path === e.path) {
       rows.push(nameField(e.folder ? nameOf(e.path) : shownName(e.path), depth, 'New name'))
       continue
@@ -439,6 +460,7 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
         >
           {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
           <span className="cut-short">{name}</span>
+          {search && <span className="about muted small">{dirOf(e.path)}</span>}
         </button>
         {opens && (
           <button className="icon small" aria-label={`Pin ${name} on Map`} disabled={!onPin} title={`Pin on Map\n${onPin ? `Then click the Map where ${name} goes. Only you see the pin. Esc cancels.` : 'Import a Map first'}`} onClick={() => onPin?.(e.path)}>
@@ -467,7 +489,7 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
     >
       <div className="notes-tree-head">
         <h3>
-          Notes <span>{entries?.filter((e) => !e.folder).length}</span>
+          Notes <span>{search && entries && `${search.hits.length} of `}{entries?.filter((e) => !e.folder).length}</span>
         </h3>
         <span className="muted small library-folder" title={folder ?? undefined}>
           {folder ? nameOf(folder.replace(/[\\/]+$/, '').replace(/\\/g, '/')) : 'Loading…'}
@@ -486,7 +508,7 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
         </button>
       </div>
       <ul
-        className={`list notes-tree ${dropTarget === '' ? 'drop-target' : ''}`}
+        className={`list notes-tree ${search ? 'found' : ''} ${dropTarget === '' ? 'drop-target' : ''}`}
         aria-label="Notes folder"
         onContextMenu={(e) => {
           e.preventDefault()
@@ -498,6 +520,8 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
       >
         {rows}
       </ul>
+      {search && <ShowMore open={showsAll} rest={search.hits.length - search.short} onChange={(on) => setAllOf(on ? search.query : null)} />}
+      {search && !!entries?.length && !search.hits.length && <NoMatch what="No Note matches" query={search.query} />}
       {entries?.length === 0 && <p className="muted small">The Notes folder is empty. Right-click or New Note to make one.</p>}
       {lastUndo && (
         <div className="notes-undo small">

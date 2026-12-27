@@ -97,6 +97,13 @@ export const vaultRow = (dm: Page, name: string): Locator => vaultWindow(dm).get
 /** Place on a Stat Block's or Spell's row. */
 export const vaultPlace = (dm: Page, name: string): Locator => vaultWindow(dm).getByRole('button', { name: `Place ${name}`, exact: true })
 
+/** The search over the section of the Vault that shows (#397); the Spells section's is the Spell search. */
+export const vaultSearch = (dm: Page): Locator => vaultWindow(dm).getByRole('searchbox')
+/** The button that opens the filters of the Vault's section, with how many are on. */
+export const vaultFiltersButton = (dm: Page): Locator => vaultWindow(dm).getByRole('button', { name: /^Filters( \(\d\))?$/ })
+/** The filters of the section, opened. */
+export const vaultFilters = (dm: Page): Locator => vaultWindow(dm).getByRole('group', { name: /^(Library|Spells) filters$/ })
+
 export const libraryDrawer = (dm: Page): Locator => dm.getByRole('complementary', { name: 'Library' })
 export const openLibrary = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Library'), libraryDrawer(dm))
 /** Closes the Library by its button. */

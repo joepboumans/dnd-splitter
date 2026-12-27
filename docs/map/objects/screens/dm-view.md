@@ -50,7 +50,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   (`src/renderer/src/dm/FilePopup.tsx:9`, #405) are pop-ups over all that, one at a time (`DOCK_POPUPS`, `src/renderer/src/dm/Dock.tsx:28`):
   `src/renderer/src/dm/DockPopup.tsx:9` places them under the Dock and catches the clicks outside them, so they reach neither the Map nor a
   panel. The Dock rises above that (`.dock.over`, `src/renderer/src/dm/styles.css:105`); its button of a panel that shows closes only the
-  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1089`). `App` keeps the page last used (`:357`).
+  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1096`). `App` keeps the page last used (`:360`).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
   open. `src/renderer/src/dm/itemWindowList.ts:92` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:258` draws them.
 - A new Item window opens in a free spot (#395): `src/renderer/src/dm/freeSpot.ts` (pure) tries sizes from 400×560 down to 280×200
@@ -61,7 +61,9 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   section and whether it is open. Its box on screen is that of `.vault`. While the DM places something or drags one of its
   rows (`data-faded` on `.item-windows`), all these windows fade and let the mouse through to the Map; while a Note is dragged the
   Vault window does not, as its folders take the Note too. Its Notes section is `NotesSection.tsx` ([Note](../notes/note.md), #399).
-  `src/renderer/src/dm/StatBlockDrop.tsx` takes the dropped row.
+  `src/renderer/src/dm/StatBlockDrop.tsx` takes the dropped row. The Vault's search and filters (#397) narrow the rows in `vaultGroups`
+  (`src/renderer/src/dm/vaultSections.ts`), and the Notes in `foundNotes` there, whose hits take the place of the tree: the text lives as long as
+  the window is open, the filters in `App` until a restart. Esc in the search with text in it is the browser's, which clears it (`filled search` in `escape.ts`).
 - All these windows share a frame (`src/renderer/src/dm/FloatingBox.tsx`), which draws them whole below the Dock, and the Vault window
   also beside what is open under it (`src/renderer/src/dm/floatingRoom.ts`). In a smaller room only where they are drawn changes; the
   place the DM chose is kept until the DM moves or resizes the window.
@@ -75,7 +77,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   (`PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that one list, which also says what lies over a Token and what a new Item window keeps clear of.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:96`, `:335`, `:341`, `:439`, `:613`, `:873`, `:937`, `:1138`, `:1190`, `:539`;
+Citations: `src/renderer/src/dm/App.tsx:97`, `:338`, `:344`, `:444`, `:618`, `:878`, `:944`, `:1145`, `:1197`, `:544`;
 `src/renderer/src/dm/panelArrangement.ts:16`, `:37`, `:75`, `:106`; `src/renderer/src/dm/usePanelArrangement.ts:11`, `:26`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:17`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
 `src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:403`, `:121`;

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
-import { closeVault, dock, hotbar, noteEntry, notesSection, notesTree, noteWindow, openFile, openNote, openNotes, openVault, pickTool, pinOnMap, selectedDetails, sendBox, toolButton, toolOptions, vaultSection, vaultWindow } from './dmPanels'
+import { closeVault, dock, hotbar, noteEntry, notesSection, notesTree, noteWindow, openFile, openNote, openNotes, openVault, pickTool, pinOnMap, selectedDetails, sendBox, toolButton, toolOptions, vaultRow, vaultSearch, vaultSection, vaultWindow } from './dmPanels'
 import { clickMap, mapFit, mapFollowed, resizeDm, settled, withApp } from './electronApp'
 import { dispatch, pictureRound } from './pixels'
 import { solidPng } from './pngFixture'
@@ -151,6 +151,92 @@ for (const [width, height] of [[1280, 800], [1920, 1080]] as const)
         await expect(notesSection(dm)).toBeHidden()
       }),
     ))
+
+test('the search of the Vault finds Notes by name or folder, the best name first, with every action of the tree; in All they make room for the other kinds (#397, #399)', () =>
+  withNotes(Object.fromEntries(['NPCs/Old Goblin.md', 'NPCs/Lila.md', 'Goblin camp.md', 'Goblin 1.md', 'Goblin 2.md', 'Goblin 3.md', 'Goblin 4.md', 'Rumours.md'].map((path) => [path, '# Text\n'])), (folder) =>
+    withApp(async (app, dm) => {
+      await resizeDm(app, dm, 1280, 800)
+      await setFolder(dm, folder)
+      await importMap(dm)
+      const notes = await openNotes(dm)
+      const names = () => notesTree(dm).locator('.notes-entry .cut-short').allInnerTexts()
+      const heading = notes.getByRole('heading', { level: 3 })
+      await expect(heading).toHaveText('Notes 8')
+
+      // The whole tree makes way for what is found, each row with its folder, whole in the window.
+      await expect(vaultSearch(dm)).toHaveAccessibleName('Search Notes')
+      await vaultSearch(dm).fill('goblin')
+      await expect(heading).toHaveText('Notes 6 of 8')
+      expect(await names()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Goblin 4', 'Goblin camp', 'Old Goblin'])
+      const old = noteEntry(dm, 'Old Goblin NPCs')
+      await expect(old.locator('.about')).toHaveText('NPCs')
+      await expect(old.locator('.about')).toHaveCSS('color', await themeColour(dm, 'muted'))
+      const list = await box(vaultWindow(dm).locator('.vault-rows'))
+      for (const name of ['Goblin 1', 'Old Goblin NPCs']) expect(inside(await box(noteEntry(dm, name)), list)).toBe(true)
+      expect(right(await box(old.locator('.cut-short')))).toBeLessThanOrEqual((await box(old.locator('.about'))).x)
+      expect(right(await box(old))).toBeLessThanOrEqual((await box(pinOnMap(dm, 'Old Goblin'))).x)
+      await shot(dm, 'search-1280')
+
+      // A row there opens, is renamed, and is pinned as in the tree.
+      await old.click()
+      await expect(noteWindow(dm, 'Old Goblin')).toBeVisible()
+      await dm.keyboard.press('F2')
+      await notes.getByRole('textbox', { name: 'New name' }).fill('Goblin king')
+      await dm.keyboard.press('Enter')
+      await expect.poll(() => existsSync(join(folder, 'NPCs', 'Goblin king.md'))).toBe(true)
+      await expect.poll(names).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Goblin 4', 'Goblin camp', 'Goblin king'])
+      await expect(noteWindow(dm, 'Goblin king')).toBeVisible()
+
+      // By folder, and nothing at all.
+      await vaultSearch(dm).fill('npcs lila')
+      await expect.poll(names).toEqual(['Lila'])
+      await vaultSearch(dm).fill('xyzzy')
+      const none = notes.getByText('No Note matches “xyzzy”.', { exact: true })
+      await expect(none).toBeVisible()
+      await expect(none).toHaveCSS('color', await themeColour(dm, 'muted'))
+      expect(inside(await box(none), list)).toBe(true)
+
+      // New Note is named in its place in the tree, so it ends the search.
+      await notes.getByRole('button', { name: 'New Note', exact: true }).click()
+      await expect(vaultSearch(dm)).toHaveValue('')
+      await expect(notes.getByRole('textbox', { name: 'New Note name' })).toBeFocused()
+      await dm.keyboard.press('Escape')
+      await expect(heading).toHaveText('Notes 8')
+
+      // In All only the first few Notes show, so the Goblin below them is in sight; the rest are one click away.
+      await vaultSection(dm, 'All').click()
+      await vaultSearch(dm).fill('goblin')
+      await expect(heading).toHaveText('Notes 6 of 8')
+      await expect.poll(names).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Goblin 4'])
+      const more = notes.getByRole('button', { name: 'Show 2 more', exact: true })
+      const [last, button, goblin] = [await box(noteEntry(dm, 'Goblin 4')), await box(more), await box(vaultRow(dm, 'Goblin'))]
+      expect(button.y).toBeGreaterThanOrEqual(bottom(last))
+      expect(goblin.y).toBeGreaterThanOrEqual(bottom(button))
+      expect(inside(goblin, list)).toBe(true)
+      await shot(dm, 'search-all-1280')
+      await more.click()
+      await expect.poll(names).toHaveLength(6)
+      await notes.getByRole('button', { name: 'Show fewer', exact: true }).click()
+      await expect.poll(names).toHaveLength(4)
+
+      // Without a hit the Notes are left out of All; a Note alone is no reason to say nothing matches.
+      await vaultSearch(dm).fill('fireball')
+      await expect(vaultRow(dm, 'Fireball')).toBeVisible()
+      await expect(notes).toBeHidden()
+      await vaultSearch(dm).fill('rumours')
+      await expect.poll(names).toEqual(['Rumours'])
+      await expect(vaultWindow(dm).getByText(/^Nothing in the Vault matches/)).toHaveCount(0)
+      await vaultSearch(dm).fill('xyzzy')
+      await expect(vaultWindow(dm).getByText('Nothing in the Vault matches “xyzzy”.', { exact: true })).toBeVisible()
+      await expect(notes).toBeHidden()
+
+      // A Notes folder that is gone says so, as skipped entries do: its Notes were not searched.
+      renameSync(folder, `${folder}-away`)
+      await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(notes.getByRole('button', { name: 'Choose Notes folder' })).toBeVisible()
+      renameSync(`${folder}-away`, folder)
+    }),
+  ))
 
 test('J opens the Vault at Notes, goes there from another section and closes it when Notes shows; not while typing or over a question (#399)', () =>
   withNotes({ 'Bob.md': '# Bob\n', 'Lila.md': '# Lila\n' }, (folder) =>

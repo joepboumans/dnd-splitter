@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
-import { closeVault, dock, hotbar, libraryDrawer, openLibrary, openVault, panelButton, pickTool, selectedDetails, sendBox, toolButton, vaultPlace, vaultRow, vaultSection, vaultWindow, type VaultSectionName, openSettings, settingsPopup } from './dmPanels'
+import { closeLibrary, closeVault, dock, hotbar, libraryDrawer, openLibrary, openVault, panelButton, pickTool, selectedDetails, sendBox, toolButton, vaultFilters, vaultFiltersButton, vaultPlace, vaultRow, vaultSearch, vaultSection, vaultWindow, type VaultSectionName, openSettings, settingsPopup } from './dmPanels'
 import { clickMap, mapFit, mapFollowed, mapPoint, openNarrowCombatTracker, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
 
-// The Vault (#396): what it lists, how it opens items and places them, and how it floats among the Item windows.
+// The Vault (#396): what it lists and finds (#397), how it opens items and places them, and how it floats among the Item windows.
 
 const shots = process.env.E2E_SHOTS
 const SIZES = [[1280, 800], [1920, 1080]] as const
@@ -716,6 +716,30 @@ test('what cannot be read: a skipped entry is named under its kind, and with lib
     }
     await expect(vault.getByRole('region', { name: 'Conditions', exact: true }).getByText('skipped')).toHaveCount(0)
 
+    // A search hides none of them, also where it finds nothing of the kind, or nothing at all (#397).
+    const list = await box(vault.locator('.vault-rows'))
+    for (const [query, headings] of [['boss', [/^Stat Blocks 1 of 1$/, /^Spells 0 of \d+$/, /^Lair Actions 0 of 0$/]], ['xyzzy', [/^Stat Blocks 0 of 1$/, /^Spells 0 of \d+$/, /^Lair Actions 0 of 0$/]]] as const) {
+      await vaultSearch(dm).fill(query)
+      await expect(vault.getByRole('heading', { level: 3 })).toHaveText([...headings])
+      let above = list.y
+      const nothing = vault.getByText('Nothing in the Vault matches “xyzzy”.', { exact: true })
+      await expect(nothing).toHaveCount(query === 'xyzzy' ? 1 : 0)
+      if (query === 'xyzzy') above = bottom(await box(nothing))
+      // Said once, not under each kind again.
+      await expect(vault.getByText(/^No .* match/)).toHaveCount(0)
+      for (const [section, skipped] of [['Stat Blocks', '1 Stat Block skipped'], ['Spells', '1 Spell skipped'], ['Lair Actions', '1 Lair Actions skipped']] as const) {
+        const group = vault.getByRole('region', { name: section, exact: true })
+        const line = group.getByText(skipped, { exact: true })
+        await expect(line).toHaveCSS('color', await themeColour(dm, 'danger'))
+        const [head, at] = [await box(group.getByRole('heading')), await box(line)]
+        expect(head.y, `${section} below what is before it`).toBeGreaterThanOrEqual(above)
+        expect(at.y).toBeGreaterThanOrEqual(bottom(head))
+        expect(inside(at, list), `${skipped} in sight`).toBe(true)
+        above = bottom(await box(group))
+      }
+      await shot(dm, `skipped-search-${query}`)
+    }
+
     const folder = await dm.evaluate(() => window.dndSplitter.loadLibrary().then((r) => (r.ok ? r.library.folder : '')))
     writeFileSync(join(folder, 'library.json'), '{ "statBlocks": [')
     await closeVault(dm)
@@ -736,6 +760,368 @@ test('what cannot be read: a skipped entry is named under its kind, and with lib
     await shot(dm, 'unreadable-1280')
     await openRow(dm, 'Fireball').click()
     await expect(win(dm, 'Fireball')).toContainText('20 ft radius')
+  }))
+
+/** The items that can be placed, in the order a list has them. */
+const placeable = (list: Locator) => list.getByRole('button', { name: /^Place / }).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')!.slice(6)))
+
+test('the search of the Vault finds and orders Stat Blocks and Spells as the Library drawer does, and in All each result stands under its kind (#397)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    await dm.evaluate(async () => {
+      const api = window.dndSplitter
+      await api.library({ type: 'createLairActions', lairActions: { name: 'Cave', actions: [{ name: 'Rocks', text: 'Goblins throw them.' }] } })
+      await api.library({ type: 'addCustomCondition', entry: { name: 'Marked', description: 'The goblin king knows where it is.' } })
+    })
+    const vault = await openVault(dm, 'Stat Blocks')
+    const search = vaultSearch(dm)
+    const library = await openLibrary(dm)
+    for (const query of ['goblinoid', 'giant', 'DRAGON red', 'o']) {
+      await search.fill(query)
+      await library.getByRole('searchbox', { name: 'Search the Library' }).fill(query)
+      const theirs = await placeable(library)
+      expect(theirs.length, query).toBeGreaterThan(0)
+      await expect.poll(() => placeable(vault), query).toEqual(theirs)
+    }
+    await expect(vault.getByRole('heading', { level: 3 })).toHaveText([/^Stat Blocks \d of 11$/])
+    await vaultSection(dm, 'Spells').click()
+    await library.getByRole('tab', { name: 'Spells' }).click()
+    // One text for every section: it goes on with the DM.
+    await expect(search).toHaveValue('o')
+    for (const query of ['fire cone', 'fireball', 'dbf', 'srd 5', '']) {
+      await search.fill(query)
+      await library.getByRole('searchbox', { name: 'Spell search' }).fill(query)
+      const theirs = await placeable(library)
+      expect(theirs.length, query).toBeGreaterThan(0)
+      await expect.poll(() => placeable(vault), query).toEqual(theirs)
+    }
+    await closeLibrary(dm)
+
+    // Over everything in All: a kind without a hit goes, the others keep their heading in sight.
+    await vaultSection(dm, 'All').click()
+    await search.fill('goblin')
+    await expect(vault.getByRole('heading', { level: 3 })).toHaveText(['Stat Blocks 1 of 11', 'Lair Actions 1 of 1', 'Conditions 1 of 16'])
+    for (const [kind, name] of [['Stat Blocks', 'Goblin'], ['Lair Actions', 'Cave'], ['Conditions', 'Marked']] as const) {
+      const group = vault.getByRole('region', { name: kind, exact: true })
+      await expect(group.getByRole('button', { name: `Open ${name}`, exact: true })).toBeInViewport()
+      const [head, row] = [await box(group.getByRole('heading')), await box(vaultRow(dm, name))]
+      expect(row.y, 'under its heading').toBeGreaterThanOrEqual(bottom(head) - 1)
+    }
+    await shot(dm, 'search-all-1280')
+
+    // Between the sections and the rows, as wide as the window, in the Theme's colours.
+    const [at, field] = [await box(vault), await box(search)]
+    expect(inside(field, at)).toBe(true)
+    expect(field.width).toBeGreaterThan(at.width - 30)
+    expect(field.height).toBeGreaterThanOrEqual(24)
+    expect(field.y).toBeGreaterThanOrEqual(bottom(await box(vaultSection(dm, 'All'))))
+    expect(bottom(field)).toBeLessThanOrEqual((await box(vault.locator('.vault-rows'))).y)
+    await expect(search).toHaveCSS('background-color', await themeColour(dm, 'input-bg'))
+    await expect(search).toHaveCSS('color', await themeColour(dm, 'text'))
+
+    // The first Esc empties the search, the next closes the Vault; it comes back empty.
+    await search.press('Escape')
+    await expect(search).toHaveValue('')
+    await expect(vault).toBeVisible()
+    await search.fill('goblin')
+    await search.press('Escape')
+    await search.press('Escape')
+    await expect(vault).toHaveCount(0)
+    await openVault(dm)
+    await expect(search).toHaveValue('')
+    // A list scrolled down starts again at the best match.
+    await vaultSection(dm, 'Spells').click()
+    const rows = vault.locator('.vault-rows')
+    await rows.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    await search.fill('s')
+    await expect.poll(() => rows.evaluate((el) => el.scrollTop)).toBe(0)
+  }))
+
+test('a search in All puts the best name first and shows a few of each kind, so a Spell is in sight below many Stat Blocks; the rest are one click away (#397)', () =>
+  withLibrary({
+    statBlocks: ['Bugbear', 'Dust Fire Goblin', 'Fire Goblin', 'Fire Goblin Boss', 'Hobfire', 'Magmin', 'Salamander', 'Fire Giant'].map((name) => ({ id: name, name, type: 'elemental (fire)', size: 'small', ac: 15, hp: 7, speed: '30 ft.' })),
+  }, {}, async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const vault = await openVault(dm, 'All')
+    await vaultSearch(dm).fill('fire')
+    const statBlocks = vault.getByRole('region', { name: 'Stat Blocks', exact: true })
+    const spells = vault.getByRole('region', { name: 'Spells', exact: true })
+    await expect(statBlocks.getByRole('heading')).toHaveText('Stat Blocks 8 of 8')
+    expect(await listed(statBlocks)).toEqual(['Fire Giant', 'Fire Goblin', 'Fire Goblin Boss', 'Dust Fire Goblin'])
+    expect(await listed(spells)).toHaveLength(4)
+    expect((await listed(spells))[0]).toMatch(/^Fire/)
+
+    // Both kinds are in sight, each with its button right below its rows, in the Theme's colours.
+    const list = await box(vault.locator('.vault-rows'))
+    const more = statBlocks.getByRole('button', { name: 'Show 4 more', exact: true })
+    for (const row of [vaultRow(dm, 'Fire Giant'), vaultRow(dm, 'Dust Fire Goblin'), more, vaultRow(dm, (await listed(spells))[3])]) expect(inside(await box(row), list)).toBe(true)
+    const [last, button, next] = [await box(vaultRow(dm, 'Dust Fire Goblin')), await box(more), await box(spells.getByRole('heading'))]
+    expect(button.y).toBeGreaterThanOrEqual(bottom(last))
+    expect(button.height).toBeGreaterThanOrEqual(18)
+    expect(next.y).toBeGreaterThanOrEqual(bottom(button))
+    await expect(more).toHaveCSS('color', await themeColour(dm, 'text'))
+    await expect(more).toHaveAttribute('aria-expanded', 'false')
+    await shot(dm, 'search-all-short-1280')
+
+    // The rest of one kind, and back; the other kind stays short.
+    await more.click()
+    expect(await listed(statBlocks)).toEqual(['Fire Giant', 'Fire Goblin', 'Fire Goblin Boss', 'Dust Fire Goblin', 'Hobfire', 'Bugbear', 'Magmin', 'Salamander'])
+    expect(await listed(spells)).toHaveLength(4)
+    await shot(dm, 'search-all-more-1280')
+    await statBlocks.getByRole('button', { name: 'Show fewer', exact: true }).click()
+    expect(await listed(statBlocks)).toHaveLength(4)
+
+    // Another search starts short again; the section itself, and All without a search, list everything.
+    await more.click()
+    await vaultSearch(dm).fill('fir')
+    await expect(statBlocks.getByRole('button', { name: 'Show 4 more', exact: true })).toBeVisible()
+    await vaultSearch(dm).fill('')
+    await expect(vault.getByRole('button', { name: /^Show / })).toHaveCount(0)
+    await expect.poll(async () => (await listed(statBlocks)).length).toBe(8)
+    await vaultSection(dm, 'Stat Blocks').click()
+    await vaultSearch(dm).fill('fire')
+    await expect(vault.getByRole('heading', { level: 3 })).toHaveText(['Stat Blocks 8 of 8'])
+    expect(await listed(vault)).toHaveLength(8)
+  }))
+
+test('Enter in the Spell search of the Vault places the top result and Esc keeps the text; with the search empty the Recent Spells come first (#397)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const placed = await followPlaced(dm)
+    const vault = await openVault(dm, 'Spells')
+    const search = vault.getByRole('searchbox', { name: 'Spell search' })
+    const placing = dm.getByRole('region', { name: 'Place Area options' })
+    await expect(vault.getByText('recent', { exact: true })).toHaveCount(0)
+    // Enter right after the last letter takes what was typed, not what the list still shows.
+    await search.click()
+    await dm.keyboard.type('fire cone')
+    await dm.keyboard.press('Enter')
+    await expect(vault).toHaveCSS('opacity', FADED)
+    await expect(placing).toBeVisible()
+    // Esc ends the placing alone; the text stays, and the next Esc closes the Vault.
+    await dm.keyboard.press('Escape')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    await expect(search).toHaveValue('fire cone')
+    await search.press('Enter')
+    await clickMap(dm, 625, 225)
+    await expect.poll(async () => (await placed()).markers.map((m) => m.label)).toEqual(['Burning Hands'])
+    await search.fill('web')
+    await search.press('Enter')
+    await clickMap(dm, 225, 225)
+    await expect.poll(async () => (await placed()).recent).toEqual(['Web', 'Burning Hands'])
+    await expect(vaultRow(dm, 'Web').getByText('recent', { exact: true })).toHaveCount(0)
+
+    await search.fill('')
+    await expect.poll(async () => (await listed(vault)).slice(0, 3)).toEqual(['Web', 'Burning Hands', 'Alarm'])
+    for (const name of ['Web', 'Burning Hands']) {
+      const [mark, title] = [vaultRow(dm, name).getByText('recent', { exact: true }), vaultRow(dm, name).getByText(name, { exact: true })]
+      await expect(mark).toHaveCSS('color', await themeColour(dm, 'muted'))
+      for (const text of [mark, title]) expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true)
+      expect(apart(await box(mark), await box(title))).toBe(true)
+      expect(inside(await box(mark), await box(vaultRow(dm, name)))).toBe(true)
+    }
+    await expect(vaultRow(dm, 'Alarm').getByText('recent', { exact: true })).toHaveCount(0)
+    await shot(dm, 'recent-spells-1280')
+
+    // Nothing found, nothing placed; and Enter places nothing in the other sections.
+    await pickTool(dm, 'Select')
+    await search.fill('xyzzy')
+    await search.press('Enter')
+    await vaultSection(dm, 'Stat Blocks').click()
+    await vaultSearch(dm).fill('goblin')
+    await vaultSearch(dm).press('Enter')
+    await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    await expect(vault).toHaveCSS('opacity', '1')
+  }))
+
+const sources = ['Monster Manual', 'Tome of Beasts', 'Creature Codex', 'Flee, Mortals!', 'Volo’s Guide to Monsters', 'Mordenkainen’s Tome of Foes', 'Out of the Abyss', 'Curse of Strahd']
+const types = ['beast', 'humanoid', 'undead', 'dragon', 'giant', 'fiend', 'fey', 'ooze', 'plant', 'celestial', 'construct', 'elemental', 'monstrosity', 'aberration']
+/** A Library with every Creature Type and many Sources, so its filters are as long as they get. */
+const varied = types.map((type, i) => ({ id: type, name: `The ${type}`, size: i % 2 ? 'medium' : 'huge', ac: 12, hp: 10, speed: '30 ft.', type, challenge: String(i), source: sources[i % sources.length] }))
+
+for (const size of SIZES)
+  test(`the filters of the Vault are all usable in its narrow window, show that they are on, and leave All whole at ${size.join('x')} (#397)`, () =>
+    withLibrary({ statBlocks: varied }, {}, async (app, dm) => {
+      await resizeDm(app, dm, size[0], size[1])
+      await openMap(dm)
+      const vault = await openVault(dm, 'All')
+      // All has no filters; nor have Lair Actions and Conditions.
+      for (const name of ['All', 'Lair Actions', 'Conditions'] as const) {
+        await vaultSection(dm, name).click()
+        await expect(vaultFiltersButton(dm)).toHaveCount(0)
+      }
+      for (const [section, one, first] of [['Stat Blocks', 'Beast 1', 'The beast'], ['Spells', /^Cone \d+$/, 'Burning Hands']] as const) {
+        await vaultSection(dm, section).click()
+        // The rows follow the section's button a moment later.
+        await expect(vault.getByRole('heading', { level: 3 })).toHaveText([new RegExp(`^${section}`)])
+        const total = (await listed(vault)).length
+        const shut = await box(vault)
+        /** The dot of the section's button, and where it is on the page; null without one. */
+        const dot = () =>
+          vaultSection(dm, section).evaluate((el) => {
+            const { content, width, height, top, left, backgroundColor } = getComputedStyle(el, '::after')
+            if (content === 'none') return null
+            const at = el.getBoundingClientRect()
+            return { colour: backgroundColor, at: { x: at.x + el.clientLeft + parseFloat(left), y: at.y + el.clientTop + parseFloat(top), width: parseFloat(width), height: parseFloat(height) } }
+          })
+        /** It is 6 px, in `role`'s colour, on the button at the top right corner of its icon. */
+        const expectDot = async (role: string) => {
+          const mark = (await dot())!
+          const [button, icon] = [await box(vaultSection(dm, section)), await box(vaultSection(dm, section).locator('svg'))]
+          expect(mark.colour).toBe(await themeColour(dm, role))
+          expect(mark.at).toMatchObject({ width: 6, height: 6 })
+          expect(inside(mark.at, button)).toBe(true)
+          expect(Math.abs(mark.at.x - right(icon)), 'beside the icon').toBeLessThanOrEqual(2)
+          expect(bottom(mark.at), 'at its top').toBeLessThanOrEqual(icon.y + icon.height / 2)
+        }
+        expect(await dot()).toBeNull()
+        await vaultFiltersButton(dm).click()
+        const panel = vaultFilters(dm)
+        await expect(panel).toBeVisible()
+        expect(await box(vault), 'the window keeps its size').toEqual(shut)
+        // The rows keep room for a few, and nothing sticks out sideways.
+        await expect.poll(async () => (await box(vault.locator('.vault-rows'))).height).toBeGreaterThanOrEqual(120)
+        expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+        // Every control scrolls into sight whole, on top, with its text whole.
+        const controls = panel.locator('button, select')
+        const many = await controls.count()
+        expect(many).toBeGreaterThan(section === 'Spells' ? 10 : 25)
+        for (let i = 0; i < many; i++) {
+          const control = controls.nth(i)
+          await control.scrollIntoViewIfNeeded()
+          const at = await box(control)
+          const name = await control.evaluate((el) => el.getAttribute('aria-label') ?? el.textContent)
+          expect(inside(at, await box(panel)), `${name} in the panel`).toBe(true)
+          expect(await onTopAt(control, { x: at.x + at.width / 2, y: at.y + at.height / 2 }), `${name} on top`).toBe(true)
+          expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${name} whole`).toBe(true)
+        }
+        await panel.evaluate((el) => el.scrollTo(0, 0))
+        await shot(dm, `filters-${section.toLowerCase().replace(' ', '-')}-${size[0]}`)
+
+        await panel.getByRole('button', { name: one, pressed: false }).click()
+        await expect.poll(async () => (await listed(vault)).length).toBeLessThan(total)
+        await expect(vaultRow(dm, first)).toBeVisible()
+        await expect(vaultFiltersButton(dm)).toHaveText('Filters (1)')
+        await expect(vault.getByRole('heading', { level: 3 })).toContainText(`of ${total}`)
+        // Folded away they are still on, and their section's button has a dot, also from another section.
+        await vaultFiltersButton(dm).click()
+        await expect(panel).toHaveCount(0)
+        await expect(vaultSection(dm, section)).toHaveCSS('background-color', await themeColour(dm, 'accent'))
+        await expectDot('accent-ink')
+        await shot(dm, `filtered-${section.toLowerCase().replace(' ', '-')}-${size[0]}`)
+        await vaultSection(dm, 'All').click()
+        await expectDot('accent')
+        await expect(vaultSection(dm, section)).toHaveAttribute('title', /1 filter on/)
+        await expect(vault.getByRole('region', { name: section, exact: true }).getByRole('listitem')).toHaveCount(total)
+      }
+      await shot(dm, `filters-on-all-${size[0]}`)
+      // CR is a filter of its own, and Clear takes them all off.
+      await vaultSection(dm, 'Stat Blocks').click()
+      await vaultFiltersButton(dm).click()
+      await vaultFilters(dm).getByLabel('Highest CR').selectOption({ label: '2' })
+      await vaultFilters(dm).getByRole('button', { name: 'Humanoid 1' }).click()
+      await expect(vaultFiltersButton(dm)).toHaveText('Filters (2)')
+      await expect.poll(() => listed(vault)).toEqual(['The beast', 'The humanoid'])
+      await vault.getByRole('button', { name: 'Clear', exact: true }).click()
+      await expect(vaultFiltersButton(dm)).toHaveText('Filters')
+      await expect.poll(async () => (await listed(vault)).length).toBe(varied.length)
+      // At its smallest the filters and the rows still share it.
+      const at = await box(vault)
+      await drag(dm, { x: right(at) - 4, y: bottom(at) - 4 }, -at.width, -at.height)
+      expect((await box(vault)).height).toBe(220)
+      const [panel, rows] = [await box(vaultFilters(dm)), await box(vault.locator('.vault-rows'))]
+      for (const part of [panel, rows]) {
+        // A line of either.
+        expect(part.height).toBeGreaterThanOrEqual(24)
+        expect(inside(part, await box(vault))).toBe(true)
+      }
+      expect(apart(panel, rows)).toBe(true)
+    }))
+
+test('the filters of the Vault outlive closing it, apart from the Library drawer’s, and are off after a restart (#397)', async () => {
+  const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-vault-e2e-'))
+  try {
+    await withApp(async (_app, dm) => {
+      await openMap(dm)
+      const vault = await openVault(dm, 'Spells')
+      await vaultFiltersButton(dm).click()
+      await vaultFilters(dm).getByRole('button', { name: /^Cone / }).click()
+      await vaultSection(dm, 'Stat Blocks').click()
+      await vaultFiltersButton(dm).click()
+      await vaultFilters(dm).getByRole('button', { name: /^Giant / }).click()
+      await expect.poll(() => listed(vault)).toEqual(['Hill Giant', 'Ogre'])
+      for (const how of ['L', 'the Dock'] as const) {
+        if (how === 'L') await dm.keyboard.press('l')
+        else await closeVault(dm)
+        await expect(vault).toHaveCount(0)
+        await openVault(dm)
+        await expect(vaultFiltersButton(dm)).toHaveText('Filters (1)')
+        await expect.poll(() => listed(vault)).toEqual(['Hill Giant', 'Ogre'])
+      }
+      await vaultSection(dm, 'Spells').click()
+      await expect(vaultFiltersButton(dm)).toHaveText('Filters (1)')
+      const library = await openLibrary(dm)
+      await expect(library.getByRole('button', { name: 'Filters', exact: true })).toBeVisible()
+    }, userData)
+    await withApp(async (_app, dm) => {
+      await openVault(dm, 'Stat Blocks')
+      await expect(vaultFiltersButton(dm)).toHaveText('Filters')
+      await expect(vaultRow(dm, 'Goblin')).toHaveCount(1)
+    }, userData)
+  } finally {
+    rmSync(userData, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
+  }
+})
+
+test('when nothing matches the Vault says so, and offers to clear the filters when they are on (#397)', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    await openMap(dm)
+    const vault = await openVault(dm, 'Stat Blocks')
+    const clear = vault.getByRole('button', { name: 'Clear filters', exact: true })
+    await vaultSearch(dm).fill('xyzzy')
+    await expect(vault.getByText('No Stat Block matches “xyzzy”.', { exact: true })).toBeVisible()
+    await expect(clear).toHaveCount(0)
+
+    await vaultFiltersButton(dm).click()
+    await vaultFilters(dm).getByRole('button', { name: /^Giant / }).click()
+    await vaultFiltersButton(dm).click()
+    await vaultSearch(dm).fill('goblin')
+    const text = vault.getByText('No Stat Block matches “goblin” with the filters that are on.', { exact: true })
+    await expect(text).toBeVisible()
+    await expect(text).toHaveCSS('color', await themeColour(dm, 'muted'))
+    const [line, button, list] = [await box(text), await box(clear), await box(vault.locator('.vault-rows'))]
+    for (const part of [line, button]) expect(inside(part, list)).toBe(true)
+    expect(button.y).toBeGreaterThanOrEqual(bottom(line))
+    expect(button.height).toBeGreaterThanOrEqual(20)
+    expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await shot(dm, 'no-match-1280')
+    // It clears the filters, not the search.
+    await clear.click()
+    await expect.poll(() => listed(vault)).toEqual(['Goblin'])
+    await expect(vaultFiltersButton(dm)).toHaveText('Filters')
+    await expect(vaultSearch(dm)).toHaveValue('goblin')
+    // The button that had the focus is gone; Esc still is the Vault's.
+    await dm.keyboard.press('Escape')
+    await expect(vault).toHaveCount(0)
+
+    // Filters alone can leave nothing too.
+    await openVault(dm, 'Spells')
+    await vaultFiltersButton(dm).click()
+    await vaultFilters(dm).getByRole('button', { name: /^Cone / }).click()
+    await vaultFilters(dm).getByRole('button', { name: /^Force / }).click()
+    await expect(vault.getByText('No Spell matches the filters that are on.', { exact: true })).toBeVisible()
+    await clear.click()
+    await expect(vaultRow(dm, 'Fireball')).toHaveCount(1)
+    for (const [section, says] of [['All', 'Nothing in the Vault matches “xyzzy”.'], ['Lair Actions', 'None yet. Make or import some in the Library.'], ['Conditions', 'No Condition matches “xyzzy”.']] as const) {
+      await vaultSection(dm, section).click()
+      await vaultSearch(dm).fill('xyzzy')
+      await expect(vault.getByText(says, { exact: true })).toBeVisible()
+      await expect(clear).toHaveCount(0)
+    }
   }))
 
 const MANY = 800
@@ -806,4 +1192,6 @@ test('scrolling and moving the Vault with hundreds of rows keeps up with the scr
     await measure('changing section', async () => {
       for (const name of ['Stat Blocks', 'Spells', 'All', 'Conditions', 'All'] as const) await vaultSection(dm, name).click()
     })
+    await vaultSearch(dm).click()
+    await measure('searching', () => dm.keyboard.type('monster 1', { delay: 60 }))
   }))
