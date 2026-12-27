@@ -1,4 +1,4 @@
-// The Spell search in the Library drawer's Spells tab (ADR-0022, ADR-0031): who casts the Spell picked and what placing
+// The Spell search in the Vault's Spells section (ADR-0022, ADR-0031): who casts the Spell picked and what placing
 // it does. Pure; the tab itself is LibrarySpellsTab.
 import { type AreaEffect, areaEffectOfSpell } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'

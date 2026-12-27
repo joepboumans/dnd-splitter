@@ -76,7 +76,7 @@ const PLACE_TOKEN: ToolInfo = {
 
 /**
  * Placing an area is not in the Hotbar either: it starts from a "place" button on a Token's Stat Block (ADR-0013) or from
- * a Spell placed from the Spell search in the Library drawer (ADR-0022, ADR-0031) or from Search all (#343).
+ * a Spell placed from the Spell search in the Vault (ADR-0022, ADR-0031) or from Search all (#343).
  */
 const PLACE_AREA: ToolInfo = {
   tool: 'area',

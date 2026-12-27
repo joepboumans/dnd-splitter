@@ -745,13 +745,13 @@ const EMPTY_LISTS: Omit<LibraryView, 'folder' | 'error'> = {
   lairActionErrors: [],
 }
 
-/** The Library's own Lair Actions as the drawer shows them (ADR-0031). */
+/** The Library's own Lair Actions as the DM View shows them (ADR-0031). */
 function lairActionsView(json: string): Pick<LibraryView, 'lairActions' | 'lairActionErrors'> {
   const { lairActions, errors } = readLairActions(json)
   return { lairActions, lairActionErrors: errors }
 }
 
-/** The Library's own Feature Templates as the drawer shows them (ADR-0019). */
+/** The Library's own Feature Templates as the DM View shows them (ADR-0019). */
 function featureTemplatesView(json: string): Pick<LibraryView, 'featureTemplates' | 'featureTemplateErrors'> {
   const { templates, errors } = readFeatureTemplates(json)
   return { featureTemplates: templates, featureTemplateErrors: errors }
