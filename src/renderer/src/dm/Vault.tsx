@@ -1,5 +1,5 @@
-import { CastleTurretIcon, DotsSixIcon, MapPinIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
-import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
+import { CaretDownIcon, CaretUpIcon, CastleTurretIcon, DotsSixIcon, MapPinIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
+import { memo, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react'
 import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
 import type { LibraryView } from '../../../shared/api'
 import { FloatingBox } from './FloatingBox'
@@ -10,7 +10,7 @@ import { DOUBLE_CLICK_MS } from './MapView'
 import { isPlaceable, type PlaceableEntry } from './noteMatch'
 import { SkippedEntries } from './SkippedEntries'
 import { pastDragThreshold } from './tools/context'
-import { filtersOn, SECTION_NAMES, shownRows, topSpell, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
+import { filtersOn, SECTION_NAMES, shownRows, topSpell, VAULT_BAR, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultFilters, type VaultFind, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
 
 const ICONS: Record<VaultSection, Icon> = { All: StackIcon, 'Stat Block': SkullIcon, Spell: SparkleIcon, 'Lair Actions': CastleTurretIcon, Condition: TagIcon }
 
@@ -47,10 +47,10 @@ const DRAG_TYPE = 'application/x-dnd-splitter-stat-block'
 
 /**
  * The Vault (GLOSSARY, #396): a narrow window over the Map that lists what the DM keeps, a section for each kind. It moves
- * by its header, resizes by its corner, and is stacked with the Item windows its rows open. Its search (#397) is over the
- * section that shows, and Stat Blocks and Spells have the Library drawer's filters.
+ * by its header, resizes by its corner, folds to its title bar (#400), and is stacked with the Item windows its rows open. Its
+ * search (#397) is over the section that shows, and Stat Blocks and Spells have the Library drawer's filters.
  */
-export function Vault({ vault, entries, library, filters, onFiltersChange, recentSpells, ...actions }: {
+export function Vault({ vault, entries, library, filters, onFiltersChange, recentSpells, onPlace, onDrag }: {
   vault: VaultState
   /** Every item of the Library. */
   entries: readonly LibraryEntry[]
@@ -60,7 +60,11 @@ export function Vault({ vault, entries, library, filters, onFiltersChange, recen
   filters: VaultFilters
   onFiltersChange: ChangeFilters
   recentSpells: readonly string[]
-} & RowActions) {
+} & Omit<RowActions, 'onOpen'>) {
+  const { folded, openItem } = vault
+  const place = vault.box!
+  const onOpen = useCallback<RowActions['onOpen']>((entry, how) => openItem({ kind: entry.kind, id: entry.id }, how), [openItem])
+  const Caret = folded ? CaretDownIcon : CaretUpIcon
   const box = useRef<HTMLElement>(null)
   const [query, setQuery] = useState('')
   const recent = useSameList(recentSpells)
@@ -70,23 +74,34 @@ export function Vault({ vault, entries, library, filters, onFiltersChange, recen
   const listed = useDeferredValue(useMemo(() => ({ section, find }), [section, find]))
   const [statBlocks, spells] = useMemo(() => [entries.flatMap((e) => (e.kind === 'Stat Block' ? [e.statBlock] : [])), entries.flatMap((e) => (e.kind === 'Spell' ? [e.spell] : []))], [entries])
   // It first opens where the Library drawer does: beside whatever is open there, or it would hide that.
-  const room = useFloatingRoom(true)
+  const beside = useFloatingRoom(true)
+  // Folded it goes no lower than the whole Vault can at its smallest: its bar would get under the Hotbar and the Send box.
+  const room = folded ? { ...beside, height: beside.height - (VAULT_LEAST.h - VAULT_BAR) } : beside
   return (
     <FloatingBox
       box={box}
-      className="vault"
+      className={`vault${folded ? ' folded' : ''}`}
       label="Vault"
-      place={vault.box!}
-      least={VAULT_LEAST}
+      place={folded ? { ...place, h: VAULT_BAR } : place}
+      least={folded ? { ...VAULT_LEAST, h: VAULT_BAR } : VAULT_LEAST}
       room={room}
       z={vault.z}
       onUsed={vault.toFront}
-      onPlace={(box) => vault.change({ box })}
+      onPlace={(box) => vault.change({ box: folded ? { ...box, h: place.h } : box })}
       barTitle="Drag to move"
       bar={
         <>
           <DotsSixIcon size={16} className="muted" />
           <strong className="vault-title">Vault</strong>
+          <button
+            className="icon"
+            aria-label={folded ? 'Unfold the Vault' : 'Fold the Vault'}
+            aria-expanded={!folded}
+            title={folded ? 'Unfold the Vault (L)' : 'Fold the Vault to this bar'}
+            onClick={() => vault.change({ folded: !folded })}
+          >
+            <Caret size={16} />
+          </button>
           <button className="icon" aria-label="Close Vault" title="Close the Vault (L)" onClick={() => vault.change({ open: false })}>
             <XIcon size={16} />
           </button>
@@ -117,14 +132,14 @@ export function Vault({ vault, entries, library, filters, onFiltersChange, recen
             if (e.key !== 'Enter' || section !== 'Spell') return
             e.preventDefault()
             const top = topSpell(entries, find)
-            if (top) actions.onPlace(top)
+            if (top) onPlace(top)
           }}
         />
         {section === 'Stat Block' && <LibraryFiltersPanel statBlocks={statBlocks} filters={filters.statBlocks} onChange={(statBlocks) => onFiltersChange((now) => ({ ...now, statBlocks }))} />}
         {section === 'Spell' && <SpellFiltersPanel spells={spells} filters={filters.spells} onChange={(spells) => onFiltersChange((now) => ({ ...now, spells }))} />}
       </div>
       {library?.error && <p className="small error vault-error">{library.error}</p>}
-      <Rows key={listed.section} entries={entries} library={library} {...listed} onFiltersChange={onFiltersChange} {...actions} />
+      <Rows key={listed.section} entries={entries} library={library} {...listed} onFiltersChange={onFiltersChange} onOpen={onOpen} onPlace={onPlace} onDrag={onDrag} />
     </FloatingBox>
   )
 }
@@ -201,15 +216,48 @@ const Rows = memo(function Rows({ entries, library, section, find, onFiltersChan
   )
 })
 
-/** Until the pointer moves or a second click is too late, clicks go through the Item windows: one just opened over the row leaves it the second click of a double click. */
-function awaitSecondClick(e: MouseEvent) {
-  const layer = e.currentTarget.closest('.item-windows')!
-  const from = { x: e.clientX, y: e.clientY }
+/**
+ * After a click on a row, takes the fast clicks that follow in the same place where the row is no longer under them: at the first
+ * the Vault may have folded, or the item's window opened over the row, and what is there now must not get them. Where the row is
+ * still there, it gets them itself. Until the pointer moves away.
+ *
+ * Whether a press belongs to a double click is up to the browser, which counts by its own time. That count comes only with the
+ * mousedown, after the pointerdown the Map listens to: that is held back, and given to what is there when it was a new click. A touch
+ * brings its mousedown only once the finger is up, too late for that, so for touch there is a time.
+ */
+function takeSecondClick(e: MouseEvent<HTMLElement>, onSecond: () => void) {
+  const row = e.currentTarget
+  const touch = (e.nativeEvent as PointerEvent).pointerType === 'touch'
   const over = new AbortController()
-  layer.classList.add('awaits-second-click')
-  const timer = setTimeout(() => over.abort(), DOUBLE_CLICK_MS)
-  over.signal.onabort = () => (clearTimeout(timer), layer.classList.remove('awaits-second-click'))
-  window.addEventListener('pointermove', (m) => pastDragThreshold(from, { x: m.clientX, y: m.clientY }) && over.abort(), { signal: over.signal, capture: true })
+  const away = (p: PointerEvent) => pastDragThreshold({ x: e.clientX, y: e.clientY }, { x: p.clientX, y: p.clientY })
+  const listen = <K extends keyof WindowEventMap>(type: K, on: (e: WindowEventMap[K]) => void) => window.addEventListener(type, on, { signal: over.signal, capture: true })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const stop = () => (clearTimeout(timer), over.abort())
+  const wait = () => void (touch && (timer = setTimeout(stop, DOUBLE_CLICK_MS)))
+  /** The press it took, until the next. */
+  let taken: PointerEvent | null = null
+  wait()
+  listen('pointermove', (m) => !m.buttons && away(m) && stop())
+  listen('pointercancel', stop)
+  listen('pointerdown', (d) => {
+    if (d.button !== 0 || away(d) || row.contains(d.target as Node)) return stop()
+    clearTimeout(timer)
+    taken = d
+    // Not prevented: then no mousedown would follow.
+    d.stopPropagation()
+  })
+  listen('mousedown', (d) => {
+    if (!taken || touch || d.detail > 1) return
+    stop()
+    taken.target!.dispatchEvent(new PointerEvent('pointerdown', taken))
+  })
+  for (const type of ['mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'] as const)
+    listen(type, (after) => {
+      if (!taken) return
+      after.preventDefault()
+      after.stopPropagation()
+    })
+  listen('click', () => taken && (onSecond(), wait()))
 }
 
 function Row({ row: { entry, title, about, builtIn, recent }, onOpen, onPlace, onDrag }: { row: VaultRow } & RowActions) {
@@ -229,9 +277,9 @@ function Row({ row: { entry, title, about, builtIn, recent }, onOpen, onPlace, o
         aria-label={`Open ${title}`}
         title={`${title}\n${about}\nClick to open it, double-click or Ctrl+click to keep it open${drags ? '. Drag it onto the Map to place one Token' : ''}`}
         onClick={(e) => {
-          const keep = e.ctrlKey || e.metaKey || e.detail > 1
-          if (!keep) awaitSecondClick(e)
-          onOpen(entry, { keep })
+          // Not for a key press on the row, which has no place.
+          if (e.detail > 0) takeSecondClick(e, () => onOpen(entry, { keep: true }))
+          onOpen(entry, { keep: e.ctrlKey || e.metaKey || e.detail > 1 })
         }}
       >
         <span className="name">{title}</span>

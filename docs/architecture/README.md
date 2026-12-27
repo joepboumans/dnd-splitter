@@ -783,7 +783,7 @@ Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
   `ItemWindows.tsx` (Item windows over the Map, one per Note, with the Notes drawer's `NoteView` and `useNoteFile`; or
   one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`), whose rules are in
-  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `Vault.tsx` (the Vault window in the same stack, #396: its rows, searched and filtered with core's rules for the Library, from `vaultSections.ts`, Place through
+  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `Vault.tsx` (the Vault window in the same stack, #396, which folds to its title bar, #400: its rows, searched and filtered with core's rules for the Library, from `vaultSections.ts`, Place through
   `App`, a dragged row dropped by `StatBlockDrop.tsx`), sharing its frame with them (`FloatingBox.tsx`), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
   `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and

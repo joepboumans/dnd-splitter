@@ -105,7 +105,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Vault, the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then the Vault, then what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Click outside Settings or File', action: 'Close it and nothing else: the click does nothing on the Map or in a panel. The Dock stays in reach: the same button closes it too, and another opens its own in its place' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
-      { keys: 'L', action: 'Open or close the Vault (also its button in the Dock at the top right): a window over the Map with all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All, a dot marking one with filters on; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
+      { keys: 'L', action: 'Open or close the Vault, or unfold it when it is folded (also its button in the Dock at the top right): a window over the Map with all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All, a dot marking one with filters on; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
+      { keys: 'Fold button (Vault)', action: 'Fold the Vault to its title bar, or unfold it, where it is; L and J unfold it too. In a window under 1600 px wide it folds by itself when you open an item from it, and the item opens right under its bar where it fits. Unfolding it moves no window' },
       { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item in the Reading window / in a window that is kept open' },
       { keys: 'Search and Filters (Vault)', action: 'Search the section that shows, or everything in All: Stat Blocks by name or type, Spells by name, shape, damage type or source, Lair Actions by name or what happens, Conditions by name or description. The best match of the name comes first. In All each kind shows its first few; Show more lists the rest. Stat Blocks and Spells have Filters, for their own section only; they last until the app restarts, also while the Vault is closed, and are not those of the Library drawer. Esc in the search clears it first' },
       { keys: 'Enter (Vault, Spell search)', action: 'In the Spells section, place the top result, as its Place does. With the search empty this Project’s recent Spells come first' },
@@ -113,7 +114,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Stat Block’s row onto the Map (Vault)', action: 'Place one Token where you drop it; a circle shows where it lands. Hold Shift as you drop it: Off-Grid. The tool in hand stays' },
       { keys: 'Esc (Vault)', action: 'Close the Reading window, then the Vault; windows kept open stay. While you place something, Esc ends only that' },
       { keys: 'Library button (Dock)', action: 'Open or close the Library drawer under the Dock, to make, edit, import and delete what the Vault lists. One thing at a time is open under the Dock; a selected Area covers it until you deselect it' },
-      { keys: 'J', action: 'Open or close the Notes drawer under the Dock (also its button there), or floating where you popped it out' },
+      { keys: 'J', action: 'Open or close the Notes drawer under the Dock (also its button there), or floating where you popped it out. It also unfolds a folded Vault' },
       { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in the Reading window, Shift+Enter in one that is kept open, Ctrl+Enter or Place places a Stat Block or Spell, Esc or a click outside closes. Works while editing a Note too' },
       { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note or Library item in the Reading window / in a window that is kept open, a Note at its heading, or at the line for a text hit; one already open comes to the front. A click on a row does as Enter, Shift+click or Ctrl+click as Shift+Enter' },
       { keys: 'Ctrl+Enter or Place (search)', action: 'Close the search and place the picked Stat Block or Spell, as Place in the Vault does: then click the Map, Esc cancels. On anything else Ctrl+Enter does nothing' },
@@ -418,7 +419,7 @@ export function App() {
   )
   const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]))
   const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes: saveItemWindows, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
-  const { toggle: toggleVault } = vault
+  const { toggle: toggleVault, unfold: unfoldVault } = vault
   /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
   const [projectSwitches, setProjectSwitches] = useState(0)
   /**
@@ -955,6 +956,7 @@ export function App() {
       } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
         toggleVault()
       } else if (e.key.toLowerCase() === 'j' && !ctrl && !e.altKey) {
+        unfoldVault()
         void toggleDrawer('notes')
       } else if (e.key.toLowerCase() === 't' && !ctrl && !e.altKey) {
         arrange(toggleTracker)
@@ -971,7 +973,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected, toggleDrawer, panelsRef, arrange, escCloses, closeByEsc, toggleVault])
+  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected, toggleDrawer, panelsRef, arrange, escCloses, closeByEsc, toggleVault, unfoldVault])
 
   useEffect(() => {
     if (!error) return
@@ -1102,7 +1104,7 @@ export function App() {
           )}
         </div>
         <ItemWindows state={itemWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} faded={tool === 'token' || tool === 'area' || !!dragged}>
-          {vault.open && <Vault vault={vault} entries={libraryRefs.entries} library={library} filters={vaultFilters} onFiltersChange={setVaultFilters} recentSpells={model?.recentSpells ?? []} onOpen={libraryRefs.open} onPlace={placeEntry} onDrag={setDraggedId} />}
+          {vault.open && <Vault vault={vault} entries={libraryRefs.entries} library={library} filters={vaultFilters} onFiltersChange={setVaultFilters} recentSpells={model?.recentSpells ?? []} onPlace={placeEntry} onDrag={setDraggedId} />}
         </ItemWindows>
         <div className="frame">
         {model && (panels.tracker.open || detail || model.combat) && (
