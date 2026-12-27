@@ -71,6 +71,7 @@ import { detailId, detailName, lowerPart } from './combatTabs'
 import { TurnBar } from './TurnBar'
 import { TurnBox } from './TurnBox'
 import { useCombatTabs } from './useCombatTabs'
+import { useSavedWindows } from './useSavedWindows'
 import { useSheetFolds } from './useSheetFolds'
 import { useNotesList } from './useNotesList'
 import { useNotesUndo } from './useNotesUndo'
@@ -105,7 +106,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Vault, the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open) or Pin on Map, clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then the Vault, then what is open under the Dock (On this Map or the Library), then removes an unselected Ruler. In the Library drawer it closes that at once, after anything open in it (a menu, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Click outside Settings or File', action: 'Close it and nothing else: the click does nothing on the Map or in a panel. The Dock stays in reach: the same button closes it too, and another opens its own in its place' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
-      { keys: 'L', action: 'Open or close the Vault, or unfold it when it is folded (also its button in the Dock at the top right): a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All, a dot marking one with filters on; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
+      { keys: 'L', action: 'Open or close the Vault, or unfold it when it is folded (also its button in the Dock at the top right): a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. The Project keeps where it is and what it shows, with your Item windows, for when you open it again. Its icons pick a section, or All, a dot marking one with filters on; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
       { keys: 'J', action: 'Open the Vault at your Notes, or go there from another section; close it when they show, or unfold it when it is folded. The Notes are the tree of your Notes folder; without one, Choose Notes folder there picks it' },
       { keys: 'Fold button (Vault)', action: 'Fold the Vault to its title bar, or unfold it, where it is; L and J unfold it too. In a window under 1600 px wide it folds by itself when you open an item from it, and the item opens right under its bar where it fits. Unfolding it moves no window' },
       { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, and any other file opens in its default app; the row clicked there keeps the focus, so F2, Del and Ctrl+Z are for the tree, unless the Vault folds: then the Note has it' },
@@ -138,7 +139,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, as Pin on Map does; the same Note can be pinned more than once. The Item windows fade meanwhile, so it can go under them' },
       { keys: 'Click / Ctrl+click / drag / right-click a Note Pin', action: 'Open its Note in the Reading window (or bring the Note’s window to the front, whole in view) / open it in a window that is kept open / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (the Reading window; Ctrl+click a window that is kept open), the eye (Show to players / Hide, after Send, like the Item window\'s) and Keep open (a window that is kept open). Show closes the Note\'s window' },
-      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there, or a PC\'s Character Sheet, to read; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot near the top right, clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window; in the Reading window also to the Notes opened there before), Open in Obsidian (in an Obsidian vault), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ go back and forward too: in the window you work in, else the one under the pointer; the keys, right after a click in the Notes tree, in the window that opened' },
+      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there, or a PC\'s Character Sheet, to read; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot near the top right, clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. All come back where you left them when you open the Project, also on another computer; a smaller window shows them moved and shrunk into view until you move or resize one yourself. Text you did not save does not come back, nor do the Notes you read before. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window; in the Reading window also to the Notes opened there before), Open in Obsidian (in an Obsidian vault), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ go back and forward too: in the window you work in, else the one under the pointer; the keys, right after a click in the Notes tree, in the window that opened' },
       { keys: 'Keep open or double-click the title bar (Item window)', action: 'Keep the window: the next item then opens beside it, and Esc on the Map leaves it. Click Keep open again to let the next item replace it' },
       { keys: 'Esc (Item window)', action: 'Close the Item window that has focus, kept open or not (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card. While you place something, or draw or drag on the Map, Esc ends only that and every window stays' },
       { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from the Vault, Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first.' },
@@ -339,6 +340,8 @@ export function App() {
   /** The Map view once ready, for the Note Pins drawn over it. */
   const [mapView, setMapView] = useState<MapView | null>(null)
   const [model, setModel] = useState<DmViewModel | null>(null)
+  /** Which of the Projects opened the model is of (`api.onDmModel`). */
+  const [opened, setOpened] = useState(0)
   const [status, setStatus] = useState<AppStatus | null>(null)
   const appearance = appearanceOf(status)
   /** The Theme as a colour being dragged in its editor would make it: for the DM View only, until it is saved (#423). */
@@ -414,28 +417,19 @@ export function App() {
     [],
   )
   const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]))
-  const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
+  const { leave: leaveItemWindows, leaveNotesFor, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
   const { toggle: toggleVault, openItem: openFromVault } = vault
-  /** Bumped after each switch of Project or Notes folder, which closes the Item windows. */
-  const [projectSwitches, setProjectSwitches] = useState(0)
   /**
-   * Switches Project or Notes folder with `action`, first asking about unsaved Note edits (#139), which would otherwise
-   * be lost or saved into the other folder.
+   * Switches Project with `action`, first asking about unsaved edits in the Item windows (#139), which would otherwise be
+   * lost or saved into the other Project's Notes folder.
    */
   const switchProject = useCallback(
     async (action: () => Promise<DispatchResponse>): Promise<DispatchResponse> => {
       if (!(await leaveItemWindows())) return { ok: true, result: { canceled: true } }
-      const r = await action()
-      if (r.ok && !r.result.canceled) setProjectSwitches((n) => n + 1)
-      return r
+      return action()
     },
     [leaveItemWindows],
   )
-  /** Asks for a Notes folder, from the Vault or Settings. */
-  const chooseNotesFolder = useCallback(async () => {
-    const r = await switchProject(() => api.chooseNotesFolder().then((r): DispatchResponse => (r.ok ? { ok: true, result: r.value ? {} : { canceled: true } } : r)))
-    if (!r.ok) setError(r.error)
-  }, [switchProject])
   /** The editor open in the Library drawer has unsaved edits. */
   const libraryUnsaved = useRef(false)
   const setLibraryUnsaved = useCallback((unsaved: boolean) => void (libraryUnsaved.current = unsaved), [])
@@ -463,13 +457,6 @@ export function App() {
   const closeShownNote = useCallback((path: string) => void closeItemWindows(path), [closeItemWindows])
   const modelRef = useRef(model)
   modelRef.current = model
-  // A switch of Project closes the Item windows. The new Project's model comes before its switch is counted.
-  const seenProjectSwitches = useRef(0)
-  useEffect(() => {
-    if (!model || seenProjectSwitches.current === projectSwitches) return
-    seenProjectSwitches.current = projectSwitches
-    setItemWindows(() => [])
-  }, [model, projectSwitches, setItemWindows])
   // A window with a Character Sheet goes with its PC, or with the sheet on it (#402).
   useEffect(() => {
     if (model) setItemWindows((ws) => closeGoneSheets(ws, model.pcs.filter((pc) => pc.sheet).map((pc) => pc.id)))
@@ -486,7 +473,17 @@ export function App() {
   const openNote = useCallback((path: string, how: Pick<OpenHow, 'keep' | 'target'>) => openItem({ path }, how), [openItem])
   /** Opens one from the Vault's tree, whose row keeps the focus while it is in sight: F2, Del and Ctrl+Z are the tree's right after the click. */
   const openFromTree = useCallback((path: string, { keep }: { keep: boolean }) => openFromVault({ path }, { keep, quiet: true }), [openFromVault])
-  const notesList = useNotesList(notesFolder, vault.open || openNotes.some(Boolean))
+  const notesList = useNotesList(notesFolder, vault.open || itemWindows.floating.waiting.length > 0 || openNotes.some(Boolean))
+  /** Asks for a Notes folder, from the Vault or Settings. The Notes that wait for one come back when it has them. */
+  const chooseNotesFolder = useCallback(
+    () =>
+      leaveNotesFor(async () => {
+        const r = await api.chooseNotesFolder()
+        if (!r.ok) setError(r.error)
+        return r.ok && !!r.value
+      }),
+    [leaveNotesFor],
+  )
   const notesUndo = useNotesUndo(notesFolder)
   const statusRef = useRef(status)
   statusRef.current = status
@@ -620,8 +617,9 @@ export function App() {
     })
     viewRef.current = view
     const unsubscribers = [
-      api.onDmModel((m) => {
+      api.onDmModel((m, opened) => {
         setModel(m)
+        setOpened(opened)
         arrange((now) => trackerAfterModel(now, { tokenCount: m.tokens.length }))
         view.setModel(m)
       }),
@@ -730,6 +728,7 @@ export function App() {
     }),
     [library, openItem],
   )
+  useSavedWindows(itemWindows, { model, opened, notes: notesList, entries: libraryRefs.entries, onLibraryRead: setLibrary })
   // Leaving the Place Token tool drops the picked Stat Block, leaving Pin on Map the picked Note.
   useEffect(() => {
     if (tool !== 'token') setPlacing(null)
@@ -779,7 +778,7 @@ export function App() {
   useEffect(() => {
     setPinning(null)
     setTool((now) => (now === 'notePin' ? 'select' : now))
-  }, [projectSwitches, notesFolder])
+  }, [opened, notesFolder])
   /** The Note or image the DM drags from the Vault's tree, onto the Map or a folder. */
   const [draggedNote, setDraggedNote] = useState<string | null>(null)
   const onNoteMoved = useCallback(

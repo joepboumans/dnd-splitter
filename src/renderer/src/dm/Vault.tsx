@@ -103,6 +103,7 @@ export function Vault({ vault, entries, library, notes, filters, onFiltersChange
       least={folded ? { ...VAULT_LEAST, h: VAULT_BAR } : VAULT_LEAST}
       room={room}
       z={vault.z}
+      quiet={vault.quiet}
       onUsed={vault.toFront}
       onPlace={(box) => vault.change({ box: folded ? { ...box, h: place.h } : box })}
       barTitle="Drag to move"

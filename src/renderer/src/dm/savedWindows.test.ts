@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest'
+import type { LibraryEntry } from '../../../core/libraryRefs'
+import type { SavedItemWindow, WindowArrangement } from '../../../core/windowArrangement'
+import type { Room } from './freeArea'
+import { currentNote } from './noteHistory'
+import { focusItemWindow, openItemWindow, topItemWindow } from './itemWindowList'
+import { arrangementOf, bringBackLibraryItems, bringBackNotes, NO_FLOATING, openedArrangement, setNotesAside, stackTop, type Floating } from './savedWindows'
+
+/** A DM View of 1920x1080 without panels. */
+const room: Room = { window: { width: 1920, height: 1080 }, top: 0, panels: [], wishedCorner: { x: 1910, y: 20 } }
+const box = (x: number) => ({ x, y: 80, width: 400, height: 500 })
+const note = (path: string, kept = true): SavedItemWindow => ({ item: { path }, box: box(100), kept })
+const goblin: SavedItemWindow = { item: { kind: 'Stat Block', id: 'goblin', name: 'Goblin' }, box: box(300), kept: true }
+const sheet: SavedItemWindow = { item: { kind: 'Character Sheet', id: 'pc-1' }, box: box(500), kept: true }
+const saved = (windows: SavedItemWindow[], above = 0): WindowArrangement => ({ vault: { open: true, folded: true, section: 'Spell', box: { x: 9, y: 70, width: 330, height: 560 }, above }, windows })
+const statBlock = (id: string, name: string) => ({ kind: 'Stat Block', id, name }) as LibraryEntry
+const goblins = [statBlock('goblin', 'Goblin')]
+
+const open = (windows: SavedItemWindow[], { above = 0, pcs = ['pc-1'], now = NO_FLOATING }: { above?: number; pcs?: string[]; now?: Floating } = {}) => openedArrangement(now, saved(windows, above), pcs)
+/** What shows, from the bottom of the stack up; `Vault` for the Vault window. */
+const stack = ({ windows, vault }: Floating) =>
+  [...windows.map((w) => ({ name: w.item?.id ?? currentNote(w.history)!, z: w.z })), { name: 'Vault', z: vault.z }].sort((a, b) => a.z - b.z).map((w) => w.name)
+/** Opens a Note as the DM does. */
+const read = (now: Floating, path: string, keep = false): Floating => ({ ...now, windows: openItemWindow(now.windows, { path }, { room: room, keep, vaultZ: stackTop(now) }) })
+
+describe('the window arrangement of the Project that opens (#401)', () => {
+  it('round-trips: the items, places, sizes, order with the Vault window among them, and which are kept open', () => {
+    const arrangement = saved([note('Cave.md'), goblin, sheet, note('Bob.md', false)], 2)
+    const back = bringBackLibraryItems(bringBackNotes(open(arrangement.windows, { above: 2 }), ['Bob.md', 'Cave.md']), goblins)
+
+    expect(stack(back)).toEqual(['Cave.md', 'goblin', 'Vault', 'pc-1', 'Bob.md'])
+    expect(back.waiting).toEqual([])
+    expect(arrangementOf(back, new Map())).toEqual(arrangement)
+  })
+
+  it('a Character Sheet is there at once; a Note waits for its folder and a Library item for the Library, still saved as they were', () => {
+    const arrangement = saved([note('Cave.md'), goblin, sheet])
+    const now = open(arrangement.windows)
+    expect(stack(now)).toEqual(['Vault', 'pc-1'])
+    expect(arrangementOf(now, new Map())).toEqual(arrangement)
+    expect(stack(bringBackNotes(now, ['Cave.md']))).toEqual(['Vault', 'Cave.md', 'pc-1'])
+  })
+
+  it('leaves out what is gone: a Note, a Library item, a Character Sheet', () => {
+    const now = bringBackLibraryItems(bringBackNotes(open([note('Cave.md'), note('Bob.md'), goblin, sheet], { pcs: [] }), ['Bob.md']), [statBlock('orc', 'Orc')])
+    expect(stack(now)).toEqual(['Vault', 'Bob.md'])
+    expect(arrangementOf(now, new Map()).windows).toEqual([note('Bob.md')])
+  })
+
+  it('finds a Library item by its id, then by kind and name, as its id can differ on another computer', () => {
+    const at = (entries: LibraryEntry[]) => bringBackLibraryItems(open([goblin]), entries).windows.map((w) => w.item?.id)
+    const spell = { kind: 'Spell', id: 'goblin', name: 'Goblin' } as LibraryEntry
+    expect(at([statBlock('g2', 'Goblin'), statBlock('goblin', 'Goblin Boss')])).toEqual(['goblin'])
+    expect(at([spell, statBlock('g2', 'goblin')])).toEqual(['g2'])
+    expect(at([spell])).toEqual([])
+  })
+
+  it('saves a Library item with the name it has now', () => {
+    const now = bringBackLibraryItems(open([goblin]), goblins)
+    expect(arrangementOf(now, new Map([['Stat Block goblin', 'Goblin King']])).windows[0].item).toEqual({ kind: 'Stat Block', id: 'goblin', name: 'Goblin King' })
+  })
+
+  it('no window or Vault that comes back takes the focus, and each is new to the screen', () => {
+    const before = read(read(NO_FLOATING, 'Old.md', true), 'Older.md', true)
+    const now = bringBackLibraryItems(bringBackNotes(open([note('Cave.md'), goblin, sheet], { now: before }), ['Cave.md']), goblins)
+    expect(stack(now)).toEqual(['Vault', 'Cave.md', 'goblin', 'pc-1'])
+    expect(now.vault.quiet).toBe(true)
+    expect(now.windows.every((w) => w.quiet)).toBe(true)
+    const ids = [...before.windows, ...now.windows].map((w) => w.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('what the DM opens while windows wait goes on top of them, and is the Reading window from then on', () => {
+    let now = read(open([note('Cave.md', false), sheet]), 'Bob.md')
+    now = bringBackNotes(now, ['Cave.md', 'Bob.md'])
+    expect(stack(now)).toEqual(['Vault', 'Cave.md', 'pc-1', 'Bob.md'])
+    expect(now.windows.filter((w) => !w.kept).map((w) => currentNote(w.history))).toEqual(['Bob.md'])
+    expect(new Set(now.windows.map((w) => w.id)).size).toBe(3)
+    // One window per item, also when the DM opened it before it came back.
+    expect(stack(bringBackNotes(read(open([note('Cave.md')]), 'Cave.md'), ['Cave.md']))).toEqual(['Vault', 'Cave.md'])
+  })
+})
+
+describe('while the Notes folder can’t be found (#401)', () => {
+  it('its windows are not shown but stay saved, and come back with the folder in their places', () => {
+    const arrangement = saved([note('Cave.md'), goblin, note('Bob.md', false)], 1)
+    const shown = bringBackLibraryItems(bringBackNotes(open(arrangement.windows, { above: 1 }), ['Cave.md', 'Bob.md']), goblins)
+    const gone = setNotesAside(shown, new Set())
+    expect(stack(gone)).toEqual(['Vault', 'goblin'])
+    expect(arrangementOf(gone, new Map())).toEqual(arrangement)
+    expect(stack(bringBackNotes(gone, ['Cave.md', 'Bob.md']))).toEqual(stack(shown))
+  })
+
+  it('a Note with unsaved edits stays', () => {
+    const shown = bringBackNotes(open([note('Cave.md'), note('Bob.md')]), ['Cave.md', 'Bob.md'])
+    const [cave] = shown.windows
+    expect(stack(setNotesAside(shown, new Set([cave.id])))).toEqual(['Vault', 'Cave.md'])
+    expect(setNotesAside(open([sheet]), new Set()).windows).toHaveLength(1)
+  })
+
+  it('a click on a shown window or the Vault window still brings it on top', () => {
+    const now = open([sheet, note('Cave.md')], { above: 1 })
+    const z = stackTop(now)
+    const clicked = { ...now, windows: focusItemWindow(now.windows, now.windows[0].id, z) }
+    expect(topItemWindow(clicked.windows, stackTop(clicked))?.item?.id).toBe('pc-1')
+    expect(stack(bringBackNotes(clicked, ['Cave.md']))).toEqual(['Vault', 'Cave.md', 'pc-1'])
+  })
+})

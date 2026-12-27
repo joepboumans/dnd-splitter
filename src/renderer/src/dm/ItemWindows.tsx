@@ -31,8 +31,6 @@ import {
   stepItemWindow,
   stepOf,
   toggleKept,
-  topItemWindow,
-  topZ,
   type ItemWindow,
   type LibraryItem,
   type NoteTarget,
@@ -43,11 +41,12 @@ import { FloatingBox } from './FloatingBox'
 import { useFloatingRoom } from './floatingRoom'
 import { freeAreaNow, roomNow } from './freeArea'
 import { closeLinkPreview } from './noteEmbeds'
+import { NO_FLOATING, stackTop, type Floating } from './savedWindows'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
 import type { NotesList } from './useNotesList'
-import { CLOSED_VAULT, VAULT_FOLDS_UNDER, firstVaultBox, toggledSection, type VaultSection, type VaultWindow } from './vaultSections'
+import { VAULT_FOLDS_UNDER, firstVaultBox, toggledSection, type VaultSection, type VaultWindow } from './vaultSections'
 
 const UNSAVED = 'This Note has edits you have not saved.'
 const unsavedItem = (kind: string) => `This ${kind} has edits you have not saved. Leave it without saving?`
@@ -64,13 +63,8 @@ function saveAll(saves: ((() => Promise<boolean>) | null)[]) {
   }
 }
 
-/** The windows floating over the Map: one stack. */
-interface Floating {
-  windows: ItemWindow[]
-  vault: VaultWindow
-}
 /** The Vault changed and brought on top. */
-const raiseVault = (now: Floating, to: Partial<VaultWindow> = {}): Floating => ({ ...now, vault: { ...now.vault, ...to, z: topZ(now.windows, now.vault.z) + 1 } })
+const raiseVault = (now: Floating, to: Partial<VaultWindow> = {}): Floating => ({ ...now, vault: { ...now.vault, ...to, z: stackTop(now) + 1, quiet: false } })
 
 const unsavedIn = (w: ItemWindow) => (w.item ? unsavedItem(w.item.kind) : UNSAVED)
 
@@ -79,19 +73,20 @@ const unsavedIn = (w: ItemWindow) => (w.item ? unsavedItem(w.item.kind) : UNSAVE
  * What is open, and every way to open, change and close one that asks about unsaved edits. `mapTakesEsc` says whether an Esc inside a window goes to the Map (`escapeTakenBy`).
  */
 export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
-  const [{ windows, vault }, setFloating] = useState<Floating>({ windows: [], vault: CLOSED_VAULT })
-  /** Changes the Item windows; `vaultZ` is the Vault's place in the stack. */
+  const [floating, setFloating] = useState(NO_FLOATING)
+  const { windows, vault } = floating
+  /** Changes the Item windows; `vaultZ` is the place in the stack of the Vault, or of a window that waits above it. */
   const setWindows = useCallback(
     (change: (ws: ItemWindow[], vaultZ: number) => ItemWindow[]) =>
       setFloating((now) => {
-        const windows = change(now.windows, now.vault.z)
+        const windows = change(now.windows, stackTop({ ...now, windows: [] }))
         return windows === now.windows ? now : { ...now, windows }
       }),
     [],
   )
   const changeVault = useCallback((to: Partial<VaultWindow>) => setFloating((now) => ({ ...now, vault: { ...now.vault, ...to } })), [])
   const vaultToFront = useCallback(
-    () => setFloating((now) => (topItemWindow(now.windows, now.vault.z) ? raiseVault(now) : now)),
+    () => setFloating((now) => (now.vault.z < stackTop(now) ? raiseVault(now) : now)),
     [],
   )
   const toggleVault = useCallback((section?: VaultSection) => {
@@ -102,10 +97,20 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     })
   }, [])
   const unsaved = useRef<Unsaved>(new Map())
-  /** Before a switch of Project or Notes folder, which closes them all; until it does, a window's edits still count as unsaved. */
+  /** Before a switch of Project, which takes them all; until it does, a window's edits still count as unsaved. */
   const leave = useCallback(async () => !unsaved.current.size || leaveUnsaved(ask, UNSAVED, saveAll([...unsaved.current.values()])), [ask])
   const windowsRef = useRef(windows)
   windowsRef.current = windows
+  /** Switches Notes folder with `pick`, which says whether the DM picked one: that closes the open Notes, first asking about their unsaved edits. */
+  const leaveNotesFor = useCallback(
+    async (pick: () => Promise<boolean>) => {
+      const notes = windowsRef.current.filter((w) => !w.item)
+      const edits = notes.flatMap((w) => unsaved.current.get(w.id) ?? [])
+      if (edits.length && !(await leaveUnsaved(ask, UNSAVED, saveAll(edits)))) return
+      if (await pick()) setWindows((ws) => ws.filter((w) => !notes.some((n) => n.id === w.id)))
+    },
+    [ask, setWindows],
+  )
   const vaultOpen = useRef(vault.open)
   vaultOpen.current = vault.open
   const open = useCallback((what: OpenItem, { underVault, ...how }: Omit<OpenHow, 'unsaved' | 'room' | 'vaultZ'> & { underVault?: boolean }) => {
@@ -177,7 +182,7 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     [ask, setWindows],
   )
   const vaultState = useMemo<VaultState>(() => ({ ...vault, change: changeVault, toFront: vaultToFront, toggle: toggleVault, openItem: openFromVault }), [vault, changeVault, vaultToFront, toggleVault, openFromVault])
-  return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
+  return { floating, setFloating, windows, setWindows, unsaved: unsaved.current, leave, leaveNotesFor, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
 }
 /** The Vault window as it is now, and what changes it: all that `Vault` needs of the stack it shares with the Item windows. */
 export interface VaultState extends VaultWindow {
@@ -275,7 +280,7 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
  * The Item windows floating over the DM Map: each shows one Note as one live view (#298), moves by its header,
  * resizes by its corner and closes; links open in the same window (with Back and Forward), Ctrl+click in one that is kept
  * open. The next opened item replaces the Reading window, the one that is not kept (`openItemWindow`).
- * Or one Library item (#337), its card and the Library drawer's editor; or a PC's Character Sheet, to read (#402). DM-only and never saved with the Project.
+ * Or one Library item (#337), its card and the Library drawer's editor; or a PC's Character Sheet, to read (#402). DM-only, and saved with the Project (#401, `useSavedWindows`).
  */
 export function ItemWindows({ state, folder, notes, library, pcs, onLibraryChange, ask, onError, onFilesAdded, headerActions, faded, children }: {
   state: ItemWindowsState

@@ -29,6 +29,7 @@ import { converterById } from '../core/converters'
 import { pdfName, type SheetChange } from '../core/characterSheet'
 import { type ClashChoice, parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
+import type { WindowArrangement } from '../core/windowArrangement'
 import { build } from '../../package.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
 import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
@@ -68,6 +69,8 @@ const relaunching = relaunchThroughXWayland()
 const AUTOSAVE_DELAY_MS = 800
 
 let session = new Session()
+/** Counts the Projects opened, for the DM View to know the one it draws from the one before. */
+let openedProjects = 0
 let filePath: string | null = null
 /** Where an unsaved Project autosaves. Each unsaved Project gets its own file, so none overwrites another. */
 let recoveryFile: string | null = null
@@ -120,7 +123,7 @@ function rememberProject(path: string) {
 
 function broadcast() {
   if (dmWindow && !dmWindow.isDestroyed()) {
-    dmWindow.webContents.send(IPC.dmModel, session.dmModel())
+    dmWindow.webContents.send(IPC.dmModel, session.dmModel(), openedProjects)
   }
   sendPlayerModel()
   sendStatus()
@@ -181,6 +184,7 @@ function replaceSession(next: Session, path: string | null) {
   useLibraryArt(next)
   autosaver.flush()
   session = next
+  openedProjects++
   filePath = path
   watchNotes([])
   recoveryFile = null
@@ -407,6 +411,15 @@ function registerIpc() {
     } catch (error) {
       return { ok: false, error: (error as Error).message }
     }
+  })
+
+  // The DM View has them already and players never get them, so no model is sent.
+  ipcMain.handle(IPC.arrangeWindows, (_event, opened: unknown, arrangement: WindowArrangement) => {
+    if (opened !== openedProjects) return
+    session.dispatch({ type: 'arrangeWindows', arrangement })
+    const waited = autosaver.pending
+    autosaver.schedule()
+    if (!waited) sendStatus()
   })
 
   ipcMain.handle(

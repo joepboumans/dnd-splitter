@@ -16,6 +16,8 @@ export const ITEM_WINDOW_LEAST = { w: 280, h: 180 }
 export interface LibraryItem {
   kind: LibraryKind
   id: string
+  /** Its name when its window came back with the Project (#401); the Library's is the one it has now. */
+  name?: string
 }
 
 /** A PC's Character Sheet an Item window shows (#402), by the PC's id: no item of the Vault. */
@@ -44,7 +46,7 @@ export interface ItemWindow {
   z: number
   /** The heading the link that opened it names, or the line (from 1) the search found, to scroll to: a new object each time. */
   heading?: NoteTarget
-  /** It came to the front without taking the focus, which stays on the row of the Notes tree the DM clicked. */
+  /** It came to the front without taking the focus, which stays on the row of the Notes tree the DM clicked, or where it was when the window came back with its Project (#401). */
   quiet?: boolean
 }
 

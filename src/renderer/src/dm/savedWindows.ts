@@ -1,0 +1,104 @@
+// The windows floating over the Map as the Project saves them (`WindowArrangement`, #401), and how they come back when it
+// is opened. Pure; useItemWindows holds the state and useSavedWindows.ts brings the windows back and saves them.
+import type { LibraryEntry } from '../../../core/libraryRefs'
+import type { SavedItem, WindowArrangement } from '../../../core/windowArrangement'
+import type { ItemWindow } from './itemWindowList'
+import { currentNote, EMPTY_HISTORY, openInHistory } from './noteHistory'
+import { CLOSED_VAULT, type VaultWindow } from './vaultSections'
+
+/** The windows floating over the Map: one stack. */
+export interface Floating {
+  windows: ItemWindow[]
+  /**
+   * Those not shown, as the Notes folder or the Library is not read yet or can't be found. They keep their place in the
+   * stack and are saved with the others.
+   */
+  waiting: ItemWindow[]
+  vault: VaultWindow
+}
+
+export const NO_FLOATING: Floating = { windows: [], waiting: [], vault: CLOSED_VAULT }
+
+const highest = (ws: readonly ItemWindow[], of: (w: ItemWindow) => number) => Math.max(0, ...ws.map(of))
+/** The highest place in the stack, of a window that waits too: what opens now goes above that. */
+export const stackTop = ({ windows, waiting, vault }: Floating) => Math.max(vault.z, highest([...windows, ...waiting], (w) => w.z))
+
+/** The key of a Library item in a map of names (`arrangementOf`). */
+export const itemKey = ({ kind, id }: { kind: string; id: string }) => `${kind} ${id}`
+
+const savedItem = ({ item, history }: ItemWindow, names: ReadonlyMap<string, string>): SavedItem => {
+  if (!item) return { path: currentNote(history)! }
+  return item.kind === 'Character Sheet' ? { kind: item.kind, id: item.id } : { kind: item.kind, id: item.id, name: names.get(itemKey(item)) ?? item.name ?? item.id }
+}
+
+/** What to save. `names` holds the names the Library's items have now, by `itemKey`. */
+export function arrangementOf({ windows, waiting, vault }: Floating, names: ReadonlyMap<string, string>): WindowArrangement {
+  const stack = [...windows, ...waiting].sort((a, b) => a.z - b.z)
+  const { open, folded, section, box } = vault
+  return {
+    vault: { open, folded, section, box: box && { x: box.x, y: box.y, width: box.w, height: box.h }, above: stack.filter((w) => w.z < vault.z).length },
+    windows: stack.map((w) => ({ item: savedItem(w, names), box: { ...w.at, ...w.size }, kept: w.kept })),
+  }
+}
+
+/**
+ * The windows of the Project that was opened, in place of those of the one before. The Vault window and the Character Sheets,
+ * whose PCs are `pcIds`, are there at once; the others wait until their folder is read (`bringBackNotes`, `bringBackLibraryItems`).
+ */
+export function openedArrangement(before: Floating, { vault, windows }: WindowArrangement, pcIds: readonly string[]): Floating {
+  // Ids go on from the last Project's, so nothing of a window there stays in one here.
+  const id = highest([...before.windows, ...before.waiting], (w) => w.id) + 1
+  const back = windows.map(({ item, box: { x, y, width, height }, kept }, i): ItemWindow => ({
+    id: id + i,
+    ...('path' in item ? { history: openInHistory(EMPTY_HISTORY, item.path) } : { history: EMPTY_HISTORY, item }),
+    kept,
+    at: { x, y },
+    size: { width, height },
+    z: i < vault.above ? i + 1 : i + 2,
+    quiet: true,
+  }))
+  const isSheet = (w: ItemWindow) => w.item?.kind === 'Character Sheet'
+  const { open, folded, section, box } = vault
+  return {
+    windows: back.filter((w) => isSheet(w) && pcIds.includes(w.item!.id)),
+    waiting: back.filter((w) => !isSheet(w)),
+    vault: { open, folded, section, box: box && { x: box.x, y: box.y, w: box.width, h: box.height }, z: vault.above + 1, quiet: true },
+  }
+}
+
+const sameItem = (a: ItemWindow, b: ItemWindow) => (a.item ? a.item.kind === b.item?.kind && a.item.id === b.item.id : !b.item && currentNote(a.history) === currentNote(b.history))
+
+/** Brings back the `returning` ones of those that wait, as `found` finds them; one it does not find, or that the DM opened meanwhile, is left out. */
+function bringBack(now: Floating, returning: (w: ItemWindow) => boolean, found: (w: ItemWindow) => ItemWindow | null): Floating {
+  if (!now.waiting.some(returning)) return now
+  let id = highest([...now.windows, ...now.waiting], (w) => w.id)
+  const windows = [...now.windows]
+  for (const waited of now.waiting.filter(returning)) {
+    const back = found(waited)
+    if (!back || windows.some((w) => sameItem(w, back))) continue
+    // There is one Reading window: the one the DM opened since.
+    windows.push({ ...back, id: ++id, kept: back.kept || windows.some((w) => !w.kept), quiet: true })
+  }
+  return { ...now, windows, waiting: now.waiting.filter((w) => !returning(w)) }
+}
+
+/** The Notes folder was read: the Notes among its files (`paths`) come back. */
+export function bringBackNotes(now: Floating, paths: readonly string[]): Floating {
+  return bringBack(now, (w) => !w.item, (w) => (paths.includes(currentNote(w.history)!) ? w : null))
+}
+
+/** The Library was read: its items come back, each found by its id, else by kind and name. */
+export function bringBackLibraryItems(now: Floating, entries: readonly LibraryEntry[]): Floating {
+  return bringBack(now, (w) => !!w.item, (w) => {
+    const { kind, id, name } = w.item as { kind: string; id: string; name?: string }
+    const ofKind = entries.filter((e) => e.kind === kind)
+    const entry = ofKind.find((e) => e.id === id) ?? ofKind.find((e) => e.name.toLowerCase() === name?.toLowerCase())
+    return entry ? { ...w, item: { kind: entry.kind, id: entry.id, name: entry.name } } : null
+  })
+}
+
+/** The Notes folder can't be found any more: its windows wait for it, but not those with `unsaved` edits, which would be lost. */
+export function setNotesAside(now: Floating, unsaved: ReadonlySet<number>): Floating {
+  const aside = now.windows.filter((w) => !w.item && !unsaved.has(w.id))
+  return aside.length ? { ...now, windows: now.windows.filter((w) => !aside.includes(w)), waiting: [...now.waiting, ...aside] } : now
+}
