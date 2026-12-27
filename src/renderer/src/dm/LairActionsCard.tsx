@@ -1,11 +1,10 @@
 import { ArrowDownIcon, ArrowUpIcon, ListPlusIcon, PencilSimpleIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { LairActions } from '../../../core/libraryLairActions'
-import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { useDirty } from './dialogs'
-import { EditorField } from './StatBlockEditor'
+import { EditorField, EditorForm, type EditorProps } from './EditorForm'
 
 type Action = LairActions['actions'][number]
 
@@ -56,13 +55,7 @@ export function LairActionList({ actions }: { actions: readonly Action[] }) {
 }
 
 /** Makes or edits Lair Actions: the name, and actions added, edited, removed and reordered. */
-export function LairActionsEditor({ entry, onSaved, onCancel, onDirtyChange }: {
-  entry: LairActions | null
-  onSaved: (library: LibraryView, id: string) => void
-  onCancel: () => void
-  /** Whether the name or actions differ from those it started with, typed or changed with a button. */
-  onDirtyChange?: (dirty: boolean) => void
-}) {
+export function LairActionsEditor({ entry, update, onSaved, onCancel, onDirtyChange }: EditorProps & { entry: LairActions | null }) {
   const [name, setName] = useState(entry?.name ?? '')
   const [actions, setActions] = useState<Action[]>(entry?.actions ?? [{ name: '', text: '' }])
   const [started] = useState(() => JSON.stringify({ name, actions }))
@@ -80,21 +73,13 @@ export function LairActionsEditor({ entry, onSaved, onCancel, onDirtyChange }: {
 
   const save = async () => {
     const fields = { name, actions }
-    const response = entry ? await api.library({ type: 'updateLairActions', id: entry.id, lairActions: fields }) : await api.library({ type: 'createLairActions', lairActions: fields })
+    const response = update ? await api.library({ type: 'updateLairActions', id: update, lairActions: fields }) : await api.library({ type: 'createLairActions', lairActions: fields })
     if (response.ok) onSaved(response.library, response.id)
     else setSaveError(response.error)
   }
 
   return (
-    <form
-      className="stat-block-editor"
-      aria-label={entry ? `Edit ${entry.name}` : 'New Lair Actions'}
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (!problem) void save()
-      }}
-    >
-      {entry && <h3>{`Edit ${entry.name}`}</h3>}
+    <EditorForm label={entry ? `Edit ${entry.name}` : 'New Lair Actions'} isNew={!entry} problem={problem} error={saveError} onSave={() => void save()} onCancel={onCancel}>
       <EditorField label="Name">
         <input aria-label="Name" value={name} placeholder="Such as Haunted Crypt" onChange={(e) => setName(e.target.value)} />
       </EditorField>
@@ -118,20 +103,6 @@ export function LairActionsEditor({ entry, onSaved, onCancel, onDirtyChange }: {
       <button type="button" className="small" onClick={() => setActions((list) => [...list, { name: '', text: '' }])}>
         <PlusIcon size={12} /> Add action
       </button>
-      {problem && (
-        <p className="small error" role="alert">
-          {problem}
-        </p>
-      )}
-      {saveError && <p className="small error">{saveError}</p>}
-      <div className="row">
-        <button type="submit" className="primary" disabled={!!problem}>
-          Save
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </EditorForm>
   )
 }

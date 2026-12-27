@@ -3,11 +3,11 @@ import { useState } from 'react'
 import { fillTemplate } from '../../../core/featureTemplates'
 import { FEATURE_SECTIONS, type FeatureSection } from '../../../core/library'
 import { validateFeatureTemplate, type LibraryFeatureTemplate } from '../../../core/libraryFeatureTemplates'
-import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { useDirty } from './dialogs'
-import { EditorField, SECTION_LABELS } from './StatBlockEditor'
+import { EditorField, EditorForm, type EditorProps } from './EditorForm'
+import { SECTION_LABELS } from './StatBlockEditor'
 
 /** The monster a template is previewed on while it is written, as it is not added to one yet. */
 const EXAMPLE = { name: 'Monster', abilities: { str: 16, dex: 14, con: 14, int: 10, wis: 12, cha: 10 }, challenge: '2' }
@@ -35,7 +35,7 @@ export function FeatureTemplateDetails({ template, onEdit, onDelete }: { templat
 }
 
 /** Makes a Feature Template, or edits one. */
-export function FeatureTemplateEditor({ template, onSaved, onCancel, onDirtyChange }: { template: LibraryFeatureTemplate | null; onSaved: (library: LibraryView, id: string) => void; onCancel: () => void; onDirtyChange: (dirty: boolean) => void }) {
+export function FeatureTemplateEditor({ template, update, onSaved, onCancel, onDirtyChange }: EditorProps & { template: LibraryFeatureTemplate | null }) {
   const [name, setName] = useState(template?.name ?? '')
   const [section, setSection] = useState<FeatureSection>(template?.section ?? 'actions')
   const [text, setText] = useState(template?.template ?? '')
@@ -48,22 +48,13 @@ export function FeatureTemplateEditor({ template, onSaved, onCancel, onDirtyChan
 
   const save = async () => {
     if (typeof checked === 'string') return
-    const response = await api.library({ type: 'saveFeatureTemplate', index: template?.index ?? null, entry: checked })
-    // A new one goes to the end of the list.
-    if (response.ok) onSaved(response.library, String(template?.index ?? Math.max(...response.library.featureTemplates.map((t) => t.index))))
+    const response = await api.library({ type: 'saveFeatureTemplate', id: update, entry: checked })
+    if (response.ok) onSaved(response.library, response.id)
     else setSaveError(response.error)
   }
 
   return (
-    <form
-      className="stat-block-editor"
-      aria-label={label}
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save()
-      }}
-    >
-      {template && <h3>{label}</h3>}
+    <EditorForm label={label} isNew={!template} problem={typeof checked === 'string' ? checked : null} error={saveError} onSave={() => void save()} onCancel={onCancel}>
       <EditorField label="Name">
         <input aria-label="Template name" value={name} onChange={(e) => setName(e.target.value)} />
       </EditorField>
@@ -90,20 +81,6 @@ export function FeatureTemplateEditor({ template, onSaved, onCancel, onDirtyChan
           {fillTemplate(text, EXAMPLE)}
         </p>
       )}
-      {typeof checked === 'string' && (
-        <p className="small error" role="alert">
-          {checked}
-        </p>
-      )}
-      {saveError && <p className="small error">{saveError}</p>}
-      <div className="row">
-        <button type="submit" className="primary" disabled={typeof checked === 'string'}>
-          Save
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </EditorForm>
   )
 }

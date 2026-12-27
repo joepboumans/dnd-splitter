@@ -325,22 +325,14 @@ describe('a window with a new item, which is not in the Library yet (#398)', () 
 })
 
 describe('the windows of Library items that go', () => {
-  const template = (id: string) => ({ kind: 'Feature Template', id }) as const
   const keep = (...items: OpenItem[]) => items.reduce<ItemWindow[]>((ws, what) => openItemWindow(ws, what, { room, keep: true, vaultZ }), [])
 
   it('the one of a deleted item closes, and no other', () => {
     expect(shown(closeDeletedItem(keep(goblin, spell, note('Cave.md')), goblin))).toEqual(['g1', 'Cave.md'])
   })
 
-  it('Feature Templates, known by their place in the list, stay with their own after one before them is deleted', () => {
-    const three = keep(template('0'), template('1'), template('2'), goblin)
-    const left = closeDeletedItem(three, template('1'))
-    expect(shown(left)).toEqual(['0', '1', 'g1'])
-    expect(left[1].id).toBe(three[2].id)
-  })
-
-  it('with another Library, those of new items and Feature Templates close: they are no items of it', () => {
-    const ws = keep({ kind: 'Spell', id: null }, template('0'), goblin, note('Cave.md'), sheet('pc'))
+  it('with another Library, those of new items close: they were for the one that went', () => {
+    const ws = keep({ kind: 'Spell', id: null }, goblin, note('Cave.md'), sheet('pc'))
     expect(shown(closeOnLibrarySwitch(ws))).toEqual(['g1', 'Cave.md', 'pc'])
   })
 })

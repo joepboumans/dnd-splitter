@@ -8,6 +8,7 @@ import { blankDraft, draftFromStatBlock, statBlockFromDraft, type StatBlockDraft
 import type { LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { useDirty } from './dialogs'
+import { EditorField, EditorForm, type EditorProps } from './EditorForm'
 import { SIZE_NAMES } from './StatBlockView'
 import { prepareTokenImage } from './tokenImage'
 
@@ -43,21 +44,21 @@ interface PickedImage {
 export function StatBlockEditor({
   statBlock,
   library,
+  update,
   onLibraryChange,
+  onSavedInPart,
   onSaved,
   onCancel,
   onDirtyChange,
-}: {
+}: EditorProps & {
   /** The Stat Block to edit, or null for a new one. */
   statBlock: LibraryStatBlockView | null
   /** The whole Library, whose Features and Feature Templates "Add from Library…" offers (ADR-0019). */
   library: LibraryView
   /** A change made from the editor that leaves it open, such as "Save as template". */
   onLibraryChange: (library: LibraryView) => void
-  onSaved: (library: LibraryView, id: string) => void
-  onCancel: () => void
-  /** Whether the draft differs from the Stat Block it started from, typed or changed with a button. */
-  onDirtyChange?: (dirty: boolean) => void
+  /** It is in the Library now, as `id`, but its picked Token Image is not: the editor stays, to save again. */
+  onSavedInPart: (library: LibraryView, id: string) => void
 }) {
   const [draft, setDraft] = useState<StatBlockDraft>(() => (statBlock ? draftFromStatBlock(statBlock) : blankDraft()))
   const [picked, setPicked] = useState<PickedImage | null>(null)
@@ -92,12 +93,15 @@ export function StatBlockEditor({
     setBusy(true)
     setSaveError(null)
     try {
-      const response = statBlock ? await api.library({ type: 'updateStatBlock', statBlockId: statBlock.id, statBlock: result.statBlock }) : await api.library({ type: 'createStatBlock', statBlock: result.statBlock })
+      const response = update ? await api.library({ type: 'updateStatBlock', statBlockId: update, statBlock: result.statBlock }) : await api.library({ type: 'createStatBlock', statBlock: result.statBlock })
       if (!response.ok) throw new Error(response.error)
       let library = response.library
       if (picked) {
         const stored = await api.storeLibraryImage(response.id, picked.webp)
-        if (!stored.ok) throw new Error(`Saved, but the Token Image was not: ${stored.error}`)
+        if (!stored.ok) {
+          onSavedInPart(library, response.id)
+          throw new Error(`Saved, but the Token Image was not: ${stored.error}`)
+        }
         library = stored.library
       }
       onSaved(library, response.id)
@@ -115,15 +119,7 @@ export function StatBlockEditor({
   )
 
   return (
-    <form
-      className="stat-block-editor"
-      aria-label={statBlock ? `Edit ${statBlock.name}` : 'New Stat Block'}
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save()
-      }}
-    >
-      {statBlock && <h3>{`Edit ${statBlock.name}`}</h3>}
+    <EditorForm label={statBlock ? `Edit ${statBlock.name}` : 'New Stat Block'} isNew={!statBlock} problem={result.ok ? null : result.error} error={saveError} saveOff={busy} onSave={() => void save()} onCancel={onCancel}>
       {text('Name', 'name')}
       <EditorField label="Size">
         <select aria-label="Size" value={draft.size} onChange={(e) => set({ size: e.target.value as StatBlockDraft['size'] })}>
@@ -195,7 +191,7 @@ export function StatBlockEditor({
                 setPicking(null)
               }}
               onSaveTemplate={async (template) => {
-                const response = await api.library({ type: 'saveFeatureTemplate', index: null, entry: template })
+                const response = await api.library({ type: 'saveFeatureTemplate', id: null, entry: template })
                 if (!response.ok) return response.error
                 onLibraryChange(response.library)
                 return null
@@ -247,31 +243,7 @@ export function StatBlockEditor({
         <textarea aria-label="Notes" rows={3} value={draft.text} onChange={(e) => set({ text: e.target.value })} />
       </label>
 
-      {!result.ok && (
-        <p className="small error" role="alert">
-          {result.error}
-        </p>
-      )}
-      {saveError && <p className="small error">{saveError}</p>}
-      <div className="row">
-        <button type="submit" className="primary" disabled={!result.ok || busy}>
-          Save
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  )
-}
-
-/** One labelled field of a Library editor (a Stat Block's or a Spell's). */
-export function EditorField({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="field editor-field">
-      <span>{label}</span>
-      {children}
-    </div>
+    </EditorForm>
   )
 }
 

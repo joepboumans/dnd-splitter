@@ -30,7 +30,7 @@ import {
   withStatBlockImage,
   type StatBlock,
 } from '../core/library'
-import { addFeatureTemplate, deleteFeatureTemplate, readFeatureTemplates, updateFeatureTemplate } from '../core/libraryFeatureTemplates'
+import { addFeatureTemplate, deleteFeatureTemplate, featureTemplateId, readFeatureTemplates, updateFeatureTemplate, validateFeatureTemplate, type FeatureTemplate } from '../core/libraryFeatureTemplates'
 import { addLairActions, deleteLairActions, readLairActions, updateLairActions } from '../core/libraryLairActions'
 import {
   addCustomCondition,
@@ -210,7 +210,7 @@ export class LibraryStore {
 
   /**
    * Makes one Library edit from the DM View (see `LibraryCommand`), written at once. Returns the id of the Stat
-   * Block, Spell or Lair Actions it made or changed, else null. Throws, writing nothing, on an edit it refuses.
+   * Block, Spell, Lair Actions or Feature Template it made or changed, else null. Throws, writing nothing, on an edit it refuses.
    */
   apply(command: LibraryCommand): string | null {
     // `?.`: the DM View is a renderer, so its message is checked here, not trusted.
@@ -245,10 +245,9 @@ export class LibraryStore {
         this.deleteLairActions(command.id)
         return null
       case 'saveFeatureTemplate':
-        this.saveFeatureTemplate(command.index, command.entry)
-        return null
+        return this.saveFeatureTemplate(command.id, command.entry)
       case 'deleteFeatureTemplate':
-        this.deleteFeatureTemplate(command.index)
+        this.deleteFeatureTemplate(command.id)
         return null
       case 'addCustomCondition':
         this.addCustomCondition(command.entry)
@@ -348,15 +347,16 @@ export class LibraryStore {
     this.writeJson(deleteLairActions(this.readJson(), id))
   }
 
-  /** Adds a Feature Template (ADR-0019), or replaces the one at `index`; throws, writing nothing, when it is invalid. */
-  saveFeatureTemplate(index: number | null, fields: unknown) {
+  /** Adds a Feature Template (ADR-0019), or replaces the one with `id`, and returns its id from now on; throws, writing nothing, when it is invalid or not there as it was. */
+  saveFeatureTemplate(id: string | null, fields: unknown): string {
     const json = this.readJson()
-    this.writeJson(index === null ? addFeatureTemplate(json, fields) : updateFeatureTemplate(json, index, fields))
+    this.writeJson(id === null ? addFeatureTemplate(json, fields) : updateFeatureTemplate(json, id, fields))
+    return featureTemplateId(validateFeatureTemplate(fields) as FeatureTemplate)
   }
 
   /** Removes a Feature Template; monsters that used it keep their own copy. */
-  deleteFeatureTemplate(index: number) {
-    this.writeJson(deleteFeatureTemplate(this.readJson(), index))
+  deleteFeatureTemplate(id: string) {
+    this.writeJson(deleteFeatureTemplate(this.readJson(), id))
   }
 
   /** Saves a new Custom Condition (ADR-0025); throws, writing nothing, when it has no name or the name is taken. */

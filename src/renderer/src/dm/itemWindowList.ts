@@ -24,7 +24,7 @@ export const unsavedItem = (kind: string) => `${kind === 'Lair Actions' ? 'These
 /** A Library item an Item window shows (#337). */
 export interface LibraryItem {
   kind: ItemKind
-  /** Null for a new item, until it is saved; a Feature Template's place in the Library's list, a Marker Texture's damage type. */
+  /** Null for a new item, until it is saved; a Feature Template's id (`featureTemplateId`), a Marker Texture's damage type. */
   id: string | null
 }
 
@@ -195,11 +195,8 @@ export function closeGoneSheets(ws: ItemWindow[], pcIds: string[]): ItemWindow[]
 export const showSavedItem = (ws: ItemWindow[], id: number, itemId: string): ItemWindow[] =>
   ws.map((w) => (w.id === id && w.item ? { ...w, item: { ...w.item, id: itemId } } : w))
 
-/** After `item` was deleted from the Library: its window closes. The Feature Templates after a deleted one each move up a place. */
-export const closeDeletedItem = (ws: ItemWindow[], item: LibraryItem): ItemWindow[] =>
-  ws
-    .filter((w) => !shows(w, item))
-    .map((w) => (item.kind === 'Feature Template' && w.item?.kind === item.kind && Number(w.item.id) > Number(item.id) ? { ...w, item: { ...w.item, id: String(Number(w.item.id) - 1) } } : w))
+/** After `item` was deleted from the Library: its window closes. */
+export const closeDeletedItem = (ws: ItemWindow[], item: LibraryItem): ItemWindow[] => ws.filter((w) => !shows(w, item))
 
-/** After the DM chose another Library: a new item was for the one that went, and a Feature Template's place names another one there. */
-export const closeOnLibrarySwitch = (ws: ItemWindow[]): ItemWindow[] => ws.filter((w) => !w.item || (w.item.id !== null && w.item.kind !== 'Feature Template'))
+/** After the DM chose another Library: a new item was for the one that went. */
+export const closeOnLibrarySwitch = (ws: ItemWindow[]): ItemWindow[] => ws.filter((w) => !w.item || w.item.id !== null)

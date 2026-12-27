@@ -201,10 +201,10 @@ export type LibraryCommand =
   /** Replaces Lair Actions' name and actions, keeping their id and any unknown fields. */
   | { type: 'updateLairActions'; id: string; lairActions: Omit<LairActions, 'id'> }
   | { type: 'deleteLairActions'; id: string }
-  /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one at `index` in the file's list. */
-  | { type: 'saveFeatureTemplate'; index: number | null; entry: FeatureTemplate }
-  | { type: 'deleteFeatureTemplate'; index: number }
-  /** Saves a new Custom Condition (ADR-0025) to the Library; a name already there (ignoring case) is refused. */
+  /** Adds one of the DM's own Feature Templates (ADR-0019), or replaces the one with `id` (`featureTemplateId`), which then has another. */
+  | { type: 'saveFeatureTemplate'; id: string | null; entry: FeatureTemplate }
+  | { type: 'deleteFeatureTemplate'; id: string }
+  /** Saves a new Custom Condition (ADR-0025) to the Library; a name already there (ignoring case), or of a 5e condition, is refused. */
   | { type: 'addCustomCondition'; entry: CustomCondition }
   /** Sets the description of the Library's Custom Condition called `name`; empty takes it off. */
   | { type: 'updateCustomCondition'; name: string; description: string }
@@ -224,8 +224,8 @@ export type LibraryCommand =
   /** Goes back to the upload the Library keeps for a damage type (`LibraryView.keptUploads`, #447), on both screens at once. */
   | { type: 'chooseKeptUpload'; damageType: DamageType }
 
-/** The Library edits that answer with the id of the Stat Block, Spell or Lair Actions they made or changed. */
-export type LibraryEditWithId = 'createStatBlock' | 'updateStatBlock' | 'duplicateStatBlock' | 'createSpell' | 'updateSpell' | 'createLairActions' | 'updateLairActions'
+/** The Library edits that answer with the id of the Stat Block, Spell, Lair Actions or Feature Template they made or changed. */
+export type LibraryEditWithId = 'createStatBlock' | 'updateStatBlock' | 'duplicateStatBlock' | 'createSpell' | 'updateSpell' | 'createLairActions' | 'updateLairActions' | 'saveFeatureTemplate'
 
 export type DispatchResponse = { ok: true; result: CommandResult } | { ok: false; error: string }
 
@@ -292,7 +292,7 @@ export interface DndSplitterApi {
   libraryImage(statBlockId: string): Promise<BytesResponse>
   /**
    * Makes one Library edit (see `LibraryCommand`) and answers with the Library after it; edits that make or change a
-   * Stat Block, Spell or Lair Actions also answer with its id.
+   * Stat Block, Spell, Lair Actions or Feature Template also answer with its id.
    */
   library<C extends LibraryCommand>(command: C): Promise<C['type'] extends LibraryEditWithId ? LibraryEditResponse : LibraryResponse>
   /** After a Project opens (ADR-0036): what it added to the Library, and the clashes the DM resolves. */

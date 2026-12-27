@@ -396,7 +396,7 @@ function TemplateRows({ library, query, onOpen }: { library: LibraryView; query:
         {found.map((t) => (
           <li key={t.index}>
             <PuzzlePieceIcon size={14} className="muted" aria-hidden />
-            <RowButton title={t.name} about={SECTION_LABELS[t.section]} onOpen={(how) => onOpen({ kind: 'Feature Template', id: String(t.index) }, how)} />
+            <RowButton title={t.name} about={SECTION_LABELS[t.section]} onOpen={(how) => onOpen({ kind: 'Feature Template', id: t.id }, how)} />
           </li>
         ))}
       </ul>

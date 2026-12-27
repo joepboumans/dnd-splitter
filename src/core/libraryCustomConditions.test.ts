@@ -25,6 +25,11 @@ describe("the Library's Custom Conditions", () => {
     expect(() => addCustomCondition(json, { name: '  ' })).toThrow()
   })
 
+  it('refuses the name of a 5e condition or the Concentrating mark, as the Conditions box does', () => {
+    expect(() => addCustomCondition(library(), { name: ' poisoned ' })).toThrow('"Poisoned" is a 5e condition')
+    expect(() => addCustomCondition(library(), { name: 'Concentrating' })).toThrow('"Concentrating" is a mark of its own')
+  })
+
   it('edits a description by name, or takes it off when left empty', () => {
     const json = addCustomCondition(library(), { name: 'Hexed', description: 'Cursed' })
     const edited = updateCustomCondition(json, 'hexed', 'Cursed by Kaelen')

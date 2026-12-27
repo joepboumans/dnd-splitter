@@ -60,6 +60,16 @@ export function customConditionKey(name: string): string {
   return name.trim().toLowerCase()
 }
 
+/** Why a new Custom Condition can't be called `name`: a 5e condition, one of the `saved` ones or the Concentrating mark is. Null when it can. */
+export function takenConditionName(name: string, saved: readonly CustomCondition[]): string | null {
+  const key = customConditionKey(name)
+  const fiveE = FIVE_E_CONDITIONS.find((id) => customConditionKey(fiveELabel(id)) === key)
+  if (fiveE) return `"${fiveELabel(fiveE)}" is a 5e condition`
+  if (key === 'concentrating') return '"Concentrating" is a mark of its own'
+  const custom = saved.find((c) => customConditionKey(c.name) === key)
+  return custom ? `"${custom.name}" is already a Custom Condition` : null
+}
+
 /**
  * A Condition on one Combatant: a 5e condition, a Custom Condition (with the Project's copy of its description) or a
  * free-text tag (DM-only), ending at `ends` if set.

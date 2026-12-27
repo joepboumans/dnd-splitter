@@ -203,8 +203,8 @@ describe('the supporting items of the Vault (#398)', () => {
 
   it('finds Feature Templates by name and text, the best name first; all of them in the file’s order without a search', () => {
     const templates = [
-      { index: 0, name: 'Tail', section: 'actions' as const, template: 'A bite of the tail: {atk:str} to hit.' },
-      { index: 2, name: 'Bite', section: 'actions' as const, template: '{atk:str} to hit.' },
+      { index: 0, id: 'tail', name: 'Tail', section: 'actions' as const, template: 'A bite of the tail: {atk:str} to hit.' },
+      { index: 2, id: 'bite', name: 'Bite', section: 'actions' as const, template: '{atk:str} to hit.' },
     ]
     expect(foundTemplates(templates, '').map((t) => t.name)).toEqual(['Tail', 'Bite'])
     expect(foundTemplates(templates, 'bite').map((t) => t.name)).toEqual(['Bite', 'Tail'])
