@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { apart, box, inside, windowBox } from './boxes'
-import { aboveHotbar, combatColumn, dock, hotbar, openLibrary, openNotes, pickTool, readUnsent, sendBox, sendWarning, setDetailsWidth, tableZoom, underDock } from './dmPanels'
+import { aboveHotbar, closeLibrary, combatColumn, dock, hotbar, openLibrary, openNotes, pickTool, readUnsent, sendBox, sendWarning, setDetailsWidth, tableZoom, underDock } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, showTableViewWindow, startCombat, unsent, windowFor, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -200,7 +200,7 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
         await openLibrary(dm)
         await standsOpen(text, `${name}, with options and the Library`)
         await save(dm, `${name}-library-${size[0]}`)
-        await dm.keyboard.press('l')
+        await closeLibrary(dm)
         await pickTool(dm, 'Select')
       }
       await tableZoom(dm).out.click()

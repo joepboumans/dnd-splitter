@@ -29,8 +29,8 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
 - `LibraryStore`: `load`, `apply(command)`, add / update / delete per kind, `importFiles`, `exportFile`,
   `takeInProject` and `resolveClashes` (Project intake), images, Condition Icons and Marker Textures.
 - Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`. The DM
-  picks it in the Library drawer (`src/renderer/src/dm/LibraryDrawer.tsx:215`) or on the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx:8`),
-  which also opens it (`dm:open-folder`, `src/main/index.ts:862`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:445`), which first
+  picks it in the Library drawer (`src/renderer/src/dm/LibraryDrawer.tsx:198`) or on the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx:8`),
+  which also opens it (`dm:open-folder`, `src/main/index.ts:862`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:461`), which first
   asks about unsaved edits in the drawer and in the Item windows with a Library item.
 - Import cycle: `library.ts` ↔ `libraryLairActions.ts`.
 - Filters and search: `searchStatBlocks`, `filterStatBlocks`, `LibraryFilters` (ADR-0023).
@@ -50,6 +50,7 @@ Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:483`, `:529`, `:78
 
 - **Hits:** `docs/library-schema.md` and `LIBRARY_SCHEMA_VERSION` for a shape change, `src/main/libraryStore.ts`, the
   `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryDrawer.tsx`, `src/renderer/src/dm/settingsPages.tsx` (its folder),
+  what the Vault window lists (`src/core/libraryRefs.ts`, `src/renderer/src/dm/vaultSections.ts`),
   `src/core/library.test.ts`,
   `src/main/libraryStore.test.ts`.
 - **Does not hit:** placed Tokens, which keep their own Stat Block copies. It does reach open Projects through
@@ -59,7 +60,7 @@ Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:483`, `:529`, `:78
 
 | Surface | Role |
 |---|---|
-| DM View | Library drawer, Item windows, imports, exports |
+| DM View | Vault window, Library drawer, Item windows, imports, exports |
 | the Library folder | read and written by main; the DM may edit it by hand |
 | outside: hand edits | unknown fields are kept; a newer `schemaVersion` refuses the file |
 

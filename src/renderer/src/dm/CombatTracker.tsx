@@ -116,7 +116,7 @@ export function CombatTracker({ model, dispatch, selection, setSelection, onShow
       </ol>
       {rows.length === 0 && (
         <p className="muted small tracker-empty">
-          {combat ? 'Nobody is in the turn order. Add a Token or PC from Not in combat below.' : 'Place Tokens from the Library (L) or add a PC; they are listed here.'}
+          {combat ? 'Nobody is in the turn order. Add a Token or PC from Not in combat below.' : 'Place Tokens from the Vault (L) or add a PC; they are listed here.'}
         </p>
       )}
       {combat && notInCombat.length > 0 && (

@@ -54,7 +54,7 @@ export function showSelectedAreas(now: PanelArrangement, selected: boolean): Pan
   return { ...now, area: selected ? 'front' : null }
 }
 
-/** L, J, a drawer's button, its ✕ and Esc: closes a drawer that shows, else opens it, in the other one's place. */
+/** J, a drawer's button, its ✕ and Esc: closes a drawer that shows, else opens it, in the other one's place. */
 export function toggleDrawer(now: PanelArrangement, drawer: Drawer): PanelArrangement {
   const shows = now.drawer === drawer && (docked(now) === null || underDock(now) === drawer)
   return shows ? { ...now, drawer: null } : openDrawer(now, drawer)

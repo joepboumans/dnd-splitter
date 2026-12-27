@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { libraryDrawer, notesDrawer, panelButton, pickTool, selectedDetails, toolButton } from './dmPanels'
+import { closeLibrary, libraryDrawer, notesDrawer, openLibrary, panelButton, pickTool, selectedDetails, toolButton } from './dmPanels'
 import { clickMap, mapPoint, openNarrowCombatTracker, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -35,7 +35,7 @@ test('Esc closes the Library: from inside it at once, a search cleared first; fr
     const { feet } = await arena(dm)
     const { library } = drawers(dm)
 
-    await dm.keyboard.press('l')
+    await openLibrary(dm)
     const search = library.getByRole('searchbox', { name: 'Search the Library' })
     await search.fill('gob')
     await dm.keyboard.press('Escape')
@@ -45,7 +45,7 @@ test('Esc closes the Library: from inside it at once, a search cleared first; fr
     await expect(library).toBeHidden()
 
     // A Ruler and a selected Token.
-    await dm.keyboard.press('l')
+    await openLibrary(dm)
     await expect(library).toBeVisible()
     const measure = async () => {
       await dm.keyboard.press('r')
@@ -73,7 +73,7 @@ test('Esc closes the Library: from inside it at once, a search cleared first; fr
     await expect.poll(feet).toBeNull()
 
     // A selected Ruler goes before the Library, and an Esc held down does one thing.
-    await dm.keyboard.press('l')
+    await openLibrary(dm)
     await expect(library).toBeVisible()
     await measure()
     await dm.keyboard.down('Escape')
@@ -96,7 +96,7 @@ test('Esc while aiming a Spell picked from the Library cancels the aim, and the 
   withApp(async (_app, dm) => {
     await arena(dm)
     const { library } = drawers(dm)
-    await dm.keyboard.press('l')
+    await openLibrary(dm)
     await library.getByRole('tab', { name: 'Spells' }).click()
     const search = library.getByRole('searchbox', { name: 'Spell search' })
     for (const pick of ['Enter', 'Place']) {
@@ -110,24 +110,23 @@ test('Esc while aiming a Spell picked from the Library cancels the aim, and the 
       await expect(search).toHaveValue('Fireball')
       await dm.keyboard.press('Escape')
       await expect(library).toBeHidden()
-      await dm.keyboard.press('l')
+      await openLibrary(dm)
       await expect(library).toBeVisible()
     }
   }))
 
-test('an unsaved Library draft is asked about by Esc, L, J, the Dock and the ✕; Cancel keeps it', () =>
+test('an unsaved Library draft is asked about by Esc, J, the Dock and the ✕; Cancel keeps it', () =>
   withApp(async (_app, dm) => {
     await arena(dm)
     const { library, notes, question } = drawers(dm)
     const name = library.getByRole('textbox', { name: 'Name', exact: true })
     const blur = () => library.getByRole('heading', { name: 'Library', exact: true }).click()
-    await dm.keyboard.press('l')
+    await openLibrary(dm)
     await library.getByRole('button', { name: 'New Stat Block' }).click()
     await name.fill('Bugbear')
     const ways: [string, () => Promise<void>][] = [
       ['Esc in a field', () => name.press('Escape')],
       ['Esc', async () => (await blur(), dm.keyboard.press('Escape'))],
-      ['L', async () => (await blur(), dm.keyboard.press('l'))],
       ['J', async () => (await blur(), dm.keyboard.press('j'))],
       ['the Library button', () => panelButton(dm, 'Library').click()],
       ['the Notes button', () => panelButton(dm, 'Notes').click()],
@@ -146,8 +145,8 @@ test('an unsaved Library draft is asked about by Esc, L, J, the Dock and the ✕
     await question.getByRole('button', { name: 'Leave without saving' }).click()
     await expect(library).toBeHidden()
     // Nothing left to ask about.
-    await dm.keyboard.press('l')
-    await dm.keyboard.press('l')
+    await openLibrary(dm)
+    await closeLibrary(dm)
     await expect(library).toBeHidden()
     await expect(question).toHaveCount(0)
   }))
@@ -161,7 +160,7 @@ test('every kind of unsaved draft in the Library is asked about before it closes
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
     }, texture)
     const { library, question } = drawers(dm)
-    await dm.keyboard.press('l')
+    await openLibrary(dm)
     const tab = (name: string) => library.getByRole('tab', { name }).click()
     const asks = async (what: string) => {
       await panelButton(dm, 'Library').click()
@@ -206,7 +205,7 @@ test('a Note opened from its pin beside an unsaved Library draft asks nothing an
       }, folder)
       const { library, question } = drawers(dm)
       const cave = dm.getByRole('dialog', { name: 'Item window Cave' })
-      await dm.keyboard.press('l')
+      await openLibrary(dm)
       await library.getByRole('button', { name: 'New Stat Block' }).click()
       await library.getByRole('textbox', { name: 'Name', exact: true }).fill('Bugbear')
       await dm.getByRole('button', { name: 'Note Pin Cave' }).click()

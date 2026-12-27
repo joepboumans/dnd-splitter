@@ -10,6 +10,7 @@ import { FilterChips } from './LibraryFiltersPanel'
 import { markerColour } from './mapColoursContext'
 import { SpellEditor } from './SpellEditor'
 import { spellSummary } from './spellSearch'
+import { SkippedEntries } from './SkippedEntries'
 
 /**
  * The Library drawer's Spells tab (ADR-0031): every Spell, built-in SRD 5.1 and the Library's own, with the Spell
@@ -103,21 +104,7 @@ export function LibrarySpellsTab({
           )
         })}
       </ul>
-      {library.spellErrors.length > 0 && (
-        <details className="small">
-          <summary className="error">
-            {library.spellErrors.length} Spell{library.spellErrors.length === 1 ? '' : 's'} skipped
-          </summary>
-          <ul className="list compact">
-            {library.spellErrors.map((e) => (
-              <li key={e.index}>
-                <span>{e.label}</span>
-                <span className="muted">{e.message}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <SkippedEntries errors={library.spellErrors} one="Spell" />
       {selected && (
         <SpellDetails
           spell={selected}

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { libraryDrawer, notesDrawer, openNotes, panelButton } from './dmPanels'
+import { notesDrawer, openNotes, panelButton, vaultWindow } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -44,8 +44,8 @@ test('the DM opens a Note as one live view, follows a wikilink, types a heading,
       await expect(editor.getByRole('heading', { level: 2 })).toContainText('Debts')
       await editor.press('Enter')
       await editor.pressSequentially('Owes Lila 5 gp.')
-      // L types into the Note rather than opening the Library.
-      await expect(libraryDrawer(dm)).toHaveCount(0)
+      // L types into the Note rather than opening the Vault.
+      await expect(vaultWindow(dm)).toHaveCount(0)
       await editor.press('Control+s')
       // The file stays plain Markdown, changed only where the DM edited: the double space and the list stay as written.
       await expect.poll(() => readFileSync(join(folder, 'NPCs', 'Bob the Barkeep.md'), 'utf8')).toBe('# Bob\n\nSells  ale.\n\n- [x] Pay Bob\n- [x] Meet Bob\n## Debts\nOwes Lila 5 gp.')

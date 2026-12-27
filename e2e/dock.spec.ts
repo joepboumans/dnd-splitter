@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, right } from './boxes'
 import {
-  aboveHotbar, areasList, combatColumn, dock, effectMarkersList, filePopup, helpDialog, hotbar, libraryDrawer, notesDrawer, onThisMap, openAreas, openLibrary, openNotes, openOnThisMap,
-  openTableViewSettings, panelButton, pickTool, selectArea, selectedArea, selectedAreas, sendBox, settingsPopup, toolOptions, underDock,
+  aboveHotbar, areasList, combatColumn, dock, effectMarkersList, helpDialog, hotbar, libraryDrawer, notesDrawer, onThisMap, openAreas, openLibrary, openNotes, openOnThisMap, openTableViewSettings, panelButton,
+  pickTool, selectArea, selectedArea, selectedAreas, sendBox, toolOptions, underDock, vaultWindow, filePopup, settingsPopup,
 } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen } from './pixels'
@@ -18,7 +18,7 @@ const SIZES = [[1280, 800], [1910, 1070]] as const
 const PANEL = 'rgb(24, 24, 37)'
 const ACCENT = 'rgb(203, 166, 247)'
 const goblin = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' } as const
-const NAMES = ['On this Map', 'Combat Tracker', 'Library', 'Notes', 'Settings', 'File', 'Help'] as const
+const NAMES = ['On this Map', 'Combat Tracker', 'Vault', 'Library', 'Notes', 'Settings', 'File', 'Help'] as const
 
 const inner = (dm: Page) => dm.evaluate(() => ({ width: innerWidth, height: innerHeight }))
 const tabs = (dm: Page) => dm.locator('.map-tabs')
@@ -122,7 +122,7 @@ for (const size of SIZES)
       // T, L, J and ? too.
       const at = await barePoint(dm)
       await dm.mouse.click(at.x, at.y)
-      for (const [key, name, place] of [['t', 'Combat Tracker', tracker(dm)], ['l', 'Library', libraryDrawer(dm)], ['j', 'Notes', notesDrawer(dm)], ['?', 'Help', helpDialog(dm)]] as const) {
+      for (const [key, name, place] of [['t', 'Combat Tracker', tracker(dm)], ['l', 'Vault', vaultWindow(dm)], ['j', 'Notes', notesDrawer(dm)], ['?', 'Help', helpDialog(dm)]] as const) {
         await dm.keyboard.press(key)
         await expect(place).toBeVisible()
         expect(await pressed(dm)).toEqual([name])

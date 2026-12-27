@@ -30,6 +30,9 @@ import { formatHelp } from './noteCommands'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectRuler, selectMarker, selectPc, selectToken, type Selection } from './selectTool'
 import { matchPicked } from './tools/stackPick'
 import type { Placing } from './tools'
+import { placeTokenCommand } from './tools/token'
+import { prepareLibraryImages } from './libraryImages'
+import { StatBlockDrop } from './StatBlockDrop'
 import { LibraryRefsContext, LibrarySpellsContext, PlaceEffectContext, PlaceSheetSpellContext, type LibraryRefs, type PlaceEffect, type PlaceSheetSpell, type PlacingEffect } from './placeEffect'
 import { AnimationsContext } from './animations'
 import { NO_TEXTURES, SpellTexturesContext } from './SpellEditor'
@@ -75,10 +78,17 @@ import { useCombatTabs } from './useCombatTabs'
 import { useSheetFolds } from './useSheetFolds'
 import { useTurnFolds } from './useTurnFolds'
 import { MapTabs } from './MapTabs'
+import { Vault } from './Vault'
 import { SendBox } from './SendBox'
 import { intakeMessage, ResolveDuplicatesDialog } from './ResolveDuplicates'
 import { hotbarPlace, MARGIN } from './hotbarPlace'
 import { sendBoxState } from './sendBoxRules'
+
+/** A Stat Block of the Library to place Tokens of, with its Token Image when that is ready. */
+async function withTokenImage(statBlock: LibraryStatBlockView): Promise<Placing> {
+  const image = statBlock.imageState === 'ready' ? await api.libraryImage(statBlock.id) : null
+  return { statBlock, ...(image?.ok ? { tokenImage: image.bytes } : {}) }
+}
 
 /**
  * The help overlay's list. Tool keys come from the list of tools; everything else is written here, next to the keyboard
@@ -92,14 +102,19 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog, Settings or File open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo, like the first button in the Hotbar at the bottom of the Map (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo, like the button beside it (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Vault, the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then the Vault, then what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Click outside Settings or File', action: 'Close it and nothing else: the click does nothing on the Map or in a panel. The Dock stays in reach: the same button closes it too, and another opens its own in its place' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
-      { keys: 'L', action: 'Open or close the Library under the Dock at the top right (also its button there). One thing at a time is open under the Dock; a selected Area covers it until you deselect it' },
+      { keys: 'L', action: 'Open or close the Vault (also its button in the Dock at the top right): a window over the Map with all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
+      { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item in the Reading window / in a window that is kept open' },
+      { keys: 'Place on a row (Vault)', action: 'Place a Stat Block or Spell: then click the Map, for a Stat Block as often as you want Tokens; Esc stops. Meanwhile the Vault and the Item windows fade, and clicks go through them to the Map' },
+      { keys: 'Drag a Stat Block’s row onto the Map (Vault)', action: 'Place one Token where you drop it; a circle shows where it lands. Hold Shift as you drop it: Off-Grid. The tool in hand stays' },
+      { keys: 'Esc (Vault)', action: 'Close the Reading window, then the Vault; windows kept open stay. While you place something, Esc ends only that' },
+      { keys: 'Library button (Dock)', action: 'Open or close the Library drawer under the Dock, to make, edit, import and delete what the Vault lists. One thing at a time is open under the Dock; a selected Area covers it until you deselect it' },
       { keys: 'J', action: 'Open or close the Notes drawer under the Dock (also its button there), or floating where you popped it out' },
       { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in the Reading window, Shift+Enter in one that is kept open, Ctrl+Enter or Place places a Stat Block or Spell, Esc or a click outside closes. Works while editing a Note too' },
       { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note or Library item in the Reading window / in a window that is kept open, a Note at its heading, or at the line for a text hit; one already open comes to the front. A click on a row does as Enter, Shift+click or Ctrl+click as Shift+Enter' },
-      { keys: 'Ctrl+Enter or Place (search)', action: 'Close the search and place the picked Stat Block or Spell, as Place in the Library drawer does: then click the Map, Esc cancels. On anything else Ctrl+Enter does nothing' },
+      { keys: 'Ctrl+Enter or Place (search)', action: 'Close the search and place the picked Stat Block or Spell, as Place in the Vault does: then click the Map, Esc cancels. On anything else Ctrl+Enter does nothing' },
       { keys: 'Tab (search)', action: 'Switch the search between Headings and All text (text covers Notes only); the choice is kept for next time' },
       { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or an Item window, from anywhere on the DM View except an open dialog' },
       { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
@@ -121,10 +136,10 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
       { keys: 'Click / Ctrl+click / drag / right-click a Note Pin', action: 'Open its Note in the Reading window, beside the pin when there was none yet (or bring the Note’s window to the front) / open it in a window that is kept open / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (the Reading window; Ctrl+click a window that is kept open), the eye (Show to players / Hide, after Send, like the Item window\'s) and Keep open (a window that is kept open). Show closes the Note\'s window' },
-      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. The window you last used is on top. Drag its title bar to move it, its corner to resize it; the buttons go Back and Forward (past Notes open in another window), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ work over a Note' },
+      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, its corner to resize it; the buttons go Back and Forward (past Notes open in another window), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ work over a Note' },
       { keys: 'Keep open or double-click the title bar (Item window)', action: 'Keep the window: the next item then opens beside it, and Esc on the Map leaves it. Click Keep open again to let the next item replace it' },
       { keys: 'Esc (Item window)', action: 'Close the Item window that has focus, kept open or not (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card. While you place something, or draw or drag on the Map, Esc ends only that and every window stays' },
-      { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first. A new window opens down and to the right of one already in its place' },
+      { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from the Vault, Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first. A new window opens down and to the right of one already in its place' },
       { keys: 'Click a link / Ctrl+click a link (Item window)', action: 'Open the linked Note in the same window (Back returns) / in a window that is kept open. A Note already open in another window comes to the front there' },
       { keys: 'Show to players / Hide (Item window header)', action: 'Show the Note or image in the Table View window as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
       { keys: 'Show HP and AC (shown card on the Map)', action: 'Next to Hide on a shown card whose Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
@@ -240,13 +255,13 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Drag (Ruler)', action: 'Measure a distance; each end snaps to the nearest Square centre, corner or edge midpoint. Every second diagonal Square counts 10 ft, and a started Square counts whole; players see it at once, over Fog too, with a bar every 15 ft. Shift: Off-Grid, in a straight line to 0.1 ft. Then you are back in Select with the Ruler selected; a new one replaces it' },
       { keys: 'Drag its end / its line (Select)', action: 'Change its length and direction (click the Ruler first to select it) / move all of it in half Squares. Shift: Off-Grid' },
-      { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, and an unselected one once it has nothing else to do and no Reading window or drawer to close; opening another Map also removes it' },
+      { keys: 'Delete / Backspace, or its ✕', action: 'Remove the selected Ruler. Esc does too, and an unselected one once it has nothing else to do and no Reading window, Vault or drawer to close; opening another Map also removes it' },
     ],
   },
   {
     title: 'Tokens',
     rows: [
-      { keys: 'Place (Library)', action: 'Pick a Stat Block to place Tokens of' },
+      { keys: 'Place (Vault, Library)', action: 'Pick a Stat Block to place Tokens of; or drag its row from the Vault onto the Map for one Token' },
       { keys: 'Click (Place Token)', action: 'Place a Token; each click places another. Shift: Off-Grid. Esc stops' },
       { keys: 'Drag a Token (Select)', action: 'Move it; Shift: Off-Grid. A readout above it shows its speeds and how far it moves' },
       { keys: 'Click (Path)', action: 'With one Token selected, add a waypoint from where it is (snapped to Square centres; free points for an Off-Grid Token). Without one, select the Token clicked. A readout above the Token shows its speeds (amber once passed, red past double) and the feet' },
@@ -398,7 +413,8 @@ export function App() {
     [],
   )
   const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]))
-  const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, readingWindowOpen, closeByEsc, saveNotes: saveItemWindows, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
+  const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes: saveItemWindows, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
+  const { toggle: toggleVault } = vault
   /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
   const [projectSwitches, setProjectSwitches] = useState(0)
   /**
@@ -460,7 +476,7 @@ export function App() {
     if (!model || seenProjectSwitches.current === projectSwitches) return
     seenProjectSwitches.current = projectSwitches
     replaceNotes(() => EMPTY_HISTORY)
-    setItemWindows([])
+    setItemWindows(() => [])
   }, [model, projectSwitches, replaceNotes, setItemWindows])
   // Every open Note, in the drawer and the Item windows, is watched for changes on disk.
   // So are the files shown Handouts read, images too: an edit there is an Unsent Change.
@@ -689,8 +705,8 @@ export function App() {
     }),
     [placingArea],
   )
-  // The Library's Spells: read on start and again when the Library drawer closes; while the drawer is open it passes
-  // up each Library it loads or changes, so Spells edited there are found at once.
+  // The Library: read on start, when the Vault opens and when the Library drawer closes; while the drawer is open it passes
+  // up each Library it loads or changes, so what is edited there is found at once.
   const libraryChanged = useCallback((changed: LibraryView) => setLibrary(changed), [])
   // Opening a Project adds what it holds to the Library (ADR-0036): say how many, reload, and ask about clashes.
   const [intake, setIntake] = useState<LibraryIntake | null>(null)
@@ -713,12 +729,15 @@ export function App() {
     if (libraryOpen) return
     let current = true
     void api.loadLibrary().then((r) => {
-      if (current && r.ok) setLibrary(r.library)
+      if (!current) return
+      if (!r.ok) return vault.open ? setError(r.error) : undefined
+      setLibrary(r.library)
+      if (vault.open) void prepareLibraryImages(r.library, { stopped: () => !current, stored: setLibrary })
     })
     return () => {
       current = false
     }
-  }, [libraryOpen])
+  }, [libraryOpen, vault.open])
   const libraryRefs = useMemo<LibraryRefs>(
     () => ({
       entries: library ? libraryEntries(library) : [],
@@ -731,33 +750,34 @@ export function App() {
     if (tool !== 'token') setPlacing(null)
   }, [tool])
 
-  /** Picks a Stat Block in the Library to place Tokens of, with its Token Image when it is ready. */
+  /** Picks a Stat Block in the Library to place Tokens of. */
   const placeFromLibrary = useCallback(async (statBlock: LibraryStatBlockView) => {
-    let tokenImage: Uint8Array | undefined
-    if (statBlock.imageState === 'ready') {
-      const image = await api.libraryImage(statBlock.id)
-      if (image.ok) tokenImage = image.bytes
-    }
-    setPlacing({ statBlock, ...(tokenImage ? { tokenImage } : {}) })
+    setPlacing(await withTokenImage(statBlock))
     setTool('token')
   }, [])
 
-  /** Place on a row of Search all (#343): what the Library drawer's Place does. */
-  const placeSearched = (entry: PlaceableEntry) => {
-    // As opening the drawer does, or the first Esc would close that menu and not end the placing.
-    arrange((now) => (now.panel === 'fogEdge' ? closePanel(now) : now))
-    switch (entry.kind) {
-      case 'Spell':
-        return placeSpell(entry.spell)
-      case 'Stat Block': {
-        const statBlock = library?.statBlocks.find((s) => s.id === entry.id)
-        if (statBlock) void placeFromLibrary(statBlock)
-        return
+  /** Place on a row of Search all (#343) or the Vault (#396): what the Library drawer's Place does. */
+  const placeEntry = useCallback(
+    (entry: PlaceableEntry) => {
+      // As opening the drawer does, or the first Esc would close that menu and not end the placing.
+      arrange((now) => (now.panel === 'fogEdge' ? closePanel(now) : now))
+      switch (entry.kind) {
+        case 'Spell':
+          return placeSpell(entry.spell)
+        case 'Stat Block': {
+          const statBlock = library?.statBlocks.find((s) => s.id === entry.id)
+          if (statBlock) void placeFromLibrary(statBlock)
+          return
+        }
+        default:
+          entry satisfies never
       }
-      default:
-        entry satisfies never
-    }
-  }
+    },
+    [library, placeSpell, placeFromLibrary, arrange],
+  )
+  /** The Stat Block whose row the DM drags from the Vault, by its id. */
+  const [draggedId, setDraggedId] = useState<string | null>(null)
+  const dragged = draggedId !== null && library?.statBlocks.find((s) => s.id === draggedId)
 
   // Drop selections that no longer exist (after undo, delete or opening another Project).
   useEffect(() => {
@@ -857,7 +877,7 @@ export function App() {
       const inField = !!target.closest('input, textarea, select, [contenteditable="true"]')
       // A search field with text in it is cleared first, by the browser.
       const filledSearch = target.matches('input[type=search]') && !!(target as HTMLInputElement).value
-      const escFocus: EscFocus = target.closest('.item-window') ? 'window' : inDrawer ? (filledSearch ? 'filled search' : 'drawer') : inField && !closesFogEdge ? 'field' : 'map'
+      const escFocus: EscFocus = target.closest('.item-window') ? 'window' : target.closest('.vault') ? 'vault' : inDrawer ? (filledSearch ? 'filled search' : 'drawer') : inField && !closesFogEdge ? 'field' : 'map'
       const escTakenBy = escTaker(escFocus)
       if (esc ? !escTakenBy : inField && !undoOnSlider) return
       // The Start combat screen keeps the keyboard to itself (Esc and G are its own).
@@ -871,6 +891,8 @@ export function App() {
       } else if (ctrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         projectUndo('redo')
+      } else if (esc && escTakenBy === 'vault') {
+        closeByEsc(null)
       } else if (esc && underDock(panelsRef.current) === 'fogEdge' && m?.map) {
         // Here, not in the menu, so dialogs over it and text fields get their Esc first.
         arrange(closePanel)
@@ -888,9 +910,9 @@ export function App() {
         viewRef.current?.cancelDraft()
         if (drawingPath) return
         const after = afterEscape(toolRef.current, placingEffectRef.current, selectionRef.current)
-        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, { reading: readingWindowOpen(), panel: !!panelsRef.current.panel || !!panelsRef.current.drawer })
+        const closes = busy ? null : escapeCloses(toolRef.current, after.tool, selectionRef.current, { floating: escCloses(), panel: !!panelsRef.current.panel || !!panelsRef.current.drawer })
         if (closes === 'ruler' && m?.ruler) dispatch({ type: 'clearRuler' })
-        if (closes === 'reading') closeByEsc(null)
+        if (closes === 'floating') closeByEsc(null)
         if (closes === 'opened') {
           if (panelsRef.current.panel) arrange(closePanel)
           else if (panelsRef.current.drawer) void toggleDrawer(panelsRef.current.drawer)
@@ -942,7 +964,7 @@ export function App() {
         // Matched on the typed character, so it works on any keyboard layout, AltGr ones included.
         toggleHelp()
       } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
-        void toggleDrawer('library')
+        toggleVault()
       } else if (e.key.toLowerCase() === 'j' && !ctrl && !e.altKey) {
         void toggleDrawer('notes')
       } else if (e.key.toLowerCase() === 't' && !ctrl && !e.altKey) {
@@ -960,7 +982,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected, toggleDrawer, panelsRef, arrange, readingWindowOpen, closeByEsc])
+  }, [dispatch, projectUndo, send, setSelection, toggleHelp, turn, groupSelected, toggleDrawer, panelsRef, arrange, escCloses, closeByEsc, toggleVault])
 
   useEffect(() => {
     if (!error) return
@@ -1034,6 +1056,7 @@ export function App() {
   const inDock: Record<DockPlace, boolean> = {
     onThisMap: under === 'onThisMap',
     tracker: panels.tracker.open,
+    vault: vault.open,
     library: under === 'library',
     notes: under === 'notes' || (panels.drawer === 'notes' && panels.notesPane.floating),
     settings: openDialog === 'settings',
@@ -1048,6 +1071,7 @@ export function App() {
     }
     if (place === 'onThisMap') void toggleOnThisMap()
     else if (place === 'tracker') arrange(toggleTracker)
+    else if (place === 'vault') toggleVault()
     else if (place === 'library' || place === 'notes') void toggleDrawer(place)
     else setOpenDialog((open) => (open === place ? null : place))
   }
@@ -1084,8 +1108,13 @@ export function App() {
         {/* The Map fills the window; the panels lie over it in the frame, which lets clicks between them through (ADR-0038). */}
         <div className="map-host" ref={hostRef}>
           {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openPin} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
+          {model?.map && mapView && dragged && (
+            <StatBlockDrop view={mapView} statBlock={dragged} calibration={model.calibration} onDrop={(at, offGrid) => void withTokenImage(dragged).then((placing) => dispatch(placeTokenCommand(placing, at, offGrid)))} />
+          )}
         </div>
-        {(model?.notesFolder || itemWindows.windows.length > 0) && <ItemWindows state={itemWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} />}
+        <ItemWindows state={itemWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} faded={tool === 'token' || tool === 'area' || !!dragged}>
+          {vault.open && <Vault vault={vault} entries={libraryRefs.entries} library={library} onOpen={libraryRefs.open} onPlace={placeEntry} onDrag={setDraggedId} />}
+        </ItemWindows>
         <div className="frame">
         {model && (panels.tracker.open || detail || model.combat) && (
           <section className="combat-column" aria-label="Combat column">
@@ -1257,7 +1286,7 @@ export function App() {
         </div>
         </div>
       </main>
-      {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onPlace={placeSearched} onClose={() => setNoteSearch(0)} />}
+      {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onPlace={placeEntry} onClose={() => setNoteSearch(0)} />}
       </SpellTexturesContext.Provider>
       </AnimationsContext.Provider>
       </MapColoursContext.Provider>

@@ -8,6 +8,7 @@ import { api } from '../api'
 import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { useDirty } from './dialogs'
 import { EditorField, SECTION_LABELS } from './StatBlockEditor'
+import { SkippedEntries } from './SkippedEntries'
 
 /** The monster a template is previewed on while it is written, as it is not added to one yet. */
 const EXAMPLE = { name: 'Monster', abilities: { str: 16, dex: 14, con: 14, int: 10, wis: 12, cha: 10 }, challenge: '2' }
@@ -85,19 +86,7 @@ export function FeatureTemplatesSection({ library, onChanged, onDirtyChange }: {
         </>
       )}
       {error && <p className="small error">{error}</p>}
-      {library.featureTemplateErrors.length > 0 && (
-        <details className="small">
-          <summary className="error">{`${library.featureTemplateErrors.length} Feature Template${library.featureTemplateErrors.length === 1 ? '' : 's'} skipped`}</summary>
-          <ul className="list compact">
-            {library.featureTemplateErrors.map((e) => (
-              <li key={e.index}>
-                <span>{e.label}</span>
-                <span className="muted">{e.message}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <SkippedEntries errors={library.featureTemplateErrors} one="Feature Template" />
     </section>
   )
 }

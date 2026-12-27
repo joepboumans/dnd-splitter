@@ -29,11 +29,11 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   symlinks, wherever a file is written with content or opened in another app.
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
-- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:85`; what Esc closes, `:112`;
-  stacking, `:55`; a renamed or deleted Note, `:146`) and `src/renderer/src/dm/ItemWindows.tsx:62` (`useItemWindows`: every
+- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:92`; what Esc closes, `:119`;
+  stacking, `:60`; a renamed or deleted Note, `:152`) and `src/renderer/src/dm/ItemWindows.tsx:67` (`useItemWindows`: every
   way to open or close one, asking about unsaved edits). They show Library items too.
 - A move or delete in the tree first saves what is typed in the drawer and the Item windows, so nothing is lost
-  (`src/renderer/src/dm/NotesTree.tsx:173`, `:185`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:88`).
+  (`src/renderer/src/dm/NotesTree.tsx:173`, `:185`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:113`).
 - Tables: `src/core/noteTables.ts`; panes: `src/shared/notesPane.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;

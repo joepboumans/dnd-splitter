@@ -165,7 +165,7 @@ export function StartCombatDialog({ model, dispatch, onBegun, onClose }: { model
           )}
           <AddPcRow onAdd={addPc} />
         </ul>
-        {lines.length === 0 && <p className="muted small">No Tokens or PCs yet: place Tokens from the Library (L) or add a PC.</p>}
+        {lines.length === 0 && <p className="muted small">No Tokens or PCs yet: place Tokens from the Vault (L) or add a PC.</p>}
         {error && (
           <p className="error small" role="alert">
             {error}

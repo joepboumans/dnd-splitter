@@ -128,6 +128,11 @@ Any other failure is real.
   beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a drawer opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
+- `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and
+  `forgedFit.spec.ts`: "the Table View tool's four rotations stay inside its options…" (200 px past them), once each in
+  the PR pipeline (#479)
+- `noteViewPolish.spec.ts`: "below a Note's last line a drag still selects…", once on Windows beside other runs; 10 of 10
+  alone (#479)
 - `mapFillsWindow.spec.ts`: "a Map that opens with the Combat column is fitted clear of the Send box…", once in the PR
   pipeline (#478): it measures the Send box before that has moved above the Hotbar
 - `notesDrawer.spec.ts`: "unsaved edits survive a move…", once in the PR pipeline (#478): it reads the moved Note's file

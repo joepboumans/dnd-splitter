@@ -15,8 +15,9 @@ import { FeatureTemplatesSection } from './FeatureTemplates'
 import { LibraryFiltersPanel } from './LibraryFiltersPanel'
 import { LibraryTransfer } from './LibraryTransfer'
 import { SIZE_NAMES, StatBlockView } from './StatBlockView'
-import { prepareTokenImage } from './tokenImage'
+import { prepareLibraryImages } from './libraryImages'
 import { IconTick } from './IconTick'
+import { SkippedEntries } from './SkippedEntries'
 
 const folderName = (folder: string) => folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
 
@@ -105,35 +106,17 @@ export function LibraryDrawer({
     if (library) onLibraryChange(library)
   }, [library, onLibraryChange])
 
-  const prepareImages = useCallback(async (view: LibraryView, round: number) => {
-    for (const statBlock of view.statBlocks.filter((s) => s.imageState === 'pending')) {
-      if (loadRound.current !== round) return
-      try {
-        const source = await api.libraryImageSource(statBlock.id)
-        if (!source.ok) throw new Error(source.error)
-        const stored = await api.storeLibraryImage(statBlock.id, await prepareTokenImage(source.bytes))
-        if (!stored.ok) throw new Error(stored.error)
-        if (loadRound.current === round) setLibrary(stored.library)
-      } catch (failure) {
-        if (loadRound.current === round) setImageFailures((f) => ({ ...f, [statBlock.id]: (failure as Error).message }))
-      }
+  const show = useCallback((response: LibraryResponse) => {
+    if (!response.ok) {
+      setError(response.error)
+      return
     }
+    const round = ++loadRound.current
+    setError(null)
+    setImageFailures({})
+    setLibrary(response.library)
+    void prepareLibraryImages(response.library, { stopped: () => loadRound.current !== round, stored: setLibrary, failed: (id, why) => setImageFailures((f) => ({ ...f, [id]: why })) })
   }, [])
-
-  const show = useCallback(
-    (response: LibraryResponse) => {
-      if (!response.ok) {
-        setError(response.error)
-        return
-      }
-      const round = ++loadRound.current
-      setError(null)
-      setImageFailures({})
-      setLibrary(response.library)
-      void prepareImages(response.library, round)
-    },
-    [prepareImages],
-  )
 
   const reload = useCallback(() => api.loadLibrary().then(show), [show])
   useEffect(() => {
@@ -169,7 +152,7 @@ export function LibraryDrawer({
       <aside className="library-drawer" tabIndex={-1} aria-label="Library" style={{ width }}>
         <header className="panel-title">
           <h2>Library</h2>
-          <button className="icon small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
+          <button className="icon small" onClick={onClose} title="Close the Library" aria-label="Close Library">
             <XIcon size={14} />
           </button>
         </header>
@@ -192,7 +175,7 @@ export function LibraryDrawer({
     <aside className="library-drawer" tabIndex={-1} aria-label="Library" style={{ width }}>
       <header className="panel-title">
         <h2>{`Library${library ? ` (${library.statBlocks.length})` : ''}`}</h2>
-        <button className="icon small" onClick={onClose} title="Close the Library (L)" aria-label="Close Library">
+        <button className="icon small" onClick={onClose} title="Close the Library" aria-label="Close Library">
           <XIcon size={14} />
         </button>
       </header>
@@ -306,21 +289,7 @@ export function LibraryDrawer({
             <FeatureTemplatesSection library={library} onDirtyChange={onDirtyChange} onChanged={(changed) => show({ ok: true, library: changed })} />
           </>
         )}
-        {library && tab === 'statBlocks' && library.entryErrors.length > 0 && (
-          <details className="small">
-            <summary className="error">
-              {library.entryErrors.length} entr{library.entryErrors.length === 1 ? 'y' : 'ies'} skipped
-            </summary>
-            <ul className="list compact">
-              {library.entryErrors.map((e) => (
-                <li key={e.index}>
-                  <span>{e.label}</span>
-                  <span className="muted">{e.message}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        {library && tab === 'statBlocks' && <SkippedEntries errors={library.entryErrors} one="entry" many="entries" />}
         {selected && tab === 'statBlocks' && (
           <StatBlockDetails
             statBlock={selected}

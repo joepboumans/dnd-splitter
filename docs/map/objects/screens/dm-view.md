@@ -41,18 +41,25 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - Where the Hotbar goes between the panels: `src/renderer/src/dm/hotbarPlace.ts`. It is centred with padding, never with
   a CSS transform: that would move its fixed menu.
 - Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
-  `src/renderer/src/dm/escape.ts` says what it does: the Reading window goes before what is open under the Dock
+  `src/renderer/src/dm/escape.ts` says what it does: the Reading window goes first, then the Vault window, then what is open under the Dock
   (`escapeCloses`, `:39`). With focus in a drawer it closes the drawer (`escapeTakenBy`, `:27`), and in an Item window that
-  window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:112`), also when the button or text that had the focus is
+  window, in the Vault window the Reading window and then the Vault window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:119`), also when the button or text that had the focus is
   gone (`src/renderer/src/dm/keptFocus.ts:30`). From inside either, an Esc while the DM places something or draws on the Map ends only that. Every way to leave a drawer asks through `leaveDrawer`
   (`src/renderer/src/dm/usePanelArrangement.ts:32`).
 - Settings (`src/renderer/src/dm/Settings.tsx:16`, #404; its small pages in `src/renderer/src/dm/settingsPages.tsx:8`, `:42`, `:91`) and File
-  (`src/renderer/src/dm/FilePopup.tsx:9`, #405) are pop-ups over all that, one at a time (`DOCK_POPUPS`, `src/renderer/src/dm/Dock.tsx:28`):
+  (`src/renderer/src/dm/FilePopup.tsx:9`, #405) are pop-ups over all that, one at a time (`DOCK_POPUPS`, `src/renderer/src/dm/Dock.tsx:29`):
   `src/renderer/src/dm/DockPopup.tsx:9` places them under the Dock and catches the clicks outside them, so they reach neither the Map nor a
   panel. The Dock rises above that (`.dock.over`, `src/renderer/src/dm/styles.css:105`); its button of a panel that shows closes only the
-  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1043`). `App` keeps the page last used (`:346`).
+  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1066`). `App` keeps the page last used (`:361`).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
-  open. `src/renderer/src/dm/itemWindowList.ts:85` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:242` draws them.
+  open. `src/renderer/src/dm/itemWindowList.ts:92` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:241` draws them.
+- The Vault window (#396, `src/renderer/src/dm/Vault.tsx`) is one more window in that stack; `useItemWindows` holds where it is, its
+  section and whether it is open. Its box on screen is that of `.vault`. While the DM places something or drags one of its
+  rows (`data-faded` on `.item-windows`), all these windows fade and let the mouse through to the Map.
+  `src/renderer/src/dm/StatBlockDrop.tsx` takes the dropped row. New Item windows don't avoid the Vault window yet (#395).
+- All these windows share a frame (`src/renderer/src/dm/FloatingBox.tsx`), which draws them whole below the Dock, and the Vault window
+  also beside what is open under it (`src/renderer/src/dm/floatingRoom.ts`). In a smaller room only where they are drawn changes; the
+  place the DM chose is kept until the DM moves or resizes the window.
 - The Map fills the window (`.map-host`) and the panels lie over it in `.frame`, which lets clicks between them through
   (ADR-0038). No panel moves the Map. `MapView` fits it when it opens and when the window changes size, until the DM pans
   or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).
@@ -62,7 +69,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that list.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:87`, `:325`, `:331`, `:437`, `:553`, `:623`, `:831`, `:891`, `:1085`, `:1089`;
+Citations: `src/renderer/src/dm/App.tsx:97`, `:340`, `:346`, `:453`, `:639`, `:851`, `:913`, `:1109`, `:1118`, `:569`;
 `src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:126`; `src/renderer/src/dm/usePanelArrangement.ts:12`, `:32`, `:37`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:17`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
 `src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:405`, `:122`;
