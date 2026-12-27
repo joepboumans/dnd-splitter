@@ -2,7 +2,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { EditorView, keymap } from '@codemirror/view'
 import { useContext, useEffect, useRef } from 'react'
 import { resolveLibraryRef } from '../../../core/libraryRefs'
-import { isImagePath, resolveLink, type NoteLink } from '../../../core/noteLinks'
+import { isNoteOrImage, resolveLink, type NoteLink } from '../../../core/noteLinks'
 import { api } from '../api'
 import { FormatBar } from './FormatBar'
 import { headingPosition, keepLineEndings, linkAt, livePreview, type LivePreviewHost } from './livePreview'
@@ -40,8 +40,8 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
   onSave: () => void
   /** Opens another Note or file the DM clicked a link to, with the heading the link names. */
   onFollowLink: (path: string, heading?: string) => void
-  /** Opens a Note the DM Ctrl+clicked a link to (in an Item window that is kept open, #394); without it Ctrl+click edits the link. */
-  onFollowLinkInNew?: (path: string, heading?: string) => void
+  /** Opens a Note the DM Ctrl+clicked a link to (in an Item window that is kept open, #394). */
+  onFollowLinkInNew: (path: string, heading?: string) => void
   /** Makes the missing Note an Embed names, and opens it. */
   onCreateNote: (path: string) => void
   /** Files were dropped or pasted into the Notes folder (their paths), so list it again and let the tree's Undo take them back. */
@@ -101,7 +101,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
 
   /** A file that is neither a Note nor an image opens in the computer's default app; the result is false when it did. */
   const openElsewhere = (to: string) => {
-    if (/\.md$/i.test(to) || isImagePath(to)) return false
+    if (isNoteOrImage(to)) return false
     void api.openNoteFile(to).then((r) => r.ok || latest.current.onError(r.error))
     return true
   }
@@ -139,7 +139,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
       resolve: (link) => resolveLink(link, path, known()),
       imageUrl,
       open: (link, to) => follow(to, link.heading),
-      openNew: onFollowLinkInNew && ((link, to) => openElsewhere(to) || latest.current.onFollowLinkInNew?.(to, link.heading)),
+      openNew: (link, to) => void (openElsewhere(to) || latest.current.onFollowLinkInNew(to, link.heading)),
       library: libraryItem,
       openLibrary: (entry) => latest.current.libraryRefs.open(entry, { keep: true }),
     }
@@ -225,6 +225,12 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
     }
     // Loaded once per mount, as documented.
   }, [])
+
+  // Its links, images and Embeds are drawn against the Notes folder as it is now, also after a rename or a move there.
+  useEffect(() => {
+    added.current = added.current.filter((p) => !paths.includes(p))
+    view.current?.dispatch({})
+  }, [paths])
 
   useEffect(() => {
     const v = view.current

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
 import { onTopAt } from './boxes'
-import { aboveHotbar, filePopup, hotbar, libraryDrawer, notesDrawer, openEffectMarkers, openFile, openLibrary, openNotes, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock } from './dmPanels'
+import { aboveHotbar, filePopup, hotbar, libraryDrawer, openEffectMarkers, openFile, openLibrary, openNote, panelButton, pickTool, selectEffectMarker, toolButton, toolOptions, dock, vaultWindow } from './dmPanels'
 import { mapFit, withApp } from './electronApp'
 import { dmPixel } from './pixels'
 import { solidPng } from './pngFixture'
@@ -307,7 +307,7 @@ test('an Effect Marker picked in On this Map leaves the options of Map Pieces an
     await expect(mapBox).toBeVisible()
   }))
 
-test('Add Map Piece leaves the Notes drawer open with its unsaved Note (#385)', async () => {
+test('Add Map Piece leaves the window of an unsaved Note open (#385)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-map-setup-e2e-'))
   writeFileSync(join(folder, 'Inn.md'), '# Inn\n\nWarm.\n')
   writeFileSync(join(folder, 'Yard.png'), solidPng(140, 140, [60, 60, 90]))
@@ -316,9 +316,8 @@ test('Add Map Piece leaves the Notes drawer open with its unsaved Note (#385)', 
       const { panel, question, addMapPiece } = await hall(dm)
       await pickFile(app, join(folder, 'Yard.png'))
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Inn' }).click()
-      const text = drawer.getByRole('textbox', { name: 'Note text' })
+      const inn = await openNote(dm, 'Inn')
+      const text = inn.getByRole('textbox', { name: 'Note text' })
       await text.locator('.cm-line').last().click()
       await text.pressSequentially('And loud.')
       await addMapPiece()
@@ -331,10 +330,10 @@ test('Add Map Piece leaves the Notes drawer open with its unsaved Note (#385)', 
   }
 })
 
-test('opening the Library or the Notes drawer, docked or floating, keeps Map Pieces and Calibrate in hand with their options in reach (#385)', () =>
+test('opening the Library or the Vault keeps Map Pieces and Calibrate in hand with their options in reach (#385)', () =>
   withApp(async (_app, dm) => {
     const { select, library, panel, setUp } = await hall(dm)
-    const notes = notesDrawer(dm)
+    const vault = vaultWindow(dm)
     const inReach = async (tool: 'Map Pieces' | 'Calibrate', what: string) => {
       await expect(select, what).toHaveAttribute('aria-pressed', 'false')
       // The middle of its title is on top.
@@ -343,18 +342,15 @@ test('opening the Library or the Notes drawer, docked or floating, keeps Map Pie
     }
     for (const tool of ['Map Pieces', 'Calibrate'] as const) {
       await setUp(`${tool}…`)
-      for (const [name, drawer] of [['Library', library], ['Notes', notes]] as const) {
+      for (const [name, drawer] of [['Library', library], ['Vault', vault]] as const) {
         await panelButton(dm, name).click()
         await expect(drawer).toBeVisible()
         await inReach(tool, `${tool}, ${name}`)
       }
-      await notes.getByRole('button', { name: 'Pop out' }).click()
-      await expect(notes).toHaveClass(/floating/)
-      await expect(panel(tool)).toBeVisible()
-      await notes.getByRole('button', { name: 'Dock' }).click()
-      await expect(notes).toHaveClass(/docked/)
-      await inReach(tool, `${tool}, docked again`)
-      await panelButton(dm, 'Notes').click()
-      await expect(notes).toHaveCount(0)
+      await expect(library).toBeVisible()
+      for (const [name, drawer] of [['Library', library], ['Vault', vault]] as const) {
+        await panelButton(dm, name).click()
+        await expect(drawer).toHaveCount(0)
+      }
     }
   }))

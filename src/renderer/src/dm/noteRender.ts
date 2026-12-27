@@ -92,8 +92,8 @@ export function embedHtml(link: NoteLink, resolved: string | null, fromPath: str
 }
 
 /**
- * A Note's Markdown as HTML for the Notes drawer (#272): wikilinks and Markdown links resolve inside the Notes folder
- * (`paths` is every file in it), images in it are left for the drawer to load, and raw HTML is shown as text. With
+ * A Note's Markdown as HTML for a Note view (#272): wikilinks and Markdown links resolve inside the Notes folder
+ * (`paths` is every file in it), images in it are left for the view to load, and raw HTML is shown as text. With
  * `embeds`, Embeds of Notes show framed (#312); the Note's own properties show as a table at the top.
  */
 export function renderNote(markdown: string, fromPath: string, paths: readonly string[], embeds?: EmbedSource): string {
@@ -131,7 +131,7 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
       },
       link({ href, tokens }: Tokens.Link) {
         const html = this.parser.parseInline(tokens)
-        // shortcut: web links show as text, since the drawer cannot open a browser; add an open-in-browser call if DMs ask.
+        // shortcut: web links show as text, since the DM View cannot open a browser; add an open-in-browser call if DMs ask.
         if (SCHEME.test(href)) return `<span class="note-external" title="${escape(href)}">${html}</span>`
         const hash = href.indexOf('#')
         const target = decode(hash < 0 ? href : href.slice(0, hash))

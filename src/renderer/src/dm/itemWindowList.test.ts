@@ -5,6 +5,7 @@ import {
   closedByEsc,
   focusItemWindow,
   keepItemWindow,
+  lastUsedNote,
   moveInItemWindows,
   openItemWindow,
   placeItemWindow,
@@ -237,5 +238,18 @@ describe('the Item windows', () => {
     const ws = openItemWindow(kept('NPCs/Bob.md', 'Cave.md'), goblin, { room, vaultZ })
     expect(shown(moveInItemWindows(ws, 'NPCs', 'People'))).toEqual(['People/Bob.md', 'Cave.md', 'g1'])
     expect(shown(moveInItemWindows(ws, 'Cave.md', '.trash/Cave.md'))).toEqual(['NPCs/Bob.md', 'g1'])
+  })
+})
+
+describe('the Note marked in the Notes tree', () => {
+  it('is that of the Note window last used, also behind the Vault or a Library item', () => {
+    expect(lastUsedNote([])).toBeNull()
+    let ws = kept('Bob.md', 'Lila.md')
+    expect(lastUsedNote(ws)).toBe('Lila.md')
+    ws = focusItemWindow(ws, named(ws, 'Bob.md').id, 50)
+    expect(lastUsedNote(ws)).toBe('Bob.md')
+    ws = openItemWindow(ws, goblin, { room, vaultZ, keep: true })
+    expect(lastUsedNote(ws)).toBe('Bob.md')
+    expect(lastUsedNote(ws.filter((w) => w.item))).toBeNull()
   })
 })

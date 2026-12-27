@@ -56,7 +56,7 @@ for (const size of SIZES)
       await expect(vault).toHaveCSS('border-top-left-radius', '12px')
 
       // Its sections in one row, the one that shows in the accent.
-      const NAMES = ['All', 'Stat Blocks', 'Spells', 'Lair Actions', 'Conditions'] as const
+      const NAMES = ['All', 'Notes', 'Stat Blocks', 'Spells', 'Lair Actions', 'Conditions'] as const
       const buttons = await Promise.all(NAMES.map((name) => box(vaultSection(dm, name))))
       buttons.forEach((b, i) => {
         expect(b.y).toBe(buttons[0].y)
@@ -98,7 +98,7 @@ for (const size of SIZES)
       // All of them, each kind under its heading.
       const all = await section('All')
       expect(all).toEqual([...monsters, ...spells, 'Cave', ...conditions])
-      await expect(vault.getByRole('heading', { level: 3 })).toHaveText([`Stat Blocks ${monsters.length}`, `Spells ${spells.length}`, 'Lair Actions 1', 'Conditions 16'])
+      await expect(vault.getByRole('heading', { level: 3 })).toHaveText(['Notes', `Stat Blocks ${monsters.length}`, `Spells ${spells.length}`, 'Lair Actions 1', 'Conditions 16'])
 
       // Rows as tall as their text, below each other, with nothing sticking out.
       const rows = await vault.getByRole('listitem').evaluateAll((all) => all.slice(0, 12).map((r) => ({ top: r.getBoundingClientRect().top, bottom: r.getBoundingClientRect().bottom, fits: r.scrollWidth <= r.clientWidth && r.scrollHeight <= r.clientHeight })))

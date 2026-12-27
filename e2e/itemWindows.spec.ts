@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, box, inside, themeColour, windowBox } from './boxes'
-import { closeNotes, combatColumnCard, dock, hotbar, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, panelButton, sendBox, setDetailsWidth, underDock } from './dmPanels'
+import { combatColumnCard, dock, hotbar, libraryDrawer, openFile, openLibrary, notesTree, openNote, openNotes, panelButton, sendBox, setDetailsWidth, underDock, vaultWindow } from './dmPanels'
 import { mapFit, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -25,18 +25,15 @@ async function withPins(body: (dm: Page, folder: string, app: ElectronApplicatio
   try {
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      // The Map is fitted beside the open Notes drawer, so its pins stay clear of the drawer when it opens again.
-      await openNotes(dm)
       await dm.evaluate(
         async (png) => {
           await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' })
-          await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Cave.md', x: 150, y: 100 })
-          await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Bob.md', x: 300, y: 360 })
+          await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Cave.md', x: 60, y: 100 })
+          await window.dndSplitter.dispatch({ type: 'addNotePin', path: 'Bob.md', x: 60, y: 300 })
         },
         png,
       )
       await mapFollowed(dm)
-      await closeNotes(dm)
       await body(dm, folder, app)
     })
   } finally {
@@ -262,7 +259,7 @@ test('Esc on the Map closes the Reading window and never a kept one, asking firs
   }))
 
 test('a link opens in the same window with Back, Ctrl+click in one that is kept open, a Library reference in one of its own, kept open; Notes save (#318, #394)', () =>
-  withPins(async (dm, folder) => {
+  withPins(async (dm) => {
     await pin(dm, 'Cave').click()
     const [cave, inn] = [win(dm, 'Cave'), win(dm, 'Inn')]
     await text(cave).getByRole('link', { name: 'Inn' }).click()
@@ -296,24 +293,59 @@ test('a link opens in the same window with Back, Ctrl+click in one that is kept 
     await expect(text(inn).getByRole('link', { name: 'Long › Exits' })).toBeVisible()
     await text(inn).getByRole('link', { name: 'Long › Exits' }).click({ modifiers: ['Control'] })
     await expect(win(dm, 'Long').getByText('North.')).toBeInViewport()
-    // Cave too, or Bob would take its place, under the drawer.
-    for (const name of ['Long', 'Inn', 'Cave']) await win(dm, name).getByRole('button', { name: 'Close' }).click()
+  }))
 
-    // Bob open in the drawer and a window: a save over the other copy's saved edits asks first, so neither is lost.
-    const drawer = await openNotes(dm)
-    await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Bob', exact: true }).click()
-    await expect(heading(drawer)).toHaveText('Bob')
-    const drawerEditor = await type(notesDrawer(dm), 'Drawer.')
-    await pin(dm, 'Bob').click()
-    await expect(heading(win(dm, 'Bob'))).toHaveText('Bob')
-    await (await type(win(dm, 'Bob'), 'Window.')).press('Control+s')
-    await expect.poll(() => readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\nWindow.')
-    await drawerEditor.press('Control+s')
-    const conflict = dm.getByRole('alertdialog')
-    await expect(conflict).toContainText('changed')
-    await conflict.getByRole('button', { name: 'Cancel' }).click()
-    expect(readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\nWindow.')
-    await expect(drawerEditor).toContainText('Drawer.')
+test('the mouse Back and Forward buttons and Alt+arrows go through the Notes of the window they are for (#313, #399)', () =>
+  withPins(async (dm, _folder, app) => {
+    const [cave, inn, bob] = ['Cave', 'Inn', 'Bob'].map((name) => win(dm, name))
+    await search(dm, 'Bob', 'Shift+Enter')
+    await search(dm, 'Cave')
+    await text(cave).getByRole('link', { name: 'Inn' }).click()
+    await expect(heading(inn)).toHaveText('The Inn')
+    // As Chromium sends them, on the text and on the title bar.
+    const mouseButton = (on: Locator, button: number) =>
+      on.evaluate((el, button) => {
+        for (const type of ['mousedown', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { button, bubbles: true, cancelable: true }))
+      }, button)
+    await mouseButton(text(inn), 3)
+    await expect(heading(cave)).toHaveText('The Cave')
+    await mouseButton(cave.locator('.item-window-title'), 4)
+    await expect(heading(inn)).toHaveText('The Inn')
+
+    // As Windows sends them, to the app, later than what may be the same click (500 ms): for the window the pointer is over, and no other.
+    const command = (name: string) =>
+      app.evaluate(({ BrowserWindow }, name) => {
+        const dmWindow = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!
+        dmWindow.emit('app-command', { preventDefault() {} }, name)
+      }, name)
+    await dm.waitForTimeout(600)
+    await bob.locator('.item-window-title').hover()
+    await command('browser-backward')
+    await inn.locator('.item-window-title').hover()
+    await expect(heading(inn)).toHaveText('The Inn')
+    await command('browser-backward')
+    await expect(heading(cave)).toHaveText('The Cave')
+    await command('browser-forward')
+    await expect(heading(inn)).toHaveText('The Inn')
+
+    // Alt+arrows go to the window with the focus, wherever the pointer is; Back and Forward show what there is to go to.
+    await text(inn).locator('.cm-line').last().click()
+    await bob.locator('.item-window-title').hover()
+    await dm.keyboard.press('Alt+ArrowLeft')
+    await expect(heading(cave)).toHaveText('The Cave')
+    await expect(cave.getByRole('button', { name: 'Back' })).toBeDisabled()
+    await expect(cave.getByRole('button', { name: 'Forward' })).toBeEnabled()
+    await dm.keyboard.press('Alt+ArrowRight')
+    await expect(heading(inn)).toHaveText('The Inn')
+    await expect(heading(bob)).toHaveText('Bob')
+
+    // From the Map they go to the window under the pointer.
+    await dm.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await dm.keyboard.press('Alt+ArrowLeft')
+    await expect(heading(inn)).toHaveText('The Inn')
+    await inn.locator('.item-window-title').hover()
+    await dm.keyboard.press('Alt+ArrowLeft')
+    await expect(heading(cave)).toHaveText('The Cave')
   }))
 
 test('Esc after the button or text with the focus is gone still belongs to its window, not the Map: Save, a link, Alt+Left, Back and Edit (#394)', () =>
@@ -381,8 +413,8 @@ test('Esc after the button or text with the focus is gone still belongs to its w
 
 test('renaming or deleting a Note in the tree saves the unsaved edits its Item window has first, and is called off when they are not saved (#394)', () =>
   withPins(async (dm, folder) => {
-    const drawer = await openNotes(dm)
-    const tree = drawer.getByRole('list', { name: 'Notes folder' })
+    await openNote(dm, 'Bob')
+    const tree = notesTree(dm)
     const rename = async (from: string, to: string) => {
       await tree.getByRole('button', { name: from, exact: true }).click({ button: 'right' })
       await dm.getByRole('menuitem', { name: 'Rename' }).click()
@@ -391,7 +423,6 @@ test('renaming or deleting a Note in the tree saves the unsaved edits its Item w
       await dm.keyboard.press('Enter')
     }
     const read = (path: string) => (existsSync(join(folder, path)) ? readFileSync(join(folder, path), 'utf8') : null)
-    await pin(dm, 'Bob').click()
     await type(win(dm, 'Bob'), 'Owes 5 gp.')
 
     await rename('Bob', 'Rob')
@@ -420,20 +451,6 @@ test('renaming or deleting a Note in the tree saves the unsaved edits its Item w
     await expect(win(dm, 'Rob')).toHaveCount(0)
     expect(read('Inn.md')).toBe(NOTES['Inn.md'])
     await expect(text(win(dm, 'Inn'))).toContainText('Full.')
-  }))
-
-test('deleting the Note open in the Notes drawer saves its unsaved edits first, so .trash has them (#394)', () =>
-  withPins(async (dm, folder) => {
-    const drawer = await openNotes(dm)
-    const bob = drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Bob', exact: true })
-    await bob.click()
-    await expect(heading(drawer)).toHaveText('Bob')
-    await type(drawer, 'Owes 5 gp.')
-    await bob.focus()
-    await dm.keyboard.press('Delete')
-    await dm.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
-    await expect.poll(() => existsSync(join(folder, '.trash', 'Bob.md'))).toBe(true)
-    expect(readFileSync(join(folder, '.trash', 'Bob.md'), 'utf8')).toBe('# Bob\nOwes 5 gp.')
   }))
 
 test('a Note Pin’s split button: Open here, Show to players and Keep open, three icons of one size side by side (#394)', () =>
@@ -480,7 +497,7 @@ async function lies(dm: Page, name: string) {
     const label = (await other.getAttribute('aria-label'))!
     if (label !== `Item window ${name}` && !apart(own, await box(other))) over.push(label)
   }
-  const panels = { 'Combat column': combatColumnCard(dm), 'Map tabs': dm.locator('.map-tabs'), Dock: dock(dm), 'under the Dock': underDock(dm), Hotbar: hotbar(dm), 'Send box': sendBox(dm), Notes: notesDrawer(dm) }
+  const panels = { 'Combat column': combatColumnCard(dm), 'Map tabs': dm.locator('.map-tabs'), Dock: dock(dm), 'under the Dock': underDock(dm), Hotbar: hotbar(dm), 'Send box': sendBox(dm), Vault: vaultWindow(dm) }
   for (const [label, panel] of Object.entries(panels)) {
     const b = (await panel.count()) ? await panel.boundingBox() : null
     if (b?.width && b.height && !apart(own, b)) over.push(label)
@@ -564,15 +581,16 @@ test('with the Combat column and the Library open, windows get smaller before th
     await panelButton(dm, 'Library').click()
     await expect(libraryDrawer(dm)).toBeHidden()
     await search(dm, 'Cave')
+    await drag(dm, win(dm, 'Cave'), { x: 120, y: 0 })
     const place = await box(win(dm, 'Cave'))
-    expect(apart(place, await box(await openNotes(dm)))).toBe(false)
+    expect(apart(place, await box(await openLibrary(dm)))).toBe(false)
     await search(dm, 'Bob')
     await expect(win(dm, 'Bob')).toBeVisible()
     await expect(windows(dm)).toHaveCount(1)
     expect(await box(win(dm, 'Bob'))).toEqual(place)
   }))
 
-test('a window opened from a Note Pin leaves the pin in sight, and one opens clear of the popped-out Notes (#395)', () =>
+test('a window opened from a Note Pin leaves the pin in sight, and one opens clear of the Vault (#395)', () =>
   withPins(async (dm, _folder, app) => {
     await resizeDm(app, dm, 1920, 1080)
     // A pin where a window opens first: left of the Library's place under the Dock.
@@ -605,10 +623,10 @@ test('a window opened from a Note Pin leaves the pin in sight, and one opens cle
     if (shots) await inn.screenshot({ path: join(shots, 'smallest.png') })
     await inn.getByRole('button', { name: 'Close' }).click()
 
-    await (await openNotes(dm)).getByRole('button', { name: 'Pop out' }).click()
+    await openNotes(dm)
     await search(dm, 'Bob')
     await expect(win(dm, 'Bob')).toBeVisible()
-    if (shots) await dm.screenshot({ path: join(shots, 'beside-floating-notes.png') })
+    if (shots) await dm.screenshot({ path: join(shots, 'beside-the-vault.png') })
     expect(await lies(dm, 'Bob')).toEqual(FREE)
   }))
 

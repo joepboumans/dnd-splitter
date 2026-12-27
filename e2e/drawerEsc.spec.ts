@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { closeLibrary, libraryDrawer, notesDrawer, openLibrary, panelButton, pickTool, selectedDetails, toolButton } from './dmPanels'
+import { closeLibrary, libraryDrawer, noteEntry, notesSection, noteWindow, openLibrary, openNote, panelButton, pickTool, selectedDetails, toolButton, vaultWindow } from './dmPanels'
 import { clickMap, mapPoint, openNarrowCombatTracker, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -10,7 +10,6 @@ const shots = process.env.E2E_SHOTS
 
 const drawers = (dm: Page) => ({
   library: libraryDrawer(dm),
-  notes: notesDrawer(dm),
   question: dm.getByRole('alertdialog'),
 })
 
@@ -115,10 +114,10 @@ test('Esc while aiming a Spell picked from the Library cancels the aim, and the 
     }
   }))
 
-test('an unsaved Library draft is asked about by Esc, J, the Dock and the ✕; Cancel keeps it', () =>
+test('an unsaved Library draft is asked about by Esc, the Dock and the ✕, and Cancel keeps it; J opens the Vault beside it and asks nothing', () =>
   withApp(async (_app, dm) => {
     await arena(dm)
-    const { library, notes, question } = drawers(dm)
+    const { library, question } = drawers(dm)
     const name = library.getByRole('textbox', { name: 'Name', exact: true })
     const blur = () => library.getByRole('heading', { name: 'Library', exact: true }).click()
     await openLibrary(dm)
@@ -127,9 +126,8 @@ test('an unsaved Library draft is asked about by Esc, J, the Dock and the ✕; C
     const ways: [string, () => Promise<void>][] = [
       ['Esc in a field', () => name.press('Escape')],
       ['Esc', async () => (await blur(), dm.keyboard.press('Escape'))],
-      ['J', async () => (await blur(), dm.keyboard.press('j'))],
       ['the Library button', () => panelButton(dm, 'Library').click()],
-      ['the Notes button', () => panelButton(dm, 'Notes').click()],
+      ['the On this Map button', () => panelButton(dm, 'On this Map').click()],
       ['the ✕', () => library.getByRole('button', { name: 'Close Library' }).click()],
     ]
     for (const [way, close] of ways) {
@@ -139,8 +137,14 @@ test('an unsaved Library draft is asked about by Esc, J, the Dock and the ✕; C
       await question.getByRole('button', { name: 'Cancel' }).click()
       await expect(question).toHaveCount(0)
       await expect(name, way).toHaveValue('Bugbear')
-      await expect(notes).toBeHidden()
     }
+    await blur()
+    await dm.keyboard.press('j')
+    await expect(vaultWindow(dm)).toBeVisible()
+    await expect(question).toHaveCount(0)
+    await expect(name).toHaveValue('Bugbear')
+    await dm.keyboard.press('j')
+    await expect(vaultWindow(dm)).toHaveCount(0)
     await name.press('Escape')
     await question.getByRole('button', { name: 'Leave without saving' }).click()
     await expect(library).toBeHidden()
@@ -218,7 +222,7 @@ test('a Note opened from its pin beside an unsaved Library draft asks nothing an
   }
 })
 
-test('Esc closes the Notes drawer, docked or floating, after what is open in it, asking first about an unsaved Note', async () => {
+test('Esc closes the Vault at Notes after what is open in it, and a Note’s window after what is open there, asking first when it is unsaved', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-drawer-esc-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n\nSee [[Bob]].\n')
   writeFileSync(join(folder, 'Bob.md'), '# Bob\n')
@@ -226,67 +230,63 @@ test('Esc closes the Notes drawer, docked or floating, after what is open in it,
     await withApp(async (_app, dm) => {
       await arena(dm)
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const { notes, question } = drawers(dm)
-      const entry = (name: string) => notes.getByRole('button', { name, exact: true })
-      const editor = notes.getByRole('textbox', { name: 'Note text' })
+      const { question } = drawers(dm)
+      const vault = vaultWindow(dm)
       await dm.keyboard.press('j')
 
-      // A rename box, then the tree's menu, then the drawer.
-      await entry('Bob').click()
+      // A rename box, then the tree's menu, then the Vault.
+      const rename = notesSection(dm).getByRole('textbox', { name: 'New name' })
+      await noteEntry(dm, 'Bob').focus()
       await dm.keyboard.press('F2')
-      await expect(notes.getByRole('textbox', { name: 'New name' })).toBeFocused()
+      await expect(rename).toBeFocused()
       await dm.keyboard.press('Escape')
-      await expect(notes.getByRole('textbox', { name: 'New name' })).toHaveCount(0)
-      await entry('Bob').click({ button: 'right' })
-      await expect(dm.getByRole('menu', { name: 'Notes tree menu' })).toBeVisible()
+      await expect(rename).toHaveCount(0)
+      const menu = dm.getByRole('menu', { name: 'Notes tree menu' })
+      await noteEntry(dm, 'Bob').click({ button: 'right' })
+      await expect(menu).toBeVisible()
       await dm.keyboard.press('Escape')
-      await expect(dm.getByRole('menu', { name: 'Notes tree menu' })).toHaveCount(0)
-      await expect(notes).toBeVisible()
+      await expect(menu).toHaveCount(0)
+      await expect(vault).toBeVisible()
       await dm.keyboard.press('Escape')
-      await expect(notes).toBeHidden()
+      await expect(vault).toHaveCount(0)
 
-      for (const place of ['docked', 'floating']) {
-        await dm.keyboard.press('j')
-        if (place === 'floating') await notes.getByRole('button', { name: 'Pop out' }).click()
-        await expect(notes).toHaveClass(new RegExp(place))
-        // Afresh, now the tree is loaded: a Note shown before it draws its links as missing.
-        await entry('Bob').click()
-        await entry('Cave').click()
+      // In the window of a Note: a Link preview first.
+      const cave = await openNote(dm, 'Cave')
+      const editor = cave.getByRole('textbox', { name: 'Note text' })
+      await editor.getByRole('link', { name: 'Bob' }).hover()
+      await expect(cave.locator('.note-preview')).toBeVisible()
+      await cave.getByRole('button', { name: 'Keep open' }).focus()
+      await dm.keyboard.press('Escape')
+      await expect(cave.locator('.note-preview')).toHaveCount(0)
+      await expect(cave).toBeVisible()
 
-        // A Link preview first.
-        await expect(editor.getByRole('heading', { level: 1 })).toHaveText('The Cave')
-        await editor.getByRole('link', { name: 'Bob' }).hover()
-        await expect(notes.locator('.note-preview')).toBeVisible()
-        await entry('Cave').focus()
-        await dm.keyboard.press('Escape')
-        await expect(notes.locator('.note-preview')).toHaveCount(0)
-        await expect(notes).toBeVisible()
+      // Then the [[ list, then the question about the unsaved Note.
+      await editor.locator('.cm-line').last().click()
+      await editor.press('Control+End')
+      await editor.pressSequentially('[[')
+      await expect(dm.locator('.cm-tooltip-autocomplete')).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(dm.locator('.cm-tooltip-autocomplete')).toHaveCount(0)
+      await expect(question).toHaveCount(0)
+      await dm.keyboard.press('Escape')
+      await expect(question).toContainText('not saved')
+      if (shots) await dm.screenshot({ path: `${shots}/esc-note-unsaved.png` })
+      await question.getByRole('button', { name: 'Cancel' }).click()
+      await expect(cave).toBeVisible()
+      await editor.press('Escape')
+      await question.getByRole('button', { name: 'Leave without saving' }).click()
+      await expect(cave).toHaveCount(0)
+      await expect(vault).toBeVisible()
+      expect(readFileSync(join(folder, 'Cave.md'), 'utf8')).toBe('# The Cave\n\nSee [[Bob]].\n')
 
-        // Then the [[ list, then the question about the unsaved Note.
-        await editor.locator('.cm-line').last().click()
-        await editor.press('Control+End')
-        await editor.pressSequentially('[[')
-        await expect(dm.locator('.cm-tooltip-autocomplete')).toBeVisible()
-        await dm.keyboard.press('Escape')
-        await expect(dm.locator('.cm-tooltip-autocomplete')).toHaveCount(0)
-        await expect(question).toHaveCount(0)
-        await dm.keyboard.press('Escape')
-        await expect(question).toContainText('not saved')
-        if (shots) await dm.screenshot({ path: `${shots}/esc-notes-${place}.png` })
-        await question.getByRole('button', { name: 'Cancel' }).click()
-        await expect(notes).toBeVisible()
-        await editor.press('Escape')
-        await question.getByRole('button', { name: 'Leave without saving' }).click()
-        await expect(notes).toBeHidden()
-        expect(readFileSync(join(folder, 'Cave.md'), 'utf8')).toBe('# The Cave\n\nSee [[Bob]].\n')
-      }
-
-      // From elsewhere too.
-      await dm.keyboard.press('j')
-      await expect(notes).toBeVisible()
+      // From the Map the Reading window goes first, then the Vault.
+      await openNote(dm, 'Bob')
       await dm.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
       await dm.keyboard.press('Escape')
-      await expect(notes).toBeHidden()
+      await expect(noteWindow(dm, 'Bob')).toHaveCount(0)
+      await expect(vault).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(vault).toHaveCount(0)
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })

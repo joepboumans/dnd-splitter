@@ -3,7 +3,7 @@ import { EMPTY_HISTORY, back, currentNote, forward, moveInHistory, openInHistory
 
 const visit = (...paths: string[]) => paths.reduce(openInHistory, EMPTY_HISTORY)
 
-describe('the Notes drawer history', () => {
+describe('an Item window’s history', () => {
   it('goes back and forward through the Notes opened', () => {
     const h = visit('A.md', 'B.md', 'C.md')
     expect(currentNote(h)).toBe('C.md')
@@ -46,10 +46,10 @@ describe('going back and forward through the Notes from the mouse and keyboard',
     expect(historyStep({ key: 'ArrowUp', altKey: true })).toBeNull()
   })
 
-  it('takes the Windows mouse buttons from the app window only while the pointer was last over the drawer', () => {
-    expect(historyStep({ command: 'browser-backward', overDrawer: true })).toBe(back)
-    expect(historyStep({ command: 'browser-forward', overDrawer: true })).toBe(forward)
-    expect(historyStep({ command: 'browser-backward', overDrawer: false })).toBeNull()
+  it('takes the Windows mouse buttons from the app window only while the pointer was last over the Item window', () => {
+    expect(historyStep({ command: 'browser-backward', over: true })).toBe(back)
+    expect(historyStep({ command: 'browser-forward', over: true })).toBe(forward)
+    expect(historyStep({ command: 'browser-backward', over: false })).toBeNull()
   })
 })
 

@@ -4,16 +4,17 @@ import type { Spell } from '../../../core/library'
 import { LIBRARY_KINDS, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { spellKey, spellTitle } from '../../../core/spells'
 import type { Rect } from '../../../core/types'
-import type { FloatRect } from '../../../shared/notesPane'
+import type { FloatRect } from '../../../shared/floatRect'
 import { MARGIN } from './hotbarPlace'
 import { spellSummary } from './spellSearch'
 import { SIZE_NAMES } from './StatBlockView'
 
-export const VAULT_SECTIONS = ['All', ...LIBRARY_KINDS] as const
+/** The Notes and every kind of the Library, in the order All has them. */
+export const VAULT_SECTIONS = ['All', 'Note', ...LIBRARY_KINDS] as const
 export type VaultSection = (typeof VAULT_SECTIONS)[number]
 
 /** What a kind's section and its heading are called. */
-export const SECTION_NAMES: Record<VaultSection, string> = { All: 'All', 'Stat Block': 'Stat Blocks', Spell: 'Spells', 'Lair Actions': 'Lair Actions', Condition: 'Conditions' }
+export const SECTION_NAMES: Record<VaultSection, string> = { All: 'All', Note: 'Notes', 'Stat Block': 'Stat Blocks', Spell: 'Spells', 'Lair Actions': 'Lair Actions', Condition: 'Conditions' }
 
 /** The Vault's window. Closed, it keeps its section and place for the next time. */
 export interface VaultWindow {
@@ -26,6 +27,11 @@ export interface VaultWindow {
 }
 
 export const CLOSED_VAULT: VaultWindow = { open: false, section: 'All', box: null, z: 0 }
+
+/** After the key or button of `section` (J for the Notes): opens the Vault there, or closes it when that shows; without one (L), opens it where it was last, or closes it. */
+export function toggledSection({ open, section: shown }: VaultWindow, section = shown): Pick<VaultWindow, 'open' | 'section'> {
+  return { open: !open || section !== shown, section }
+}
 
 /** The least it can be used at. */
 export const VAULT_LEAST = { w: 280, h: 220 }
@@ -64,13 +70,13 @@ function aboutOf(entry: LibraryEntry): string {
   }
 }
 
-/** What `section` lists: every item of its kind, A to Z; All has every kind, each a group of its own. */
+/** What `section` lists of the Library: every item of its kind, A to Z; All has every kind, each a group of its own. The Notes are a tree (NotesTree.tsx). */
 export function vaultGroups(entries: readonly LibraryEntry[], section: VaultSection): { kind: LibraryKind; rows: VaultRow[] }[] {
   // By name: comparing every Spell with every other takes long in a large Library.
   const namesakes = new Map<string, Spell[]>()
   for (const e of entries) if (e.kind === 'Spell') namesakes.set(spellKey(e.name), [...(namesakes.get(spellKey(e.name)) ?? []), e.spell])
   const titleOf = (entry: LibraryEntry) => (entry.kind === 'Spell' ? spellTitle(entry.spell, namesakes.get(spellKey(entry.name))!) : entry.name)
-  return (section === 'All' ? LIBRARY_KINDS : [section]).map((kind) => ({
+  return LIBRARY_KINDS.filter((kind) => section === 'All' || section === kind).map((kind) => ({
     kind,
     rows: entries
       .filter((e) => e.kind === kind)

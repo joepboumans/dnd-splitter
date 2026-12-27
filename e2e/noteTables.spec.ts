@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { openNote } from './dmPanels'
 import { withApp } from './electronApp'
 
 test('tables are edited in their cells: typing, Tab, Ctrl+Enter, undo, [[, Bold and the right-click menu (#311)', async () => {
@@ -12,9 +12,8 @@ test('tables are edited in their cells: typing, Tab, Ctrl+Enter, undo, [[, Bold 
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Loot' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const note = await openNote(dm, 'Loot')
+      const editor = note.getByRole('textbox', { name: 'Note text' })
       const cell = (name: string) => editor.getByRole('textbox', { name, exact: true })
 
       // Drawn as a table, with the cells' text in fields.

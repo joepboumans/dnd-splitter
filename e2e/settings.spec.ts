@@ -4,8 +4,8 @@ import { join, parse, sep } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
 import {
-  dock, filePopup, folderSetting, helpDialog, hotbar, notesDrawer, onThisMap, openAppearance, openFile, openLibrary, openNotes, openSettings, openSettingsPage, openTableViewSettings, panelButton, pickTool,
-  selectArea, sendBox, combatColumn, libraryDrawer, settingsPage, settingsPageButton, settingsPopup, toolButton, type SettingsPageName,
+  dock, filePopup, folderSetting, helpDialog, hotbar, onThisMap, openAppearance, openFile, openLibrary, openNotes, openSettings, openSettingsPage, openTableViewSettings, panelButton, pickTool,
+  selectArea, sendBox, combatColumn, libraryDrawer, settingsPage, settingsPageButton, settingsPopup, toolButton, vaultWindow, type SettingsPageName,
 } from './dmPanels'
 import { mapFollowed, resizeDm, settled, tellStatus, withApp } from './electronApp'
 import { onScreen, pixelsAt } from './pixels'
@@ -243,13 +243,12 @@ test('Settings lies above the panels and windows but leaves the Dock in reach, w
     expect(await onTopAt(popup, await middle(popup))).toBe(true)
     await openNotes(dm)
     await expect(popup).toHaveCount(0)
-    await notesDrawer(dm).getByRole('button', { name: 'Pop out' }).click()
     await openSettings(dm)
     const card = await box(popup)
     for (const point of [{ x: card.x + 20, y: card.y + 20 }, await middle(popup), { x: right(card) - 20, y: bottom(card) - 20 }]) expect(await onTopAt(popup, point)).toBe(true)
     expect(await onTopAt(dock(dm), await middle(panelButton(dm, 'File')))).toBe(true)
     await settled(dm)
-    await shot(dm, 'settings-over-notes')
+    await shot(dm, 'settings-over-vault')
 
     await panelButton(dm, 'File').click()
     await expect(filePopup(dm)).toBeVisible()
@@ -269,7 +268,7 @@ test('Settings lies above the panels and windows but leaves the Dock in reach, w
 test('with Settings or File open, the Dock button of a panel that shows closes only the pop-up; a closed panel opens on that click', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1280, 800])
-    const opensThere = async (name: 'Library' | 'Notes' | 'On this Map' | 'Combat Tracker', panel: Locator) => {
+    const opensThere = async (name: 'Library' | 'Vault' | 'On this Map' | 'Combat Tracker', panel: Locator) => {
       for (const [popup, open] of [[settingsPopup(dm), openSettings], [filePopup(dm), openFile]] as const) {
         await open(dm)
         await panelButton(dm, name).click()
@@ -285,10 +284,7 @@ test('with Settings or File open, the Dock button of a panel that shows closes o
     await opensThere('Library', libraryDrawer(dm))
     await opensThere('On this Map', onThisMap(dm))
     await opensThere('Combat Tracker', combatColumn(dm).getByRole('complementary', { name: 'Combat Tracker' }))
-    await opensThere('Notes', notesDrawer(dm))
-    await openNotes(dm)
-    await notesDrawer(dm).getByRole('button', { name: 'Pop out' }).click()
-    await opensThere('Notes', notesDrawer(dm))
+    await opensThere('Vault', vaultWindow(dm))
 
     // Behind a selected Area the list doesn't show, so its button brings it to the front.
     await selectArea(dm, 'Crypt')

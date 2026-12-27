@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { StatBlock } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
-import { firstVaultBox, VAULT_SECTIONS, vaultGroups } from './vaultSections'
+import { CLOSED_VAULT, firstVaultBox, toggledSection, VAULT_SECTIONS, vaultGroups } from './vaultSections'
 
 const monster = (id: string, name: string): StatBlock => ({ id, name, size: 'small', ac: 15, hp: 7, speed: '30 ft.' })
 const library = {
@@ -33,6 +33,11 @@ describe('the sections of the Vault', () => {
     expect(groups.flatMap((g) => g.rows)).toHaveLength(entries.length)
   })
 
+  it('has the Notes after All; they are a tree of their own, not rows of the Library', () => {
+    expect(VAULT_SECTIONS).toEqual(['All', 'Note', 'Stat Block', 'Spell', 'Lair Actions', 'Condition'])
+    expect(vaultGroups(entries, 'Note')).toEqual([])
+  })
+
   it('marks the built-in Spells, and tells two Spells with one name apart by their source', () => {
     expect(row('Spell', 'Fireball').builtIn).toBe(true)
     expect(row('Spell', 'Zorb Burst · XPHB').builtIn).toBe(false)
@@ -56,5 +61,20 @@ describe('where the Vault opens first', () => {
     // No taller than it needs, and never wider than there is room.
     expect(firstVaultBox({ x: 0, y: 56, width: 1920, height: 950 }, null).h).toBe(560)
     expect(firstVaultBox({ x: 350, y: 56, width: 310, height: 660 }, null)).toMatchObject({ x: 360, w: 290 })
+  })
+})
+
+describe('the key of a section (J for the Notes)', () => {
+  it('opens the Vault there, goes there from another section, and closes it when that shows', () => {
+    const open = { ...CLOSED_VAULT, open: true }
+    expect(toggledSection(CLOSED_VAULT, 'Note')).toEqual({ open: true, section: 'Note' })
+    expect(toggledSection({ ...CLOSED_VAULT, section: 'Note' }, 'Note')).toEqual({ open: true, section: 'Note' })
+    for (const section of ['All', 'Spell'] as const) expect(toggledSection({ ...open, section }, 'Note')).toEqual({ open: true, section: 'Note' })
+    expect(toggledSection({ ...open, section: 'Note' }, 'Note')).toEqual({ open: false, section: 'Note' })
+  })
+
+  it('without a section (L) opens it where it was last, and closes it', () => {
+    expect(toggledSection({ ...CLOSED_VAULT, section: 'Spell' })).toEqual({ open: true, section: 'Spell' })
+    expect(toggledSection({ ...CLOSED_VAULT, open: true, section: 'Spell' })).toEqual({ open: false, section: 'Spell' })
   })
 })

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { notesDrawer, panelButton } from './dmPanels'
+import { panelButton, vaultWindow } from './dmPanels'
 import { withApp } from './electronApp'
 
 /** Waits until all of `line` shows between the edges of the window's text. */
@@ -25,7 +25,7 @@ test('Tab switches the Notes search to All text; Enter and Shift+Enter open the 
       const session = dm.getByRole('dialog', { name: 'Item window Session 1' })
       const reader = session.getByRole('textbox', { name: 'Note text' })
       const keepOpen = session.getByRole('button', { name: 'Keep open' })
-      await expect(panelButton(dm, 'Notes')).toBeVisible()
+      await expect(panelButton(dm, 'Vault')).toBeVisible()
 
       await dm.keyboard.press('Control+Space')
       const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
@@ -45,7 +45,7 @@ test('Tab switches the Notes search to All text; Enter and Shift+Enter open the 
       const owlbear = reader.getByText('The owlbear sleeps in the cellar.')
       await inView(owlbear, session)
       await expect(keepOpen).toHaveAttribute('aria-pressed', 'false')
-      await expect(notesDrawer(dm)).toHaveCount(0)
+      await expect(vaultWindow(dm)).toHaveCount(0)
 
       // Shift+Enter on another line: the same window goes to that line, and is kept open.
       await dm.keyboard.press('Control+Space')
@@ -55,7 +55,7 @@ test('Tab switches the Notes search to All text; Enter and Shift+Enter open the 
       await inView(reader.getByText('A gnoll howls.'), session)
       await expect(owlbear).not.toBeInViewport()
       await expect(keepOpen).toHaveAttribute('aria-pressed', 'true')
-      await expect(notesDrawer(dm)).toHaveCount(0)
+      await expect(vaultWindow(dm)).toHaveCount(0)
 
       // The mode is remembered next time; a click switches it back.
       await reader.press('Control+Space')

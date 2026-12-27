@@ -5,9 +5,9 @@ describe('the Note editor last worked in (#325)', () => {
   const setup = () => {
     const saved: string[] = []
     const editors = lastNoteEditor()
-    const drawer = () => void saved.push('drawer')
-    const window1 = () => void saved.push('window 1')
-    return { saved, editors, drawer, window1 }
+    const first = () => void saved.push('first')
+    const second = () => void saved.push('second')
+    return { saved, editors, first, second }
   }
 
   it('saves nothing before any Note editor was focused', () => {
@@ -17,22 +17,22 @@ describe('the Note editor last worked in (#325)', () => {
   })
 
   it('saves the editor focused last, wherever focus went since', () => {
-    const { saved, editors, drawer, window1 } = setup()
-    editors.focused(drawer)
-    editors.focused(window1)
+    const { saved, editors, first, second } = setup()
+    editors.focused(first)
+    editors.focused(second)
     editors.save()
-    editors.focused(drawer)
+    editors.focused(first)
     editors.save()
-    expect(saved).toEqual(['window 1', 'drawer'])
+    expect(saved).toEqual(['second', 'first'])
   })
 
   it('forgets an editor once it closes, but not when another one closes', () => {
-    const { saved, editors, drawer, window1 } = setup()
-    editors.focused(drawer)
-    editors.gone(window1)
+    const { saved, editors, first, second } = setup()
+    editors.focused(first)
+    editors.gone(second)
     editors.save()
-    editors.gone(drawer)
+    editors.gone(first)
     editors.save()
-    expect(saved).toEqual(['drawer'])
+    expect(saved).toEqual(['first'])
   })
 })

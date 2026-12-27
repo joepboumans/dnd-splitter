@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { noteWindow, openNote } from './dmPanels'
 import { withApp } from './electronApp'
 
 const FLAME_TONGUE = '---\nRarity: Rare\nTags:\n  - weapon\n  - fire\n---\nA sword wreathed in fire.\n\n## Lore\nForged by fire giants.\n'
@@ -20,9 +20,8 @@ test('Embeds show an item Note framed and stay live; resting on a link shows a L
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Loot' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const loot = await openNote(dm, 'Loot')
+      const editor = loot.getByRole('textbox', { name: 'Note text' })
 
       // The whole Note, and a section of it, framed under their names; the item's properties stay out of the Embed.
       const embeds = editor.locator('.note-embed')
@@ -54,15 +53,17 @@ test('Embeds show an item Note framed and stay live; resting on a link shows a L
       await expect(embeds).toHaveCount(3)
       await editor.blur()
 
-      // Create makes the missing Note next to this one and opens it.
+      // Create makes the missing Note next to this one and opens it in the same window.
       await embeds.nth(2).getByRole('button', { name: 'Create' }).click()
-      await expect(drawer.getByRole('region', { name: 'Note Vorpal Blade.md' })).toBeVisible()
+      const blade = noteWindow(dm, 'Vorpal Blade')
+      await expect(blade).toBeVisible()
+      await expect(loot).toHaveCount(0)
       expect(existsSync(join(folder, 'Vorpal Blade.md'))).toBe(true)
-      await drawer.getByRole('button', { name: 'Back' }).click()
+      await blade.getByRole('button', { name: 'Back' }).click()
 
       // The name on top opens the embedded Note, where its properties show as a table.
       await embeds.nth(0).getByRole('link', { name: 'Flame Tongue', exact: true }).click()
-      const item = drawer.getByRole('region', { name: 'Note Items/Flame Tongue.md' })
+      const item = noteWindow(dm, 'Flame Tongue')
       await expect(item.locator('.note-properties')).toContainText('Rarity')
       await expect(item.locator('.note-properties')).toContainText('Rare')
     })

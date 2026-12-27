@@ -271,8 +271,8 @@ test('placing from Search all while placing starts over with the new item, and o
     expect(await placed()).toMatchObject({ tokens: ['Goblin 1', 'Last 1'], markers: ['Fireball'] })
   }))
 
-for (const [name, open] of [['Library', openLibrary], ['Notes', openNotes]] as const) {
-  test(`with the ${name} drawer open, placing from Search all leaves it open; Esc ends the placing first, then closes it (#343)`, () =>
+for (const [name, open] of [['Library drawer', openLibrary], ['Vault', openNotes]] as const) {
+  test(`with the ${name} open, placing from Search all leaves it open; Esc ends the placing first, then closes it (#343)`, () =>
     withApp(async (_app, dm) => {
       const { placed } = await arena(dm)
       const drawer = await open(dm)

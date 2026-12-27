@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
-import { aboveHotbar, libraryDrawer, notesDrawer, folderSetting, openSettingsPage, openLibrary, openNotes, pickTool, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setLibraryWidth, toolOptions } from './dmPanels'
+import { aboveHotbar, libraryDrawer, folderSetting, openSettingsPage, openLibrary, openNote, pickTool, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setLibraryWidth, toolOptions } from './dmPanels'
 import { resizeDm, startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -121,10 +121,7 @@ test('ability modifiers stand all beside or all under their scores, inside their
       await save(dm, 'abilities-library')
       await library.getByRole('button', { name: 'Close Library' }).click()
 
-      const notes = notesDrawer(dm)
-      await openNotes(dm)
-      await notes.getByRole('button', { name: 'Lair' }).click()
-      await notes.getByRole('link', { name: 'Ancient Red Dragon', exact: true }).hover()
+      await (await openNote(dm, 'Lair')).getByRole('link', { name: 'Ancient Red Dragon', exact: true }).hover()
       await expectCells(dm.locator('.note-library-preview'), true)
       await save(dm, 'abilities-hover-card')
     })

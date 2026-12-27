@@ -45,7 +45,7 @@ function model(over: Partial<DmViewModel> = {}): DmViewModel & { map: NonNullabl
 }
 
 /** A Tool with a fake context that records the commands it dispatches and the callbacks it makes. */
-function setUp(tool: Tool, opts: { selection?: Selection; model?: DmViewModel; placing?: Placing; placingEffect?: PlacingEffect; fogBrushFt?: number; waitFor?: Promise<void> } = {}) {
+function setUp(tool: Tool, opts: { selection?: Selection; model?: DmViewModel; placing?: Placing; pinning?: string; placingEffect?: PlacingEffect; fogBrushFt?: number; waitFor?: Promise<void> } = {}) {
   const sent: Command[] = []
   const calls: [string, ...unknown[]][] = []
   const callbacks = new Proxy({} as MapViewCallbacks, {
@@ -56,6 +56,7 @@ function setUp(tool: Tool, opts: { selection?: Selection; model?: DmViewModel; p
     selection: () => opts.selection ?? emptySelection,
     screenPx: () => 1,
     placing: () => opts.placing ?? null,
+    pinning: () => opts.pinning ?? null,
     placingEffect: () => opts.placingEffect ?? null,
     fogBrushFt: () => opts.fogBrushFt ?? 5,
     dispatch: async (command) => {
@@ -488,6 +489,28 @@ describe('Place Token', () => {
     const { tool, sent } = setUp('token')
     tool.click!(at(120, 130))
     expect(sent).toEqual([])
+    expect(tool.press(at(120, 130))).toBe(false)
+  })
+})
+
+describe('Pin on Map', () => {
+  it('pins the picked Note where the DM clicks, once, and names it at the pointer until then', async () => {
+    const { tool, sent, calls } = setUp('notePin', { pinning: 'NPCs/Bob.md' })
+    tool.move(at(120, 130))
+    expect(tool.preview().label).toEqual({ text: 'Pin Bob here', at: { x: 120, y: 130 } })
+    tool.click!(at(120, 130))
+    tool.click!(at(320, 130))
+    await settle()
+    expect(sent).toEqual([{ type: 'addNotePin', path: 'NPCs/Bob.md', x: 120, y: 130 }])
+    expect(calls).toEqual([['onNotePinned']])
+  })
+
+  it('does nothing without a picked Note, and lets the DM pan by dragging', () => {
+    const { tool, sent } = setUp('notePin')
+    tool.move(at(120, 130))
+    tool.click!(at(120, 130))
+    expect(sent).toEqual([])
+    expect(tool.preview().label).toBeNull()
     expect(tool.press(at(120, 130))).toBe(false)
   })
 })

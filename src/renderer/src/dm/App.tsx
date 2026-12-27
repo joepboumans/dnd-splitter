@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { flushSync } from 'react-dom'
 import { NO_FILTERS, type LibraryFilters, type Spell } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
@@ -12,7 +12,7 @@ import { Dock, DOCK_WIDTH, isDockPopup, type DockPlace } from './Dock'
 import { Hotbar, HotbarPlace } from './Hotbar'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
-import { isFogTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
+import { isFogTool, isPlacingTool, toolForKey, type MapSetupTool, type Tool } from './tools/rail'
 import { FOG_BRUSH_FT, steppedFogBrush } from './tools/fog'
 import { AskContext, ConfirmDialog, HelpDialog, leaveUnsaved, TableViewSettings, startNewProject, type Ask } from './dialogs'
 import { Tour } from './Tour'
@@ -47,21 +47,19 @@ import { Details } from './Details'
 import { FOG_EDGE_MENU_WIDTH, FogEdgeMenu } from './FogEdgeMenu'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { detailView, groupableCombatants } from './combatTrackerRules'
-import { closePanel, closeTracker, openTracker, placeNotes, resizePanel, showSelectedAreas, shownWidths, toggleTracker, trackerAfterModel, underDock, UNDER_DOCK_WIDTH, widestPanels, type Drawer } from './panelArrangement'
+import { closePanel, closeTracker, openTracker, resizePanel, showSelectedAreas, shownWidths, toggleTracker, trackerAfterModel, underDock, UNDER_DOCK_WIDTH, widestPanels } from './panelArrangement'
 import { usePanelArrangement } from './usePanelArrangement'
 import { LibraryDrawer, type LibraryTab } from './LibraryDrawer'
-
 import { QuickSearch } from './QuickSearch'
 import type { PlaceableEntry } from './noteMatch'
-import { NotesDrawer, useNoteNavigation } from './NotesDrawer'
 import { NotionImportDialog } from './NotionImportDialog'
 import { noteEditors } from './lastNoteEditor'
 import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { ItemWindows, useItemWindows } from './ItemWindows'
-import { moveInItemWindows, type OpenHow } from './itemWindowList'
-import { EMPTY_HISTORY, currentNote } from './noteHistory'
+import { lastUsedNote, type OpenHow } from './itemWindowList'
+import { currentNote } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import type { ResizablePanel } from '../../../shared/panelWidths'
 import { aboveHotbar, selectedAreas, shapeCommand } from './contextPanel'
@@ -75,6 +73,7 @@ import { TurnBar } from './TurnBar'
 import { TurnBox } from './TurnBox'
 import { useCombatTabs } from './useCombatTabs'
 import { useSheetFolds } from './useSheetFolds'
+import { useNotesList } from './useNotesList'
 import { useTurnFolds } from './useTurnFolds'
 import { MapTabs } from './MapTabs'
 import { Vault } from './Vault'
@@ -101,63 +100,60 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog, Settings or File open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo, like the first button in the Hotbar at the bottom of the Map (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo, like the button beside it (in a text field, its typing first)' },
-      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Vault, the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open), clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then the Vault, then what is open under the Dock (On this Map, the Library or the Notes) or the floating Notes, then removes an unselected Ruler. In a drawer it closes the drawer at once, after anything open in it (a [[ or / list, a menu, a rename box, a Link preview, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
+      { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Vault, the Library drawer, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open) or Pin on Map, clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then the Vault, then what is open under the Dock (On this Map or the Library), then removes an unselected Ruler. In the Library drawer it closes that at once, after anything open in it (a menu, text in a search) and after cancelling what you are placing. Unsaved edits are asked about first' },
       { keys: 'Click outside Settings or File', action: 'Close it and nothing else: the click does nothing on the Map or in a panel. The Dock stays in reach: the same button closes it too, and another opens its own in its place' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
-      { keys: 'L', action: 'Open or close the Vault (also its button in the Dock at the top right): a window over the Map with all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
-      { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item in the Reading window / in a window that is kept open' },
+      { keys: 'L', action: 'Open or close the Vault (also its button in the Dock at the top right): a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
+      { keys: 'J', action: 'Open the Vault at your Notes, or go there from another section; close it when they show. The Notes are the tree of your Notes folder; without one, Choose Notes folder there picks it' },
+      { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, and any other file opens in its default app' },
       { keys: 'Place on a row (Vault)', action: 'Place a Stat Block or Spell: then click the Map, for a Stat Block as often as you want Tokens; Esc stops. Meanwhile the Vault and the Item windows fade, and clicks go through them to the Map' },
+      { keys: 'Pin on Map on a Note or image (Vault)', action: 'Pin it where you click the Map next, as a Note Pin, which only you see; Esc cancels. Meanwhile the Vault and the Item windows fade, and clicks go through them to the Map' },
       { keys: 'Drag a Stat Block’s row onto the Map (Vault)', action: 'Place one Token where you drop it; a circle shows where it lands. Hold Shift as you drop it: Off-Grid. The tool in hand stays' },
       { keys: 'Esc (Vault)', action: 'Close the Reading window, then the Vault; windows kept open stay. While you place something, Esc ends only that' },
       { keys: 'Library button (Dock)', action: 'Open or close the Library drawer under the Dock, to make, edit, import and delete what the Vault lists. One thing at a time is open under the Dock; a selected Area covers it until you deselect it' },
-      { keys: 'J', action: 'Open or close the Notes drawer under the Dock (also its button there), or floating where you popped it out' },
       { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in the Reading window, Shift+Enter in one that is kept open, Ctrl+Enter or Place places a Stat Block or Spell, Esc or a click outside closes. Works while editing a Note too' },
       { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note or Library item in the Reading window / in a window that is kept open, a Note at its heading, or at the line for a text hit; one already open comes to the front. A click on a row does as Enter, Shift+click or Ctrl+click as Shift+Enter' },
       { keys: 'Ctrl+Enter or Place (search)', action: 'Close the search and place the picked Stat Block or Spell, as Place in the Vault does: then click the Map, Esc cancels. On anything else Ctrl+Enter does nothing' },
       { keys: 'Tab (search)', action: 'Switch the search between Headings and All text (text covers Notes only); the choice is kept for next time' },
-      { keys: 'Ctrl+S', action: 'Save the Note you last worked in, in the Notes drawer or an Item window, from anywhere on the DM View except an open dialog' },
-      { keys: 'Type [[ or ![[ (Notes drawer)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
-      { keys: 'Type [[@ or ![[@ (Notes drawer)', action: 'Pick a Stat Block, Spell, Lair Actions or Condition from the Library (each row says which); Enter writes [[@Name]], or [[@Name (Kind)]] when two share a name. /library in the / menu does the same. Clicking [[@Goblin]] in Obsidian makes an empty Note named @Goblin, as Obsidian does not know the Library' },
-      { keys: 'Type / (Notes drawer)', action: 'At the start of a line or after a space: a menu of the formatting bar’s choices; type to narrow it, Enter applies one (/table inserts a table)' },
+      { keys: 'Ctrl+S', action: 'Save the Note you last worked in from anywhere on the DM View except an open dialog' },
+      { keys: 'Type [[ or ![[ (Note)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
+      { keys: 'Type [[@ or ![[@ (Note)', action: 'Pick a Stat Block, Spell, Lair Actions or Condition from the Library (each row says which); Enter writes [[@Name]], or [[@Name (Kind)]] when two share a name. /library in the / menu does the same. Clicking [[@Goblin]] in Obsidian makes an empty Note named @Goblin, as Obsidian does not know the Library' },
+      { keys: 'Type / (Note)', action: 'At the start of a line or after a space: a menu of the formatting bar’s choices; type to narrow it, Enter applies one (/table inserts a table)' },
       ...formatHelp(),
-      { keys: 'Click a link (Notes drawer)', action: 'Open the linked Note or image in the drawer, at the heading the link names; Back and Forward go through the Notes opened' },
-      { keys: 'Ctrl+Enter (Notes drawer)', action: 'Open the link the cursor is in, the keyboard way to follow a link; move the cursor onto a link with the arrow keys' },
-      { keys: 'Ctrl+click a link (Notes drawer)', action: 'Put the cursor in the link to edit it instead of opening it' },
-      { keys: 'Click a link to a file (Notes)', action: 'Open a file that is neither a Note nor an image, such as a PDF, in its default app' },
+      { keys: 'Ctrl+Enter (Note)', action: 'Open the link the cursor is in, the keyboard way to follow a link; move the cursor onto a link with the arrow keys, which also is the way to edit it' },
+      { keys: 'Click a link to a file (Note)', action: 'Open a file that is neither a Note nor an image, such as a PDF, in its default app' },
       { keys: 'Drop files on a Note / Ctrl+V an image', action: 'Copy them next to the Note and link them where they land: ![[image.png]] or [[file.pdf]]; a taken name gets a number' },
       { keys: 'Drop files on the Notes tree', action: 'Copy them into the folder dropped on; Ctrl+Z in the tree takes them back' },
-      { keys: 'Image ▾ › Add file… or /file (Notes drawer)', action: 'Pick files on the computer, for when dropping or pasting can\'t reach the app (WSL): copied next to the Note and linked at the cursor, like a drop' },
+      { keys: 'Image ▾ › Add file… or /file (Note)', action: 'Pick files on the computer, for when dropping or pasting can\'t reach the app (WSL): copied next to the Note and linked at the cursor, like a drop' },
       { keys: 'Right-click › Add files here… (Notes tree)', action: 'Pick files on the computer and copy them into that folder; Ctrl+Z in the tree takes them back' },
       { keys: 'Right-click › Import from Notion… (Notes tree)', action: 'Copy the pages of a Notion export (a “Markdown & CSV” zip) into a folder of the Notes folder, as Notes; importing again updates them and asks about those you changed too' },
-      { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
-      { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in an Item window, kept open. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
-      { keys: 'Click an Embed / ↑ ↓ onto its line (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame, or the arrow keys reaching its line, show the ![[…]] you wrote, to change it, with the Embed still drawn under it' },
-      { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
+      { keys: 'Rest the pointer on a link (Note)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
+      { keys: 'Rest the pointer on / click a Library reference (Note)', action: 'Its Library card after half a second / open it in an Item window, kept open. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
+      { keys: 'Click an Embed / ↑ ↓ onto its line (Note)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame, or the arrow keys reaching its line, show the ![[…]] you wrote, to change it, with the Embed still drawn under it' },
+      { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, as Pin on Map does; the same Note can be pinned more than once. The Item windows fade meanwhile, so it can go under them' },
       { keys: 'Click / Ctrl+click / drag / right-click a Note Pin', action: 'Open its Note in the Reading window (or bring the Note’s window to the front, whole in view) / open it in a window that is kept open / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (the Reading window; Ctrl+click a window that is kept open), the eye (Show to players / Hide, after Send, like the Item window\'s) and Keep open (a window that is kept open). Show closes the Note\'s window' },
-      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot near the top right, clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ work over a Note' },
+      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot near the top right, clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ go back and forward too: in the window you work in, else the one under the pointer' },
       { keys: 'Keep open or double-click the title bar (Item window)', action: 'Keep the window: the next item then opens beside it, and Esc on the Map leaves it. Click Keep open again to let the next item replace it' },
       { keys: 'Esc (Item window)', action: 'Close the Item window that has focus, kept open or not (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card. While you place something, or draw or drag on the Map, Esc ends only that and every window stays' },
       { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from the Vault, Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first.' },
-      { keys: 'Click a link / Ctrl+click a link (Item window)', action: 'Open the linked Note in the same window (Back returns) / in a window that is kept open. A Note already open in another window comes to the front there' },
+      { keys: 'Click a link / Ctrl+click a link (Item window)', action: 'Open the linked Note or image in the same window, at the heading the link names (Back returns) / in a window that is kept open. A Note already open in another window comes to the front there' },
       { keys: 'Show to players / Hide (Item window header)', action: 'Show the Note or image in the Table View window as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
       { keys: 'Show HP and AC (shown card on the Map)', action: 'Next to Hide on a shown card whose Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
       { keys: 'Drag a Handout outline’s corner (DM Map)', action: 'Resize the card players see, around its middle, after Send. Hide on the outline takes it off on the next Send' },
       { keys: 'Drag a Handout outline (DM Map)', action: 'Move only the card; its pin stays. Players see it there after Send' },
-      { keys: 'Click below the last line (Notes)', action: 'Put the cursor on an empty line at the end of the Note, adding one when the last line has text' },
-      { keys: 'Click a task tick (Notes drawer)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
-      { keys: 'Click a table cell (Notes drawer)', action: 'Type in it, or open a link in it by clicking the link (Tab, or a click beside it, edits the cell); only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
-      { keys: 'Tab / Shift+Tab (Notes drawer table)', action: 'Next or previous cell; Tab in the last cell adds a row' },
-      { keys: 'Enter or Ctrl+Enter (Notes drawer table)', action: 'Add a row under the cell and go to it' },
-      { keys: 'Right-click a table cell (Notes drawer)', action: 'Insert a row above or below, a column left or right, or delete the row or column' },
-      { keys: 'Right-click (Notes tree)', action: 'New Note here, New folder here, Rename, Move to… (a folder picker you can type in) or Delete; on the empty part of the tree, a Note or folder at the top level' },
+      { keys: 'Click below the last line (Note)', action: 'Put the cursor on an empty line at the end of the Note, adding one when the last line has text' },
+      { keys: 'Click a task tick (Note)', action: 'Tick or untick the task; only its [ ] or [x] in the file changes' },
+      { keys: 'Click a table cell (Note)', action: 'Type in it, or open a link in it by clicking the link (Tab, or a click beside it, edits the cell); only that cell changes in the file. Ctrl+Z, Bold, Italic, Code, Ctrl+K and the [[ list work in a cell; headings, lists and quotes do not. Esc leaves the table' },
+      { keys: 'Tab / Shift+Tab (table in a Note)', action: 'Next or previous cell; Tab in the last cell adds a row' },
+      { keys: 'Enter or Ctrl+Enter (table in a Note)', action: 'Add a row under the cell and go to it' },
+      { keys: 'Right-click a table cell (Note)', action: 'Insert a row above or below, a column left or right, or delete the row or column' },
+      { keys: 'Right-click (Notes tree)', action: 'New Note here, New folder here, Rename, Move to… (a folder picker you can type in), Delete or, in an Obsidian vault, Open in Obsidian; on the empty part of the tree, a Note or folder at the top level' },
       { keys: 'Right-click › Rename to fix links (Notes tree)', action: 'For a file or folder with [ ] # ^ | in its name, which links cannot hold: renames it ([ ] become ( ), the rest go) and updates links to it in other Notes' },
       { keys: 'F2 (Notes tree)', action: 'Rename the focused Note or folder in place; links to it in other Notes are updated' },
       { keys: 'Del (Notes tree)', action: 'Delete the focused Note or folder, after asking: it goes to .trash in the Notes folder' },
       { keys: 'Ctrl+Z (Notes tree)', action: 'Undo the last create, rename, move or delete in the tree (apart from the Map’s Undo)' },
       { keys: 'Drag a Note or folder (Notes tree)', action: 'Move it into the folder dropped on, or the folder of the Note dropped on; hold it over a closed folder to open it. Links to it are updated' },
-      { keys: 'Drag the Notes header bar', action: 'Pull the docked drawer out over the Map to pop it out; drag the floating window around, and drop it on the right edge to dock it again. Its corner resizes it. Pop out and Dock on the bar do the same' },
-      { keys: 'Mouse Back / Forward, Alt+← / Alt+→ (Notes drawer)', action: 'Go back and forward through the Notes opened, while the pointer or focus is on the drawer' },
       { keys: '?', action: 'Open or close this help' },
       { keys: 'Esc (guided tour)', action: 'End the guided tour; it never starts by itself again' },
     ],
@@ -317,7 +313,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Wheel', action: 'Zoom your own view (unless the Table View tool is over the Table View rectangle)' },
       { keys: 'Drag empty space / right-drag', action: 'Pan your view. The whole Map is fitted between the panels when it opens and when the app window changes size, until you pan or zoom, or a click on a Combat Tracker row brings its Token into sight' },
-      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat column, or what is open under the Dock, wider or narrower (from 280 px: the column until just before the Hotbar, the Notes up to 1600 px, the rest up to 700, as far as the others leave room; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
+      { keys: 'Drag a panel\'s inner edge', action: 'Make the Combat column, or what is open under the Dock, wider or narrower (from 280 px: the column until just before the Hotbar, the rest up to 700, as far as the others leave room; remembered for every Project). Arrow keys on a focused edge move it too. Panels lie over the Map and never move it' },
     ],
   },
   {
@@ -369,7 +365,7 @@ export function App() {
   /** The room between the panels, to tell where the Hotbar stands. */
   const [mapArea, setMapArea] = useState({ left: 0, width: 0 })
   const mapAreaRef = useRef<HTMLDivElement>(null)
-  /** The window's width, which the docked Notes drawer takes about half of. */
+  /** The window's width, to tell where the Hotbar stands and how wide the panels can be. */
   const [windowWidth, setWindowWidth] = useState(window.innerWidth)
   /** The Token a click on its Combat Tracker row brings into sight; a new object for each click. */
   const [shownToken, setShownToken] = useState<{ tokenId: string } | null>(null)
@@ -377,6 +373,8 @@ export function App() {
   const [notesFilesAdded, setNotesFilesAdded] = useState<{ paths: string[] } | null>(null)
   /** The Stat Block the Place Token tool places. */
   const [placing, setPlacing] = useState<Placing | null>(null)
+  /** The Note or image, by its path, that Pin on Map pins. */
+  const [pinning, setPinning] = useState<string | null>(null)
   /** The area the Place Area tool places, picked from a Token's Stat Block. */
   const [placingEffect, setPlacingEffect] = useState<PlacingEffect | null>(null)
   const placingEffectRef = useRef(placingEffect)
@@ -404,17 +402,15 @@ export function App() {
     [],
   )
   openDialogRef.current = openDialog
-  const noteNavigation = useNoteNavigation(ask)
-  const { leave: leaveNote, replace: replaceNotes } = noteNavigation
   /** Whose an Esc is, by where the focus is (`escapeTakenBy`). */
   const escTaker = useCallback(
-    (focus: EscFocus) => escapeTakenBy(focus, { busy: !!viewRef.current?.hasWorkInProgress(), placing: toolRef.current === 'token' || toolRef.current === 'area' }),
+    (focus: EscFocus) => escapeTakenBy(focus, { busy: !!viewRef.current?.hasWorkInProgress(), placing: isPlacingTool(toolRef.current) }),
     [],
   )
   const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]))
-  const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes: saveItemWindows, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
+  const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
   const { toggle: toggleVault } = vault
-  /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
+  /** Bumped after each switch of Project or Notes folder, which closes the Item windows. */
   const [projectSwitches, setProjectSwitches] = useState(0)
   /**
    * Switches Project or Notes folder with `action`, first asking about unsaved Note edits (#139), which would otherwise
@@ -422,32 +418,24 @@ export function App() {
    */
   const switchProject = useCallback(
     async (action: () => Promise<DispatchResponse>): Promise<DispatchResponse> => {
-      if (!(await leaveNote()) || !(await leaveItemWindows())) return { ok: true, result: { canceled: true } }
+      if (!(await leaveItemWindows())) return { ok: true, result: { canceled: true } }
       const r = await action()
       if (r.ok && !r.result.canceled) setProjectSwitches((n) => n + 1)
       return r
     },
-    [leaveNote, leaveItemWindows],
+    [leaveItemWindows],
   )
-  const chooseNotesFolder = useCallback(
-    () =>
-      switchProject(() =>
-        api.chooseNotesFolder().then((r): DispatchResponse => (r.ok ? { ok: true, result: r.value ? {} : { canceled: true } } : r)),
-      ),
-    [switchProject],
-  )
+  /** Asks for a Notes folder, from the Vault or Settings. */
+  const chooseNotesFolder = useCallback(async () => {
+    const r = await switchProject(() => api.chooseNotesFolder().then((r): DispatchResponse => (r.ok ? { ok: true, result: r.value ? {} : { canceled: true } } : r)))
+    if (!r.ok) setError(r.error)
+  }, [switchProject])
   /** The editor open in the Library drawer has unsaved edits. */
   const libraryUnsaved = useRef(false)
   const setLibraryUnsaved = useCallback((unsaved: boolean) => void (libraryUnsaved.current = unsaved), [])
   const leaveLibraryEdits = useCallback(() => leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'), [ask])
-  /** The questions asked before a drawer closes: about the Library editor's edits, then the open Note's when `drawer` is the Notes. */
-  const askToLeave = useCallback(
-    async (drawer: Drawer | null) => {
-      if (libraryUnsaved.current && !(await leaveLibraryEdits())) return false
-      return drawer !== 'notes' || leaveNote()
-    },
-    [leaveLibraryEdits, leaveNote],
-  )
+  /** The question asked before the Library drawer closes: about its editor's edits. */
+  const askToLeave = useCallback(async () => !libraryUnsaved.current || leaveLibraryEdits(), [leaveLibraryEdits])
   /** What is open where, and how wide (panelArrangement.ts). */
   const { panels, panelsRef, widthsKnown, arrange, toggleDrawer, toggleOnThisMap, openFogEdge } = usePanelArrangement(status, askToLeave)
   const libraryOpen = panels.drawer === 'library'
@@ -469,27 +457,27 @@ export function App() {
   const closeShownNote = useCallback((path: string) => void closeItemWindows(path), [closeItemWindows])
   const modelRef = useRef(model)
   modelRef.current = model
-  // A switch of Project starts the Note history afresh. The new Project's model comes before its switch is counted.
+  // A switch of Project closes the Item windows. The new Project's model comes before its switch is counted.
   const seenProjectSwitches = useRef(0)
   useEffect(() => {
     if (!model || seenProjectSwitches.current === projectSwitches) return
     seenProjectSwitches.current = projectSwitches
-    replaceNotes(() => EMPTY_HISTORY)
     setItemWindows(() => [])
-  }, [model, projectSwitches, replaceNotes, setItemWindows])
-  // Every open Note, in the drawer and the Item windows, is watched for changes on disk.
+  }, [model, projectSwitches, setItemWindows])
+  // Every Note open in an Item window is watched for changes on disk.
   // So are the files shown Handouts read, images too: an edit there is an Unsent Change.
   const [handoutFiles, setHandoutFiles] = useState<string[]>([])
-  const openNotes = [panels.drawer === 'notes' ? currentNote(noteNavigation.history) : null, ...itemWindows.windows.map((w) => currentNote(w.history))]
+  const openNotes = itemWindows.windows.map((w) => currentNote(w.history))
   const watchedNotes = JSON.stringify([...new Set([...openNotes.filter((p): p is string => !!p && !isImagePath(p)), ...handoutFiles])].sort())
-  const notesFolder = model?.notesFolder
+  const notesFolder = model?.notesFolder ?? null
   useEffect(() => void api.watchNotes(JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
   const openPin = useCallback((pin: NotePin, how: Pick<OpenHow, 'keep' | 'from'>) => openItem({ path: pin.path }, how), [openItem])
-  /** Opens a Note the search found: in the Reading window, or one that is kept open. */
-  const openSearchedNote = useCallback(
+  /** Opens a Note from the Vault's tree, or one the search found: in the Reading window, or one that is kept open. */
+  const openNote = useCallback(
     (path: string, how: Pick<OpenHow, 'keep' | 'target'>) => openItem({ path }, how),
     [openItem],
   )
+  const notesList = useNotesList(notesFolder, vault.open || openNotes.some(Boolean))
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
@@ -594,6 +582,10 @@ export function App() {
         setSelection(selectMarker(markerId))
         setTool('select')
       },
+      /** One pin per Pin on Map. */
+      onNotePinned() {
+        setTool('select')
+      },
       onShapeDrawn(shape: ShapeInput) {
         const command = shapeCommand(shape, modelRef.current?.areas ?? [], selectionRef.current.areaIds, newAreaInverseRef.current)
         dispatch(command).then((r) => {
@@ -655,6 +647,7 @@ export function App() {
     if (model && widthsKnown && room?.left === mapArea.left && room.width === mapArea.width) viewRef.current?.panelsDrawn()
   }, [model, widthsKnown, mapArea])
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
+  useEffect(() => viewRef.current?.setPinning(pinning), [pinning])
   useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
   useEffect(() => viewRef.current?.setPlacingEffect(placingEffect), [placingEffect])
   useEffect(() => viewRef.current?.setMapColours(onTheMap), [onTheMap])
@@ -727,9 +720,10 @@ export function App() {
     }),
     [library, openItem],
   )
-  // Leaving the Place Token tool drops the picked Stat Block.
+  // Leaving the Place Token tool drops the picked Stat Block, leaving Pin on Map the picked Note.
   useEffect(() => {
     if (tool !== 'token') setPlacing(null)
+    if (tool !== 'notePin') setPinning(null)
   }, [tool])
 
   /** Picks a Stat Block in the Library to place Tokens of. */
@@ -738,11 +732,12 @@ export function App() {
     setTool('token')
   }, [])
 
+  /** Before placing something picked over the Map: as opening the drawer does, or the first Esc would close that menu and not end the placing. */
+  const leaveFogEdge = useCallback(() => arrange((now) => (now.panel === 'fogEdge' ? closePanel(now) : now)), [arrange])
   /** Place on a row of Search all (#343) or the Vault (#396): what the Library drawer's Place does. */
   const placeEntry = useCallback(
     (entry: PlaceableEntry) => {
-      // As opening the drawer does, or the first Esc would close that menu and not end the placing.
-      arrange((now) => (now.panel === 'fogEdge' ? closePanel(now) : now))
+      leaveFogEdge()
       switch (entry.kind) {
         case 'Spell':
           return placeSpell(entry.spell)
@@ -755,11 +750,51 @@ export function App() {
           entry satisfies never
       }
     },
-    [library, placeSpell, placeFromLibrary, arrange],
+    [library, placeSpell, placeFromLibrary, leaveFogEdge],
   )
   /** The Stat Block whose row the DM drags from the Vault, by its id. */
   const [draggedId, setDraggedId] = useState<string | null>(null)
   const dragged = draggedId !== null && library?.statBlocks.find((s) => s.id === draggedId)
+
+  /** Pin on Map on a row of the Vault's Notes (#399). */
+  const pinOnMap = useCallback(
+    (path: string) => {
+      leaveFogEdge()
+      setPinning(path)
+      setTool('notePin')
+    },
+    [leaveFogEdge],
+  )
+  /** The Note or image the DM drags from the Vault's tree, onto the Map or a folder. */
+  const [draggedNote, setDraggedNote] = useState<string | null>(null)
+  const onNoteMoved = useCallback(
+    (from: string, to: string) => {
+      void dispatch({ type: 'moveNotePins', from, to })
+      noteMoved(from, to)
+    },
+    [dispatch, noteMoved],
+  )
+  const markedNote = lastUsedNote(itemWindows.windows)
+  const vaultNotes = useMemo<ComponentProps<typeof Vault>['notes']>(
+    () => ({
+      folder: notesFolder,
+      list: notesList,
+      current: markedNote,
+      onOpen: openNote,
+      onPin: pinOnMap,
+      onDrag: setDraggedNote,
+      onSearch: () => setNoteSearch((n) => n + 1),
+      onChooseFolder: () => void chooseNotesFolder(),
+      onImportNotion: () => setNotionImportOpen(true),
+      ask,
+      onError: setError,
+      filesAdded: notesFilesAdded,
+      saveNotes,
+      onMoved: onNoteMoved,
+    }),
+    [notesFolder, notesList, markedNote, openNote, pinOnMap, chooseNotesFolder, ask, notesFilesAdded, saveNotes, onNoteMoved],
+  )
+  const windowsFade = isPlacingTool(tool) || dragged ? 'all' : draggedNote !== null ? 'windows' : null
 
   // Drop selections that no longer exist (after undo, delete or opening another Project).
   useEffect(() => {
@@ -836,7 +871,7 @@ export function App() {
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
       const esc = e.key === 'Escape'
       const closesFogEdge = esc && !!target.closest('.fog-edge-menu')
-      const inDrawer = esc ? target.closest<HTMLElement>('.library-drawer, .notes-drawer') : null
+      const inDrawer = esc ? target.closest<HTMLElement>('.library-drawer') : null
       // The confirm dialog keeps every key: Ctrl+Space, J or L must not open something over a question.
       if (askingRef.current) return
       // One press, one thing: something inside a drawer (a completion list, a table cell) took this Esc, or it is held.
@@ -948,7 +983,7 @@ export function App() {
       } else if (e.key.toLowerCase() === 'l' && !ctrl && !e.altKey) {
         toggleVault()
       } else if (e.key.toLowerCase() === 'j' && !ctrl && !e.altKey) {
-        void toggleDrawer('notes')
+        toggleVault('Note')
       } else if (e.key.toLowerCase() === 't' && !ctrl && !e.altKey) {
         arrange(toggleTracker)
       } else if (e.key.toLowerCase() === 'g' && !ctrl && !e.altKey) {
@@ -1040,7 +1075,6 @@ export function App() {
     tracker: panels.tracker.open,
     vault: vault.open,
     library: under === 'library',
-    notes: under === 'notes' || (panels.drawer === 'notes' && panels.notesPane.floating),
     settings: openDialog === 'settings',
     file: openDialog === 'file',
     help: openDialog === 'help',
@@ -1054,7 +1088,7 @@ export function App() {
     if (place === 'onThisMap') void toggleOnThisMap()
     else if (place === 'tracker') arrange(toggleTracker)
     else if (place === 'vault') toggleVault()
-    else if (place === 'library' || place === 'notes') void toggleDrawer(place)
+    else if (place === 'library') void toggleDrawer(place)
     else setOpenDialog((open) => (open === place ? null : place))
   }
 
@@ -1089,13 +1123,13 @@ export function App() {
       <main className="workspace">
         {/* The Map fills the window; the panels lie over it in the frame, which lets clicks between them through (ADR-0038). */}
         <div className="map-host" ref={hostRef}>
-          {model?.map && <NotePinsLayer view={mapView} folder={model.notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openPin} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
+          {model?.map && <NotePinsLayer view={mapView} folder={notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openPin} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
           {model?.map && mapView && dragged && (
             <StatBlockDrop view={mapView} statBlock={dragged} calibration={model.calibration} onDrop={(at, offGrid) => void withTokenImage(dragged).then((placing) => dispatch(placeTokenCommand(placing, at, offGrid)))} />
           )}
         </div>
-        <ItemWindows state={itemWindows} folder={model?.notesFolder ?? null} library={library} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} faded={tool === 'token' || tool === 'area' || !!dragged}>
-          {vault.open && <Vault vault={vault} entries={libraryRefs.entries} library={library} onOpen={libraryRefs.open} onPlace={placeEntry} onDrag={setDraggedId} />}
+        <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} library={library} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} faded={windowsFade}>
+          {vault.open && <Vault vault={vault} entries={libraryRefs.entries} library={library} notes={vaultNotes} onOpen={libraryRefs.open} onPlace={placeEntry} onDrag={setDraggedId} />}
         </ItemWindows>
         <div className="frame">
         {model && (panels.tracker.open || detail || model.combat) && (
@@ -1159,7 +1193,7 @@ export function App() {
             <div className="map-corner">
               <Dock open={inDock} onToggle={toggleInDock} ready={!!model} saveStatus={saveStatusText(status)} saveFails={!!saveError} />
               {/* One thing at a time. A selected Area covers an open drawer, which stays as it is behind it, unsaved edits and all. */}
-              <div className={`under-dock${under === 'library' || under === 'notes' ? ' fills' : ''}`}>
+              <div className={`under-dock${under === 'library' ? ' fills' : ''}`}>
                 {underPanel && resizer(underPanel)}
                 {model && under === 'area' && <SelectedAreas model={model} areas={areas} dispatch={dispatch} width={widths.rightPanel} onClose={() => setSelection(emptySelection)} />}
                 {model && under === 'onThisMap' && <OnThisMap model={model} dispatch={dispatch} setSelection={setSelection} width={widths.rightPanel} />}
@@ -1188,33 +1222,6 @@ export function App() {
                       placingId={placing?.statBlock.id ?? null}
                       shared={library}
                       width={widths.libraryDrawer}
-                    />
-                  </div>
-                )}
-                {panels.drawer === 'notes' && (
-                  <div className="drawer-place" hidden={!inDock.notes}>
-                    <NotesDrawer
-                      folder={model?.notesFolder ?? null}
-                      notes={noteNavigation}
-                      ask={ask}
-                      onClose={() => void toggleDrawer('notes')}
-                      onError={setError}
-                      onBeforeMove={saveItemWindows}
-                      onMoved={(from, to) => {
-                        void dispatch({ type: 'moveNotePins', from, to })
-                        setItemWindows((ws) => moveInItemWindows(ws, from, to))
-                      }}
-                      onChooseFolder={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
-                      onImportNotion={() => setNotionImportOpen(true)}
-                      filesAdded={notesFilesAdded}
-                      onFilesAdded={(paths) => setNotesFilesAdded({ paths })}
-                      width={widths.notesDrawer}
-                      pane={panels.notesPane}
-                      onPane={(pane, save) => {
-                        arrange((now) => placeNotes(now, pane))
-                        if (save) void api.setNotesPane(pane)
-                      }}
-                      onSearch={() => setNoteSearch((n) => n + 1)}
                     />
                   </div>
                 )}
@@ -1249,6 +1256,7 @@ export function App() {
                   setSelection={setSelection}
                   calibrationPoints={calibrationPoints}
                   placing={placing}
+                  pinning={pinning}
                   newAreaInverse={newAreaInverse}
                   setNewAreaInverse={setNewAreaInverse}
                   onAddMapPiece={addMapPiece}
@@ -1268,7 +1276,7 @@ export function App() {
         </div>
         </div>
       </main>
-      {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openSearchedNote} onPlace={placeEntry} onClose={() => setNoteSearch(0)} />}
+      {noteSearch > 0 && <QuickSearch key={noteSearch} onPickNote={openNote} onPlace={placeEntry} onClose={() => setNoteSearch(0)} />}
       </SpellTexturesContext.Provider>
       </AnimationsContext.Provider>
       </MapColoursContext.Provider>
@@ -1301,7 +1309,7 @@ export function App() {
                 library={library?.folder ?? null}
                 notes={model.notesFolder}
                 onChooseLibrary={() => void chooseLibraryFolder()}
-                onChooseNotes={() => void chooseNotesFolder().then((r) => !r.ok && report(r))}
+                onChooseNotes={() => void chooseNotesFolder()}
                 onError={setError}
               />
             ),

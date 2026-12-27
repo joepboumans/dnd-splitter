@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Point, Rect } from '../../../core/types'
-import { clampFloat, type FloatRect } from '../../../shared/notesPane'
+import { clampFloat, type FloatRect } from '../../../shared/floatRect'
 import { useKeptFocus } from './keptFocus'
 
 /**

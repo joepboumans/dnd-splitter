@@ -1,5 +1,5 @@
 // The free area: what the fixed panels leave uncovered of the DM View's window (ADR-0038). Fitting the Map and
-// bringing a Token into sight use it. Floating windows (an Item window, the Vault, the popped-out Notes drawer) don't count for it, but a
+// bringing a Token into sight use it. Floating windows (an Item window, the Vault) don't count for it, but a
 // new Item window opens clear of those too (`roomNow`, #395). All in page pixels, which are the Map canvas's too, as it fills the window.
 import type { Point, Rect } from '../../../core/types'
 import { DEFAULT_PANEL_WIDTHS } from '../../../shared/panelWidths'
@@ -62,7 +62,6 @@ const PANELS: Panel[] = [
   { at: '.send-box-stack', loose: true, windowsAvoid: true },
   // A tool's options or a Map box.
   { at: '.above-hotbar > *', loose: true, windowsAvoid: true },
-  { at: '.notes-drawer.floating', windowsAvoid: true },
   { at: '.vault', windowsAvoid: true },
 ]
 

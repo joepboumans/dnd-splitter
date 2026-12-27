@@ -17,7 +17,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      await expect(panelButton(dm, 'Notes')).toBeVisible()
+      await expect(panelButton(dm, 'Vault')).toBeVisible()
       await dm.keyboard.press('Control+Space')
       const box = dm.getByRole('dialog', { name: 'Search all', exact: true })
       const search = box.getByRole('combobox', { name: 'Search Notes and the Library' })

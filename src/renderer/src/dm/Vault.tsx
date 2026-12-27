@@ -1,17 +1,17 @@
-import { CastleTurretIcon, DotsSixIcon, MapPinIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
-import { memo, useDeferredValue, useMemo, useRef, type DragEvent, type MouseEvent } from 'react'
+import { CastleTurretIcon, DotsSixIcon, MapPinIcon, NotebookIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
+import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef, type DragEvent } from 'react'
 import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
 import type { LibraryView } from '../../../shared/api'
 import { FloatingBox } from './FloatingBox'
 import { useFloatingRoom } from './floatingRoom'
 import type { VaultState } from './ItemWindows'
-import { DOUBLE_CLICK_MS } from './MapView'
 import { isPlaceable, type PlaceableEntry } from './noteMatch'
+import { NotesSection, type NotesSectionProps } from './NotesSection'
+import { awaitSecondClick } from './secondClick'
 import { SkippedEntries } from './SkippedEntries'
-import { pastDragThreshold } from './tools/context'
 import { SECTION_NAMES, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultRow, type VaultSection } from './vaultSections'
 
-const ICONS: Record<VaultSection, Icon> = { All: StackIcon, 'Stat Block': SkullIcon, Spell: SparkleIcon, 'Lair Actions': CastleTurretIcon, Condition: TagIcon }
+const ICONS: Record<VaultSection, Icon> = { All: StackIcon, Note: NotebookIcon, 'Stat Block': SkullIcon, Spell: SparkleIcon, 'Lair Actions': CastleTurretIcon, Condition: TagIcon }
 
 interface RowActions {
   /** A click opens the item in the Reading window; a double click or Ctrl+click in one that is kept open. */
@@ -22,23 +22,28 @@ interface RowActions {
   onDrag: (statBlockId: string | null) => void
 }
 
-/** A dragged row carries its Stat Block's id as this, so nothing but the Map takes it (a Note's row carries text). */
+/** A dragged row carries its Stat Block's id as this, so nothing but the Map takes it (a Note's row in the tree carries text). */
 const DRAG_TYPE = 'application/x-dnd-splitter-stat-block'
 
 /**
  * The Vault (GLOSSARY, #396): a narrow window over the Map that lists what the DM keeps, a section for each kind. It moves
  * by its header, resizes by its corner, and is stacked with the Item windows its rows open.
  */
-export function Vault({ vault, entries, library, ...actions }: {
+export function Vault({ vault, entries, library, notes, ...actions }: {
   vault: VaultState
   /** Every item of the Library. */
   entries: readonly LibraryEntry[]
   /** Those entries' Library: what of it can't be read. Null until it was read. */
   library: LibraryView | null
+  /** What its Notes section needs; the same object while nothing in it changes, as that section is drawn again with it. */
+  notes: Omit<NotesSectionProps, 'hidden'>
 } & RowActions) {
   const box = useRef<HTMLElement>(null)
   // The section's button answers at once, and its rows, maybe hundreds, follow without holding up a frame.
   const listed = useDeferredValue(vault.section)
+  const list = useRef<HTMLDivElement>(null)
+  // Another section starts at its top.
+  useLayoutEffect(() => void (list.current!.scrollTop = 0), [listed])
   // It first opens where the Library drawer does: beside whatever is open there, or it would hide that.
   const room = useFloatingRoom(true)
   return (
@@ -75,7 +80,11 @@ export function Vault({ vault, entries, library, ...actions }: {
         })}
       </div>
       {library?.error && <p className="small error vault-error">{library.error}</p>}
-      <Rows key={listed} entries={entries} library={library} section={listed} {...actions} />
+      <div className="vault-rows" ref={list}>
+        {/* Kept while another section shows, with its folded folders and its Undo. */}
+        <NotesSection hidden={listed !== 'All' && listed !== 'Note'} {...notes} />
+        <Rows entries={entries} library={library} section={listed} {...actions} />
+      </div>
     </FloatingBox>
   )
 }
@@ -94,11 +103,11 @@ function Skipped({ kind, library }: { kind: LibraryKind; library: LibraryView })
   }
 }
 
-/** The rows of a section, each kind under its heading. Apart from the window, so moving that never draws hundreds of them again. */
+/** The rows of a section of the Library, each kind under its heading. Apart from the window, so moving that never draws hundreds of them again. */
 const Rows = memo(function Rows({ entries, library, section, ...actions }: { entries: readonly LibraryEntry[]; library: LibraryView | null; section: VaultSection } & RowActions) {
   const groups = useMemo(() => vaultGroups(entries, section), [entries, section])
   return (
-    <div className="vault-rows">
+    <>
       {groups.map(({ kind, rows }) => (
         <section key={kind} aria-label={SECTION_NAMES[kind]}>
           <h3>
@@ -113,20 +122,9 @@ const Rows = memo(function Rows({ entries, library, section, ...actions }: { ent
           </ul>
         </section>
       ))}
-    </div>
+    </>
   )
 })
-
-/** Until the pointer moves or a second click is too late, clicks go through the Item windows: one just opened over the row leaves it the second click of a double click. */
-function awaitSecondClick(e: MouseEvent) {
-  const layer = e.currentTarget.closest('.item-windows')!
-  const from = { x: e.clientX, y: e.clientY }
-  const over = new AbortController()
-  layer.classList.add('awaits-second-click')
-  const timer = setTimeout(() => over.abort(), DOUBLE_CLICK_MS)
-  over.signal.onabort = () => (clearTimeout(timer), layer.classList.remove('awaits-second-click'))
-  window.addEventListener('pointermove', (m) => pastDragThreshold(from, { x: m.clientX, y: m.clientY }) && over.abort(), { signal: over.signal, capture: true })
-}
 
 function Row({ row: { entry, title, about, builtIn }, onOpen, onPlace, onDrag }: { row: VaultRow } & RowActions) {
   const Icon = ICONS[entry.kind]

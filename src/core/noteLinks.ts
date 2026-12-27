@@ -44,6 +44,9 @@ function splitHeading(target: string): { target: string; heading?: string } {
 /** Whether a file in the Notes folder is an image, by its extension. */
 export const isImagePath = (path: string): boolean => /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(path)
 
+/** Whether a file in the Notes folder opens in the app and can be pinned; any other opens in the computer's default app. */
+export const isNoteOrImage = (path: string): boolean => /\.md$/i.test(path) || isImagePath(path)
+
 export function parseLinks(markdown: string): NoteLink[] {
   const links: NoteLink[] = []
   for (const m of markdown.matchAll(LINK)) {

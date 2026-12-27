@@ -1,4 +1,4 @@
-/** The Notes drawer's back/forward list (#272): the Notes opened, and which one is open. */
+/** An Item window's back/forward list (#272): the Notes opened, and which one is open. */
 export interface NoteHistory {
   paths: readonly string[]
   /** The open Note's place in `paths`; -1 when none is open. */
@@ -20,15 +20,15 @@ export const forward = (h: NoteHistory): NoteHistory => (h.at < h.paths.length -
 
 /**
  * Which way a mouse button (Back 3, Forward 4), Alt+←/→, or Windows' `app-command` for the mouse buttons goes through
- * the Notes (#313); null for anything else. The app-command reaches the whole window, so it counts only while the
- * pointer was last over the drawer.
+ * the Notes (#313); null for anything else. The app-command reaches the whole app window, so it counts only while the
+ * pointer is `over` the Item window.
  */
 export function historyStep(
-  input: { button: number } | { key: string; altKey: boolean } | { command: string; overDrawer: boolean },
+  input: { button: number } | { key: string; altKey: boolean } | { command: string; over: boolean },
 ): typeof back | null {
   if ('button' in input) return input.button === 3 ? back : input.button === 4 ? forward : null
   if ('key' in input) return !input.altKey ? null : input.key === 'ArrowLeft' ? back : input.key === 'ArrowRight' ? forward : null
-  if (!input.overDrawer) return null
+  if (!input.over) return null
   return input.command === 'browser-backward' ? back : input.command === 'browser-forward' ? forward : null
 }
 

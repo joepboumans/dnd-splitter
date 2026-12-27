@@ -4,6 +4,7 @@ import type { MapTool, ToolContext } from './context'
 import { cornersTool } from './corners'
 import { effectMarkerTool } from './effectMarker'
 import { fogTool } from './fog'
+import { notePinTool } from './notePin'
 import { pathTool } from './path'
 import { pingTool } from './ping'
 import { polygonTool } from './polygon'
@@ -49,6 +50,8 @@ export function createTool(tool: Tool, ctx: ToolContext): MapTool {
       return calibrateTool(ctx)
     case 'token':
       return placeTokenTool(ctx)
+    case 'notePin':
+      return notePinTool(ctx)
     case 'area':
       return placeAreaTool(ctx)
   }

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
-import { helpDialog, hotbar, notesDrawer, openNotes, panelButton } from './dmPanels'
+import { closeVault, helpDialog, hotbar, notesSection, noteWindow, openNotes, panelButton, vaultWindow } from './dmPanels'
 import { settled, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -50,9 +50,8 @@ test('the DM imports a Notion export from the Notes tree’s menu, and a wrong f
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       const theme = (name: string) => themeColour(dm, name)
-      const drawer = await openNotes(dm)
-      const tree = drawer.getByRole('list', { name: 'Notes folder' })
-      await expect(tree.getByRole('button', { name: 'Bob' })).toBeVisible()
+      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
+      await expect(tree.getByRole('button', { name: 'Bob', exact: true })).toBeVisible()
 
       // In the menu, under Add files here…, on one line like its neighbours.
       const menu = dm.getByRole('menu', { name: 'Notes tree menu' })
@@ -129,9 +128,9 @@ test('the DM imports a Notion export from the Notes tree’s menu, and a wrong f
       if (shots) await dm.screenshot({ path: `${shots}/summary.png` })
       await box.getByRole('button', { name: 'Close' }).click()
       await expect(box).toHaveCount(0)
-      await expect(tree.getByRole('button', { name: 'Goblin (2)' })).toBeVisible()
+      await expect(tree.getByRole('button', { name: 'Goblin (2)', exact: true })).toBeVisible()
       await tree.getByRole('button', { name: 'Goblin', exact: true }).click()
-      await expect(drawer.getByRole('textbox', { name: 'Note text' })).toContainText('Rude.')
+      await expect(noteWindow(dm, 'Goblin').getByRole('textbox', { name: 'Note text' })).toContainText('Rude.')
       if (shots) await dm.screenshot({ path: `${shots}/note.png` })
       const written = readFileSync(join(folder, 'Campaign', 'Campaign', 'Goblin (2).md'), 'utf8')
       expect(written).toContain(`notion-id: ${C}`)
@@ -172,8 +171,7 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
         shell.openPath = async (path: string) => (opened.push(path), '')
       })
       await pickFile(app, join(computer, 'export.zip'))
-      const drawer = await openNotes(dm)
-      const tree = drawer.getByRole('list', { name: 'Notes folder' })
+      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
       await tree.click({ button: 'right', position: { x: 40, y: 200 } })
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
       const box = dm.getByRole('dialog', { name: 'Import from Notion' })
@@ -182,7 +180,7 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
       await box.getByRole('button', { name: 'Close' }).click()
       await tree.locator('button:not([aria-expanded])').filter({ hasText: /^Campaign$/ }).click()
 
-      // The same in the drawer and in an Item window.
+      // The same opened from the tree and from a pin.
       const looks = async (host: Locator, shot: string) => {
         const editor = host.getByRole('textbox', { name: 'Note text' })
         const link = editor.getByRole('link', { name: 'Goblin King', exact: true })
@@ -191,7 +189,7 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
         // The attachment is not shown as a missing image.
         await expect(editor).not.toContainText('Missing image')
         await expect(file).toBeVisible()
-        // The image itself, at its own shape, between the lines around it and inside the drawer.
+        // The image itself, at its own shape, between the lines around it and inside the window.
         const image = editor.locator('img.cm-lp-image')
         await expect(image).toHaveCount(1)
         await expect.poll(() => image.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight])).toEqual([120, 80])
@@ -223,18 +221,20 @@ test('an imported Note reads as in Notion: its link opens the other Note, its im
       const opened = () => app.evaluate(() => (globalThis as { opened?: string[] }).opened)
       const rules = join(folder, 'Campaign', 'Campaign', 'rules.pdf')
 
-      const inDrawer = await looks(drawer, 'imported-note')
-      await inDrawer.file.click()
+      const fromTree = await looks(noteWindow(dm, 'Campaign'), 'imported-note')
+      await fromTree.file.click()
       await expect.poll(opened).toEqual([rules])
-      await inDrawer.link.click()
-      await expect(drawer.getByRole('region', { name: 'Note Campaign/Campaign/Goblin King.md' })).toBeVisible()
-      await expect(drawer.getByRole('textbox', { name: 'Note text' })).toContainText('He spits.')
+      await fromTree.link.click()
+      const king = noteWindow(dm, 'Goblin King')
+      await expect(king.getByRole('textbox', { name: 'Note text' })).toContainText('He spits.')
+      await king.getByRole('button', { name: 'Close' }).click()
+      await closeVault(dm)
 
       const inWindow = await looks(await openInWindow(dm, 'Campaign/Campaign.md', 'Campaign'), 'imported-item-window')
       await inWindow.file.click()
       await expect.poll(opened).toEqual([rules, rules])
       await inWindow.link.click()
-      await expect(dm.getByRole('dialog', { name: 'Item window Goblin King' }).getByRole('textbox', { name: 'Note text' })).toContainText('He spits.')
+      await expect(king.getByRole('textbox', { name: 'Note text' })).toContainText('He spits.')
     })
   } finally {
     rmSync(folder, { recursive: true, force: true })
@@ -280,10 +280,10 @@ test('while an export imports the box shows how far it is, out of the way, and t
   try {
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const notes = panelButton(dm, 'Notes')
-      const drawer = notesDrawer(dm)
-      const tree = drawer.getByRole('list', { name: 'Notes folder' })
-      await notes.click()
+      const button = panelButton(dm, 'Vault')
+      const vault = vaultWindow(dm)
+      const tree = notesSection(dm).getByRole('list', { name: 'Notes folder' })
+      await openNotes(dm)
       await tree.click({ button: 'right', position: { x: 40, y: 20 } })
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
       await pickFile(app, join(computer, 'export.zip'))
@@ -320,17 +320,17 @@ test('while an export imports the box shows how far it is, out of the way, and t
       await expect(box).toHaveCSS('background-color', await themeColour(dm, '--panel'))
       if (shots) await dm.screenshot({ path: `${shots}/progress.png` })
 
-      // The DM View works meanwhile: clicks and Esc reach it, and closing the Notes drawer keeps the import.
-      await drawer.getByRole('button', { name: 'Close Notes' }).click()
-      await expect(drawer).toHaveCount(0)
+      // The DM View works meanwhile: clicks and Esc reach it, and closing the Vault keeps the import.
+      await vault.getByRole('button', { name: 'Close' }).click()
+      await expect(vault).toHaveCount(0)
       await dm.keyboard.press('?')
       const help = helpDialog(dm)
       await expect(help).toBeVisible()
       await dm.keyboard.press('Escape')
       await expect(help).toHaveCount(0)
       await expect(bar).toBeVisible()
-      await notes.click()
-      await expect(drawer).toBeVisible()
+      await button.click()
+      await expect(vault).toBeVisible()
       expect(readdirSync(folder)).toEqual([])
 
       await release()
@@ -340,7 +340,7 @@ test('while an export imports the box shows how far it is, out of the way, and t
       await settled(dm)
       await expect(box.getByRole('status')).toBeVisible()
       await expect(bar).toHaveCount(0)
-      await expect(tree.getByRole('button', { name: 'Goblin' })).toBeVisible()
+      await expect(tree.getByRole('button', { name: 'Goblin', exact: true })).toBeVisible()
       await box.getByRole('button', { name: 'Close' }).click()
       await expect(box).toHaveCount(0)
     })
@@ -427,8 +427,7 @@ test('an imported database is a table whose links open the rows’ Notes, each w
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       await pickFile(app, join(computer, 'export.zip'))
-      const drawer = await openNotes(dm)
-      const tree = drawer.getByRole('list', { name: 'Notes folder' })
+      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
       await tree.click({ button: 'right', position: { x: 40, y: 200 } })
       await dm.getByRole('menuitem', { name: 'Import from Notion…' }).click()
       const box = dm.getByRole('dialog', { name: 'Import from Notion' })
@@ -438,13 +437,13 @@ test('an imported database is a table whose links open the rows’ Notes, each w
       await tree.locator('button:not([aria-expanded])').filter({ hasText: /^Campaign$/ }).click()
 
       // The page's link to the database opens the table.
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
-      await editor.getByRole('link', { name: 'Loot', exact: true }).click()
-      await expect(drawer.getByRole('region', { name: 'Note Campaign/Campaign/Loot.md' })).toBeVisible()
+      await noteWindow(dm, 'Campaign').getByRole('link', { name: 'Loot', exact: true }).click()
+      const loot = noteWindow(dm, 'Loot')
+      await expect(loot).toBeVisible()
       const before = readFileSync(join(folder, 'Campaign', 'Campaign', 'Loot.md'), 'utf8')
       const gold = await themeColour(dm, '--gold')
 
-      // The same in the drawer and in an Item window.
+      // The same opened from the tree and from a pin.
       const looks = async (host: Locator, shot: string) => {
         const editor = host.getByRole('textbox', { name: 'Note text' })
         const table = editor.locator('.cm-note-table table')
@@ -492,11 +491,12 @@ test('an imported database is a table whose links open the rows’ Notes, each w
         await expect(links).toHaveCount(2)
         return links
       }
-      const links = await looks(drawer, 'database')
+      const links = await looks(loot, 'database')
 
       // The second Sword is the blunt one; its properties show above its text.
       await links.nth(1).click()
-      await expect(drawer.getByRole('region', { name: 'Note Campaign/Campaign/Loot/Sword (2).md' })).toBeVisible()
+      const sword = noteWindow(dm, 'Sword (2)')
+      const editor = sword.getByRole('textbox', { name: 'Note text' })
       await expect(editor).toContainText('Blunt.')
       const price = editor.locator('.note-properties tr', { hasText: 'Price' })
       await expect(price).toHaveText('Price2 gp')
@@ -505,10 +505,12 @@ test('an imported database is a table whose links open the rows’ Notes, each w
       expect(priceBox.height).toBeGreaterThan(12)
       expect(textBox.y).toBeGreaterThanOrEqual(priceBox.y + priceBox.height)
       if (shots) await dm.screenshot({ path: `${shots}/database-row.png` })
+      await sword.getByRole('button', { name: 'Close' }).click()
+      await closeVault(dm)
 
       const inWindow = await looks(await openInWindow(dm, 'Campaign/Campaign/Loot.md', 'Loot'), 'database-window')
       await inWindow.nth(1).click()
-      await expect(dm.getByRole('dialog', { name: 'Item window Sword (2)' }).getByRole('textbox', { name: 'Note text' })).toContainText('Blunt.')
+      await expect(sword.getByRole('textbox', { name: 'Note text' })).toContainText('Blunt.')
       expect(readFileSync(join(folder, 'Campaign', 'Campaign', 'Loot.md'), 'utf8')).toBe(before)
     })
   } finally {

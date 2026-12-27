@@ -1,7 +1,7 @@
 import type { LibraryKind } from '../../../core/libraryRefs'
 import { inTrash } from '../../../core/notePins'
 import type { Point, Rect } from '../../../core/types'
-import { clampFloat } from '../../../shared/notesPane'
+import { clampFloat } from '../../../shared/floatRect'
 import type { Room, Size } from './freeArea'
 import { freeSpot } from './freeSpot'
 import { EMPTY_HISTORY, currentNote, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
@@ -156,6 +156,12 @@ export function moveInItemWindows(ws: ItemWindow[], from: string, to: string): I
     left = change(left, id, { history: { ...win.history, at } })
   }
   return left.filter((w) => w.item || currentNote(w.history) !== null)
+}
+
+/** The Note of the Note window last used, which the Notes tree marks; null without one. */
+export const lastUsedNote = (ws: ItemWindow[]): string | null => {
+  const last = ws.reduce<ItemWindow | null>((top, w) => (w.item || (top && top.z > w.z) ? top : w), null)
+  return last && currentNote(last.history)
 }
 
 /** After window `id`'s Library item was saved: it may have another id (a built-in Spell saved as a Library copy). */

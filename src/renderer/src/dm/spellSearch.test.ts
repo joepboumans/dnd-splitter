@@ -118,6 +118,7 @@ describe('placing a spell from a Character Sheet', () => {
 
   it('goes back to Select when picked while placing a Stat Block, which picking the Spell ends', () => {
     expect(toolBeforePlacing('token', null)).toBe('select')
+    expect(toolBeforePlacing('notePin', null)).toBe('select')
   })
 })
 

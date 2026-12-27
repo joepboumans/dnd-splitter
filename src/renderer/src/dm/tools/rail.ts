@@ -3,7 +3,12 @@ import type { EffectKind } from '../../../../core/types'
 import { ConeIcon, type InterfaceIcon } from '../keptLucideIcons'
 
 /** A tool in the DM View's Hotbar. Each Effect Marker kind is its own tool. */
-export type Tool = 'select' | 'tableViewRect' | 'path' | 'ping' | 'ruler' | 'polygon' | 'rectangle' | 'corners' | FogTool | EffectKind | 'pieces' | 'calibrate' | 'token' | 'area'
+export type Tool = 'select' | 'tableViewRect' | 'path' | 'ping' | 'ruler' | 'polygon' | 'rectangle' | 'corners' | FogTool | EffectKind | 'pieces' | 'calibrate' | PlacingTool
+
+/** The tools that put on the Map what the DM picked elsewhere: meanwhile the Vault and the Item windows let clicks through, and Esc ends only that. */
+const PLACING_TOOLS = ['token', 'area', 'notePin'] as const
+export type PlacingTool = (typeof PLACING_TOOLS)[number]
+export const isPlacingTool = (tool: Tool): tool is PlacingTool => PLACING_TOOLS.some((t) => t === tool)
 
 /** The Fog tool's two modes (ADR-0030): one Hotbar button and key F, which switches between them. */
 export type FogTool = 'fogRectangle' | 'fogBrush'
@@ -80,6 +85,14 @@ const PLACE_AREA: ToolInfo = {
   hint: 'Cones and lines start at the Token that casts them and point at the mouse; everything else, and all from a PC’s Combat options, follows the mouse (Shift: Off-Grid). Click to drop it, then turn a cone or line by the handle at its end. Esc cancels, back to the tool you were using when you placed a Spell.',
 }
 
+/** Nor is pinning a Note: it starts from Pin on Map on its row in the Vault (#399). */
+const PIN_ON_MAP: ToolInfo = {
+  tool: 'notePin',
+  name: 'Pin on Map',
+  key: '',
+  hint: 'Click the Map to put a Note Pin there, which only you see. Esc cancels.',
+}
+
 /** Setting up a Map is not in the Hotbar: both start from the ▾ menu on its Map tab, and Esc ends them (#345). */
 export const MAP_SETUP_TOOLS = [
   {
@@ -93,7 +106,7 @@ export const MAP_SETUP_TOOLS = [
 
 export type MapSetupTool = (typeof MAP_SETUP_TOOLS)[number]['tool']
 
-const OFF_HOTBAR: ToolInfo[] = [PLACE_TOKEN, PLACE_AREA, ...MAP_SETUP_TOOLS]
+const OFF_HOTBAR: ToolInfo[] = [PLACE_TOKEN, PLACE_AREA, PIN_ON_MAP, ...MAP_SETUP_TOOLS]
 
 /** Whether a button in the Hotbar lights up while the tool is in hand. */
 export function hasHotbarButton(tool: Tool): boolean {

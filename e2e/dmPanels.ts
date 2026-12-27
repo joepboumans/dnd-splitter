@@ -4,7 +4,7 @@ import type { TurnBoxSection } from '../src/core/turnBox'
 import type { SheetFold } from '../src/renderer/src/dm/useSheetFolds'
 import type { ResizablePanel } from '../src/shared/panelWidths'
 
-// Where things are on the DM View: the one file that names the Hotbar, the Dock and what opens under it, the drawers and the
+// Where things are on the DM View: the one file that names the Hotbar, the Dock and what opens under it, the Library drawer and the
 // Combat column, so a layout change moves them here and not in every spec (#377, #382). A spec about one of those panels itself
 // may still name it.
 //
@@ -45,7 +45,7 @@ export async function pickEffectMarkerTool(dm: Page, name: MarkerToolName): Prom
 }
 
 /** The options of the tool in hand; a selected Effect Marker's Map box can have their place. */
-export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area' | 'Place Token'): Locator => aboveHotbar(dm).getByRole('region', { name: `${tool} options`, exact: true })
+export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pieces' | 'Calibrate' | 'Place Area' | 'Place Token' | 'Pin on Map'): Locator => aboveHotbar(dm).getByRole('region', { name: `${tool} options`, exact: true })
 
 // ---- The Send box
 
@@ -72,11 +72,11 @@ export const tableZoom = (dm: Page) => {
 /** The row of buttons at the top right. */
 export const dock = (dm: Page): Locator => dm.getByRole('navigation', { name: 'Dock' })
 
-/** The place under the Dock, whatever is open there, one thing at a time; no box while nothing is. Floating Notes are not in it. */
+/** The place under the Dock, whatever is open there, one thing at a time; no box while nothing is. */
 export const underDock = (dm: Page): Locator => dm.locator('.under-dock')
 
 /** The buttons that open and close a part of the DM View; `aria-pressed` says whether it is open. */
-export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | 'Vault' | 'Library' | 'Notes' | 'Settings' | 'File' | 'Help'): Locator =>
+export const panelButton = (dm: Page, name: 'On this Map' | 'Combat Tracker' | 'Vault' | 'Library' | 'Settings' | 'File' | 'Help'): Locator =>
   dock(dm).getByRole('button', { name, exact: true })
 
 /** The Vault: a window over the Map that lists what the DM keeps, moved by its header (#396). */
@@ -89,7 +89,7 @@ export async function openVault(dm: Page, section?: VaultSectionName): Promise<L
 }
 /** Closes the Vault by its button. */
 export const closeVault = (dm: Page): Promise<void> => closed(panelButton(dm, 'Vault'), vaultWindow(dm))
-export type VaultSectionName = 'All' | 'Stat Blocks' | 'Spells' | 'Lair Actions' | 'Conditions'
+export type VaultSectionName = 'All' | 'Notes' | 'Stat Blocks' | 'Spells' | 'Lair Actions' | 'Conditions'
 /** The button of a section of the Vault; `aria-pressed` says whether it shows. */
 export const vaultSection = (dm: Page, name: VaultSectionName): Locator => vaultWindow(dm).getByRole('group', { name: 'Sections' }).getByRole('button', { name, exact: true })
 /** An item's row in the Vault: a click opens the item, a drag of a Stat Block places a Token. */
@@ -104,11 +104,24 @@ export const closeLibrary = (dm: Page): Promise<void> => closed(panelButton(dm, 
 /** Makes the Library `width` px wide, open or not, as dragging its edge does. */
 export const setLibraryWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'libraryDrawer', width)
 
-/** The Notes drawer, docked or floating. */
-export const notesDrawer = (dm: Page): Locator => dm.getByRole('complementary', { name: 'Notes' })
-export const openNotes = (dm: Page): Promise<Locator> => opened(panelButton(dm, 'Notes'), notesDrawer(dm))
-/** Closes the Notes drawer by its button. */
-export const closeNotes = (dm: Page): Promise<void> => closed(panelButton(dm, 'Notes'), notesDrawer(dm))
+/** The Vault's Notes section: the Notes folder's tree and what goes with it (#399). */
+export const notesSection = (dm: Page): Locator => vaultWindow(dm).getByRole('region', { name: 'Notes', exact: true })
+/** Opens the Vault at Notes. */
+export const openNotes = async (dm: Page): Promise<Locator> => (await openVault(dm, 'Notes'), shown(notesSection(dm)))
+/** The Notes folder's tree. */
+export const notesTree = (dm: Page): Locator => notesSection(dm).getByRole('list', { name: 'Notes folder' })
+/** A Note, file or folder in the tree, by the name it shows: a click opens it. */
+export const noteEntry = (dm: Page, name: string): Locator => notesTree(dm).getByRole('button', { name, exact: true })
+/** Pin on Map on a Note's or image's row. */
+export const pinOnMap = (dm: Page, name: string): Locator => notesTree(dm).getByRole('button', { name: `Pin ${name} on Map`, exact: true })
+/** The Item window that shows a Note. */
+export const noteWindow = (dm: Page, name: string): Locator => dm.getByRole('dialog', { name: `Item window ${name}`, exact: true })
+/** Opens a Note from the tree in the Reading window, and returns that. The Vault stays open. */
+export async function openNote(dm: Page, name: string): Promise<Locator> {
+  await openNotes(dm)
+  await noteEntry(dm, name).click()
+  return shown(noteWindow(dm, name))
+}
 
 /** The File pop-up under the Dock: the Project file and Import Map. */
 export const filePopup = (dm: Page): Locator => dm.getByRole('dialog', { name: 'File' })

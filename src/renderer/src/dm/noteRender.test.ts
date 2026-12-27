@@ -29,7 +29,7 @@ describe('rendering a Note: links and images', () => {
     expect(render('[site](https://example.com)')).toBe('<p><span class="note-external" title="https://example.com">site</span></p>\n')
   })
 
-  it('leaves images in the Notes folder for the drawer to load, by wikilink or Markdown', () => {
+  it('leaves images in the Notes folder for the window to load, by wikilink or Markdown', () => {
     expect(render('![[cave.png]]')).toBe('<p><img data-file="maps/cave.png" alt="cave.png"></p>\n')
     expect(render('![The cave](maps/cave.png)')).toBe('<p><img data-file="maps/cave.png" alt="The cave"></p>\n')
   })

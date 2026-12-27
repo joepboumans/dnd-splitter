@@ -11,7 +11,7 @@ import { embedHtml, embedsNote, imageHtml, libraryHtml, propertiesHtml, renderNo
 /**
  * Embeds (`![[Note]]`, `![[Note#Heading]]`), the properties table and Link previews (#312) in the Note view's live
  * preview. An Embed is a framed, read-only block; its Note's text is read once and again whenever the app window gets
- * focus, so an Embed follows edits made in Obsidian. Edits in the app reach it too: they are saved from the drawer,
+ * focus, so an Embed follows edits made in Obsidian. Edits in the app reach it too: they are saved from an Item window,
  * which mounts the Note view anew on coming back. The open Note itself is read from the editor, live.
  */
 export interface NoteEmbedsHost {
@@ -27,7 +27,7 @@ export interface NoteEmbedsHost {
   create: (path: string) => void
   /** What Library references (#327) name: their Embeds show the item's card, a hover its card too. */
   library: () => readonly LibraryEntry[]
-  /** Opens a Library reference's item in the Library drawer, from a link inside an Embed. */
+  /** Opens a Library reference's item in an Item window, from a link inside an Embed. */
   openLibrary: (entry: LibraryEntry) => void
 }
 

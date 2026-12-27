@@ -22,7 +22,6 @@ test('the DM pins Notes from the tree on the Map, moves and unpins one, and find
       )
       const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
       await expect(tree.getByRole('button', { name: 'Bob', exact: true })).toBeVisible()
-      // With the drawer open, so the Map is fitted beside it.
       await dm.evaluate((png) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' }), png)
       const fit = await mapFit(dm)
       const dragToMap = async (name: string, at: { x: number; y: number }) => {

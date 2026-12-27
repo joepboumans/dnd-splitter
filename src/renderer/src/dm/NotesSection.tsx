@@ -1,27 +1,36 @@
-import { ArrowUUpLeftIcon, CaretDoubleLeftIcon, CaretDoubleRightIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react'
+import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MagnifyingGlassIcon, MapPinIcon } from '@phosphor-icons/react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react'
+import { createPortal } from 'react-dom'
 import { linkSafeName } from '../../../core/linkSafeName'
-import { isImagePath } from '../../../core/noteLinks'
-import type { NoteEntry, NotesResponse } from '../../../shared/api'
+import { isImagePath, isNoteOrImage } from '../../../core/noteLinks'
+import type { NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
 import { useCloseOutside } from './MoveToMap'
 import { dirOf, dropFolder, joinPath, movedInto, nameOf, pushUndo, shownName, type UndoStep } from './noteFiles'
+import { awaitSecondClick } from './secondClick'
+import type { NotesList } from './useNotesList'
 
 const depthOf = (path: string) => path.split('/').length - 1
 
 /** The inline name field in the tree: a new Note or folder in `parent`, or a new name for `path`. */
 type Naming = { kind: 'note' | 'folder'; parent: string } | { kind: 'rename'; path: string } | null
 
+/** The least a menu keeps from the app window's edges (px). */
+const MENU_GAP = 4
+
 /** The tree's right-click menu, at the pointer. `path` null: the empty part of the tree, the Notes folder itself. */
-function TreeMenu({ at, path, where, onNew, onAddFiles, onImportNotion, onRename, onFixName, onMove, onDelete, onClose }: {
+function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion, onOpenInObsidian, onRename, onFixName, onMove, onDelete, onClose }: {
   at: { x: number; y: number }
   path: string | null
   /** The folder New Note here makes the Note in, for the hint. */
   where: string
+  /** It is a file in an Obsidian vault. */
+  obsidian: boolean
   onNew: (kind: 'note' | 'folder') => void
   onAddFiles: () => void
   onImportNotion: () => void
+  onOpenInObsidian: () => void
   onRename: () => void
   /** Rename to fix links (#333), for a name with `[ ] # ^ |` in it. */
   onFixName: () => void
@@ -31,14 +40,22 @@ function TreeMenu({ at, path, where, onNew, onAddFiles, onImportNotion, onRename
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useCloseOutside(ref, onClose)
+  // Whole inside the app window, also from a row at its edge.
+  useLayoutEffect(() => {
+    const el = ref.current!
+    const { width, height } = el.getBoundingClientRect()
+    el.style.left = `${Math.max(0, Math.min(at.x, window.innerWidth - width - MENU_GAP))}px`
+    el.style.top = `${Math.max(0, Math.min(at.y, window.innerHeight - height - MENU_GAP))}px`
+  }, [at])
   const item = (label: string, run: () => void, danger = false, hint?: string) => (
     <button role="menuitem" className={danger ? 'danger' : undefined} title={hint} onClick={() => (onClose(), run())}>
       {label}
     </button>
   )
   const safe = path && linkSafeName(nameOf(path))
-  return (
-    <div className="token-menu" ref={ref} role="menu" aria-label="Notes tree menu" style={{ left: at.x, top: at.y }}>
+  // In the page itself, as the Item windows' layer lies under the Dock and the Send box and the Vault cuts off what reaches out of it.
+  return createPortal(
+    <div className="token-menu" ref={ref} role="menu" aria-label="Notes tree menu">
       {item('New Note here', () => onNew('note'), false, `In ${where || 'the Notes folder'}`)}
       {item('New folder here', () => onNew('folder'), false, `In ${where || 'the Notes folder'}`)}
       {item('Add files here…', onAddFiles, false, `Pick files on the computer to copy into ${where || 'the Notes folder'}`)}
@@ -46,6 +63,7 @@ function TreeMenu({ at, path, where, onNew, onAddFiles, onImportNotion, onRename
       {path && (
         <>
           <hr />
+          {obsidian && item('Open in Obsidian', onOpenInObsidian)}
           {item('Rename', onRename, false, 'F2. Links to it in other Notes are updated')}
           {safe !== nameOf(path) && item('Rename to fix links', onFixName, false, `Renames it to ${safe}: links can't hold [ ] # ^ |. Links to it in other Notes are updated`)}
           {item('Move to…', onMove, false, 'Pick a folder. Links to it in other Notes are updated')}
@@ -53,7 +71,8 @@ function TreeMenu({ at, path, where, onNew, onAddFiles, onImportNotion, onRename
           {item('Delete', onDelete, true, 'Del. Moves it to .trash in the Notes folder; Ctrl+Z in the tree brings it back')}
         </>
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -65,7 +84,7 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
   const choices = ['', ...folders.filter((f) => movedInto(path, f) !== null || f === here)].filter((f) => (f || 'notes folder top level').toLowerCase().includes(query.toLowerCase()))
   const picked = Math.min(at, choices.length - 1)
   const pick = (f: string | undefined) => f !== undefined && f !== here && onPick(f)
-  return (
+  return createPortal(
     <Dialog title={`Move ${shownName(path)} to…`} onClose={onClose} className="note-move-picker">
       <input
         autoFocus
@@ -89,45 +108,74 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
         ))}
       </ul>
       <p className="muted small">Links to it in other Notes are updated. Enter moves, Esc cancels.</p>
-    </Dialog>
+    </Dialog>,
+    document.body,
   )
 }
 
-/**
- * The Notes drawer's file tree (#308), like an editor's explorer: folds to a thin bar, a right-click menu, New Note
- * named in place, drag and drop onto folders (files from the computer too, #326), Move to…, F2 and Del, and Undo (Ctrl+Z in the tree) for create, rename,
- * move and delete. Delete moves to `.trash` in the Notes folder, after asking.
- */
-export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onSearch, onChooseFolder, onImportNotion, ask, onError, refresh, filesAdded, beforeMove, beforeDelete, afterMove }: {
-  /** The Project's Notes folder, for its name. */
+export interface NotesSectionProps {
+  /** Another section shows. */
+  hidden: boolean
+  /** The Project's Notes folder; null when it has none yet. */
   folder: string | null
-  entries: NoteEntry[] | null
-  /** The open Note. */
+  /** What is in it. */
+  list: NotesList
+  /** The Note of the Item window last used, marked in the tree. */
   current: string | null
-  /** Open as a column, or folded to a bar. */
-  shown: boolean
-  onShow: (shown: boolean) => void
-  /** Opens a Note, asking first about unsaved edits; false when the DM keeps the open one. */
-  onOpen: (path: string) => Promise<boolean>
+  /** A click opens a Note or image in the Reading window; a double click or Ctrl+click in one that is kept open. */
+  onOpen: (path: string, how: { keep: boolean }) => void
+  /** Starts pinning a Note or image: the next click on the Map puts a Note Pin there. */
+  onPin: (path: string) => void
+  /** The Note or image the DM drags, or null once that ends. */
+  onDrag: (path: string | null) => void
   onSearch: () => void
   onChooseFolder: () => void
-  /** Opens the import box of Import from Notion…. */
+  /** Opens the import box, which the DM View holds: an import outlives the Vault. */
   onImportNotion: () => void
   ask: Ask
   onError: (message: string) => void
-  /** Lists the Notes folder again. */
-  refresh: () => Promise<void>
   /** Files dropped or pasted into a Note; each new object adds them to Undo, as files dropped on the tree are. */
-  filesAdded?: { paths: string[] } | null
-  /** Saves the open Notes, in the drawer and the Item windows, before a move reloads them; false when that failed. */
-  beforeMove: () => Promise<boolean>
-  /** Saves those `path` holds before it is deleted, so `.trash` has what was typed; false when that failed. */
-  beforeDelete: (path: string) => Promise<boolean>
-  /** `from` moved to `to`, or was deleted (`to` in `.trash`), so the drawer's history and Note Pins follow it. */
-  afterMove: (from: string, to: string) => void
-}) {
+  filesAdded: { paths: string[] } | null
+  /** Saves the open Notes' unsaved edits, or only those `within` a Note or folder; false when that failed. */
+  saveNotes: (within?: string) => Promise<boolean>
+  /** `from` moved to `to`, or was deleted (`to` in `.trash`), so the Item windows and Note Pins follow it. */
+  onMoved: (from: string, to: string) => void
+}
+
+/**
+ * The Vault's Notes section (#399): the Notes folder's tree under its heading, or, while it can't be read, why and Choose
+ * Notes folder. Drawn again only when something in it changes, not while the Vault is moved.
+ */
+export const NotesSection = memo(function NotesSection({ hidden, ...props }: NotesSectionProps) {
+  const { folder, list, onChooseFolder } = props
+  return (
+    <section className="vault-notes" aria-label="Notes" hidden={hidden}>
+      {list.error === null ? (
+        // A new folder starts a new Undo list: the old one's steps would act on the new folder's files.
+        <NotesTree key={folder ?? ''} {...props} />
+      ) : (
+        <>
+          <h3>Notes</h3>
+          <div className="notes-missing">
+            <p>{folder ? list.error : 'This Project has no Notes folder yet.'}</p>
+            <button className="primary" onClick={onChooseFolder}>
+              Choose Notes folder
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+})
+
+/**
+ * The Notes folder's file tree (#308), like an editor's explorer: a right-click menu, New Note named in place, drag and drop
+ * onto folders (files from the computer too, #326) and of Notes onto the Map, Move to…, F2 and Del, and Undo (Ctrl+Z in the
+ * tree) for create, rename, move and delete. Delete moves to `.trash` in the Notes folder, after asking.
+ */
+function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOpen, onPin, onDrag, onSearch, onChooseFolder, onImportNotion, ask, onError, filesAdded, saveNotes, onMoved }: Omit<NotesSectionProps, 'hidden'>) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
-  /** The tree entry last clicked; the open Note when none was clicked since. */
+  /** The tree entry last clicked; `current` until one is. */
   const [picked, setPicked] = useState<string | null>(null)
   const [naming, setNamingState] = useState<Naming>(null)
   // The name field commits on blur too: the ref makes sure Enter, Esc and blur act once.
@@ -162,7 +210,6 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   }, [dropTarget, collapsed])
 
   function startNew(kind: 'note' | 'folder', parent: string) {
-    onShow(true)
     setCollapsed((c) => new Set([...c].filter((f) => parent !== f && !parent.startsWith(`${f}/`))))
     setNaming({ kind, parent })
   }
@@ -170,9 +217,10 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   /** Renames or moves `from` to `to`; with a `label`, Undo moves it back. */
   async function move(from: string, to: string, label?: string): Promise<boolean> {
     if (from === to) return true
-    if (!(await beforeMove())) return false
+    // The open Notes are read again after it (they may move, or have their links rewritten), so save their edits rather than drop them.
+    if (!(await saveNotes())) return false
     if (!check(await api.moveNote(from, to))) return false
-    afterMove(from, to)
+    onMoved(from, to)
     setPicked(to)
     await refresh()
     if (label) remember(label, () => latest.current.move(to, from))
@@ -182,10 +230,11 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   /** Deletes into `.trash`. With a `label` it asks first, and Undo moves it back; without, it takes back an empty create. */
   async function remove(path: string, label?: string) {
     if (label && !(await ask(`Delete ${isFolder(path) ? 'the folder ' : ''}${path}? It goes to .trash in the Notes folder; Ctrl+Z in the tree brings it back.`, 'Delete'))) return
-    if (!(await beforeDelete(path))) return
+    // So `.trash` has what was typed.
+    if (!(await saveNotes(path))) return
     const r = await api.trashNote(path)
     if (!check(r)) return
-    afterMove(path, r.value)
+    onMoved(path, r.value)
     setPicked(null)
     await refresh()
     if (label) remember(label, () => latest.current.move(r.value, path))
@@ -199,7 +248,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
       empty = r.ok && !r.value.some((e) => e.path.startsWith(`${path}/`))
     } else {
       // Unsaved edits in the new Note count as text.
-      if (!(await beforeDelete(path))) return
+      if (!(await saveNotes(path))) return
       const r = await api.readNote(path)
       empty = r.ok && !r.value.trim()
     }
@@ -217,7 +266,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
       if (!check(await api.createNote(path))) return
       await refresh()
       setPicked(path)
-      void onOpen(path)
+      onOpen(path, { keep: false })
       remember(`Created ${shownName(path)}`, () => latest.current.undoCreate(path, false))
     } else if (n.kind === 'folder') {
       const path = joinPath(n.parent, name)
@@ -231,7 +280,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     }
   }
 
-  // Only files added while the tree is shown: those from before it was would act on an Undo list it never had.
+  // Only files added while the tree is there: those from before it was would act on an Undo list it never had.
   const seenAdded = useRef(filesAdded)
   useEffect(() => {
     if (!filesAdded || filesAdded === seenAdded.current) return
@@ -239,7 +288,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     for (const path of filesAdded.paths) remember(`Added ${shownName(path)}`, () => latest.current.undoCreate(path, false))
   }, [filesAdded])
 
-  // Undo runs later, so it uses this render's props (the open Note's edits for beforeMove), not those of the step's render.
+  // Undo runs later, so it uses this render's props and entries, not those of the step's render.
   const latest = useRef({ move, undoCreate })
   latest.current = { move, undoCreate }
 
@@ -256,7 +305,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
   }
 
   const nameField = (initial: string, depth: number, label: string) => (
-    <li key={`naming ${label}`} className="notes-naming" style={{ paddingLeft: 6 + depth * 14 }}>
+    <li key={`naming ${label}`} className="notes-naming" style={{ paddingLeft: depth * 14 }}>
       <input
         autoFocus
         aria-label={label}
@@ -310,47 +359,37 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
     else if (e.dataTransfer.files.length) void copyInto([...e.dataTransfer.files], folder)
   }
 
-  if (!shown) {
-    return (
-      <div className="notes-tree-bar" onClick={(e) => e.target === e.currentTarget && onShow(true)} title="Show the Notes tree">
-        <button className="icon" aria-label="Show the Notes tree" title="Show the Notes tree" onClick={() => onShow(true)}>
-          <CaretDoubleRightIcon size={16} />
-        </button>
-        <button className="icon" aria-label="New Note" title={`New Note\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('note', folderFor(target))}>
-          <FilePlusIcon size={16} />
-        </button>
-        <button className="icon" aria-label="Search all" title="Search all (Ctrl+Space)" onClick={onSearch}>
-          <MagnifyingGlassIcon size={16} />
-        </button>
-      </div>
-    )
-  }
-
-  const hidden = (path: string) => [...collapsed].some((c) => path.startsWith(`${c}/`))
+  const folded = (path: string) => [...collapsed].some((c) => path.startsWith(`${c}/`))
   const newLabel = naming?.kind === 'folder' ? 'New folder name' : 'New Note name'
   const rows: ReactElement[] = []
   if (naming && naming.kind !== 'rename' && naming.parent === '') rows.push(nameField('', 0, newLabel))
   for (const e of entries ?? []) {
-    if (hidden(e.path)) continue
+    if (folded(e.path)) continue
     const depth = depthOf(e.path)
     if (naming?.kind === 'rename' && naming.path === e.path) {
       rows.push(nameField(e.folder ? nameOf(e.path) : shownName(e.path), depth, 'New name'))
       continue
     }
     const into = dropFolder(e)
+    /** It opens in an Item window and can be pinned; any other file opens in its own app. */
+    const opens = !e.folder && isNoteOrImage(e.path)
+    const name = /\.md$/i.test(e.path) && !e.folder ? shownName(e.path) : nameOf(e.path)
     rows.push(
       <li
         key={e.path}
         className={`${e.path === target ? 'selected' : ''} ${dropTarget !== null && dropTarget === e.path ? 'drop-target' : ''}`}
-        style={{ paddingLeft: 6 + depth * 14 }}
+        style={{ paddingLeft: depth * 14 }}
         draggable
         onDragStart={(ev) => {
           dragged.current = e.path
           ev.dataTransfer.setData('text/plain', e.path)
           ev.dataTransfer.effectAllowed = 'move'
+          // Not at once, as for a Stat Block's row (Vault.tsx).
+          if (opens) setTimeout(() => dragged.current === e.path && onDrag(e.path))
         }}
         onDragEnd={() => {
           dragged.current = null
+          onDrag(null)
           setDropTarget(null)
         }}
         onDragOver={(ev) => dragOver(ev, into)}
@@ -364,6 +403,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
       >
         <button
           className="notes-entry"
+          title={e.folder ? e.path : `${e.path}\n${opens ? 'Click to open it, double-click or Ctrl+click to keep it open. Drag it onto the Map to pin it' : 'Click to open it in its own app'}`}
           aria-current={e.path === current ? 'page' : undefined}
           aria-expanded={e.folder ? !collapsed.has(e.path) : undefined}
           onKeyDown={(ev) => {
@@ -374,17 +414,28 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
             if (ev.key === 'F2') setNaming({ kind: 'rename', path: e.path })
             else void remove(e.path, `Deleted ${shownName(e.path)}`)
           }}
-          onClick={() => {
+          onClick={(ev) => {
             setPicked(e.path)
-            if (!e.folder) return void onOpen(e.path)
+            if (opens) {
+              const keep = ev.ctrlKey || ev.metaKey || ev.detail > 1
+              if (!keep) awaitSecondClick(ev)
+              return onOpen(e.path, { keep })
+            }
+            // Once, also on a double click.
+            if (!e.folder) return void (ev.detail < 2 && api.openNoteFile(e.path).then(check))
             const next = new Set(collapsed)
             if (!next.delete(e.path)) next.add(e.path)
             setCollapsed(next)
           }}
         >
           {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
-          <span className="cut-short">{e.folder || !/\.md$/i.test(e.path) ? nameOf(e.path) : shownName(e.path)}</span>
+          <span className="cut-short">{name}</span>
         </button>
+        {opens && (
+          <button className="icon small" aria-label={`Pin ${name} on Map`} title={`Pin on Map\nThen click the Map where ${name} goes. Only you see the pin. Esc cancels.`} onClick={() => onPin(e.path)}>
+            <MapPinIcon size={14} />
+          </button>
+        )}
       </li>,
     )
     if (naming && naming.kind !== 'rename' && e.folder && naming.parent === e.path) rows.push(nameField('', depth + 1, newLabel))
@@ -393,7 +444,7 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
 
   return (
     <div
-      className="notes-tree-col"
+      className="notes-tree-box"
       onKeyDown={(e) => {
         // Ctrl+Z in the tree takes back file actions, not the Map's prep edits.
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(e.target as HTMLElement).closest('input')) {
@@ -403,10 +454,10 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
         }
       }}
     >
-      <div className="row notes-tree-head">
-        <button className="icon" aria-label="Fold the Notes tree" title="Fold the tree to a bar" onClick={() => onShow(false)}>
-          <CaretDoubleLeftIcon size={16} />
-        </button>
+      <div className="notes-tree-head">
+        <h3>
+          Notes <span>{entries?.filter((e) => !e.folder).length}</span>
+        </h3>
         <span className="muted small library-folder" title={folder ?? undefined}>
           {folder ? nameOf(folder.replace(/[\\/]+$/, '').replace(/\\/g, '/')) : 'Loading…'}
         </span>
@@ -450,6 +501,8 @@ export function NotesTree({ folder, entries, current, shown, onShow, onOpen, onS
           at={menu}
           path={menu.path}
           where={folderFor(menu.path)}
+          obsidian={obsidian && menu.path !== null && !isFolder(menu.path)}
+          onOpenInObsidian={() => menu.path && void api.openInObsidian(menu.path).then(check)}
           onClose={() => setMenu(null)}
           onNew={(kind) => startNew(kind, folderFor(menu.path))}
           onAddFiles={() => void pickInto(folderFor(menu.path))}

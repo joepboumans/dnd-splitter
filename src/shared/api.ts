@@ -1,5 +1,4 @@
 import type { DiagonalUnit, Resolution } from '../core/tableScale'
-import type { NotesPane } from './notesPane'
 import type { PanelWidths, ResizablePanel } from './panelWidths'
 import type { Appearance, Theme } from './theme'
 import type { SheetChange } from '../core/characterSheet'
@@ -100,8 +99,6 @@ export interface AppStatus {
   diagonalUnit: DiagonalUnit
   /** How wide the DM dragged the panels; the same for every Project. */
   panelWidths: PanelWidths
-  /** Whether the Notes drawer is docked or floating, and where it floats (#299); the same for every Project. */
-  notesPane: NotesPane
   /** The DM View's Theme and the DM's own Themes (#177); the same for every Project. */
   appearance: Appearance
   /** False until the guided tour (#282) ends or is skipped; only a first start has it false. */
@@ -265,8 +262,6 @@ export interface DndSplitterApi {
   setAnimations(on: boolean): Promise<void>
   /** Remembers how wide the DM dragged a panel, clamped to about 280-700 px, for every Project. */
   setPanelWidth(panel: ResizablePanel, width: number): Promise<void>
-  /** Remembers whether the Notes drawer is docked or floating, and where it floats, for every Project. */
-  setNotesPane(pane: NotesPane): Promise<void>
   /** The Appearance at startup, read before the first paint so the DM View never flashes another Theme. */
   initialAppearance: Appearance
   /** The most frames per second the Map is drawn at, or 0 for as many as the monitor shows; the e2e tests set it (#455). */
@@ -376,11 +371,11 @@ export interface DndSplitterApi {
   moveNote(from: string, to: string): Promise<NotesResponse>
   /** Deletes a Note, file or folder into the Notes folder's `.trash`; its path there, so moveNote back undoes it. Ask the DM first with the app's own dialog. */
   trashNote(path: string): Promise<NotesResponse<string>>
-  /** Whether the Notes folder is an Obsidian vault, so the drawer offers Open in Obsidian. */
+  /** Whether the Notes folder is an Obsidian vault, so the Notes tree offers Open in Obsidian. */
   isObsidianVault(): Promise<NotesResponse<boolean>>
   /** Opens a Note in Obsidian (`obsidian://open`); refused when the folder is not a vault. */
   openInObsidian(path: string): Promise<NotesResponse>
-  /** Watches the open Notes (the drawer's and the Item windows') for changes on disk, replacing the last watched ones; [] stops watching. */
+  /** Watches the open Notes (the Item windows') for changes on disk, replacing the last watched ones; [] stops watching. */
   watchNotes(paths: string[]): Promise<NotesResponse>
   /** A watched Note's text after it changed on disk, by this app or another (Obsidian). */
   onNoteChanged(listener: (change: { path: string; text: string }) => void): () => void
@@ -426,7 +421,6 @@ export const IPC = {
   setDiagonalUnit: 'dm:set-diagonal-unit',
   setAnimations: 'dm:set-animations',
   setPanelWidth: 'dm:set-panel-width',
-  setNotesPane: 'dm:set-notes-pane',
   appearance: 'dm:appearance',
   setAppearance: 'dm:set-appearance',
   exportTheme: 'dm:export-theme',

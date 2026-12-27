@@ -135,7 +135,7 @@ test('importing again lists only the Notes changed on both sides, and writes not
       expect(goneBox.x + goneBox.width).toBeLessThan(outer.x + outer.width)
       if (shots) await box.screenshot({ path: `${shots}/again-summary.png` })
       await box.getByRole('button', { name: 'Close' }).click()
-      await expect(tree.getByRole('button', { name: 'Orc (Notion)' })).toBeVisible()
+      await expect(tree.getByRole('button', { name: 'Orc (Notion)', exact: true })).toBeVisible()
       expect(read('Goblin')).toContain('says the DM, twice.')
       expect(read('Orc')).toContain('says the DM.')
       expect(read('Orc (Notion)')).toBe('Huge.')

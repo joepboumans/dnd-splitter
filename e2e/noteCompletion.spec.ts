@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { openNote } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -15,9 +15,8 @@ test('typing [[ picks a Note, # picks its heading, ![[ picks an image, and Ctrl+
   try {
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Plans' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const note = await openNote(dm, 'Plans')
+      const editor = note.getByRole('textbox', { name: 'Note text' })
       await expect(editor.getByRole('heading', { level: 1 })).toHaveText('Plans')
       await editor.click()
       await editor.press('Control+End')

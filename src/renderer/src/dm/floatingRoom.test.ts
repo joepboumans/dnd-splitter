@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampFloat } from '../../../shared/notesPane'
+import { clampFloat } from '../../../shared/floatRect'
 import { floatingRoom } from './floatingRoom'
 
 const view = { width: 1280, height: 800 }

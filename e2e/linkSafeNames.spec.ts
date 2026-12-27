@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
-import { openNotes } from './dmPanels'
+import { openNote, openNotes } from './dmPanels'
 import { withApp } from './electronApp'
 import { drawingIn, phosphor } from './icons'
 import { solidPng } from './pngFixture'
@@ -25,38 +25,37 @@ test('names that break links are fixed on Add file… and by Rename to fix links
   try {
     await withApp(async (app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
-      const drawer = await openNotes(dm)
-      const tree = drawer.getByRole('list', { name: 'Notes folder' })
+      const tree = (await openNotes(dm)).getByRole('list', { name: 'Notes folder' })
 
       // A long name squeezes nothing: the image icon keeps its size.
-      expect(await imageIconWidth(tree.getByRole('button', { name: 'Campfire.jpg' }))).toBe(14)
-      expect(await imageIconWidth(tree.getByRole('button', { name: 'Church of Abbathor - Night [21x29].png' }))).toBe(14)
+      expect(await imageIconWidth(tree.getByRole('button', { name: 'Campfire.jpg', exact: true }))).toBe(14)
+      expect(await imageIconWidth(tree.getByRole('button', { name: 'Church of Abbathor - Night [21x29].png', exact: true }))).toBe(14)
 
       // Image ▾ › Add file…: saved under a link-safe name, linked by it, and shown as an image.
       await app.evaluate(({ dialog }, filePaths) => {
         dialog.showOpenDialog = (async () => ({ canceled: false, filePaths })) as typeof dialog.showOpenDialog
       }, [join(computer, 'Map [21x29].png')])
-      await tree.getByRole('button', { name: 'Cave' }).click()
-      const editor = drawer.getByRole('textbox', { name: 'Note text' })
+      const cave = await openNote(dm, 'Cave')
+      const editor = cave.getByRole('textbox', { name: 'Note text' })
       await expect(editor).toContainText('Pick here.')
       await editor.press('Control+End')
-      await drawer.getByRole('button', { name: 'Image', exact: true }).click()
-      await drawer.getByRole('menuitem', { name: 'Add file…' }).click()
-      await expect(tree.getByRole('button', { name: 'Map (21x29).png' })).toBeVisible()
+      await cave.getByRole('button', { name: 'Image', exact: true }).click()
+      await cave.getByRole('menuitem', { name: 'Add file…' }).click()
+      await expect(tree.getByRole('button', { name: 'Map (21x29).png', exact: true })).toBeVisible()
       expect(existsSync(join(folder, 'Places', 'Map [21x29].png'))).toBe(false)
       await editor.press('Control+Home')
       await expect(editor.locator('img.cm-lp-image')).toHaveCount(1)
       await editor.press('Control+s')
       await expect.poll(() => readFileSync(join(folder, 'Places', 'Cave.md'), 'utf8')).toBe('# Cave\n\nPick here. ![[Map (21x29).png]]')
-      expect(await imageIconWidth(tree.getByRole('button', { name: 'Map (21x29).png' }))).toBe(14)
+      expect(await imageIconWidth(tree.getByRole('button', { name: 'Map (21x29).png', exact: true }))).toBe(14)
 
       // Right-click › Rename to fix links: offered only for a name that breaks links; renames it and its links follow.
-      await tree.getByRole('button', { name: 'Campfire.jpg' }).click({ button: 'right' })
+      await tree.getByRole('button', { name: 'Campfire.jpg', exact: true }).click({ button: 'right' })
       await expect(dm.getByRole('menuitem', { name: 'Rename to fix links' })).toHaveCount(0)
       await dm.keyboard.press('Escape')
-      await tree.getByRole('button', { name: 'Church of Abbathor - Night [21x29].png' }).click({ button: 'right' })
+      await tree.getByRole('button', { name: 'Church of Abbathor - Night [21x29].png', exact: true }).click({ button: 'right' })
       await dm.getByRole('menuitem', { name: 'Rename to fix links' }).click()
-      await expect(tree.getByRole('button', { name: 'Church of Abbathor - Night (21x29).png' })).toBeVisible()
+      await expect(tree.getByRole('button', { name: 'Church of Abbathor - Night (21x29).png', exact: true })).toBeVisible()
       expect(existsSync(join(folder, 'Places', 'Church of Abbathor - Night (21x29).png'))).toBe(true)
       expect(readFileSync(join(folder, 'Journal.md'), 'utf8')).toBe('See [[Church of Abbathor - Night (21x29).png]].')
     })
