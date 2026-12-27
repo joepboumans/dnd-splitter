@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-25 a206df1
+status: verified: 2026-12-27 acf6860
 title: Area
 entity: src/core/session/areas.ts
 description: "A predefined region the DM reveals or hides; Shape and Inverse Area (ADR-0002)."

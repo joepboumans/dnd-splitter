@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 0c07564
+status: verified: 2026-12-27 acf6860
 title: Effect Marker
 entity: src/core/session/markers.ts
 description: "A spell or effect shape on the Map, live on the Table View window (ADR-0008)."
@@ -44,9 +44,9 @@ Origin dot, with mist from a shader shared by every placer, fixed to the Map and
 - Players: `markersPlayersSee`, less hidden ones; a deleted Shown Map's markers stay until the next Send.
 - Expired markers move to `MapState.endedMarkers` so Previous turn can bring them back.
 
-Citations: `src/core/session/state.ts:27`, `:168`, `:342`; `src/core/session/markers.ts:9`, `:21`, `:37`, `:44`;
-`src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:116`; `src/core/session/index.ts:163`, `:395`, `:596`,
-`:1291`, `:1611`; `src/main/index.ts:389`; `src/renderer/src/render/markers.ts:18`, `:63`;
+Citations: `src/core/session/state.ts:27`, `:164`, `:348`; `src/core/session/markers.ts:9`, `:21`, `:37`, `:44`;
+`src/core/effectMarkers.ts:9`, `:65`; `src/core/types.ts:73`, `:116`; `src/core/session/index.ts:163`, `:392`, `:594`,
+`:1307`, `:1626`; `src/main/index.ts:403`; `src/renderer/src/render/markers.ts:18`, `:63`;
 `src/renderer/src/render/placer.ts:82`;
 `src/renderer/src/dm/tools/markerDrag.ts:26`; `src/renderer/src/player/transition.ts:76`.
 

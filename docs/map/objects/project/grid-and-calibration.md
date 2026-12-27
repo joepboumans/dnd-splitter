@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-26 be2c334
+status: verified: 2026-12-27 acf6860
 title: Grid and Calibration
 entity: src/core/grid.ts
 description: "Squares, Off-Grid and how a Map is calibrated to them."

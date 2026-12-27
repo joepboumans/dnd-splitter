@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-25 a206df1
+status: verified: 2026-12-27 acf6860
 title: Token
 entity: src/core/session/tokens.ts
 description: "A monster or NPC on the Map, with Label, Image and Path (ADR-0010, 0026)."
@@ -45,7 +45,7 @@ the hidden part of the way (#245).
 
 Citations: `src/core/session/state.ts:50`, `:78`, `:338`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
 `:196`, `:208`; `src/core/tokens.ts:11`, `:19`, `:33`, `:57`, `:70`, `:85`; `src/core/movement.ts:1`; `src/core/session/index.ts:296`,
-`:1233`, `:1819`, `:1835`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:38`, `:55`, `:367`; `src/renderer/src/render/edgedLine.ts:15`; `src/renderer/src/dm/MapView.ts:85`, `:765`.
+`:1233`, `:1819`, `:1835`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:38`, `:55`, `:367`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:85`, `:765`.
 
 ## Connected to
 

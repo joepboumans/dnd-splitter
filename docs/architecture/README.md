@@ -116,7 +116,7 @@ flowchart TB
     dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map,<br/>what a new Item window opens clear of, and boxes as drawn"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
-    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note or a Library item;<br/>one Reading window, and those kept open (#394)<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>NotesSection: its tree of the Notes folder, with Undo (#399)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
+    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note or a Library item;<br/>one Reading window, and those kept open (#394)<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>NotesSection, useNotesUndo: its tree of the Notes folder, with Undo (#399)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
     dmPanels["On this Map, selected Areas, Library drawer, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
     dmNotes["Parts of a Note's window: NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
@@ -783,7 +783,7 @@ Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures
   `ItemWindows.tsx` (Item windows over the Map, one per Note, with `NoteView` and `useNoteFile`; or
   one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`), whose rules are in
   `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `Vault.tsx` (the Vault window in the same stack, #396: its rows from `vaultSections.ts`, Place through
-  `App`, a dragged row dropped by `StatBlockDrop.tsx`; its Notes from `NotesSection.tsx`, with the list `useNotesList.ts` reads once for it and the windows, #399), sharing its frame with them (`FloatingBox.tsx`), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
+  `App`, a dragged row dropped by `StatBlockDrop.tsx`; its Notes from `NotesSection.tsx`, with the list `useNotesList.ts` reads once for it and the windows and the Undo `useNotesUndo.ts` holds for each folder, #399), sharing its frame with them (`FloatingBox.tsx`), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
   `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and
   `MAP_SETUP_TOOLS` for Map Pieces and Calibrate, which open from the Map tab's menu).

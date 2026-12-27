@@ -199,7 +199,7 @@ _Avoid_: Library (which is only the shared part), Obsidian vault (which can be a
 
 **Vault window**:
 The one window over the Map that lists the Vault in sections, Notes first; the app calls it the Vault. A row opens its
-item in an Item window; a Stat Block or Spell is placed from its row, and a Note or image pinned from its (see **Notes tree**). While
+item in an Item window; a Stat Block or Spell is placed from its row, and a Note or image is pinned from its row there (see **Notes tree**). While
 the DM places something it fades with the Item windows, and clicks go through them to the Map. Esc closes it after the
 Reading window.
 _Avoid_: Library drawer (which edits the Library, under the Dock), browser, sidebar
@@ -452,7 +452,7 @@ _Avoid_: Page, document, entry
 
 **Notes tree**:
 The Vault window's Notes section: the Notes folder's files and subfolders, which the DM opens, makes, renames, moves,
-deletes and adds there, with Undo. A Note opens from it in an Item window, as one live view: it reads rendered and the
+deletes and adds there, with an Undo of its own for each Notes folder until the app quits. A Note opens from it in an Item window, as one live view: it reads rendered and the
 DM edits it in place. Pin on Map on its row, or dragging the row onto the Map, makes a Note Pin.
 _Avoid_: Notes drawer (its old place), Notes panel, sidebar, journal
 
@@ -485,7 +485,7 @@ smaller if needed; only when nothing fits does it overlap. It always shows whole
 _Avoid_: Note window (its old name), popup, pinned window
 
 **Reading window**:
-The one Item window that the next opened item replaces, at the same place and size. Keep open turns it into a window that
+The one Item window that the next opened item replaces, at the same place and size; Back goes to the Notes read in it before. Keep open turns it into a window that
 stays, as do unsaved edits, and the next item then opens in a new Reading window. Esc on the Map closes it, never a window
 that is kept open.
 _Avoid_: Preview, pinned window (a pin is a Note Pin on the Map)

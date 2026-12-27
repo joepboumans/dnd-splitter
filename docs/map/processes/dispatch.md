@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-26 be2c334
+status: verified: 2026-12-27 acf6860
 title: Dispatch
 description: "A Command from the DM View through Session to both screens, then autosave."
 consumes: [../objects/project/session.md]

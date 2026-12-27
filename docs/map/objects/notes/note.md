@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-27 9052df4
+status: verified: 2026-12-27 acf6860
 title: Note and Notes folder
 entity: src/main/notesStore.ts
 description: "Markdown files in the DM's Notes folder, read and watched on disk."
@@ -29,16 +29,17 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   symlinks, wherever a file is written with content or opened in another app.
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
-- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:88`; what Esc closes, `:115`;
-  stacking, `:59`; a renamed or deleted Note, `:148`) and `src/renderer/src/dm/ItemWindows.tsx:69` (`useItemWindows`: every
+- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:92`; what Esc closes, `:120`;
+  stacking, `:49`; a renamed or deleted Note, `:153`) and `src/renderer/src/dm/ItemWindows.tsx:70` (`useItemWindows`: every
   way to open or close one, asking about unsaved edits). They show Library items too. A new one opens in a free spot
   (`src/renderer/src/dm/freeSpot.ts`, [DM View](../screens/dm-view.md)).
-- The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:149`): it opens, makes, renames, moves, deletes and
-  adds files, with Undo while the Vault is open. `useNotesList.ts:24` reads the folder once for the tree and the windows, so links in
+- The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:151`): it opens, makes, renames, moves, deletes and
+  adds files. Its Undo is held outside it, for each Notes folder until the app quits, so it goes on while the Vault is closed
+  (`src/renderer/src/dm/useNotesUndo.ts:13`; rules in `noteFiles.ts`). The focus stays in the tree after a click or an action. `useNotesList.ts:24` reads the folder once for the tree and the windows, so links in
   an open Note know a renamed one at once. Pin on Map is a tool of one click (`tools/notePin.ts:5`).
 - A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
-  (`src/renderer/src/dm/NotesSection.tsx:221`, `:234`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:118`). A window follows its Note, and the others
-  read theirs again, as main has rewritten the links in them (`noteMoved`, `:126`).
+  (`src/renderer/src/dm/NotesSection.tsx:228`, `:242`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:119`). A window follows its Note, and the others
+  read theirs again, as main has rewritten the links in them (`noteMoved`, `:127`).
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:291`;

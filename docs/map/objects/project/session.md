@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-21 c37dbe8
+status: verified: 2026-12-27 acf6860
 title: Session
 entity: src/core/session/index.ts
 description: "The one stateful object: dispatch, undo/redo, Send, Revert, screen models (ADR-0034)."
@@ -29,19 +29,19 @@ kept out of `PrepState` (image bytes, Reveal State, the last Send) is never undo
 - Out: `dmModel()` and `playerModel()` (null while the Table View window is black); `save()` and `Session.load()`.
 - `SessionContext` is what the area files may use of Session.
 
-Citations: `src/core/session/index.ts:105`, `:126`, `:252`, `:399`, `:416`, `:476`, `:519`, `:586`, `:851`, `:1247`,
-`:1332`; `src/core/session/state.ts:196`, `:325`; `src/core/types.ts:182` (`Command`), `:900`, `:975` (the models).
+Citations: `src/core/session/index.ts:104`, `:125`, `:251`, `:398`, `:415`, `:475`, `:518`, `:585`, `:849`, `:1259`,
+`:1347`; `src/core/session/state.ts:202`, `:331`; `src/core/types.ts:182` (`Command`), `:905`, `:985` (the models).
 
 ## Connected to
 
 - **owns:** [Project](project.md) state, every [Map](map.md), [Unsent Changes](../screens/unsent-changes.md).
-- **owned-by:** `src/main/index.ts`, the only place that constructs one (`:66`) and dispatches to it (`:379`).
+- **owned-by:** `src/main/index.ts`, the only place that constructs one (`:70`) and dispatches to it (`:400`).
 - **joins:** [Project file](project-file.md) through `save()` / `load()`.
 - **looks-like-but-is-not:** a game session; `docs/map` sessions of agents.
 
 ## If you change this
 
-- **Hits:** `src/core/types.ts` (`Command`, both models), `COMMAND_TRAITS`, the IPC handler in `src/main/index.ts:382`,
+- **Hits:** `src/core/types.ts` (`Command`, both models), `COMMAND_TRAITS`, the IPC handler in `src/main/index.ts:396`,
   `src/core/session.test.ts` and the `*Session.test.ts` files, [Project file](project-file.md) when state that is
   saved changes shape.
 - **Does not hit:** the renderers' drawing code, unless a model changes shape; `src/main/projectStore.ts` (it saves
