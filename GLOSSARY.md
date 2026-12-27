@@ -199,7 +199,7 @@ _Avoid_: Library (which is only the shared part), Obsidian vault (which can be a
 
 **Vault window**:
 The one window over the Map that lists the Vault in sections; the app calls it the Vault. For now it lists the Library's
-part, without the Notes. A row opens its item in an Item window, and a Stat Block or Spell is placed from its row. While
+part, without the Notes. Its search is over the section that shows, or over everything in All, the best match of the name first; a search in All shows the first few of each kind, and the rest on request. A row opens its item in an Item window, and a Stat Block or Spell is placed from its row. While
 the DM places something it fades with the Item windows, and clicks go through them to the Map. Esc closes it after the
 Reading window.
 _Avoid_: Library drawer (which edits the Library, under the Dock), browser, sidebar
@@ -235,7 +235,7 @@ One of the 14 5e creature types, read from a Stat Block's type line, or "Other" 
 _Avoid_: Monster type, category, kind
 
 **Library filters**:
-The Filters panel under the Library drawer's search: Creature Type, CR range, size and Source. Picks within one filter are OR, filters together are AND. They last until the app restarts (ADR-0023).
+The Filters panel under the search over the Stat Blocks, in the Vault window and in the Library drawer: Creature Type, CR range, size and Source. Picks within one filter are OR, filters together are AND. They last until the app restarts (ADR-0023). The Vault window and the drawer each have their own, and the Vault's section All does not follow them. The Spells have the like, by Shape, damage type, Source and Concentration: the Spells filters.
 _Avoid_: Facets, tags
 
 **Identical Stat Block**:
@@ -275,11 +275,11 @@ The point an Effect Marker is measured from: the centre of a sphere, the tip of 
 _Avoid_: Anchor, pivot
 
 **Spell search**:
-The fuzzy search in the Library drawer's Spells tab, over every Spell, built-in and the Library's own, with the Spells filters. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031). Search all (Ctrl+Space) finds Spells by name only, and places them the same way.
+The fuzzy search in the Vault window's Spells section and in the Library drawer's Spells tab, over every Spell, built-in and the Library's own, with the Spells filters. Enter places the top one. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031). Search all (Ctrl+Space) finds Spells by name only, and places them the same way.
 _Avoid_: Spell picker, spell browser, quick find
 
 **Recent Spells**:
-The Spells most recently placed from the Spell search or from Search all, most recent first, kept per Project (at most 10). With the Spell search empty, they are listed first.
+The Spells most recently placed from the Spell search, a row of the Vault window or Search all, most recent first, kept per Project (at most 10). With the Spell search empty, they are listed first.
 _Avoid_: History, favourites
 
 ## Combat

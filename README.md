@@ -106,7 +106,8 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    screen back to what players see and leaves Effect Markers as they are.
 
 9. **Vault** (vault icon in the Dock, or L) opens a window over the Map with all your Stat Blocks, Spells, Lair Actions
-   and Conditions. Click a row to read it, press **Place** and click the Map, or drag a Stat Block's row onto the Map. The
+   and Conditions. Search the section you are in, or everything in All (which shows the first few of each kind, and the rest with **Show more**), and narrow the Stat Blocks and Spells with
+   **Filters**. Click a row to read it, press **Place** and click the Map, or drag a Stat Block's row onto the Map. The
    **Library** (books icon in the Dock) is where you make, edit, import and delete them. It opens a drawer under the Dock that lists your monsters and NPCs as Stat
    Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
    laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button, or

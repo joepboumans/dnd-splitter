@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeLibrary, closeNotes, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openVault, vaultPlace, vaultRow, vaultSection, vaultWindow, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab, filePopup, openAppearance, openSettingsPage, settingsPage } from './dmPanels'
+import { areasList, closeLibrary, closeNotes, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openVault, vaultFilters, vaultFiltersButton, vaultPlace, vaultRow, vaultSearch, vaultSection, vaultWindow, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab, filePopup, openAppearance, openSettingsPage, settingsPage } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -407,6 +407,24 @@ part('H', 'the Vault', async ({ dm, stop, step, dialog, onPage }) => {
   await stop('vault', vaultRow(dm, 'Goblin'), () => openVault(dm, 'All'), stay)
   for (const section of ['Stat Blocks', 'Spells', 'Lair Actions', 'Conditions'] as const)
     await stop(`vault-${section.toLowerCase().replace(' ', '-')}`, vault.getByRole('region', { name: section, exact: true }), () => vaultSection(dm, section).click(), stay)
+  await stop('vault-search', vault.getByRole('heading', { name: /^Stat Blocks 1 of/ }), async () => {
+    await vaultSection(dm, 'All').click()
+    await vaultSearch(dm).fill('goblin')
+  }, () => vaultSearch(dm).fill(''))
+  for (const section of ['Stat Blocks', 'Spells'] as const)
+    await stop(`vault-${section.toLowerCase().replace(' ', '-')}-filters`, vaultFilters(dm), async () => {
+      await vaultSection(dm, section).click()
+      await vaultFiltersButton(dm).click()
+    }, stay)
+  await stop('vault-no-match', vault.getByRole('button', { name: 'Clear filters' }), async () => {
+    await vaultFilters(dm).getByRole('button', { name: /^Cone / }).click()
+    await vaultFiltersButton(dm).click()
+    await vaultSearch(dm).fill('goblin')
+  }, async () => {
+    await vault.getByRole('button', { name: 'Clear filters' }).click()
+    await vaultSearch(dm).fill('')
+  })
+  await step('back to Conditions', () => vaultSection(dm, 'Conditions').click())
   await stop('vault-reading-window', dialog('Item window Blinded'), () => vaultRow(dm, 'Blinded').getByRole('button', { name: 'Open Blinded' }).click(), stay)
   await step('back to Stat Blocks', () => vaultSection(dm, 'Stat Blocks').click())
   await stop('vault-placing', toolOptions(dm, 'Place Token'), async () => {
