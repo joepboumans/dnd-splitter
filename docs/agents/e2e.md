@@ -130,7 +130,7 @@ Any other failure is real.
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", `arrowKeys.spec.ts`: "in the Table View tool the
   arrow keys nudge…" and `motion.spec.ts`: "a control responds to hover and press in 80 ms", each seen once or twice
   beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
-- `motion.spec.ts`: "what opens inside a panel, a dialog or a drawer opens in 180 ms…", once in the PR pipeline, whose
+- `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and
   `forgedFit.spec.ts`: "the Table View tool's four rotations stay inside its options…" (200 px past them), once each in

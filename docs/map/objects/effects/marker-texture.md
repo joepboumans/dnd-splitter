@@ -44,7 +44,7 @@ icon, a default put back is remembered and wins too, and a damage type's upload 
 - A kept upload is `upload` in a damage type's built-in or default entry (`libraryKeptUploads`, `LibraryView.keptUploads`).
   `setDamageTypeTexture` moves it there, `chooseKeptUpload` takes it back; `null` (Back to default) and a new upload drop it.
   One whose image is missing stays in the entry but is not offered; uploading the same image again mends a missing or damaged file.
-- Library: `setMarkerTexture` (the Textures tab), `markerTextures()`, a Spell's `texture` (the Spell editor); both choose with `BuiltInTextureFields`; files in `marker-textures/`. Session:
+- Library: `setMarkerTexture` (its Item window, from the Vault window's Marker Textures), `markerTextures()`, a Spell's `texture` (the Spell editor); both choose with `BuiltInTextureFields`; files in `marker-textures/`. Session:
   `SessionMarkerTextures`; both screens' models carry `markerTextures`, the Project file those its markers use.
 - The open Project follows a Library edit through `editLibrary`, which also has the Library keep an upload only the Project had when the DM
   chooses a built-in one, unless the Library has one of its own. The Project's own copy goes only when the DM switches a Spell to From damage type, or puts a damage type's default back.
@@ -92,7 +92,7 @@ Citations: `src/core/markerTexture.ts:15`, `:21`, `:27`, `:30`, `:53`, `:60`, `:
 - **Hits:** both screens through `drawMarkers`, the previews (`MarkerTexturePreview`, uploads smaller than built-in ones),
   `src/renderer/src/render/markerBand.test.ts`,
   `src/core/effectMarkers.test.ts`, `src/core/markerTexture.test.ts`, `src/core/markerTextureSession.test.ts`,
-  `src/main/libraryStore.test.ts`, `LibraryTexturesTab.tsx`, `BuiltInTextureFields.tsx`, `SpellEditor.tsx`, `TextureSheet.tsx`,
+  `src/main/libraryStore.test.ts`, `MarkerTextureCard.tsx`, `BuiltInTextureFields.tsx`, `SpellEditor.tsx`, `TextureSheet.tsx`,
   `docs/library-schema.md`, `e2e/markerTextures.spec.ts`; the Project file format for a change to `MarkerTexture`.
 - **Does not hit:** Send, [Unsent Changes](../screens/unsent-changes.md), Undo, or Library exports, which leave textures out.
 
@@ -100,7 +100,7 @@ Citations: `src/core/markerTexture.ts:15`, `:21`, `:27`, `:30`, `:53`, `:60`, `:
 
 | Surface | Role |
 |---|---|
-| DM View | sees them; chooses and uploads them in the Library's Textures tab and the Spell editor; turns Animations on or off in Settings, Table View |
+| DM View | sees them; chooses and uploads them in an Item window from the Vault window, and in the Spell editor; turns Animations on or off in Settings, Table View |
 | Table View window | sees them live |
 
 ## See

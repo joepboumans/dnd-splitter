@@ -41,7 +41,7 @@ Citations: `src/core/combat.ts:78`, `:86`; `src/core/session/state.ts:133`, `:18
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/LibraryLairActionsTab.tsx`, the Lair in the tracker, `src/main/libraryStore.ts`,
+- **Hits:** `src/renderer/src/dm/LairActionsCard.tsx`, `Vault.tsx` (those on Stat Blocks too, Add to Lair), the Lair in the tracker, `src/main/libraryStore.ts`,
   `src/core/combatLair.test.ts`, `src/core/libraryLairActions.test.ts`; the import cycle when touching either file.
 - **Does not hit:** what players read: they see the Lair's card on the Turn Order Strip, never its actions
   (`src/core/session/combatViews.ts:208`).
@@ -50,7 +50,7 @@ Citations: `src/core/combat.ts:78`, `:86`; `src/core/session/state.ts:133`, `:18
 
 | Surface | Role |
 |---|---|
-| DM View | Library drawer tab, the Lair's turn |
+| DM View | Vault window, card and editor in an Item window, the Lair's turn |
 
 ## See
 

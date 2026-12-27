@@ -43,7 +43,7 @@ Citations: `src/core/conditions.ts:31`, `:96`, `:99`, `:104`, `:109`; `src/main/
 ## If you change this
 
 - **Hits:** `src/renderer/src/render/conditionIcons.ts` and `conditionIconLayout.ts`, `ConditionIconPreview.tsx`,
-  `LibraryConditionsTab.tsx`, `src/core/conditionIconsSession.test.ts`, `e2e/conditionIcons.spec.ts`.
+  `ConditionCard.tsx`, `src/core/conditionIconsSession.test.ts`, `e2e/conditionIcons.spec.ts`.
 - **Does not hit:** a Condition's name or duration.
 
 ## Surfaces

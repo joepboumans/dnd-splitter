@@ -38,7 +38,7 @@ Citations: `src/core/featureTemplates.ts:11`, `:27`, `:35`, `:163`, `:214`, `:22
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/FeatureTemplates.tsx`, `FeaturePicker.tsx`, `src/core/featureTemplates.test.ts`,
+- **Hits:** `src/renderer/src/dm/FeatureTemplateCard.tsx`, `FeaturePicker.tsx`, `src/core/featureTemplates.test.ts`,
   `src/core/libraryFeatureTemplates.test.ts`.
 - **Does not hit:** Stat Blocks a template was already filled into.
 
@@ -46,7 +46,7 @@ Citations: `src/core/featureTemplates.ts:11`, `:27`, `:35`, `:163`, `:214`, `:22
 
 | Surface | Role |
 |---|---|
-| DM View | Feature Templates, Feature picker in the Stat Block editor |
+| DM View | Feature Templates in the Vault window, its card and editor in an Item window, Feature picker in the Stat Block editor |
 
 ## See
 
