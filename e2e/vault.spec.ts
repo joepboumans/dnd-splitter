@@ -119,6 +119,12 @@ const win = (dm: Page, name: string) => dm.getByRole('dialog', { name: `Item win
 const kept = (host: Locator) => host.getByRole('button', { name: 'Keep open' })
 const openRow = (dm: Page, name: string) => vaultRow(dm, name).getByRole('button', { name: `Open ${name}`, exact: true })
 
+/** Clicks a row, of a Vault that the last click may have folded in a small window (#400). */
+async function clickRow(dm: Page, name: string, options?: Parameters<Locator['click']>[0]) {
+  await openVault(dm)
+  await openRow(dm, name).click(options)
+}
+
 /** Drags from a page point by (dx, dy). */
 async function drag(dm: Page, from: { x: number; y: number }, dx: number, dy: number) {
   await dm.mouse.move(from.x, from.y)
@@ -132,31 +138,32 @@ test('a click on a row opens the item in the Reading window, the next in its pla
     await resizeDm(app, dm, 1280, 800)
     await openMap(dm)
     await openVault(dm, 'Stat Blocks')
-    await openRow(dm, 'Goblin').click()
+    await clickRow(dm, 'Goblin')
     await expect(win(dm, 'Goblin').getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
     await expect(kept(win(dm, 'Goblin'))).toHaveAttribute('aria-pressed', 'false')
     const place = await box(win(dm, 'Goblin'))
     expect(apart(place, await box(vaultWindow(dm))), 'it opens clear of the Vault (#395)').toBe(true)
-    await openRow(dm, 'Ogre').click()
+    await clickRow(dm, 'Ogre')
     await expect(windows(dm)).toHaveCount(1)
     expect(await box(win(dm, 'Ogre'))).toEqual(place)
     await shot(dm, 'reading-window-1280')
 
     // Every other kind opens too.
     for (const [section, name] of [['Spells', 'Fireball'], ['Conditions', 'Blinded']] as const) {
-      await vaultSection(dm, section).click()
-      await openRow(dm, name).click()
+      await openVault(dm, section)
+      await clickRow(dm, name)
       await expect(win(dm, name)).toBeVisible()
       await expect(windows(dm)).toHaveCount(1)
     }
 
-    await vaultSection(dm, 'Stat Blocks').click()
-    await openRow(dm, 'Wolf').click({ modifiers: ['Control'] })
+    await openVault(dm, 'Stat Blocks')
+    await clickRow(dm, 'Wolf', { modifiers: ['Control'] })
     await expect(kept(win(dm, 'Wolf'))).toHaveAttribute('aria-pressed', 'true')
     await expect(windows(dm)).toHaveCount(2)
     await win(dm, 'Wolf').getByRole('button', { name: 'Close', exact: true }).click()
 
-    // The Vault over the Reading window, where the next item opens over it: the second click still reaches the row.
+    // The Vault over the Reading window, where the next item opens over it: the second click still keeps it.
+    await openVault(dm)
     const bar = await box(vaultWindow(dm).getByText('Vault', { exact: true }))
     const to = place.x - (await box(vaultWindow(dm))).x + 60
     await drag(dm, { x: bar.x + 100, y: bar.y + 8 }, to, 0)
@@ -257,7 +264,8 @@ test('the Vault keeps clear of the Dock and of what opens under it, and an Item 
     await drag(dm, { x: page.width - 204, y: page.height - 4 }, 0, -300)
 
     // Dragged up under the Dock, or the window made low: the header stays below the Dock, its ✕ in reach.
-    await openRow(dm, 'Goblin').click()
+    await clickRow(dm, 'Goblin')
+    await openVault(dm)
     const goblin = win(dm, 'Goblin')
     const windows = [
       { it: goblin, title: goblin.locator('.item-window-title'), close: goblin.getByRole('button', { name: 'Close', exact: true }) },
@@ -325,13 +333,14 @@ test('Settings opens over the Vault: Esc or a click outside closes only Settings
 
 test('the Vault lies under a window used after it, and over the windows used before it (#396)', () =>
   withApp(async (app, dm) => {
-    await resizeDm(app, dm, 1280, 800)
+    // Wide enough that the Vault does not fold (#400).
+    await resizeDm(app, dm, 1700, 900)
     await openMap(dm)
     await openVault(dm, 'Stat Blocks')
     const vault = vaultWindow(dm)
     const at = await box(vault)
     await drag(dm, { x: at.x + 100, y: at.y + 15 }, -250, 0)
-    await openRow(dm, 'Goblin').click()
+    await clickRow(dm, 'Goblin')
     const goblin = win(dm, 'Goblin')
     await expect(goblin).toBeVisible()
     // It opened clear of the Vault, where the DM moved that (#395); dragged over it, it is on top.
@@ -345,13 +354,13 @@ test('the Vault lies under a window used after it, and over the windows used bef
     expect(await onTopAt(goblin, common)).toBe(true)
     await shot(dm, 'under-a-window')
     // The Vault used: a press on its header.
-    await dm.mouse.click(right(a) - 60, a.y + 15)
+    await dm.mouse.click(right(a) - 120, a.y + 15)
     expect(await onTopAt(vault, common)).toBe(true)
     await goblin.locator('.item-window-title').click({ position: { x: 5, y: 5 } })
     expect(await onTopAt(goblin, common)).toBe(true)
     // The next item takes its place from the Vault on top: it is over the Vault again.
-    await dm.mouse.click(right(a) - 60, a.y + 15)
-    await openRow(dm, 'Cat').click()
+    await dm.mouse.click(right(a) - 120, a.y + 15)
+    await clickRow(dm, 'Cat')
     await expect(win(dm, 'Cat')).toBeVisible()
     // It takes clicks once the mouse has moved on.
     await dm.mouse.move(common.x, common.y)
@@ -365,9 +374,10 @@ test('Esc on the Map and in the Vault closes the Reading window, then the Vault,
     for (const from of ['the Map', 'the Vault'] as const) {
       await openLibrary(dm)
       await openVault(dm, 'Stat Blocks')
-      await openRow(dm, 'Wolf').click({ modifiers: ['Control'] })
-      await openRow(dm, 'Goblin').click()
+      await clickRow(dm, 'Wolf', { modifiers: ['Control'] })
+      await clickRow(dm, 'Goblin')
       await expect(windows(dm)).toHaveCount(2)
+      await openVault(dm)
       const focus = () => (from === 'the Map' ? dm.evaluate(() => (document.activeElement as HTMLElement).blur()) : vaultSection(dm, 'Stat Blocks').click())
       await focus()
       await dm.keyboard.press('Escape')
@@ -416,8 +426,9 @@ test('Place on a Stat Block row: windows fade and let the clicks through to the 
     await openMap(dm)
     const placed = await followPlaced(dm)
     await openVault(dm, 'Stat Blocks')
-    await openRow(dm, 'Wolf').click({ modifiers: ['Control'] })
-    await openRow(dm, 'Ogre').click()
+    await clickRow(dm, 'Wolf', { modifiers: ['Control'] })
+    await clickRow(dm, 'Ogre')
+    await openVault(dm)
     const both = [vaultWindow(dm), win(dm, 'Ogre')]
     for (const w of both) await expect(w).toHaveCSS('opacity', '1')
     const button = await box(vaultPlace(dm, 'Goblin'))
@@ -734,7 +745,7 @@ test('what cannot be read: a skipped entry is named under its kind, and with lib
     await expect(vault.getByRole('heading', { level: 3 })).toHaveCount(1)
     expect((await box(vaultRow(dm, 'Alarm'))).y).toBeGreaterThanOrEqual(bottom(await box(error)))
     await shot(dm, 'unreadable-1280')
-    await openRow(dm, 'Fireball').click()
+    await clickRow(dm, 'Fireball')
     await expect(win(dm, 'Fireball')).toContainText('20 ft radius')
   }))
 
@@ -759,8 +770,9 @@ test('a list of hundreds of rows draws only those in sight, and its last row ope
     await expect(vaultRow(dm, `Monster ${MANY - 1}`)).toBeInViewport()
     expect(await list.evaluate((el) => el.scrollHeight)).toBe(height)
     await expect.poll(drawn).toBeLessThan(80)
-    await openRow(dm, `Monster ${MANY - 1}`).click()
+    await clickRow(dm, `Monster ${MANY - 1}`)
     await expect(win(dm, `Monster ${MANY - 1}`)).toBeVisible()
+    await openVault(dm)
     await vaultPlace(dm, `Monster ${MANY - 1}`).click()
     await expect(dm.getByRole('region', { name: 'Place Token options' })).toContainText(`Monster ${MANY - 1}`)
   }))

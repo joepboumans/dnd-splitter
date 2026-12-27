@@ -406,7 +406,7 @@ part('H', 'the Vault', async ({ dm, stop, step, dialog, onPage }) => {
   for (const section of ['Stat Blocks', 'Spells', 'Lair Actions', 'Conditions'] as const)
     await stop(`vault-${section.toLowerCase().replace(' ', '-')}`, vault.getByRole('region', { name: section, exact: true }), () => vaultSection(dm, section).click(), stay)
   await stop('vault-reading-window', dialog('Item window Blinded'), () => vaultRow(dm, 'Blinded').getByRole('button', { name: 'Open Blinded' }).click(), stay)
-  await step('back to Stat Blocks', () => vaultSection(dm, 'Stat Blocks').click())
+  await step('back to Stat Blocks', () => openVault(dm, 'Stat Blocks'))
   await stop('vault-placing', toolOptions(dm, 'Place Token'), async () => {
     await vaultPlace(dm, 'Goblin').click()
     const p = await onPage(300, 600)

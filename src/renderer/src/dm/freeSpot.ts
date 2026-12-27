@@ -31,6 +31,13 @@ function places({ window, top, wishedCorner }: Room, size: Size, gap: number, bl
     .filter((place) => blocks.every((b) => apart(place, b, gap)))
 }
 
+/** The largest place right under a folded Vault's title bar (#400), their right edges in line, or else their left ones; undefined when nothing fits there. */
+function rightUnder({ window, panels }: Room, bar: Rect, windows: Rect[]): Rect | undefined {
+  const y = bar.y + bar.height + GAP
+  const fits = (p: Rect) => p.x >= GAP && p.x + p.width <= window.width - GAP && p.y + p.height <= window.height - GAP && [...panels, ...windows].every((b) => apart(p, b, GAP))
+  return SIZES.flatMap((size) => [bar.x + bar.width - size.width, bar.x].map((x) => ({ x, y, ...size }))).find(fits)
+}
+
 /** The place with the lowest score, compared number by number. */
 const best = (all: Rect[], score: (place: Rect) => number[]) =>
   all
@@ -41,12 +48,14 @@ const best = (all: Rect[], score: (place: Rect) => number[]) =>
     }).place
 
 /**
- * The place and size of a new window: the largest size with a spot clear of `windows` and the panels, if need be right against
+ * The place and size of a new window: right under `room.under` if it can; else the largest size with a spot clear of `windows` and the panels, if need be right against
  * them, there the spot nearest `room.wishedCorner`, not over `from` (what it was opened from, such as a Note Pin) if it can. When not even the smallest fits, the
  * largest that is clear of the panels, hiding no title bar if it can and over as little of the windows as can be; then the smallest, over the panels too.
  * Always whole in the DM View, and not above `room.top`.
  */
 export function freeSpot(room: Room, windows: Rect[], from?: Rect): Rect {
+  const under = room.under && rightUnder(room, room.under, windows)
+  if (under) return under
   const everything = [...room.panels, ...windows]
   const smallest = SIZES[SIZES.length - 1]
   const score = (gap: number) => (place: Rect) => [

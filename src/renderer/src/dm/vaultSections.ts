@@ -18,6 +18,8 @@ export const SECTION_NAMES: Record<VaultSection, string> = { All: 'All', 'Stat B
 /** The Vault's window. Closed, it keeps its section and place for the next time. */
 export interface VaultWindow {
   open: boolean
+  /** Only its title bar shows (#400). `box` keeps the size it unfolds to. */
+  folded: boolean
   section: VaultSection
   /** Its place and size as the DM left it; null until it first opens. */
   box: FloatRect | null
@@ -25,10 +27,14 @@ export interface VaultWindow {
   z: number
 }
 
-export const CLOSED_VAULT: VaultWindow = { open: false, section: 'All', box: null, z: 0 }
+export const CLOSED_VAULT: VaultWindow = { open: false, folded: false, section: 'All', box: null, z: 0 }
 
 /** The least it can be used at. */
 export const VAULT_LEAST = { w: 280, h: 220 }
+/** How high it is folded: its title bar with the borders. */
+export const VAULT_BAR = 38
+/** In a DM View narrower than this it folds by itself when an item opens from it, to leave the Map in sight. */
+export const VAULT_FOLDS_UNDER = 1600
 const FIRST = { w: 330, h: 560 }
 
 /** Where it first opens: at the right of the `free` area, ending above the Send box, whose top is at `sendBox`. */

@@ -1,5 +1,5 @@
-import { CastleTurretIcon, DotsSixIcon, MapPinIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
-import { memo, useDeferredValue, useMemo, useRef, type DragEvent, type MouseEvent } from 'react'
+import { CaretDownIcon, CaretUpIcon, CastleTurretIcon, DotsSixIcon, MapPinIcon, SkullIcon, SparkleIcon, StackIcon, TagIcon, XIcon, type Icon } from '@phosphor-icons/react'
+import { memo, useCallback, useDeferredValue, useMemo, useRef, type DragEvent, type MouseEvent } from 'react'
 import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
 import type { LibraryView } from '../../../shared/api'
 import { FloatingBox } from './FloatingBox'
@@ -9,7 +9,7 @@ import { DOUBLE_CLICK_MS } from './MapView'
 import { isPlaceable, type PlaceableEntry } from './noteMatch'
 import { SkippedEntries } from './SkippedEntries'
 import { pastDragThreshold } from './tools/context'
-import { SECTION_NAMES, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultRow, type VaultSection } from './vaultSections'
+import { SECTION_NAMES, VAULT_BAR, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultRow, type VaultSection } from './vaultSections'
 
 const ICONS: Record<VaultSection, Icon> = { All: StackIcon, 'Stat Block': SkullIcon, Spell: SparkleIcon, 'Lair Actions': CastleTurretIcon, Condition: TagIcon }
 
@@ -27,36 +27,51 @@ const DRAG_TYPE = 'application/x-dnd-splitter-stat-block'
 
 /**
  * The Vault (GLOSSARY, #396): a narrow window over the Map that lists what the DM keeps, a section for each kind. It moves
- * by its header, resizes by its corner, and is stacked with the Item windows its rows open.
+ * by its header, resizes by its corner, folds to its title bar (#400), and is stacked with the Item windows its rows open.
  */
-export function Vault({ vault, entries, library, ...actions }: {
+export function Vault({ vault, entries, library, onPlace, onDrag }: {
   vault: VaultState
   /** Every item of the Library. */
   entries: readonly LibraryEntry[]
   /** Those entries' Library: what of it can't be read. Null until it was read. */
   library: LibraryView | null
-} & RowActions) {
+} & Omit<RowActions, 'onOpen'>) {
+  const { folded, openItem } = vault
+  const place = vault.box!
+  const onOpen = useCallback<RowActions['onOpen']>((entry, how) => openItem({ kind: entry.kind, id: entry.id }, how), [openItem])
+  const Caret = folded ? CaretDownIcon : CaretUpIcon
   const box = useRef<HTMLElement>(null)
   // The section's button answers at once, and its rows, maybe hundreds, follow without holding up a frame.
   const listed = useDeferredValue(vault.section)
   // It first opens where the Library drawer does: beside whatever is open there, or it would hide that.
-  const room = useFloatingRoom(true)
+  const beside = useFloatingRoom(true)
+  // Folded it goes no lower than the whole Vault can at its smallest: its bar would get under the Hotbar and the Send box.
+  const room = folded ? { ...beside, height: beside.height - (VAULT_LEAST.h - VAULT_BAR) } : beside
   return (
     <FloatingBox
       box={box}
-      className="vault"
+      className={`vault${folded ? ' folded' : ''}`}
       label="Vault"
-      place={vault.box!}
-      least={VAULT_LEAST}
+      place={folded ? { ...place, h: VAULT_BAR } : place}
+      least={folded ? { ...VAULT_LEAST, h: VAULT_BAR } : VAULT_LEAST}
       room={room}
       z={vault.z}
       onUsed={vault.toFront}
-      onPlace={(box) => vault.change({ box })}
+      onPlace={(box) => vault.change({ box: folded ? { ...box, h: place.h } : box })}
       barTitle="Drag to move"
       bar={
         <>
           <DotsSixIcon size={16} className="muted" />
           <strong className="vault-title">Vault</strong>
+          <button
+            className="icon"
+            aria-label={folded ? 'Unfold the Vault' : 'Fold the Vault'}
+            aria-expanded={!folded}
+            title={folded ? 'Unfold the Vault (L)' : 'Fold the Vault to this bar'}
+            onClick={() => vault.change({ folded: !folded })}
+          >
+            <Caret size={16} />
+          </button>
           <button className="icon" aria-label="Close Vault" title="Close the Vault (L)" onClick={() => vault.change({ open: false })}>
             <XIcon size={16} />
           </button>
@@ -75,7 +90,7 @@ export function Vault({ vault, entries, library, ...actions }: {
         })}
       </div>
       {library?.error && <p className="small error vault-error">{library.error}</p>}
-      <Rows key={listed} entries={entries} library={library} section={listed} {...actions} />
+      <Rows key={listed} entries={entries} library={library} section={listed} onOpen={onOpen} onPlace={onPlace} onDrag={onDrag} />
     </FloatingBox>
   )
 }
@@ -117,15 +132,32 @@ const Rows = memo(function Rows({ entries, library, section, ...actions }: { ent
   )
 })
 
-/** Until the pointer moves or a second click is too late, clicks go through the Item windows: one just opened over the row leaves it the second click of a double click. */
-function awaitSecondClick(e: MouseEvent) {
-  const layer = e.currentTarget.closest('.item-windows')!
+/**
+ * The second click of a double click on a row, taken wherever it lands: at the first the Vault may have folded, or the item's window
+ * opened over the row, and what is there now must not get it. Until the pointer moves or it is too late.
+ */
+function awaitSecondClick(e: MouseEvent, onSecond: () => void) {
   const from = { x: e.clientX, y: e.clientY }
   const over = new AbortController()
-  layer.classList.add('awaits-second-click')
-  const timer = setTimeout(() => over.abort(), DOUBLE_CLICK_MS)
-  over.signal.onabort = () => (clearTimeout(timer), layer.classList.remove('awaits-second-click'))
-  window.addEventListener('pointermove', (m) => pastDragThreshold(from, { x: m.clientX, y: m.clientY }) && over.abort(), { signal: over.signal, capture: true })
+  const stop = () => over.abort()
+  const timer = setTimeout(stop, DOUBLE_CLICK_MS)
+  const listen = <K extends keyof WindowEventMap>(type: K, on: (e: WindowEventMap[K]) => void) => window.addEventListener(type, on, { signal: over.signal, capture: true })
+  let pressed = false
+  listen('pointermove', (m) => !pressed && pastDragThreshold(from, { x: m.clientX, y: m.clientY }) && stop())
+  listen('pointerdown', (d) => {
+    if (d.button !== 0) return stop()
+    pressed = true
+    clearTimeout(timer)
+  })
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'] as const)
+    listen(type, (taken) => {
+      if (!pressed) return
+      taken.preventDefault()
+      taken.stopPropagation()
+    })
+  // The click and the double click follow at once.
+  listen('pointerup', () => pressed && (onSecond(), setTimeout(stop)))
+  listen('pointercancel', stop)
 }
 
 function Row({ row: { entry, title, about, builtIn }, onOpen, onPlace, onDrag }: { row: VaultRow } & RowActions) {
@@ -145,8 +177,8 @@ function Row({ row: { entry, title, about, builtIn }, onOpen, onPlace, onDrag }:
         aria-label={`Open ${title}`}
         title={`${title}\n${about}\nClick to open it, double-click or Ctrl+click to keep it open${drags ? '. Drag it onto the Map to place one Token' : ''}`}
         onClick={(e) => {
-          const keep = e.ctrlKey || e.metaKey || e.detail > 1
-          if (!keep) awaitSecondClick(e)
+          const keep = e.ctrlKey || e.metaKey
+          if (!keep && e.detail > 0) awaitSecondClick(e, () => onOpen(entry, { keep: true }))
           onOpen(entry, { keep })
         }}
       >

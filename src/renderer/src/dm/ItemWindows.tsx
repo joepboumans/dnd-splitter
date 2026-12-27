@@ -1,5 +1,6 @@
 import { ArrowLeftIcon, ArrowRightIcon, DotsSixIcon, FloppyDiskIcon, PencilSimpleIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { flushSync } from 'react-dom'
 import { spellCatalogue } from '../../../core/areaEffects'
 import { libraryEntries } from '../../../core/libraryRefs'
 import { isImagePath } from '../../../core/noteLinks'
@@ -41,7 +42,7 @@ import { closeLinkPreview } from './noteEmbeds'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { useNoteFile } from './useNoteFile'
-import { CLOSED_VAULT, firstVaultBox, type VaultWindow } from './vaultSections'
+import { CLOSED_VAULT, VAULT_FOLDS_UNDER, firstVaultBox, type VaultWindow } from './vaultSections'
 
 const UNSAVED = 'This Note has edits you have not saved.'
 const unsavedItem = (kind: string) => `This ${kind} has edits you have not saved. Leave it without saving?`
@@ -82,8 +83,12 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   )
   const toggleVault = useCallback(() => {
     const first = firstVaultBox(freeAreaNow(), document.querySelector('.send-box-stack')?.getBoundingClientRect().top ?? null)
-    setFloating((now) => ({ ...now, vault: now.vault.open ? { ...now.vault, open: false } : { ...now.vault, open: true, box: now.vault.box ?? first, z: topZ(now.windows, now.vault.z) + 1 } }))
+    setFloating((now) => ({ ...now, vault: now.vault.open && !now.vault.folded ? { ...now.vault, open: false } : { ...now.vault, open: true, folded: false, box: now.vault.box ?? first, z: topZ(now.windows, now.vault.z) + 1 } }))
   }, [])
+  const unfoldVault = useCallback(
+    () => setFloating((now) => (now.vault.open && now.vault.folded ? { ...now, vault: { ...now.vault, folded: false, z: topZ(now.windows, now.vault.z) + 1 } } : now)),
+    [],
+  )
   const unsaved = useRef<Unsaved>(new Map())
   /** Before a switch of Project or Notes folder, which closes them all; until it does, a window's edits still count as unsaved. */
   const leave = useCallback(async () => !unsaved.current.size || leaveUnsaved(ask, UNSAVED, saveAll([...unsaved.current.values()])), [ask])
@@ -91,10 +96,19 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   windowsRef.current = windows
   const vaultOpen = useRef(vault.open)
   vaultOpen.current = vault.open
-  const open = useCallback((what: OpenItem, how: Omit<OpenHow, 'unsaved' | 'room' | 'vaultZ'>) => {
-    const [edited, room] = [new Set(unsaved.current.keys()), roomNow()]
+  const open = useCallback((what: OpenItem, { underVault, ...how }: Omit<OpenHow, 'unsaved' | 'room' | 'vaultZ'> & { underVault?: boolean }) => {
+    const [edited, room] = [new Set(unsaved.current.keys()), roomNow(underVault)]
     setWindows((ws, vaultZ) => openItemWindow(ws, what, { ...how, room, unsaved: edited, vaultZ }))
   }, [setWindows])
+  /** Opens an item from a row of the Vault, which folds first where the DM View is small (#400): drawn so before the room is measured, the item goes right under its bar. */
+  const openFromVault = useCallback(
+    (what: OpenItem, how: { keep: boolean }) => {
+      const folds = window.innerWidth < VAULT_FOLDS_UNDER
+      if (folds) flushSync(() => changeVault({ folded: true }))
+      open(what, { ...how, underVault: folds })
+    },
+    [open, changeVault],
+  )
   /** Closes the windows `picked` picks; one with unsaved edits asks first. False when the DM keeps it. */
   const closeWhere = useCallback(
     async (picked: (w: ItemWindow) => boolean) => {
@@ -140,7 +154,7 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     },
     [ask, setWindows],
   )
-  const vaultState = useMemo<VaultState>(() => ({ ...vault, change: changeVault, toFront: vaultToFront, toggle: toggleVault }), [vault, changeVault, vaultToFront, toggleVault])
+  const vaultState = useMemo<VaultState>(() => ({ ...vault, change: changeVault, toFront: vaultToFront, toggle: toggleVault, unfold: unfoldVault, openItem: openFromVault }), [vault, changeVault, vaultToFront, toggleVault, unfoldVault, openFromVault])
   return { windows, setWindows, unsaved: unsaved.current, leave, open, close, closeNote, saveNotes, libraryUnsaved, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
 }
 /** The Vault window as it is now, and what changes it: all that `Vault` needs of the stack it shares with the Item windows. */
@@ -148,8 +162,12 @@ export interface VaultState extends VaultWindow {
   change: (to: Partial<VaultWindow>) => void
   /** The DM used it: it comes on top. */
   toFront: () => void
-  /** Opens it, on top, where and at the section it was last; or closes it. */
+  /** Opens it, on top, where and at the section it was last, or unfolds it; unfolded, closes it. */
   toggle: () => void
+  /** Unfolds it, on top, when it is folded. */
+  unfold: () => void
+  /** Opens an item one of its rows shows, in the Reading window or one that is kept open. */
+  openItem: (what: OpenItem, how: { keep: boolean }) => void
 }
 export type ItemWindowsState = ReturnType<typeof useItemWindows>
 
