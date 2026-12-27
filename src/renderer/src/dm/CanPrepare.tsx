@@ -14,9 +14,10 @@ export interface CanPrepareProps {
   onFold: () => void
 }
 
+/** Without keys the sheet is an old one: nothing can be ticked, and the Combat options ask for a Re-import. */
+export const canPrepareTitle = (spells: SheetSpell[], prepared: string[]) => `Can prepare (${spells.length})${spells.some(({ key }) => key !== null) ? ` · ${prepared.length} ticked` : ''}`
+
 export function CanPrepare({ spells, prepared, onPrepare, open, onFold }: CanPrepareProps) {
-  // Without keys the sheet is an old one: nothing can be ticked, and the Combat options ask for a Re-import.
-  const canTick = spells.some(({ key }) => key !== null)
   return (
     <details className="cs-can-prepare" open={open}>
       <summary
@@ -26,7 +27,7 @@ export function CanPrepare({ spells, prepared, onPrepare, open, onFold }: CanPre
           onFold()
         }}
       >
-        Can prepare ({spells.length}){canTick && ` · ${prepared.length} ticked`}
+        {canPrepareTitle(spells, prepared)}
       </summary>
       {byLevel(spells).map(({ level, spells }) => (
         <div key={level} role="group" aria-label={levelTitle(level)}>

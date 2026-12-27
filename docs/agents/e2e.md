@@ -68,7 +68,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/turnOrderStripPictures.spec.ts` (2 minutes). When you change what a
   card shows, put it on one of its fighters.
 
-- **The Character Sheet's pictures** are the same for a PC's Character Sheet in the Details: a PC with a full sheet, one without and
+- **The Character Sheet's pictures** are the same for a PC's Character Sheet in the Details and in its window: a PC with a full sheet, one without and
   one whose PDF changed, in and out of Combat, at both sizes with the column 340 px wide:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
 - **The Settings and File pictures** are the same for File and every page of Settings, at both sizes:

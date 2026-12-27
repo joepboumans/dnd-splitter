@@ -352,6 +352,8 @@ part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder,
     ['character-sheet-spells', sheet.getByRole('region', { name: 'Spells' })],
   ] as const)
     await stop(name, part, () => part.evaluate((e) => e.scrollIntoView({ block: 'start' })), stay)
+  const sheetWindow = dm.getByRole('dialog', { name: 'Item window Aria', exact: true })
+  await stop('character-sheet-window', sheetWindow, () => detail.getByRole('button', { name: 'Open sheet' }).click(), () => sheetWindow.getByRole('button', { name: 'Close' }).click())
   const rest = () => tracker.getByLabel('Rest all PCs').first().click()
   await stop('menu-rest', tracker.getByRole('button', { name: 'Long rest' }), rest, rest)
   await dm.keyboard.press('Escape')

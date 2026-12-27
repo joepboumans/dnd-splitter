@@ -532,7 +532,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .sheet-button, .pc-from-sheet { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
 .pc-from-sheet { margin-top: 6px; }
 .pc-character-sheet .ended-notice { margin: 0; }
-.pc-character-sheet { overflow-wrap: anywhere; }
+.pc-character-sheet, .character-sheet { overflow-wrap: anywhere; }
 .rest-buttons button { display: inline-flex; align-items: center; gap: 4px; }
 /* A long sheet's scrollbar narrows the window: the PC's name box gives way instead of sticking out. */
 .pc-details > .field { min-width: 0; }
@@ -540,6 +540,10 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .character-sheet .sb-section { margin-top: 4px; }
 .character-sheet .sb-section h4 { height: 24px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-chip); background: var(--panel-2); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
 .character-sheet .fold-bar { padding: 0 8px; }
+/* In an Item window (#402) nothing folds: the same bars, with only a name. */
+.item-window .character-sheet { border-top: 0; padding-top: 0; }
+.item-window .character-sheet .sb-section h4 { padding: 0 8px; line-height: 24px; }
+.cs-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .cs-section-body { padding: 4px 0 6px; }
 .character-sheet h3 { margin: 0; font-size: 19px; color: var(--heading); }
 .cs-class { margin: 0; }
@@ -568,7 +572,10 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .cs-can-prepare > summary { cursor: pointer; color: var(--accent); }
 /* Up to 60 spells or so: a tick and a name a row, in two columns where the width allows. */
 .cs-can-prepare > div { margin-top: 6px; }
-.cs-can-prepare ul { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 3px 10px; }
+.cs-spell-group > div { margin-top: 6px; }
+.cs-spell-columns li { display: flex; }
+.cs-spell-columns .cs-mark { flex: none; }
+:is(.cs-can-prepare ul, .cs-spell-columns) { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 3px 10px; }
 .cs-can-prepare label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 6px; cursor: pointer; }
 .cs-can-prepare button.icon.small { padding: 2px; }
 .cs-can-prepare label > .muted { grid-column: 2; font-size: 12px; line-height: 1.2; }

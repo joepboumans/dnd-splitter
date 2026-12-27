@@ -122,7 +122,8 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
     sheet…** in its Details, or press **PC from sheet…** under Add PC to make a PC from the PDF; during Combat that
     PC joins it, with the cursor in its initiative box. Players never see any of it. The Details then show the PC's
     Combat options first, in and out of Combat, and the rest of the Character Sheet below them: its saves and attacks open,
-    and Skills, Class features, Feats and Spells each a bar that opens on a click. On the PC's turn
+    and Skills, Class features, Feats and Spells each a bar that opens on a click. **Open sheet** shows the whole Character
+    Sheet in a window over the Map, every part open and only to read, until you close it. On the PC's turn
     the Turn box under the Combat Tracker shows the same Combat options, above any Legendary and Lair actions.
     - **Charges.** The Combat options are the PC's spell slots, actions, bonus actions, reactions and other limited-use
       features, each with its Charges and when they come back. Up to 6 Charges are round pips: click one to spend, click the

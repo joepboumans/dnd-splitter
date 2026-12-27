@@ -37,7 +37,7 @@ PCs and sides, Concentration), the Grid, the Ruler, the Fog and the Backdrop are
 - `movedFromDark`: `readSettings` moves Dark to Default once; `movedToDefaultTheme` in the settings remembers it.
 
 Citations: `src/shared/theme.ts:1`, `:9`, `:15`, `:42`, `:49`, `:62`, `:78`, `:91`, `:148`, `:151`, `:171`, `:194`, `:200`, `:221`;
-`src/renderer/src/render/mapColours.ts:8`, `:15`; `src/main/projectStore.ts:73`, `:104`; `src/main/index.ts:38`, `:137`, `:579`; `src/renderer/src/dm/App.tsx:343`, `:660`;
+`src/renderer/src/render/mapColours.ts:8`, `:15`; `src/main/projectStore.ts:73`, `:104`; `src/main/index.ts:38`, `:137`, `:579`; `src/renderer/src/dm/App.tsx:344`, `:665`;
 `src/renderer/src/player/main.ts:259`.
 
 ## Connected to
