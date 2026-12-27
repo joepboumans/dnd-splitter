@@ -113,10 +113,10 @@ flowchart TB
     dmHotbar["Hotbar, hotbarPlace<br/>Undo, Redo and the tools; above them the tool's options<br/>or the selected Effect Marker's Map box"]
     dmArrangement["panelArrangement<br/>what is open where: under the Dock,<br/>Combat Tracker, their widths, none over another"]
     dmMap["MapView + tools<br/>Pixi scene over the whole window, pointer input, previews, Paths"]
-    dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map"]
+    dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map,<br/>and what a new Item window opens clear of"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
-    dmWindows["ItemWindows, itemWindowList<br/>Item windows over the DM Map: a Note or a Library item;<br/>one Reading window, and those kept open (#394)"]
+    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note or a Library item;<br/>one Reading window, and those kept open (#394)"]
     dmPanels["On this Map, selected Areas, Library drawer, Notes drawer, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
     dmNotes["Notes drawer parts: NotesTree (file tree, Undo),<br/>NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
@@ -141,7 +141,7 @@ flowchart TB
   dmMain --> dmMap
   dmMain --> dmArrangement
   dmArrangement --> dmHotbar
-  dmMain --> dmFreeArea
+  dmWindows --> dmFreeArea
   dmMap --> dmFreeArea
   dmMain --> dmPins
   dmPins --> dmMap
@@ -773,7 +773,7 @@ Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
   `ItemWindows.tsx` (Item windows over the Map, one per Note, with the Notes drawer's `NoteView` and `useNoteFile`; or
   one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`), whose rules are in
-  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
+  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
   `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and
   `MAP_SETUP_TOOLS` for Map Pieces and Calibrate, which open from the Map tab's menu).
