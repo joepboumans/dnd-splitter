@@ -1071,7 +1071,11 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .item-windows { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 :is(.item-window, .vault):focus { outline: none; }
 .item-window, .vault { position: absolute; pointer-events: auto; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); overflow: hidden; resize: both; box-shadow: var(--shadow-window); }
+.item-window .notes-header { container: item-window-bar / inline-size; }
 .item-window .notes-header button { white-space: nowrap; }
+/* In a narrow window the buttons are their icons, so the name keeps its room. */
+@container item-window-bar (max-width: 439px) { .item-window .show-label { display: none; } }
+@container item-window-bar (max-width: 339px) { .item-window .save-label, .item-window .notes-header > svg { display: none; } }
 .item-window-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-window-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 32px; }
 .item-window-body .note-image { max-width: 100%; }

@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-26 be2c334
+status: verified: 2026-12-27 70068e2
 title: DM View
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -43,20 +43,24 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
   `src/renderer/src/dm/escape.ts` says what it does: the Reading window goes first, then the Vault window, then what is open under the Dock
   (`escapeCloses`, `:39`). With focus in a drawer it closes the drawer (`escapeTakenBy`, `:27`), and in an Item window that
-  window, in the Vault window the Reading window and then the Vault window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:119`), also when the button or text that had the focus is
+  window, in the Vault window the Reading window and then the Vault window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:115`), also when the button or text that had the focus is
   gone (`src/renderer/src/dm/keptFocus.ts:30`). From inside either, an Esc while the DM places something or draws on the Map ends only that. Every way to leave a drawer asks through `leaveDrawer`
   (`src/renderer/src/dm/usePanelArrangement.ts:32`).
 - Settings (`src/renderer/src/dm/Settings.tsx:16`, #404; its small pages in `src/renderer/src/dm/settingsPages.tsx:8`, `:42`, `:91`) and File
   (`src/renderer/src/dm/FilePopup.tsx:9`, #405) are pop-ups over all that, one at a time (`DOCK_POPUPS`, `src/renderer/src/dm/Dock.tsx:29`):
   `src/renderer/src/dm/DockPopup.tsx:9` places them under the Dock and catches the clicks outside them, so they reach neither the Map nor a
   panel. The Dock rises above that (`.dock.over`, `src/renderer/src/dm/styles.css:105`); its button of a panel that shows closes only the
-  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1066`). `App` keeps the page last used (`:361`).
+  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1048`). `App` keeps the page last used (`:360`).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
-  open. `src/renderer/src/dm/itemWindowList.ts:92` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:241` draws them.
+  open. `src/renderer/src/dm/itemWindowList.ts:88` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:241` draws them.
+- A new Item window opens in a free spot (#395): `src/renderer/src/dm/freeSpot.ts` (pure) tries sizes from 400×560 down to 280×200
+  clear of the open windows, the Vault window and the panels, nearest the place left of what the Dock opens; then right against them, without
+  the 10 px margin; and overlaps when nothing fits. `roomNow` (`src/renderer/src/dm/freeArea.ts`) measures the panels (`PANELS`, those with
+  `windowsAvoid`), and the open windows count where they are drawn. Dragging and resizing avoid nothing.
 - The Vault window (#396, `src/renderer/src/dm/Vault.tsx`) is one more window in that stack; `useItemWindows` holds where it is, its
   section and whether it is open. Its box on screen is that of `.vault`. While the DM places something or drags one of its
   rows (`data-faded` on `.item-windows`), all these windows fade and let the mouse through to the Map.
-  `src/renderer/src/dm/StatBlockDrop.tsx` takes the dropped row. New Item windows don't avoid the Vault window yet (#395).
+  `src/renderer/src/dm/StatBlockDrop.tsx` takes the dropped row.
 - All these windows share a frame (`src/renderer/src/dm/FloatingBox.tsx`), which draws them whole below the Dock, and the Vault window
   also beside what is open under it (`src/renderer/src/dm/floatingRoom.ts`). In a smaller room only where they are drawn changes; the
   place the DM chose is kept until the DM moves or resizes the window.
@@ -65,15 +69,15 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).
 - The first click of a double-click can open a panel under the pointer. So after a press on the Map the panels let clicks
   through until the pointer moves or `DOUBLE_CLICK_MS` has passed (`awaitSecondClick` in `MapView`).
-- Both use the free area: `src/renderer/src/dm/freeArea.ts` lists the fixed panels and the edge each takes its room from
-  (`FIXED_PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that list.
+- Both use the free area: `src/renderer/src/dm/freeArea.ts` lists the panels and the edge each takes its room from
+  (`PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that one list, which also says what lies over a Token and what a new Item window keeps clear of.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:97`, `:340`, `:346`, `:453`, `:639`, `:851`, `:913`, `:1109`, `:1118`, `:569`;
+Citations: `src/renderer/src/dm/App.tsx:96`, `:339`, `:345`, `:452`, `:621`, `:833`, `:895`, `:1091`, `:1100`, `:551`;
 `src/renderer/src/dm/panelArrangement.ts:17`, `:44`, `:95`, `:126`; `src/renderer/src/dm/usePanelArrangement.ts:12`, `:32`, `:37`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:17`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
 `src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:405`, `:122`;
-`src/renderer/src/dm/MapView.ts:98`, `:496`, `:506`, `:558`, `:983`; `src/renderer/src/dm/freeArea.ts:24`, `:56`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`, `:99`;
+`src/renderer/src/dm/MapView.ts:98`, `:496`, `:506`, `:558`, `:983`; `src/renderer/src/dm/freeArea.ts:53`, `:93`, `:119`; `src/renderer/src/dm/freeSpot.ts:49`; `src/renderer/src/dm/tools/rail.ts:38`, `:84`, `:99`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:985`.
 
 ## Connected to

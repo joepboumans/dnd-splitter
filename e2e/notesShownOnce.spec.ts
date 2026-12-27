@@ -16,7 +16,6 @@ test('Show to players closes the Item window, kept open or not; J opens and clos
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       // The Map is fitted beside the open Notes drawer, so its pins stay clear of the drawer when it opens again.
       await openNotes(dm)
-      // Bob's pin is below the Item windows and its own window left of the drawer, also on a 1920x1080 screen.
       await dm.evaluate(
         async (png) => {
           await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' })
@@ -31,9 +30,10 @@ test('Show to players closes the Item window, kept open or not; J opens and clos
       const drawer = notesDrawer(dm)
       const drawerHeading = drawer.getByRole('textbox', { name: 'Note text' }).getByRole('heading', { level: 1 })
 
+      // Bob's window opens beside the open drawer.
+      await openNotes(dm)
       await dm.getByRole('button', { name: 'Note Pin Bob' }).click({ modifiers: ['Control'] })
       await expect(windows).toHaveCount(1)
-      await openNotes(dm)
       await drawer.getByRole('list', { name: 'Notes folder' }).getByRole('button', { name: 'Cave' }).click()
       await expect(drawerHeading).toHaveText('The Cave')
 

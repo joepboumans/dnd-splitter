@@ -1,7 +1,26 @@
-// The free area: what the fixed panels leave uncovered of the DM View's window (ADR-0038). Fitting the Map, bringing a
-// Token into sight and opening an Item window use it. Floating windows (an Item window, the popped-out Notes drawer) don't
-// count. All in page pixels, which are the Map canvas's too, as it fills the window.
-import type { Rect } from '../../../core/types'
+// The free area: what the fixed panels leave uncovered of the DM View's window (ADR-0038). Fitting the Map and
+// bringing a Token into sight use it. Floating windows (an Item window, the Vault, the popped-out Notes drawer) don't count for it, but a
+// new Item window opens clear of those too (`roomNow`, #395). All in page pixels, which are the Map canvas's too, as it fills the window.
+import type { Point, Rect } from '../../../core/types'
+import { DEFAULT_PANEL_WIDTHS } from '../../../shared/panelWidths'
+import { floatingRoom } from './floatingRoom'
+import { MARGIN } from './hotbarPlace'
+
+export interface Size {
+  width: number
+  height: number
+}
+
+/** What a new Item window has to fit in, in page pixels. */
+export interface Room {
+  window: Size
+  /** The highest it may lie: windows are drawn below the Dock (`floatingRoom`). */
+  top: number
+  /** What it never covers while there is another place. */
+  panels: Rect[]
+  /** Where its top right corner goes when that is free, else as near to it as can be. */
+  wishedCorner: Point
+}
 
 /** A fixed panel's box, and the edge of the window it takes its room from. */
 export interface Cover {
@@ -17,24 +36,42 @@ export const SIGHT_ROOM = 40
 /** The Combat column with the Combat Tracker closed and no Details: one low bar at the top, with the Map free under it. */
 const ONLY_TURN_BAR = ':has(.turn-bar:only-child)'
 
-/**
- * The panels that take room, the most important first: a later one is left out when it would leave less than asked for. The Send
- * box is one only where it stands above the Hotbar; beside it, it is in a corner.
- */
-const FIXED_PANELS: { at: string; edge: Cover['edge'] }[] = [
-  { at: '.map-tabs', edge: 'top' },
-  { at: '.dock', edge: 'top' },
-  { at: `.combat-column${ONLY_TURN_BAR}`, edge: 'top' },
-  { at: '.hotbar', edge: 'bottom' },
-  { at: '.map-gap:has(+ .hotbar-place:not(.beside)) .send-box-stack', edge: 'bottom' },
-  { at: '.under-dock', edge: 'right' },
-  { at: `.combat-column:not(${ONLY_TURN_BAR})`, edge: 'left' },
-]
-/** Boxes that take no room but can still lie over a Token: the Send box with its warnings, and a tool's options or a Map box. */
-const LOOSE_BOXES = ['.send-box-stack', '.above-hotbar']
+interface Panel {
+  at: string
+  /** The edge the free area ends at this panel on. */
+  edge?: Cover['edge']
+  /** Takes no room, but can still lie over a Token. */
+  loose?: true
+  /** A new Item window opens clear of it. */
+  windowsAvoid?: true
+}
 
-/** What `covers` leave of a `window`, at least `room` wide and high; see {@link FIXED_PANELS} for their order. */
-export function freeArea(window: { width: number; height: number }, covers: Cover[], room: number): Rect {
+/**
+ * What lies over the Map, and for what it counts. Of those with an `edge` the most important come first: a later one is left out
+ * when it would leave less than asked for. The Send box takes room only where it stands above the Hotbar; beside it, it is in a corner.
+ */
+const PANELS: Panel[] = [
+  { at: '.map-tabs', edge: 'top', windowsAvoid: true },
+  { at: '.dock', edge: 'top', windowsAvoid: true },
+  { at: `.combat-column${ONLY_TURN_BAR}`, edge: 'top', windowsAvoid: true },
+  { at: '.hotbar', edge: 'bottom', windowsAvoid: true },
+  { at: '.map-gap:has(+ .hotbar-place:not(.beside)) .send-box-stack', edge: 'bottom' },
+  { at: '.under-dock', edge: 'right', windowsAvoid: true },
+  { at: `.combat-column:not(${ONLY_TURN_BAR})`, edge: 'left', windowsAvoid: true },
+  // The Send box with its warnings, wherever it stands.
+  { at: '.send-box-stack', loose: true, windowsAvoid: true },
+  // A tool's options or a Map box.
+  { at: '.above-hotbar > *', loose: true, windowsAvoid: true },
+  { at: '.notes-drawer.floating', windowsAvoid: true },
+  { at: '.vault', windowsAvoid: true },
+]
+
+/** Whether two boxes have `gap` or more between them; without a gap, whether they do not overlap. */
+export const apart = (a: Rect, b: Rect, gap = 0) =>
+  a.x + a.width + gap <= b.x || b.x + b.width + gap <= a.x || a.y + a.height + gap <= b.y || b.y + b.height + gap <= a.y
+
+/** What `covers` leave of a `window`, at least `room` wide and high; see {@link PANELS} for their order. */
+export function freeArea(window: Size, covers: Cover[], room: number): Rect {
   let [left, top, right, bottom] = [0, 0, window.width, window.height]
   for (const { edge, box } of covers) {
     if (!box.width || !box.height) continue
@@ -54,8 +91,8 @@ const boxOf = (at: string): Rect | null => {
 
 /** The free area of the DM View as it is drawn now. */
 export function freeAreaNow(room = FIT_ROOM): Rect {
-  const covers = FIXED_PANELS.flatMap(({ at, edge }) => {
-    const box = boxOf(at)
+  const covers = PANELS.flatMap(({ at, edge }) => {
+    const box = edge && boxOf(at)
     return box ? [{ edge, box }] : []
   })
   return freeArea({ width: window.innerWidth, height: window.innerHeight }, covers, room)
@@ -64,8 +101,32 @@ export function freeAreaNow(room = FIT_ROOM): Rect {
 /** Whether `box` lies whole in `area` with no loose box over it. */
 export function inSight(box: Rect, area: Rect): boolean {
   const inside = box.x >= area.x && box.y >= area.y && box.x + box.width <= area.x + area.width && box.y + box.height <= area.y + area.height
-  return inside && !LOOSE_BOXES.some((at) => {
-    const c = boxOf(at)
-    return !!c && box.x < c.x + c.width && c.x < box.x + box.width && box.y < c.y + c.height && c.y < box.y + box.height
+  return inside && !PANELS.some(({ at, loose }) => {
+    const over = loose && boxOf(at)
+    return !!over && !apart(box, over)
   })
+}
+
+/** The box around those of `elements` that are drawn, in whole pixels; undefined when none is. */
+export function boxAround(...elements: (Element | null)[]): Rect | undefined {
+  const boxes = elements.flatMap((el) => el?.getBoundingClientRect() ?? []).filter((r) => r.width && r.height)
+  if (!boxes.length) return undefined
+  const [x, y] = [Math.floor(Math.min(...boxes.map((r) => r.left))), Math.floor(Math.min(...boxes.map((r) => r.top)))]
+  return { x, y, width: Math.ceil(Math.max(...boxes.map((r) => r.right))) - x, height: Math.ceil(Math.max(...boxes.map((r) => r.bottom))) - y }
+}
+
+/** What a new Item window has to fit in, as the DM View is drawn now: beside what is open under the Dock, or the Library's place there while nothing is. */
+export function roomNow(): Room {
+  const panels = PANELS.flatMap(({ at, windowsAvoid }) => (windowsAvoid && boxAround(document.querySelector(at))) || [])
+  const [dock, under] = [boxOf('.dock'), boxOf('.under-dock')]
+  const view = { width: window.innerWidth, height: window.innerHeight }
+  return {
+    window: view,
+    top: floatingRoom(view, dock, null).y,
+    panels,
+    wishedCorner: {
+      x: (under?.width && under.height ? Math.floor(under.x) : window.innerWidth - MARGIN - DEFAULT_PANEL_WIDTHS.libraryDrawer) - MARGIN,
+      y: Math.ceil((dock?.y ?? 0) + (dock?.height ?? 0)) + MARGIN,
+    },
+  }
 }

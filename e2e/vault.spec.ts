@@ -136,6 +136,7 @@ test('a click on a row opens the item in the Reading window, the next in its pla
     await expect(win(dm, 'Goblin').getByRole('article', { name: 'Goblin Stat Block' })).toBeVisible()
     await expect(kept(win(dm, 'Goblin'))).toHaveAttribute('aria-pressed', 'false')
     const place = await box(win(dm, 'Goblin'))
+    expect(apart(place, await box(vaultWindow(dm))), 'it opens clear of the Vault (#395)').toBe(true)
     await openRow(dm, 'Ogre').click()
     await expect(windows(dm)).toHaveCount(1)
     expect(await box(win(dm, 'Ogre'))).toEqual(place)
@@ -154,9 +155,8 @@ test('a click on a row opens the item in the Reading window, the next in its pla
     await expect(kept(win(dm, 'Wolf'))).toHaveAttribute('aria-pressed', 'true')
     await expect(windows(dm)).toHaveCount(2)
     await win(dm, 'Wolf').getByRole('button', { name: 'Close', exact: true }).click()
-    await win(dm, 'Blinded').getByRole('button', { name: 'Close', exact: true }).click()
 
-    // The Vault in the middle, where the Reading window opens over it: the second click still reaches the row.
+    // The Vault over the Reading window, where the next item opens over it: the second click still reaches the row.
     const bar = await box(vaultWindow(dm).getByText('Vault', { exact: true }))
     const to = place.x - (await box(vaultWindow(dm))).x + 60
     await drag(dm, { x: bar.x + 100, y: bar.y + 8 }, to, 0)
@@ -331,9 +331,14 @@ test('the Vault lies under a window used after it, and over the windows used bef
     const vault = vaultWindow(dm)
     const at = await box(vault)
     await drag(dm, { x: at.x + 100, y: at.y + 15 }, -250, 0)
-    await openRow(dm, 'Goblin').click({ modifiers: ['Control'] })
+    await openRow(dm, 'Goblin').click()
     const goblin = win(dm, 'Goblin')
     await expect(goblin).toBeVisible()
+    // It opened clear of the Vault, where the DM moved that (#395); dragged over it, it is on top.
+    const [moved, opened] = [await box(vault), await box(goblin)]
+    expect(apart(moved, opened)).toBe(true)
+    const title = await box(goblin.locator('.item-window-title'))
+    await drag(dm, { x: title.x + 5, y: title.y + 5 }, moved.x - 200 - opened.x, 60)
     const [a, b] = [await box(vault), await box(goblin)]
     const common = { x: (Math.max(a.x, b.x) + Math.min(right(a), right(b))) / 2, y: (Math.max(a.y, b.y) + Math.min(bottom(a), bottom(b))) / 2 }
     expect(apart(a, b), 'they overlap').toBe(false)
@@ -344,8 +349,8 @@ test('the Vault lies under a window used after it, and over the windows used bef
     expect(await onTopAt(vault, common)).toBe(true)
     await goblin.locator('.item-window-title').click({ position: { x: 5, y: 5 } })
     expect(await onTopAt(goblin, common)).toBe(true)
-    // Closing the window on top leaves the order: the next one opened is over the Vault again.
-    await goblin.getByRole('button', { name: 'Close', exact: true }).click()
+    // The next item takes its place from the Vault on top: it is over the Vault again.
+    await dm.mouse.click(right(a) - 60, a.y + 15)
     await openRow(dm, 'Cat').click()
     await expect(win(dm, 'Cat')).toBeVisible()
     // It takes clicks once the mouse has moved on.
@@ -429,7 +434,7 @@ test('Place on a Stat Block row: windows fade and let the clicks through to the 
     const origin = fit.onPage(0, 0)
     const scale = fit.onPage(1, 0).x - origin.x
     const [vault, ogre] = [await box(both[0]), await box(both[1])]
-    const through = [{ x: vault.x + 60, y: vault.y + 200 }, { x: ogre.x + 60, y: ogre.y + 15 }]
+    const through = [{ x: vault.x + 60, y: vault.y + 200 }, { x: ogre.x + ogre.width - 60, y: ogre.y + 15 }]
     for (const [i, at] of through.entries()) {
       await dm.mouse.click(at.x, at.y)
       await expect.poll(async () => (await placed()).tokens.length).toBe(i + 1)

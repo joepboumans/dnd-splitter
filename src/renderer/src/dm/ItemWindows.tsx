@@ -36,7 +36,7 @@ import {
 } from './itemWindowList'
 import { FloatingBox } from './FloatingBox'
 import { useFloatingRoom } from './floatingRoom'
-import { freeAreaNow } from './freeArea'
+import { freeAreaNow, roomNow } from './freeArea'
 import { closeLinkPreview } from './noteEmbeds'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
@@ -91,9 +91,9 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   windowsRef.current = windows
   const vaultOpen = useRef(vault.open)
   vaultOpen.current = vault.open
-  const open = useCallback((what: OpenItem, how: Omit<OpenHow, 'unsaved' | 'vaultZ'>) => {
-    const edited = new Set(unsaved.current.keys())
-    setWindows((ws, vaultZ) => openItemWindow(ws, what, { ...how, unsaved: edited, vaultZ }))
+  const open = useCallback((what: OpenItem, how: Omit<OpenHow, 'unsaved' | 'room' | 'vaultZ'>) => {
+    const [edited, room] = [new Set(unsaved.current.keys()), roomNow()]
+    setWindows((ws, vaultZ) => openItemWindow(ws, what, { ...how, room, unsaved: edited, vaultZ }))
   }, [setWindows])
   /** Closes the windows `picked` picks; one with unsaved edits asks first. False when the DM keeps it. */
   const closeWhere = useCallback(
@@ -336,8 +336,8 @@ function NoteWindowBox({ win, folder, paths, state, onError, onCreated, onFilesA
           <span className="notes-header-fill" />
           {headerActions?.(current)}
           {!isImagePath(current) && (
-            <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
-              <FloppyDiskIcon size={14} /> Save
+            <button className="primary small" aria-label="Save" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
+              <FloppyDiskIcon size={14} /> <span className="save-label">Save</span>
             </button>
           )}
         </>
@@ -359,7 +359,7 @@ function NoteWindowBox({ win, folder, paths, state, onError, onCreated, onFilesA
               onChange={setDraft}
               onSave={() => void save()}
               onFollowLink={(path, name) => void navigate((h) => openInHistory(h, path), name ? { name } : undefined)}
-              onFollowLinkInNew={(path, name) => state.open({ path }, { at: { x: win.at.x + 30, y: win.at.y + 30 }, keep: true, target: name ? { name } : undefined })}
+              onFollowLinkInNew={(path, name) => state.open({ path }, { keep: true, target: name ? { name } : undefined })}
               onCreateNote={(path) =>
                 void api.createNote(path).then(async (r) => {
                   if (!r.ok) return onError(r.error)

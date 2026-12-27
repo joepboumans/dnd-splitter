@@ -33,7 +33,7 @@ A small box right above the Hotbar on the DM View, holding the controls of the t
 _Avoid_: Popup, toolbar, HUD, floating panel, bar
 
 **Free area**:
-What the fixed panels leave uncovered of the Map, which fills the whole window of the DM View. The Map is fitted to it, and a click on a Combat Tracker row brings its Token into it. The Send box counts when it stands above the Hotbar. Floating windows don't count (ADR-0038).
+What the fixed panels leave uncovered of the Map, which fills the whole window of the DM View. The Map is fitted to it, and a click on a Combat Tracker row brings its Token into it. The Send box counts when it stands above the Hotbar. Floating windows don't count (ADR-0038), so it is not the free spot a new Item window opens in, which is clear of those too.
 _Avoid_: Map column, visible area, viewport
 
 **Hotbar**:
@@ -482,7 +482,8 @@ _Avoid_: Marker (which is for Effect Markers), bookmark
 **Item window**:
 A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions or Condition,
 and edits it there. A row of the Vault window, a Note Pin, Search all or a Library reference opens it. It is either the Reading window or kept open;
-an item is open in one window at a time.
+an item is open in one window at a time. A new one opens in a free spot, where it covers no other window, the Vault window or a fixed panel,
+smaller if needed; only when nothing fits does it overlap. It always shows whole in the DM View, below the Dock.
 _Avoid_: Note window (its old name), popup, pinned window
 
 **Reading window**:

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { closeLibrary, libraryDrawer, openLibrary, openNotes, panelButton } from './dmPanels'
+import { apart, windowBox } from './boxes'
 import { withApp } from './electronApp'
 
 const shots = process.env.LIBRARY_WINDOW_SCREENSHOTS
@@ -45,15 +46,14 @@ test('Library items open in an Item window (#337): Enter in Search all or a refe
       expect(parseFloat(look.radius)).toBeGreaterThan(6)
       if (shots) await box.screenshot({ path: `${shots}/search-switch.png` })
 
-      // Enter on a Spell opens it in an Item window in the middle of the Map, its card showing.
+      // Enter on a Spell opens it in an Item window beside the place where the Library opens (#395), its card showing.
       await search.pressSequentially('searing')
       await expect(dm.getByRole('option', { selected: true })).toContainText('Spell')
       await search.press('Enter')
       const spellWin = dm.getByRole('dialog', { name: 'Item window Searing Fan' })
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('Cone')
-      const host = (await dm.locator('.map-gap').boundingBox())!
       const win = (await spellWin.boundingBox())!
-      expect(Math.abs(win.x + win.width / 2 - (host.x + host.width / 2))).toBeLessThan(40)
+      expect(win.x + win.width).toBe((await windowBox(dm)).width - 400)
       await expect(libraryDrawer(dm)).toHaveCount(0)
 
       // Edit swaps in the Library's Spell editor; Esc goes back to the card, asking first when something changed.
@@ -95,15 +95,14 @@ test('Library items open in an Item window (#337): Enter in Search all or a refe
       await expect(libraryDrawer(dm)).toHaveCount(0)
       if (shots) await goblin.screenshot({ path: `${shots}/stat-block-window.png` })
 
-      // Another window opened in the middle of the Map comes down and to the right of the Goblin's, not on top of it.
+      // Another window opens beside the Goblin's, not on top of it (#395).
       await dm.keyboard.press('Control+Space')
       await search.pressSequentially('searing')
       await expect(dm.getByRole('option', { selected: true })).toContainText('Searing Fan')
       await search.press('Enter')
       await expect(spellWin.getByLabel('Searing Fan Spell')).toBeVisible()
       const [g, f] = [(await goblin.boundingBox())!, (await spellWin.boundingBox())!]
-      expect(Math.round(f.x - g.x)).toBe(30)
-      expect(Math.round(f.y - g.y)).toBe(30)
+      expect(apart(g, f)).toBe(true)
       await spellWin.getByRole('button', { name: 'Close' }).click()
 
       // A Stat Block edits in the Library's Stat Block editor; Cancel goes back to the card.

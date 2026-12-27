@@ -45,7 +45,6 @@ import { CombatTracker } from './CombatTracker'
 import { FocusInitiativeContext } from './combatControls'
 import { Details } from './Details'
 import { FOG_EDGE_MENU_WIDTH, FogEdgeMenu } from './FogEdgeMenu'
-import { freeAreaNow } from './freeArea'
 import { EffectMarkerBox } from './EffectMarkerBox'
 import { detailView, groupableCombatants } from './combatTrackerRules'
 import { closePanel, closeTracker, openTracker, placeNotes, resizePanel, showSelectedAreas, shownWidths, toggleTracker, trackerAfterModel, underDock, UNDER_DOCK_WIDTH, widestPanels, type Drawer } from './panelArrangement'
@@ -61,7 +60,7 @@ import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { ItemWindows, useItemWindows } from './ItemWindows'
-import { ITEM_WINDOW_ROOM, moveInItemWindows, type OpenHow } from './itemWindowList'
+import { moveInItemWindows, type OpenHow } from './itemWindowList'
 import { EMPTY_HISTORY, currentNote } from './noteHistory'
 import { PanelResizer } from './PanelResizer'
 import type { ResizablePanel } from '../../../shared/panelWidths'
@@ -131,15 +130,15 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Right-click › Add files here… (Notes tree)', action: 'Pick files on the computer and copy them into that folder; Ctrl+Z in the tree takes them back' },
       { keys: 'Right-click › Import from Notion… (Notes tree)', action: 'Copy the pages of a Notion export (a “Markdown & CSV” zip) into a folder of the Notes folder, as Notes; importing again updates them and asks about those you changed too' },
       { keys: 'Rest the pointer on a link (Notes drawer)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
-      { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in an Item window in the middle of the Map, kept open. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
+      { keys: 'Rest the pointer on / click a Library reference (Notes drawer)', action: 'Its Library card after half a second / open it in an Item window, kept open. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
       { keys: 'Click an Embed / ↑ ↓ onto its line (Notes drawer)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame, or the arrow keys reaching its line, show the ![[…]] you wrote, to change it, with the Embed still drawn under it' },
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, which only you see; the same Note can be pinned more than once' },
-      { keys: 'Click / Ctrl+click / drag / right-click a Note Pin', action: 'Open its Note in the Reading window, beside the pin when there was none yet (or bring the Note’s window to the front) / open it in a window that is kept open / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
+      { keys: 'Click / Ctrl+click / drag / right-click a Note Pin', action: 'Open its Note in the Reading window (or bring the Note’s window to the front, whole in view) / open it in a window that is kept open / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (the Reading window; Ctrl+click a window that is kept open), the eye (Show to players / Hide, after Send, like the Item window\'s) and Keep open (a window that is kept open). Show closes the Note\'s window' },
-      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, its corner to resize it; the buttons go Back and Forward (past Notes open in another window), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ work over a Note' },
+      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot near the top right, clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ work over a Note' },
       { keys: 'Keep open or double-click the title bar (Item window)', action: 'Keep the window: the next item then opens beside it, and Esc on the Map leaves it. Click Keep open again to let the next item replace it' },
       { keys: 'Esc (Item window)', action: 'Close the Item window that has focus, kept open or not (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card. While you place something, or draw or drag on the Map, Esc ends only that and every window stays' },
-      { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from the Vault, Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first. A new window opens down and to the right of one already in its place' },
+      { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from the Vault, Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first.' },
       { keys: 'Click a link / Ctrl+click a link (Item window)', action: 'Open the linked Note in the same window (Back returns) / in a window that is kept open. A Note already open in another window comes to the front there' },
       { keys: 'Show to players / Hide (Item window header)', action: 'Show the Note or image in the Table View window as a Handout, first at its pin, after Send; its card\'s outline shows on the Map / take it off on the next Send' },
       { keys: 'Show HP and AC (shown card on the Map)', action: 'Next to Hide on a shown card whose Note embeds a Stat Block: players get its Armor Class and Hit Points, after Send. Off, a Handout shows Stat Blocks and Lair Actions by name only; Spells and Conditions always show in full' },
@@ -485,28 +484,11 @@ export function App() {
   const watchedNotes = JSON.stringify([...new Set([...openNotes.filter((p): p is string => !!p && !isImagePath(p)), ...handoutFiles])].sort())
   const notesFolder = model?.notesFolder
   useEffect(() => void api.watchNotes(JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
-  /** Opens a pin's Note: a new Item window goes beside the pin, inside the free area. */
-  const openPin = useCallback(
-    (pin: NotePin, { keep }: Pick<OpenHow, 'keep'>) => {
-      const s = mapView?.toScreen(pin) ?? { x: 0, y: 0 }
-      const { x: left, y: top, width, height } = freeAreaNow()
-      const right = left + width
-      // Beside the pin, on its left when the right has no room, so the window never covers the pin.
-      const x = s.x + 30 + ITEM_WINDOW_ROOM.width <= right ? s.x + 30 : s.x - 30 - ITEM_WINDOW_ROOM.width
-      const at = { x: Math.max(left + 8, Math.min(right - ITEM_WINDOW_ROOM.width, x)), y: Math.max(top + 8, Math.min(top + height - ITEM_WINDOW_ROOM.height, s.y - 60)) }
-      openItem({ path: pin.path }, { at, keep })
-    },
-    [mapView, openItem],
-  )
-  /** Where an Item window opens in the middle of the free area. */
-  const middleOfMap = useCallback(() => {
-    const { x, y, width, height } = freeAreaNow()
-    return { x: Math.max(8, x + (width - ITEM_WINDOW_ROOM.width) / 2), y: Math.max(8, y + (height - ITEM_WINDOW_ROOM.height) / 2) }
-  }, [])
+  const openPin = useCallback((pin: NotePin, how: Pick<OpenHow, 'keep' | 'from'>) => openItem({ path: pin.path }, how), [openItem])
   /** Opens a Note the search found: in the Reading window, or one that is kept open. */
   const openSearchedNote = useCallback(
-    (path: string, how: Pick<OpenHow, 'keep' | 'target'>) => openItem({ path }, { at: middleOfMap(), ...how }),
-    [openItem, middleOfMap],
+    (path: string, how: Pick<OpenHow, 'keep' | 'target'>) => openItem({ path }, how),
+    [openItem],
   )
   const statusRef = useRef(status)
   statusRef.current = status
@@ -741,9 +723,9 @@ export function App() {
   const libraryRefs = useMemo<LibraryRefs>(
     () => ({
       entries: library ? libraryEntries(library) : [],
-      open: (entry, { keep }) => openItem({ kind: entry.kind, id: entry.id }, { at: middleOfMap(), keep }),
+      open: (entry, { keep }) => openItem({ kind: entry.kind, id: entry.id }, { keep }),
     }),
-    [library, openItem, middleOfMap],
+    [library, openItem],
   )
   // Leaving the Place Token tool drops the picked Stat Block.
   useEffect(() => {

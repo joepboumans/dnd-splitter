@@ -5,8 +5,12 @@ import { pinLabel, pinMissing } from '../../../core/notePins'
 import type { Command, NotePin, Point } from '../../../core/types'
 import { api } from '../api'
 import { HandoutOutline, useHandoutContent } from './HandoutOutline'
+import { boxAround } from './freeArea'
 import type { OpenHow } from './itemWindowList'
 import type { MapView } from './MapView'
+
+/** What of a pin an Item window opened from it leaves in sight: its slip and name, and the split button while that shows. */
+const pinBox = (pin: Element) => boxAround(pin, pin.querySelector('.pin-split'))
 
 /** The slip of paper a pin is drawn as, its top right corner folded over (#429), with an icon on it. */
 const Slip = ({ children }: { children: ReactNode }) => (
@@ -36,8 +40,8 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
   /** Map pixels per Square: a Handout is at least 2 Squares wide. */
   squarePx: number
   dispatch: (command: Command) => unknown
-  /** Opens the pin's Note, in a window that is kept open when `keep`. */
-  onOpen: (pin: NotePin, how: Pick<OpenHow, 'keep'>) => void
+  /** Opens the pin's Note, in a window that is kept open when `keep`; a new one leaves `from`, the pin as drawn, in sight. */
+  onOpen: (pin: NotePin, how: Pick<OpenHow, 'keep' | 'from'>) => void
   /** The eye showed the pin's Note to players. */
   onShow: (pin: NotePin) => void
   /** Every file the shown Handouts read, for the DM View to watch for changes on disk. */
@@ -126,7 +130,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
     }
     const up = (ev: PointerEvent) => {
       if (at) dispatch({ type: card ? 'moveHandout' : 'moveNotePin', pinId: pin.id, x: at.x, y: at.y })
-      else if (!card) onOpen(pin, { keep: ev.ctrlKey || ev.metaKey })
+      else if (!card) onOpen(pin, { from: pinBox(el), keep: ev.ctrlKey || ev.metaKey })
     }
     // Fired after pointerup and pointercancel alike, since the pin or card holds the pointer.
     const end = () => {
@@ -189,7 +193,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
               </span>
               {!missing && (
                 <span className="pin-split" role="group" aria-label="Open">
-                  <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in the Reading window over the Map; Ctrl+click to keep it open" onClick={(e) => onOpen(pin, { keep: e.ctrlKey || e.metaKey })}>
+                  <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in the Reading window over the Map; Ctrl+click to keep it open" onClick={(e) => onOpen(pin, { from: pinBox(e.currentTarget.closest('.note-pin')!), keep: e.ctrlKey || e.metaKey })}>
                     <PictureInPictureIcon size={14} />
                   </button>
                   {pin.handout ? (
@@ -204,7 +208,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
                       <EyeIcon size={14} />
                     </button>
                   )}
-                  <button className="pin-split-side" aria-label={`Keep ${label} open`} title="Keep open: here, in a window that the next item does not replace" onClick={() => onOpen(pin, { keep: true })}>
+                  <button className="pin-split-side" aria-label={`Keep ${label} open`} title="Keep open: here, in a window that the next item does not replace" onClick={(e) => onOpen(pin, { from: pinBox(e.currentTarget.closest('.note-pin')!), keep: true })}>
                     <PushPinIcon size={14} />
                   </button>
                 </span>

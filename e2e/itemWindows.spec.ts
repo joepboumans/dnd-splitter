@@ -2,8 +2,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { closeNotes, hotbar, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes } from './dmPanels'
-import { mapFollowed, withApp } from './electronApp'
+import { apart, box, inside, themeColour, windowBox } from './boxes'
+import { closeNotes, combatColumnCard, dock, hotbar, libraryDrawer, notesDrawer, openFile, openLibrary, openNotes, panelButton, sendBox, setDetailsWidth, underDock } from './dmPanels'
+import { mapFit, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
+import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -25,7 +27,6 @@ async function withPins(body: (dm: Page, folder: string, app: ElectronApplicatio
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       // The Map is fitted beside the open Notes drawer, so its pins stay clear of the drawer when it opens again.
       await openNotes(dm)
-      // Bob's pin is below the Item windows and its own window left of the drawer, also on a 1920x1080 screen.
       await dm.evaluate(
         async (png) => {
           await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Cave' })
@@ -68,6 +69,18 @@ async function type(host: Locator, typed: string) {
   return editor
 }
 
+/** Drags a window by its name in the title bar. */
+async function drag(dm: Page, host: Locator, by: { x: number; y: number }) {
+  const title = host.locator('.item-window-title')
+  await title.hover()
+  const from = await box(title)
+  const [x, y] = [from.x + from.width / 2, from.y + from.height / 2]
+  await dm.mouse.move(x, y)
+  await dm.mouse.down()
+  await dm.mouse.move(x + by.x, y + by.y, { steps: 4 })
+  await dm.mouse.up()
+}
+
 /** Which window shows at the middle of what the two have in common. */
 async function onTop(dm: Page, a: Locator, b: Locator) {
   const [p, q] = [(await a.boundingBox())!, (await b.boundingBox())!]
@@ -83,20 +96,16 @@ test('the next item replaces the Reading window at the same place and size; Keep
     await pin(dm, 'Cave').click()
     await expect(heading(win(dm, 'Cave'))).toHaveText('The Cave')
     // Moved by its title bar and made larger by its corner.
-    const bar = win(dm, 'Cave').getByTitle(/^Drag to move/)
-    let box = (await win(dm, 'Cave').boundingBox())!
-    await bar.locator('.item-window-title').hover()
+    await expect(win(dm, 'Cave').getByTitle(/^Drag to move/)).toBeVisible()
+    await drag(dm, win(dm, 'Cave'), { x: -100, y: 20 })
+    const before = await box(win(dm, 'Cave'))
+    await dm.mouse.move(before.x + before.width - 4, before.y + before.height - 4)
     await dm.mouse.down()
-    await dm.mouse.move(box.x + 160, box.y + 30, { steps: 4 })
+    await dm.mouse.move(before.x + before.width + 36, before.y + before.height + 26, { steps: 4 })
     await dm.mouse.up()
-    box = (await win(dm, 'Cave').boundingBox())!
-    await dm.mouse.move(box.x + box.width - 4, box.y + box.height - 4)
-    await dm.mouse.down()
-    await dm.mouse.move(box.x + box.width + 36, box.y + box.height + 26, { steps: 4 })
-    await dm.mouse.up()
-    const moved = (await win(dm, 'Cave').boundingBox())!
-    expect(moved.width - box.width).toBeGreaterThan(30)
-    expect(moved.height - box.height).toBeGreaterThan(20)
+    const moved = await box(win(dm, 'Cave'))
+    expect(moved.width - before.width).toBeGreaterThan(30)
+    expect(moved.height - before.height).toBeGreaterThan(20)
 
     // A Library item, then a Note, each in its place.
     for (const name of ['Goblin', 'Bob']) {
@@ -136,8 +145,6 @@ test('the next item replaces the Reading window at the same place and size; Keep
     expect(await win(dm, 'Bob').boundingBox()).toEqual(moved)
     await expect(keepOpen(win(dm, 'Inn'))).toHaveAttribute('aria-pressed', 'false')
     await expect(keepOpen(win(dm, 'Inn'))).not.toHaveCSS('background-color', accent)
-    // To the front first: on a 1920x1080 screen Inn covers its Close button (a free spot comes with #395).
-    await search(dm, 'Bob')
     await win(dm, 'Bob').getByRole('button', { name: 'Close' }).click()
 
     // A double click on the title bar keeps it, a second one does not let it go.
@@ -160,6 +167,8 @@ test('an item that is open comes to the front, and the window last used is on to
     await search(dm, 'Inn', 'Shift+Enter')
     await expect(windows(dm)).toHaveCount(2)
     const [bob, inn] = [win(dm, 'Bob'), win(dm, 'Inn')]
+    // It opened beside Bob.
+    await drag(dm, inn, { x: 200, y: 40 })
     expect(await onTop(dm, bob, inn)).toBe('Item window Inn')
     await bob.locator('.item-window-title').click()
     expect(await onTop(dm, bob, inn)).toBe('Item window Bob')
@@ -274,6 +283,8 @@ test('a link opens in the same window with Back, Ctrl+click in one that is kept 
     await expect(heading(inn)).toHaveText('The Inn')
     await expect(windows(dm)).toHaveCount(2)
     await expect(keepOpen(inn)).toHaveAttribute('aria-pressed', 'true')
+    // It opened beside Cave.
+    await drag(dm, inn, { x: 200, y: 40 })
     // A plain click on it now brings that window to the front: one window per item.
     await cave.locator('.item-window-title').click()
     expect(await onTop(dm, cave, inn)).toBe('Item window Cave')
@@ -285,7 +296,8 @@ test('a link opens in the same window with Back, Ctrl+click in one that is kept 
     await expect(text(inn).getByRole('link', { name: 'Long › Exits' })).toBeVisible()
     await text(inn).getByRole('link', { name: 'Long › Exits' }).click({ modifiers: ['Control'] })
     await expect(win(dm, 'Long').getByText('North.')).toBeInViewport()
-    for (const name of ['Long', 'Inn']) await win(dm, name).getByRole('button', { name: 'Close' }).click()
+    // Cave too, or Bob would take its place, under the drawer.
+    for (const name of ['Long', 'Inn', 'Cave']) await win(dm, name).getByRole('button', { name: 'Close' }).click()
 
     // Bob open in the drawer and a window: a save over the other copy's saved edits asks first, so neither is lost.
     const drawer = await openNotes(dm)
@@ -455,4 +467,198 @@ test('a Note Pin’s split button: Open here, Show to players and Keep open, thr
     await pin(dm, 'Cave').hover()
     await dm.getByRole('button', { name: 'Open Cave here' }).click({ modifiers: ['Control'] })
     await expect(keepOpen(win(dm, 'Cave'))).toHaveAttribute('aria-pressed', 'true')
+  }))
+
+/** Whether the whole name shows in the title bar. */
+const nameShows = (host: Locator) => host.locator('.item-window-title').evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)
+
+/** How an Item window lies as drawn now: whether whole in the DM View, and over which windows and fixed panels. */
+async function lies(dm: Page, name: string) {
+  const own = await box(win(dm, name))
+  const over: string[] = []
+  for (const other of await windows(dm).all()) {
+    const label = (await other.getAttribute('aria-label'))!
+    if (label !== `Item window ${name}` && !apart(own, await box(other))) over.push(label)
+  }
+  const panels = { 'Combat column': combatColumnCard(dm), 'Map tabs': dm.locator('.map-tabs'), Dock: dock(dm), 'under the Dock': underDock(dm), Hotbar: hotbar(dm), 'Send box': sendBox(dm), Notes: notesDrawer(dm) }
+  for (const [label, panel] of Object.entries(panels)) {
+    const b = (await panel.count()) ? await panel.boundingBox() : null
+    if (b?.width && b.height && !apart(own, b)) over.push(label)
+  }
+  return { whole: inside(own, await windowBox(dm)), over }
+}
+const FREE = { whole: true, over: [] }
+
+test('at 1920x1080 three windows open whole beside each other, clear of every panel; dragging does not keep clear (#395)', () =>
+  withPins(async (dm, _folder, app) => {
+    await resizeDm(app, dm, 1920, 1080)
+    await mapFollowed(dm)
+    const names = ['Cave', 'Inn', 'Goblin']
+    for (const name of names) {
+      await search(dm, name, 'Shift+Enter')
+      await expect(win(dm, name)).toBeVisible()
+    }
+    if (shots) await dm.screenshot({ path: join(shots, 'three-at-1920.png') })
+    for (const name of names) {
+      expect(await lies(dm, name), name).toEqual(FREE)
+      const { width, height } = await box(win(dm, name))
+      expect([width, height], `${name} has the size it likes: there is room`).toEqual([400, 560])
+      await expect(win(dm, name)).toHaveCSS('background-color', await themeColour(dm, 'panel'))
+    }
+    // In a row, the first beside the place where the Library opens, 380 px wide.
+    const [cave, inn, goblin] = await Promise.all(names.map((name) => box(win(dm, name))))
+    const { width: edge } = await windowBox(dm)
+    expect(cave.x + cave.width).toBe(edge - 10 - 380 - 10)
+    expect([inn.y, goblin.y]).toEqual([cave.y, cave.y])
+    expect([inn.x, goblin.x]).toEqual([cave.x - 410, cave.x - 820])
+
+    // The Library then covers none.
+    await openLibrary(dm)
+    for (const name of names) expect((await lies(dm, name)).over, name).toEqual([])
+
+    // Dragged over another it stays there.
+    await drag(dm, win(dm, 'Inn'), { x: 200, y: 40 })
+    const dragged = await box(win(dm, 'Inn'))
+    expect(Math.abs(dragged.x - inn.x - 200)).toBeLessThanOrEqual(1)
+    expect(Math.abs(dragged.y - inn.y - 40)).toBeLessThanOrEqual(1)
+    expect((await lies(dm, 'Inn')).over).toEqual(['Item window Cave'])
+  }))
+
+test('with the Combat column and the Library open, windows get smaller before they overlap and never open partly off screen or over a panel; the Reading window keeps its place (#395)', () =>
+  withPins(async (dm, _folder, app) => {
+    for (const name of ['Aria', 'Bram', 'Zaso']) await dispatch(dm, { type: 'addPc', name })
+    await setDetailsWidth(dm, 440)
+    await openLibrary(dm)
+    if (!(await combatColumnCard(dm).isVisible())) await panelButton(dm, 'Combat Tracker').click()
+    await startCombat(dm)
+    const names = ['Cave', 'Inn', 'Goblin', 'Long']
+    for (const [width, height] of [[1920, 1080], [1280, 800]] as const) {
+      await resizeDm(app, dm, width, height)
+      await mapFollowed(dm)
+      const sizes: number[][] = []
+      for (const name of names) {
+        await search(dm, name, 'Shift+Enter')
+        const own = win(dm, name)
+        await expect(own).toBeVisible()
+        const { whole, over } = await lies(dm, name)
+        expect(whole, `${name} is whole in the DM View`).toBe(true)
+        expect(over.filter((what) => !what.startsWith('Item window')), `${name} is clear of the panels`).toEqual([])
+        if (width === 1920) expect(over, name).toEqual([])
+        const at = await box(own)
+        sizes.push([at.width, at.height])
+        // Its title bar is all there: the whole name, and every button in it.
+        expect(await nameShows(own), `${name}'s name`).toBe(true)
+        for (const button of await own.locator('.notes-header').getByRole('button').all()) expect(inside(await box(button), at)).toBe(true)
+      }
+      if (shots) await dm.screenshot({ path: join(shots, `crowded-${width}.png`) })
+      expect(sizes[0]).toEqual([400, 560])
+      for (const [w, h] of sizes) {
+        expect(w).toBeGreaterThanOrEqual(280)
+        expect(h).toBeGreaterThanOrEqual(200)
+      }
+      if (width === 1920) expect(sizes[3][1], 'the fourth is smaller').toBeLessThan(560)
+      for (const name of [...names].reverse()) await win(dm, name).getByRole('button', { name: 'Close' }).click()
+    }
+
+    // The next item takes the Reading window's place, also where a panel has opened over it since.
+    await panelButton(dm, 'Library').click()
+    await expect(libraryDrawer(dm)).toBeHidden()
+    await search(dm, 'Cave')
+    const place = await box(win(dm, 'Cave'))
+    expect(apart(place, await box(await openNotes(dm)))).toBe(false)
+    await search(dm, 'Bob')
+    await expect(win(dm, 'Bob')).toBeVisible()
+    await expect(windows(dm)).toHaveCount(1)
+    expect(await box(win(dm, 'Bob'))).toEqual(place)
+  }))
+
+test('a window opened from a Note Pin leaves the pin in sight, and one opens clear of the popped-out Notes (#395)', () =>
+  withPins(async (dm, _folder, app) => {
+    await resizeDm(app, dm, 1920, 1080)
+    // A pin where a window opens first: left of the Library's place under the Dock.
+    const { onPage } = await mapFit(dm)
+    const [from, one] = [onPage(0, 0), onPage(1, 1)]
+    const { width } = await windowBox(dm)
+    await dispatch(dm, { type: 'addNotePin', path: 'Inn.md', x: (width - 600 - from.x) / (one.x - from.x), y: (250 - from.y) / (one.y - from.y) })
+    await pin(dm, 'Inn').click()
+    await expect(win(dm, 'Inn')).toBeVisible()
+    if (shots) await dm.screenshot({ path: join(shots, 'beside-the-pin.png') })
+    await pin(dm, 'Inn').hover()
+    for (const part of [pin(dm, 'Inn').locator('.pin-slip'), pin(dm, 'Inn').getByRole('group', { name: 'Open' })]) expect(apart(await box(part), await box(win(dm, 'Inn')))).toBe(true)
+    expect(await lies(dm, 'Inn')).toEqual(FREE)
+
+    // At the smallest a window opens, its buttons are icons and the whole name still shows.
+    const inn = win(dm, 'Inn')
+    const full = await box(inn)
+    await dm.mouse.move(full.x + full.width - 4, full.y + full.height - 4)
+    await dm.mouse.down()
+    await dm.mouse.move(full.x + 276, full.y + 196, { steps: 4 })
+    await dm.mouse.up()
+    const small = await box(inn)
+    expect(Math.abs(small.width - 280)).toBeLessThanOrEqual(2)
+    expect(await nameShows(inn)).toBe(true)
+    for (const name of ['Back', 'Forward', 'Show to players', 'Save', 'Keep open', 'Close']) {
+      const button = inn.getByRole('button', { name })
+      expect(inside(await box(button), small), name).toBe(true)
+      expect((await box(button.locator('svg'))).width, name).toBeGreaterThan(12)
+    }
+    if (shots) await inn.screenshot({ path: join(shots, 'smallest.png') })
+    await inn.getByRole('button', { name: 'Close' }).click()
+
+    await (await openNotes(dm)).getByRole('button', { name: 'Pop out' }).click()
+    await search(dm, 'Bob')
+    await expect(win(dm, 'Bob')).toBeVisible()
+    if (shots) await dm.screenshot({ path: join(shots, 'beside-floating-notes.png') })
+    expect(await lies(dm, 'Bob')).toEqual(FREE)
+  }))
+
+test('a window stays whole in the DM View when dragged to its edges or when that gets smaller; the next item opens where it is, and its own place comes back with the room (#395)', () =>
+  withPins(async (dm, _folder, app) => {
+    await resizeDm(app, dm, 1920, 1080)
+    await mapFollowed(dm)
+    await search(dm, 'Cave')
+    await expect(win(dm, 'Cave')).toBeVisible()
+    const { width, height } = await windowBox(dm)
+    const at = await box(win(dm, 'Cave'))
+    await drag(dm, win(dm, 'Cave'), { x: width - at.x - at.width + 130, y: height - at.y - at.height + 200 })
+    const corner = { ...at, x: width - at.width, y: height - at.height }
+    expect(await box(win(dm, 'Cave'))).toEqual(corner)
+
+    await resizeDm(app, dm, 1280, 800)
+    const small = await windowBox(dm)
+    const shown = { ...at, x: small.width - at.width, y: small.height - at.height }
+    await expect.poll(() => box(win(dm, 'Cave'))).toEqual(shown)
+    // The next item in its place, then that item again, and a new window clear of where it is drawn.
+    for (const name of ['Bob', 'Bob']) {
+      await search(dm, name)
+      await expect(win(dm, name)).toBeVisible()
+      await expect(windows(dm)).toHaveCount(1)
+      expect(await box(win(dm, name))).toEqual(shown)
+    }
+    await search(dm, 'Inn', 'Shift+Enter')
+    await expect(win(dm, 'Inn')).toBeVisible()
+    expect(await lies(dm, 'Inn')).toEqual(FREE)
+    if (shots) await dm.screenshot({ path: join(shots, 'back-in-view.png') })
+    await resizeDm(app, dm, 1920, 1080)
+    await expect.poll(() => box(win(dm, 'Bob'))).toEqual(corner)
+  }))
+
+test('a window opened from a Note Pin with a long name leaves the whole name in sight (#395)', () =>
+  withPins(async (dm, folder, app) => {
+    await resizeDm(app, dm, 1920, 1080)
+    const name = 'The cellar of the forgotten kings'
+    writeFileSync(join(folder, `${name}.md`), `# ${name}\n`)
+    // Under where a window opens first, so that it goes to the left of the pin.
+    const { onPage } = await mapFit(dm)
+    const [from, one] = [onPage(0, 0), onPage(1, 1)]
+    const { width } = await windowBox(dm)
+    await dispatch(dm, { type: 'addNotePin', path: `${name}.md`, x: (width - 600 - from.x) / (one.x - from.x), y: (500 - from.y) / (one.y - from.y) })
+    const label = pin(dm, name).locator('.pin-label')
+    await expect(label).toHaveText(name)
+    expect((await box(label)).width).toBeGreaterThan(120)
+    await pin(dm, name).locator('.pin-slip').click()
+    await expect(win(dm, name)).toBeVisible()
+    if (shots) await dm.screenshot({ path: join(shots, 'beside-a-long-name.png') })
+    expect(apart(await box(label), await box(win(dm, name)))).toBe(true)
+    expect(await lies(dm, name)).toEqual(FREE)
   }))
