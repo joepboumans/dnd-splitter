@@ -417,14 +417,15 @@ test('dialogs lie above every panel', () =>
       await dm.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
     }
-    const fixed = [dock(dm), hotbar(dm), tabs(dm), tracker(dm), selectedDetailsBox(dm), sendBox(dm)]
-    await aboveAll(() => openFile(dm), [...fixed.slice(1), onThisMap(dm)])
+    // File and Settings leave the Dock in reach.
+    const underPopups = [hotbar(dm), tabs(dm), tracker(dm), selectedDetailsBox(dm), sendBox(dm)]
+    const fixed = [dock(dm), ...underPopups]
+    await aboveAll(() => openFile(dm), [...underPopups, onThisMap(dm)])
     await aboveAll(() => openHelp(dm), [...fixed, onThisMap(dm)])
     await openLibrary(dm)
     await aboveAll(startsCombat, [...fixed, libraryDrawer(dm)])
     await openNotes(dm)
     await notesDrawer(dm).getByRole('button', { name: 'Pop out' }).click()
-    // Settings leaves the Dock in reach, as File does.
-    await aboveAll(() => openTableViewSettings(dm), [...fixed.slice(1), notesDrawer(dm)])
+    await aboveAll(() => openTableViewSettings(dm), [...underPopups, notesDrawer(dm)])
     await expect(panelButton(dm, 'Notes')).toHaveAttribute('aria-pressed', 'true')
   }))

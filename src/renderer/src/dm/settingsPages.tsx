@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { AppStatus } from '../../../shared/api'
+import type { AppStatus, OpenableFolder } from '../../../shared/api'
 import { api } from '../api'
 
 // The pages of Settings (#405) that are small; the Table View's is in dialogs.tsx and the Theme's in Appearance.tsx.
@@ -13,7 +13,7 @@ export function FoldersSettings({ library, notes, onChooseLibrary, onChooseNotes
   onChooseNotes: () => void
   onError: (message: string) => void
 }) {
-  const folder = (which: 'library' | 'notes', { name, path, about, onChoose }: { name: string; path: string | null; about: string; onChoose: () => void }) => (
+  const folder = (which: OpenableFolder, { name, path, about, onChoose }: { name: string; path: string | null; about: string; onChoose: () => void }) => (
     <div className="folder-setting" role="group" aria-label={name}>
       <h3>{name}</h3>
       <div className="row">

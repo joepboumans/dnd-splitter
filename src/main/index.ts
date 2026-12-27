@@ -1,5 +1,5 @@
 /// <reference types="electron-vite/node" />
-import { join, basename, dirname, extname } from 'node:path'
+import { join, basename, dirname, extname, sep } from 'node:path'
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { autoUpdater } from 'electron-updater'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
@@ -863,9 +863,9 @@ function registerNotesIpc() {
     if (which !== 'library' && which !== 'notes') throw new Error('Only the Library folder or the Notes folder can be opened')
     const folder = which === 'library' ? libraryStore().folder : session.dmModel().notesFolder
     if (!folder) throw new Error('Pick a Notes folder first')
-    // A Project file can name a program as its Notes folder, which openPath would run.
+    // A Project file can name a program as its Notes folder, which openPath would run; without the separator, so would a Notes.exe beside the folder Notes.
     if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`The folder ${folder} is missing`)
-    const error = await shell.openPath(folder)
+    const error = await shell.openPath(join(folder, sep))
     if (error) throw new Error(error)
     return null
   })

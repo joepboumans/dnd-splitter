@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, right } from './boxes'
 import {
-  aboveHotbar, areasList, combatColumn, dock, effectMarkersList, fileDialog, helpDialog, hotbar, libraryDrawer, notesDrawer, onThisMap, openAreas, openLibrary, openNotes, openOnThisMap,
+  aboveHotbar, areasList, combatColumn, dock, effectMarkersList, filePopup, helpDialog, hotbar, libraryDrawer, notesDrawer, onThisMap, openAreas, openLibrary, openNotes, openOnThisMap,
   openTableViewSettings, panelButton, pickTool, selectArea, selectedArea, selectedAreas, sendBox, settingsPopup, toolOptions, underDock,
 } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
@@ -111,7 +111,7 @@ for (const size of SIZES)
       await panelButton(dm, 'Combat Tracker').click()
       await expect(tracker(dm)).toHaveCount(0)
       // Help covers the Dock, so the keyboard closes it; it closes the Settings and File pop-ups too.
-      for (const [name, dialog] of [['Settings', settingsPopup(dm)], ['File', fileDialog(dm)], ['Help', helpDialog(dm)]] as const) {
+      for (const [name, dialog] of [['Settings', settingsPopup(dm)], ['File', filePopup(dm)], ['Help', helpDialog(dm)]] as const) {
         await panelButton(dm, name).click()
         await expect(dialog).toBeVisible()
         expect(await pressed(dm)).toEqual([name])

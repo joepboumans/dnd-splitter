@@ -50,6 +50,9 @@ export type NotionChoice = 'mine' | 'notion' | 'both'
 /** A Notion import that is done, or that waits for the DM's choices with nothing written yet. */
 export type NotionImportResult = { summary: NotionImportSummary } | { conflicts: NotionConflict[] }
 
+/** The folders the DM can open in the system's file browser: the Library folder and the open Project's Notes folder. */
+export type OpenableFolder = 'library' | 'notes'
+
 /** A Notes call's answer: its value, or why it failed. */
 export type NotesResponse<T = null> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -279,7 +282,7 @@ export interface DndSplitterApi {
   /** Checks for a newer version now; a found one downloads and then shows as `updateReady`. */
   checkForUpdates(): Promise<UpdateCheck>
   /** Shows the Library folder or the open Project's Notes folder in the system's file browser (#405); main knows where each is, so it takes no path. */
-  openFolder(which: 'library' | 'notes'): Promise<NotesResponse>
+  openFolder(which: OpenableFolder): Promise<NotesResponse>
   /** Quits, installs the downloaded update and opens the app again. */
   restartToInstall(): Promise<void>
   /** Reads the Library again from disk (Reload). The first time, sets up the sample Library if none was picked. */

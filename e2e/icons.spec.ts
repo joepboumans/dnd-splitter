@@ -206,9 +206,9 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await icon(itemWindow.getByRole('button', { name: 'Light the torches' }), 'check')
       await clean('item-window')
       await itemWindow.getByRole('button', { name: 'Close' }).click()
-      for (const [dialog, open] of [['Table View settings', openTableViewSettings], ['Appearance', openAppearance], ['Folders', (dm: Page) => openSettingsPage(dm, 'Folders')], ['File', openFile]] as const) {
+      for (const [popup, open] of [['Table View', openTableViewSettings], ['Appearance', openAppearance], ['Folders', (dm: Page) => openSettingsPage(dm, 'Folders')], ['File', openFile]] as const) {
         await expect(await open(dm)).toBeVisible()
-        await clean(`dialog-${dialog.toLowerCase().replaceAll(' ', '-')}`)
+        await clean(`popup-${popup.toLowerCase().replaceAll(' ', '-')}`)
         await dm.keyboard.press('Escape')
       }
     })

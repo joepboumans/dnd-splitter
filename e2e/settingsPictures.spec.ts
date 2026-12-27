@@ -1,9 +1,9 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { IPC, type AppStatus } from '../src/shared/api'
+import { IPC } from '../src/shared/api'
 import { folderSetting, openAppearance, openFile, openSettingsPage } from './dmPanels'
-import { mapFollowed, openNarrowCombatTracker, resizeDm, settled, withApp } from './electronApp'
+import { mapFollowed, openNarrowCombatTracker, resizeDm, settled, tellStatus, withApp } from './electronApp'
 import { drawArt, px, SIZES, slug, SQUARE } from './pictures'
 import { dispatch } from './pixels'
 
@@ -25,8 +25,8 @@ for (const size of SIZES) {
     mkdirSync(folder, { recursive: true })
     await withApp(async (app, dm) => {
       const save = async (name: string) => {
+        await mapFollowed(dm)
         await settled(dm)
-        await dm.waitForTimeout(400)
         await dm.screenshot({ path: join(folder, `${name}.png`) })
       }
       const close = async () => {
@@ -44,26 +44,15 @@ for (const size of SIZES) {
 
       await openFile(dm)
       await save('file-not-saved-yet')
-      const status = await dm.evaluate(
-        () =>
-          new Promise<AppStatus>((resolve) => {
-            window.dndSplitter.onStatus(resolve)
-            void window.dndSplitter.setAnimations(true)
-          }),
-      )
-      const tell = (over: Partial<AppStatus>) =>
-        app.evaluate(({ BrowserWindow }, [channel, status]) => {
-          BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!.webContents.send(channel, status)
-        }, [IPC.status, { ...status, ...over }] as const)
       const filePath = 'D:\\Campaigns\\The Sunken Keep\\ruined-hall.dndsplit'
-      await tell({ filePath })
+      await tellStatus(app, dm, { filePath })
       await expect(dm.getByText(filePath)).toBeVisible()
       await save('file')
-      await tell({ filePath, lastError: 'Autosave failed: the disk is full' })
+      await tellStatus(app, dm, { filePath, lastError: 'Autosave failed: the disk is full' })
       await expect(dm.getByRole('alert')).toBeVisible()
       await save('file-save-failed')
       await close()
-      await tell({ filePath })
+      await tellStatus(app, dm, { filePath })
       await dm.getByRole('alert').click()
 
       for (const page of ['Table View', 'Appearance'] as const) {

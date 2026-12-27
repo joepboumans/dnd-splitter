@@ -29,12 +29,14 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
 - `LibraryStore`: `load`, `apply(command)`, add / update / delete per kind, `importFiles`, `exportFile`,
   `takeInProject` and `resolveClashes` (Project intake), images, Condition Icons and Marker Textures.
 - Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`. The DM
-  picks it in the Library drawer or on the Folders page of Settings, which also opens it (`dm:open-folder`).
+  picks it in the Library drawer (`src/renderer/src/dm/LibraryDrawer.tsx:215`) or on the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx:8`),
+  which also opens it (`dm:open-folder`, `src/main/index.ts:862`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:445`), which first
+  asks about unsaved edits in the drawer and in the Item windows with a Library item.
 - Import cycle: `library.ts` ↔ `libraryLairActions.ts`.
 - Filters and search: `searchStatBlocks`, `filterStatBlocks`, `LibraryFilters` (ADR-0023).
 
 Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:483`, `:529`, `:787`; `src/main/libraryStore.ts:83`, `:90`,
-`:104`, `:215`, `:389`, `:427`, `:573`; `src/main/index.ts:632`, `:635`, `:667`, `:938`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
+`:104`, `:215`, `:389`, `:427`, `:573`; `src/main/index.ts:632`, `:635`, `:667`, `:949`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
 
 ## Connected to
 
@@ -47,7 +49,8 @@ Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:483`, `:529`, `:78
 ## If you change this
 
 - **Hits:** `docs/library-schema.md` and `LIBRARY_SCHEMA_VERSION` for a shape change, `src/main/libraryStore.ts`, the
-  `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryDrawer.tsx`, `src/core/library.test.ts`,
+  `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryDrawer.tsx`, `src/renderer/src/dm/settingsPages.tsx` (its folder),
+  `src/core/library.test.ts`,
   `src/main/libraryStore.test.ts`.
 - **Does not hit:** placed Tokens, which keep their own Stat Block copies. It does reach open Projects through
   Condition Icons and Marker Textures: the Library's win over the Project's (`useLibraryArt`, `src/main/index.ts:686`).

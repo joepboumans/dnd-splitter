@@ -101,7 +101,7 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 /* The Dock (Dock.tsx, ADR-0038): the buttons at the top right that open everything else. */
 .dock { flex: none; position: relative; z-index: 10; display: flex; gap: 2px; padding: 5px 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-menu); }
 .dock button.icon { position: relative; width: 36px; height: 36px; }
-/* While Settings is open: in reach, over what catches the clicks outside it. */
+/* While Settings or File is open: in reach, over what catches the clicks outside it. */
 .dock.over { z-index: 80; }
 /* A save error on the Dock's File button (ADR-0033). */
 .warning-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }

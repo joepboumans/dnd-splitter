@@ -8,7 +8,7 @@ import { isImagePath } from '../../../core/noteLinks'
 import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { MapView } from './MapView'
-import { Dock, DOCK_WIDTH, type DockPlace } from './Dock'
+import { Dock, DOCK_WIDTH, isDockPopup, type DockPlace } from './Dock'
 import { Hotbar, HotbarPlace } from './Hotbar'
 import { StackPicker, type StackPickerState } from './StackPicker'
 import { TokenMenu, type TokenMenuState } from './MoveToMap'
@@ -398,7 +398,7 @@ export function App() {
     [],
   )
   const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]))
-  const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, readingWindowOpen, closeByEsc, saveNotes: saveItemWindows } = itemWindows
+  const { leave: leaveItemWindows, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, readingWindowOpen, closeByEsc, saveNotes: saveItemWindows, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
   /** Bumped after each switch of Project or Notes folder, which starts the Note history afresh. */
   const [projectSwitches, setProjectSwitches] = useState(0)
   /**
@@ -424,26 +424,31 @@ export function App() {
   /** The editor open in the Library drawer has unsaved edits. */
   const libraryUnsaved = useRef(false)
   const setLibraryUnsaved = useCallback((unsaved: boolean) => void (libraryUnsaved.current = unsaved), [])
+  const leaveLibraryEdits = useCallback(() => leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'), [ask])
   /** The questions asked before a drawer closes: about the Library editor's edits, then the open Note's when `drawer` is the Notes. */
   const askToLeave = useCallback(
     async (drawer: Drawer | null) => {
-      if (libraryUnsaved.current && !(await leaveUnsaved(ask, 'The Library has edits you have not saved. Leave them without saving?'))) return false
+      if (libraryUnsaved.current && !(await leaveLibraryEdits())) return false
       return drawer !== 'notes' || leaveNote()
     },
-    [ask, leaveNote],
+    [leaveLibraryEdits, leaveNote],
   )
   /** What is open where, and how wide (panelArrangement.ts). */
   const { panels, panelsRef, widthsKnown, arrange, toggleDrawer, toggleOnThisMap, openFogEdge } = usePanelArrangement(status, askToLeave)
   const libraryOpen = panels.drawer === 'library'
-  /** Bumped when Settings picks another Library folder, so an open Library drawer starts afresh on it. */
-  const [libraryChoices, setLibraryChoices] = useState(0)
+  /** Bumped after each switch to another Library folder, so an open Library drawer starts afresh on it. */
+  const [librarySwitches, setLibrarySwitches] = useState(0)
+  /**
+   * Lets the DM pick another Library folder, from Settings or the Library drawer, first asking about unsaved edits in the
+   * drawer and in every Item window with a Library item: they belong to the Library that goes. Notes stay as they are.
+   */
   const chooseLibraryFolder = async () => {
-    if (!(await askToLeave(null))) return
+    if ((libraryUnsaved.current || itemWindowsLibraryUnsaved()) && !(await leaveLibraryEdits())) return
     const r = await api.chooseLibraryFolder()
     if (!r.ok) return setError(r.error)
     if (r.library.folder === library?.folder) return
     setLibrary(r.library)
-    setLibraryChoices((n) => n + 1)
+    setLibrarySwitches((n) => n + 1)
   }
   /** Show to players closes the Note's window, leaving only its Handout outline (#329). */
   const closeShownNote = useCallback((path: string) => void closeItemWindows(path), [closeItemWindows])
@@ -1013,13 +1018,18 @@ export function App() {
   )
 
   // The Table Display went away while the Table View window was up and there are several monitors left to choose
-  // from: open Settings on Table View so the DM picks one there.
+  // from: open Settings on Table View so the DM picks one there. Once, and only when nothing lies over it that would share
+  // its Esc: a question, the guided tour, the search, the Notion import or the duplicates to resolve.
   const needsDisplayPick = status?.needsDisplayPick ?? false
+  const [displayPickWaits, setDisplayPickWaits] = useState(false)
+  useEffect(() => setDisplayPickWaits(needsDisplayPick), [needsDisplayPick])
+  const overSettings = !!asking || touring || noteSearch > 0 || notionImportOpen || !!intake
   useEffect(() => {
-    if (!needsDisplayPick) return
+    if (!displayPickWaits || overSettings) return
+    setDisplayPickWaits(false)
     setSettingsPage('tableView')
     setOpenDialog('settings')
-  }, [needsDisplayPick])
+  }, [displayPickWaits, overSettings])
 
   const inDock: Record<DockPlace, boolean> = {
     onThisMap: under === 'onThisMap',
@@ -1031,8 +1041,11 @@ export function App() {
     help: openDialog === 'help',
   }
   const toggleInDock = (place: DockPlace) => {
-    // The Dock stays in reach while a pop-up is open, which gives way to what its other buttons open.
-    if ((openDialog === 'settings' || openDialog === 'file') && place !== openDialog) setOpenDialog(null)
+    // The Dock stays in reach while a pop-up is open, which gives way to what its other buttons open, or to what they opened before.
+    if (isDockPopup(openDialog) && place !== openDialog) {
+      setOpenDialog(null)
+      if (inDock[place]) return
+    }
     if (place === 'onThisMap') void toggleOnThisMap()
     else if (place === 'tracker') arrange(toggleTracker)
     else if (place === 'library' || place === 'notes') void toggleDrawer(place)
@@ -1143,7 +1156,8 @@ export function App() {
                 {libraryOpen && (
                   <div className="drawer-place" hidden={under !== 'library'}>
                     <LibraryDrawer
-                      key={libraryChoices}
+                      key={librarySwitches}
+                      onChooseFolder={() => void chooseLibraryFolder()}
                       onClose={() => void toggleDrawer('library')}
                       tab={libraryTab}
                       onTabChange={setLibraryTab}
