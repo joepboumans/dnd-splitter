@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dropFolder, movedInto, pushUndo, type UndoStep } from './noteFiles'
+import { dropFolder, movedInto, rememberStep, takeStep, type UndoLists, type UndoStep } from './noteFiles'
 
 describe('dropping on the Notes tree', () => {
   it('moves into a folder dropped on, the folder of a Note dropped on, or the top level for the empty tree', () => {
@@ -25,19 +25,27 @@ describe('dropping on the Notes tree', () => {
 })
 
 describe('the file Undo stack', () => {
-  const step = (label: string): UndoStep => ({ label, undo: async () => {} })
+  const step = (label: string): UndoStep => ({ label, created: 'Bob.md', folder: false })
+  const none: UndoLists = new Map()
+  const labels = (lists: UndoLists, folder: string) => (lists.get(folder) ?? []).map((s) => s.label)
 
   it('takes back the newest action first', () => {
-    const stack = pushUndo(pushUndo([], step('Created Bob')), step('Moved Bob'))
-    expect(stack.at(-1)?.label).toBe('Moved Bob')
-    expect(stack.map((s) => s.label)).toEqual(['Created Bob', 'Moved Bob'])
+    const moved = step('Moved Bob')
+    const lists = rememberStep(rememberStep(none, 'C:/Notes', step('Created Bob')), 'C:/Notes', moved)
+    expect(labels(lists, 'C:/Notes')).toEqual(['Created Bob', 'Moved Bob'])
+    expect(labels(takeStep(lists, 'C:/Notes', moved), 'C:/Notes')).toEqual(['Created Bob'])
+  })
+
+  it('keeps each Notes folder its own, also while another is open', () => {
+    const lists = rememberStep(rememberStep(none, 'C:/Notes', step('Created Bob')), 'D:/Other', step('Created Inn'))
+    expect(labels(lists, 'C:/Notes')).toEqual(['Created Bob'])
+    expect(labels(lists, 'D:/Other')).toEqual(['Created Inn'])
   })
 
   it('keeps the last 20 actions', () => {
-    let stack: UndoStep[] = []
-    for (let i = 1; i <= 25; i++) stack = pushUndo(stack, step(`#${i}`))
-    expect(stack).toHaveLength(20)
-    expect(stack[0].label).toBe('#6')
-    expect(stack.at(-1)?.label).toBe('#25')
+    let lists = none
+    for (let i = 1; i <= 25; i++) lists = rememberStep(lists, 'C:/Notes', step(`#${i}`))
+    const kept = labels(lists, 'C:/Notes')
+    expect([kept.length, kept[0], kept.at(-1)]).toEqual([20, '#6', '#25'])
   })
 })

@@ -2,9 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, s
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { DmViewModel } from '../src/core/types'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
-import { closeVault, noteEntry, notesSection, notesTree, noteWindow, openNote, openNotes, openVault, pickTool, pinOnMap, toolButton, toolOptions, vaultSection, vaultWindow } from './dmPanels'
-import { clickMap, mapFit, mapFollowed, resizeDm, withApp } from './electronApp'
+import { closeVault, dock, hotbar, noteEntry, notesSection, notesTree, noteWindow, openFile, openNote, openNotes, openVault, pickTool, pinOnMap, selectedDetails, sendBox, toolButton, toolOptions, vaultSection, vaultWindow } from './dmPanels'
+import { clickMap, mapFit, mapFollowed, resizeDm, settled, withApp } from './electronApp'
+import { dispatch, pictureRound } from './pixels'
 import { solidPng } from './pngFixture'
 
 // The Notes section of the Vault (#399): the Notes folder's tree and all it does, Pin on Map, and J. A Note opens in an
@@ -625,7 +627,37 @@ test('in an Obsidian vault a Note’s menu opens it in Obsidian; Search all is a
         await expect(dm.getByRole('menuitem', { name: 'Rename', exact: true })).toBeVisible()
         await expect(item).toHaveCount(0)
         await dm.keyboard.press('Escape')
+
+        // The open Note has it too, on its title bar beside its other buttons, also in the narrowest window.
+        await app.evaluate(() => void delete (globalThis as { url?: string }).url)
+        const bob = await openNote(dm, 'Bob')
+        const button = bob.getByRole('button', { name: 'Open in Obsidian' })
+        const barFits = async () => {
+          const frame = await box(bob)
+          const all = await Promise.all((await bob.locator('.floating-bar').getByRole('button').all()).map(box))
+          for (const b of all) expect(inside(b, frame)).toBe(true)
+          all.sort((m, n) => m.x - n.x).forEach((b, i) => i && expect(apart(b, all[i - 1])).toBe(true))
+          const name = await box(bob.locator('.item-window-title'))
+          expect(name.width).toBeGreaterThan(15)
+          for (const b of all) expect(apart(name, b)).toBe(true)
+          expect((await box(button.locator('svg'))).width).toBe(16)
+        }
+        await expect(button).toBeVisible()
+        await barFits()
+        await shot(dm, 'obsidian-button')
+        const corner = await box(bob)
+        await dm.mouse.move(right(corner) - 4, bottom(corner) - 4)
+        await dm.mouse.down()
+        await dm.mouse.move(corner.x + 60, corner.y + 60, { steps: 6 })
+        await dm.mouse.up()
+        await expect.poll(async () => (await box(bob)).width).toBe(280)
+        await barFits()
+        await button.click()
+        await expect.poll(() => app.evaluate(() => (globalThis as { url?: string }).url)).toBe(`obsidian://open?path=${encodeURIComponent(join(folder, 'NPCs', 'Bob.md'))}`)
+
         await setFolder(dm, plain)
+        await openNote(dm, 'Lila')
+        await expect(dm.getByRole('button', { name: 'Open in Obsidian' })).toHaveCount(0)
         await noteEntry(dm, 'Lila').click({ button: 'right' })
         await expect(dm.getByRole('menuitem', { name: 'Rename', exact: true })).toBeVisible()
         await expect(item).toHaveCount(0)
@@ -635,4 +667,317 @@ test('in an Obsidian vault a Note’s menu opens it in Obsidian; Search all is a
         await expect(dm.getByRole('combobox', { name: 'Search Notes and the Library' })).toBeFocused()
       }),
     ),
+  ))
+
+/** The DM View's model now. */
+const modelNow = (dm: Page) =>
+  dm.evaluate(() => new Promise<DmViewModel>((done) => {
+    const stop = window.dndSplitter.onDmModel((m) => (stop(), done(m)))
+    window.dndSplitter.ready()
+  }))
+/** A Token at a Map point, selected with a click there. */
+async function selectedGoblin(dm: Page, at: { x: number; y: number }) {
+  await dispatch(dm, { type: 'addToken', statBlock: { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 7, speed: '30 ft.' }, at })
+  await clickMap(dm, at.x, at.y)
+  await expect(selectedDetails(dm)).toBeVisible()
+}
+const question = (dm: Page) => dm.getByRole('alertdialog')
+
+test('a click on a Note keeps the focus on its row, so F2, Del and Ctrl+Z are the tree’s; Del in a window or the Vault never removes a Token; Esc closes the Reading window, then the Vault (#399)', () =>
+  withNotes({ 'Bob.md': '# Bob\n', 'Lila.md': '# Lila\n', 'Cave.png': solidPng(40, 30, [40, 90, 160]) }, (folder) =>
+    withApp(async (app, dm) => {
+      await resizeDm(app, dm, 1920, 1080)
+      await setFolder(dm, folder)
+      await importMap(dm)
+      await openNotes(dm)
+      await selectedGoblin(dm, { x: 105, y: 105 })
+      const tokens = async () => (await modelNow(dm)).tokens.length
+
+      await noteEntry(dm, 'Bob').click()
+      await expect(title(noteWindow(dm, 'Bob'))).toHaveText('Bob')
+      await expect(noteEntry(dm, 'Bob')).toBeFocused()
+      await dm.keyboard.press('F2')
+      const name = notesSection(dm).getByRole('textbox', { name: 'New name' })
+      await expect(name).toBeFocused()
+      // Left as it was, the row has the focus again.
+      await dm.keyboard.press('Escape')
+      await expect(noteEntry(dm, 'Bob')).toBeFocused()
+      await dm.keyboard.press('Delete')
+      await expect(question(dm)).toContainText('Bob.md')
+      await dm.keyboard.press('Escape')
+      await expect(question(dm)).toHaveCount(0)
+      await dm.keyboard.press('Delete')
+      await question(dm).getByRole('button', { name: 'Delete' }).click()
+      await expect(noteEntry(dm, 'Bob')).toHaveCount(0)
+      await dm.keyboard.press('Control+z')
+      await expect(noteEntry(dm, 'Bob')).toBeFocused()
+      expect(existsSync(join(folder, 'Bob.md'))).toBe(true)
+      expect(await tokens()).toBe(1)
+
+      // The focus on the Vault itself, on an Item window itself and on a button of each.
+      await noteEntry(dm, 'Cave.png').click()
+      const cave = noteWindow(dm, 'Cave.png')
+      const places = [vaultWindow(dm).getByText('Vault', { exact: true }), vaultSection(dm, 'Notes'), cave.getByText('Cave.png', { exact: true }), cave.getByRole('button', { name: 'Keep open' })]
+      for (const place of places) {
+        await place.click()
+        for (const key of ['Delete', 'Backspace']) await dm.keyboard.press(key)
+        expect(await tokens()).toBe(1)
+      }
+
+      // Esc from the row: the Reading window, then the Vault; a window kept open from the tree stays.
+      await noteEntry(dm, 'Bob').click()
+      await noteEntry(dm, 'Lila').click({ modifiers: ['Control'] })
+      await expect(noteEntry(dm, 'Lila')).toBeFocused()
+      await expect(windows(dm)).toHaveCount(3)
+      await dm.keyboard.press('Escape')
+      await expect(noteWindow(dm, 'Bob')).toHaveCount(0)
+      await expect(vaultWindow(dm)).toBeVisible()
+      await dm.keyboard.press('Escape')
+      await expect(vaultWindow(dm)).toHaveCount(0)
+      await expect(windows(dm)).toHaveCount(2)
+      // On the Map Del is the Map's again.
+      await clickMap(dm, 105, 105)
+      await dm.keyboard.press('Delete')
+      await expect.poll(tokens).toBe(0)
+    }),
+  ))
+
+test('Ctrl+Z right after an action of the tree takes that back, whatever it was, and never a change to the Map (#399)', () =>
+  withNotes({ 'NPCs/': '', 'Bob.md': '# Bob\n', 'Lila [old].md': '# Lila\n' }, (folder) =>
+    withApp(async (app, dm) => {
+      await resizeDm(app, dm, 1920, 1080)
+      await setFolder(dm, folder)
+      await importMap(dm)
+      const notes = await openNotes(dm)
+      await selectedGoblin(dm, { x: 105, y: 105 })
+      const there = (path: string, is: boolean) => expect.poll(() => existsSync(join(folder, path)), path).toBe(is)
+      const menu = async (name: string, item: string) => {
+        await noteEntry(dm, name).click({ button: 'right' })
+        await dm.getByRole('menuitem', { name: item, exact: true }).click()
+      }
+      const typed = async (field: string, text: string) => {
+        await expect(notes.getByRole('textbox', { name: field })).toBeFocused()
+        await dm.keyboard.type(text)
+        await dm.keyboard.press('Enter')
+      }
+      /** Runs an action that makes `made`, and Ctrl+Z after it. */
+      const undone = async (what: string, act: () => Promise<unknown>, made: string) =>
+        test.step(what, async () => {
+          await act()
+          await there(made, true)
+          await expect(notes.locator('.notes-undo')).toBeVisible()
+          await dm.keyboard.press('Control+z')
+          await there(made, false)
+          await expect(notes.locator('.notes-undo')).toHaveCount(0)
+          for (const path of ['Bob.md', 'Lila [old].md', 'NPCs']) await there(path, true)
+          expect((await modelNow(dm)).tokens).toHaveLength(1)
+        })
+
+      await undone('F2', async () => {
+        await noteEntry(dm, 'Bob').click()
+        await dm.keyboard.press('F2')
+        await typed('New name', 'Robert')
+      }, 'Robert.md')
+      await undone('Del', async () => {
+        await noteEntry(dm, 'Bob').click()
+        await dm.keyboard.press('Delete')
+        await question(dm).getByRole('button', { name: 'Delete' }).click()
+      }, '.trash/Bob.md')
+      await undone('Rename in the menu', async () => {
+        await menu('NPCs', 'Rename')
+        await typed('New name', 'People')
+      }, 'People')
+      await undone('Rename to fix links', () => menu('Lila [old]', 'Rename to fix links'), 'Lila (old).md')
+      await undone('Delete in the menu', async () => {
+        await menu('Bob', 'Delete')
+        await question(dm).getByRole('button', { name: 'Delete' }).click()
+      }, '.trash/Bob.md')
+      await undone('Move to…', async () => {
+        await menu('Bob', 'Move to…')
+        await dm.keyboard.type('npc')
+        await dm.keyboard.press('Enter')
+      }, 'NPCs/Bob.md')
+      await undone('a drag', () => noteEntry(dm, 'Bob').dragTo(noteEntry(dm, 'NPCs')), 'NPCs/Bob.md')
+      await undone('New Note', async () => {
+        await notes.getByRole('button', { name: 'New Note' }).click()
+        await typed('New Note name', 'Inn')
+        await expect(noteWindow(dm, 'Inn')).toBeVisible()
+      }, 'Inn.md')
+      await undone('New folder on the empty tree', async () => {
+        await notesTree(dm).click({ button: 'right', position: { x: 120, y: (await box(notesTree(dm))).height - 10 } })
+        await dm.getByRole('menuitem', { name: 'New folder here' }).click()
+        await typed('New folder name', 'Lore')
+      }, 'Lore')
+      // Several in a row, the last first; then nothing is left, and the Map's undo is still not touched.
+      await noteEntry(dm, 'Bob').dragTo(noteEntry(dm, 'NPCs'))
+      await there('NPCs/Bob.md', true)
+      await expect(notes.locator('.notes-undo')).toContainText('Moved Bob')
+      await menu('NPCs', 'Rename')
+      await typed('New name', 'People')
+      await there('People/Bob.md', true)
+      await expect(notes.locator('.notes-undo')).toContainText('Renamed')
+      await dm.keyboard.press('Control+z')
+      await there('NPCs/Bob.md', true)
+      await expect(notes.locator('.notes-undo')).toContainText('Moved Bob')
+      await dm.keyboard.press('Control+z')
+      await there('Bob.md', true)
+      await dm.keyboard.press('Control+z')
+      await dm.waitForTimeout(200)
+      expect((await modelNow(dm)).tokens).toHaveLength(1)
+    }),
+  ))
+
+test('Back in the Reading window goes to the Notes read in it before, also those opened from the tree; the tree’s Alt+← is the window’s (#399)', () =>
+  withNotes({ 'Bob.md': '# Bob\n', 'Lila.md': '# Lila\n', 'Inn.md': '# Inn\n' }, (folder) =>
+    withApp(async (_app, dm) => {
+      await setFolder(dm, folder)
+      await openNote(dm, 'Bob')
+      const lila = await openNote(dm, 'Lila')
+      await lila.getByRole('button', { name: 'Back' }).click()
+      await expect(title(noteWindow(dm, 'Bob'))).toHaveText('Bob')
+      await expect(windows(dm)).toHaveCount(1)
+      await noteEntry(dm, 'Inn').click()
+      await expect(title(noteWindow(dm, 'Inn'))).toHaveText('Inn')
+      await dm.keyboard.press('Alt+ArrowLeft')
+      await expect(title(noteWindow(dm, 'Bob'))).toHaveText('Bob')
+      await dm.keyboard.press('Alt+ArrowRight')
+      await expect(title(noteWindow(dm, 'Inn'))).toHaveText('Inn')
+    }),
+  ))
+
+test('the tree’s Undo outlives the Vault’s window and a Notes folder that is gone for a moment, and has a file dropped on a Note with the Vault closed; it is the folder’s own (#399)', () =>
+  withNotes({ 'Bob.md': '# Bob\n', 'Cave.md': 'Drop here.' }, (folder) =>
+    withNotes({ 'Other.md': 'x' }, (other) =>
+      withApp(async (app, dm) => {
+        await resizeDm(app, dm, 1280, 800)
+        await setFolder(dm, folder)
+        const notes = await openNotes(dm)
+        const bar = notes.locator('.notes-undo')
+        const cave = await openNote(dm, 'Cave')
+        await noteEntry(dm, 'Bob').click({ button: 'right' })
+        await dm.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+        await question(dm).getByRole('button', { name: 'Delete' }).click()
+        await expect(bar).toContainText('Deleted Bob')
+        await closeVault(dm)
+
+        await noteText(cave).getByText('Drop here.').evaluate((el, bytes) => {
+          const data = new DataTransfer()
+          data.items.add(new File([new Uint8Array(bytes)], 'Map.png', { type: 'image/png' }))
+          const b = el.getBoundingClientRect()
+          const at = { clientX: b.right - 2, clientY: b.top + b.height / 2, bubbles: true, cancelable: true, dataTransfer: data }
+          for (const type of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(type, at))
+        }, [...solidPng(4, 4, [200, 30, 30])])
+        await expect.poll(() => existsSync(join(folder, 'Map.png'))).toBe(true)
+        await openNotes(dm)
+        await expect(bar).toContainText('Added Map.png')
+
+        // The bar: whole at the foot of the Vault, over the rows, its name beside its button.
+        const [b, frame, button, label] = [await box(bar), await box(vaultWindow(dm)), await box(bar.getByRole('button', { name: 'Undo' })), await box(bar.locator('span'))]
+        expect(inside(b, frame)).toBe(true)
+        expect(bottom(frame) - bottom(b)).toBeLessThan(24)
+        expect(inside(button, b)).toBe(true)
+        expect(right(label)).toBeLessThanOrEqual(button.x)
+        expect(button.height).toBeGreaterThanOrEqual(20)
+        await expect(bar).toHaveCSS('background-color', await themeColour(dm, 'panel'))
+        await shot(dm, 'undo-1280')
+
+        renameSync(folder, `${folder}-away`)
+        await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
+        await expect(notesTree(dm)).toHaveCount(0)
+        renameSync(`${folder}-away`, folder)
+        await dm.evaluate(() => window.dispatchEvent(new Event('focus')))
+        await expect(bar).toContainText('Added Map.png')
+
+        // Another folder has none of it; back in this one it is still there.
+        await setFolder(dm, other)
+        await expect(noteEntry(dm, 'Other')).toBeVisible()
+        await expect(bar).toHaveCount(0)
+        await setFolder(dm, folder)
+        await expect(noteEntry(dm, 'Cave')).toBeVisible()
+        await bar.getByRole('button', { name: 'Undo' }).click()
+        await question(dm).getByRole('button', { name: 'Delete' }).click()
+        await expect.poll(() => existsSync(join(folder, 'Map.png'))).toBe(false)
+        // Taking back an add that asked is a delete, with its own Undo.
+        await expect(bar).toContainText('Deleted Map.png')
+      }),
+    ),
+  ))
+
+test('Pin on Map waits for a Map, and ends when the DM opens another Project or Notes folder (#399)', () =>
+  withNotes({ 'Bob.md': '# Bob\n' }, (folder) =>
+    withNotes({ 'Bob.md': '# Another Bob\n' }, (other) =>
+      withApp(async (app, dm) => {
+        await resizeDm(app, dm, 1280, 800)
+        await setFolder(dm, folder)
+        await openNotes(dm)
+        await expect(pinOnMap(dm, 'Bob')).toBeDisabled()
+        await expect(pinOnMap(dm, 'Bob')).toHaveAttribute('title', /Map first/)
+        expect(Number(await pinOnMap(dm, 'Bob').evaluate((el) => getComputedStyle(el).opacity))).toBeLessThan(1)
+        await importMap(dm)
+        await expect(pinOnMap(dm, 'Bob')).toBeEnabled()
+
+        await pinOnMap(dm, 'Bob').click()
+        await expect(toolOptions(dm, 'Pin on Map')).toBeVisible()
+        await setFolder(dm, other)
+        await expect(toolOptions(dm, 'Pin on Map')).toHaveCount(0)
+        await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+        await expect(vaultWindow(dm)).toHaveCSS('opacity', '1')
+
+        // Another Project, which starts with the Notes folder last chosen: the same one.
+        await app.evaluate(({ dialog }, path) => {
+          dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
+        }, folder)
+        await notesSection(dm).getByRole('button', { name: 'Choose Notes folder' }).click()
+        await expect.poll(async () => (await modelNow(dm)).notesFolder).toBe(folder)
+        await pinOnMap(dm, 'Bob').click()
+        await expect(toolOptions(dm, 'Pin on Map')).toBeVisible()
+        await (await openFile(dm)).getByRole('button', { name: 'New Project' }).click()
+        await question(dm).getByRole('button', { name: 'New Project' }).click()
+        await expect(dm.getByText('No Map yet.')).toBeVisible()
+        expect((await modelNow(dm)).notesFolder).toBe(folder)
+        await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
+        await expect(vaultWindow(dm)).toHaveCSS('opacity', '1')
+      }),
+    ),
+  ))
+
+test('the Pin on Map options stand whole above the Hotbar, clear of the panels, and the Map says at the pointer what will be pinned (#399)', () =>
+  withNotes({ 'Bob.md': '# Bob\n' }, (folder) =>
+    withApp(async (app, dm) => {
+      await resizeDm(app, dm, 1280, 800)
+      await setFolder(dm, folder)
+      await importMap(dm)
+      await openNotes(dm)
+      await pinOnMap(dm, 'Bob').click()
+      const options = toolOptions(dm, 'Pin on Map')
+      await expect(options).toBeVisible()
+      await settled(dm)
+      const o = await box(options)
+      expect(inside(o, await windowBox(dm))).toBe(true)
+      for (const place of [hotbar(dm), sendBox(dm), dock(dm)]) expect(apart(o, await box(place))).toBe(true)
+      const bar = await box(hotbar(dm))
+      expect(bar.y - bottom(o)).toBeLessThan(24)
+      expect(Math.abs(o.x + o.width / 2 - bar.x - bar.width / 2)).toBeLessThan(2)
+      expect(o.width).toBeGreaterThan(120)
+      expect(await onTopAt(options, { x: o.x + o.width / 2, y: o.y + o.height / 2 })).toBe(true)
+      await expect(options.getByText('Bob', { exact: true })).toHaveCSS('color', await themeColour(dm, 'text'))
+      await expect(options).toHaveCSS('background-color', await themeColour(dm, 'panel'))
+
+      // The label, right below the pointer: its white letters on the plain green Map, gone once the pin is there.
+      const { onPage } = await mapFit(dm)
+      const at = onPage(300, 200)
+      const light = async () => (await pictureRound(dm, dm, { x: at.x + 60, y: at.y + 24 }, 60)).where((c) => Math.min(...c) > 200)
+      expect(await light()).toHaveLength(0)
+      await dm.mouse.move(at.x - 5, at.y)
+      await dm.mouse.move(at.x, at.y)
+      await expect.poll(async () => (await light()).length).toBeGreaterThan(40)
+      const letters = await light()
+      expect(Math.min(...letters.map((p) => p.x)) - at.x).toBeGreaterThan(5)
+      expect(Math.max(...letters.map((p) => p.x)) - Math.min(...letters.map((p) => p.x))).toBeGreaterThan(50)
+      await shot(dm, 'pin-label-1280')
+      await dm.mouse.click(at.x, at.y)
+      await expect(pins(dm)).toHaveCount(1)
+      await dm.mouse.move(at.x, at.y + 200)
+      await expect(options).toHaveCount(0)
+    }),
   ))

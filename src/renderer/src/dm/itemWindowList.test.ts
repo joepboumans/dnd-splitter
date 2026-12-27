@@ -51,6 +51,26 @@ describe('what an open replaces', () => {
     expect(topItemWindow(ws, vaultZ)!.history.paths).toEqual(['Inn.md'])
   })
 
+  it('a Note that replaces a Note goes on from the Notes read there, for Back; what was ahead of it is gone', () => {
+    let ws = read(read(read([], 'Cave.md'), 'Bob.md'), 'Inn.md')
+    expect(ws).toMatchObject([{ history: { paths: ['Cave.md', 'Bob.md', 'Inn.md'], at: 2 } }])
+    ws = read(stepItemWindow(ws, ws[0].id, back, vaultZ), 'Lila.md')
+    expect(ws).toMatchObject([{ history: { paths: ['Cave.md', 'Bob.md', 'Lila.md'], at: 2 } }])
+    // One in a new window has only its own, and leaves the other's as it was.
+    ws = read(ws, 'Inn.md', { unsaved: new Set([ws[0].id]) })
+    expect(ws.map((w) => w.history.paths)).toEqual([['Cave.md', 'Bob.md', 'Lila.md'], ['Inn.md']])
+    expect(read(ws, 'Map key.md', { keep: true })[2].history.paths).toEqual(['Map key.md'])
+  })
+
+  it('a quiet open leaves the focus alone, also when its window was open; the next time it comes to the front it takes it', () => {
+    let ws = read([], 'Cave.md', { quiet: true })
+    expect(ws[0].quiet).toBe(true)
+    expect(read(ws, 'Cave.md')[0].quiet).toBe(false)
+    ws = read(read(ws, 'Cave.md'), 'Cave.md', { quiet: true, keep: true })
+    expect(ws).toMatchObject([{ quiet: true, kept: true }])
+    expect(focusItemWindow(ws, ws[0].id, ws[0].z + 1)[0].quiet).toBe(false)
+  })
+
   it('never a window that is kept open: the next item opens beside it, in a new Reading window', () => {
     const ws = read(keepItemWindow(read([], 'Cave.md'), 1), 'Bob.md')
     expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])

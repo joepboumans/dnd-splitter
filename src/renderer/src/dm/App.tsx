@@ -54,7 +54,6 @@ import { QuickSearch } from './QuickSearch'
 import type { PlaceableEntry } from './noteMatch'
 import { NotionImportDialog } from './NotionImportDialog'
 import { noteEditors } from './lastNoteEditor'
-import { closeLinkPreview } from './noteEmbeds'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { ItemWindows, useItemWindows } from './ItemWindows'
@@ -74,6 +73,8 @@ import { TurnBox } from './TurnBox'
 import { useCombatTabs } from './useCombatTabs'
 import { useSheetFolds } from './useSheetFolds'
 import { useNotesList } from './useNotesList'
+import { useNotesUndo } from './useNotesUndo'
+import { addedStep } from './noteFiles'
 import { useTurnFolds } from './useTurnFolds'
 import { MapTabs } from './MapTabs'
 import { Vault } from './Vault'
@@ -105,9 +106,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Vault (also its button in the Dock at the top right): a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. Its icons pick a section, or All; Built-in marks the Spells that come with the app. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
       { keys: 'J', action: 'Open the Vault at your Notes, or go there from another section; close it when they show. The Notes are the tree of your Notes folder; without one, Choose Notes folder there picks it' },
-      { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, and any other file opens in its default app' },
+      { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, and any other file opens in its default app; the row clicked there keeps the focus, so F2, Del and Ctrl+Z are for the tree' },
       { keys: 'Place on a row (Vault)', action: 'Place a Stat Block or Spell: then click the Map, for a Stat Block as often as you want Tokens; Esc stops. Meanwhile the Vault and the Item windows fade, and clicks go through them to the Map' },
-      { keys: 'Pin on Map on a Note or image (Vault)', action: 'Pin it where you click the Map next, as a Note Pin, which only you see; Esc cancels. Meanwhile the Vault and the Item windows fade, and clicks go through them to the Map' },
+      { keys: 'Pin on Map on a Note or image (Vault)', action: 'Pin it where you click the Map next, as a Note Pin, which only you see; Esc cancels, as does opening another Project or Notes folder. There once a Map is open. Meanwhile the Vault and the Item windows fade, and clicks go through them to the Map' },
       { keys: 'Drag a Stat Block’s row onto the Map (Vault)', action: 'Place one Token where you drop it; a circle shows where it lands. Hold Shift as you drop it: Off-Grid. The tool in hand stays' },
       { keys: 'Esc (Vault)', action: 'Close the Reading window, then the Vault; windows kept open stay. While you place something, Esc ends only that' },
       { keys: 'Library button (Dock)', action: 'Open or close the Library drawer under the Dock, to make, edit, import and delete what the Vault lists. One thing at a time is open under the Dock; a selected Area covers it until you deselect it' },
@@ -133,7 +134,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Drag a Note or image from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, as Pin on Map does; the same Note can be pinned more than once. The Item windows fade meanwhile, so it can go under them' },
       { keys: 'Click / Ctrl+click / drag / right-click a Note Pin', action: 'Open its Note in the Reading window (or bring the Note’s window to the front, whole in view) / open it in a window that is kept open / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (the Reading window; Ctrl+click a window that is kept open), the eye (Show to players / Hide, after Send, like the Item window\'s) and Keep open (a window that is kept open). Show closes the Note\'s window' },
-      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot near the top right, clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ go back and forward too: in the window you work in, else the one under the pointer' },
+      { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions or Condition floating over the Map, edited there; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot near the top right, clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window; in the Reading window also to the Notes opened there before), Open in Obsidian (in an Obsidian vault), Save, Keep open and Close. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ go back and forward too: in the window you work in, else the one under the pointer; the keys, right after a click in the Notes tree, in the window that opened' },
       { keys: 'Keep open or double-click the title bar (Item window)', action: 'Keep the window: the next item then opens beside it, and Esc on the Map leaves it. Click Keep open again to let the next item replace it' },
       { keys: 'Esc (Item window)', action: 'Close the Item window that has focus, kept open or not (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card. While you place something, or draw or drag on the Map, Esc ends only that and every window stays' },
       { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions or Condition opened from the Vault, Search all or a Library reference shows its card; Edit swaps in the Library drawer\'s editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first.' },
@@ -151,8 +152,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Right-click (Notes tree)', action: 'New Note here, New folder here, Rename, Move to… (a folder picker you can type in), Delete or, in an Obsidian vault, Open in Obsidian; on the empty part of the tree, a Note or folder at the top level' },
       { keys: 'Right-click › Rename to fix links (Notes tree)', action: 'For a file or folder with [ ] # ^ | in its name, which links cannot hold: renames it ([ ] become ( ), the rest go) and updates links to it in other Notes' },
       { keys: 'F2 (Notes tree)', action: 'Rename the focused Note or folder in place; links to it in other Notes are updated' },
-      { keys: 'Del (Notes tree)', action: 'Delete the focused Note or folder, after asking: it goes to .trash in the Notes folder' },
-      { keys: 'Ctrl+Z (Notes tree)', action: 'Undo the last create, rename, move or delete in the tree (apart from the Map’s Undo)' },
+      { keys: 'Del (Notes tree)', action: 'Delete the focused Note or folder, after asking: it goes to .trash in the Notes folder. In the Vault and the Item windows Del and Backspace never remove anything from the Map' },
+      { keys: 'Ctrl+Z (Notes tree)', action: 'Undo the last create, rename, move or delete in the tree, or file added to a Note (apart from the Map’s Undo). Each Notes folder keeps its own until you quit the app, also while the Vault is closed' },
       { keys: 'Drag a Note or folder (Notes tree)', action: 'Move it into the folder dropped on, or the folder of the Note dropped on; hold it over a closed folder to open it. Links to it are updated' },
       { keys: '?', action: 'Open or close this help' },
       { keys: 'Esc (guided tour)', action: 'End the guided tour; it never starts by itself again' },
@@ -369,8 +370,6 @@ export function App() {
   const [windowWidth, setWindowWidth] = useState(window.innerWidth)
   /** The Token a click on its Combat Tracker row brings into sight; a new object for each click. */
   const [shownToken, setShownToken] = useState<{ tokenId: string } | null>(null)
-  /** The files last dropped or pasted into a Note, for the Notes tree's Undo (#326). */
-  const [notesFilesAdded, setNotesFilesAdded] = useState<{ paths: string[] } | null>(null)
   /** The Stat Block the Place Token tool places. */
   const [placing, setPlacing] = useState<Placing | null>(null)
   /** The Note or image, by its path, that Pin on Map pins. */
@@ -472,12 +471,12 @@ export function App() {
   const notesFolder = model?.notesFolder ?? null
   useEffect(() => void api.watchNotes(JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
   const openPin = useCallback((pin: NotePin, how: Pick<OpenHow, 'keep' | 'from'>) => openItem({ path: pin.path }, how), [openItem])
-  /** Opens a Note from the Vault's tree, or one the search found: in the Reading window, or one that is kept open. */
-  const openNote = useCallback(
-    (path: string, how: Pick<OpenHow, 'keep' | 'target'>) => openItem({ path }, how),
-    [openItem],
-  )
+  /** Opens a Note the search found, in the Reading window or one that is kept open. */
+  const openNote = useCallback((path: string, how: Pick<OpenHow, 'keep' | 'target' | 'quiet'>) => openItem({ path }, how), [openItem])
+  /** Opens one from the Vault's tree, whose row keeps the focus: F2, Del and Ctrl+Z are the tree's right after the click. */
+  const openFromTree = useCallback((path: string, { keep }: { keep: boolean }) => openNote(path, { keep, quiet: true }), [openNote])
   const notesList = useNotesList(notesFolder, vault.open || openNotes.some(Boolean))
+  const notesUndo = useNotesUndo(notesFolder)
   const statusRef = useRef(status)
   statusRef.current = status
   const toolRef = useRef(tool)
@@ -765,6 +764,11 @@ export function App() {
     },
     [leaveFogEdge],
   )
+  // A Note picked in one Notes folder is not one of another's, nor of another Project's.
+  useEffect(() => {
+    setPinning(null)
+    setTool((now) => (now === 'notePin' ? 'select' : now))
+  }, [projectSwitches, notesFolder])
   /** The Note or image the DM drags from the Vault's tree, onto the Map or a folder. */
   const [draggedNote, setDraggedNote] = useState<string | null>(null)
   const onNoteMoved = useCallback(
@@ -774,25 +778,26 @@ export function App() {
     },
     [dispatch, noteMoved],
   )
+  const hasMap = !!model?.map
   const markedNote = lastUsedNote(itemWindows.windows)
   const vaultNotes = useMemo<ComponentProps<typeof Vault>['notes']>(
     () => ({
       folder: notesFolder,
       list: notesList,
       current: markedNote,
-      onOpen: openNote,
-      onPin: pinOnMap,
+      onOpen: openFromTree,
+      onPin: hasMap ? pinOnMap : null,
       onDrag: setDraggedNote,
       onSearch: () => setNoteSearch((n) => n + 1),
       onChooseFolder: () => void chooseNotesFolder(),
       onImportNotion: () => setNotionImportOpen(true),
       ask,
       onError: setError,
-      filesAdded: notesFilesAdded,
+      undos: notesUndo,
       saveNotes,
       onMoved: onNoteMoved,
     }),
-    [notesFolder, notesList, markedNote, openNote, pinOnMap, chooseNotesFolder, ask, notesFilesAdded, saveNotes, onNoteMoved],
+    [notesFolder, notesList, markedNote, openFromTree, hasMap, pinOnMap, chooseNotesFolder, ask, notesUndo, saveNotes, onNoteMoved],
   )
   const windowsFade = isPlacingTool(tool) || dragged ? 'all' : draggedNote !== null ? 'windows' : null
 
@@ -874,7 +879,7 @@ export function App() {
       const inDrawer = esc ? target.closest<HTMLElement>('.library-drawer') : null
       // The confirm dialog keeps every key: Ctrl+Space, J or L must not open something over a question.
       if (askingRef.current) return
-      // One press, one thing: something inside a drawer (a completion list, a table cell) took this Esc, or it is held.
+      // One press, one thing: something inside a window or drawer (a completion list, a menu) took this Esc, or it is held.
       if (esc && (e.defaultPrevented || e.repeat)) return
       // Ctrl+Space (never a bare Space) opens the search, from text fields and the Note editor too.
       if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
@@ -901,6 +906,8 @@ export function App() {
       if (openDialogRef.current === 'startCombat') return
       const ctrl = e.ctrlKey || e.metaKey
       const m = modelRef.current
+      // From an Item window or the Vault, Del and Backspace never take something off the Map: there they are about what the window shows.
+      const removes = (e.key === 'Delete' || e.key === 'Backspace') && !target.closest('.item-window, .vault')
       const arrow = arrowMove(e.key, toolRef.current, selectionRef.current)
       if (ctrl && e.key.toLowerCase() === 'z') {
         e.preventDefault()
@@ -916,7 +923,7 @@ export function App() {
       } else if (esc) {
         const drawingPath = toolRef.current === 'path' && busy
         if (inDrawer && escTakenBy === 'drawer') {
-          if (!closeLinkPreview(inDrawer) && panelsRef.current.drawer) void toggleDrawer(panelsRef.current.drawer)
+          if (panelsRef.current.drawer) void toggleDrawer(panelsRef.current.drawer)
           return
         }
         // Placing a Spell found in the Spell search keeps the search, and the next Esc closes the drawer.
@@ -951,16 +958,16 @@ export function App() {
         if (view?.finishPolygon()) return
         if (view?.hasWorkInProgress()) return
         send()
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && toolRef.current === 'pieces' && selectionRef.current.mapPieceId) {
+      } else if (removes && toolRef.current === 'pieces' && selectionRef.current.mapPieceId) {
         dispatch({ type: 'removeMapPiece', mapPieceId: selectionRef.current.mapPieceId })
-      } else if (e.key === 'Backspace' && viewRef.current?.takeBack()) {
+      } else if (removes && e.key === 'Backspace' && viewRef.current?.takeBack()) {
         // A Polygon being drawn takes Backspace for its last corner, so the selected Effect Marker is kept.
         e.preventDefault()
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.tokenId) {
+      } else if (removes && selectionRef.current.tokenId) {
         dispatch({ type: 'removeToken', tokenId: selectionRef.current.tokenId })
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.markerId) {
+      } else if (removes && selectionRef.current.markerId) {
         dispatch({ type: 'removeEffectMarker', markerId: selectionRef.current.markerId })
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectionRef.current.ruler) {
+      } else if (removes && selectionRef.current.ruler) {
         // A drag of it ends first, or its next move would bring the Ruler back.
         viewRef.current?.cancelDraft()
         dispatch({ type: 'clearRuler' })
@@ -1128,7 +1135,7 @@ export function App() {
             <StatBlockDrop view={mapView} statBlock={dragged} calibration={model.calibration} onDrop={(at, offGrid) => void withTokenImage(dragged).then((placing) => dispatch(placeTokenCommand(placing, at, offGrid)))} />
           )}
         </div>
-        <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} library={library} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => setNotesFilesAdded({ paths })} headerActions={handoutActions} faded={windowsFade}>
+        <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} library={library} onLibraryChange={libraryChanged} ask={ask} onError={setError} onFilesAdded={(paths) => paths.forEach((path) => notesUndo.remember(addedStep(path)))} headerActions={handoutActions} faded={windowsFade}>
           {vault.open && <Vault vault={vault} entries={libraryRefs.entries} library={library} notes={vaultNotes} onOpen={libraryRefs.open} onPlace={placeEntry} onDrag={setDraggedId} />}
         </ItemWindows>
         <div className="frame">

@@ -86,7 +86,7 @@ input:not([type='radio']), select { font: inherit; color: var(--text); backgroun
 input[type='number'] { width: 80px; }
 textarea { font-family: inherit; border-radius: var(--radius-control); }
 /* Headings and names. */
-:is(h1, h2, h3, h4, h5, h6), .map-tab-name, .project-name, .turn-name, .row-name, .tracker-round, .group-header .group-name, input.pc-name, .item-window-title, .note-embed-title, .note-preview-title, .cm-lp-h, .list:not(.feature-picker-list) .name, .library-table td.name, .stack-name, .notes-header strong, .conditions-box header strong, .conditions-box-step > strong { font-family: var(--font-heading); }
+:is(h1, h2, h3, h4, h5, h6), .map-tab-name, .project-name, .turn-name, .row-name, .tracker-round, .group-header .group-name, input.pc-name, .item-window-title, .note-embed-title, .note-preview-title, .cm-lp-h, .list:not(.feature-picker-list) .name, .library-table td.name, .stack-name, .floating-bar strong, .conditions-box header strong, .conditions-box-step > strong { font-family: var(--font-heading); }
 /* A Handout's outline is laid out as the card on the Table View, in the card's own font. */
 .handout-card :is(h1, h2, h3, h4, h5, h6, .note-embed-title) { font-family: inherit; }
 /* Numbers that stand by themselves. */
@@ -129,7 +129,7 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
    box. In a row of its own the Dock's column ends above it; `beside` the Send box it floats. Its padding puts it in
    the middle of the window (hotbarPlace.ts): a transform would move the fixed menu inside it. */
 .hotbar-place { flex: none; position: relative; z-index: 10; display: flex; flex-direction: column; padding: 0 10px 10px; pointer-events: none; }
-/* Over what is open under the Dock, or the Notes would cover its menu. */
+/* Its menu over the Send box, and over what is open under the Dock. */
 .hotbar-place:has(.hotbar-menu) { z-index: 12; }
 .hotbar-place.beside { position: absolute; left: 0; right: 0; bottom: 0; }
 .hotbar-place > .hotbar { align-self: center; }
@@ -164,8 +164,6 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 .send-box-slot { flex: none; position: relative; z-index: 10; display: flex; align-items: flex-end; min-height: 48px; max-width: 100%; margin-top: auto; }
 /* The Send box and the warnings above it; what is unsent shows above both. */
 .send-box-stack { position: relative; display: flex; flex-direction: column; gap: 8px; max-width: 100%; }
-/* What is unsent shows over docked Notes too. */
-.send-box-slot:has(.send-box-count:is(:hover, :focus)) { z-index: 12; }
 /* What is open under the Dock: "On this Map" and a selected Area as tall as they need, a drawer as tall as there is room.
    A grid, not a flex row: as a flex item in a flex item the Fog Edge menu opens with a scrollbar it has no need of. */
 .under-dock { flex: 0 1 auto; position: relative; display: grid; grid-template: minmax(0, auto) / minmax(0, auto); min-height: 0; max-width: 100%; }
@@ -374,7 +372,7 @@ h4:has(> .fold-bar) { display: grid; grid-template-columns: auto auto 1fr; colum
 /* Above the Hotbar, and over what sits there. */
 .toast { position: fixed; z-index: 50; bottom: var(--above-the-hotbar); left: 50%; transform: translateX(-50%); background: var(--toast-bg); color: var(--toast-text); padding: 10px 16px; border-radius: var(--radius-card); cursor: pointer; max-width: 70vw; }
 /* Stacking order on the DM View: panels and their headers 1–6, boxes floating on the Map (the Dock, the Hotbar and what is above it, the
-   Send box) 10, the docked Notes 11, their pop-ups and menus 20–30. Dialogs sit
+   Send box) 10, the Hotbar with its menu open 12, their pop-ups and menus 20–30. Dialogs sit
    above them all at 100 (#215). */
 /* The guided tour (#282): under the modals (100), so the app's own confirm dialog shows over it. */
 .tour { position: fixed; inset: 0; z-index: 90; }
@@ -854,15 +852,16 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 /* Wide enough for the longest colour's name, so every field starts at the same place. */
 .theme-editor .field > span:first-child { flex: none; width: 230px; }
 /* The header bar of an Item window and of the Vault, to drag it by. */
-.notes-header { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; background: var(--bg); border-bottom: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none; }
-.notes-header:active { cursor: grabbing; }
-.notes-header button { cursor: pointer; }
-.notes-header button.small { display: inline-flex; align-items: center; gap: 4px; }
-.notes-header-fill { flex: 1; }
+.floating-bar { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; background: var(--bg); border-bottom: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none; }
+.floating-bar:active { cursor: grabbing; }
+.floating-bar button { cursor: pointer; }
+.floating-bar button.small { display: inline-flex; align-items: center; gap: 4px; }
+.floating-bar-fill { flex: 1; }
 /* The Vault's Notes section (NotesSection.tsx): alone it fills the Vault, so a drop below the last row lands in the tree. */
 .vault-notes:only-child { min-height: 100%; display: flex; flex-direction: column; }
 .vault-notes[hidden] { display: none; }
 .notes-tree-box { flex: 1; display: flex; flex-direction: column; }
+.notes-tree-box:focus { outline: none; }
 .notes-tree-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 2px; padding-top: 4px; background: var(--panel); }
 .vault-rows .notes-tree-head h3 { position: static; padding: 4px 6px; }
 .notes-tree li { height: 30px; content-visibility: auto; contain-intrinsic-height: 30px; gap: 2px; padding: 0 2px 0 0; }
@@ -1055,11 +1054,11 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .item-windows { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 :is(.item-window, .vault):focus { outline: none; }
 .item-window, .vault { position: absolute; pointer-events: auto; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); overflow: hidden; resize: both; box-shadow: var(--shadow-window); }
-.item-window .notes-header { container: item-window-bar / inline-size; }
-.item-window .notes-header button { white-space: nowrap; }
+.item-window .floating-bar { container: item-window-bar / inline-size; }
+.item-window .floating-bar button { white-space: nowrap; }
 /* In a narrow window the buttons are their icons, so the name keeps its room. */
 @container item-window-bar (max-width: 439px) { .item-window .show-label { display: none; } }
-@container item-window-bar (max-width: 339px) { .item-window .save-label, .item-window .notes-header > svg { display: none; } }
+@container item-window-bar (max-width: 339px) { .item-window .save-label, .item-window .floating-bar > svg { display: none; } }
 .item-window-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-window-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 32px; }
 .item-window-body .note-image { max-width: 100%; }

@@ -70,7 +70,7 @@ function aboutOf(entry: LibraryEntry): string {
   }
 }
 
-/** What `section` lists of the Library: every item of its kind, A to Z; All has every kind, each a group of its own. The Notes are a tree (NotesTree.tsx). */
+/** What `section` lists of the Library: every item of its kind, A to Z; All has every kind, each a group of its own. The Notes are a tree (NotesSection.tsx). */
 export function vaultGroups(entries: readonly LibraryEntry[], section: VaultSection): { kind: LibraryKind; rows: VaultRow[] }[] {
   // By name: comparing every Spell with every other takes long in a large Library.
   const namesakes = new Map<string, Spell[]>()

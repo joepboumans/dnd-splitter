@@ -565,7 +565,7 @@ test('with the Combat column and the Library open, windows get smaller before th
         sizes.push([at.width, at.height])
         // Its title bar is all there: the whole name, and every button in it.
         expect(await nameShows(own), `${name}'s name`).toBe(true)
-        for (const button of await own.locator('.notes-header').getByRole('button').all()) expect(inside(await box(button), at)).toBe(true)
+        for (const button of await own.locator('.floating-bar').getByRole('button').all()) expect(inside(await box(button), at)).toBe(true)
       }
       if (shots) await dm.screenshot({ path: join(shots, `crowded-${width}.png`) })
       expect(sizes[0]).toEqual([400, 560])

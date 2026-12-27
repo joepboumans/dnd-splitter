@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ArrowRightIcon, DotsSixIcon, FloppyDiskIcon, PencilSimpleIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, DotsSixIcon, FloppyDiskIcon, PencilSimpleIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { spellCatalogue } from '../../../core/areaEffects'
 import { libraryEntries } from '../../../core/libraryRefs'
@@ -20,6 +20,7 @@ import {
   closedByEsc,
   focusItemWindow,
   keepItemWindow,
+  lastUsedNote,
   moveInItemWindows,
   openItemWindow,
   placeItemWindow,
@@ -206,6 +207,7 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
       least={ITEM_WINDOW_LEAST}
       room={useFloatingRoom(false)}
       z={win.z}
+      quiet={win.quiet}
       onUsed={() => setWindows((ws, vaultZ) => focusItemWindow(ws, id, vaultZ))}
       onPlace={({ x, y, w, h }) => setWindows((ws) => placeItemWindow(ws, id, { x, y }, { width: w, height: h }))}
       onKeyDown={(e) => {
@@ -318,7 +320,7 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
   useUnsaved(state.unsaved, win.id, dirty, save)
   const navigate = (step: (h: NoteHistory) => NoteHistory, target?: NoteTarget) => state.step(win.id, step, target)
   const box = useRef<HTMLElement>(null)
-  const historyInput = useHistoryInput(box, navigate)
+  const historyInput = useHistoryInput(box, navigate, lastUsedNote(state.windows) === current)
   const onEditorFocus = useLastNoteEditor(save)
 
   return (
@@ -343,8 +345,13 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
       }
       actions={
         <>
-          <span className="notes-header-fill" />
+          <span className="floating-bar-fill" />
           {headerActions?.(current)}
+          {notes.obsidian && (
+            <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then((r) => !r.ok && onError(r.error))}>
+              <ArrowSquareOutIcon size={16} />
+            </button>
+          )}
           {!isImagePath(current) && (
             <button className="primary small" aria-label="Save" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
               <FloppyDiskIcon size={14} /> <span className="save-label">Save</span>
@@ -482,7 +489,7 @@ function LibraryWindowBox({ win, item, library, ask, state, onLibraryChange }: {
       actions={
         <>
           <span className="muted small">{item.kind}</span>
-          <span className="notes-header-fill" />
+          <span className="floating-bar-fill" />
         </>
       }
     >

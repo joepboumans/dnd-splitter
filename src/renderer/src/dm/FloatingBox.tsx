@@ -6,10 +6,10 @@ import { useKeptFocus } from './keptFocus'
 /**
  * A window floating over the Map, the Vault or an Item window: its place, size and stacking (`z`). Dragging its title bar
  * moves it, dragging its corner resizes it. It is shown whole inside its `room`, also after that got smaller; where the DM
- * left it (`place`) is kept. It takes the focus when it opens or comes to the front, and keeps it when the
+ * left it (`place`) is kept. It takes the focus when it opens or comes to the front, unless `quiet`, and keeps it when the
  * button or text that had it goes (`useKeptFocus`), so Esc reaches it.
  */
-export function FloatingBox({ box, className, label, place, least, room, z, onUsed, onPlace, bar, barTitle, onBarDoubleClick, children, ...rest }: {
+export function FloatingBox({ box, className, label, place, least, room, z, quiet = false, onUsed, onPlace, bar, barTitle, onBarDoubleClick, children, ...rest }: {
   box: RefObject<HTMLElement>
   className: string
   label: string
@@ -20,6 +20,8 @@ export function FloatingBox({ box, className, label, place, least, room, z, onUs
   /** Where it may lie (`useFloatingRoom`). */
   room: Rect
   z: number
+  /** It came to the front without taking the focus. */
+  quiet?: boolean
   /** The DM pressed in it, or gave it the focus. */
   onUsed: () => void
   /** The DM moved or resized it. */
@@ -35,8 +37,8 @@ export function FloatingBox({ box, className, label, place, least, room, z, onUs
   const most = { w: room.x + room.width - x, h: room.y + room.height - y }
   useEffect(() => {
     const el = box.current
-    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
-  }, [box, z])
+    if (!quiet && el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
+  }, [box, z, quiet])
   const latest = useRef({ x, y, w, h, onPlace })
   latest.current = { x, y, w, h, onPlace }
   // The corner is the browser's own (CSS `resize`), so follow the size it gives.
@@ -70,7 +72,7 @@ export function FloatingBox({ box, className, label, place, least, room, z, onUs
       {...rest}
     >
       <div
-        className="notes-header"
+        className="floating-bar"
         title={barTitle}
         onPointerDown={(e) => drag(e, { x, y }, (at) => onPlace(clampFloat({ ...at, w, h }, room, least)))}
         onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && onBarDoubleClick?.()}

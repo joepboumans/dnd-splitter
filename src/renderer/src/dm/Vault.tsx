@@ -7,7 +7,7 @@ import { useFloatingRoom } from './floatingRoom'
 import type { VaultState } from './ItemWindows'
 import { isPlaceable, type PlaceableEntry } from './noteMatch'
 import { NotesSection, type NotesSectionProps } from './NotesSection'
-import { awaitSecondClick } from './secondClick'
+import { openOnClick } from './secondClick'
 import { SkippedEntries } from './SkippedEntries'
 import { SECTION_NAMES, VAULT_LEAST, VAULT_SECTIONS, vaultGroups, type VaultRow, type VaultSection } from './vaultSections'
 
@@ -81,7 +81,7 @@ export function Vault({ vault, entries, library, notes, ...actions }: {
       </div>
       {library?.error && <p className="small error vault-error">{library.error}</p>}
       <div className="vault-rows" ref={list}>
-        {/* Kept while another section shows, with its folded folders and its Undo. */}
+        {/* Kept while another section shows, with its folded folders. */}
         <NotesSection hidden={listed !== 'All' && listed !== 'Note'} {...notes} />
         <Rows entries={entries} library={library} section={listed} {...actions} />
       </div>
@@ -142,11 +142,7 @@ function Row({ row: { entry, title, about, builtIn }, onOpen, onPlace, onDrag }:
         className="vault-row"
         aria-label={`Open ${title}`}
         title={`${title}\n${about}\nClick to open it, double-click or Ctrl+click to keep it open${drags ? '. Drag it onto the Map to place one Token' : ''}`}
-        onClick={(e) => {
-          const keep = e.ctrlKey || e.metaKey || e.detail > 1
-          if (!keep) awaitSecondClick(e)
-          onOpen(entry, { keep })
-        }}
+        onClick={(e) => openOnClick(e, (how) => onOpen(entry, how))}
       >
         <span className="name">{title}</span>
         {builtIn && <span className="built-in">Built-in</span>}

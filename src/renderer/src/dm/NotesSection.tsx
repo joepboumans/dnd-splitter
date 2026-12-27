@@ -7,9 +7,10 @@ import type { NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
 import { useCloseOutside } from './MoveToMap'
-import { dirOf, dropFolder, joinPath, movedInto, nameOf, pushUndo, shownName, type UndoStep } from './noteFiles'
-import { awaitSecondClick } from './secondClick'
+import { addedStep, dirOf, dropFolder, joinPath, movedInto, nameOf, shownName } from './noteFiles'
+import { openOnClick } from './secondClick'
 import type { NotesList } from './useNotesList'
+import type { NotesUndo } from './useNotesUndo'
 
 const depthOf = (path: string) => path.split('/').length - 1
 
@@ -53,9 +54,10 @@ function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion
     </button>
   )
   const safe = path && linkSafeName(nameOf(path))
+  // The focus stays in the tree, so its keys go on working after a choice here.
   // In the page itself, as the Item windows' layer lies under the Dock and the Send box and the Vault cuts off what reaches out of it.
   return createPortal(
-    <div className="token-menu" ref={ref} role="menu" aria-label="Notes tree menu">
+    <div className="token-menu" ref={ref} role="menu" aria-label="Notes tree menu" onMouseDown={(e) => e.preventDefault()}>
       {item('New Note here', () => onNew('note'), false, `In ${where || 'the Notes folder'}`)}
       {item('New folder here', () => onNew('folder'), false, `In ${where || 'the Notes folder'}`)}
       {item('Add files here…', onAddFiles, false, `Pick files on the computer to copy into ${where || 'the Notes folder'}`)}
@@ -124,8 +126,8 @@ export interface NotesSectionProps {
   current: string | null
   /** A click opens a Note or image in the Reading window; a double click or Ctrl+click in one that is kept open. */
   onOpen: (path: string, how: { keep: boolean }) => void
-  /** Starts pinning a Note or image: the next click on the Map puts a Note Pin there. */
-  onPin: (path: string) => void
+  /** Starts pinning a Note or image: the next click on the Map puts a Note Pin there. Null without a Map. */
+  onPin: ((path: string) => void) | null
   /** The Note or image the DM drags, or null once that ends. */
   onDrag: (path: string | null) => void
   onSearch: () => void
@@ -134,8 +136,8 @@ export interface NotesSectionProps {
   onImportNotion: () => void
   ask: Ask
   onError: (message: string) => void
-  /** Files dropped or pasted into a Note; each new object adds them to Undo, as files dropped on the tree are. */
-  filesAdded: { paths: string[] } | null
+  /** What the tree did in this Notes folder, held outside it: it goes on while the Vault is closed. */
+  undos: NotesUndo
   /** Saves the open Notes' unsaved edits, or only those `within` a Note or folder; false when that failed. */
   saveNotes: (within?: string) => Promise<boolean>
   /** `from` moved to `to`, or was deleted (`to` in `.trash`), so the Item windows and Note Pins follow it. */
@@ -151,7 +153,7 @@ export const NotesSection = memo(function NotesSection({ hidden, ...props }: Not
   return (
     <section className="vault-notes" aria-label="Notes" hidden={hidden}>
       {list.error === null ? (
-        // A new folder starts a new Undo list: the old one's steps would act on the new folder's files.
+        // Another folder starts with none of the old one's picked, folded or half-named entries.
         <NotesTree key={folder ?? ''} {...props} />
       ) : (
         <>
@@ -173,7 +175,7 @@ export const NotesSection = memo(function NotesSection({ hidden, ...props }: Not
  * onto folders (files from the computer too, #326) and of Notes onto the Map, Move to…, F2 and Del, and Undo (Ctrl+Z in the
  * tree) for create, rename, move and delete. Delete moves to `.trash` in the Notes folder, after asking.
  */
-function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOpen, onPin, onDrag, onSearch, onChooseFolder, onImportNotion, ask, onError, filesAdded, saveNotes, onMoved }: Omit<NotesSectionProps, 'hidden'>) {
+function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOpen, onPin, onDrag, onSearch, onChooseFolder, onImportNotion, ask, onError, undos, saveNotes, onMoved }: Omit<NotesSectionProps, 'hidden'>) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   /** The tree entry last clicked; `current` until one is. */
   const [picked, setPicked] = useState<string | null>(null)
@@ -188,7 +190,16 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
   const [moving, setMoving] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const dragged = useRef<string | null>(null)
-  const [undos, setUndos] = useState<UndoStep[]>([])
+  const box = useRef<HTMLDivElement>(null)
+  /** After an action: the entry that gets the focus, or null for the tree itself, so F2, Del and Ctrl+Z go on there. */
+  const [focusOn, setFocusOn] = useState<{ path: string | null } | null>(null)
+  useLayoutEffect(() => {
+    const tree = box.current!
+    // Only a focus that fell to something around the tree when what had it went: never one the DM took elsewhere.
+    if (!focusOn || !document.activeElement?.contains(tree)) return
+    const row = [...tree.querySelectorAll<HTMLElement>('.notes-entry')].find((r) => r.dataset.path === focusOn.path)
+    ;(row ?? tree).focus()
+  }, [focusOn])
 
   const folders = useMemo(() => (entries ?? []).filter((e) => e.folder).map((e) => e.path), [entries])
   const isFolder = (path: string) => folders.includes(path)
@@ -200,7 +211,6 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
     if (!r.ok) onError(r.error)
     return r.ok
   }
-  const remember = (label: string, undo: () => Promise<unknown>) => setUndos((u) => pushUndo(u, { label, undo }))
 
   // A collapsed folder opens while something is dragged over it.
   useEffect(() => {
@@ -223,7 +233,8 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
     onMoved(from, to)
     setPicked(to)
     await refresh()
-    if (label) remember(label, () => latest.current.move(to, from))
+    setFocusOn({ path: to })
+    if (label) undos.remember({ label, from: to, to: from })
     return true
   }
 
@@ -237,7 +248,8 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
     onMoved(path, r.value)
     setPicked(null)
     await refresh()
-    if (label) remember(label, () => latest.current.move(r.value, path))
+    setFocusOn({ path: null })
+    if (label) undos.remember({ label, from: r.value, to: path })
   }
 
   /** Takes back a create: silently while it is still empty, else as a Delete that asks and can be undone, so no text is lost. */
@@ -255,9 +267,17 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
     await remove(path, empty ? undefined : `Deleted ${folder ? nameOf(path) : shownName(path)}`)
   }
 
+  /** Takes the name field away; what it was for has the focus again. */
+  function leaveNaming() {
+    const n = namingRef.current
+    if (!n) return
+    setNaming(null)
+    setFocusOn({ path: n.kind === 'rename' ? n.path : null })
+  }
+
   async function commitNaming(value: string) {
     const n = namingRef.current
-    setNaming(null)
+    leaveNaming()
     const name = value.trim()
     if (!n || !name) return
     if (/[\\/]/.test(name)) return onError('A name cannot have / or \\ in it; use Move to… to put it in another folder')
@@ -267,12 +287,14 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
       await refresh()
       setPicked(path)
       onOpen(path, { keep: false })
-      remember(`Created ${shownName(path)}`, () => latest.current.undoCreate(path, false))
+      setFocusOn({ path })
+      undos.remember({ label: `Created ${shownName(path)}`, created: path, folder: false })
     } else if (n.kind === 'folder') {
       const path = joinPath(n.parent, name)
       if (!check(await api.createNoteFolder(path))) return
       await refresh()
-      remember(`Created folder ${name}`, () => latest.current.undoCreate(path, true))
+      setFocusOn({ path })
+      undos.remember({ label: `Created folder ${name}`, created: path, folder: true })
     } else if (n.kind === 'rename') {
       const keepMd = !isFolder(n.path) && /\.md$/i.test(n.path) && !/\.md$/i.test(name)
       const to = joinPath(dirOf(n.path), keepMd ? `${name}.md` : name)
@@ -280,28 +302,16 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
     }
   }
 
-  // Only files added while the tree is there: those from before it was would act on an Undo list it never had.
-  const seenAdded = useRef(filesAdded)
-  useEffect(() => {
-    if (!filesAdded || filesAdded === seenAdded.current) return
-    seenAdded.current = filesAdded
-    for (const path of filesAdded.paths) remember(`Added ${shownName(path)}`, () => latest.current.undoCreate(path, false))
-  }, [filesAdded])
-
-  // Undo runs later, so it uses this render's props and entries, not those of the step's render.
-  const latest = useRef({ move, undoCreate })
-  latest.current = { move, undoCreate }
-
   async function moveInto(path: string, folder: string) {
     const to = movedInto(path, folder)
     if (to) await move(path, to, `Moved ${shownName(path)} to ${folder || 'the Notes folder'}`)
   }
 
   async function undo() {
-    const step = undos.at(-1)
+    const step = undos.last
     if (!step) return
-    setUndos((u) => u.slice(0, -1))
-    await step.undo()
+    undos.take(step)
+    await ('created' in step ? undoCreate(step.created, step.folder) : move(step.from, step.to))
   }
 
   const nameField = (initial: string, depth: number, label: string) => (
@@ -316,7 +326,7 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
           if (e.key === 'Enter') void commitNaming(e.currentTarget.value)
           if (e.key === 'Escape') {
             e.stopPropagation()
-            setNaming(null)
+            leaveNaming()
           }
         }}
         onBlur={(e) => void commitNaming(e.currentTarget.value)}
@@ -340,7 +350,7 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
     }
     await refresh()
   }
-  const rememberAdded = (path: string) => remember(`Added ${shownName(path)}`, () => latest.current.undoCreate(path, false))
+  const rememberAdded = (path: string) => undos.remember(addedStep(path))
   /** Add files here… (#331): main asks for the files and copies them into `folder`; Undo takes each back, as for a drop. */
   async function pickInto(folder: string) {
     const r = await api.pickNoteFiles(folder)
@@ -355,6 +365,8 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
     const path = dragged.current
     dragged.current = null
     setDropTarget(null)
+    // A drop from outside the app: what is done with it is the tree's.
+    if (!box.current!.contains(document.activeElement)) box.current!.focus({ preventScroll: true })
     if (path) void moveInto(path, folder)
     else if (e.dataTransfer.files.length) void copyInto([...e.dataTransfer.files], folder)
   }
@@ -403,6 +415,7 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
       >
         <button
           className="notes-entry"
+          data-path={e.path}
           title={e.folder ? e.path : `${e.path}\n${opens ? 'Click to open it, double-click or Ctrl+click to keep it open. Drag it onto the Map to pin it' : 'Click to open it in its own app'}`}
           aria-current={e.path === current ? 'page' : undefined}
           aria-expanded={e.folder ? !collapsed.has(e.path) : undefined}
@@ -416,11 +429,7 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
           }}
           onClick={(ev) => {
             setPicked(e.path)
-            if (opens) {
-              const keep = ev.ctrlKey || ev.metaKey || ev.detail > 1
-              if (!keep) awaitSecondClick(ev)
-              return onOpen(e.path, { keep })
-            }
+            if (opens) return openOnClick(ev, (how) => onOpen(e.path, how))
             // Once, also on a double click.
             if (!e.folder) return void (ev.detail < 2 && api.openNoteFile(e.path).then(check))
             const next = new Set(collapsed)
@@ -432,7 +441,7 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
           <span className="cut-short">{name}</span>
         </button>
         {opens && (
-          <button className="icon small" aria-label={`Pin ${name} on Map`} title={`Pin on Map\nThen click the Map where ${name} goes. Only you see the pin. Esc cancels.`} onClick={() => onPin(e.path)}>
+          <button className="icon small" aria-label={`Pin ${name} on Map`} disabled={!onPin} title={`Pin on Map\n${onPin ? `Then click the Map where ${name} goes. Only you see the pin. Esc cancels.` : 'Import a Map first'}`} onClick={() => onPin?.(e.path)}>
             <MapPinIcon size={14} />
           </button>
         )}
@@ -440,11 +449,13 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
     )
     if (naming && naming.kind !== 'rename' && e.folder && naming.parent === e.path) rows.push(nameField('', depth + 1, newLabel))
   }
-  const lastUndo = undos.at(-1)
+  const lastUndo = undos.last
 
   return (
     <div
       className="notes-tree-box"
+      ref={box}
+      tabIndex={-1}
       onKeyDown={(e) => {
         // Ctrl+Z in the tree takes back file actions, not the Map's prep edits.
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(e.target as HTMLElement).closest('input')) {
@@ -521,7 +532,10 @@ function NotesTree({ folder, list: { entries, obsidian, refresh }, current, onOp
         <MovePicker
           path={moving}
           folders={folders}
-          onClose={() => setMoving(null)}
+          onClose={() => {
+            setMoving(null)
+            setFocusOn({ path: moving })
+          }}
           onPick={(f) => {
             setMoving(null)
             void moveInto(moving, f)
