@@ -112,18 +112,33 @@ export async function dmPixel(dm: Page, at: { x: number; y: number }): Promise<n
   return (await screenshotRow(shot, dm, 0, 0, 1))[0]
 }
 
-/** The colours of a window at points of its page, from one screenshot decoded on a canvas in `decoder`. */
-export async function pixelsAt(window: Page, decoder: Page, points: { x: number; y: number }[]): Promise<number[][]> {
-  return decoded(await drawnScreenshot(window), decoder, (canvas) =>
+/**
+ * The colours of a window at points of its page, from one screenshot decoded on a canvas in `decoder`, the DM View.
+ * `partOnly` takes only the part the points are in, which on a large window is several times as fast as all of it (#470).
+ * On Linux that sends the page a move from the hidden screen's own cursor, which would move what the mouse drags or aims:
+ * so the DM View is read whole, unless a test that does neither asks for the part.
+ */
+export async function pixelsAt(window: Page, decoder: Page, points: { x: number; y: number }[], { partOnly = window !== decoder } = {}): Promise<number[][]> {
+  const clip = partOnly ? await partWith(window, points) : undefined
+  const { x: left, y: top } = clip ?? { x: 0, y: 0 }
+  return decoded(await drawnScreenshot(window, clip && { clip }), decoder, (canvas) =>
     canvas.evaluate((context, points) => {
       const { width, height } = context.canvas
       const { data } = context.getImageData(0, 0, width, height)
       return points.map((p) => {
-        const i = (Math.floor(p.y) * width + Math.floor(p.x)) * 4
+        const i = (p.y * width + p.x) * 4
         return [data[i], data[i + 1], data[i + 2]]
       })
-    }, points),
+    }, points.map((p) => ({ x: Math.floor(p.x) - left, y: Math.floor(p.y) - top }))),
   )
+}
+
+/** The smallest part of a window with all these page points; undefined for the whole of it, when one lies outside or a page pixel is not one of the screenshot's. */
+async function partWith(window: Page, points: { x: number; y: number }[]) {
+  const size = await window.evaluate(() => ({ width: innerWidth, height: innerHeight, scale: devicePixelRatio }))
+  const [xs, ys] = [points.map((p) => Math.floor(p.x)), points.map((p) => Math.floor(p.y))]
+  const [x, y, right, bottom] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1]
+  return size.scale === 1 && x >= 0 && y >= 0 && right <= size.width && bottom <= size.height ? { x, y, width: right - x, height: bottom - y } : undefined
 }
 
 /** Every colour in part of a window's page, once each, from a screenshot decoded on a canvas in `decoder`. */

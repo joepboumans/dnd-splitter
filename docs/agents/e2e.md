@@ -85,7 +85,8 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
    - **Overlap**: neighbouring boxes are disjoint, and each row is at least as tall as its text, so nothing is clipped.
    - **Every host**: a thing shown in two places (Notes drawer and Item window, DM View and Table View window) is
      checked in both.
-   - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`.
+   - **Canvas**: the Map and Table View window are drawn on a canvas; read their pixels with `e2e/pixels.ts`. On Linux a screenshot
+     of part of the DM View moves the mouse, so take one of the whole window while the mouse drags or aims something.
 4. **Screenshot.** Save one with `E2E_SHOTS` and open the PNG yourself.
 
 Done when every visible change has a looks assertion that goes red when it breaks, and you have looked at its
@@ -107,6 +108,11 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
 - **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window with
   its first model.
+- **An animation**: move the clock it follows instead of waiting it out, with `growthClock` and `textureClock` in
+  `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real wait where a test is about
+  nothing happening.
+- **Pixels on both screens**: assert both on one reading. A reading is the slowest step, the more so the further apart
+  its points are, as `pixelsAt` takes a picture of only the part they are in (#470).
 
 ## Known flaky tests
 
@@ -120,3 +126,7 @@ Any other failure is real.
   beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a drawer opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
+- `mapFillsWindow.spec.ts`: "a Map that opens with the Combat column is fitted clear of the Send box…", once in the PR
+  pipeline (#478): it measures the Send box before that has moved above the Hotbar
+- `notesDrawer.spec.ts`: "unsaved edits survive a move…", once in the PR pipeline (#478): it reads the moved Note's file
+  before that is there, and the error ends the poll
