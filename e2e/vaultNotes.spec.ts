@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { DmViewModel } from '../src/core/types'
+import { IPC } from '../src/shared/api'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
 import { closeVault, dock, hotbar, noteEntry, notesSection, notesTree, noteWindow, openFile, openNote, openNotes, openVault, pickTool, pinOnMap, selectedDetails, sendBox, toolButton, toolOptions, vaultRow, vaultSearch, vaultSection, vaultWindow } from './dmPanels'
 import { clickMap, mapFit, mapFollowed, resizeDm, settled, withApp } from './electronApp'
@@ -914,6 +915,37 @@ test('Ctrl+Z right after an action of the tree takes that back, whatever it was,
       await there('Bob.md', true)
       await dm.keyboard.press('Control+z')
       await dm.waitForTimeout(200)
+      expect((await modelNow(dm)).tokens).toHaveLength(1)
+    }),
+  ))
+
+test('the tree keeps the focus after an action also when the Notes folder is listed again meanwhile, so Ctrl+Z is still the tree’s (#399)', () =>
+  withNotes({ 'Bob.md': '# Bob\n' }, (folder) =>
+    withApp(async (app, dm) => {
+      await setFolder(dm, folder)
+      await importMap(dm)
+      await openNotes(dm)
+      await selectedGoblin(dm, { x: 105, y: 105 })
+      // A slow disk, and the word that the list changed comes after the rename's own answer: its list is then not the last one asked for.
+      await app.evaluate(({ ipcMain, BrowserWindow }, { list, changed, folder }) => {
+        const windows = BrowserWindow.getAllWindows()
+        let first = true
+        ipcMain.removeHandler(list)
+        ipcMain.handle(list, async () => {
+          if (first) setTimeout(() => windows.forEach((w) => w.webContents.send(changed)), 50)
+          first = false
+          const { readdirSync } = process.getBuiltinModule('node:fs')
+          await new Promise((done) => setTimeout(done, 300))
+          return { ok: true, value: readdirSync(folder).filter((name) => !name.startsWith('.')).map((path) => ({ path, folder: false })) }
+        })
+      }, { list: IPC.listNotes, changed: IPC.notesListChanged, folder })
+      await noteEntry(dm, 'Bob').click()
+      await dm.keyboard.press('F2')
+      await dm.keyboard.type('Robert')
+      await dm.keyboard.press('Enter')
+      await expect(noteEntry(dm, 'Robert')).toBeFocused()
+      await dm.keyboard.press('Control+z')
+      await expect.poll(() => existsSync(join(folder, 'Bob.md'))).toBe(true)
       expect((await modelNow(dm)).tokens).toHaveLength(1)
     }),
   ))

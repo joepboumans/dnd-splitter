@@ -12,7 +12,7 @@ interface Listed {
 export interface NotesList extends Listed {
   /** Every file in the Notes folder: null until listed, none while it can't be. */
   paths: string[] | null
-  /** Lists the Notes folder again. */
+  /** Lists the Notes folder again; done once a list asked for then or later is in. */
   refresh: () => Promise<void>
 }
 
@@ -25,13 +25,18 @@ export function useNotesList(folder: string | null, shown: boolean): NotesList {
   const [listed, setListed] = useState<Listed>({ entries: null, error: null, obsidian: false })
   /** Counts the lists asked for: only the last one's answer is taken. */
   const asked = useRef(0)
-  const refresh = useCallback(async () => {
+  const last = useRef<Promise<void>>()
+  const refresh = useCallback(() => {
     const mine = ++asked.current
-    const [r, obsidian] = await Promise.all([api.listNotes(), api.isObsidianVault()])
-    if (mine !== asked.current) return
-    const next: Listed = { entries: r.ok ? r.value : null, error: r.ok ? null : r.error, obsidian: obsidian.ok && obsidian.value }
-    // The same list stays the same object, so nothing is drawn again.
-    setListed((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
+    const list = async () => {
+      const [r, obsidian] = await Promise.all([api.listNotes(), api.isObsidianVault()])
+      // Overtaken, by the word that the list changed for one: who waits for this list waits for that one, or would go on with the old rows.
+      if (mine !== asked.current) return last.current
+      const next: Listed = { entries: r.ok ? r.value : null, error: r.ok ? null : r.error, obsidian: obsidian.ok && obsidian.value }
+      // The same list stays the same object, so nothing is drawn again.
+      setListed((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next))
+    }
+    return (last.current = list())
   }, [])
   useEffect(() => {
     if (!shown) return
