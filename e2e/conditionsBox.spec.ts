@@ -31,7 +31,7 @@ test('the Conditions box opens beside a Combat Tracker rowâ€™s + or the Detailsâ
     await expect(dm.locator('.map-host canvas')).toBeVisible()
     const { row } = await fight(dm)
 
-    // A row's + keeps its space, showing on hover, selection or keyboard focus.
+    // A row's + shows on hover, selection or keyboard focus.
     const plus = row('Goblin 2').getByRole('button', { name: 'Add a Condition to Goblin 2' })
     await expect(plus).toHaveAttribute('title', 'Add a Condition to Goblin 2')
     await dm.mouse.move(5, 5)

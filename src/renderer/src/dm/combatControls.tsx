@@ -1,7 +1,7 @@
 // The small controls the Combat Tracker's rows and the Details share (ADR-0013, ADR-0015): HP box, initiative,
 // HP readout, health toggle, reaction and legendary pips, saves, the Lair's lists. Every change here is live and undoable.
 import { EyeIcon, EyeSlashIcon, HandshakeIcon, UserIcon, XIcon } from '@phosphor-icons/react'
-import { createContext, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { createContext, Fragment, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { DEFAULT_PC_COLOUR, type HealthDescription, parseHpChange, type Hp, type Save } from '../../../core/combat'
 import { formatBonus } from '../../../core/library'
 import type { CombatantView, CombatView, DmViewModel, LairActionView, LairView } from '../../../core/types'
@@ -190,10 +190,10 @@ export function SavesLine({ saves }: { saves: Save[] }) {
   return (
     <p className="saves-line small" aria-label="Saving throws">
       {saves.map((s, i) => (
-        <span key={s.ability}>
+        <Fragment key={s.ability}>
           {i > 0 && ' · '}
-          {s.proficient ? <strong>{`${SAVE_NAMES[s.ability]} ${formatBonus(s.bonus)}`}</strong> : `${SAVE_NAMES[s.ability]} ${formatBonus(s.bonus)}`}
-        </span>
+          <span className="save">{s.proficient ? <strong>{`${SAVE_NAMES[s.ability]} ${formatBonus(s.bonus)}`}</strong> : `${SAVE_NAMES[s.ability]} ${formatBonus(s.bonus)}`}</span>
+        </Fragment>
       ))}
     </p>
   )

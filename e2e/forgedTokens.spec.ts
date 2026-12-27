@@ -1,7 +1,7 @@
 // The Forged look of Tokens (#426): a dark disc with its colour in a band, a pointed turn ring and selection brackets.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { Point } from '../src/core/types'
-import { selectedDetails, toolButton } from './dmPanels'
+import { selectedDetails, toolButton, detailsTab } from './dmPanels'
 import { followSends, mapFollowed, openNarrowCombatTracker, panClear, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { combatantsOf, dark, dispatch, hex, is as isNear, onScreen, pictureRound, rgb, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
@@ -150,7 +150,7 @@ const CONDITIONS = ['restrained', 'prone', 'poisoned', 'blinded', 'grappled', 'c
 const select = async (dm: Page, centre: Point) => {
   const [at] = await onScreen(dm, [centre])
   await dm.mouse.click(at.x, at.y)
-  await expect(selectedDetails(dm)).toContainText('Ogre 1')
+  await expect(detailsTab(dm).or(selectedDetails(dm).getByRole('heading', { level: 2 }))).toContainText('Ogre 1')
   // The Details opened over the Map (#383). Here the Turn box and the Details, which have a Token's colours, are out of
   // every picture of the Token.
   await panClear(dm, centre.x, centre.y, { x: 960, y: 565 })

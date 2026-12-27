@@ -25,7 +25,7 @@ function render(combat: CombatView | null): { header: string; foot: string } {
       onStartCombat: noop,
       onPcFromSheet: async () => {},
       onGroup: noop,
-      canGroup: false,
+      canGroup: false, detailsShow: false,
       onClose: noop,
     }),
   )

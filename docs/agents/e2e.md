@@ -59,10 +59,18 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 - **The floating frame's pictures** are the same for the DM View's fixed panels: every place, Combat with 8 Combatants, each tool's
   options, the Send box, an empty Project and the guided tour, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/floatingFramePictures.spec.ts` (2 minutes).
+- **The Combat column's pictures** are the same for a dragon's, a PC's, the Lair's and a Group member's turn, a selected Token,
+  many Conditions, the closed tracker and the column at its widest, at both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/combatColumnPictures.spec.ts` (1 minute). When you add a part to the
+  column, add a picture of it.
 - **The Turn Order Strip's pictures** are the same for the Strip on the Table View window: fights of 5, 14 and 20
   Combatants and one with Groups, on every edge, flipped, upright and turned:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/turnOrderStripPictures.spec.ts` (2 minutes). When you change what a
   card shows, put it on one of its fighters.
+
+- **The Character Sheet's pictures** are the same for a PC's Character Sheet in the Details: a PC with a full sheet, one without and
+  one whose PDF changed, in and out of Combat, at both sizes with the column 340 px wide:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
 
 ## Writing a UI test
 

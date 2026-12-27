@@ -1,4 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import type { FoldingSection } from '../src/core/turnFolds'
+import type { TurnBoxSection } from '../src/core/turnBox'
+import type { SheetFold } from '../src/renderer/src/dm/useSheetFolds'
 import type { ResizablePanel } from '../src/shared/panelWidths'
 
 // Where things are on the DM View: the one file that names the Hotbar, the Dock and what opens under it, the drawers and the
@@ -142,24 +145,67 @@ export async function selectFirstEffectMarker(dm: Page, label: string): Promise<
 
 // ---- The Combat column
 
-/** The panel on the left: the Combat Tracker, and under it the Turn box or the Details. */
+/** The panel on the left: the Combat Tracker, or during Combat the Turn bar when that is closed, and under it the Turn box or the Details. */
 export const combatColumn = (dm: Page): Locator => dm.getByRole('region', { name: 'Combat column', exact: true })
 /** The card in it that has the panel's look. */
 export const combatColumnCard = (dm: Page): Locator => dm.locator('.combat-column-card')
 /** Its right edge, which the DM drags. */
 export const combatColumnResizer = (dm: Page): Locator => dm.getByRole('separator', { name: 'Resize the Combat column' })
 
-/** The Turn box: there during Combat while nothing with Details is selected. */
+/** The Turn box: there during Combat with the Combat Tracker open, while the turn's tab is open or nothing with Details is selected. */
 export const turnBox = (dm: Page): Locator => dm.getByRole('region', { name: 'Turn box', exact: true })
+/** A section of it. Traits, Legendary and Lair fold to their bar (#390). */
+export const turnSection = (dm: Page, name: TurnBoxSection['title']): Locator => turnBox(dm).getByRole('region', { name, exact: true })
+/** The button on the bar of a section that folds: its name, how many lines it has, and `aria-expanded`. */
+export const turnSectionBar = (dm: Page, name: FoldingSection): Locator => turnSection(dm, name).locator('h4 button[aria-expanded]')
+/** Opens a section that is folded, and returns it. */
+export async function openTurnSection(dm: Page, name: FoldingSection): Promise<Locator> {
+  const bar = turnSectionBar(dm, name)
+  await expect(bar).toBeVisible()
+  if ((await bar.getAttribute('aria-expanded')) !== 'true') await bar.click()
+  await expect(bar).toHaveAttribute('aria-expanded', 'true')
+  return turnSection(dm, name)
+}
 
-/** The Details of the selected Token, PC or Lair; open while there is one. */
+/** The small bar that is left during Combat with the Combat Tracker closed: whose turn it is, Previous and Next turn. */
+export const turnBar = (dm: Page): Locator => dm.getByRole('region', { name: 'Turn bar', exact: true })
+
+/** The Details of the selected Token, PC or Lair; open while there is one, unless the turn's tab is. */
 export const selectedDetails = (dm: Page): Locator => dm.getByRole('region', { name: 'Details', exact: true })
+
+/** The tabs under the Combat Tracker: there during Combat while something with Details is selected (#391). */
+export const combatTabs = (dm: Page): Locator => dm.getByRole('tablist', { name: 'Turn and Details', exact: true })
+/** The active Combatant's, which shows the Turn box. */
+export const turnTab = (dm: Page): Locator => combatTabs(dm).getByRole('tab').first()
+/** What is selected, which shows its Details. */
+export const detailsTab = (dm: Page): Locator => combatTabs(dm).getByRole('tab').last()
+/** The ✕ that deselects: on the Details' tab, or in their own title without tabs. */
+export const clearSelection = (dm: Page): Locator => combatColumn(dm).getByRole('button', { name: 'Clear selection' })
+
+/** The bar in the Details that folds the name, colour, hide, delete and move during Combat; not there outside it. */
+export const detailsFold = (dm: Page): Locator => selectedDetails(dm).locator('.details-fold')
+/** Opens it when it is folded. */
+export async function unfoldDetails(dm: Page): Promise<void> {
+  if ((await detailsFold(dm).getAttribute('aria-expanded')) !== 'true') await detailsFold(dm).click()
+  await expect(detailsFold(dm)).toHaveAttribute('aria-expanded', 'true')
+}
 
 /** The box the Details are in, which has their width and scrolls. */
 export const selectedDetailsBox = (dm: Page): Locator => dm.locator('.details')
 
+/** A section of the Character Sheet in a PC's Details, which folds to a bar (#393). */
+export type SheetSectionName = Exclude<SheetFold, 'Can prepare'>
+export const sheetSection = (dm: Page, name: SheetSectionName): Locator => selectedDetails(dm).getByRole('article').getByRole('region', { name, exact: true })
+/** The button on its bar: its name, how many there are in it, and `aria-expanded`. */
+export const sheetSectionBar = (dm: Page, name: SheetSectionName): Locator => sheetSection(dm, name).locator('h4 button[aria-expanded]')
+/** Opens a section that is folded, and returns it. */
+export async function openSheetSection(dm: Page, name: SheetSectionName): Promise<Locator> {
+  await opened(sheetSectionBar(dm, name), sheetSection(dm, name).locator(':scope > :not(h4)'))
+  return sheetSection(dm, name)
+}
+
 /** Makes the Details `width` px wide, open or not, as dragging the Combat column's edge does. */
-export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'combatTracker', width)
+export const setDetailsWidth = (dm: Page, width: number): Promise<void> => setWidth(dm, 'combatColumn', width)
 
 // ----
 

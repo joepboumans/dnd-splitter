@@ -3,7 +3,7 @@
 // usePanelArrangement.ts holds it, App.tsx draws it.
 import { DEFAULT_NOTES_PANE, type NotesPane } from '../../../shared/notesPane'
 import { DEFAULT_PANEL_WIDTHS, maxPanelWidth, MIN_PANEL_WIDTH, notesDrawerWidth, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
-import { MARGIN, OPTIONS_ROOM } from './hotbarPlace'
+import { HOTBAR_WIDTH, MARGIN, OPTIONS_ROOM } from './hotbarPlace'
 
 /** The drawers the Dock opens (ADR-0033); the Notes can also float. */
 export type Drawer = 'library' | 'notes'
@@ -120,7 +120,8 @@ const COLUMN_EDGES = 12
 
 /**
  * How wide each panel can be at most in a `windowWidth` wide window with `room` px right of the Combat column, so none covers
- * another: what is under the Dock leaves a tool's options their room, and the column leaves room for the least of both.
+ * another: what is under the Dock leaves a tool's options their room, and the column ends just before the Hotbar in the middle of
+ * the window, which leaves more than the least of both.
  */
 export function widestPanels(windowWidth: number, room: number): PanelWidths {
   const within = (panel: ResizablePanel, most: number) => Math.max(MIN_PANEL_WIDTH, Math.min(maxPanelWidth(panel), most))
@@ -129,7 +130,7 @@ export function widestPanels(windowWidth: number, room: number): PanelWidths {
     rightPanel: within('rightPanel', under),
     libraryDrawer: within('libraryDrawer', under),
     notesDrawer: within('notesDrawer', under),
-    combatTracker: within('combatTracker', windowWidth - COLUMN_EDGES - MIN_PANEL_WIDTH - MARGIN - OPTIONS_ROOM),
+    combatColumn: within('combatColumn', Math.floor((windowWidth - HOTBAR_WIDTH) / 2 - MARGIN - COLUMN_EDGES)),
   }
 }
 
@@ -141,5 +142,5 @@ export function shownWidths({ widths }: PanelArrangement, windowWidth: number, r
   const chosen = { ...widths, notesDrawer: notesDrawerWidth(widths.notesDrawer, windowWidth) }
   const widest = widestPanels(windowWidth, room)
   const shown = (panel: ResizablePanel) => Math.min(chosen[panel], widest[panel])
-  return { rightPanel: shown('rightPanel'), libraryDrawer: shown('libraryDrawer'), notesDrawer: shown('notesDrawer'), combatTracker: shown('combatTracker') }
+  return { rightPanel: shown('rightPanel'), libraryDrawer: shown('libraryDrawer'), notesDrawer: shown('notesDrawer'), combatColumn: shown('combatColumn') }
 }

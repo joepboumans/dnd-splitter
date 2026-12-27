@@ -1,11 +1,12 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { bottom, box, right } from './boxes'
-import { combatColumn, combatColumnResizer, selectedDetails, selectedDetailsBox, turnBox } from './dmPanels'
+import { combatColumn, combatColumnResizer, combatTabs, detailsTab, openTurnSection, selectedDetails, selectedDetailsBox, turnBar, turnBox } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen } from './pixels'
 import { solidPng } from './pngFixture'
 
-// One panel on the left holds the Combat Tracker and, under it, the Turn box or the Details of what is selected (#384, ADR-0038).
+// One panel on the left holds the Combat Tracker and, under it, the Turn box or the Details of what is selected, with a tab each while
+// there are both (#384, #391, ADR-0038).
 
 const shots = process.env.E2E_SHOTS
 const SIZES = [[1280, 800], [1910, 1070]] as const
@@ -53,9 +54,10 @@ async function turnTo(dm: Page, name: string) {
   await expect(who(dm)).toContainText(name)
 }
 
-/** The tracker with its turn buttons, then `lower`, fill one panel inside the window, and the Map tabs start right of it. */
+/** The tracker with its turn buttons, the tabs while something is selected, then `lower`, fill one panel inside the window, and the Map tabs start right of it. */
 async function expectColumn(dm: Page, lower: Locator) {
   const [column, top, foot, under, strip] = await Promise.all([combatColumn(dm), tracker(dm), dm.locator('.tracker-foot'), lower, tabs(dm)].map(box))
+  const between = (await combatTabs(dm).count()) ? (await box(combatTabs(dm))).height : 0
   const height = await dm.evaluate(() => innerHeight)
   expect(column.x, 'at the left edge').toBe(10)
   expect(column.y, 'top').toBeGreaterThan(0)
@@ -65,7 +67,7 @@ async function expectColumn(dm: Page, lower: Locator) {
     expect(right(column) - right(part), 'right edge').toBeCloseTo(1, 0)
   }
   expect(Math.abs(bottom(foot) - bottom(top)), 'the turn buttons end the tracker').toBeLessThan(1)
-  expect(Math.abs(under.y - bottom(top)), 'under the turn buttons').toBeLessThan(1)
+  expect(Math.abs(under.y - bottom(top) - between), 'under the turn buttons').toBeLessThan(1)
   expect(Math.abs(bottom(column) - bottom(under)), 'nothing under it').toBeLessThan(2)
   expect(strip.x - right(column), 'Map tabs').toBeGreaterThan(0)
   expect(strip.x - right(column), 'Map tabs').toBeLessThan(20)
@@ -79,7 +81,7 @@ for (const size of SIZES)
       await turnTo(dm, 'Dragon 1')
       await expect(selectedDetails(dm)).toHaveCount(0)
       await expectColumn(dm, turnBox(dm))
-      await expect(combatColumn(dm)).toHaveCSS('width', '442px')
+      await expect(combatColumn(dm)).toHaveCSS('width', '342px')
       const card = combatColumn(dm).locator('.combat-column-card')
       await expect(card).toHaveCSS('border-radius', '12px')
       await expect(card).toHaveCSS('background-color', PANEL)
@@ -89,7 +91,7 @@ for (const size of SIZES)
 
       // A row: its Details, in the same place and as wide.
       await row(dm, 'Rat 2').locator('.row-name').click()
-      await expect(selectedDetails(dm)).toContainText('Rat 2')
+      await expect(detailsTab(dm)).toHaveText('Rat 2')
       await expect(turnBox(dm)).toHaveCount(0)
       await expectColumn(dm, selectedDetailsBox(dm))
       expect(await selectedDetailsBox(dm).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
@@ -101,7 +103,7 @@ for (const size of SIZES)
       const before = await active()
       await dm.keyboard.press('n')
       await expect.poll(active).not.toBe(before)
-      await expect(selectedDetails(dm).getByRole('heading', { level: 2 })).toContainText('Rat 2')
+      await expect(detailsTab(dm)).toHaveText('Rat 2')
       await expect(row(dm, 'Rat 2')).toHaveClass(/selected/)
 
       // Esc brings the Turn box back, at the turn it is now.
@@ -116,7 +118,7 @@ for (const size of SIZES)
       await mapFollowed(dm)
       const [token] = await onScreen(dm, [{ x: 600, y: 200 }])
       await dm.mouse.click(token.x, token.y)
-      await expect(selectedDetails(dm)).toContainText('Dragon 1')
+      await expect(detailsTab(dm)).toHaveText('Dragon 1')
       await expect(turnBox(dm)).toHaveCount(0)
       const [empty] = await onScreen(dm, [{ x: 900, y: 425 }])
       await dm.mouse.click(empty.x, empty.y)
@@ -132,8 +134,10 @@ for (const size of SIZES)
       await dispatch(dm, { type: 'startCombat' })
       const lines = turnBox(dm).locator('.turn-lines')
 
-      // Both too long: half each, each with its own scroll.
+      // Both too long, with every section open: half each, each with its own scroll.
       await turnTo(dm, 'Dragon 1')
+      for (const name of ['Traits', 'Legendary', 'Lair'] as const) await openTurnSection(dm, name)
+      await lines.evaluate((e) => e.scrollTo(0, 0))
       expect(await scrolls(lines)).toBe(true)
       expect(await scrolls(tracker(dm))).toBe(true)
       await expectColumn(dm, turnBox(dm))
@@ -156,11 +160,11 @@ for (const size of SIZES)
       await row(dm, 'Dragon 1').locator('.row-name').click()
       await expect(selectedDetails(dm)).toBeVisible()
       expect(await scrolls(selectedDetailsBox(dm))).toBe(true)
-      expect(Math.abs((await box(selectedDetailsBox(dm))).height - under.height)).toBeLessThan(3)
+      expect(Math.abs((await box(selectedDetailsBox(dm))).height - (await box(tracker(dm))).height), 'half each of what the tabs leave').toBeLessThan(3)
 
       // A PC without a sheet has short ones: no scroll, no empty room, and the turn order gets the rest.
       await row(dm, 'Aria').locator('.row-name').click()
-      await expect(selectedDetails(dm)).toContainText('Aria')
+      await expect(detailsTab(dm)).toHaveText('Aria')
       const short = await box(selectedDetailsBox(dm))
       expect(await scrolls(selectedDetailsBox(dm))).toBe(false)
       expect(bottom(short) - bottom(await box(selectedDetails(dm)))).toBeLessThan(3)
@@ -210,7 +214,7 @@ test('the Map tabs stand right of the Combat column, and at the left edge while 
     expect(await atLeftEdge()).toBe(true)
     await shot(dm, 'closed')
 
-    // With the tracker closed a selected Token still shows its Details, and Combat its Turn box: the column is only that.
+    // With the tracker closed a selected Token still shows its Details, and Combat whose turn it is: the column is only that.
     await dm.mouse.click(token.x, token.y)
     await expect(selectedDetails(dm)).toContainText('Dragon 1')
     await expect(tracker(dm)).toHaveCount(0)
@@ -221,7 +225,8 @@ test('the Map tabs stand right of the Combat column, and at the left edge while 
     await expect(combatColumn(dm)).toHaveCount(0)
     expect(await atLeftEdge()).toBe(true)
     await dispatch(dm, { type: 'startCombat' })
-    await expect(turnBox(dm)).toBeVisible()
+    await expect(turnBar(dm)).toBeVisible()
+    await expect(turnBox(dm)).toHaveCount(0)
     await expect(tracker(dm)).toHaveCount(0)
     expect(await beside()).toBe(true)
 
@@ -229,11 +234,11 @@ test('the Map tabs stand right of the Combat column, and at the left edge while 
     const width = (await box(combatColumn(dm))).width
     const handle = await box(combatColumnResizer(dm))
     expect(Math.abs(handle.x + handle.width / 2 - right(await box(combatColumn(dm))))).toBeLessThan(3)
-    await dm.mouse.move(handle.x + handle.width / 2, handle.y + 60)
+    await dm.mouse.move(handle.x + handle.width / 2, handle.y + 20)
     await dm.mouse.down()
-    await dm.mouse.move(handle.x + handle.width / 2 - 100, handle.y + 60, { steps: 4 })
+    await dm.mouse.move(handle.x + handle.width / 2 - 50, handle.y + 20, { steps: 4 })
     await dm.mouse.up()
-    await expect.poll(async () => (await box(combatColumn(dm))).width).toBeCloseTo(width - 100, 0)
+    await expect.poll(async () => (await box(combatColumn(dm))).width).toBeCloseTo(width - 50, 0)
     expect(await beside()).toBe(true)
   }))
 
@@ -249,7 +254,7 @@ test('in Combat at 1280x800 with every panel at its first width, a row click bri
     await dm.mouse.up({ button: 'right' })
     for (const [name, at] of [['Rat 1', { x: 425, y: 625 }], ['Rat 3', { x: 525, y: 625 }]] as const) {
       await row(dm, name).locator('.row-name').click()
-      await expect(selectedDetails(dm)).toContainText(name)
+      await expect(detailsTab(dm)).toHaveText(name)
       await expect.poll(async () => {
         const [{ x, y }] = await onScreen(dm, [at])
         return dm.evaluate(([x, y]) => [[-12, 0], [12, 0], [0, -12], [0, 12]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.matches('.map-host canvas')), [x, y])

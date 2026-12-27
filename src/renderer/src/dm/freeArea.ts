@@ -14,6 +14,9 @@ export const FIT_ROOM = 280
 /** The least room to bring a Token into sight in: about one Token. */
 export const SIGHT_ROOM = 40
 
+/** The Combat column with the Combat Tracker closed and no Details: one low bar at the top, with the Map free under it. */
+const ONLY_TURN_BAR = ':has(.turn-bar:only-child)'
+
 /**
  * The panels that take room, the most important first: a later one is left out when it would leave less than asked for. The Send
  * box is one only where it stands above the Hotbar; beside it, it is in a corner.
@@ -21,10 +24,11 @@ export const SIGHT_ROOM = 40
 const FIXED_PANELS: { at: string; edge: Cover['edge'] }[] = [
   { at: '.map-tabs', edge: 'top' },
   { at: '.dock', edge: 'top' },
+  { at: `.combat-column${ONLY_TURN_BAR}`, edge: 'top' },
   { at: '.hotbar', edge: 'bottom' },
   { at: '.map-gap:has(+ .hotbar-place:not(.beside)) .send-box-stack', edge: 'bottom' },
   { at: '.under-dock', edge: 'right' },
-  { at: '.combat-column', edge: 'left' },
+  { at: `.combat-column:not(${ONLY_TURN_BAR})`, edge: 'left' },
 ]
 /** Boxes that take no room but can still lie over a Token: the Send box with its warnings, and a tool's options or a Map box. */
 const LOOSE_BOXES = ['.send-box-stack', '.above-hotbar']

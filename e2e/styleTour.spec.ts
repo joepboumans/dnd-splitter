@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeNotes, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions, readUnsent, sendBox } from './dmPanels'
+import { areasList, closeNotes, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, fileDialog, helpDialog, libraryDrawer, notesDrawer, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, tableViewSettingsDialog, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -301,6 +301,9 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
   const turnBox = dm.getByRole('region', { name: 'Turn box' })
   await stop('combat', turnBox, stay, stay)
   await stop('turn-box-full-text', turnBox.getByRole('dialog'), () => turnBox.locator('.turn-line-text').first().click())
+  await stop('turn-bar', turnBar(dm), () => panelButton(dm, 'Combat Tracker').click(), () => panelButton(dm, 'Combat Tracker').click())
+  await stop('combat-tab-details', detail, () => row('Goblin 1').click(), stay)
+  await stop('combat-tab-turn', turnBox, () => turnTab(dm).click(), () => detailsTab(dm).click())
   await stop('conditions-box', dialog('Add a Condition to Goblin 1'), async () => {
     if (!(await detail.isVisible())) await row('Goblin 1').click()
     await openConditionsBox(dm, 'Goblin 1')
@@ -342,6 +345,7 @@ part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder,
     await pickFile(app, pdf)
     await detail.getByRole('button', { name: 'Import sheet…' }).click()
   }, stay)
+  await sheet.getByRole('button', { name: /^Spells/ }).click()
   for (const [name, part] of [
     ['character-sheet', sheet.getByRole('heading', { name: 'Brannor Vale' })],
     ['character-sheet-spells', sheet.getByRole('region', { name: 'Spells' })],
