@@ -482,8 +482,8 @@ Notes folder. One Note can be pinned more than once.
 _Avoid_: Marker (which is for Effect Markers), bookmark
 
 **Item window**:
-A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions or Condition,
-and edits it there. It can also show a PC's Character Sheet, only to read, which is no item of the Vault. A row of the Vault window,
+A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions, Condition, Feature Template or
+Marker Texture, and edits it there. It can also show a PC's Character Sheet, only to read, which is no item of the Vault. A row of the Vault window,
 a Note Pin, Search all, a Library reference or, for a Character Sheet, Open sheet in the PC's Details opens it. It is either the Reading window or kept open;
 an item is open in one window at a time. A new one opens right under the Vault window when that folded for it, else in a free spot, where it covers no other window, the Vault window or a fixed panel,
 smaller if needed; only when nothing fits does it overlap. It always shows whole in the DM View, below the Dock.
