@@ -1,6 +1,7 @@
 import type { LibraryKind } from '../../../core/libraryRefs'
 import { inTrash } from '../../../core/notePins'
-import type { Point } from '../../../core/types'
+import type { Point, Rect } from '../../../core/types'
+import { freeSpot, type Room } from './freeSpot'
 import { EMPTY_HISTORY, currentNote, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 
 /** Where to scroll an opened Note: a heading by name, or a line (from 1) the search found. */
@@ -10,11 +11,6 @@ interface Size {
   width: number
   height: number
 }
-
-const DEFAULT_SIZE: Size = { width: 440, height: 360 }
-
-/** The room a new Item window takes in the Map host: its size and a margin. */
-export const ITEM_WINDOW_ROOM: Size = { width: DEFAULT_SIZE.width + 20, height: DEFAULT_SIZE.height + 20 }
 
 /** A Library item an Item window shows (#337). */
 export interface LibraryItem {
@@ -54,21 +50,16 @@ export const topItemWindow = (ws: ItemWindow[]): ItemWindow | undefined => ws.fi
 /** The DM used window `id`: it comes on top. */
 export const focusItemWindow = (ws: ItemWindow[], id: number): ItemWindow[] => (topItemWindow(ws)?.id === id ? ws : toFront(ws, id))
 
-/** `at`, or moved down and to the right past every open window's corner, so a new window never hides one exactly. */
-function cascade(ws: ItemWindow[], at: Point): Point {
-  let next = at
-  while (ws.some((w) => Math.abs(w.at.x - next.x) < 10 && Math.abs(w.at.y - next.y) < 10)) next = { x: next.x + 30, y: next.y + 30 }
-  return next
-}
-
 const shows = (w: ItemWindow, what: OpenItem) => ('path' in what ? !w.item && currentNote(w.history) === what.path : w.item?.kind === what.kind && w.item.id === what.id)
 
 /** The window that shows `path`, other than window `than`. */
 const otherWindowOf = (ws: ItemWindow[], path: string | null, than: number): ItemWindow | undefined => (path === null ? undefined : ws.find((w) => w.id !== than && shows(w, { path })))
 
 export interface OpenHow {
-  /** Where a new window goes; one already there moves it down and to the right. */
-  at: Point
+  /** What a new window has to fit in; it opens in a free spot there (`freeSpot`, #395). */
+  room: Room
+  /** What it is opened from, which it leaves in sight: a Note Pin's box. */
+  from?: Rect
   /** Open it in a window that is kept open. */
   keep?: boolean
   /** The heading or line to scroll a Note to. */
@@ -80,21 +71,22 @@ export interface OpenHow {
 /**
  * Opens an item (#394). One window per item: one already open comes to the front, and stays kept or not unless `keep`. Else
  * the item replaces the Reading window's, at its place and size. With `keep`, or without a Reading window, it opens in a
- * new window at `at`; a Reading window with unsaved edits stays as it is, kept open from then on.
+ * new window in a free spot; a Reading window with unsaved edits stays as it is, kept open from then on.
  */
-export function openItemWindow(ws: ItemWindow[], what: OpenItem, { at, keep = false, target, unsaved }: OpenHow): ItemWindow[] {
+export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep = false, target, unsaved }: OpenHow): ItemWindow[] {
   const scroll = target && { heading: target }
   const open = ws.find((w) => shows(w, what))
   if (open) return toFront(ws, open.id, { ...scroll, kept: open.kept || keep })
   const reading = keep ? undefined : ws.find((w) => !w.kept)
   const replaced = reading && !unsaved?.has(reading.id) ? reading : undefined
+  const { x, y, width, height } = replaced ? { ...replaced.at, ...replaced.size } : freeSpot(room, ws.map((w) => ({ ...w.at, ...w.size })), from)
   const opened: ItemWindow = {
     // A replaced window's successor is a new one, so nothing of the last item (its scroll, its Edit) stays in it.
     id: Math.max(0, ...ws.map((w) => w.id)) + 1,
     ...('path' in what ? { history: openInHistory(EMPTY_HISTORY, what.path) } : { history: EMPTY_HISTORY, item: { kind: what.kind, id: what.id } }),
     kept: keep,
-    at: replaced?.at ?? cascade(ws, at),
-    size: replaced?.size ?? DEFAULT_SIZE,
+    at: { x, y },
+    size: { width, height },
     z: topZ(ws) + 1,
     ...scroll,
   }

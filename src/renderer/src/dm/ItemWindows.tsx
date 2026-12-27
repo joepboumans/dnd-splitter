@@ -32,6 +32,7 @@ import {
   type OpenHow,
   type OpenItem,
 } from './itemWindowList'
+import { roomNow } from './freeArea'
 import { useKeptFocus } from './keptFocus'
 import { closeLinkPreview } from './noteEmbeds'
 import { useHistoryInput } from './useHistoryInput'
@@ -66,9 +67,9 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   const leave = useCallback(async () => !unsaved.current.size || leaveUnsaved(ask, UNSAVED, saveAll([...unsaved.current.values()])), [ask])
   const windowsRef = useRef(windows)
   windowsRef.current = windows
-  const open = useCallback((what: OpenItem, how: Omit<OpenHow, 'unsaved'>) => {
-    const edited = new Set(unsaved.current.keys())
-    setWindows((ws) => openItemWindow(ws, what, { ...how, unsaved: edited }))
+  const open = useCallback((what: OpenItem, how: Omit<OpenHow, 'unsaved' | 'room'>) => {
+    const [edited, room] = [new Set(unsaved.current.keys()), roomNow()]
+    setWindows((ws) => openItemWindow(ws, what, { ...how, room, unsaved: edited }))
   }, [])
   /** Closes the windows `picked` picks; one with unsaved edits asks first. False when the DM keeps it. */
   const closeWhere = useCallback(
@@ -330,8 +331,8 @@ function NoteWindowBox({ win, folder, paths, state, onError, onCreated, onFilesA
           <span className="notes-header-fill" />
           {headerActions?.(current)}
           {!isImagePath(current) && (
-            <button className="primary small" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
-              <FloppyDiskIcon size={14} /> Save
+            <button className="primary small" aria-label="Save" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
+              <FloppyDiskIcon size={14} /> <span className="save-label">Save</span>
             </button>
           )}
         </>
@@ -353,7 +354,7 @@ function NoteWindowBox({ win, folder, paths, state, onError, onCreated, onFilesA
               onChange={setDraft}
               onSave={() => void save()}
               onFollowLink={(path, name) => void navigate((h) => openInHistory(h, path), name ? { name } : undefined)}
-              onFollowLinkInNew={(path, name) => state.open({ path }, { at: { x: win.at.x + 30, y: win.at.y + 30 }, keep: true, target: name ? { name } : undefined })}
+              onFollowLinkInNew={(path, name) => state.open({ path }, { keep: true, target: name ? { name } : undefined })}
               onCreateNote={(path) =>
                 void api.createNote(path).then(async (r) => {
                   if (!r.ok) return onError(r.error)
