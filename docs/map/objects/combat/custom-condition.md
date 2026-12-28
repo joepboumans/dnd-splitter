@@ -23,12 +23,13 @@ unique ignoring case.
 ## Shape
 
 - `CustomCondition`: `name`, `description?`, `icon?` (a [Condition Icon](../library/condition-icon.md) id).
-- `customConditionKey`: trimmed, lower case.
+- `customConditionKey`: trimmed, lower case. `takenConditionName` says why a new one cannot have a name: a 5e condition or
+  a saved one has it.
 - Library: `readCustomConditions`, `add` / `update` / `deleteCustomCondition`, `mergeCustomConditions`; edits take
   and return the file text, keeping unknown fields.
 - Session: `customConditions()` builds the Project's copy from the chips; `forgetCustomCondition`.
 
-Citations: `src/core/conditions.ts:48`, `:59`; `src/core/libraryCustomConditions.ts:23`, `:51`, `:85`;
+Citations: `src/core/conditions.ts:48`, `:59`, `:64`; `src/core/libraryCustomConditions.ts:23`, `:51`, `:85`;
 `src/core/session/index.ts:658`, `:716`; `src/core/session/state.ts:307`.
 
 ## Connected to

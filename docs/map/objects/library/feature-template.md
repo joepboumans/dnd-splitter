@@ -21,13 +21,14 @@ Stat Block without scores or a readable challenge cannot scale (`canScale`).
 
 ## Shape
 
-- `FeatureTemplate`: `name`, `section`, `template`, `effect?`; stored in `library.json` and edited by list position.
+- `FeatureTemplate`: `name`, `section`, `template`, `effect?`; stored in `library.json` without an id. An edit or delete
+  names it by what it said (`featureTemplateId`), and is refused once the file no longer has it so.
 - `ScalingSource` (`name`, `abilities`, `challenge`); `fillTemplate`, `proficiencyBonus`, `parseFeature`, `templateOf`.
 - Library: `validate`, `read`, `add`, `update`, `deleteFeatureTemplate` (`src/core/libraryFeatureTemplates.ts`).
 - Placeholders: `src/core/templatePlaceholders.ts`; picker: `src/core/featurePicker.ts`.
 
 Citations: `src/core/featureTemplates.ts:11`, `:27`, `:35`, `:163`, `:214`, `:220`; `src/core/libraryFeatureTemplates.ts:11`,
-`:26`, `:44`, `:85`; `src/main/libraryStore.ts:352`.
+`:27`, `:35`, `:53`, `:100`; `src/main/libraryStore.ts:351`.
 
 ## Connected to
 

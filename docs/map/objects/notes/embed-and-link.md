@@ -27,7 +27,7 @@ In a table a link's `|` is written `\|`; its cell shows the link until the DM ed
 - `LIBRARY_KINDS`, `libraryEntries`, `resolveLibraryRef`, `libraryRefName`.
 - Safe names for links: `src/core/linkSafeName.ts`.
 - An Embed and a Link preview keep their own text size, whatever the Note's is (#406): `.note-embed` and `.note-preview`
-  in `src/renderer/src/dm/styles.css:977`, `:990`.
+  in `src/renderer/src/dm/styles.css:978`, `:991`.
 
 Citations: `src/core/noteLinks.ts:7`, `:28`, `:50`, `:103`, `:132`; `src/core/noteEmbeds.ts:13`, `:24`, `:30`, `:59`;
 `src/core/libraryRefs.ts:10`, `:21`, `:34`.
