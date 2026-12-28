@@ -6,7 +6,7 @@ import type { DmViewModel } from '../src/core/types'
 import { IPC } from '../src/shared/api'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
 import { closeVault, dock, hotbar, noteEntry, notesSection, notesTree, noteWindow, openFile, openNote, openNotes, openVault, pickTool, pinOnMap, selectedDetails, sendBox, toolButton, toolOptions, vaultFold, vaultRow, vaultSearch, vaultSection, vaultWindow } from './dmPanels'
-import { clickMap, mapFit, mapFollowed, resizeDm, settled, withApp } from './electronApp'
+import { clickMap, mapFit, mapFollowed, mapPoint, resizeDm, settled, withApp } from './electronApp'
 import { dispatch, pictureRound } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -830,7 +830,9 @@ test('a click on a Note keeps the focus on its row, so F2, Del and Ctrl+Z are th
       await setFolder(dm, folder)
       await importMap(dm)
       await openNotes(dm)
-      await selectedGoblin(dm, { x: 105, y: 105 })
+      // Low on the Map, clear of the Item windows, which open from the top right: two of them are still open at the end.
+      const goblin = { x: 665, y: 665 }
+      await selectedGoblin(dm, goblin)
       const tokens = async () => (await modelNow(dm)).tokens.length
 
       await noteEntry(dm, 'Bob').click()
@@ -876,7 +878,8 @@ test('a click on a Note keeps the focus on its row, so F2, Del and Ctrl+Z are th
       await expect(vaultWindow(dm)).toHaveCount(0)
       await expect(windows(dm)).toHaveCount(2)
       // On the Map Del is the Map's again.
-      await clickMap(dm, 105, 105)
+      expect(await onTopAt(dm.locator('.map-host canvas'), await mapPoint(dm, goblin.x, goblin.y)), 'no window lies over the Token').toBe(true)
+      await clickMap(dm, goblin.x, goblin.y)
       await dm.keyboard.press('Delete')
       await expect.poll(tokens).toBe(0)
     }),
