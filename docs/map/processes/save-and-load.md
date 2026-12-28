@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-27 acf6860
+status: verified: 2026-12-27 19868fa
 title: Save and Load
 description: "Autosave, Save as, opening a Project and reopening the last one at start."
 consumes: [../objects/project/session.md]
@@ -26,15 +26,16 @@ file, so nothing is lost. Opening another Project blacks out the Table View wind
 
 ## Steps
 
-1. `changed()` → `autosaver.schedule()`; `Autosaver` debounces by `AUTOSAVE_DELAY_MS` = 800 (`src/main/index.ts:68`, `:102`;
+1. `changed()` → `autosaver.schedule()`; `Autosaver` debounces by `AUTOSAVE_DELAY_MS` = 800 (`src/main/index.ts:69`, `:105`;
    `src/main/projectStore.ts:23`).
 2. `saveNow` → `writeFileAtomic(savePath(), session.save())`; `savePath` makes a recovery file when there is no path
-   (`src/main/index.ts:88`, `:104`; `src/main/projectStore.ts:7`).
-3. `Session.save` keeps only images still in use → `writeProjectFile` (`src/core/session/index.ts:518`).
+   (`src/main/index.ts:91`, `:107`; `src/main/projectStore.ts:7`).
+   A change of the DM View's windows (`dm:arrange-windows`, #401) schedules a save without a broadcast (`src/main/index.ts:417`, `:421`).
+3. `Session.save` keeps only images still in use → `writeProjectFile` (`src/core/session/index.ts:522`).
 4. Open: dialog → `Session.load` → `blackOutTableViewWindow` → [Library intake](library-import.md) → `replaceSession`
-   (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:485`, `:180`).
-5. `readProjectFile` refuses newer formats and runs `MIGRATIONS` (`src/core/projectFile.ts:312`, `:254`).
-6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:1110`); quit: `autosaver.flush()` (`:1156`).
+   (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:500`, `:183`).
+5. `readProjectFile` refuses newer formats and runs `MIGRATIONS` (`src/core/projectFile.ts:316`, `:258`).
+6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:1125`); quit: `autosaver.flush()` (`:1171`).
 
 ## If you change this
 

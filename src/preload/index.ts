@@ -55,6 +55,7 @@ const api: DndSplitterApi = {
   reimportCharacterSheet: (pcId) => ipcRenderer.invoke(IPC.reimportCharacterSheet, pcId),
   characterSheetChanged: (pcId) => ipcRenderer.invoke(IPC.characterSheetChanged, pcId),
   onDmModel: (listener) => subscribe(IPC.dmModel, listener),
+  arrangeWindows: (opened, arrangement) => ipcRenderer.invoke(IPC.arrangeWindows, opened, arrangement),
   chooseNotesFolder: () => ipcRenderer.invoke(IPC.chooseNotesFolder),
   listNotes: () => ipcRenderer.invoke(IPC.listNotes),
   readNote: (path) => ipcRenderer.invoke(IPC.readNote, path),

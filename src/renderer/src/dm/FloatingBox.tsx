@@ -20,7 +20,7 @@ export function FloatingBox({ box, className, label, place, least, room, z, quie
   /** Where it may lie (`useFloatingRoom`). */
   room: Rect
   z: number
-  /** It came to the front without taking the focus. */
+  /** It opened or came to the front without taking the focus. */
   quiet?: boolean
   /** The DM pressed in it, or gave it the focus. */
   onUsed: () => void
@@ -91,7 +91,12 @@ function drag(e: ReactPointerEvent, from: Point, onMove: (at: Point) => void) {
   el.setPointerCapture(e.pointerId)
   const dx = e.clientX - from.x
   const dy = e.clientY - from.y
-  const move = (ev: PointerEvent) => onMove({ x: ev.clientX - dx, y: ev.clientY - dy })
+  let moved = false
+  const move = (ev: PointerEvent) => {
+    // A press that goes nowhere is no move: the window may be shown elsewhere than the DM left it.
+    if (!(moved ||= ev.clientX !== e.clientX || ev.clientY !== e.clientY)) return
+    onMove({ x: ev.clientX - dx, y: ev.clientY - dy })
+  }
   // Fired after pointerup and pointercancel alike, since the bar holds the pointer.
   const end = () => {
     el.removeEventListener('pointermove', move)

@@ -8,6 +8,7 @@ import type { TurnBoundary, TurnEdge } from './turnExpiry'
 import type { CreatureSize, StatBlock, StatBlockFeature } from './library'
 import type { StripSize } from './stripSize'
 import type { Movement } from './movement'
+import type { WindowArrangement } from './windowArrangement'
 
 /**
  * A point in Map pixels: the Grid's space, in which the Map's first Map Piece lies pixel for pixel unless moved
@@ -156,9 +157,10 @@ export const UNSAVED_COMMANDS: ReadonlySet<Command['type']> = new Set(['provideM
 
 /**
  * Commands only main may send, never a window: a Character Sheet names the PDF that main later reads again, so a window
- * that could set one could have main read any file (#277).
+ * that could set one could have main read any file (#277). A window arrangement comes with the Project it was made in, and
+ * main drops it when another was opened since (#401).
  */
-export const MAIN_ONLY_COMMANDS: ReadonlySet<Command['type']> = new Set(['importCharacterSheet'])
+export const MAIN_ONLY_COMMANDS: ReadonlySet<Command['type']> = new Set(['importCharacterSheet', 'arrangeWindows'])
 
 /**
  * What a Handout shows (#319), read from the Notes folder by the DM View: one image (`html` null), or a Note rendered
@@ -337,6 +339,11 @@ export type Command =
    * ten most recent, each name once. Not an undo step.
    */
   | { type: 'addRecentSpell'; name: string }
+  /**
+   * The Vault window and the Item windows as the DM has them now (#401), saved with the Project. Not an undo step and not
+   * an Unsent Change. Main's own: see {@link MAIN_ONLY_COMMANDS}.
+   */
+  | { type: 'arrangeWindows'; arrangement: WindowArrangement }
   /** The DM picks the Backdrop colour (`#rrggbb`); undoable. */
   | { type: 'setBackdropColour'; colour: string }
   /** Samples the default Backdrop colour from the Map edge again; undoable. */
@@ -1027,6 +1034,8 @@ export interface DmViewModel {
   lairActions: LairActionView[]
   /** The names of the Spells most recently placed from the Spell search in this Project, most recent first (ADR-0022). */
   recentSpells: string[]
+  /** The Vault window and the Item windows as last saved (#401): the DM View takes them from here when it opens the Project. */
+  windowArrangement: WindowArrangement
   /** The uploaded Condition Icons drawn in place of built-in ones now, the Library's or the Project's (ADR-0032). */
   fiveEIcons: Partial<Record<FiveECondition, string>>
   /** The Marker Textures the DM chose, the Library's or the Project's (#286, #451); without one the default is drawn. */

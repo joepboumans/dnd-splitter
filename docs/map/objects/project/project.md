@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-21 c37dbe8
+status: verified: 2026-12-27 19868fa
 title: Project
 entity: src/core/session/state.ts
 description: "What the DM opens and saves: one or more Maps plus combat and notes state."
@@ -25,10 +25,14 @@ any Map (ADR-0029).
 - `PrepState`: `maps`, `combat`, `pcs`, `lairActions`.
 - `SavedState`: `projectName`, `notesFolder`, `prep`, `mapLive` by Map id, `openMapId`, `shownMapId` (null: the
   Table View window is black), `display`, `statBlocks` (the copies Tokens were placed with), `recentSpells`,
-  `customConditions`, `fiveEIcons`.
+  `customConditions`, `fiveEIcons`, `markerTextures`, `windowArrangement`.
+- `windowArrangement` (`src/core/windowArrangement.ts`, #401): the DM View's Vault window and Item windows. Outside undo, Unsent Changes and
+  the players' model (`src/core/session/index.ts:186`, `:321`, `:548`); `usableArrangement` (`src/core/windowArrangement.ts:58`) keeps what a damaged file still has.
+  The DM View brings them back ([DM View](../screens/dm-view.md)). The first Map import makes a new Project and gives it the windows of the empty one
+  (`src/main/index.ts:459`); New Project and the sample start with none.
 - A Project not yet imported holds one blank Map with id `''`, which no view lists.
 
-Citations: `src/core/session/state.ts:176`, `:220`, `:282`; `src/core/session/index.ts:250`.
+Citations: `src/core/session/state.ts:177`, `:221`, `:283`; `src/core/session/index.ts:252`.
 
 ## Connected to
 

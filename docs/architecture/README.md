@@ -116,7 +116,7 @@ flowchart TB
     dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map,<br/>what a new Item window opens clear of, and boxes as drawn"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
-    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note, a Library item or a Character Sheet;<br/>one Reading window, and those kept open (#394)<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>NotesSection, useNotesUndo: its tree of the Notes folder, with Undo (#399)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
+    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note, a Library item or a Character Sheet;<br/>one Reading window, and those kept open (#394)<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>NotesSection, useNotesUndo: its tree of the Notes folder, with Undo (#399)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>savedWindows, useSavedWindows: saved in the Project and back when it opens (#401)<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
     dmPanels["On this Map, selected Areas, Library drawer, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
     dmNotes["Parts of a Note's window: NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
@@ -301,6 +301,8 @@ flowchart LR
   updateNote -.-> handlers
   openFolderNote["Open folder (#405): dm:open-folder takes only the word library or notes, never a path.<br/>Main looks up where that folder is (settings.json, or the Session for the Notes folder), refuses what is not a folder,<br/>and shows it in the system’s file browser."]
   openFolderNote -.-> handlers
+  arrangeNote["Window arrangement (#401): dm:arrange-windows saves the Vault window and the Item windows at every change.<br/>Main dispatches arrangeWindows and autosaves, and sends only app:status: the DM View has them already.<br/>Every model:dm has as its second value which of the opened Projects it is of; dm:arrange-windows gives that back,<br/>and main drops it when another Project was opened since. The DM View reads the arrangement<br/>from the first model of each Project."]
+  arrangeNote -.-> handlers
   notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:add-file, notes:pick-files, notes:import-notion, notes:resolve-notion-import, notes:open-file, notes:move, notes:trash, notes:watch (every Note open in an Item window, and every file a shown Handout read),<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:trash moves the item into the folder's .trash and answers its path there; notes:move back undoes it.<br/>notes:changed is a main-to-renderer event with a watched Note's new text.<br/>notes:list-changed is a main-to-renderer event after notes:create-note, add-file, pick-files, import-notion, resolve-notion-import, move or trash succeed, so the Map's pins list the folder again.<br/>app:command (#313) forwards the DM window's browser-backward/forward app-command (Windows mouse buttons) to the Item window under the pointer.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>notes:add-file (#326) saves the bytes of a file dropped or pasted in the renderer under a free name, never overwriting;<br/>notes:pick-files (#331) shows the computer's file dialog in main and copies the picked files the same way (paths never come from the renderer);<br/>notes:import-notion (#289) shows the file dialog in main for a Notion export's zip, copies its pages, images and attachments into a folder of the Notes folder (or updates the Notes there) and answers the summary, or null on Cancel;<br/>when Notes changed on both sides it writes nothing and answers their list: main keeps the import, and notes:resolve-notion-import finishes it with the DM's choices or drops it;<br/>notes:notion-progress (#372) is a main-to-renderer event with how far that import is, from 0 to 1;<br/>notes:open-file hands a file inside the Notes folder to shell.openPath."]
   notesNote -.-> handlers
 ```
@@ -321,6 +323,7 @@ Each kind of command takes its own path:
 | Handout | `showHandout`, `hideHandout` (a Note Pin's card, its width); `setHandoutContent` (what it shows now) | Unchanged until `send`, like prep; its images fetched by `handout:image` | Show and Hide autosaved and undoable; `setHandoutContent` neither. |
 | Theme | `setAppearance` (not a command: `dm:set-appearance`) | Immediate, through `app:theme` | In settings.json, never the Project; not undoable. |
 | Notes folder | `setNotesFolder` | Unchanged | Autosaved in the Project; not undoable. |
+| Window arrangement | `arrangeWindows` (main's own, from `dm:arrange-windows`) | Never sent to it | Autosaved in the Project; not undoable, never an Unsent Change, and Revert leaves it. |
 | Revert | `revert` | DM View matches the last Send again | One Undo step; Effect Markers and Combat stay as they are. |
 
 A Handout (#319) is read on the DM View: `HandoutOutline` reads each shown pin's Note or image through `notes:read` and `notes:read-file` when the shown pins change, when `notes:changed` reports a file it read (the Note, its embedded
@@ -337,7 +340,7 @@ The three pushes:
 
 | Model | Built from | Sent to |
 | --- | --- | --- |
-| `DmViewModel` | The Map tabs, the open Map's live prep, Reveal State and Table View rectangle, display, Combat across every Map, Backdrop, Undo availability and an `unsent` diff against the open Map's last Send. | DM View via `model:dm`. |
+| `DmViewModel` | The Map tabs, the open Map's live prep, Reveal State and Table View rectangle, display, Combat across every Map, Backdrop, Undo availability, the Window arrangement and an `unsent` diff against the open Map's last Send. | DM View via `model:dm`. |
 | `TableViewWindowModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the Marker Textures the DM chose, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Ruler and the live display; the Handouts come with the last Send; `null` means black. | Table View window via `model:player`. |
 | `AppStatus` | Project path/dirty/error, displays and Table Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM View via `app:status`. |
 
@@ -507,7 +510,9 @@ sequenceDiagram
   DM->>Main: invoke importMap()
   Main->>Main: showOpenDialog(image or .dd2vtt) and read bytes
   Main->>Session: session.emptyProject() (keeps the display settings), dispatch(importImageMap or importDd2vtt)
-  Main->>Main: showSaveDialog, then replaceSession()
+  Main->>Main: showSaveDialog
+  Main->>Session: dispatch(arrangeWindows) with the Window arrangement of the empty Project, whose windows stay (#401)
+  Main->>Main: replaceSession()
   Main-->>DM: model:dm and app:status
   Main-->>Player: black until Send
 
@@ -727,7 +732,7 @@ only stateful object.
   to `session/areas.ts`, and builds the Combat Tracker, Turn Order Strip and Token marks with
   `session/combatViews.ts`; `session/markerTextures.ts` keeps the Marker Textures the DM chose; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
-  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
+  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18), `windowArrangement.ts` (the DM View's windows as saved, #401). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
   `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `tableScale` and `characterSheet` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
@@ -784,6 +789,7 @@ Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures
   one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`; or a PC's Character Sheet to read, #402), whose rules are in
   `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `Vault.tsx` (the Vault window in the same stack, #396, which folds to its title bar, #400: its rows, searched and filtered with core's rules for the Library, from `vaultSections.ts`, what a search says around them from `VaultFound.tsx`, Place through
   `App`, a dragged row dropped by `StatBlockDrop.tsx`; its Notes from `NotesSection.tsx`, with the list `useNotesList.ts` reads once for it and the windows and the Undo `useNotesUndo.ts` holds for each folder, #399), sharing its frame with them (`FloatingBox.tsx`), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
+  `savedWindows.ts` and `useSavedWindows.ts` (the windows as the Project saves them, and bringing them back, #401),
   `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and
   `MAP_SETUP_TOOLS` for Map Pieces and Calibrate, which open from the Map tab's menu).
