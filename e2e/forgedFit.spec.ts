@@ -21,11 +21,12 @@ const save = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: join(shots, `fit-${name}.png`) })
 }
 
-/** How far `inner` runs past the right edge of the room inside `outer`'s padding, in px. */
+/** How far `inner` runs past the right edge of the room inside `outer`'s padding, in px. Measured in one go: an Item window moves a frame after a resize. */
 async function pastRight(inner: Locator, outer: Locator): Promise<number> {
-  const room = await outer.evaluate((el) => el.getBoundingClientRect().left + el.clientLeft + el.clientWidth - parseFloat(getComputedStyle(el).paddingRight))
-  const box = (await inner.boundingBox())!
-  return box.x + box.width - room
+  return inner.evaluate((el, box) => {
+    const room = box!.getBoundingClientRect().left + box!.clientLeft + box!.clientWidth - parseFloat(getComputedStyle(box!).paddingRight)
+    return el.getBoundingClientRect().right - room
+  }, await outer.elementHandle())
 }
 
 const tops = async (all: Locator) => new Set(await all.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))).size
