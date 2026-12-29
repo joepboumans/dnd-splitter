@@ -104,7 +104,7 @@ test("while an Effect Marker is dragged, Conditions, health, the turn, a Token's
     const card = (name: string) => player.getByRole('listitem', { name, exact: true })
     /** The smallest Condition Icon's size on the screen, in px. */
     const smallestIcon = () =>
-      player.evaluate(() => Math.min(...window.__tokenLayer!.inspect().iconDiameters.flatMap((d) => (d === null ? [] : [d * window.__tokenLayer!.view.parent!.scale.x]))))
+      player.evaluate(() => Math.min(...window.__tokenLayer!.inspect().iconDiameters.flatMap((d) => (d === null ? [] : [d * window.__tokenLayer!.view.worldTransform.a]))))
 
     await test.step('a Condition, on the Token and on its card', async () => {
       await dispatch(dm, { type: 'addCondition', combatantId: combatants[1], condition: 'poisoned' })

@@ -1,9 +1,10 @@
-import { Container, Graphics, Matrix, RenderTexture, Sprite, type Renderer } from 'pixi.js'
+import { Bounds, Container, Graphics, Matrix, RenderTexture, Sprite, type Renderer } from 'pixi.js'
 import { DEFAULT_FOG_EDGE } from '../../../core/fogEdge'
 import type { Calibration, ClearingStroke, FogEdge, Point, Rect } from '../../../core/types'
 import { DistanceField, FIELD_CHANNELS } from './distanceField'
 import { sameRect } from './extent'
 import { FogEdgeShader, fogEdgeDepth, type FieldOn } from './fogEdge'
+import { sceneChanged } from './frames'
 import { drawGrid } from './grid'
 import { MistFilter } from './mistFilter'
 
@@ -40,6 +41,8 @@ interface MaskedField extends FieldOn {
 }
 
 const MAX_MASK_SIZE = 2048
+/** How far past the DM View's edges what is revealed is drawn (CSS pixels), so panning rarely draws it again: that costs a laptop much. */
+const CLIP_MARGIN = 256
 /**
  * Drawn around each Shape, in Map pixels, to close the hairlines rasterising leaves where a corner of one lies along
  * the edge of another. A twentieth of a Map pixel outward, which shows nothing.
@@ -69,9 +72,14 @@ const PAD_SQUARES = 2
  */
 export class FogLayer {
   readonly view = new Container()
+  /** Whether the Fog or a mask of it changed since `paceFrames` last drew it, in a way Pixi does not know of. */
+  changed = true
   /** Where the shapes given to `clearOf` are clear of Fog: drawn into `clearTexture`, shown by `clearMask`. */
   private readonly clearScene = new Container()
   private clearShapes: Container | null = null
+  /** What leaves those shapes out, and the part of the Map `clearTexture` covers. */
+  private clearFrom: Container | null = null
+  private clearRect: Rect | null = null
   private clearTexture: RenderTexture | null = null
   private readonly clearMask = new Sprite()
   /** The Backdrop past the Map edge; add it under the Map. */
@@ -129,7 +137,6 @@ export class FogLayer {
   private reached: RenderTexture | null = null
   private readonly backdropFill = new Sprite()
   private readonly backdropGrid = new Graphics()
-  private readonly gridMask = new Sprite()
   private backdropColour: number | null = null
   private grid: BackdropGrid | null = null
   private reachedDirty = true
@@ -145,8 +152,7 @@ export class FogLayer {
     const fogMesh = this.fog.mesh()
     this.view.addChild(fogMesh)
     this.fogEraser.blendMode = 'erase'
-    this.backdropGrid.mask = this.gridMask
-    this.backdrop.addChild(this.backdropFill, this.gridMask, this.backdropGrid)
+    this.backdrop.addChild(this.backdropFill, this.backdropGrid)
     if (mode === 'player') {
       this.mist = new MistFilter()
       this.view.filters = [this.mist]
@@ -192,6 +198,7 @@ export class FogLayer {
     if (fogEdgeDepth(edge) !== fogEdgeDepth(this.edge)) this.dirty = this.outsideDirty = true
     this.edge = edge
     this.fog.setEdge(edge)
+    this.changed = true
   }
 
   /**
@@ -222,11 +229,9 @@ export class FogLayer {
       const { mask, rect, scale } = this.outside
       this.reached ??= RenderTexture.create({ dynamic: true })
       this.reached.resize(mask.width, mask.height)
-      for (const sprite of [this.backdropFill, this.gridMask]) {
-        sprite.texture = this.reached
-        sprite.position.set(rect.x, rect.y)
-        sprite.scale.set(1 / scale)
-      }
+      this.backdropFill.texture = this.reached
+      this.backdropFill.position.set(rect.x, rect.y)
+      this.backdropFill.scale.set(1 / scale)
       // Cut out a texel short of the Map edge, so the Backdrop and the Fog over it leave no gap there.
       const inset = 1 / scale
       this.mapCut
@@ -243,6 +248,7 @@ export class FogLayer {
       .rect(x + width, y, far, height)
       .fill(0xffffff)
     for (const hole of this.holes.values()) if (hole.inverse) this.drawHole(hole)
+    this.drawBackdropGrid()
     this.dirty = this.outsideDirty = this.reachedDirty = true
   }
 
@@ -257,9 +263,13 @@ export class FogLayer {
     this.showOutside()
   }
 
+  /** Its lines are drawn through `reached`: a mask, as large as the window, costs a laptop more than all else that is drawn. */
   private drawBackdropGrid() {
-    if (this.grid && this.extent) drawGrid(this.backdropGrid, this.grid.calibration, this.extent, this.grid.colour, this.grid.alpha)
-    else this.backdropGrid.clear()
+    const { grid, extent, outside, reached } = this
+    if (!grid || !extent || !outside || !reached) return void this.backdropGrid.clear()
+    const { rect, scale } = outside
+    const matrix = new Matrix(1 / scale, 0, 0, 1 / scale, rect.x, rect.y)
+    drawGrid(this.backdropGrid, grid.calibration, extent, grid.colour, grid.alpha, { texture: reached, textureSpace: 'global', matrix })
   }
 
   /** Applies a new set of Areas. Newly revealed Areas fade open; hidden ones close at once. */
@@ -370,22 +380,35 @@ export class FogLayer {
   }
 
   /**
-   * A mask of where `shapes` (filled white, in Map pixels) are clear of Fog, kept up to date by `tick`: e.g. the Tokens
-   * with their marks (`TokenLayer.shapes`), to leave the Tokens players can see out of the Effect Markers with an inverse mask.
-   * Add the mask to the scene; `shapes` is drawn into it, so it goes nowhere else.
+   * Leaves `shapes` (filled white, in Map pixels) out of `from` where they are clear of Fog, kept up to date by `beforeDraw`:
+   * e.g. the Tokens with their marks (`TokenLayer.shapes`) that players can see, out of the Effect Markers. Returns the
+   * mask, to add to the scene beside `from`; `shapes` is drawn into it, so it goes nowhere else.
    */
-  clearOf(shapes: Container): Sprite {
+  clearOf(shapes: Container, from: Container): Sprite {
     this.clearShapes = shapes
+    this.clearFrom = from
+    from.setMask({ mask: this.clearMask, inverse: true })
     this.clearScene.removeChildren()
     this.clearScene.addChild(shapes, this.fogEraser)
     return this.clearMask
   }
 
-  /** Draws `clearMask` again, over the shapes' bounds, at up to two texels per Map pixel. */
+  /** Draws `clearMask` again if it changed, only where the shapes and what leaves them out meet, at up to two texels per Map pixel. */
   private drawClearMask() {
-    const shapes = this.clearShapes
-    if (!shapes) return
-    const bounds = shapes.getLocalBounds()
+    const { clearShapes: shapes, clearFrom: from } = this
+    if (!shapes || !from?.children.length) return void (this.clearRect = null)
+    const a = shapes.getLocalBounds()
+    // Of what is in it: Pixi cuts a container's own bounds down to its mask, which is this one.
+    const b = new Bounds()
+    for (const child of from.children) {
+      child.updateLocalTransform()
+      b.addBounds(child.getLocalBounds(), child.localTransform)
+    }
+    const [x, y] = [Math.max(a.left, b.left), Math.max(a.top, b.top)]
+    const bounds = { x, y, width: Math.max(0, Math.min(a.right, b.right) - x), height: Math.max(0, Math.min(a.bottom, b.bottom) - y) }
+    // Tokens move without the Fog knowing, and so does a Fog Edge that drifts.
+    if (sameRect(bounds, this.clearRect) && !this.changed && !(this.drifting && this.edge.style !== 'plain') && !sceneChanged(this.clearScene)) return
+    this.clearRect = bounds
     const scale = Math.min(2, MAX_MASK_SIZE / Math.max(bounds.width, bounds.height, 1))
     const width = Math.max(1, Math.ceil(bounds.width * scale))
     const height = Math.max(1, Math.ceil(bounds.height * scale))
@@ -412,6 +435,17 @@ export class FogLayer {
     this.showOutside()
   }
 
+  /** Whether mist is shown, which looks different each moment; there is none before the first Send. */
+  get drifting(): boolean {
+    return !!this.mist && this.view.visible && !!this.view.parent?.visible
+  }
+
+  /** Draws what only a frame that is drawn needs: the mist as it is now, and `clearMask`. */
+  beforeDraw() {
+    if (this.drifting) this.mist?.draw(this.renderer, this.elapsed)
+    this.drawClearMask()
+  }
+
   /** Whether an Area is still fading open. */
   get fading(): boolean {
     return [...this.holes.values()].some((h) => h.opening < h.target)
@@ -421,7 +455,6 @@ export class FogLayer {
   tick(deltaMs: number) {
     this.elapsed += deltaMs / 1000
     if (this.mist) {
-      this.mist.time = this.elapsed
       this.edgeTime += (deltaMs / 1000) * this.edge.speed
       this.fog.time = this.edgeTime
     }
@@ -432,10 +465,9 @@ export class FogLayer {
     for (const hole of fading) {
       if (this.drawn.includes(hole.reveal)) hole.opening = Math.min(hole.target, hole.opening + deltaMs / this.fadeMs)
     }
+    if (fading.length) this.changed = true
     this.weighFields()
     this.drawClips()
-    // Every frame: Tokens move without the Fog knowing.
-    this.drawClearMask()
   }
 
   /** Works out the distances of what is revealed: without the Areas that are fading open, then with each reveal added. */
@@ -470,6 +502,7 @@ export class FogLayer {
     this.fog.setFields(onMap, outside, reached?.source ?? null, this.pixelsPerSquare)
     this.fog.revealsOutside = this.revealsOutside
     this.clipMatrix = null
+    this.changed = true
   }
 
   private inChannel(hole: AreaHole, k: number): boolean {
@@ -486,18 +519,27 @@ export class FogLayer {
     for (const hole of this.holes.values()) hole.display.visible = this.inChannel(hole, k)
   }
 
-  /** Draws what each channel reveals over the screen, as the Fog is drawn there; only when that changed. */
+  /**
+   * Draws what each channel reveals over the screen, as the Fog is drawn there; only when that changed. The DM View keeps
+   * it while it pans within the margin, at most half a pixel off, as only players must never see under the Fog.
+   */
   private drawClips() {
     const { screen, resolution } = this.renderer
     const matrix = this.view.getGlobalTransform(new Matrix(), false)
-    const size = [screen.width, screen.height].map((v) => Math.round(v * resolution))
+    const margin = this.mist ? 0 : CLIP_MARGIN
+    const [width, height] = [screen.width + 2 * margin, screen.height + 2 * margin]
+    const size = [width, height].map((v) => Math.round(v * resolution))
     const [first] = this.clips
-    if (this.clipMatrix?.equals(matrix) && first.source.pixelWidth === size[0] && first.source.pixelHeight === size[1]) return
+    const was = this.clipMatrix
+    const sameScale = was?.a === matrix.a && was.b === matrix.b && was.c === matrix.c && was.d === matrix.d
+    const kept = sameScale && Math.abs(was.tx - margin - matrix.tx) <= margin && Math.abs(was.ty - margin - matrix.ty) <= margin
+    if (kept && first.source.pixelWidth === size[0] && first.source.pixelHeight === size[1]) return
     if (!this.onMap || this.mapRect.width <= 0) return
-    this.clipMatrix = matrix
+    this.clipMatrix = matrix.translate(margin, margin)
+    this.changed = true
     for (let k = 0; k <= this.drawn.length; k++) {
       const clip = (this.clips[k] ??= RenderTexture.create({ dynamic: true }))
-      clip.resize(screen.width, screen.height, resolution)
+      clip.resize(width, height, resolution)
       this.showChannel(k)
       this.renderMaskScene(matrix, clip)
     }

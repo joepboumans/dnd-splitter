@@ -10,7 +10,7 @@ import { currentTheme, mapColours } from '../../../shared/theme'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
-import { paceFrames } from '../render/frames'
+import { paceFrames, StillLayer } from '../render/frames'
 import { drawGrid } from '../render/grid'
 import { setMapColours } from '../render/mapColours'
 import { mapFontsReady } from '../render/mapFonts'
@@ -51,7 +51,6 @@ async function start() {
     autoDensity: true,
     resolution: window.devicePixelRatio || 1,
   })
-  paceFrames(app)
   await fonts
   stage.appendChild(app.canvas)
 
@@ -59,6 +58,8 @@ async function start() {
   const pieces = new MapPieceLayer()
   const grid = new Graphics()
   const fog = new FogLayer(app.renderer, 'player')
+  const under = new StillLayer()
+  paceFrames(app, fog, under)
   const markers = new Container()
   const tokens = new TokenLayer()
   window.__tokenLayer = tokens
@@ -68,10 +69,9 @@ async function start() {
   // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
   // clear of Fog. So the Fog hides Tokens, markers show over it as ever, and a Token players see is above a marker.
   // The Ruler and Pings go on top: the Ruler shows over Fog, and players only get the Pings on what they can see.
-  const tokensClearOfFog = fog.clearOf(tokens.shapes)
-  markers.setMask({ mask: tokensClearOfFog, inverse: true })
-  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, tokensClearOfFog, ruler.view, pings.view)
-  world.mask = clip
+  const tokensClearOfFog = fog.clearOf(tokens.shapes, markers)
+  under.content.addChild(fog.backdrop, pieces.view, grid, tokens.view)
+  world.addChild(under.view, fog.view, markers, tokensClearOfFog, ruler.view, pings.view)
   app.stage.addChild(world, clip)
 
   let model: TableViewWindowModel | null = null
@@ -133,6 +133,9 @@ async function start() {
     const w = display.widthPx * fit
     const h = display.heightPx * fit
     clip.rect((app.screen.width - w) / 2, (app.screen.height - h) / 2, w, h).fill(0xffffff)
+    // Only a letterboxed Table Display has anything to cut off, and a mask as large as the window costs a laptop much.
+    clip.visible = w < app.screen.width || h < app.screen.height
+    world.mask = clip.visible ? clip : null
     handouts.layout(world, { left: (app.screen.width - w) / 2, top: (app.screen.height - h) / 2, width: w, height: h })
   }
 

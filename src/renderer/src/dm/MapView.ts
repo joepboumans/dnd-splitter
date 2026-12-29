@@ -9,7 +9,8 @@ import { ringsReach } from '../render/concentrationRing'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { circle, INK, strokeEdged, type Line } from '../render/edgedLine'
-import { paceFrames } from '../render/frames'
+import type { Frame } from '../render/frameRate'
+import { paceFrames, StillLayer } from '../render/frames'
 import { arrowhead, dashSegments, edgeSteps, lineFrom, segmentsIn, tickedDashes, ticksFrom } from '../render/geometry'
 import { mapColour, setMapColours } from '../render/mapColours'
 import { MAP_FONT, mapFontsReady } from '../render/mapFonts'
@@ -115,6 +116,7 @@ interface Pan {
 export class MapView {
   private app = new Application()
   private world = new Container()
+  private under = new StillLayer()
   private pieces = new MapPieceLayer()
   private grid = new Graphics()
   private fog!: FogLayer
@@ -141,6 +143,8 @@ export class MapView {
     style: { fill: 0xffffff, fontSize: 14, fontFamily: MAP_FONT, fontWeight: '600', stroke: { color: 0x000000, width: 3 } },
   })
 
+  /** The frames of the last 30 seconds, for the frame rate graph (F7). */
+  frames: Frame[] = []
   private model: DmViewModel | null = null
   /** How far past the Map edge the Backdrop is drawn; grows as the DM pans and zooms out (see grownExtent). */
   private extent: Rect | null = null
@@ -240,7 +244,6 @@ export class MapView {
       this.app.destroy(true)
       return
     }
-    paceFrames(this.app)
     this.host.appendChild(this.app.canvas)
     this.readout.className = 'token-readout'
     this.readout.setAttribute('role', 'status')
@@ -258,12 +261,13 @@ export class MapView {
     this.resizeObserver = new ResizeObserver(() => this.onHostResize())
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
+    this.frames = paceFrames(this.app, this.fog, this.under)
     this.tableViewRectLabel.anchor.set(0, 1)
     // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
     // clear of Fog, so those Tokens show above the markers; then the Ruler, Pings, and the DM's outlines and previews on top.
-    const tokensClearOfFog = this.fog.clearOf(this.tokens.shapes)
-    this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.areaLines, this.outlines, this.tokens.selectedTurnsLeft, this.tableViewRectG, this.tableViewRectLabel, this.draft, this.dragLabel)
+    const tokensClearOfFog = this.fog.clearOf(this.tokens.shapes, this.markers)
+    this.under.content.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view)
+    this.world.addChild(this.under.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.areaLines, this.outlines, this.tokens.selectedTurnsLeft, this.tableViewRectG, this.tableViewRectLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen

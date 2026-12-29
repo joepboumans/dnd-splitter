@@ -255,7 +255,9 @@ async function holdStill(page: Page, now: number | null) {
       if (mists.length) part.onRender = now === null ? null : () => mists.forEach((mist) => (mist.uTime = 5))
       part.children.forEach(visit)
     }
-    visit(window.__tokenLayer!.view.parent as unknown as Part)
+    let scene = window.__tokenLayer!.view
+    while (scene.parent) scene = scene.parent
+    visit(scene as unknown as Part)
     for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done))
   }, now)
 }

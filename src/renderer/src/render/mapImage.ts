@@ -1,4 +1,4 @@
-import { Texture } from 'pixi.js'
+import { ImageSource, Texture } from 'pixi.js'
 import type { MapPixels } from '../../../core/types'
 import type { MapImage } from '../../../shared/api'
 
@@ -9,10 +9,13 @@ function blobOf(image: MapImage): Blob {
   return new Blob([image.bytes as BlobPart], { type: image.mime })
 }
 
-/** Decodes the Map image bytes from the main process into a texture. */
+/**
+ * Decodes the Map image bytes from the main process into a texture. With mipmaps, or a Map much larger than the window is slow
+ * to draw and shimmers as it moves; the nearest one, as two blended blur it.
+ */
 export async function loadMapTexture(image: MapImage): Promise<Texture> {
   const bitmap = await createImageBitmap(blobOf(image))
-  return Texture.from(bitmap)
+  return new Texture({ source: new ImageSource({ resource: bitmap, autoGenerateMipmaps: true, mipmapFilter: 'nearest' }) })
 }
 
 /** Decodes a small copy of the Map image, for the Session to sample the Backdrop colour from. */

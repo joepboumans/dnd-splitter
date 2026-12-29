@@ -25,6 +25,7 @@ import { FoldersSettings, TourSettings, UpdatesSettings } from './settingsPages'
 import { currentTheme, mapColours, type Theme } from '../../../shared/theme'
 import { MapColoursContext } from './mapColoursContext'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
+import { FrameRate } from './FrameRate'
 import { toolHelp, type HelpSection } from './help'
 import { formatHelp } from './noteCommands'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectRuler, selectMarker, selectPc, selectToken, type Selection } from './selectTool'
@@ -161,6 +162,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+Z (Notes tree)', action: 'Undo the last create, rename, move or delete in the tree, or file added to a Note (apart from the Map’s Undo). Each Notes folder keeps its own until you quit the app, also while the Vault is closed' },
       { keys: 'Drag a Note or folder (Notes tree)', action: 'Move it into the folder dropped on, or the folder of the Note dropped on; hold it over a closed folder to open it. Links to it are updated' },
       { keys: '?', action: 'Open or close this help' },
+      { keys: 'F7', action: 'Show or hide the frame rate of the Map on your screen over the last 30 seconds, to find out what makes it stutter: half of the frames were at least as fast as p50, 95% as p95, 99% as p99. Gaps are when nothing moved' },
       { keys: 'Esc (guided tour)', action: 'End the guided tour; it never starts by itself again' },
     ],
   },
@@ -878,9 +880,12 @@ export function App() {
   // the keyboard to itself, so there it stops at the field.
   useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && projectUndo(step)), [projectUndo])
 
+  const [frameRateShown, setFrameRateShown] = useState(false)
+
   // Keyboard shortcuts.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (e.key === 'F7' && !e.repeat) return setFrameRateShown((shown) => !shown)
       const target = e.target as HTMLElement
       // A slider has no use for Ctrl+Z, so undo works right after dragging one.
       const undoOnSlider = target.matches('input[type=range]') && undoKey(e)
@@ -1339,6 +1344,7 @@ export function App() {
         />
       )}
       {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => arrange(openTracker)} onClose={() => setOpenDialog(null)} />}
+      {frameRateShown && mapView && <FrameRate view={mapView} />}
       {openDialog === 'help' && (
         <HelpDialog
           sections={HELP_SECTIONS}

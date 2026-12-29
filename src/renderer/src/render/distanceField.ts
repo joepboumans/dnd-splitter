@@ -98,7 +98,8 @@ const BIAS = 0.5
 /** A mesh's geometry from 0 to 1 both ways. */
 export const unitSquare = () => new MeshGeometry({ positions: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) })
 
-function pass(fragment: string, name: string, resources: Record<string, unknown>): { scene: Container; shader: Shader } {
+/** A scene that runs a fragment shader over the whole of the target it is drawn to. */
+export function pass(fragment: string, name: string, resources: Record<string, unknown>): { scene: Container; shader: Shader } {
   const shader = Shader.from({ gl: { vertex, fragment, name, preferredFragmentPrecision: 'highp' }, resources })
   const state = State.for2d()
   state.blend = false
