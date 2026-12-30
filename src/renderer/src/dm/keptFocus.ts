@@ -44,7 +44,8 @@ export function useKeptFocus(box: RefObject<HTMLElement>) {
     return () => observer.disconnect()
   }, [box, focus])
   return {
-    onFocus: (e: FocusEvent<HTMLElement>) => focus.entered(e.target),
+    // Not of a dialog opened from it, whose events come by here though it is drawn elsewhere: that gives the focus back itself.
+    onFocus: (e: FocusEvent<HTMLElement>) => e.currentTarget.contains(e.target) && focus.entered(e.target),
     onBlur: (e: FocusEvent<HTMLElement>) => focus.left(!!e.relatedTarget?.closest('[role=alertdialog]')),
   }
 }

@@ -16,18 +16,18 @@ export function floatingRoom(window: { width: number; height: number }, dock: Re
 const DOCK = '.dock'
 const UNDER_DOCK = '.under-dock'
 
-function roomNow(besideDrawer: boolean): Rect {
+function roomNow(besideUnder: boolean): Rect {
   const boxOf = (at: string) => document.querySelector(at)?.getBoundingClientRect() ?? null
-  return floatingRoom({ width: window.innerWidth, height: window.innerHeight }, boxOf(DOCK), besideDrawer ? boxOf(UNDER_DOCK) : null)
+  return floatingRoom({ width: window.innerWidth, height: window.innerHeight }, boxOf(DOCK), besideUnder ? boxOf(UNDER_DOCK) : null)
 }
 
-/** The room as it is drawn now, followed; `besideDrawer`: clear of what is open under the Dock, such as the Library drawer. */
-export function useFloatingRoom(besideDrawer: boolean): Rect {
-  const [room, setRoom] = useState(() => roomNow(besideDrawer))
+/** The room as it is drawn now, followed; `besideUnder`: clear of what is open under the Dock. */
+export function useFloatingRoom(besideUnder: boolean): Rect {
+  const [room, setRoom] = useState(() => roomNow(besideUnder))
   useLayoutEffect(() => {
     const follow = () =>
       setRoom((now) => {
-        const next = roomNow(besideDrawer)
+        const next = roomNow(besideUnder)
         return next.y === now.y && next.width === now.width && next.height === now.height ? now : next
       })
     // Both stand at the right edge, so they only move when their size or the window's changes.
@@ -41,6 +41,6 @@ export function useFloatingRoom(besideDrawer: boolean): Rect {
       observer.disconnect()
       window.removeEventListener('resize', follow)
     }
-  }, [besideDrawer])
+  }, [besideUnder])
   return room
 }

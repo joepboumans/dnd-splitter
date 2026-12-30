@@ -24,7 +24,7 @@ describe('Library references (#327)', () => {
     expect(libraryRefName(resolveLibraryRef('Goblin', library)!, library)).toBe('Goblin')
   })
 
-  it('every Spell the Library drawer lists is an item: the built-in SRD 5.1 ones too (#332)', () => {
+  it('every Spell there is is an item: the built-in SRD 5.1 ones too (#332)', () => {
     expect(resolveLibraryRef('Fireball', library)).toMatchObject({ kind: 'Spell', id: 'srd:fireball' })
     expect(library.filter((e) => e.kind === 'Spell' && e.name === 'Web')).toHaveLength(1)
   })

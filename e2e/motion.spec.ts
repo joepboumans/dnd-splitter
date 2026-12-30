@@ -1,10 +1,10 @@
-// The interface's motion (#421): controls respond in 80 ms, menus, dialogs and drawers open in 180 ms, and none of it
+// The interface's motion (#421): controls respond in 80 ms, menus, dialogs and what is under the Dock open in 180 ms, and none of it
 // under the computer's "reduced motion". The times are the browser's own, from the events it fires as each one ends.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { effectMarkersButton, effectMarkersMenu, filePopup, helpDialog, libraryDrawer, noteEntry, noteWindow, openNote, openNotes, panelButton, selectEffectMarker, openTableViewSettings, settingsPage, settingsPageButton, settingsPopup, toolButton } from './dmPanels'
+import { effectMarkersButton, effectMarkersMenu, filePopup, helpDialog, itemWindow, newItem, noteEntry, noteWindow, onThisMap, openNote, openNotes, panelButton, selectEffectMarker, openTableViewSettings, settingsPage, settingsPageButton, settingsPopup, toolButton } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, resizeDm, settled, withApp } from './electronApp'
 import { themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -106,10 +106,10 @@ const openings = (dm: Page, { tracker, row }: Parts): [string, () => Promise<voi
   ['File', () => panelButton(dm, 'File').click(), filePopup(dm)],
   ['Settings', () => panelButton(dm, 'Settings').click(), settingsPopup(dm)],
   ['the search', () => dm.keyboard.press('Control+Space'), dm.getByRole('dialog', { name: 'Search all', exact: true })],
-  ['the Library drawer', () => panelButton(dm, 'Library').click(), libraryDrawer(dm)],
+  ['what is under the Dock', () => panelButton(dm, 'On this Map').click(), onThisMap(dm)],
 ]
 
-test('menus, dialogs and drawers open in 180 ms, and nothing on the Map moves with them (#421)', () =>
+test('menus, dialogs and what is under the Dock open in 180 ms, and nothing on the Map moves with them (#421)', () =>
   withArena(async (dm, parts) => {
     const motion = await watchMotion(dm)
     for (const [what, open, box] of openings(dm, parts)) {
@@ -134,9 +134,9 @@ test('menus, dialogs and drawers open in 180 ms, and nothing on the Map moves wi
     }
   }))
 
-/** What opens from inside a panel, a dialog or a drawer: how the DM gets there, how it opens, and what shows. */
+/** What opens from inside a panel, a dialog or a window: how the DM gets there, how it opens, and what shows. */
 const innerOpenings = (dm: Page): [string, () => Promise<unknown>, () => Promise<unknown>, Locator][] => {
-  const library = libraryDrawer(dm)
+  const editor = itemWindow(dm, 'New Stat Block')
   const text = noteWindow(dm, 'Cave').getByRole('textbox', { name: 'Note text' })
   return [
     ['the full text in the Turn box', async () => {}, () => dm.locator('.turn-line-text').first().click(), dm.locator('.turn-popover')],
@@ -156,18 +156,16 @@ const innerOpenings = (dm: Page): [string, () => Promise<unknown>, () => Promise
     ['the Feature picker', async () => {
       await text.press('Control+s')
       const note = noteWindow(dm, 'Cave')
-      await expect(note.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
-      // Under the folded Vault it stands where the Library opens (#400).
+      await expect(note.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
       await note.getByRole('button', { name: 'Close', exact: true }).click()
       await expect(note).toHaveCount(0)
-      await panelButton(dm, 'Library').click()
-      await library.getByRole('button', { name: 'New Stat Block' }).click()
-    }, () => library.getByRole('button', { name: 'Add Actions from Library' }).click(), library.getByRole('dialog', { name: 'Add Actions from Library' })],
+      await newItem(dm, 'New Stat Block')
+    }, () => editor.getByRole('button', { name: 'Add Actions from Library' }).click(), editor.getByRole('dialog', { name: 'Add Actions from Library' })],
   ]
 }
 
 for (const reduced of [false, true])
-  test(`what opens inside a panel, a dialog or a drawer ${reduced ? 'is there at once with reduced motion' : 'opens in 180 ms, in its place from the first moment'} (#421)`, () =>
+  test(`what opens inside a panel, a dialog or a window ${reduced ? 'is there at once with reduced motion' : 'opens in 180 ms, in its place from the first moment'} (#421)`, () =>
     withArena(async (dm) => {
       await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 520, y: 200 }, sizeFt: 10, colour: '#ff7a1a', label: 'Fireball' } }))
       if (reduced) await dm.emulateMedia({ reducedMotion: 'reduce' })
@@ -232,7 +230,7 @@ test('a control responds to hover and press in 80 ms (#421)', () =>
     await expect.poll(changes).toEqual(['change 80'])
   }))
 
-test('with reduced motion nothing fades: menus, dialogs, drawers and controls change at once (#421)', () =>
+test('with reduced motion nothing fades: menus, dialogs, panels and controls change at once (#421)', () =>
   withArena(async (dm, parts) => {
     const motion = await watchMotion(dm)
     // First with motion, so the rest of this test cannot pass by watching nothing.
@@ -265,7 +263,7 @@ test('with reduced motion nothing fades: menus, dialogs, drawers and controls ch
     expect(await motion.started()).toEqual([])
   }))
 
-test('Esc, typing and a click work while a menu, dialog or drawer is still opening (#421)', () =>
+test('Esc, typing and a click work while a menu, dialog or panel is still opening (#421)', () =>
   withArena(async (dm, parts) => {
     // 180 ms takes 18 s here: whatever works now does not wait for it.
     await playAt(dm, 0.01)

@@ -124,7 +124,7 @@ describe('ready-made Themes', () => {
     ['text', 'bg'], ['text', 'panel'], ['text', 'panel-2'], ['text', 'input-bg'], ['text', 'primary'], ['text', 'banner'],
     ['text', 'accent-soft'], ['text', 'selected-bg'], ['text', 'notice-bg'], ['muted', 'bg'], ['muted', 'panel'], ['muted', 'panel-2'],
     ['accent-ink', 'accent'], ['accent-ink', 'gold'], ['danger-text', 'panel-2'], ['toast-text', 'toast-bg'], ['heading', 'panel'],
-    ['accent', 'panel'], ['gold', 'panel'], ['amber', 'panel'], ['danger', 'panel'],
+    ['accent', 'panel'], ['gold', 'panel'], ['gold', 'accent-soft'], ['amber', 'panel'], ['danger', 'panel'],
   ] as const
   for (const theme of READY_MADE_THEMES)
     it(`${theme.name} keeps text readable`, () => {

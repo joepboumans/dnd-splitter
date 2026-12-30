@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { libraryDrawer, panelButton } from './dmPanels'
+import { onThisMap, panelButton } from './dmPanels'
 import { mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { dmPixel, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -35,7 +35,7 @@ async function underPin(dm: Page): Promise<{ tip: string; card: string }> {
   return out
 }
 
-for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and its Handout outline stay on their Map spot through pan, zoom, arrow keys, the Library drawer and a window resize`, async () => {
+for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and its Handout outline stay on their Map spot through pan, zoom, arrow keys, a panel and a window resize`, async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-pins-follow-e2e-'))
   writeFileSync(join(folder, 'Cave.md'), '# The Cave\n')
   try {
@@ -82,13 +82,13 @@ for (const scale of [1, 1.5]) test(`at display scaling ${scale}: a Note Pin and 
       await dm.keyboard.press('ArrowUp')
       await expect.poll(() => underPin(dm), { message: 'arrow keys' }).toEqual(onMark)
 
-      // A drawer that opens over the Map, and closes again.
-      const library = panelButton(dm, 'Library')
-      await library.click()
-      await expect(libraryDrawer(dm)).toBeVisible()
-      await expect.poll(() => underPin(dm), { message: 'drawer open' }).toEqual(onMark)
-      await library.click()
-      await expect.poll(() => underPin(dm), { message: 'drawer closed' }).toEqual(onMark)
+      // A panel that opens over the Map, and closes again.
+      const lists = panelButton(dm, 'On this Map')
+      await lists.click()
+      await expect(onThisMap(dm)).toBeVisible()
+      await expect.poll(() => underPin(dm), { message: 'panel open' }).toEqual(onMark)
+      await lists.click()
+      await expect.poll(() => underPin(dm), { message: 'panel closed' }).toEqual(onMark)
 
       // The window resized.
       await app.evaluate(({ BrowserWindow }) => {

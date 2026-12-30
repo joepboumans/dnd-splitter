@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
-import { aboveHotbar, libraryDrawer, folderSetting, openSettingsPage, openLibrary, openNote, pickTool, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setLibraryWidth, toolOptions } from './dmPanels'
+import { aboveHotbar, folderSetting, newItem, openItem, openOnThisMap, openRow, openSettingsPage, openNote, openVault, pickTool, selectFirstEffectMarker, selectedDetails, selectedDetailsBox, setDetailsWidth, setItemWindowWidth, setOnThisMapWidth, toolOptions, vaultRow } from './dmPanels'
 import { resizeDm, startCombat, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -21,11 +21,12 @@ const save = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: join(shots, `fit-${name}.png`) })
 }
 
-/** How far `inner` runs past the right edge of the room inside `outer`'s padding, in px. */
+/** How far `inner` runs past the right edge of the room inside `outer`'s padding, in px. Measured in one go: an Item window moves a frame after a resize. */
 async function pastRight(inner: Locator, outer: Locator): Promise<number> {
-  const room = await outer.evaluate((el) => el.getBoundingClientRect().left + el.clientLeft + el.clientWidth - parseFloat(getComputedStyle(el).paddingRight))
-  const box = (await inner.boundingBox())!
-  return box.x + box.width - room
+  return inner.evaluate((el, box) => {
+    const room = box!.getBoundingClientRect().left + box!.clientLeft + box!.clientWidth - parseFloat(getComputedStyle(box!).paddingRight)
+    return el.getBoundingClientRect().right - room
+  }, await outer.elementHandle())
 }
 
 const tops = async (all: Locator) => new Set(await all.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))).size
@@ -77,8 +78,8 @@ test('the Table View tool’s four rotations stay inside its options, in one row
     })
     // The least room there is for them, between wide panels: 280 px.
     await resizeDm(app, dm, 1280, 800)
-    await setLibraryWidth(dm, 700)
-    await openLibrary(dm)
+    await setOnThisMapWidth(dm, 700)
+    await openOnThisMap(dm)
     await expect.poll(async () => (await aboveHotbar(dm).boundingBox())!.width).toBeLessThanOrEqual(290)
     await save(dm, 'rotation-narrowest')
     for (const turn of await turns.all()) expect(await pastRight(turn, options.locator('.panel-body'))).toBeLessThan(0.5)
@@ -101,7 +102,6 @@ test('ability modifiers stand all beside or all under their scores, inside their
       }
       const row = dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name: 'Titan 1', exact: true })
       const detail = selectedDetails(dm).getByRole('article', { name: 'Titan Stat Block' })
-      const library = libraryDrawer(dm)
       await row.click()
       await eachSize(app, dm, async (size) => {
         await expectCells(detail, true)
@@ -115,11 +115,11 @@ test('ability modifiers stand all beside or all under their scores, inside their
       await expectCells(detail, true)
       await save(dm, 'abilities-narrowest')
 
-      await openLibrary(dm)
-      await library.getByText('Ancient Red Dragon', { exact: true }).click()
-      await expectCells(library.getByRole('article', { name: 'Ancient Red Dragon Stat Block' }), false)
-      await save(dm, 'abilities-library')
-      await library.getByRole('button', { name: 'Close Library' }).click()
+      const dragon = await openItem(dm, 'Stat Blocks', 'Ancient Red Dragon')
+      // An Item window is as wide as the widest Details.
+      await expectCells(dragon.getByRole('article', { name: 'Ancient Red Dragon Stat Block' }), false)
+      await save(dm, 'abilities-window')
+      await dragon.getByRole('button', { name: 'Close' }).click()
 
       await (await openNote(dm, 'Lair')).getByRole('link', { name: 'Ancient Red Dragon', exact: true }).hover()
       await expectCells(dm.locator('.note-library-preview'), true)
@@ -210,15 +210,15 @@ test('the Rounds of an Effect Marker’s duration show both digits (#420)', () =
 
 test('the Stat Block editor doesn’t scroll sideways, and cuts its hints off with an ellipsis (#420)', () =>
   withApp(async (app, dm) => {
-    const library = await openLibrary(dm)
-    await library.getByRole('button', { name: 'New Stat Block' }).click()
-    await expect(library.getByPlaceholder('leather armor, shield')).toHaveCSS('text-overflow', 'ellipsis')
-    await library.getByRole('button', { name: /from Library/i }).first().click()
-    const picker = library.locator('.feature-picker')
+    const win = await newItem(dm, 'New Stat Block')
+    const scrolls = win.locator('.item-window-body')
+    await expect(win.getByPlaceholder('leather armor, shield')).toHaveCSS('text-overflow', 'ellipsis')
+    await win.getByRole('button', { name: /from Library/i }).first().click()
+    const picker = win.locator('.feature-picker')
     await expect(picker.getByRole('listitem').first()).toBeVisible()
     await eachSize(app, dm, async (size) => {
-      expect(await library.locator('.library-body').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
-      expect(await pastRight(picker.getByRole('searchbox', { name: 'Search Features' }), library.locator('.library-body'))).toBeLessThan(0.5)
+      expect(await scrolls.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      expect(await pastRight(picker.getByRole('searchbox', { name: 'Search Features' }), scrolls)).toBeLessThan(0.5)
       await picker.scrollIntoViewIfNeeded()
       await save(dm, `feature-picker-${size}`)
     })
@@ -236,16 +236,25 @@ test('what a new lair action does is typed in a field like the others, not the b
     await save(dm, 'lair-action')
   }))
 
-test('a long name in the Library shows in full beside its size, AC and HP (#420)', () =>
+test('a long name in the Vault shows in full; its size, AC and HP are cut short beside it until the Vault is wider (#420, #398)', () =>
   withApp(async (app, dm) => {
-    const library = await openLibrary(dm)
-    const row = library.getByRole('listitem').filter({ hasText: 'Ancient Red Dragon' })
-    const [name, stats] = [row.locator('.name'), row.locator('.stats')]
+    const vault = await openVault(dm, 'Stat Blocks')
+    const row = vaultRow(dm, 'Ancient Red Dragon')
+    const [name, stats] = [row.locator('.name'), openRow(dm, 'Ancient Red Dragon').locator('.muted')]
+    const cut = (part: Locator) => part.evaluate((el) => el.scrollWidth - el.clientWidth)
     await eachSize(app, dm, async (size) => {
-      for (const part of [name, stats]) expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      expect(await cut(name)).toBeLessThanOrEqual(0)
+      expect(await cut(stats)).toBeGreaterThan(0)
+      await expect(stats).toHaveCSS('text-overflow', 'ellipsis')
+      // Room for its size at least, and all of it on hover.
+      expect((await stats.boundingBox())!.width).toBeGreaterThan(80)
+      await expect(openRow(dm, 'Ancient Red Dragon')).toHaveAttribute('title', /Gargantuan · AC 22 · HP 546/)
       const [rowBox, nameBox, statsBox] = [(await row.boundingBox())!, (await name.boundingBox())!, (await stats.boundingBox())!]
       expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(statsBox.x)
       expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(rowBox.y + rowBox.height)
-      await save(dm, `library-long-name-${size}`)
+      await save(dm, `vault-long-name-${size}`)
     })
+    await setItemWindowWidth(dm, vault, 440)
+    for (const part of [name, stats]) expect(await cut(part)).toBeLessThanOrEqual(0)
+    await save(dm, 'vault-long-name-440')
   }))

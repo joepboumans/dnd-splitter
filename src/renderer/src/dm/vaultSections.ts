@@ -1,22 +1,24 @@
 // The Vault (GLOSSARY, ADR-0038, #396): what each of its sections lists and finds (#397), and where it first opens. Pure; Vault.tsx draws
 // it, and useItemWindows holds it beside the Item windows, which it is stacked with.
 import { activeFilterCount, byNameMatch, filterStatBlocks, NO_FILTERS, searchStatBlocks, wordMatcher, type LibraryEntryError, type LibraryFilters, type Spell } from '../../../core/library'
-import { searchLairActions } from '../../../core/libraryLairActions'
+import type { LibraryFeatureTemplate } from '../../../core/libraryFeatureTemplates'
+import { searchLairActions, type LairActions } from '../../../core/libraryLairActions'
 import { LIBRARY_KINDS, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellKey, spellTitle, type SpellFilters } from '../../../core/spells'
 import type { Rect } from '../../../core/types'
-import { VAULT_SECTIONS, type VaultSection } from '../../../core/windowArrangement'
+import { VAULT_SECTIONS, VAULT_SUPPORT, type VaultSection } from '../../../core/windowArrangement'
 import type { NoteEntry } from '../../../shared/api'
 import type { FloatRect } from '../../../shared/floatRect'
+import { VAULT_FIRST } from './freeArea'
 import { MARGIN } from './hotbarPlace'
 import { dirOf, shownName } from './noteFiles'
 import { spellSummary } from './spellSearch'
 import { SIZE_NAMES } from './StatBlockView'
 
-export { VAULT_SECTIONS, type VaultSection }
+export { VAULT_SECTIONS, VAULT_SUPPORT, type VaultSection }
 
 /** What a kind's section and its heading are called. */
-export const SECTION_NAMES: Record<VaultSection, string> = { All: 'All', Note: 'Notes', 'Stat Block': 'Stat Blocks', Spell: 'Spells', 'Lair Actions': 'Lair Actions', Condition: 'Conditions' }
+export const SECTION_NAMES: Record<VaultSection, string> = { All: 'All', Note: 'Notes', 'Stat Block': 'Stat Blocks', Spell: 'Spells', 'Lair Actions': 'Lair Actions', Condition: 'Conditions', 'Feature Template': 'Feature Templates', 'Marker Texture': 'Marker Textures', Transfer: 'Import and export' }
 
 /** The Vault's window. Closed, it keeps its section and place for the next time. */
 export interface VaultWindow {
@@ -46,14 +48,13 @@ export const VAULT_LEAST = { w: 280, h: 220 }
 export const VAULT_BAR = 38
 /** In a DM View narrower than this it folds by itself when an item opens from it, to leave the Map in sight. */
 export const VAULT_FOLDS_UNDER = 1600
-const FIRST = { w: 330, h: 560 }
 
 /** Where it first opens: at the right of the `free` area, ending above the Send box, whose top is at `sendBox`. */
 export function firstVaultBox(free: Rect, sendBox: number | null): FloatRect {
-  const w = Math.min(FIRST.w, free.width - 2 * MARGIN)
+  const w = Math.min(VAULT_FIRST.w, free.width - 2 * MARGIN)
   const y = free.y + MARGIN
   const bottom = Math.min(free.y + free.height, sendBox ?? Infinity) - MARGIN
-  return { x: free.x + free.width - MARGIN - w, y, w, h: Math.min(FIRST.h, bottom - y) }
+  return { x: free.x + free.width - MARGIN - w, y, w, h: Math.min(VAULT_FIRST.h, bottom - y) }
 }
 
 export interface VaultRow {
@@ -92,16 +93,16 @@ export interface VaultFind {
 }
 export const FIND_ALL: VaultFind = { query: '', filters: NO_VAULT_FILTERS, recent: [] }
 
+const actionCount = ({ length }: { length: number }) => `${length} action${length === 1 ? '' : 's'}`
+
 function aboutOf(entry: LibraryEntry): string {
   switch (entry.kind) {
     case 'Stat Block':
       return `${SIZE_NAMES[entry.statBlock.size]} · AC ${entry.statBlock.ac} · HP ${entry.statBlock.hp}`
     case 'Spell':
       return spellSummary(entry.spell)
-    case 'Lair Actions': {
-      const { length } = entry.lairActions.actions
-      return `${length} action${length === 1 ? '' : 's'}`
-    }
+    case 'Lair Actions':
+      return actionCount(entry.lairActions.actions)
     case 'Condition':
       return entry.custom ? entry.description || 'Custom' : '5e'
   }
@@ -114,8 +115,7 @@ function searchConditions(conditions: Extract<LibraryEntry, { kind: 'Condition' 
 }
 
 /**
- * The items of `kind` that `find` finds. Stat Blocks and Spells by the Library drawer's rules and in its order; Lair Actions
- * by its rules, but the best name first, where it has them as the file does. Conditions the drawer does not search: theirs are the Vault's own.
+ * The items of `kind` that `find` finds, the best name first.
  */
 function found(entries: readonly LibraryEntry[], kind: LibraryKind, { query, filters, recent }: VaultFind): LibraryEntry[] {
   /** Searches the kind's own objects, and gives back the entries they came from. */
@@ -196,4 +196,25 @@ export function shownRows<T>(groups: readonly { rows: readonly T[] }[], short: b
 export function topSpell(entries: readonly LibraryEntry[], find: VaultFind) {
   const top = found(entries, 'Spell', find)[0]
   return top?.kind === 'Spell' ? top : null
+}
+
+/** A Stat Block with lair actions of its own: the Lair section lists it too, to add those to the Lair (ADR-0031). */
+export interface LairOnStatBlock {
+  row: VaultRow
+  lair: Pick<LairActions, 'name' | 'actions'>
+}
+
+/** The Stat Blocks with lair actions that `query` finds, by their name or what the actions do, as Lair Actions are. */
+export function lairsOnStatBlocks(entries: readonly LibraryEntry[], query: string): LairOnStatBlock[] {
+  const on = entries.flatMap((entry) => (entry.kind === 'Stat Block' && entry.statBlock.lairActions?.length ? [{ entry, id: entry.id, name: entry.name, actions: entry.statBlock.lairActions.map(({ name, text }) => ({ name, text })) }] : []))
+  return searchLairActions(on, query)
+    .sort(byNameMatch(query))
+    .map(({ entry, name, actions }) => ({ row: { entry, title: name, about: actionCount(actions), builtIn: false, recent: false }, lair: { name, actions } }))
+}
+
+/** The Feature Templates with every word of `query` in their name or text, the best name first; as the file has them without one. */
+export function foundTemplates(templates: readonly LibraryFeatureTemplate[], query: string): LibraryFeatureTemplate[] {
+  if (!query.trim()) return [...templates]
+  const matches = wordMatcher(query)
+  return templates.filter((t) => matches(`${t.name}\n${t.template}`)).sort(byNameMatch(query))
 }

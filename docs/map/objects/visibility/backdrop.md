@@ -27,7 +27,7 @@ unset until then. With several Map Pieces, their edge rings average into one col
 - Commands: `setBackdropColour`, `resetBackdropColour` (throws while the image is still loading), `provideMapPixels`
   (in `UNSAVED_COMMANDS`: not saved, no undo).
 
-Citations: `src/core/session/state.ts:96`, `:161`; `src/core/colour.ts:2`; `src/core/backdrop.ts:8`, `:30`, `:60`; `src/core/types.ts:156`,
+Citations: `src/core/session/state.ts:102`, `:167`; `src/core/colour.ts:2`; `src/core/backdrop.ts:8`, `:30`, `:60`; `src/core/types.ts:156`,
 `:348`, `:357`; `src/core/session/index.ts:1136`, `:1140`, `:1146`.
 
 ## Connected to

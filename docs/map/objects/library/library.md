@@ -29,13 +29,15 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
 - `LibraryStore`: `load`, `apply(command)`, add / update / delete per kind, `importFiles`, `exportFile`,
   `takeInProject` and `resolveClashes` (Project intake), images, Condition Icons and Marker Textures.
 - Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`. The DM
-  picks it in the Library drawer (`src/renderer/src/dm/LibraryDrawer.tsx:198`) or on the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx:8`),
-  which also opens it (`dm:open-folder`, `src/main/index.ts:869`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:448`), which first
-  asks about unsaved edits in the drawer and in the Item windows with a Library item.
+  picks it in the Vault window's Import and export (`LibraryFolder`, `src/renderer/src/dm/LibraryTransfer.tsx`) or on the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx:8`),
+  which also opens it (`dm:open-folder`, `src/main/index.ts:869`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:439`), which first
+  asks about unsaved edits in the Item windows with a Library item, a new one too.
+- In the DM View: `useLibrary` (`src/renderer/src/dm/useLibrary.ts`) holds it once for the Vault window and the Item windows, and
+  `LibraryWindowBox` (`src/renderer/src/dm/LibraryWindow.tsx`) shows the card or the editor of an item of each kind (#398).
 - Import cycle: `library.ts` ↔ `libraryLairActions.ts`.
-- Filters and search: `searchStatBlocks`, `byNameMatch`, `filterStatBlocks`, `LibraryFilters` (ADR-0023), used by the Library drawer and,
-  through `vaultGroups` (`src/renderer/src/dm/vaultSections.ts`), by the Vault window (#397). Both show `LibraryFiltersPanel.tsx`; `App`
-  holds the filters of each in memory.
+- Filters and search: `searchStatBlocks`, `byNameMatch`, `filterStatBlocks`, `LibraryFilters` (ADR-0023), used
+  through `vaultGroups` (`src/renderer/src/dm/vaultSections.ts`), by the Vault window (#397), which shows `LibraryFiltersPanel.tsx`; `App`
+  holds the filters in memory.
 
 Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:505`, `:551`, `:809`; `src/main/libraryStore.ts:83`, `:90`,
 `:104`, `:215`, `:389`, `:427`, `:573`; `src/main/index.ts:656`, `:668`, `:688`, `:982`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
@@ -51,7 +53,7 @@ Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:505`, `:551`, `:80
 ## If you change this
 
 - **Hits:** `docs/library-schema.md` and `LIBRARY_SCHEMA_VERSION` for a shape change, `src/main/libraryStore.ts`, the
-  `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryDrawer.tsx`, `src/renderer/src/dm/settingsPages.tsx` (its folder),
+  `library:*` IPC channels (`src/shared/api.ts`), `src/renderer/src/dm/LibraryWindow.tsx`, `LibraryTransfer.tsx`, `settingsPages.tsx` (its folder),
   what the Vault window lists (`src/core/libraryRefs.ts`, `src/renderer/src/dm/vaultSections.ts`),
   `src/core/library.test.ts`,
   `src/main/libraryStore.test.ts`.
@@ -62,7 +64,7 @@ Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:505`, `:551`, `:80
 
 | Surface | Role |
 |---|---|
-| DM View | Vault window, Library drawer, Item windows, imports, exports |
+| DM View | Vault window (lists, new items, imports, exports), Item windows (cards and editors), Settings (its folder) |
 | the Library folder | read and written by main; the DM may edit it by hand |
 | outside: hand edits | unknown fields are kept; a newer `schemaVersion` refuses the file |
 

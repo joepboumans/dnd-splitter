@@ -4,7 +4,7 @@
  * (ADR-0032). Read leniently: an entry without a name is skipped. Changes take the
  * file text and return the new text, keeping unknown fields; a bad change throws and nothing is written.
  */
-import { conditionIconTargets, customConditionKey, FIVE_E_CONDITIONS, isFiveECondition, type CustomCondition, type FiveECondition } from './conditions'
+import { conditionIconTargets, customConditionKey, FIVE_E_CONDITIONS, isFiveECondition, takenConditionName, type CustomCondition, type FiveECondition } from './conditions'
 import { isRecord, parseLibrary } from './library'
 
 function readEntry(entry: unknown): CustomCondition | null {
@@ -47,12 +47,12 @@ function checked(fields: CustomCondition): CustomCondition {
   return entry
 }
 
-/** Adds a Custom Condition to the end of the list. Throws when it has no name or the name is already there. */
+/** Adds a Custom Condition to the end of the list. Throws when it has no name or the name is taken (`takenConditionName`). */
 export function addCustomCondition(json: string, fields: CustomCondition): string {
   const { root, list } = editable(json)
   const entry = checked(fields)
-  const clash = indexOf(list, entry.name)
-  if (clash >= 0) throw new Error(`"${readEntry(list[clash])!.name}" is already a Custom Condition`)
+  const taken = takenConditionName(entry.name, list.flatMap((e) => readEntry(e) ?? []))
+  if (taken) throw new Error(taken)
   list.push(entry)
   return serialise(root)
 }

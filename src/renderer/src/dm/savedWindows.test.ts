@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { featureTemplateId, type FeatureTemplate } from '../../../core/libraryFeatureTemplates'
 import type { LibraryEntry } from '../../../core/libraryRefs'
 import type { SavedItemWindow, WindowArrangement } from '../../../core/windowArrangement'
 import type { Room } from './freeArea'
 import { currentNote } from './noteHistory'
-import { focusItemWindow, openItemWindow, topItemWindow } from './itemWindowList'
+import { focusItemWindow, libraryItems, openItemWindow, showSavedItem, topItemWindow } from './itemWindowList'
 import { arrangementOf, bringBackLibraryItems, bringBackNotes, nameLibraryItems, NO_FLOATING, openedArrangement, setNotesAside, stackTop, type Floating } from './savedWindows'
 
 /** A DM View of 1920x1080 without panels. */
@@ -88,6 +89,51 @@ describe('the window arrangement of the Project that opens (#401)', () => {
     expect(new Set(now.windows.map((w) => w.id)).size).toBe(3)
     // One window per item, also when the DM opened it before it came back.
     expect(stack(bringBackNotes(read(open([note('Cave.md')]), 'Cave.md'), ['Cave.md']))).toEqual(['Vault', 'Cave.md'])
+  })
+})
+
+describe('the windows #398 added, in the arrangement (#401)', () => {
+  it('leaves out a new item, whose text is not saved, until the DM saves it; the others keep their order with the Vault', () => {
+    const two = bringBackNotes(open([note('Cave.md'), note('Bob.md')]), ['Cave.md', 'Bob.md'])
+    const making = { ...two, windows: openItemWindow(two.windows, { kind: 'Stat Block', id: null }, { room, othersZ: stackTop(two) }) }
+    // A click brings the Vault on top of all three.
+    const now = { ...making, vault: { ...making.vault, z: stackTop(making) + 1 } }
+    expect(arrangementOf(now)).toEqual({ vault: { ...saved([]).vault, above: 2 }, windows: [note('Cave.md'), note('Bob.md')] })
+
+    const id = now.windows.find((w) => w.item)!.id
+    const made = nameLibraryItems({ ...now, windows: showSavedItem(now.windows, id, 'bugbear') }, [statBlock('bugbear', 'Bugbear')])
+    expect(arrangementOf(made).windows.map((w) => w.item)).toEqual([{ path: 'Cave.md' }, { path: 'Bob.md' }, { kind: 'Stat Block', id: 'bugbear', name: 'Bugbear' }])
+    expect(arrangementOf(made).vault.above).toBe(3)
+  })
+
+  const libraryWith = (...templates: FeatureTemplate[]) =>
+    libraryItems({ statBlocks: [], spells: [], lairActions: [], customConditions: [], featureTemplates: templates.map((t, index) => ({ index, id: featureTemplateId(t), ...t })) })
+  const template = (name: string, text: string): FeatureTemplate => ({ name, section: 'actions', template: text })
+  const bite = template('Bite', '{atk:str} to hit.')
+  const templateWindow = (t: FeatureTemplate, kept = true): SavedItemWindow => ({ item: { kind: 'Feature Template', id: featureTemplateId(t), name: t.name }, box: box(300), kept })
+  const texture = (id: string, name: string): SavedItemWindow => ({ item: { kind: 'Marker Texture', id, name }, box: box(500), kept: true })
+  /** What the windows of a Project show once the Library with `templates` was read. */
+  const shownIn = (windows: SavedItemWindow[], ...templates: FeatureTemplate[]) => arrangementOf(bringBackLibraryItems(open(windows), libraryWith(...templates))).windows
+
+  it('a Feature Template and a Marker Texture come back where they were', () => {
+    const windows = [templateWindow(bite), texture('fire', 'Fire')]
+    expect(shownIn(windows, template('Claw', 'A claw.'), bite)).toEqual(windows)
+  })
+
+  it('a Feature Template comes back after an edit: here, which gives it another id, or elsewhere, by its name', () => {
+    const edited = template('Bite', '{atk:dex} to hit.')
+    const shown = bringBackLibraryItems(open([templateWindow(bite)]), libraryWith(bite))
+    const savedHere = nameLibraryItems({ ...shown, windows: showSavedItem(shown.windows, shown.windows[0].id, featureTemplateId(edited)) }, libraryWith(edited))
+    expect(arrangementOf(savedHere).windows).toEqual([templateWindow(edited)])
+    expect(shownIn(arrangementOf(savedHere).windows, edited)).toEqual([templateWindow(edited)])
+
+    expect(shownIn([templateWindow(bite)], edited)).toEqual([templateWindow(edited)])
+    // By its id first: another one can have the same name.
+    expect(shownIn([templateWindow(bite)], edited, bite)).toEqual([templateWindow(bite)])
+  })
+
+  it('a renamed or deleted Feature Template and an unknown damage type are left out', () => {
+    expect(shownIn([templateWindow(bite), texture('sound', 'Sound'), texture('cold', 'Cold')], template('Big bite', bite.template))).toEqual([texture('cold', 'Cold')])
   })
 })
 

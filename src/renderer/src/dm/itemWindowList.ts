@@ -1,6 +1,10 @@
-import type { LibraryKind } from '../../../core/libraryRefs'
+import { DAMAGE_TYPES } from '../../../core/areaEffects'
+import { capitalise } from '../../../core/library'
+import type { LibraryFeatureTemplate } from '../../../core/libraryFeatureTemplates'
+import { libraryEntries } from '../../../core/libraryRefs'
 import { inTrash } from '../../../core/notePins'
 import type { Point, Rect } from '../../../core/types'
+import type { ItemKind } from '../../../core/windowArrangement'
 import { clampFloat } from '../../../shared/floatRect'
 import type { Room, Size } from './freeArea'
 import { freeSpot } from './freeSpot'
@@ -12,10 +16,33 @@ export type NoteTarget = { name: string } | { line: number }
 /** The least an Item window can be used at. */
 export const ITEM_WINDOW_LEAST = { w: 280, h: 180 }
 
+export type { ItemKind }
+
+/** An item of the Library by which its window is found: a Library reference's entry is one. */
+export interface NamedItem {
+  kind: ItemKind
+  id: string
+  name: string
+}
+
+/** Everything in `library` that has an Item window. */
+export const libraryItems = (library: Parameters<typeof libraryEntries>[0] & { featureTemplates: readonly LibraryFeatureTemplate[] }): NamedItem[] => [
+  ...libraryEntries(library),
+  ...library.featureTemplates.map(({ id, name }): NamedItem => ({ kind: 'Feature Template', id, name })),
+  ...DAMAGE_TYPES.map((type): NamedItem => ({ kind: 'Marker Texture', id: type, name: capitalise(type) })),
+]
+
+/** What the button and the editor for a new item of `kind` are called. */
+export const newItemName = (kind: ItemKind) => `New ${kind === 'Condition' ? 'Custom Condition' : kind}`
+
+/** The question before unsaved edits of a `kind` are lost; a Library item is saved only by its editor's own button. */
+export const unsavedItem = (kind: string) => `${kind === 'Lair Actions' ? 'These Lair Actions have' : `This ${kind} has`} edits you have not saved. Leave without saving?`
+
 /** A Library item an Item window shows (#337). */
 export interface LibraryItem {
-  kind: LibraryKind
-  id: string
+  kind: ItemKind
+  /** Null for a new item, until it is saved; a Feature Template's id (`featureTemplateId`), a Marker Texture's damage type. */
+  id: string | null
   /** The last name the Library had for it, by which its window is found where its id is another (#401); its window shows the one it has now. */
   name?: string
 }
@@ -111,7 +138,7 @@ export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, k
   const opened: ItemWindow = {
     // A replaced window's successor is a new one, so nothing of the last item (its scroll, its Edit) stays in it.
     id: Math.max(0, ...ws.map((w) => w.id)) + 1,
-    ...('path' in what ? { history: openInHistory(replaced?.history ?? EMPTY_HISTORY, what.path) } : { history: EMPTY_HISTORY, item: { kind: what.kind, id: what.id } }),
+    ...('path' in what ? { history: openInHistory(replaced?.history ?? EMPTY_HISTORY, what.path) } : { history: EMPTY_HISTORY, item: what }),
     kept: keep,
     ...place,
     z: topZ(ws, othersZ) + 1,
@@ -175,7 +202,7 @@ export function moveInItemWindows(ws: ItemWindow[], from: string, to: string): I
   return left.filter((w) => w.item || currentNote(w.history) !== null)
 }
 
-/** The Note of the Note window last used, which the Notes tree marks; null without one. */
+/** The Note of the Item window with a Note last used, which the Notes tree marks; null without one. */
 export const lastUsedNote = (ws: ItemWindow[]): string | null => {
   const last = ws.reduce<ItemWindow | null>((top, w) => (w.item || (top && top.z > w.z) ? top : w), null)
   return last && currentNote(last.history)
@@ -187,6 +214,12 @@ export function closeGoneSheets(ws: ItemWindow[], pcIds: string[]): ItemWindow[]
   return left.length === ws.length ? ws : left
 }
 
-/** After window `id`'s Library item was saved: it may have another id (a built-in Spell saved as a Library copy). */
+/** After window `id`'s Library item was saved: it may have another id (a new item, or a built-in Spell saved as a Library copy). */
 export const showSavedItem = (ws: ItemWindow[], id: number, itemId: string): ItemWindow[] =>
   ws.map((w) => (w.id === id && w.item ? { ...w, item: { ...w.item, id: itemId } } : w))
+
+/** After `item` was deleted from the Library: its window closes. */
+export const closeDeletedItem = (ws: ItemWindow[], item: LibraryItem): ItemWindow[] => ws.filter((w) => !shows(w, item))
+
+/** After the DM chose another Library: a new item was for the one that went. */
+export const closeOnLibrarySwitch = (ws: ItemWindow[]): ItemWindow[] => ws.filter((w) => !w.item || w.item.id !== null)

@@ -29,7 +29,7 @@ export const MARKER_NAMES: Record<EffectKind, string> = { sphere: 'Sphere', cone
 /** The icon for each kind of Effect Marker, in the Hotbar and wherever a marker is listed. */
 export const MARKER_ICONS: Record<EffectKind, InterfaceIcon> = { sphere: CircleIcon, cone: ConeIcon, line: MinusIcon, cube: CubeIcon }
 
-const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Then it is back to Select with the new marker selected; hold Alt as you let go to keep the tool. To place a Spell, find it in the Spells tab of the Library (L). Esc returns to Select.'
+const MARKER_HINT = 'Drag from the Origin: length sets the size, direction the rotation. Hold Shift to place it Off-Grid with free rotation. Click for the default size. Then it is back to Select with the new marker selected; hold Alt as you let go to keep the tool. To place a Spell, find it in the Spells section of the Vault (L). Esc returns to Select.'
 
 /** The Fog tool, in the Hotbar as its Fog rectangle mode, the one it starts in. */
 const FOG_INFO: ToolInfo = {
@@ -66,7 +66,7 @@ export const RAIL_GROUPS: ToolInfo[][] = [
 
 const ALL_TOOLS = RAIL_GROUPS.flat()
 
-/** Placing Tokens is not in the Hotbar: it starts from a Stat Block in the Library and Esc ends it. */
+/** Placing Tokens is not in the Hotbar: it starts from a Stat Block in the Vault or Search all and Esc ends it. */
 const PLACE_TOKEN: ToolInfo = {
   tool: 'token',
   name: 'Place Token',
@@ -76,7 +76,7 @@ const PLACE_TOKEN: ToolInfo = {
 
 /**
  * Placing an area is not in the Hotbar either: it starts from a "place" button on a Token's Stat Block (ADR-0013) or from
- * a Spell placed from the Spell search in the Library drawer (ADR-0022, ADR-0031) or from Search all (#343).
+ * a Spell placed from the Spell search in the Vault (ADR-0022, ADR-0031) or from Search all (#343).
  */
 const PLACE_AREA: ToolInfo = {
   tool: 'area',

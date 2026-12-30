@@ -45,7 +45,7 @@ export interface MapViewCallbacks {
   onError(message: string): void
 }
 
-/** The Stat Block the DM picked in the Library to place Tokens of, with its Token Image (WebP) if it has one ready. */
+/** The Stat Block the DM picked in the Vault or Search all to place Tokens of, with its Token Image (WebP) if it has one ready. */
 export interface Placing {
   statBlock: StatBlock
   tokenImage?: Uint8Array

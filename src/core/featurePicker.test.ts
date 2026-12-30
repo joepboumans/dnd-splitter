@@ -65,7 +65,7 @@ describe('the "Add from Library…" picker', () => {
   })
 
   it('lists hand-made templates first in their group', () => {
-    const claw = { index: 0, name: 'Bite', section: 'actions' as const, template: 'Hit: {dmg:2d6+str} piercing damage.' }
+    const claw = { id: 'x', index: 0, name: 'Bite', section: 'actions' as const, template: 'Hit: {dmg:2d6+str} piercing damage.' }
     const groups = pickerGroups(library, [claw], 'bite')
     expect(groups[0].versions[0]).toMatchObject({ label: 'Bite · your template', handMade: 0 })
   })
@@ -89,7 +89,7 @@ describe('the "Add from Library…" picker', () => {
   })
 
   it('offers a hand-made template only once the monster being edited can scale, as it has no wording of its own', () => {
-    const claw = { index: 0, name: 'Bite', section: 'actions' as const, template: 'Hit: {dmg:2d6+str} piercing damage.' }
+    const claw = { id: 'x', index: 0, name: 'Bite', section: 'actions' as const, template: 'Hit: {dmg:2d6+str} piercing damage.' }
     const [bites] = pickerGroups(library, [claw], 'bite')
     const ogre = { name: 'Ogre', abilities: scores(19, 8), challenge: '2' }
     expect(canPick(bites.versions[0], { name: 'Blob' })).toBe(false)

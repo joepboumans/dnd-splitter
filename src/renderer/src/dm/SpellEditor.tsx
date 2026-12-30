@@ -3,13 +3,12 @@ import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../.
 import { capitalise, type Spell } from '../../../core/library'
 import { defaultTexture, isBuiltIn, isUpload, uploadFromDraft, type BuiltInMarkerTexture, type ChosenMarkerTextures, type SheetDraft } from '../../../core/markerTexture'
 import { blankSpellDraft, draftFromSpell, editedSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
-import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { BuiltInTextureFields } from './BuiltInTextureFields'
 import { MarkerTexturePreview, PickSheetButton, TextureSheetFields } from './TextureSheet'
 import { markerColour } from './mapColoursContext'
 import { useDirty } from './dialogs'
-import { EditorField } from './StatBlockEditor'
+import { EditorField, EditorForm, type EditorProps } from './EditorForm'
 
 /** What `size` means for each shape, shown next to the field. */
 const SIZE_HINTS: Record<AreaShape, string> = {
@@ -29,24 +28,21 @@ export const NO_TEXTURES: ChosenMarkerTextures['spells'] = {}
 export const SpellTexturesContext = createContext(NO_TEXTURES)
 
 /**
- * Creates one of the DM's own Spells (ADR-0022), or edits one, in the Library drawer. Every change is checked the way
+ * Creates one of the DM's own Spells (ADR-0022), or edits one, in an Item window. Every change is checked the way
  * loading checks the Library, and Save stays off while something is wrong, so the Library never becomes unreadable.
  */
 export function SpellEditor({
   spell,
   builtIn = false,
+  update,
   onSaved,
   onCancel,
   onDirtyChange,
-}: {
+}: EditorProps & {
   /** The Spell to edit, or null for a new one. */
   spell: Spell | null
   /** `spell` is a built-in one (ADR-0031): Save adds a Library copy with its name, which then replaces it. */
   builtIn?: boolean
-  onSaved: (library: LibraryView, id: string) => void
-  onCancel: () => void
-  /** Whether the draft differs from the Spell it started from, typed or changed with a button. */
-  onDirtyChange?: (dirty: boolean) => void
 }) {
   const drawn = useContext(SpellTexturesContext)
   const [draft, setDraft] = useState<SpellDraft>(() => {
@@ -84,11 +80,11 @@ export function SpellEditor({
   const save = async () => {
     if (!result.ok || !textureReady) return
     const texture = upload?.ok ? { texture: upload.upload } : {}
-    const edited = editedSpell(result.spell, started.texture, !spell || builtIn)
+    const edited = editedSpell(result.spell, started.texture, !update)
     setBusy(true)
     setSaveError(null)
     try {
-      const response = spell && !builtIn ? await api.library({ type: 'updateSpell', spellId: spell.id, spell: edited, ...texture }) : await api.library({ type: 'createSpell', spell: edited, ...texture })
+      const response = update ? await api.library({ type: 'updateSpell', spellId: update, spell: edited, ...texture }) : await api.library({ type: 'createSpell', spell: edited, ...texture })
       if (!response.ok) throw new Error(response.error)
       onSaved(response.library, response.id)
     } catch (error) {
@@ -99,15 +95,7 @@ export function SpellEditor({
   }
 
   return (
-    <form
-      className="stat-block-editor"
-      aria-label={spell ? `Edit ${spell.name}` : 'New Spell'}
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save()
-      }}
-    >
-      <h3>{spell ? `Edit ${spell.name}` : 'New Spell'}</h3>
+    <EditorForm label={spell ? `Edit ${spell.name}` : 'New Spell'} isNew={!spell} problem={result.ok ? null : result.error} error={saveError} saveOff={!textureReady || busy} onSave={() => void save()} onCancel={onCancel}>
       <EditorField label="Name">
         <input aria-label="Name" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
       </EditorField>
@@ -190,20 +178,6 @@ export function SpellEditor({
         <textarea aria-label="Text" rows={3} value={draft.text} onChange={(e) => set({ text: e.target.value })} />
       </label>
 
-      {!result.ok && (
-        <p className="small error" role="alert">
-          {result.error}
-        </p>
-      )}
-      {saveError && <p className="small error">{saveError}</p>}
-      <div className="row">
-        <button type="submit" className="primary" disabled={!result.ok || !textureReady || busy}>
-          Save
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
+    </EditorForm>
   )
 }

@@ -23,8 +23,10 @@ file from a newer app is refused instead of misread.
 - `FORMAT_VERSION = 31`; `MIGRATIONS[n]` turns format n into n + 1.
 - Zip entries: `project.json`, `map-images/`, `token-images/`, `condition-icons/`, `handout-images/`,
   `marker-textures/`.
-- Format 31 adds `windowArrangement` (#401): names of Notes and Library items, readable by whoever gets the file
-  (`src/core/projectFile.ts:253`, `src/core/windowArrangement.ts:11`, `src/core/session/state.ts:320`).
+- Format 31 adds `windowArrangement` (#401): names of Notes and Library items, and all the text of a Feature Template whose window is open, as
+  that is its id (#398), readable by whoever gets the file. A kind of item or a section that a version does not know is left out as it opens, so
+  adding one needs no new format
+  (`src/core/projectFile.ts:253`, `src/core/windowArrangement.ts:17`, `src/core/session/state.ts:320`).
 - `writeProjectFile` / `readProjectFile`; Session's `save()` keeps only images still in use.
 
 Citations: `src/core/projectFile.ts:9`, `:21`, `:256`, `:262`, `:295`, `:316`, `:326`; `src/core/session/index.ts:522`, `:590`.

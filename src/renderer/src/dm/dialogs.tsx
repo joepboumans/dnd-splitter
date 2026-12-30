@@ -1,5 +1,6 @@
 import { FlipHorizontalIcon } from '@phosphor-icons/react'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { usableResolution, type DiagonalUnit, type Resolution } from '../../../core/tableScale'
 import { STRIP_SIZES } from '../../../core/stripSize'
@@ -13,6 +14,21 @@ import { NumberField, RangeField } from './fields'
 import { rowDragOn } from './rowDrag'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
+const OPENED = 'opened-on-top'
+/** Tells an open menu that something opened over the rest: a dialog, a question, Search all, a pop-up, or a floating window, also one that comes to the front. */
+export const tellOpened = () => window.dispatchEvent(new Event(OPENED))
+
+/** Closes a menu that is drawn over the whole page as something else opens, by a key or by itself: it would lie on top of that. */
+export function useCloseUnder(onClose: () => void) {
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const onOpened = () => close.current()
+    window.addEventListener(OPENED, onOpened)
+    return () => window.removeEventListener(OPENED, onOpened)
+  }, [])
+}
+
 /** Esc closes what is open (`open` false: nothing is yet), without also reaching the DM View's own shortcuts. */
 export function useEscape(onClose: () => void, open = true) {
   const close = useRef(onClose)
@@ -20,6 +36,7 @@ export function useEscape(onClose: () => void, open = true) {
   // Before it is drawn: with useEffect an Esc right after it showed got lost.
   useLayoutEffect(() => {
     if (!open) return
+    tellOpened()
     // Capture phase, so it runs before the shortcuts. During a row drag (ADR-0018) Esc cancels the drag instead.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || rowDragOn()) return
@@ -52,19 +69,46 @@ export function usePopoverEscape(onClose: () => void, open: boolean) {
   }, [open])
 }
 
+/** Whether a dialog or question keeps the DM View from being used. */
+export const dialogShows = () => !!document.querySelector('.modal-backdrop:not(.aside)')
+
+/** How many dialogs lie over the DM View, which is out of reach of the mouse and the keyboard until the last one goes. */
+let over = 0
+const setOver = (n: number) => {
+  over = n
+  document.getElementById('root')!.inert = over > 0
+}
+
 /**
- * An in-app dialog like the monitor picker. Esc or a click outside it closes it. While `aside` it sits at the bottom of
- * the DM View instead, which stays usable around it, Esc included.
+ * An in-app dialog like the monitor picker. Esc or a click outside it closes it. It is drawn over the whole DM View, wherever
+ * it is opened from (a window such as the Vault lies under the Dock), and nothing under it can be used meanwhile, the
+ * keyboard included; then the focus goes back to what had it. While `aside` it sits at the bottom of the DM View
+ * instead, which stays usable around it, Esc included.
  */
 export function Dialog({ title, onClose, children, className, aside = false }: { title: string; onClose: () => void; children: ReactNode; className?: string; aside?: boolean }) {
   useEscape(onClose, !aside)
-  return (
+  const modal = useRef<HTMLDivElement>(null)
+  // As it is made: a field in it may take the focus before the effect.
+  const [before] = useState(() => document.activeElement as HTMLElement | null)
+  useLayoutEffect(() => {
+    if (aside) return
+    const box = before?.closest<HTMLElement>('[role=dialog]')
+    setOver(over + 1)
+    if (!modal.current!.contains(document.activeElement)) modal.current!.focus()
+    return () => {
+      setOver(over - 1)
+      // Its button may be gone; then the window it was in, so Esc stays that one's.
+      if (!document.activeElement || document.activeElement === document.body || modal.current?.contains(document.activeElement)) (before?.isConnected ? before : box)?.focus({ preventScroll: true })
+    }
+  }, [aside, before])
+  return createPortal(
     <div className={`modal-backdrop${aside ? ' aside' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${className ? ` ${className}` : ''}`} role="dialog" aria-label={title}>
+      <div ref={modal} className={`modal${className ? ` ${className}` : ''}`} role="dialog" aria-label={title} tabIndex={-1}>
         <h2>{title}</h2>
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -108,6 +152,7 @@ export function ConfirmDialog({ question, confirmLabel, otherLabel, primary, onA
   const answer = useRef(onAnswer)
   answer.current = onAnswer
   useEffect(() => {
+    tellOpened()
     const before = document.activeElement as HTMLElement | null
     confirmButton.current?.focus()
     // Capture phase, and every key stops here, so none reaches the DM View's shortcuts.
@@ -132,7 +177,8 @@ export function ConfirmDialog({ question, confirmLabel, otherLabel, primary, onA
       before?.focus()
     }
   }, [])
-  return (
+  // In the body as every dialog, and later, so over the one that asks.
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onAnswer(false)}>
       <div className="modal" role="alertdialog" aria-label={question}>
         <div className="modal-body">
@@ -152,7 +198,8 @@ export function ConfirmDialog({ question, confirmLabel, otherLabel, primary, onA
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

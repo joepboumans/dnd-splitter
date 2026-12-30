@@ -4,8 +4,8 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { box } from './boxes'
 import { combatColumnResizer, detailsTab, panelButton, turnBar, turnBox } from './dmPanels'
 import { DRAGON, row, tracker, turnTo } from './dragonFight'
-import { browserWindowShowing, mapFollowed, resizeDm, settled, showTableViewWindow, withApp } from './electronApp'
-import { combatantIds, drawArt, drawSheets, px, type Sheet, SIZES, SQUARE } from './pictures'
+import { mapFollowed, settled, showTableViewWindow, withApp } from './electronApp'
+import { combatantIds, drawArt, drawSheets, px, sheet, type Sheet, SIZES, SQUARE, startAtSize } from './pictures'
 import { dispatch } from './pixels'
 
 /**
@@ -26,11 +26,8 @@ const lairActions = [
 ]
 
 /** The Lair, a Group of three Goblins, a Dragon and three PCs, on the Dragon's turn; it is Prone, and Goblin 1 hurt and Poisoned. */
-async function setUp(app: ElectronApplication, dm: Page, [width, height]: readonly [number, number]) {
-  // The app maximises its window as it starts, which would undo a size set before that.
-  const win = await browserWindowShowing(app, 'dm.html')
-  await expect.poll(() => win.evaluate((w) => w?.isMaximized() ?? false)).toBe(true)
-  await resizeDm(app, dm, width, height)
+async function setUp(app: ElectronApplication, dm: Page, size: readonly [number, number]) {
+  await startAtSize(app, dm, size)
   const { map } = await drawArt(dm, 'light')
   await dm.evaluate((map) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(map), name: 'Ruined hall' }), map)
   await dispatch(dm, { type: 'setCalibration', calibration: { pixelsPerSquare: SQUARE, offsetX: 0, offsetY: 0 } })
@@ -122,11 +119,6 @@ for (const size of SIZES) {
   })
 }
 
-const sheet = (title: string, all: [string, string][]): Sheet => ({
-  title,
-  width: 1200,
-  rows: all.map(([name, caption]) => SIZES.map((s): [string, string] => [`${caption}, ${s.join('x')}`, `${s.join('x')}/${name}.png`])),
-})
 const SHEETS: Record<string, Sheet> = {
   '01-turns': sheet('Whose turn it is, with 8 Combatants', [['dragon-turn', 'A dragon’s turn'], ['pc-turn', 'A PC’s turn'], ['lair-turn', 'The Lair’s turn'], ['group-turn', 'The turn of one in a Group']]),
   '02-selected-and-conditions': sheet('What is selected, and many Conditions', [['selected-token', 'A selected Token'], ['many-conditions', 'Many Conditions']]),

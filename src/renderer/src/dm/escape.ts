@@ -16,15 +16,15 @@ export function afterEscape(tool: Tool, placing: PlacingEffect | null, selection
   return { tool: LEFT_BY_ESC.has(tool) ? 'select' : tool, selection: emptySelection }
 }
 
-/** Where the focus is when Esc reaches the DM View's shortcuts: a text field outside the Library drawer, that drawer or the Vault (or the search of either with text in it), an Item window, or none of these. */
-export type EscFocus = 'map' | 'field' | 'drawer' | 'filled search' | 'window' | 'vault'
+/** Where the focus is when Esc reaches the DM View's shortcuts: a text field elsewhere, the Vault (or its search with text in it), an Item window, or none of these. */
+export type EscFocus = 'map' | 'field' | 'filled search' | 'window' | 'vault'
 
 /**
- * Whose the Esc is: the drawer's, the Item window's or the Vault's from inside it (`closedByEsc`), unless the DM is placing something
+ * Whose the Esc is: the Item window's or the Vault's from inside it (`closedByEsc`), unless the DM is placing something
  * or is mid-drag on the Map; nobody's (null) in another text field, or in a search the browser clears first; else the
  * Map's (`afterEscape`, `escapeCloses`).
  */
-export function escapeTakenBy(focus: EscFocus, now: { busy: boolean; placing: boolean }): 'map' | 'drawer' | 'window' | 'vault' | null {
+export function escapeTakenBy(focus: EscFocus, now: { busy: boolean; placing: boolean }): 'map' | 'window' | 'vault' | null {
   if (focus === 'field') return null
   if (focus === 'map' || now.busy || now.placing) return 'map'
   return focus === 'filled search' ? null : focus

@@ -92,7 +92,7 @@ export function LibraryFiltersPanel({
     )
   }
   return (
-    <FiltersFrame label="Library filters" hint="Filter by Creature Type, CR, size and Source" activeCount={activeFilterCount(filters)} onClear={() => onChange(NO_FILTERS)}>
+    <FiltersFrame label="Stat Blocks filters" hint="Filter by Creature Type, CR, size and Source" activeCount={activeFilterCount(filters)} onClear={() => onChange(NO_FILTERS)}>
       {panel}
     </FiltersFrame>
   )

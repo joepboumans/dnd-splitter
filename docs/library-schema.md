@@ -42,7 +42,7 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 | `schemaVersion` | yes | Always `1` for now. A file with a higher number was made by a newer DnD Splitter and is not read. |
 | `statBlocks` | yes | The list of Stat Blocks. |
 | `id` | yes | Unique within the Library. Names the stored image, `images/<id>.webp`, with any character other than a letter, digit, `-` or `_` made `_`. |
-| `name` | yes | Shown in the Library list and as the Stat Block's title. |
+| `name` | yes | Shown on its row in the Vault and as the Stat Block's title. |
 | `size` | yes | `tiny`, `small`, `medium`, `large`, `huge` or `gargantuan`. |
 | `type` | no | The rest of the line under the name, such as `"undead, lawful evil"`. |
 | `ac`, `hp` | yes | Whole numbers above 0. |
@@ -96,7 +96,7 @@ duration afterwards, ending at the start or end of a chosen Combatant's turn, li
 ## Spells
 
 Next to the `statBlocks` list, `library.json` may hold a `spells` list of the DM's own Spells (ADR-0022), listed in the
-Library drawer's Spells tab and found by its Spell search together with the built-in SRD 5.1 spells (ADR-0031), which
+Vault's Spells section and found by its Spell search together with the built-in SRD 5.1 spells (ADR-0031), which
 show the Source "SRD 5.1 (built-in)". Editing a built-in Spell there adds a Library Spell with its name. A Library without `spells` has none. For example:
 
 ```json
@@ -127,7 +127,7 @@ markers already on the Map, except that they follow the Spell's `texture` when i
 ## Lair Actions
 
 Next to the `statBlocks` list, `library.json` may hold a `lairActions` list (ADR-0031): named lists of lair actions,
-such as "Haunted Crypt", shared by every Project and shown in the Library drawer's Lair Actions tab. A Library
+such as "Haunted Crypt", shared by every Project and shown in the Vault's Lair Actions section. A Library
 without `lairActions` has none. For example:
 
 ```json
@@ -212,7 +212,7 @@ but it is a choice: a Project that carries another texture does not change it. W
 the open Project's texture is drawn.
 
 A damage type's built-in texture or default may have an `upload` (#447): the image the DM uploaded for it before, written like any upload,
-which the Textures tab offers as "Your upload". Choosing it puts it in the entry's place, a new upload replaces it, and
+which the damage type's Marker Texture in the Vault offers as "Your upload". Choosing it puts it in the entry's place, a new upload replaces it, and
 Back to default takes it off. A Spell keeps none. A wrong `upload`, or one whose image is missing, is not offered; the entry still counts. Uploading the same image again mends a missing or damaged file.
 
 The app keeps an uploaded PNG as it is. It refuses any other kind of file, one over 25 MB, wider or higher than 8192 px
@@ -225,7 +225,7 @@ from before built-in entries ignores them, draws the defaults, and deletes a kep
 
 ## Editing in the app
 
-The Library drawer creates, edits, duplicates and deletes Stat Blocks. The app writes `library.json` safely (a
+The DM creates Stat Blocks from the Vault, and edits, duplicates and deletes them in their Item window. The app writes `library.json` safely (a
 temporary file, then a rename), keeps fields it does not know and entries it skipped, and checks every change the way
 loading does, so it never writes a file it cannot read. A new Stat Block gets an id made from its name, such as
 `cave-troll`. Adding a Stat Block whose name is already taken (by creating, duplicating or importing) adds it as
@@ -242,13 +242,13 @@ again.
 
 ## Errors
 
-A Stat Block with a missing or wrong field is skipped and listed under the panel's "skipped" note with the reason.
+A Stat Block with a missing or wrong field is skipped and listed under the Vault's "skipped" note with the reason.
 The other Stat Blocks still load. A bad Spell, Feature Template or Lair Actions entry is skipped the same way, as are Lair Actions whose `id` another list already has. A `featureTemplates` or `lairActions` field that is not a list is listed once under the same note, and the rest loads; a `customConditions` field that is not a list reads as none. A Feature whose `template` is wrong is kept as plain text, without the template, and listed under the same note. A `spells` field that is not a list, or a file that is not JSON, or lacks `schemaVersion` or `statBlocks`, shows one error
 instead of the list.
 
 ## Import and export
 
-The Library drawer's "Import and export" section reads and writes other formats through a converter per format
+The Vault's "Import and export" section reads and writes other formats through a converter per format
 (`src/core/converters/`). Each converter implements `LibraryConverter`: `importFile(text)` returns one report entry per
 entry in the file, with a Stat Block or the reason it was skipped, and `exportFile(statBlocks)` returns the file text
 plus notes on what the format cannot hold.

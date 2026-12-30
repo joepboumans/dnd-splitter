@@ -1,8 +1,7 @@
 // The windows floating over the Map as the Project saves them (`WindowArrangement`, #401), and how they come back when it
 // is opened. Pure; useItemWindows holds the state and useSavedWindows.ts brings the windows back and saves them.
-import type { LibraryEntry } from '../../../core/libraryRefs'
 import type { SavedItem, WindowArrangement } from '../../../core/windowArrangement'
-import { shows, topZ, type ItemWindow, type LibraryItem } from './itemWindowList'
+import { shows, topZ, type ItemWindow, type LibraryItem, type NamedItem } from './itemWindowList'
 import { currentNote, EMPTY_HISTORY, openInHistory } from './noteHistory'
 import { CLOSED_VAULT, type VaultWindow } from './vaultSections'
 
@@ -30,7 +29,7 @@ const libraryItem = ({ item }: ItemWindow): LibraryItem | null => (item && item.
  * The windows with the names their Library items have now, among `entries`. One that is not there, as the DM chose another
  * Library or this one can't be read, keeps the last name it had. The same object when no name changed.
  */
-export function nameLibraryItems(now: Floating, entries: readonly LibraryEntry[]): Floating {
+export function nameLibraryItems(now: Floating, entries: readonly NamedItem[]): Floating {
   const windows = now.windows.map((w) => {
     const item = libraryItem(w)
     const name = item && entries.find((e) => e.kind === item.kind && e.id === item.id)?.name
@@ -39,14 +38,17 @@ export function nameLibraryItems(now: Floating, entries: readonly LibraryEntry[]
   return windows.some((w, i) => w !== now.windows[i]) ? { ...now, windows } : now
 }
 
+/** Whether it shows a new item, which is in the Library only once the DM saves it: text that is not saved does not come back. */
+const isNew = ({ item }: ItemWindow) => item?.id === null
+
 const savedItem = ({ item, history }: ItemWindow): SavedItem => {
   if (!item) return { path: currentNote(history)! }
-  return item.kind === 'Character Sheet' ? { kind: item.kind, id: item.id } : { kind: item.kind, id: item.id, name: item.name ?? item.id }
+  return item.kind === 'Character Sheet' ? { kind: item.kind, id: item.id } : { kind: item.kind, id: item.id!, name: item.name ?? item.id! }
 }
 
 /** What to save, once `nameLibraryItems` named the Library items. */
 export function arrangementOf({ windows, waiting, vault }: Floating): WindowArrangement {
-  const stack = [...windows, ...waiting].sort((a, b) => a.z - b.z)
+  const stack = [...windows, ...waiting].filter((w) => !isNew(w)).sort((a, b) => a.z - b.z)
   const { open, folded, section, box } = vault
   return {
     vault: { open, folded, section, box: box && { x: box.x, y: box.y, width: box.w, height: box.h }, above: stack.filter((w) => w.z < vault.z).length },
@@ -70,11 +72,10 @@ export function openedArrangement(before: Floating, { vault, windows }: WindowAr
     z: i < vault.above ? i + 1 : i + 2,
     quiet: true,
   }))
-  const isSheet = (w: ItemWindow) => w.item?.kind === 'Character Sheet'
   const { open, folded, section, box } = vault
   return {
-    windows: back.filter((w) => isSheet(w) && pcIds.includes(w.item!.id)),
-    waiting: back.filter((w) => !isSheet(w)),
+    windows: back.filter((w) => w.item?.kind === 'Character Sheet' && pcIds.includes(w.item.id)),
+    waiting: back.filter((w) => w.item?.kind !== 'Character Sheet'),
     vault: { open, folded, section, box: box && { x: box.x, y: box.y, w: box.width, h: box.height }, z: vault.above + 1, quiet: true },
   }
 }
@@ -101,7 +102,7 @@ export function bringBackNotes(now: Floating, paths: readonly string[]): Floatin
 }
 
 /** The Library was read: its items come back, each found by its id, else by kind and name. */
-export function bringBackLibraryItems(now: Floating, entries: readonly LibraryEntry[]): Floating {
+export function bringBackLibraryItems(now: Floating, entries: readonly NamedItem[]): Floating {
   return bringBack(now, (w) => !!libraryItem(w), (w) => {
     const item = libraryItem(w)
     const ofKind = entries.filter((e) => e.kind === item?.kind)

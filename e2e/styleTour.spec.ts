@@ -6,7 +6,7 @@ import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { IPC } from '../src/shared/api'
-import { areasList, closeLibrary, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, helpDialog, libraryDrawer, noteEntry, noteWindow, openFile, openAreas, openHelp, openLibrary, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openVault, pinOnMap, vaultFold, vaultFilters, vaultFiltersButton, vaultPlace, vaultRow, vaultSearch, vaultSection, vaultWindow, toolOptions, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab, filePopup, openAppearance, openSettingsPage, settingsPage } from './dmPanels'
+import { areasList, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, helpDialog, itemWindow, newItem, noteEntry, noteWindow, openFile, openAreas, openHelp, openItem, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openTransfer, openVault, pinOnMap, vaultFold, vaultFilters, vaultFiltersButton, vaultPlace, vaultRow, vaultSearch, vaultSection, vaultWindow, toolOptions, transferSection, onThisMap, openOnThisMap, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab, filePopup, openAppearance, openSettingsPage, settingsPage } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
 
@@ -106,7 +106,6 @@ function tourOf(app: ElectronApplication, dm: Page, folder: string, pictures: st
     onPage: (x: number, y: number) => mapPoint(dm, x, y),
     button: (name: string) => dm.getByRole('button', { name, exact: true }),
     dialog: (name: string) => dm.getByRole('dialog', { name, exact: true }),
-    library: libraryDrawer(dm),
     detail: selectedDetails(dm),
     row: (name: string) => tracker.getByRole('listitem', { name, exact: true }).locator('.row-name'),
   }
@@ -215,36 +214,30 @@ part('C', 'Map boxes, menus and the Details', async ({ onPage, dm, stop, detail,
   })
 })
 
-part('D', 'Library', async ({ app, dm, folder, stop, step, dialog, library }) => {
-  const open = (name: string) => () => library.getByRole('tab', { name }).click()
-  const press = (name: string | RegExp) => () => library.getByRole('button', { name }).click()
-  await stop('library-stat-blocks', library.getByRole('searchbox', { name: 'Search the Library' }), () => openLibrary(dm), stay)
-  await stop('library-filters', library.getByRole('group', { name: 'Library filters' }), press(/^Filters/), press(/^Filters/))
-  await stop('library-stat-block-open', library.getByRole('article', { name: 'Ancient Red Dragon Stat Block' }), () => library.getByText('Ancient Red Dragon', { exact: true }).click(), stay)
-  await stop('library-new-stat-block', library.getByRole('form', { name: 'New Stat Block' }), press('New Stat Block'), stay)
-  await stop('library-feature-picker', library.locator('.feature-picker'), () => library.getByRole('button', { name: /from Library/i }).first().click(), stay)
-  await step('closing the Stat Block editor', () => library.getByRole('button', { name: 'Cancel' }).last().click())
-  await stop('library-spells', library.getByRole('region', { name: 'Spells' }), open('Spells'), stay)
-  await stop('library-spell-filters', library.getByRole('group', { name: 'Spells filters' }), press(/^Filters/), press(/^Filters/))
-  await stop('library-spell-open', library.getByLabel('Fireball Spell'), () => library.getByRole('region', { name: 'Spells' }).getByText('Fireball', { exact: true }).click(), stay)
-  await stop('library-new-spell', library.getByRole('form', { name: 'New Spell' }), press('New Spell'), press('Cancel'))
-  await stop('library-lair-actions', library.getByRole('region', { name: 'Lair Actions' }), open('Lair Actions'), stay)
-  await stop('library-new-lair-actions', library.getByRole('form', { name: 'New Lair Actions' }), press('New Lair Actions'), press('Cancel'))
-  await stop('library-conditions', library.getByRole('tab', { name: 'Conditions', selected: true }), open('Conditions'), stay)
-  await stop('library-textures', library.getByRole('table', { name: 'Marker Textures' }), open('Textures'), stay)
-  await step('back to Stat Blocks', open('Stat Blocks'))
-  await stop('library-new-feature-template', library.getByRole('form', { name: 'New Feature Template' }), press('New Feature Template'), press('Cancel'))
+part('D', 'Library', async ({ app, dm, folder, stop, step, dialog }) => {
+  const vault = vaultWindow(dm)
+  const close = (name: string) => () => itemWindow(dm, name).getByRole('button', { name: 'Close' }).click()
+  await stop('library-stat-block-open', dm.getByRole('article', { name: 'Ancient Red Dragon Stat Block' }), () => openItem(dm, 'Stat Blocks', 'Ancient Red Dragon'), stay)
+  const editor = itemWindow(dm, 'New Stat Block')
+  await stop('library-new-stat-block', editor, () => newItem(dm, 'New Stat Block'), stay)
+  await stop('library-feature-picker', editor.locator('.feature-picker'), () => editor.getByRole('button', { name: /from Library/i }).first().click(), stay)
+  await step('closing the Stat Block editor', close('New Stat Block'))
+  await stop('library-spell-open', dm.getByLabel('Fireball Spell'), () => openItem(dm, 'Spells', 'Fireball'), stay)
+  await stop('library-condition-open', itemWindow(dm, 'Prone'), () => openItem(dm, 'Conditions', 'Prone'), stay)
+  await stop('library-marker-texture-open', itemWindow(dm, 'Fire'), () => openItem(dm, 'Marker Textures', 'Fire'), close('Fire'))
+  for (const name of ['New Spell', 'New Lair Actions', 'New Custom Condition', 'New Feature Template'] as const)
+    await stop(`library-${name.toLowerCase().replaceAll(' ', '-')}`, itemWindow(dm, name), () => newItem(dm, name), close(name))
+  await stop('library-import-and-export', transferSection(dm), () => openTransfer(dm), stay)
+  await stop('library-choose-stat-blocks', vault.getByRole('group', { name: 'Choose Stat Blocks to export' }), () => vault.getByRole('button', { name: 'Choose Stat Blocks' }).click(), () => vault.getByRole('button', { name: 'Done' }).click())
   await stop('library-import-open5e', dialog('Import from Open5e').getByRole('list', { name: 'Open5e documents' }), async () => {
     // A list of our own, so the picture is the same each time and needs no internet.
     await app.evaluate(({ ipcMain }, [channel, documents]) => {
       ipcMain.removeHandler(channel)
       ipcMain.handle(channel, () => ({ ok: true, documents }))
     }, [IPC.open5eDocuments, OPEN5E_DOCUMENTS] as const)
-    const open5e = library.getByRole('button', { name: 'From Open5e…' })
-    if (!(await open5e.isVisible())) await library.getByText(/^Import/).first().click()
-    await open5e.click()
+    await vault.getByRole('button', { name: 'From Open5e…' }).click()
   })
-  await step('closing the Library', press('Close Library'))
+  await step('closing the Vault', () => closeVault(dm))
 
   // ---- a Project whose Goblin is not the Library's
   await stop('resolve-duplicates', dialog('Resolve duplicates'), async () => {
@@ -411,7 +404,7 @@ part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder,
 part('H', 'the Vault', async ({ dm, stop, step, dialog, onPage }) => {
   const vault = vaultWindow(dm)
   await stop('vault', vaultRow(dm, 'Goblin'), () => openVault(dm, 'All'), stay)
-  for (const section of ['Stat Blocks', 'Spells', 'Lair Actions', 'Conditions'] as const)
+  for (const section of ['Stat Blocks', 'Spells', 'Lair Actions', 'Conditions', 'Feature Templates', 'Marker Textures'] as const)
     await stop(`vault-${section.toLowerCase().replace(' ', '-')}`, vault.getByRole('region', { name: section, exact: true }), () => vaultSection(dm, section).click(), stay)
   await stop('vault-search', vault.getByRole('heading', { name: /^Stat Blocks 1 of/ }), async () => {
     await vaultSection(dm, 'All').click()
@@ -443,8 +436,7 @@ part('H', 'the Vault', async ({ dm, stop, step, dialog, onPage }) => {
     await dm.keyboard.press('Escape')
     await expect(dialog('Item window Blinded')).toBeHidden()
   })
-  await stop('vault-beside-library', libraryDrawer(dm), () => openLibrary(dm), stay)
-  await step('closing the Library', () => closeLibrary(dm))
+  await stop('vault-beside-on-this-map', onThisMap(dm), () => openOnThisMap(dm), () => closeOnThisMap(dm))
   await stop('vault-unreadable', vault.getByText(/not valid JSON/), async () => {
     const library = await dm.evaluate(() => window.dndSplitter.loadLibrary().then((r) => (r.ok ? r.library.folder : '')))
     writeFileSync(join(library, 'library.json'), '{')

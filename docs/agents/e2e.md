@@ -71,10 +71,18 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 - **The Character Sheet's pictures** are the same for a PC's Character Sheet in the Details and in its window: a PC with a full sheet, one without and
   one whose PDF changed, in and out of Combat, at both sizes with the column 340 px wide:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
-- **The Note's pictures** are the same for a Note's text in an Item window of four sizes, in a dark and two light Themes, with the cursor
-  in the small gap under a heading and in a list, and for a code block in a list, a Handout, an Embed and a Link preview:
-  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/noteText.spec.ts` (1 minute; its other tests run too). When you change how
-  something in a Note is drawn, put it in its Note.
+- **The Note's pictures** are the same for a Note's window at 280×200, 360, 440 and 780 px, in the Themes Default and Light, and at 440 px in Parchment:
+  its text with a table, an image and long code, being edited, the / menu, and beside the Notes tree. In Default also its header with every button and
+  faint, the cursor in the small gap under a heading and in a list, and the menus of its formatting bar in a window at the bottom. At both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/noteText.spec.ts -g pictures` (1 minute). Without `-g pictures` its other tests run too, and add
+  a code block in a list, a Handout, an Embed and a Link preview. When you change how something in a Note is drawn, put it in its Note.
+- **The Notes tree's pictures** are the same for the Vault's Notes, at its first width and its narrowest, with deep folders and long names, at the
+  top and scrolled, searched, and with a Note dragged onto a folder, in a dark and a light Theme, at both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/notesTree.spec.ts` (1 minute; its other tests run too).
+- **The Vault's pictures** are the same for the Vault and what opens from it: each section, searched, with its filters and folded, one Reading window and
+  three windows in and out of Combat, each editor, a Character Sheet, no Notes folder and the guided tour's Monsters step, at both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/vaultPictures.spec.ts` (2 minutes). Look at the contact sheets in `<folder>/sheets`. When you add a
+  section or an editor, add a picture of it.
 - **The Settings and File pictures** are the same for File and every page of Settings, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/settingsPictures.spec.ts` (half a minute). When you add a page, add a picture of it.
 
@@ -101,9 +109,10 @@ screenshot.
 Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
-images. Reach the tools and their options, the Library, Notes, File, the pages of Settings, the Areas and Effect Markers
-lists and the Details of a selected Token through `e2e/dmPanels.ts`, never by naming the Hotbar, the Dock, what is under
-it or the Combat column: when one of those moves, only that file changes. A spec about one of them itself may name it.
+images; `withNotes` in `e2e/notesFolder.ts` makes a Notes folder. Reach the tools and their options, the Vault, its Notes,
+File, the pages of Settings, the Areas and Effect Markers lists and the Details of a selected Token through
+`e2e/dmPanels.ts`, never by naming the Hotbar, the Dock, what is under it or the Combat column: when one of those moves,
+only that file changes. A spec about one of them itself may name it.
 
 ## Waiting
 
@@ -130,16 +139,21 @@ Any other failure is real.
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", `arrowKeys.spec.ts`: "in the Table View tool the
   arrow keys nudge…" and `motion.spec.ts`: "a control responds to hover and press in 80 ms", each seen once or twice
   beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
-- `motion.spec.ts`: "what opens inside a panel, a dialog or a drawer opens in 180 ms…", once in the PR pipeline, whose
+- `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and
   `forgedFit.spec.ts`: "the Table View tool's four rotations stay inside its options…" (200 px past them), once each in
   the PR pipeline (#479)
-- `noteViewPolish.spec.ts`: "below a Note's last line a drag still selects…", once on Windows beside other runs; 10 of 10
-  alone (#479)
-- `mapFillsWindow.spec.ts`: "a Map that opens with the Combat column is fitted clear of the Send box…", once in the PR
-  pipeline (#478): it measures the Send box before that has moved above the Hotbar
+- `markerTextures.spec.ts`: "with Animations off the previews are still pictures too…", 7 of 14 on two processor cores without a graphics
+  card on `main` before #398, and 4 of 24 since: then the built-in texture's preview in the Item window was still empty after 5
+  seconds; cause unknown
 - `forgedFit.spec.ts`: "the Details show their whole HP row at every width…", once in the PR pipeline (#487): the HP numbers were
   17.6 px under the ±HP box instead of more than 25, right after the Details got narrower; cause unknown
 - `ping.spec.ts`: "K picks the Ping tool, and each click pings", once on Windows in a run of 61 specs (#487), 60 of 60 alone: a Ping lasts
   2.5 seconds, so on a busy computer the Table View's may be over before the test looks
+- `embedWhileEditing.spec.ts`: "an Embed being edited shows its raw text…", once in the PR pipeline (#496): the Library card ended 26 px
+  past the bottom of the Item window's body instead of more than 120 above it; cause unknown
+- `vault.spec.ts`: "the Vault lists every item of each kind in its section…", once in the PR pipeline (#497), 24 of 24 on Windows: the Vault draws
+  its list a moment after the section's button is pressed in, and the test waits only for the button, so it can read the list before
+- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", once in the PR pipeline (#497), 12 of 12 on Windows: a row was
+  1.16 px over its level's name instead of at most 1; the two are measured one after the other, cause unknown

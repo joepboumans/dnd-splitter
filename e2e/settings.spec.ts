@@ -4,8 +4,8 @@ import { join, parse, sep } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, inside, onTopAt, right, themeColour, windowBox } from './boxes'
 import {
-  dock, filePopup, folderSetting, helpDialog, hotbar, onThisMap, openAppearance, openFile, openLibrary, openNotes, openSettings, openSettingsPage, openTableViewSettings, panelButton, pickTool,
-  selectArea, sendBox, combatColumn, libraryDrawer, settingsPage, settingsPageButton, settingsPopup, toolButton, vaultWindow, type SettingsPageName,
+  dock, filePopup, folderSetting, helpDialog, hotbar, onThisMap, itemWindow, newItem, openAppearance, openFile, openNotes, openOnThisMap, openTransfer, openVault, openSettings, openSettingsPage, openTableViewSettings, panelButton, pickTool,
+  selectArea, sendBox, combatColumn, settingsPage, settingsPageButton, settingsPopup, toolButton, transferSection, vaultWindow, type SettingsPageName,
 } from './dmPanels'
 import { mapFollowed, resizeDm, settled, tellStatus, withApp } from './electronApp'
 import { onScreen, pixelsAt } from './pixels'
@@ -238,7 +238,7 @@ test('Esc, the Dock button, its ✕ or a click anywhere outside closes Settings 
 test('Settings lies above the panels and windows but leaves the Dock in reach, whose buttons open their own in its place', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1280, 800])
-    await openLibrary(dm)
+    await openOnThisMap(dm)
     const popup = await openSettings(dm)
     const middle = async (l: Locator) => ((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }))(await box(l))
     expect(await onTopAt(popup, await middle(popup))).toBe(true)
@@ -269,7 +269,7 @@ test('Settings lies above the panels and windows but leaves the Dock in reach, w
 test('with Settings or File open, the Dock button of a panel that shows closes only the pop-up; a closed panel opens on that click', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1280, 800])
-    const opensThere = async (name: 'Library' | 'Vault' | 'On this Map' | 'Combat Tracker', panel: Locator) => {
+    const opensThere = async (name: 'Vault' | 'On this Map' | 'Combat Tracker', panel: Locator) => {
       for (const [popup, open] of [[settingsPopup(dm), openSettings], [filePopup(dm), openFile]] as const) {
         await open(dm)
         await panelButton(dm, name).click()
@@ -282,7 +282,6 @@ test('with Settings or File open, the Dock button of a panel that shows closes o
       await expect(panel, name).toHaveCount(0)
     }
     // The first pop-up finds each closed, the second open.
-    await opensThere('Library', libraryDrawer(dm))
     await opensThere('On this Map', onThisMap(dm))
     await opensThere('Combat Tracker', combatColumn(dm).getByRole('complementary', { name: 'Combat Tracker' }))
     await opensThere('Vault', vaultWindow(dm))
@@ -390,7 +389,7 @@ test('Esc, the Dock button, its ✕ or a click outside closes File and does noth
     await expect(file).toBeVisible()
   }))
 
-test('only one pop-up is open: File, Settings and Help take each other’s place, and the Library opens instead of File', () =>
+test('only one pop-up is open: File, Settings and Help take each other’s place, and the Vault opens instead of File', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1280, 800])
     const popups = { File: filePopup(dm), Settings: settingsPopup(dm), Help: helpDialog(dm) }
@@ -407,7 +406,7 @@ test('only one pop-up is open: File, Settings and Help take each other’s place
     await only('Help')
     await dm.keyboard.press('Escape')
     await openFile(dm)
-    await openLibrary(dm)
+    await openVault(dm)
     await only(null)
   }))
 
@@ -485,15 +484,14 @@ test('Open folder shows the Library folder or the Project’s Notes folder in th
   }
 })
 
-test('another Library chosen in Settings shows in the open Library drawer, asking first about unsaved edits there', async () => {
+test('another Library chosen in Settings shows in the open Vault, asking first about a new item not saved yet', async () => {
   const library = mkdtempSync(join(tmpdir(), 'dnd-splitter-library-e2e-'))
   try {
     await withApp(async (app, dm) => {
       await openMap(app, dm, [1280, 800])
       await pickFolder(app, library)
-      const drawer = await openLibrary(dm)
-      await drawer.getByRole('button', { name: 'New Stat Block' }).click()
-      const name = drawer.getByRole('textbox', { name: 'Name', exact: true })
+      const win = await newItem(dm, 'New Stat Block')
+      const name = win.getByRole('textbox', { name: 'Name', exact: true })
       await name.fill('Half made')
       await openSettingsPage(dm, 'Folders')
       const choose = folderSetting(dm, 'Library folder').getByRole('button', { name: 'Choose…' })
@@ -504,7 +502,9 @@ test('another Library chosen in Settings shows in the open Library drawer, askin
       await choose.click()
       await question(dm).getByRole('button', { name: 'Leave without saving' }).click()
       await expect(folderSetting(dm, 'Library folder').getByText(library, { exact: true })).toBeVisible()
-      await expect(drawer.getByRole('heading', { name: 'Library (0)' })).toBeVisible()
+      await expect(win).toHaveCount(0)
+      await dm.keyboard.press('Escape')
+      await expect((await openVault(dm)).getByRole('heading', { name: 'Stat Blocks 0', exact: true })).toBeVisible()
     })
   } finally {
     rmSync(library, { recursive: true, force: true })
@@ -587,8 +587,8 @@ test('Settings that opened by itself takes an Esc from the moment it shows (#487
     await expect(settingsPopup(dm)).toHaveCount(0)
   }))
 
-for (const route of ['Settings', 'the Library drawer'] as const)
-  test(`another Library chosen in ${route} asks about the edits in the drawer and every Item window with a Library item, and leaves the Notes alone`, async () => {
+for (const route of ['Settings', 'the Vault'] as const)
+  test(`another Library chosen in ${route} asks about the edits in every Item window with a Library item, a new one too, and leaves the Notes alone`, async () => {
     const root = mkdtempSync(join(tmpdir(), 'dnd-splitter-library-edits-e2e-'))
     const [notes, library] = [join(root, 'Notes'), join(root, 'Library')]
     for (const dir of [notes, library]) mkdirSync(dir)
@@ -603,8 +603,7 @@ for (const route of ['Settings', 'the Library drawer'] as const)
           await window.dndSplitter.dispatch({ type: 'setNotesFolder', path })
           await window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Searing Fan', shape: 'cone', size: 15 } })
         }, notes)
-        const drawer = await openLibrary(dm)
-        await drawer.getByRole('tab', { name: 'Spells' }).click()
+        const vault = await openVault(dm, 'Spells')
         /** Opens a hit of Search all in a window that is kept open, dragged to `x` so none covers another. */
         const openWindow = async (name: string, x: number) => {
           await dm.keyboard.press('Control+Space')
@@ -625,13 +624,14 @@ for (const route of ['Settings', 'the Library drawer'] as const)
         await text.pressSequentially('Wet and cold')
         await expect(cave.locator('.item-window-title')).toContainText('•')
 
-        if (route === 'Settings') await openSettingsPage(dm, 'Folders')
-        const choose = route === 'Settings' ? folderSetting(dm, 'Library folder').getByRole('button', { name: 'Choose…' }) : drawer.getByRole('button', { name: 'Choose Library folder' })
+        const back = () => (route === 'Settings' ? openSettingsPage(dm, 'Folders') : openTransfer(dm))
+        await back()
+        const choose = route === 'Settings' ? folderSetting(dm, 'Library folder').getByRole('button', { name: 'Choose…' }) : transferSection(dm).getByRole('button', { name: 'Choose Library folder' })
         const edit = async (where: Locator, name: string, field: string, value: string) => {
           if (route === 'Settings') await dm.keyboard.press('Escape')
           await where.getByRole('button', { name }).click()
           await where.getByRole('textbox', { name: field, exact: true }).fill(value)
-          if (route === 'Settings') await openSettings(dm)
+          await back()
         }
         const leaves = async (answer: 'Cancel' | 'Leave without saving') => {
           await choose.click()
@@ -639,14 +639,17 @@ for (const route of ['Settings', 'the Library drawer'] as const)
           await question(dm).getByRole('button', { name: answer }).click()
           await expect(question(dm)).toHaveCount(0)
         }
-        const [ac, duration, made] = [goblin.getByLabel('AC', { exact: true }), spell.getByLabel('Duration'), drawer.getByRole('textbox', { name: 'Name', exact: true })]
+        const [ac, duration, made] = [goblin.getByLabel('AC', { exact: true }), spell.getByLabel('Duration'), itemWindow(dm, 'New Spell').getByRole('textbox', { name: 'Name', exact: true })]
 
         // Each place with edits is enough to be asked, one question for them all.
         await edit(goblin, 'Edit Goblin', 'AC', '16')
         await pickFolder(app, library)
         await leaves('Cancel')
         await edit(spell, 'Edit Searing Fan', 'Duration', '1 minute')
-        await edit(drawer, 'New Spell', 'Name', 'Half made')
+        if (route === 'Settings') await dm.keyboard.press('Escape')
+        await newItem(dm, 'New Spell')
+        await made.fill('Half made')
+        await back()
         await leaves('Cancel')
         // Nor does cancelling the folder picker, or picking the same folder, lose anything.
         await pickFolder(app, null)
@@ -665,11 +668,14 @@ for (const route of ['Settings', 'the Library drawer'] as const)
         await expect(goblin.locator('.item-window-title')).not.toContainText('•')
         await expect(dm.locator('.item-window', { hasText: 'Not in the Library any more.' })).toHaveCount(1)
         await expect(spell, 'under its name').toHaveCount(0)
-        await expect(drawer.getByRole('heading', { name: 'Library (1)' })).toBeVisible()
         await expect(made).toHaveCount(0)
         await settled(dm)
-        await shot(dm, `library-switched-${route === 'Settings' ? 'settings' : 'drawer'}`)
+        await shot(dm, `library-switched-${route === 'Settings' ? 'settings' : 'vault'}`)
         expect(readFileSync(join(library, 'library.json'), 'utf8')).toBe(theirs)
+        if (route === 'Settings') await dm.keyboard.press('Escape')
+        await openVault(dm, 'Stat Blocks')
+        await expect(vault.getByRole('heading', { name: 'Stat Blocks 1', exact: true })).toBeVisible()
+        await back()
         // The Note is as it was, unsaved text and all.
         await expect(text).toContainText('Wet and cold')
         await expect(cave.locator('.item-window-title')).toContainText('•')

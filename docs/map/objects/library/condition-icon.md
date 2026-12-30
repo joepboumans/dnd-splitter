@@ -30,8 +30,8 @@ one, this computer's Library wins (`iconOf`). Unused images are deleted from the
 - Session: `libraryIcons`, `projectIcons`, `iconOf`, `setConditionIcon`, `useLibraryConditionIcons`; saved as
   `fiveEIcons` plus files in the Project.
 
-Citations: `src/core/conditions.ts:31`, `:96`, `:99`, `:104`, `:109`; `src/main/libraryStore.ts:70`, `:460`, `:470`;
-`src/core/session/index.ts:307`, `:702`, `:713`, `:755`; `src/core/session/state.ts:310`.
+Citations: `src/core/conditions.ts:31`, `:106`, `:109`, `:114`, `:119`; `src/main/libraryStore.ts:70`, `:460`, `:470`;
+`src/core/session/index.ts:307`, `:702`, `:713`, `:755`; `src/core/session/state.ts:316`.
 
 ## Connected to
 
@@ -43,7 +43,7 @@ Citations: `src/core/conditions.ts:31`, `:96`, `:99`, `:104`, `:109`; `src/main/
 ## If you change this
 
 - **Hits:** `src/renderer/src/render/conditionIcons.ts` and `conditionIconLayout.ts`, `ConditionIconPreview.tsx`,
-  `LibraryConditionsTab.tsx`, `src/core/conditionIconsSession.test.ts`, `e2e/conditionIcons.spec.ts`.
+  `ConditionCard.tsx`, `src/core/conditionIconsSession.test.ts`, `e2e/conditionIcons.spec.ts`.
 - **Does not hit:** a Condition's name or duration.
 
 ## Surfaces

@@ -14,7 +14,7 @@ describe('the room of the windows floating over the Map', () => {
     expect(floatingRoom(view, dock, { x: 1270, y: 68, width: 0, height: 0 }).width).toBe(1280)
   })
 
-  it('a window put under the Dock or a drawer is shown below or beside it, its size kept while there is room', () => {
+  it('a window put under the Dock or what is open there is shown below or beside it, its size kept while there is room', () => {
     const room = floatingRoom(view, dock, { x: 870, y: 68, width: 400, height: 600 })
     expect(clampFloat({ x: 940, y: -30, w: 330, h: 524 }, room, least)).toEqual({ x: 532, y: 66, w: 330, h: 524 })
     // In a window too low for it, the top stays in reach.

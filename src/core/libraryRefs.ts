@@ -17,7 +17,7 @@ export type LibraryEntry =
   | { kind: 'Lair Actions'; id: string; name: string; lairActions: LairActions }
   | { kind: 'Condition'; id: string; name: string; custom: boolean; description?: string }
 
-/** Every item a Library reference can name, in kind order; Spells as the Library drawer lists them, the built-in SRD 5.1 ones included. */
+/** Every item a Library reference can name, in kind order; the built-in SRD 5.1 Spells included. */
 export function libraryEntries(library: { statBlocks: readonly StatBlock[]; spells: readonly Spell[]; lairActions: readonly LairActions[]; customConditions: readonly CustomCondition[] }): LibraryEntry[] {
   return [
     ...library.statBlocks.map((statBlock): LibraryEntry => ({ kind: 'Stat Block', id: statBlock.id, name: statBlock.name, statBlock })),

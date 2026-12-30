@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from 'react'
+import { flushSync } from 'react-dom'
 import type { Point, Rect } from '../../../core/types'
 import { clampFloat, type FloatRect } from '../../../shared/floatRect'
+import { tellOpened } from './dialogs'
 import { useKeptFocus } from './keptFocus'
 
 /**
@@ -36,6 +38,7 @@ export function FloatingBox({ box, className, label, place, least, room, z, quie
   // The corner stops at the edges of the room, or the window would move away from under it.
   const most = { w: room.x + room.width - x, h: room.y + room.height - y }
   useEffect(() => {
+    tellOpened()
     const el = box.current
     if (!quiet && el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
   }, [box, z, quiet])
@@ -47,7 +50,8 @@ export function FloatingBox({ box, className, label, place, least, room, z, quie
     const observer = new ResizeObserver(() => {
       const { x, y, w, h, onPlace } = latest.current
       const [width, height] = [el.offsetWidth, el.offsetHeight]
-      if (width && (width !== w || height !== h)) onPlace({ x, y, w: width, h: height })
+      // At once: a render that came after the corner moved on would put it back at this size.
+      if (width && (width !== w || height !== h)) flushSync(() => onPlace({ x, y, w: width, h: height }))
     })
     observer.observe(el)
     return () => observer.disconnect()
@@ -57,6 +61,8 @@ export function FloatingBox({ box, className, label, place, least, room, z, quie
     Object.assign(box.current!.style, { width: `${w}px`, height: `${h}px` })
   }, [box, w, h, most.w, most.h])
   const { onFocus, onBlur } = useKeptFocus(box)
+  /** Whether each of the last two presses on the title bar was beside its buttons: one that goes when pressed, as a Note's Save, leaves the next press to the bar. */
+  const beside = useRef([false, false])
   return (
     <section
       ref={box}
@@ -74,8 +80,12 @@ export function FloatingBox({ box, className, label, place, least, room, z, quie
       <div
         className="floating-bar"
         title={barTitle}
-        onPointerDown={(e) => drag(e, { x, y }, (at) => onPlace(clampFloat({ ...at, w, h }, room, least)))}
-        onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && onBarDoubleClick?.()}
+        onPointerDown={(e) => {
+          const onButton = !!(e.target as HTMLElement).closest('button')
+          beside.current = [beside.current[1], !onButton]
+          if (e.button === 0 && !onButton) drag(e, { x, y }, (at) => onPlace(clampFloat({ ...at, w, h }, room, least)))
+        }}
+        onDoubleClick={() => beside.current.every(Boolean) && onBarDoubleClick?.()}
       >
         {bar}
       </div>
@@ -86,7 +96,6 @@ export function FloatingBox({ box, className, label, place, least, room, z, quie
 
 /** Moves a window that is at `from` by its title bar, from a pointer down there. */
 function drag(e: ReactPointerEvent, from: Point, onMove: (at: Point) => void) {
-  if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
   const el = e.currentTarget as HTMLElement
   el.setPointerCapture(e.pointerId)
   const dx = e.clientX - from.x

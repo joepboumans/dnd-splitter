@@ -234,14 +234,14 @@ describe('LibraryStore', () => {
       const bite = { name: 'Bite', section: 'actions', template: 'Hit: {dmg:1d8+str} piercing damage.' }
 
       store.saveFeatureTemplate(null, bite)
-      store.saveFeatureTemplate(null, { ...bite, name: 'Claw' })
-      store.saveFeatureTemplate(1, { ...bite, name: 'Big Claw' })
+      const claw = store.saveFeatureTemplate(null, { ...bite, name: 'Claw' })
+      store.saveFeatureTemplate(claw, { ...bite, name: 'Big Claw' })
       expect(store.load().featureTemplates.map((t) => [t.index, t.name])).toEqual([
         [0, 'Bite'],
         [1, 'Big Claw'],
       ])
 
-      store.deleteFeatureTemplate(0)
+      store.deleteFeatureTemplate(store.load().featureTemplates[0].id)
       expect(readJson()).toEqual({ schemaVersion: 1, statBlocks: [goblin], featureTemplates: [{ ...bite, name: 'Big Claw' }] })
       expect(() => store.saveFeatureTemplate(null, { ...bite, template: '{atk}' })).toThrow('needs an ability')
     })

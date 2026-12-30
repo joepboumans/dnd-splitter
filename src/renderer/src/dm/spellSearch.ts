@@ -1,5 +1,5 @@
-// The Spell search in the Library drawer's Spells tab (ADR-0022, ADR-0031): who casts the Spell picked and what placing
-// it does. Pure; the tab itself is LibrarySpellsTab.
+// The Spell search in the Vault's Spells section (ADR-0022, ADR-0031): who casts the Spell picked and what placing
+// it does. Pure; the section itself is in Vault.tsx.
 import { type AreaEffect, areaEffectOfSpell } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import type { Command, CombatView } from '../../../core/types'
@@ -47,7 +47,7 @@ export function recentSpellCommand(placing: PlacingEffect): Command | null {
 }
 
 /**
- * A Spell's shape, size and damage type, as the Spell search and the Library list show it: such as "Cone · 15 ft · fire",
+ * A Spell's shape, size and damage type, as its row in the Vault and its card show it: such as "Cone · 15 ft · fire",
  * "Sphere · 20 ft radius" or "Line · 100 × 5 ft".
  */
 export function spellSummary(spell: Spell): string {

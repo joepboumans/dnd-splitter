@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { BooksIcon, FolderIcon, GearSixIcon, QuestionIcon, StackIcon, SwordIcon, VaultIcon, type Icon } from '@phosphor-icons/react'
+import { FolderIcon, GearSixIcon, QuestionIcon, StackIcon, SwordIcon, VaultIcon, type Icon } from '@phosphor-icons/react'
 
 /** The Dock's width with its buttons in one row (px), to keep the Map tabs clear of it. */
-export const DOCK_WIDTH = 274
+export const DOCK_WIDTH = 236
 
 interface DockButton {
   name: string
@@ -15,8 +15,7 @@ interface DockButton {
 const BUTTONS = {
   onThisMap: { name: 'On this Map', icon: StackIcon, hint: 'The Areas and Effect Markers of the open Map: reveal, hide or select them' },
   tracker: { name: 'Combat Tracker', icon: SwordIcon, shortcut: 'T', hint: 'Every Token and PC; Start combat from its header' },
-  vault: { name: 'Vault', icon: VaultIcon, shortcut: 'L', hint: 'Your Notes (an Obsidian vault works; J opens it there), Stat Blocks, Spells, Lair Actions and Conditions: open them and put them on the Map' },
-  library: { name: 'Library', icon: BooksIcon, hint: 'Your Library in a drawer: search and filter it, make, edit, import and export what is in it' },
+  vault: { name: 'Vault', icon: VaultIcon, shortcut: 'L', hint: 'Your Notes (an Obsidian vault works; J opens it there), Stat Blocks, Spells, Lair Actions and Conditions: make, open, edit, import and export them, and put them on the Map' },
   settings: { name: 'Settings', icon: GearSixIcon, hint: 'The Table View window, the Theme, your Library and Notes folders, updates and the guided tour' },
   file: { name: 'File', icon: FolderIcon, hint: 'Project file: Import Map, Open, Save as' },
   help: { name: 'Help', icon: QuestionIcon, shortcut: '?', hint: 'Every shortcut and mouse control on the DM View' },

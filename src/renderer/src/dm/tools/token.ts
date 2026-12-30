@@ -20,8 +20,8 @@ function landing(ctx: ToolContext, p: Point, size: CreatureSize, offGrid: boolea
 export const placeTokenCommand = ({ statBlock, tokenImage }: Placing, at: Point, offGrid: boolean): Command => ({ type: 'addToken', statBlock, ...(tokenImage ? { tokenImage } : {}), at, ...offGridFlag(offGrid) })
 
 /**
- * Place Token: picked from a Stat Block in the Library. Each click places one more Token of it, snapped to the Grid
- * or Off-Grid with Shift, until Esc. Dragging pans, as everywhere.
+ * Place Token: picked from a Stat Block in the Vault or Search all. Each click places one more Token of it, snapped to
+ * the Grid or Off-Grid with Shift, until Esc. Dragging pans, as everywhere.
  */
 export function placeTokenTool(ctx: ToolContext): MapTool {
   let pointer: PointerInput | null = null

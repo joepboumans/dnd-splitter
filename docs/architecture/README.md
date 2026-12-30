@@ -116,8 +116,8 @@ flowchart TB
     dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map,<br/>what a new Item window opens clear of, and boxes as drawn"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
-    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note, a Library item or a Character Sheet;<br/>one Reading window, and those kept open (#394)<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>NotesSection, useNotesUndo: its tree of the Notes folder, with Undo (#399)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>savedWindows, useSavedWindows: saved in the Project and back when it opens (#401)<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
-    dmPanels["On this Map, selected Areas, Library drawer, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
+    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note, a Library item or a Character Sheet;<br/>one Reading window, and those kept open (#394)<br/>WindowFrame: the frame of each, with its title bar and Esc<br/>LibraryWindow: a Library item's card, or its editor in EditorForm (#398)<br/>useLibrary: the Library as last read, for the Vault and those windows<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>NotesSection, useNotesUndo, noteFiles: its tree of the Notes folder, with counts (#407) and Undo (#399)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>savedWindows, useSavedWindows: saved in the Project and back when it opens (#401)<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
+    dmPanels["On this Map, selected Areas, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
     dmNotes["Parts of a Note's window: NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
   end
 
@@ -146,7 +146,6 @@ flowchart TB
   dmPins --> dmFreeArea
   dmWindows -- "the margin" --> dmHotbar
   dmFreeArea -- "the margin" --> dmHotbar
-  dmFreeArea --> sharedParts
   dmFreeArea -- "their room (floatingRoom)" --> dmWindows
   dmMain --> dmPins
   dmPins --> dmMap
@@ -154,8 +153,7 @@ flowchart TB
   dmMain --> dmWindows
   dmWindows --> dmNotes
   dmWindows --> dmMap
-  dmWindows --> dmFreeArea
-  dmWindows --> dmHotbar
+  dmWindows --> sharedParts
   dmWindows -- "Library item cards and editors, the Character Sheet" --> dmPanels
   dmMain --> dmHotbar
   dmMain --> dmPanels
@@ -695,7 +693,7 @@ sequenceDiagram
   Main->>Library: conditionIcons(), markerTextures()
   Main->>Session: useLibraryConditionIcons(), useLibraryMarkerTextures(): in place of the old Library's, then changed()
 
-  Note over DM,Library: Deleting a Custom Condition in the Library's Conditions tab
+  Note over DM,Library: Deleting a Custom Condition in its Item window
   DM->>Preload: library({ type: 'deleteCustomCondition', name })
   Preload->>Main: IPC library:edit
   Main->>Library: apply() → deleteCustomCondition()
@@ -777,18 +775,21 @@ modules.
 
 ### renderer-dm (`src/renderer/src/dm`)
 
-The DM View: a React app around the Pixi `MapView`, the tool system, panels, dialogs, Library drawer, Combat
-Tracker, Turn box and Details. It edits the Session by dispatching commands. Library calls come from the
-Library drawer, its Conditions tab (`LibraryConditionsTab.tsx`: Condition Icon uploads, descriptions, deleting a Custom
-Condition), its Textures tab (`LibraryTexturesTab.tsx`; built-in Marker Textures and their colours, `BuiltInTextureFields.tsx`) and the Spell editor (a Spell's own, with the same `BuiltInTextureFields.tsx`; uploads in both with
-`TextureSheet.tsx`), the Conditions box (saving a new Custom Condition) and choosing a Library folder.
+The DM View: a React app around the Pixi `MapView`, the tool system, panels, dialogs, the Vault and Item windows, Combat
+Tracker, Turn box and Details. It edits the Session by dispatching commands. Library calls come from the Vault
+(`LibraryTransfer.tsx`: import and export, #398), the Item window of a Library item (`LibraryWindow.tsx`: its card or its editor, also of a
+new item), the Conditions box (saving a new Custom Condition) and choosing a Library folder. `useLibrary.ts` holds the Library
+once for all of them (`LibraryShelf`): it reads it when the Vault opens or on Reload, and prepares the Token Images. The cards and
+editors are a file per kind: `StatBlockDetails.tsx` and `StatBlockEditor.tsx`, `SpellDetails.tsx` and `SpellEditor.tsx`, `LairActionsCard.tsx`,
+`ConditionCard.tsx` (Condition Icon uploads too), `FeatureTemplateCard.tsx` and `MarkerTextureCard.tsx` (built-in Marker Textures and their
+colours, with `BuiltInTextureFields.tsx` as in the Spell editor; uploads in both with `TextureSheet.tsx`).
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
   `ItemWindows.tsx` (Item windows over the Map, one per Note, with `NoteView` and `useNoteFile`; or
-  one per Library item, #337, with the Library drawer's cards and editors, saving through `api.library`; or a PC's Character Sheet to read, #402), whose rules are in
+  one per Library item, #337, #398, from `LibraryWindow.tsx`, saving through `api.library`; or a PC's Character Sheet to read, #402), whose rules are in
   `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `Vault.tsx` (the Vault window in the same stack, #396, which folds to its title bar, #400: its rows, searched and filtered with core's rules for the Library, from `vaultSections.ts`, what a search says around them from `VaultFound.tsx`, Place through
-  `App`, a dragged row dropped by `StatBlockDrop.tsx`; its Notes from `NotesSection.tsx`, with the list `useNotesList.ts` reads once for it and the windows and the Undo `useNotesUndo.ts` holds for each folder, #399), sharing its frame with them (`FloatingBox.tsx`), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
+  `App`, a dragged row dropped by `StatBlockDrop.tsx`; its Notes from `NotesSection.tsx`, with the list `useNotesList.ts` reads once for it and the windows and the Undo `useNotesUndo.ts` holds for each folder, #399), sharing its frame with them (`FloatingBox.tsx`; `WindowFrame.tsx` has the title bar of an Item window), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
   `savedWindows.ts` and `useSavedWindows.ts` (the windows as the Project saves them, and bringing them back, #401),
   `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and

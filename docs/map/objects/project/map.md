@@ -26,7 +26,7 @@ Each Map's id is a content hash of its first image, made unique within the Proje
 - Session: `openMapId` and `shownMapId`; a deleted Shown Map stays visible to players until the next Send.
 - Importing into a Project that has Maps becomes `addMap`.
 
-Citations: `src/core/session/state.ts:146`, `:316`; `src/core/session/index.ts:278`, `:280`, `:425`, `:1498`;
+Citations: `src/core/session/state.ts:152`, `:298`; `src/core/session/index.ts:278`, `:279`, `:425`, `:1498`;
 `src/core/contentId.ts:12`.
 
 ## Connected to
@@ -43,7 +43,7 @@ Citations: `src/core/session/state.ts:146`, `:316`; `src/core/session/index.ts:2
 - **Hits:** every area file in `src/core/session/`, `SentState` if players see it, Revert (`src/core/session/index.ts:480`),
   [Project file](project-file.md), the Map tabs (`src/renderer/src/dm/MapTabs.tsx`).
 - **Does not hit:** Combat's own rules, which are Project-wide. Removing a Map does drop the Combatants of its Tokens
-  (`dropCombatantsWithoutTokens`, `src/core/session/index.ts:927`).
+  (`dropCombatantsWithoutTokens`, `src/core/session/index.ts:925`).
 
 ## Surfaces
 

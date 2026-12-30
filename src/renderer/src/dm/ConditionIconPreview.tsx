@@ -3,7 +3,7 @@ import { BUILT_IN_ICON_BOX, BUILT_IN_ICONS, customLetters } from '../render/cond
 import { useConditionIconUrl } from './useTokenImageUrl'
 
 /**
- * A Condition Icon as the Library's Conditions tab and the Conditions box show it: the uploaded image, the built-in
+ * A Condition Icon as the Vault, its card and the Conditions box show it: the uploaded image, the built-in
  * symbol, or a Custom Condition's two letters.
  */
 export function IconPreview({ target, icon }: { target: ConditionIconTarget; icon: string | undefined }) {

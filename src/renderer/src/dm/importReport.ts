@@ -1,4 +1,4 @@
-// What the Library drawer says after an import (ADR-0020, ADR-0028): one summary line over every file, and the
+// What the Vault says after an import (ADR-0020, ADR-0028): one summary line over every file, and the
 // spells skipped for having no area, listed apart so a bulk import's hundreds of them do not bury the rest. Pure.
 import { NO_AREA, type FileImportReport, type ImportReport } from '../../../core/converters/converter'
 

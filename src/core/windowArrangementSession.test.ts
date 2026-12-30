@@ -36,6 +36,19 @@ describe('the Vault and the Item windows in the Project (#401)', () => {
     expect(Session.load(arranged().save()).dmModel().windowArrangement).toEqual(arrangement)
   })
 
+  it('come back with the windows and the sections of the Vault’s supporting items too (#398)', () => {
+    const windows: WindowArrangement['windows'] = [
+      { item: { kind: 'Feature Template', id: '["Bite","actions","{atk:str} to hit."]', name: 'Bite' }, box: { x: 400, y: 80, width: 420, height: 500 }, kept: true },
+      { item: { kind: 'Marker Texture', id: 'fire', name: 'Fire' }, box: { x: 840, y: 80, width: 400, height: 560 }, kept: false },
+    ]
+    for (const section of ['Feature Template', 'Marker Texture', 'Transfer'] as const) {
+      const supporting = { vault: { ...arrangement.vault, section }, windows }
+      const session = arranged()
+      session.dispatch({ type: 'arrangeWindows', arrangement: supporting })
+      expect(Session.load(session.save()).dmModel().windowArrangement).toEqual(supporting)
+    }
+  })
+
   it('a Project from before format 31 opens with the Vault closed and no windows', () => {
     const old = reopened(arranged(), (json) => {
       expect(json.formatVersion).toBe(31)
@@ -73,6 +86,14 @@ describe('the Vault and the Item windows in the Project (#401)', () => {
     for (const word of ['Bob', 'goblin', 'Goblin', 'pc-1']) expect(JSON.stringify(sent)).not.toContain(word)
     session.dispatch({ type: 'arrangeWindows', arrangement: NO_WINDOWS })
     expect(session.playerModel()).toEqual(sent)
+  })
+
+  it('a kind of item and a section that only a newer version has are left out, and what is known stays in its order', () => {
+    const [bob, goblin, sheet] = arrangement.windows
+    const newer = { ...goblin, item: { kind: 'Handout Album', id: 'a-1', name: 'Album' } }
+    // The Vault lies between Bob's window and the Goblin's.
+    const opened = reopened(arranged(), (json) => (json.state.windowArrangement = { vault: { ...arrangement.vault, section: 'Handout Album', above: 2 }, windows: [newer, bob, goblin, sheet] }))
+    expect(opened.dmModel().windowArrangement).toEqual({ vault: { ...arrangement.vault, section: 'All', above: 1 }, windows: arrangement.windows })
   })
 
   it('a hand-edited or damaged file keeps the windows that can be shown', () => {
