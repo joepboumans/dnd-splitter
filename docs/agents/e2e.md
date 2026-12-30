@@ -148,3 +148,7 @@ Any other failure is real.
   2.5 seconds, so on a busy computer the Table View's may be over before the test looks
 - `embedWhileEditing.spec.ts`: "an Embed being edited shows its raw text…", once in the PR pipeline (#496): the Library card ended 26 px
   past the bottom of the Item window's body instead of more than 120 above it; cause unknown
+- `vault.spec.ts`: "the Vault lists every item of each kind in its section…", once in the PR pipeline (#497), 24 of 24 on Windows: the Vault draws
+  its list a moment after the section's button is pressed in, and the test waits only for the button, so it can read the list before
+- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", once in the PR pipeline (#497), 12 of 12 on Windows: a row was
+  1.16 px over its level's name instead of at most 1; the two are measured one after the other, cause unknown
