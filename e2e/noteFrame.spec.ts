@@ -393,6 +393,8 @@ test('the menus of the formatting bar open upwards and stay whole on screen in t
       await dm.keyboard.type(typed.slice(1), { delay: 40 })
       const found = slash.getByRole('option', { name: option })
       await expect(found, typed).toBeVisible()
+      // CodeMirror first puts a new list 10,000 px above the window, to measure it, and in its place a frame later.
+      await expect(slash, typed).toBeInViewport()
       expect(inside(await box(slash), screen), typed).toBe(true)
       expect(await inSight(found), typed).toBe(true)
       if (shots) await dm.screenshot({ path: join(shots, `slash-${typed.slice(1) || 'all'}.png`) })
