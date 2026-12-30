@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { box } from './boxes'
 import { makeRoomFor, noteWindow } from './dmPanels'
@@ -19,6 +21,21 @@ export const withNotesInApp = (files: NotesFiles, body: (dm: Page, folder: strin
 
 /** The text of a Note, to type in. */
 export const text = (host: Locator) => host.getByRole('textbox', { name: 'Note text' })
+
+/** The lines of a Note that hold these words, of those the editor draws. */
+export const line = (host: Locator, words: string) => text(host).locator('.cm-line', { hasText: words })
+
+export const saveButton = (win: Locator) => win.getByRole('button', { name: 'Save', exact: true })
+
+/** Saves the edits made in this window with Ctrl+S, and waits until they are written. */
+export async function save(win: Locator): Promise<void> {
+  await expect(saveButton(win)).toBeVisible()
+  await win.page().keyboard.press('Control+s')
+  await expect(saveButton(win)).toBeHidden()
+}
+
+/** The text of a Note's file in the Notes folder `folder`, as it is on disk. */
+export const onDisk = (folder: string, name: string) => readFileSync(join(folder, `${name}.md`), 'utf8')
 
 /** Opens a Note, an image or a Library item in an Item window, from Search all. */
 export async function openFromSearch(dm: Page, name: string): Promise<Locator> {

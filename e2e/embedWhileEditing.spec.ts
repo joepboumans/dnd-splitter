@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { bottom, box } from './boxes'
-import { openNote } from './dmPanels'
+import { noteWindow, openNote } from './dmPanels'
 import { settled, withApp } from './electronApp'
-import { openWindow, text, withNotesInApp } from './noteInWindow'
+import { line, onDisk, openWindow, save, text, withNotesInApp } from './noteInWindow'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -44,7 +44,7 @@ test('an Embed being edited shows its raw text with the image, Note or Library c
       const image = editor.getByRole('img', { name: 'Campfire.png' })
       const card = editor.locator('.note-library-embed')
       const note = editor.locator('.note-embed', { hasText: 'Old stories' })
-      const raw = (text: string) => editor.locator('.cm-line', { hasText: text })
+      const raw = (words: string) => line(camp, words)
       await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(300)
       await expect(card).toHaveCount(1)
       await expect(raw('![[')).toHaveCount(0)
@@ -152,17 +152,11 @@ async function reach(win: Locator, embed: string, how: Reach): Promise<void> {
   await expect(async () => {
     if (how === 'click') await frames(win).click({ position: await frameEnd(frames(win)) })
     else {
-      await text(win).locator('.cm-line', { hasText: how === 'ArrowUp' ? 'After' : 'Before' }).click()
+      await line(win, how === 'ArrowUp' ? 'After' : 'Before').click()
       for (const key of ['Home', how, how]) await keyboard.press(key)
     }
-    await expect(text(win).locator('.cm-line', { hasText: embed })).toBeVisible({ timeout: 500 })
+    await expect(line(win, embed)).toBeVisible({ timeout: 500 })
   }).toPass()
-}
-/** Saves the Note, and gives what its file then holds. */
-async function saved(win: Locator, file: string): Promise<string> {
-  await win.page().keyboard.press('Control+s')
-  await expect(win.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
-  return readFileSync(file, 'utf8')
 }
 
 test('typing on the line of an Embed changes only that line in the saved file, whatever it embeds and however the line is reached (#491)', async () => {
@@ -178,35 +172,37 @@ test('typing on the line of an Embed changes only that line in the saved file, w
       await drawn(win)
       await reach(win, embed, how)
       await expect(frames(win)).toHaveCount(1)
-      await expectUnder(frames(win), text(win).locator('.cm-line', { hasText: embed }))
+      await expectUnder(frames(win), line(win, embed))
       await dm.keyboard.type('xyz')
       await expect(frames(win)).toHaveCount(1)
-      const line = how === 'click' ? `${embed}xyz` : `xyz${embed}`
-      expect.soft(await saved(win, join(folder, `${name}.md`)), name).toBe(`Before.\n\n${line}\n\nAfter.\n`)
+      const typed = how === 'click' ? `${embed}xyz` : `xyz${embed}`
+      await save(win)
+      expect.soft(onDisk(folder, name), name).toBe(`Before.\n\n${typed}\n\nAfter.\n`)
     }
   })
 })
 
 test('typing on the line of an Embed keeps what is right below it, and typing below it keeps the Embed (#491)', async () => {
-  const cases: { name: string; note: string; keys: string[]; there: string }[] = [
-    { name: 'Text below', note: 'Before.\n\n![[Lore]]\nAfter.\n', keys: [], there: 'Before.\n\nxyz![[Lore]]\nAfter.\n' },
-    { name: 'Embed below', note: 'Before.\n\n![[Lore]]\n![[@Goblin]]\nAfter.\n', keys: ['End'], there: 'Before.\n\n![[Lore]]xyz\n![[@Goblin]]\nAfter.\n' },
-    { name: 'Embed above', note: 'Before.\n\n![[Lore]]\n![[@Goblin]]\nAfter.\n', keys: ['ArrowDown'], there: 'Before.\n\n![[Lore]]\nxyz![[@Goblin]]\nAfter.\n' },
-    { name: 'Last line', note: 'Before.\n\n![[Lore]]', keys: ['End'], there: 'Before.\n\n![[Lore]]xyz' },
-    { name: 'In a sentence', note: 'Before.\n\nSee ![[Lore]] first.\nAfter.\n', keys: Array(4).fill('ArrowRight'), there: 'Before.\n\nSee xyz![[Lore]] first.\nAfter.\n' },
+  const cases: { name: string; note: string; keys: string[]; after: string }[] = [
+    { name: 'Text below', note: 'Before.\n\n![[Lore]]\nAfter.\n', keys: [], after: 'Before.\n\nxyz![[Lore]]\nAfter.\n' },
+    { name: 'Embed below', note: 'Before.\n\n![[Lore]]\n![[@Goblin]]\nAfter.\n', keys: ['End'], after: 'Before.\n\n![[Lore]]xyz\n![[@Goblin]]\nAfter.\n' },
+    { name: 'Embed above', note: 'Before.\n\n![[Lore]]\n![[@Goblin]]\nAfter.\n', keys: ['ArrowDown'], after: 'Before.\n\n![[Lore]]\nxyz![[@Goblin]]\nAfter.\n' },
+    { name: 'Last line', note: 'Before.\n\n![[Lore]]', keys: ['End'], after: 'Before.\n\n![[Lore]]xyz' },
+    { name: 'In a sentence', note: 'Before.\n\nSee ![[Lore]] first.\nAfter.\n', keys: Array(4).fill('ArrowRight'), after: 'Before.\n\nSee xyz![[Lore]] first.\nAfter.\n' },
     // The first End stops before the frame drawn in the line, which shows the Embed's text.
-    { name: 'In a list', note: 'Before.\n\n- ![[Lore]]\n- After.\n', keys: ['End', 'End'], there: 'Before.\n\n- ![[Lore]]xyz\n- After.\n' },
-    { name: 'Windows line ends', note: 'Before.\r\n\r\n![[Lore]]\r\nAfter.\r\n', keys: [], there: 'Before.\r\n\r\nxyz![[Lore]]\r\nAfter.\r\n' },
-    { name: 'Line below', note: 'Before.\n\n![[Lore]]\n\nAfter.\n', keys: ['ArrowDown'], there: 'Before.\n\n![[Lore]]\nxyz\nAfter.\n' },
+    { name: 'In a list', note: 'Before.\n\n- ![[Lore]]\n- After.\n', keys: ['End', 'End'], after: 'Before.\n\n- ![[Lore]]xyz\n- After.\n' },
+    { name: 'Windows line ends', note: 'Before.\r\n\r\n![[Lore]]\r\nAfter.\r\n', keys: [], after: 'Before.\r\n\r\nxyz![[Lore]]\r\nAfter.\r\n' },
+    { name: 'Line below', note: 'Before.\n\n![[Lore]]\n\nAfter.\n', keys: ['ArrowDown'], after: 'Before.\n\n![[Lore]]\nxyz\nAfter.\n' },
   ]
   await withNotesInApp({ ...EMBEDDED, ...Object.fromEntries(cases.map(({ name, note }) => [`${name}.md`, note])) }, async (dm, folder) => {
-    for (const { name, note, keys, there } of cases) {
+    for (const { name, note, keys, after } of cases) {
       const win = await openWindow(dm, name)
       await drawn(win, note.split('![[').length - 1)
-      await text(win).locator('.cm-line', { hasText: 'Before' }).click()
+      await line(win, 'Before').click()
       for (const key of ['Home', 'ArrowDown', 'ArrowDown', ...keys]) await dm.keyboard.press(key)
       await dm.keyboard.type('xyz')
-      expect.soft(await saved(win, join(folder, `${name}.md`)), name).toBe(there)
+      await save(win)
+      expect.soft(onDisk(folder, name), name).toBe(after)
     }
   })
 })
@@ -221,7 +217,7 @@ test('↑, ↓, End and a click on its frame go where they go without the frame 
       return at.y > y && at.y < y + height
     }
     const win = await openWindow(dm, 'Keys')
-    const [raw, after, frame] = [text(win).locator('.cm-line', { hasText: '![[Lore]]' }), text(win).locator('.cm-line', { hasText: 'After' }), frames(win)]
+    const [raw, after, frame] = [line(win, '![[Lore]]'), line(win, 'After'), frames(win)]
     await drawn(win)
 
     // ↓ past the frame keeps the cursor's place on the line, over the blank line too; ↑ comes back onto the Embed's line, and leaves it.
@@ -236,36 +232,156 @@ test('↑, ↓, End and a click on its frame go where they go without the frame 
     await expect(raw).toBeVisible()
     for (const key of ['ArrowUp', 'ArrowUp']) await dm.keyboard.press(key)
     await expect(raw).toHaveCount(0)
-    expect(await inLine(text(win).locator('.cm-line', { hasText: 'Before' }))).toBe(true)
+    expect(await inLine(line(win, 'Before'))).toBe(true)
 
     // A click on the frame shows the Embed's text, and one on the frame under that text stays on its line.
     await reach(win, '![[Lore]]', 'click')
     await expectUnder(frame, raw)
     await frame.click({ position: await frameEnd(frame) })
     await expect(raw).toBeVisible()
+    // The cursor stands beside that text, not beside the frame.
+    expect(await inLine(raw)).toBe(true)
+    expect((await cursor()).y).toBeLessThan((await box(frame)).y)
     await dm.keyboard.type('x')
-    expect(await saved(win, join(folder, 'Keys.md'))).toBe(note.replace('![[Lore]]', '![[Lore]]x'))
-    await dm.keyboard.press('Backspace')
-
-    // A mouse that moves a little during the click selects no line break, which typing would then take away.
-    await after.click()
-    await expect(raw).toHaveCount(0)
-    const [at, on] = [await box(frame), await frameEnd(frame)]
-    await dm.mouse.move(at.x + on.x, at.y + on.y)
-    await dm.mouse.down()
-    for (const by of [1, 2]) await dm.mouse.move(at.x + on.x - by, at.y + on.y)
-    await dm.mouse.up()
-    await expect(raw).toBeVisible()
-    await dm.keyboard.type('y')
-    expect(await saved(win, join(folder, 'Keys.md'))).toBe(note.replace('![[Lore]]', '![[Lore]]y'))
+    await save(win)
+    expect(onDisk(folder, 'Keys')).toBe(note.replace('![[Lore]]', '![[Lore]]x'))
 
     // No empty line between the frame and the text below it.
     const close = await openWindow(dm, 'Close')
     await drawn(close)
-    const gap = async () => (await box(text(close).locator('.cm-line', { hasText: 'After' }))).y - bottom(await box(text(close).locator('.note-embed')))
+    const gap = async () => (await box(line(close, 'After'))).y - bottom(await box(text(close).locator('.note-embed')))
     const before = await gap()
     await reach(close, '![[Lore]]', 'ArrowDown')
     if (shots) await close.screenshot({ path: join(shots, 'embed-while-editing-close.png') })
     await expect.poll(gap).toBeCloseTo(before, 0)
+  })
+})
+
+test('the frame of an Embed keeps its place and width while its text is edited, on a line of its own and in a list, a quote and a callout (#491)', async () => {
+  const sources = { 'On its own': '![[Lore]]', 'In a list': '- ![[Lore]]', 'In a quote': '> ![[Lore]]', 'In a callout': '> [!note] Read aloud\n> ![[Lore]]' }
+  const notes = Object.fromEntries(Object.entries(sources).map(([name, source]) => [`${name}.md`, `Before.\n\n${source}\n\nAfter.\n`]))
+  await withNotesInApp({ ...EMBEDDED, ...notes }, async (dm) => {
+    for (const name of Object.keys(sources)) {
+      const win = await openWindow(dm, name)
+      await drawn(win)
+      const frame = text(win).locator('.note-embed')
+      const [rest, { x: left, width: room }] = [await box(frame), await box(line(win, 'Before'))]
+      if (name === 'On its own') expect(rest, name).toMatchObject({ x: left, width: room })
+      else expect(rest.x, `${name}: set in`).toBeGreaterThan(left + 10)
+      await reach(win, '![[Lore]]', 'click')
+      const edited = await box(frame)
+      expect.soft(edited.x, `${name}: its left edge`).toBeCloseTo(rest.x, 0)
+      expect.soft(edited.width, `${name}: its width`).toBeCloseTo(rest.width, 0)
+      await expectUnder(frame, line(win, '![[Lore]]'))
+      if (shots) await win.screenshot({ path: join(shots, `embed-edited-${name.toLowerCase().replaceAll(' ', '-')}.png`), caret: 'initial' })
+    }
+  })
+})
+
+/**
+ * Where a press on the frame of the Embed in `source` puts the cursor, which types a `y`. At rest: before or after the Embed's text, by the half of the
+ * frame it is on, the upper and lower one of an Embed alone on its line and else the left and right one. While its text is edited, which `keys` reach
+ * from the start of the line: at the end of the line.
+ */
+const PRESSES: { name: string; source: string; keys: string[]; rest: Record<string, string>; edited: string }[] = [
+  {
+    name: 'Alone',
+    source: '![[Lore]]',
+    keys: [],
+    rest: { 'left top': 'y![[Lore]]', 'left bottom': '![[Lore]]y', 'right top': 'y![[Lore]]', 'right bottom': '![[Lore]]y' },
+    edited: '![[Lore]]y',
+  },
+  {
+    name: 'In a list',
+    source: '- ![[Lore]]',
+    keys: ['End'],
+    rest: { 'left top': '- y![[Lore]]', 'left bottom': '- y![[Lore]]', 'right top': '- ![[Lore]]y', 'right bottom': '- ![[Lore]]y' },
+    edited: '- ![[Lore]]y',
+  },
+  {
+    name: 'In a sentence',
+    source: 'See ![[Lore]] first.',
+    keys: Array(4).fill('ArrowRight'),
+    rest: { 'left top': 'See y![[Lore]] first.', 'left bottom': 'See y![[Lore]] first.', 'right top': 'See ![[Lore]]y first.', 'right bottom': 'See ![[Lore]]y first.' },
+    edited: 'See ![[Lore]] first.y',
+  },
+]
+for (const { name, source, keys, rest, edited } of PRESSES)
+  test(`a press anywhere on the frame of an Embed ${name.toLowerCase()} places the cursor and selects nothing, also when the mouse moves a little before its release (#491)`, () => {
+    const note = (line: string) => `Before.\n\n${line}\n\nAfter.\n`
+    return withNotesInApp({ ...EMBEDDED, [`${name}.md`]: note(source) }, async (dm, folder) => {
+      const win = await openWindow(dm, name)
+      const [frame, raw] = [frames(win), line(win, '![[')]
+      await drawn(win)
+      for (const editing of [false, true])
+        for (const [place, typed] of Object.entries(rest))
+          for (const move of ['', 'a double click', '1 px', '8 px']) {
+            await line(win, 'Before').click()
+            await expect(raw).toHaveCount(0)
+            if (editing) {
+              for (const key of ['Home', 'ArrowDown', 'ArrowDown', ...keys]) await dm.keyboard.press(key)
+              await expect(raw).toBeVisible()
+            }
+            const { x, y, width, height } = await box(frame)
+            // Clear of the link on top of the frame.
+            const at = { x: place.startsWith('left') ? x + 36 : x + width - 36, y: place.endsWith('top') ? y + 6 : y + height - 8 }
+            await dm.mouse.move(at.x, at.y)
+            await dm.mouse.down()
+            if (move.endsWith('px')) await dm.mouse.move(at.x + parseInt(move), at.y + parseInt(move))
+            await dm.mouse.up()
+            if (move === 'a double click') {
+              await dm.mouse.down({ clickCount: 2 })
+              await dm.mouse.up({ clickCount: 2 })
+            }
+            await dm.keyboard.type('y')
+            await save(win)
+            expect.soft(onDisk(folder, name), `${editing ? 'edited' : 'at rest'}, ${place}, ${move}`).toBe(note(editing ? edited : typed))
+            await dm.keyboard.press('Control+z')
+            await save(win)
+            expect(onDisk(folder, name)).toBe(note(source))
+          }
+    })
+  })
+
+test('a drag of the mouse still selects text across an Embed, onto its frame and from it, and a link in the frame still opens its Note (#491)', () => {
+  const note = 'Before.\n\n![[Lore]]\n\nAfter.\n'
+  return withNotesInApp({ ...EMBEDDED, 'Drag.md': note }, async (dm, folder) => {
+    const win = await openWindow(dm, 'Drag')
+    const [frame, before, after] = [frames(win), line(win, 'Before'), line(win, 'After')]
+    await drawn(win)
+    const beforeIt = async () => (({ x, y, height }) => ({ x: x + 1, y: y + height / 2 }))(await box(before))
+    const afterIt = async () => (({ x, y, width, height }) => ({ x: x + width - 4, y: y + height / 2 }))(await box(after))
+    /** On the frame, under the middle of the Embed's text. */
+    const onIt = async () => (({ x, y, height }) => ({ x: x + 36, y: y + height * 0.75 }))(await box(frame))
+    for (const [name, from, to, left] of [
+      ['across it', beforeIt, afterIt, '\n'],
+      ['down onto it', beforeIt, onIt, '\n\nAfter.\n'],
+      ['up onto it', afterIt, onIt, 'Before.\n\n![[Lore]]\n'],
+      ['down from it', onIt, afterIt, 'Before.\n\n![[Lore]]\n'],
+      ['up from it', onIt, beforeIt, '\n\nAfter.\n'],
+    ] as const) {
+      // Off the Embed's line, so that a press finds its frame at rest.
+      await after.click()
+      await expect(line(win, '![[')).toHaveCount(0)
+      const at = await from()
+      await dm.mouse.move(at.x, at.y)
+      await dm.mouse.down()
+      // Selecting the Embed shows its text, which moves what is below it: so where it ends is measured on the way too.
+      for (const part of [0.3, 0.6, 1, 1]) {
+        const end = await to()
+        await dm.mouse.move(at.x + (end.x - at.x) * part, at.y + (end.y - at.y) * part)
+      }
+      await dm.mouse.up()
+      await dm.keyboard.press('Backspace')
+      await save(win)
+      expect.soft(onDisk(folder, 'Drag'), name).toBe(left)
+      await dm.keyboard.press('Control+z')
+      await save(win)
+      expect(onDisk(folder, 'Drag')).toBe(note)
+    }
+
+    await reach(win, '![[Lore]]', 'click')
+    await frame.getByRole('link', { name: 'Lore' }).click()
+    await expect(text(noteWindow(dm, 'Lore'))).toContainText('Old stories by the fire.')
   })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EditorSelection, EditorState } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
-import { headingPosition, keepLineEndings, linkAt, livePreviewLanguage, previewDecorations, tickChange } from './livePreview'
+import { headingPosition, linkAt, livePreviewLanguage, previewDecorations, tickChange, withLineEndingsOf } from './livePreview'
 
 const host = { resolve: () => 'Bob.md', imageUrl: () => '' }
 
@@ -74,7 +74,7 @@ describe('headingPosition', () => {
 
 describe('line endings', () => {
   /** What is saved of the Note `file` once lines are typed after its first letter. */
-  const edited = (file: string) => keepLineEndings(file)(EditorState.create({ doc: file }).update({ changes: { from: 1, insert: 'x\ny' } }).state.sliceDoc())
+  const edited = (file: string) => withLineEndingsOf(file)(EditorState.create({ doc: file }).update({ changes: { from: 1, insert: 'x\ny' } }).state.sliceDoc())
 
   it('a CRLF Note keeps CRLF on every line after an edit, the new ones too', () => {
     expect(edited('a\r\nb\r\nc\r\n')).toBe('ax\r\ny\r\nb\r\nc\r\n')

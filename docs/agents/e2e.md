@@ -73,7 +73,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
 - **The Note's pictures** are the same for a Note's window at 280×200, 360, 440 and 780 px, in the Themes Default and Light, and at 440 px in Parchment:
   its text with a table, an image and long code, being edited, the / menu, and beside the Notes tree. In Default also its header with every button and
-  faint, the cursor in the small gap under a heading and in a list, and the menus of its formatting bar in a window at the bottom. At both sizes:
+  faint, the cursor in the small gap under a heading, in a list and in an Embed, and the menus of its formatting bar in a window at the bottom. At both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/noteText.spec.ts -g pictures` (1 minute). Without `-g pictures` its other tests run too, and add
   a code block in a list, a Handout, an Embed and a Link preview. When you change how something in a Note is drawn, put it in its Note.
 - **The Notes tree's pictures** are the same for the Vault's Notes, at its first width and its narrowest, with deep folders and long names, at the

@@ -44,7 +44,7 @@ export const tickChange = (ticked: boolean, at: number): ChangeSpec => ({ from: 
  * set its `lineSeparator` to CRLF (#490): `state.sliceDoc()` then has two characters for a line break where positions
  * count one, and LF text put into the editor stays inside one line.
  */
-export const keepLineEndings = (text: string): ((edited: string) => string) =>
+export const withLineEndingsOf = (text: string): ((edited: string) => string) =>
   /\r?\n/.exec(text)?.[0] === '\r\n' ? (edited) => edited.replaceAll('\n', '\r\n') : (edited) => edited
 
 /** The link (wikilink or Markdown link) holding the cursor at `pos`, or null. */
