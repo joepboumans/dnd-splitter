@@ -1203,6 +1203,7 @@ export function App() {
               </div>
               <div className="send-box-slot">
                 {model && <div className="send-box-stack">
+                  {frameRateShown && mapView && <FrameRate view={mapView} room={mapArea.width - 2 * MARGIN} />}
                   <SendBox
                     model={model}
                     status={status}
@@ -1295,7 +1296,6 @@ export function App() {
         />
       )}
       {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => arrange(openTracker)} onClose={() => setOpenDialog(null)} />}
-      {frameRateShown && mapView && <FrameRate view={mapView} />}
       {openDialog === 'help' && (
         <HelpDialog
           sections={HELP_SECTIONS}

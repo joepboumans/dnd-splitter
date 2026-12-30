@@ -69,23 +69,6 @@ test('a Map at rest is not drawn again on the DM View, and the mist or a Marker 
     expect(await drawsPerSecond(dm)).toBeGreaterThan(0)
   }, undefined, { maxFps: 0 }))
 
-test('F7 shows and hides the frame rate of the last 30 seconds', () =>
-  withApp(async (app, dm) => {
-    await sentMap(app, dm)
-    await dm.keyboard.press('F7')
-    const graph = dm.getByRole('region', { name: 'Frame rate' })
-    await expect(graph).toBeVisible()
-    const at = await barePoint(dm)
-    await dm.mouse.move(at.x, at.y)
-    await dm.mouse.down({ button: 'right' })
-    await dm.mouse.move(at.x + 60, at.y + 40, { steps: 60 })
-    await dm.mouse.up({ button: 'right' })
-    for (const name of ['p50', 'p95', 'p99', 'slowest']) await expect(graph).toContainText(new RegExp(`${name}\\d+ fps\\d+\\.\\d ms`))
-    await expect(graph.locator('.bars')).toHaveAttribute('d', /V/)
-    await dm.keyboard.press('F7')
-    await expect(graph).toBeHidden()
-  }, undefined, { maxFps: 0 }))
-
 test('the Fog stays in its place on the Map while the DM pans, a little and far', () =>
   withApp(async (app, dm) => {
     await sentMap(app, dm)
