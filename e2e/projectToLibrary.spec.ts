@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { Session } from '../src/core'
 import { openVault, vaultRow } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
@@ -40,10 +41,12 @@ test('opening a Project adds its Stat Blocks to the Library, and a clash asks in
         dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
       }, project)
       await dm.evaluate(() => window.dndSplitter.saveProjectAs())
-      // The Vault is open while the Project opens: it shows what was added without reopening.
+      // The Vault is open while the Project opens: it shows what was added without reopening. A Project brings back its own
+      // windows (#401), so the Vault must be open in its file first, which autosaves a moment after the DM opens it.
       await openVault(dm, 'Stat Blocks')
       await expect(vaultRow(dm, 'Goblin')).toBeVisible()
       await expect(vaultRow(dm, 'Zaso Bogheart')).toHaveCount(0)
+      await expect.poll(() => Session.load(new Uint8Array(readFileSync(project))).dmModel().windowArrangement.vault.open).toBe(true)
 
       await dm.evaluate(() => window.dndSplitter.openProject())
       const added = dm.getByRole('status').filter({ hasText: 'Added 1 Stat Block from Crypt to the Library' })
