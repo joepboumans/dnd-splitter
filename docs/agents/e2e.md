@@ -109,7 +109,7 @@ screenshot.
 Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
-images; `withNotes` in `e2e/notesFolder.ts` makes a Notes folder. Reach the tools and their options, the Library, Notes,
+images; `withNotes` in `e2e/notesFolder.ts` makes a Notes folder. Reach the tools and their options, the Vault, its Notes,
 File, the pages of Settings, the Areas and Effect Markers lists and the Details of a selected Token through
 `e2e/dmPanels.ts`, never by naming the Hotbar, the Dock, what is under it or the Combat column: when one of those moves,
 only that file changes. A spec about one of them itself may name it.

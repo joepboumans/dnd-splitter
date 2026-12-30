@@ -723,7 +723,7 @@ export function App() {
     if (tool !== 'notePin') setPinning(null)
   }, [tool])
 
-  /** Picks a Stat Block in the Vault to place Tokens of. */
+  /** Picks a Stat Block, in the Vault or Search all, to place Tokens of. */
   const placeFromLibrary = useCallback(async (statBlock: LibraryStatBlockView) => {
     setPlacing(await withTokenImage(statBlock))
     setTool('token')

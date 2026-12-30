@@ -389,7 +389,7 @@ test('Esc, the Dock button, its ✕ or a click outside closes File and does noth
     await expect(file).toBeVisible()
   }))
 
-test('only one pop-up is open: File, Settings and Help take each other’s place, and the Library opens instead of File', () =>
+test('only one pop-up is open: File, Settings and Help take each other’s place, and the Vault opens instead of File', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1280, 800])
     const popups = { File: filePopup(dm), Settings: settingsPopup(dm), Help: helpDialog(dm) }
