@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { bottom, box } from './boxes'
-import { openNote } from './dmPanels'
+import { noteWindow, openNote } from './dmPanels'
 import { settled, withApp } from './electronApp'
 import { openWindow, text, withNotesInApp } from './noteInWindow'
 import { solidPng } from './pngFixture'
@@ -243,21 +243,11 @@ test('↑, ↓, End and a click on its frame go where they go without the frame 
     await expectUnder(frame, raw)
     await frame.click({ position: await frameEnd(frame) })
     await expect(raw).toBeVisible()
+    // The cursor stands beside that text, not beside the frame.
+    expect(await inLine(raw)).toBe(true)
+    expect((await cursor()).y).toBeLessThan((await box(frame)).y)
     await dm.keyboard.type('x')
     expect(await saved(win, join(folder, 'Keys.md'))).toBe(note.replace('![[Lore]]', '![[Lore]]x'))
-    await dm.keyboard.press('Backspace')
-
-    // A mouse that moves a little during the click selects no line break, which typing would then take away.
-    await after.click()
-    await expect(raw).toHaveCount(0)
-    const [at, on] = [await box(frame), await frameEnd(frame)]
-    await dm.mouse.move(at.x + on.x, at.y + on.y)
-    await dm.mouse.down()
-    for (const by of [1, 2]) await dm.mouse.move(at.x + on.x - by, at.y + on.y)
-    await dm.mouse.up()
-    await expect(raw).toBeVisible()
-    await dm.keyboard.type('y')
-    expect(await saved(win, join(folder, 'Keys.md'))).toBe(note.replace('![[Lore]]', '![[Lore]]y'))
 
     // No empty line between the frame and the text below it.
     const close = await openWindow(dm, 'Close')
@@ -267,5 +257,109 @@ test('↑, ↓, End and a click on its frame go where they go without the frame 
     await reach(close, '![[Lore]]', 'ArrowDown')
     if (shots) await close.screenshot({ path: join(shots, 'embed-while-editing-close.png') })
     await expect.poll(gap).toBeCloseTo(before, 0)
+  })
+})
+
+/**
+ * Where a press on the frame of the Embed in `line` puts the cursor, which types a `y`. At rest: before or after the Embed's text, by the half of the
+ * frame it is on, the upper and lower one of an Embed alone on its line and else the left and right one. While its text is edited, which `keys` reach
+ * from the start of the line: at the end of the line.
+ */
+const PRESSES: { name: string; line: string; keys: string[]; rest: Record<string, string>; edited: string }[] = [
+  {
+    name: 'Alone',
+    line: '![[Lore]]',
+    keys: [],
+    rest: { 'left top': 'y![[Lore]]', 'left bottom': '![[Lore]]y', 'right top': 'y![[Lore]]', 'right bottom': '![[Lore]]y' },
+    edited: '![[Lore]]y',
+  },
+  {
+    name: 'In a list',
+    line: '- ![[Lore]]',
+    keys: ['End'],
+    rest: { 'left top': '- y![[Lore]]', 'left bottom': '- y![[Lore]]', 'right top': '- ![[Lore]]y', 'right bottom': '- ![[Lore]]y' },
+    edited: '- ![[Lore]]y',
+  },
+  {
+    name: 'In a sentence',
+    line: 'See ![[Lore]] first.',
+    keys: Array(4).fill('ArrowRight'),
+    rest: { 'left top': 'See y![[Lore]] first.', 'left bottom': 'See y![[Lore]] first.', 'right top': 'See ![[Lore]]y first.', 'right bottom': 'See ![[Lore]]y first.' },
+    edited: 'See ![[Lore]] first.y',
+  },
+]
+for (const { name, line, keys, rest, edited } of PRESSES)
+  test(`a press anywhere on the frame of an Embed ${name.toLowerCase()} places the cursor and selects nothing, also when the mouse moves a little before its release (#491)`, () => {
+    const note = (line: string) => `Before.\n\n${line}\n\nAfter.\n`
+    return withNotesInApp({ ...EMBEDDED, [`${name}.md`]: note(line) }, async (dm, folder) => {
+      const win = await openWindow(dm, name)
+      const [frame, raw] = [frames(win), text(win).locator('.cm-line', { hasText: '![[' })]
+      await drawn(win)
+      for (const editing of [false, true])
+        for (const [place, typed] of Object.entries(rest))
+          for (const move of ['', 'a double click', '1 px', '8 px']) {
+            await text(win).locator('.cm-line', { hasText: 'Before' }).click()
+            await expect(raw).toHaveCount(0)
+            if (editing) {
+              for (const key of ['Home', 'ArrowDown', 'ArrowDown', ...keys]) await dm.keyboard.press(key)
+              await expect(raw).toBeVisible()
+            }
+            const { x, y, width, height } = await box(frame)
+            // Clear of the link on top of the frame.
+            const at = { x: place.startsWith('left') ? x + 36 : x + width - 36, y: place.endsWith('top') ? y + 6 : y + height - 8 }
+            await dm.mouse.move(at.x, at.y)
+            await dm.mouse.down()
+            if (move.endsWith('px')) await dm.mouse.move(at.x + parseInt(move), at.y + parseInt(move))
+            await dm.mouse.up()
+            if (move === 'a double click') {
+              await dm.mouse.down({ clickCount: 2 })
+              await dm.mouse.up({ clickCount: 2 })
+            }
+            await dm.keyboard.type('y')
+            expect.soft(await saved(win, join(folder, `${name}.md`)), `${editing ? 'edited' : 'at rest'}, ${place}, ${move}`).toBe(note(editing ? edited : typed))
+            await dm.keyboard.press('Control+z')
+            expect(await saved(win, join(folder, `${name}.md`))).toBe(note(line))
+          }
+    })
+  })
+
+test('a drag of the mouse still selects text across an Embed, onto its frame and from it, and a link in the frame still opens its Note (#491)', () => {
+  const note = 'Before.\n\n![[Lore]]\n\nAfter.\n'
+  return withNotesInApp({ ...EMBEDDED, 'Drag.md': note }, async (dm, folder) => {
+    const win = await openWindow(dm, 'Drag')
+    const [frame, before, after] = [frames(win), text(win).locator('.cm-line', { hasText: 'Before' }), text(win).locator('.cm-line', { hasText: 'After' })]
+    await drawn(win)
+    const beforeIt = async () => (({ x, y, height }) => ({ x: x + 1, y: y + height / 2 }))(await box(before))
+    const afterIt = async () => (({ x, y, width, height }) => ({ x: x + width - 4, y: y + height / 2 }))(await box(after))
+    /** Over the raw text of the Embed, had it been the line above that counts. */
+    const onIt = async () => (({ x, y, height }) => ({ x: x + 36, y: y + height * 0.75 }))(await box(frame))
+    for (const [name, from, to, left] of [
+      ['across it', beforeIt, afterIt, '\n'],
+      ['down onto it', beforeIt, onIt, '\n\nAfter.\n'],
+      ['up onto it', afterIt, onIt, 'Before.\n\n![[Lore]]\n'],
+      ['down from it', onIt, afterIt, 'Before.\n\n![[Lore]]\n'],
+      ['up from it', onIt, beforeIt, '\n\nAfter.\n'],
+    ] as const) {
+      // Off the Embed's line, so that a press finds its frame at rest.
+      await after.click()
+      await expect(text(win).locator('.cm-line', { hasText: '![[' })).toHaveCount(0)
+      const at = await from()
+      await dm.mouse.move(at.x, at.y)
+      await dm.mouse.down()
+      // Selecting the Embed shows its text, which moves what is below it: so where it ends is measured on the way too.
+      for (const part of [0.3, 0.6, 1, 1]) {
+        const end = await to()
+        await dm.mouse.move(at.x + (end.x - at.x) * part, at.y + (end.y - at.y) * part)
+      }
+      await dm.mouse.up()
+      await dm.keyboard.press('Backspace')
+      expect.soft(await saved(win, join(folder, 'Drag.md')), name).toBe(left)
+      await dm.keyboard.press('Control+z')
+      expect(await saved(win, join(folder, 'Drag.md'))).toBe(note)
+    }
+
+    await reach(win, '![[Lore]]', 'click')
+    await frame.getByRole('link', { name: 'Lore' }).click()
+    await expect(text(noteWindow(dm, 'Lore'))).toContainText('Old stories by the fire.')
   })
 })

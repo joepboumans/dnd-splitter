@@ -1,4 +1,4 @@
-import { Prec, StateEffect, StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
+import { EditorSelection, Prec, StateEffect, StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, closeHoverTooltips, hasHoverTooltips, hoverTooltip, keymap, type DecorationSet } from '@codemirror/view'
 import { noteSection, parseFrontMatter } from '../../../core/noteEmbeds'
 import { resolveLibraryRef, type LibraryEntry } from '../../../core/libraryRefs'
@@ -143,6 +143,53 @@ export function linkPreviewHtml(text: string, path: string, heading: string | un
   return title.outerHTML + (fm && !heading ? propertiesHtml(fm.properties) : '') + (paragraph ? renderNote(paragraph, path, paths, { read: () => undefined, shown: [path] }) : '')
 }
 
+/** The frame of the Embed drawn at this height, if any: it has a row of its own. */
+const frameAt = (view: EditorView, y: number) =>
+  [...view.contentDOM.querySelectorAll('.cm-lp-embed')].find((frame) => {
+    const { top, bottom } = frame.getBoundingClientRect()
+    return top <= y && y < bottom
+  })
+
+/**
+ * The place in the text at the mouse. Anywhere on a frame under the line of its Embed is the end of that line. CodeMirror itself takes the
+ * character of the line nearest to it sideways, as that frame is drawn in the line (#491).
+ */
+const placeAt = (view: EditorView, { clientX: x, clientY: y }: MouseEvent) => {
+  const frame = frameAt(view, y)
+  return frame?.classList.contains('cm-lp-embed-under') ? { pos: view.posAtDOM(frame), assoc: -1 } : view.posAndSideAtCoords({ x, y }, false)
+}
+
+/**
+ * Selecting with the mouse, as CodeMirror does it but for Embeds (#491). A press on a frame only places the cursor, also when the mouse moves a
+ * little before its release, or clicks again: at the press the Embed's text comes in sight above the frame, which moves what is under the mouse, so
+ * to CodeMirror that is a drag over the text, and the next key would replace it. A drag from, onto or across a frame selects.
+ */
+function mouseSelection(): Extension {
+  let onFrame = false
+  return EditorView.mouseSelectionStyle.of((view, press) => {
+    onFrame = !!frameAt(view, press.clientY) || (onFrame && press.detail > 1)
+    // More clicks in the text select words and lines: CodeMirror's own do that.
+    if (press.button !== 0 || (press.detail > 1 && !onFrame)) return null
+    const onlyClicks = onFrame
+    let before = view.state.selection
+    // A click right after another leaves the cursor where that one placed it.
+    let start = press.detail > 1 ? { pos: before.main.head, assoc: before.main.assoc } : placeAt(view, press)
+    return {
+      get: (at, extend) => {
+        const still = onlyClicks && Math.max(Math.abs(at.clientX - press.clientX), Math.abs(at.clientY - press.clientY)) < 10
+        const { pos, assoc } = still ? start : placeAt(view, at)
+        if (extend) return before.replaceRange(before.main.extend(pos, pos, assoc))
+        return EditorSelection.create([pos === start.pos ? EditorSelection.cursor(pos, assoc) : EditorSelection.range(start.pos, pos)])
+      },
+      update: ({ docChanged, changes }) => {
+        if (!docChanged) return
+        before = before.map(changes)
+        start = { ...start, pos: changes.mapPos(start.pos) }
+      },
+    }
+  })
+}
+
 export function noteEmbeds(host: NoteEmbedsHost): Extension {
   const texts = new Map<string, string | null>()
   const loading = new Set<string>()
@@ -226,6 +273,7 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
     focusField,
     EditorView.focusChangeEffect.of((_, focusing) => setFocus.of(focusing)),
     embeds,
+    mouseSelection(),
     Prec.high(keymap.of([{ key: 'ArrowDown', run: ontoEmbed(1) }, { key: 'ArrowUp', run: ontoEmbed(-1) }])),
     ViewPlugin.define((v) => {
       view = v
