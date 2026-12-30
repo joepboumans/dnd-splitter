@@ -356,3 +356,17 @@ test('the graph is hidden after a start, also when it was left open, and never o
     rmSync(userData, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
   }
 })
+
+test('Help says what F7 does and what the numbers of the graph mean', () =>
+  withApp(async (_app, dm) => {
+    const row = (await openHelp(dm)).getByRole('row', { name: /^F7 / })
+    await expect(row).toContainText('frame rate graph')
+    await expect(row).toContainText('above the Send box')
+    await expect(row).toContainText('last 30 seconds')
+    await expect(row).toContainText(/fps, frames a second \(the more, the smoother\), and in ms, how long one frame took/)
+    await expect(row).toContainText(/half of the frames were at least as fast as p50, 95% as p95 and 99% as p99, and slowest is the one that took longest/)
+    await expect(row).toContainText(/players never see it/)
+    await row.scrollIntoViewIfNeeded()
+    expect(await cutOff(row)).toEqual([])
+    await save(dm, 'help')
+  }))
