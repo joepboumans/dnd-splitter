@@ -659,6 +659,11 @@ for (const [width, height] of SIZES)
         await line('Its back reads').click()
         await dm.keyboard.press('Home')
         await save('default-editing-list-440')
+        // An Embed, with its frame under its text.
+        await scrollTo('End.', 'end')
+        await text(hall).locator('.note-embed').getByText('Four of them').click()
+        await expect(line('![[Goblins]]')).toBeVisible()
+        await save('default-editing-embed-440')
         // The pointer and the focus elsewhere.
         await dm.evaluate(() => (document.activeElement as HTMLElement).blur())
         await save('default-header-faint-440')

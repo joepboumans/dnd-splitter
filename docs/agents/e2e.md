@@ -73,7 +73,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
 - **The Note's pictures** are the same for a Note's window at 280×200, 360, 440 and 780 px, in the Themes Default and Light, and at 440 px in Parchment:
   its text with a table, an image and long code, being edited, the / menu, and beside the Notes tree. In Default also its header with every button and
-  faint, the cursor in the small gap under a heading and in a list, and the menus of its formatting bar in a window at the bottom. At both sizes:
+  faint, the cursor in the small gap under a heading, in a list and in an Embed, and the menus of its formatting bar in a window at the bottom. At both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/noteText.spec.ts -g pictures` (1 minute). Without `-g pictures` its other tests run too, and add
   a code block in a list, a Handout, an Embed and a Link preview. When you change how something in a Note is drawn, put it in its Note.
 - **The Notes tree's pictures** are the same for the Vault's Notes, at its first width and its narrowest, with deep folders and long names, at the
@@ -155,5 +155,8 @@ Any other failure is real.
   past the bottom of the Item window's body instead of more than 120 above it; cause unknown
 - `vault.spec.ts`: "the Vault lists every item of each kind in its section…", once in the PR pipeline (#497), 24 of 24 on Windows: the Vault draws
   its list a moment after the section's button is pressed in, and the test waits only for the button, so it can read the list before
-- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", once in the PR pipeline (#497), 12 of 12 on Windows: a row was
-  1.16 px over its level's name instead of at most 1; the two are measured one after the other, cause unknown
+- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", twice in the PR pipeline, 12 of 12 on Windows: a row was
+  1.16 px over its level's name instead of at most 1 (#497), and a level's name 1 px over the end of the level above it (#499); the two are
+  measured one after the other, cause unknown
+- `markerTextures.spec.ts`: "a colour repaints all of Cold…", once in the PR pipeline (#499), 10 of 10 on Windows: 28% of the crystals in the
+  force colour were light on the Table View window instead of more than 35%; cause unknown
