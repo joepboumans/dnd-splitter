@@ -202,7 +202,7 @@ export function moveInItemWindows(ws: ItemWindow[], from: string, to: string): I
   return left.filter((w) => w.item || currentNote(w.history) !== null)
 }
 
-/** The Note of the Note window last used, which the Notes tree marks; null without one. */
+/** The Note of the Item window with a Note last used, which the Notes tree marks; null without one. */
 export const lastUsedNote = (ws: ItemWindow[]): string | null => {
   const last = ws.reduce<ItemWindow | null>((top, w) => (w.item || (top && top.z > w.z) ? top : w), null)
   return last && currentNote(last.history)

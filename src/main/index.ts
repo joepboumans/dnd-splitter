@@ -692,7 +692,7 @@ function takeInLibrary(opened: Session) {
     libraryIntake = intake.statBlocks || intake.lairActions || intake.clashes.length ? { projectName: items.projectName, ...intake } : null
     sendLibraryIntake()
   } catch {
-    // The Library reports its own error when the DM opens it.
+    // The Vault says what is wrong with the Library when the DM opens it.
   }
 }
 

@@ -42,7 +42,7 @@ Only `id`, `name`, `size`, `ac`, `hp` and `speed` are required, so a quick entry
 | `schemaVersion` | yes | Always `1` for now. A file with a higher number was made by a newer DnD Splitter and is not read. |
 | `statBlocks` | yes | The list of Stat Blocks. |
 | `id` | yes | Unique within the Library. Names the stored image, `images/<id>.webp`, with any character other than a letter, digit, `-` or `_` made `_`. |
-| `name` | yes | Shown in the Library list and as the Stat Block's title. |
+| `name` | yes | Shown on its row in the Vault and as the Stat Block's title. |
 | `size` | yes | `tiny`, `small`, `medium`, `large`, `huge` or `gargantuan`. |
 | `type` | no | The rest of the line under the name, such as `"undead, lawful evil"`. |
 | `ac`, `hp` | yes | Whole numbers above 0. |
