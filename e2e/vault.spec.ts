@@ -1065,6 +1065,20 @@ for (const size of SIZES)
       expect(apart(panel, rows)).toBe(true)
     }))
 
+for (const size of SIZES)
+  test(`the Stat Block filters of the sample Library show whole in the Vault as it opens, with rows under them at ${size.join('x')} (#403)`, () =>
+    withApp(async (app, dm) => {
+      await resizeDm(app, dm, size[0], size[1])
+      const vault = await openVault(dm, 'Stat Blocks')
+      await vaultFiltersButton(dm).click()
+      const panel = vaultFilters(dm)
+      // Each box with its border, the last one's too: less than a pixel was cut off it, too little for a scroll bar.
+      const boxes = panel.locator('fieldset')
+      await expect(boxes).toHaveCount(4)
+      for (const group of await boxes.all()) expect(inside(await box(group), await box(panel)), (await group.locator('legend').textContent())!).toBe(true)
+      expect((await box(vault.locator('.vault-rows'))).height).toBeGreaterThanOrEqual(120)
+    }))
+
 test('the filters of the Vault outlive closing it, each section its own, and are off after a restart (#397)', async () => {
   const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-vault-e2e-'))
   try {
