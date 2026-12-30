@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, cutOff, inside, right, themeColour } from './boxes'
-import { editItem, itemWindow, newItem, openItem, openRow, openTransfer, openVault, setItemWindowWidth, vaultSection, vaultRow, vaultWindow, type NewItemName, type VaultSectionName } from './dmPanels'
+import { editItem, itemWindow, newItem, openItem, openRow, openTransfer, openVault, setItemWindowWidth, VAULT_SECTIONS, vaultSection, vaultRow, vaultWindow, type VaultSectionName } from './dmPanels'
 import { resizeDm, withApp } from './electronApp'
+import { EDITORS } from './newItems'
 
 // What the Library keeps is made and edited in an Item window opened from the Vault (#398).
 
@@ -25,67 +26,6 @@ const unusable = (form: Locator) =>
     for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) if (!a.e.contains(b.e) && a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5) bad.push(`${name(a.e)} is over ${name(b.e)}`)
     return bad
   })
-
-const EDITORS: { make: NewItemName; section: VaultSectionName; called: string; fill: (form: Locator) => Promise<void> }[] = [
-  {
-    make: 'New Stat Block',
-    section: 'Stat Blocks',
-    called: 'Bugbear Chief',
-    fill: async (form) => {
-      await form.getByLabel('Name', { exact: true }).fill('Bugbear Chief')
-      await form.getByLabel('AC', { exact: true }).fill('17')
-      await form.getByLabel('HP', { exact: true }).fill('65')
-      await form.getByLabel('Speed').fill('30 ft.')
-      await form.getByRole('button', { name: 'Add', exact: true }).first().click()
-      await form.getByLabel('Traits 1 name').fill('Brute')
-      await form.getByLabel('Traits 1 text').fill('A melee weapon deals one extra die of its damage when the bugbear hits with it.')
-    },
-  },
-  {
-    make: 'New Spell',
-    section: 'Spells',
-    called: 'Searing Fan',
-    fill: async (form) => {
-      await form.getByLabel('Name', { exact: true }).fill('Searing Fan')
-      await form.getByLabel('Shape').selectOption('line')
-      await form.getByLabel('Size in feet').fill('60')
-      await form.getByLabel('Width in feet').fill('5')
-      await form.getByLabel('Damage type').selectOption('fire')
-      await form.getByRole('button', { name: 'Built-in' }).click()
-    },
-  },
-  {
-    make: 'New Lair Actions',
-    section: 'Lair Actions',
-    called: 'Haunted Crypt',
-    fill: async (form) => {
-      await form.getByLabel('Name', { exact: true }).fill('Haunted Crypt')
-      await form.getByLabel('Action 1 name').fill('Grasping Hands')
-      await form.getByLabel('Action 1 text').fill('Skeletal hands burst from the floor.')
-      await form.getByRole('button', { name: 'Add action' }).click()
-      await form.getByLabel('Action 2 name').fill('Wailing Wind')
-    },
-  },
-  {
-    make: 'New Custom Condition',
-    section: 'Conditions',
-    called: 'Hunter’s Mark',
-    fill: async (form) => {
-      await form.getByLabel('Name', { exact: true }).fill('Hunter’s Mark')
-      await form.getByLabel('Description').fill('1d6 extra damage from the ranger')
-    },
-  },
-  {
-    make: 'New Feature Template',
-    section: 'Feature Templates',
-    called: 'Rending Claws',
-    fill: async (form) => {
-      await form.getByLabel('Template name').fill('Rending Claws')
-      await form.getByLabel('Template section').selectOption('actions')
-      await form.getByLabel('Template text').fill('Melee Weapon Attack: {atk:str} to hit, reach 5 ft., one target. Hit: {dmg:1d8+str} slashing damage.')
-    },
-  },
-]
 
 for (const { make, section, called, fill } of EDITORS) {
   test(`${make} opens its editor in an Item window, usable at 280 px and roomy at 440 px; saved, its card and its row show (#398)`, () =>
@@ -141,14 +81,12 @@ for (const { make, section, called, fill } of EDITORS) {
     }))
 }
 
-const SECTIONS: VaultSectionName[] = ['All', 'Notes', 'Stat Blocks', 'Spells', 'Lair Actions', 'Conditions', 'Feature Templates', 'Marker Textures', 'Import and export']
-
 test('the supporting items stand behind a line after the main sections; every section fits a Vault of 280 px and of 440, and makes and reads again what it lists (#398)', () =>
   withApp(async (app, dm) => {
     await resizeDm(app, dm, 1700, 1000)
     const vault = await openVault(dm)
     const buttons = vault.getByRole('group', { name: 'Sections' }).getByRole('button')
-    expect(await buttons.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))).toEqual(SECTIONS)
+    expect(await buttons.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))).toEqual(VAULT_SECTIONS)
     const make: Partial<Record<VaultSectionName, string>> = { 'Stat Blocks': 'New Stat Block', Spells: 'New Spell', 'Lair Actions': 'New Lair Actions', Conditions: 'New Custom Condition', 'Feature Templates': 'New Feature Template' }
     for (const width of [440, 280]) {
       await setItemWindowWidth(dm, vault, width)
@@ -160,7 +98,7 @@ test('the supporting items stand behind a line after the main sections; every se
       gaps.forEach((gap, i) => (i === 5 ? expect(gap).toBeGreaterThan(9) : expect(gap).toBeLessThan(4)))
       const line = await buttons.nth(6).evaluate((b) => (({ content, width, backgroundColor }) => ({ content, width, backgroundColor }))(getComputedStyle(b, '::before')))
       expect(line).toEqual({ content: '""', width: '1px', backgroundColor: await themeColour(dm, 'line') })
-      for (const name of SECTIONS) {
+      for (const name of VAULT_SECTIONS) {
         await openVault(dm, name)
         await expect(vaultSection(dm, name)).toHaveCSS('background-color', await themeColour(dm, 'accent'))
         expect(await cutOffRows(vault), `${name}, ${width} px`).toEqual([])

@@ -101,7 +101,9 @@ export async function closeVault(dm: Page): Promise<void> {
   await openVault(dm)
   await closed(panelButton(dm, 'Vault'), vaultWindow(dm))
 }
-export type VaultSectionName = 'All' | 'Notes' | 'Stat Blocks' | 'Spells' | 'Lair Actions' | 'Conditions' | 'Feature Templates' | 'Marker Textures' | 'Import and export'
+/** The Vault's sections, in the order of their buttons. */
+export const VAULT_SECTIONS = ['All', 'Notes', 'Stat Blocks', 'Spells', 'Lair Actions', 'Conditions', 'Feature Templates', 'Marker Textures', 'Import and export'] as const
+export type VaultSectionName = (typeof VAULT_SECTIONS)[number]
 /** The button of a section of the Vault; `aria-pressed` says whether it shows. */
 export const vaultSection = (dm: Page, name: VaultSectionName): Locator => vaultWindow(dm).getByRole('group', { name: 'Sections' }).getByRole('button', { name, exact: true })
 /** An item's row in the Vault: a click opens the item, a drag of a Stat Block places a Token. */
