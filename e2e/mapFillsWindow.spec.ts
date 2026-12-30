@@ -44,6 +44,9 @@ async function mapNow(dm: Page) {
   return { map: { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y }, canvas: await box(dm.locator('.map-host canvas')) }
 }
 
+/** Whether the Send box stands above the Hotbar. It follows the Combat column a moment after that opens or closes: poll it. */
+const sendBoxAboveHotbar = async (dm: Page) => bottom(await box(sendBox(dm))) <= (await box(hotbar(dm))).y
+
 /** What the panels on each side leave of the window, read from their boxes. */
 async function uncovered(dm: Page, { left, right }: { left?: Locator; right?: Locator } = {}): Promise<Box> {
   const [t, d, h] = [await box(tabs(dm)), await box(dock(dm)), await box(hotbar(dm))]
@@ -201,14 +204,17 @@ test('a Map that opens with the Combat column is fitted clear of the Send box, w
     await openMap(app, dm, [1280, 800])
     await addGoblin(dm, 625, 375)
     await expect(tracker(dm)).toBeVisible()
+    // The Combat column so wide that the Send box has no room beside the Hotbar.
+    await setDetailsWidth(dm, 360)
+    await expect.poll(async () => (await box(tracker(dm))).width).toBeCloseTo(360, 0)
     await dm.keyboard.press('t')
     await expect(tracker(dm)).toHaveCount(0)
-    // It opens at the same moment as the Map, so wide that the Send box has no room beside the Hotbar.
-    await setDetailsWidth(dm, 360)
+    await expect.poll(() => sendBoxAboveHotbar(dm), 'the Send box is beside the Hotbar').toBe(false)
+    // The column opens at the same moment as the Map, which on a busy computer can be there before the Send box has moved up (#482).
     await dm.keyboard.press('t')
     await importMap(dm, 'Cellar')
     await expect(tabs(dm)).toContainText('Cellar')
-    expect(bottom(await box(sendBox(dm)))).toBeLessThanOrEqual((await box(hotbar(dm))).y)
+    await expect.poll(() => sendBoxAboveHotbar(dm), 'the Send box is above the Hotbar').toBe(true)
     // Players see nothing yet; only a Map that was Sent makes Send switch them.
     await expectFitted(dm, await uncovered(dm, { left: combatColumn(dm) }))
     const { map } = await mapNow(dm)

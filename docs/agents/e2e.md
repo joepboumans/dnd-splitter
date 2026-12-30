@@ -142,9 +142,9 @@ Any other failure is real.
 - `markerTextures.spec.ts`: "with Animations off the previews are still pictures too…", 7 of 14 on two processor cores without a graphics
   card on `main` before #398, and 4 of 24 since: then the built-in texture's preview in the Item window was still empty after 5
   seconds; cause unknown
-- `mapFillsWindow.spec.ts`: "a Map that opens with the Combat column is fitted clear of the Send box…", once in the PR
-  pipeline (#478): it measures the Send box before that has moved above the Hotbar
 - `forgedFit.spec.ts`: "the Details show their whole HP row at every width…", once in the PR pipeline (#487): the HP numbers were
   17.6 px under the ±HP box instead of more than 25, right after the Details got narrower; cause unknown
 - `ping.spec.ts`: "K picks the Ping tool, and each click pings", once on Windows in a run of 61 specs (#487), 60 of 60 alone: a Ping lasts
   2.5 seconds, so on a busy computer the Table View's may be over before the test looks
+- `embedWhileEditing.spec.ts`: "an Embed being edited shows its raw text…", once in the PR pipeline (#496): the Library card ended 26 px
+  past the bottom of the Item window's body instead of more than 120 above it; cause unknown
