@@ -113,8 +113,8 @@ const NEW_ITEMS = { 'New Stat Block': 'Stat Blocks', 'New Spell': 'Spells', 'New
 export type NewItemName = keyof typeof NEW_ITEMS
 /** The window over the Map that shows an item: a Note, one of the Library, or a new one by what its editor is called. */
 export const itemWindow = (dm: Page, name: string): Locator => dm.getByRole('dialog', { name: `Item window ${name}`, exact: true })
-/** Makes an Item window or the Vault `width` px wide by its corner, moved left first where the edge of the DM View would stop it. */
-export async function setItemWindowWidth(dm: Page, win: Locator, width: number): Promise<void> {
+/** Moves an Item window or the Vault left where the edge of the DM View would stop it before it is `width` px wide. */
+export async function makeRoomFor(dm: Page, win: Locator, width: number): Promise<void> {
   const from = await box(win)
   const over = from.x + width + 12 - (await windowBox(dm)).width
   if (over > 0) {
@@ -124,6 +124,10 @@ export async function setItemWindowWidth(dm: Page, win: Locator, width: number):
     await dm.mouse.up()
     await expect.poll(async () => (await box(win)).x).toBeLessThan(from.x)
   }
+}
+/** Makes an Item window or the Vault `width` px wide by its corner, wherever it opened. */
+export async function setItemWindowWidth(dm: Page, win: Locator, width: number): Promise<void> {
+  await makeRoomFor(dm, win, width)
   const { x, y, width: now, height } = await box(win)
   await dm.mouse.move(x + now - 4, y + height - 4)
   await dm.mouse.down()
