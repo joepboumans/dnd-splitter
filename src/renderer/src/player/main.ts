@@ -292,7 +292,7 @@ async function start() {
     else if (fading) setMarkerAlphas()
     fog.tick(ticker.deltaMS)
   })
-  // Once Pixi has the new size, a frame after the window has it, and before Pixi draws at it.
+  // In the frame the window gets another size, before Pixi draws at it.
   app.renderer.on('resize', () => {
     layout()
     drawStrip()

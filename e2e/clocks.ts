@@ -44,3 +44,28 @@ export const textureClock = (windows: Page[], at: number | null) => setClock(win
 
 /** Shows every Effect Marker at its full size from now on, in these windows, instead of growing in: their clock runs that much ahead, also after `growthClock` lets it run again. */
 export const markersFullSize = (windows: Page[]) => setClock(windows, 'date', { ahead: MARKER_GROW_MS })
+
+/**
+ * Stops the mist of the Fog on the Table View window at `at` seconds, or with null lets it drift again: it follows neither of the
+ * clocks above, but the frames drawn. Needs a Map that was Sent; on the DM View there is no mist to stop.
+ */
+export const mistClock = (page: Page, at: number | null) =>
+  page.evaluate(async (at) => {
+    interface Mist { draw?: (renderer: unknown, seconds: number) => void }
+    interface Part { parent: Part | null; children: Part[]; filters?: readonly Mist[] }
+    let scene = window.__tokenLayer!.view as unknown as Part
+    while (scene.parent) scene = scene.parent
+    const parts: Part[] = [scene]
+    for (const part of parts) parts.push(...part.children)
+    for (const mist of parts.flatMap((part) => part.filters ?? [])) {
+      const { draw } = Object.getPrototypeOf(mist) as Required<Mist>
+      if (!draw) continue
+      delete mist.draw
+      if (at === null) continue
+      await new Promise<void>((drawn) => {
+        mist.draw = (renderer) => (draw.call(mist, renderer, at), drawn())
+      })
+      // The frame the mist was drawn for.
+      await window.__mapDrawn!()
+    }
+  }, at)

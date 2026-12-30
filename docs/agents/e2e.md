@@ -123,9 +123,9 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
 - **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window with
   its first model.
-- **An animation**: move the clock it follows instead of waiting it out, with `growthClock` and `textureClock` in
-  `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real wait where a test is about
-  nothing happening.
+- **An animation**: move the clock it follows instead of waiting it out, with `growthClock`, `textureClock` and
+  `mistClock` in `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real wait where
+  a test is about nothing happening.
 - **Pixels on both screens**: assert both on one reading. A reading is the slowest step, the more so the further apart
   its points are, as `pixelsAt` takes a picture of only the part they are in (#470).
 

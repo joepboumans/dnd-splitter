@@ -156,13 +156,37 @@ export async function coloursIn(window: Page, decoder: Page, clip: { x: number; 
   )
 }
 
-/** Part of a window as it is drawn now, read by page point. */
+/** Part of a window, read by page point. */
 export interface Picture {
   clip: { x: number; y: number; width: number; height: number }
   /** The colour (RGB) at a page point. */
   at: (x: number, y: number) => number[]
   /** Every page point whose colour `matches`. */
   where: (matches: (rgb: number[], x: number, y: number) => boolean) => { x: number; y: number }[]
+}
+
+/** The part `clip` of a window in a PNG of it, which starts at `from`; null: in all of the PNG, by its own pixels. Decoded on a canvas in `decoder`. */
+async function pictureIn(png: Buffer, decoder: Page, clip: Picture['clip'] | null, from = { x: 0, y: 0 }): Promise<Picture> {
+  const { raw, x, y, width, height } = await decoded(png, decoder, (canvas) =>
+    canvas.evaluate((context, { clip, from }) => {
+      const { x, y, width, height } = clip ?? { x: 0, y: 0, width: context.canvas.width, height: context.canvas.height }
+      const { data } = context.getImageData(x - from.x, y - from.y, width, height)
+      let text = ''
+      for (let i = 0; i < data.length; i += 32768) text += String.fromCharCode(...data.subarray(i, i + 32768))
+      return { raw: btoa(text), x, y, width, height }
+    }, { clip, from }),
+  )
+  const data = Buffer.from(raw, 'base64')
+  const at = (px: number, py: number) => {
+    const i = ((Math.floor(py) - y) * width + Math.floor(px) - x) * 4
+    return [data[i], data[i + 1], data[i + 2]]
+  }
+  const where: Picture['where'] = (matches) => {
+    const found: { x: number; y: number }[] = []
+    for (let py = y; py < y + height; py++) for (let px = x; px < x + width; px++) if (matches(at(px, py), px, py)) found.push({ x: px, y: py })
+    return found
+  }
+  return { clip: { x, y, width, height }, at, where }
 }
 
 /**
@@ -173,23 +197,40 @@ export async function pictureRound(window: Page, decoder: Page, centre: { x: num
   const size = await window.evaluate(() => ({ width: innerWidth, height: innerHeight }))
   const [x, y] = [Math.max(0, Math.floor(centre.x - reach)), Math.max(0, Math.floor(centre.y - reach))]
   const clip = { x, y, width: Math.min(size.width, Math.ceil(centre.x + reach)) - x, height: Math.min(size.height, Math.ceil(centre.y + reach)) - y }
-  const raw = await decoded(await drawnScreenshot(window, { ...(partOnly && { clip }), scale: 'css' }), decoder, (canvas) =>
-    canvas.evaluate((context, { x, y, width, height }) => {
-      const { data } = context.getImageData(x, y, width, height)
-      let text = ''
-      for (let i = 0; i < data.length; i += 32768) text += String.fromCharCode(...data.subarray(i, i + 32768))
-      return btoa(text)
-    }, partOnly ? { ...clip, x: 0, y: 0 } : clip),
-  )
-  const data = Buffer.from(raw, 'base64')
-  const at = (px: number, py: number) => {
-    const i = ((Math.floor(py) - y) * clip.width + Math.floor(px) - x) * 4
-    return [data[i], data[i + 1], data[i + 2]]
-  }
-  const where: Picture['where'] = (matches) => {
-    const found: { x: number; y: number }[] = []
-    for (let py = y; py < y + clip.height; py++) for (let px = x; px < x + clip.width; px++) if (matches(at(px, py), px, py)) found.push({ x: px, y: py })
-    return found
-  }
-  return { clip, at, where }
+  return pictureIn(await drawnScreenshot(window, { ...(partOnly && { clip }), scale: 'css' }), decoder, clip, partOnly ? clip : undefined)
+}
+
+/** A picture of a window's canvas without what lies over it, or of the part `clip` of it, by the pixels of the screen; decoded on a canvas in `decoder`. */
+export async function canvasPicture(window: Page, decoder: Page, clip: Picture['clip'] | null = null): Promise<Picture> {
+  return pictureIn(await drawnScreenshot(window, { style: 'body * { visibility: hidden !important } canvas { visibility: visible !important }' }), decoder, clip)
+}
+
+/**
+ * Gives `page` a new size with `resize` and returns the canvas as it is first painted at that size, as `canvasPicture` has it.
+ * What the canvas leaves bare of the window is magenta.
+ */
+export async function firstPictureAt(page: Page, decoder: Page, resize: () => Promise<unknown>): Promise<Picture> {
+  const first = await page.evaluateHandle(async () => {
+    const canvas = document.querySelector('canvas')!
+    let painted = (_: string) => {}
+    const first = { png: new Promise<string>((done) => (painted = done)) }
+    let watching = () => {}
+    const watched = new Promise<void>((done) => (watching = done))
+    const size = [innerWidth, innerHeight].join()
+    // It is told after all else that follows a window's size, and just before the frame is painted.
+    new ResizeObserver(() => {
+      if ([innerWidth, innerHeight].join() === size) return watching()
+      const { left, top, width, height } = canvas.getBoundingClientRect()
+      const [across, down] = [canvas.width / width, canvas.height / height]
+      const context = Object.assign(document.createElement('canvas'), { width: Math.round(innerWidth * devicePixelRatio), height: Math.round(innerHeight * devicePixelRatio) }).getContext('2d')!
+      context.fillStyle = '#ff00ff'
+      context.fillRect(0, 0, context.canvas.width, context.canvas.height)
+      context.drawImage(canvas, Math.round(left * across), Math.round(top * down))
+      painted(context.canvas.toDataURL())
+    }).observe(document.documentElement)
+    await watched
+    return first
+  })
+  await resize()
+  return pictureIn(Buffer.from((await first.evaluate((f) => f.png)).split(',')[1], 'base64'), decoder, null)
 }
