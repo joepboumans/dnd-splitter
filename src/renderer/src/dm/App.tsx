@@ -167,7 +167,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+Z (Notes tree)', action: 'Undo the last create, rename, move or delete in the tree, or file added to a Note (apart from the Map’s Undo). Each Notes folder keeps its own until you quit the app, also while the Vault is closed' },
       { keys: 'Drag a Note or folder (Notes tree)', action: 'Move it into the folder dropped on, or the folder of the Note dropped on; hold it over a closed folder to open it. Links to it are updated' },
       { keys: '?', action: 'Open or close this help' },
-      { keys: 'F7', action: 'Show or hide the frame rate of the Map on your screen over the last 30 seconds, to find out what makes it stutter: half of the frames were at least as fast as p50, 95% as p95, 99% as p99. Gaps are when nothing moved' },
+      { keys: 'F7', action: 'Show or hide the frame rate graph above the Send box at the bottom right, to find out what makes the Map stutter; also while you type. It shows how smoothly the Map on your screen was drawn over the last 30 seconds: a low bar is a stutter, a gap is when nothing moved. The numbers under it are in fps, frames a second (the more, the smoother), and in ms, how long one frame took: half of the frames were at least as fast as p50, 95% as p95 and 99% as p99, and slowest is the one that took longest. A p95 far below p50 means that the Map stutters now and then. Clicks go through the graph, players never see it, and it is hidden again after a start' },
       { keys: 'Esc (guided tour)', action: 'End the guided tour; it never starts by itself again' },
     ],
   },
@@ -1203,6 +1203,7 @@ export function App() {
               </div>
               <div className="send-box-slot">
                 {model && <div className="send-box-stack">
+                  {frameRateShown && mapView && <FrameRate view={mapView} room={mapArea.width - 2 * MARGIN} />}
                   <SendBox
                     model={model}
                     status={status}
@@ -1295,7 +1296,6 @@ export function App() {
         />
       )}
       {openDialog === 'startCombat' && model && !model.combat && <StartCombatDialog model={model} dispatch={dispatch} onBegun={() => arrange(openTracker)} onClose={() => setOpenDialog(null)} />}
-      {frameRateShown && mapView && <FrameRate view={mapView} />}
       {openDialog === 'help' && (
         <HelpDialog
           sections={HELP_SECTIONS}
