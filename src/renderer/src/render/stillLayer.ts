@@ -52,16 +52,7 @@ export class StillLayer {
       // On the pixels of the window, wherever the view is.
       this.picture.setFromMatrix(flip.prepend(at.clone().invert()))
     }
-    this.show(still)
-  }
-
-  /** Shows what is in it itself again, for a window of another size: Pixi draws that at once, without `beforeDraw`. */
-  dropPicture() {
-    this.show(false)
-  }
-
-  private show(picture: boolean) {
-    this.picture.visible = picture
-    this.content.renderable = !picture
+    this.picture.visible = still
+    this.content.renderable = !still
   }
 }

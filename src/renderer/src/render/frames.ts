@@ -23,10 +23,7 @@ export function paceFrames(app: Application, fog: FogLayer, under: StillLayer, f
   app.ticker.maxFPS = api.maxFps
   let stale = true
   // A canvas of another size, or one whose graphics were lost, is empty.
-  app.renderer.on('resize', () => {
-    stale = true
-    under.dropPicture()
-  })
+  app.renderer.on('resize', () => (stale = true))
   app.canvas.addEventListener('webglcontextrestored', () => (stale = true))
   /** When the Map was last drawn, or was due to be for what drifts. */
   let drawnAt = 0
@@ -35,6 +32,14 @@ export function paceFrames(app: Application, fog: FogLayer, under: StillLayer, f
   // No frames come while the window is hidden, which is no stutter.
   document.addEventListener('visibilitychange', () => (drew = false))
   app.ticker.remove(app.render, app)
+  const { render } = app
+  // Pixi calls it too, at once when the window gets another size, and that picture needs the same steps.
+  app.render = () => {
+    const underChanged = fog.beforeDraw()
+    under.beforeDraw(app, stale || underChanged)
+    stale = false
+    render.call(app)
+  }
   app.ticker.add(
     () => {
       // Pixi moves `lastTime` on only after this.
@@ -47,9 +52,6 @@ export function paceFrames(app: Application, fog: FogLayer, under: StillLayer, f
       // From when it was due, or it would be drawn more or less often than that, as the monitor's frames happen to come.
       drawnAt = animationDue && now - drawnAt < 2 * ANIMATION_FRAME_MS ? drawnAt + ANIMATION_FRAME_MS : now
       drew = true
-      const underChanged = fog.beforeDraw()
-      under.beforeDraw(app, stale || underChanged)
-      stale = false
       app.render()
     },
     undefined,

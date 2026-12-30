@@ -259,9 +259,10 @@ export class MapView {
     this.rulerRemove.addEventListener('click', () => void run(this.toolContext, { type: 'clearRuler' }))
     this.rulerRemove.addEventListener('wheel', (e) => this.onWheel(e), { passive: false })
     this.host.appendChild(this.rulerRemove)
-    this.resizeObserver = new ResizeObserver(() => this.onHostResize())
+    this.resizeObserver = new ResizeObserver(() => this.app.resize())
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
+    this.app.renderer.on('resize', () => this.onResize())
     paceFrames(this.app, this.fog, this.under, this.frames)
     this.tableViewRectLabel.anchor.set(0, 1)
     // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
@@ -474,14 +475,17 @@ export class MapView {
 
   /**
    * The window changed size, the one thing that changes the Map's (ADR-0038): a Map still fitted is fitted again, after a
-   * press on it, and a view the DM panned or zoomed to stays where it is.
+   * press on it, and a view the DM panned or zoomed to stays where it is. Pixi draws at the new size right after this.
    */
-  private onHostResize() {
-    this.app.resize()
+  private onResize() {
     if (this.fitted && this.pressing) this.fitAfterPress = true
-    else if (this.fitted) return this.fitMap()
-    this.drawOverlays()
-    this.viewChanged()
+    if (this.fitted && !this.pressing) this.fitMap()
+    else {
+      this.drawOverlays()
+      this.viewChanged()
+    }
+    // What is revealed is drawn at the pixels of the window.
+    this.fog.tick(0)
   }
 
   /** Whether a mouse button is down on the Map. */

@@ -1026,7 +1026,7 @@ export function App() {
     const observer = new ResizeObserver(measure)
     observer.observe(area)
     measure()
-    // At once: a resize fits the Map to what the panels leave (MapView.onHostResize), so they must be in place by then.
+    // At once: a resize fits the Map to what the panels leave (MapView.onResize), so they must be in place by then.
     const resized = () =>
       flushSync(() => {
         setWindowWidth(window.innerWidth)
