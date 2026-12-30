@@ -135,6 +135,9 @@ Any other failure is real.
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and
   `forgedFit.spec.ts`: "the Table View tool's four rotations stay inside its options…" (200 px past them), once each in
   the PR pipeline (#479)
+- `markerTextures.spec.ts`: "with Animations off the previews are still pictures too…", 7 of 14 on two processor cores without a graphics
+  card on `main` before #398, and 4 of 24 since: then the built-in texture's preview in the Item window was still empty after 5
+  seconds; cause unknown
 - `mapFillsWindow.spec.ts`: "a Map that opens with the Combat column is fitted clear of the Send box…", once in the PR
   pipeline (#478): it measures the Send box before that has moved above the Hotbar
 - `forgedFit.spec.ts`: "the Details show their whole HP row at every width…", once in the PR pipeline (#487): the HP numbers were
