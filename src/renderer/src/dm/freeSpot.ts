@@ -12,19 +12,23 @@ const SIZES: Size[] = [0, 1, 2, 3, 4, 5, 6].map((step) => ({ width: 400 - 20 * s
 const overlapArea = (a: Rect, b: Rect) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 
+/** How far two boxes lie apart; 0 where they touch or overlap. */
+const between = (a: Rect, b: Rect) =>
+  Math.hypot(Math.max(0, b.x - a.x - a.width, a.x - b.x - b.width), Math.max(0, b.y - a.y - a.height, a.y - b.y - b.height))
+
 /** How much of the title bar of a window it has to cover a new one leaves in sight, to bring that one back by. */
 const BAR_IN_SIGHT = 30
 const BAR_HEIGHT = 36
 const hidesBar = (place: Rect, { x, y, width }: Rect) => overlapArea(place, { x, y, width, height: BAR_HEIGHT }) > (width - BAR_IN_SIGHT) * BAR_HEIGHT
 
 /**
- * Every place for a window of `size` that is `gap` clear of `blocks` and lies against the wished place, an edge of the DM View or one
+ * Every place for a window of `size` that is `gap` clear of `blocks` and lies against the wished place (its top in line with the open Vault's), an edge of the DM View or one
  * of `marks` (or just far enough from its corner to leave its title bar in sight): the free place nearest to anywhere is always one of these.
  */
-function places({ window, top, wishedCorner }: Room, size: Size, gap: number, blocks: Rect[], marks: Rect[]): Rect[] {
+function places({ window, top, wishedCorner, beside }: Room, size: Size, gap: number, blocks: Rect[], marks: Rect[]): Rect[] {
   const [right, bottom] = [window.width - gap - size.width, window.height - gap - size.height]
   const xs = [wishedCorner.x - size.width, gap, right, ...marks.flatMap((b) => [b.x - gap - size.width, b.x + b.width + gap, b.x - BAR_IN_SIGHT, b.x + BAR_IN_SIGHT])]
-  const ys = [wishedCorner.y, Math.max(top, gap), bottom, ...marks.flatMap((b) => [b.y - gap - size.height, b.y + b.height + gap, b.y - BAR_IN_SIGHT, b.y + BAR_IN_SIGHT])]
+  const ys = [beside?.y ?? wishedCorner.y, Math.max(top, gap), bottom, ...marks.flatMap((b) => [b.y - gap - size.height, b.y + b.height + gap, b.y - BAR_IN_SIGHT, b.y + BAR_IN_SIGHT])]
   const fit = (all: number[], first: number, last: number) => [...new Set(all)].filter((at) => at >= first && at <= last)
   return fit(xs, gap, right)
     .flatMap((x) => fit(ys, Math.max(top, gap), bottom).map((y) => ({ x, y, ...size })))
@@ -48,7 +52,7 @@ const best = (all: Rect[], score: (place: Rect) => number[]) =>
 
 /**
  * The place and size of a new window: right under `room.under` if it can; else the largest size with a spot clear of `windows` and the panels, if need be right against
- * them, there the spot nearest `room.wishedCorner`, not over `from` (what it was opened from, such as a Note Pin) if it can. When not even the smallest fits, the
+ * them, there the spot nearest `room.beside`, the open Vault, or without it `room.wishedCorner`, not over `from` (what it was opened from, such as a Note Pin) if it can. When not even the smallest fits, the
  * largest that is clear of the panels, hiding no title bar if it can and over as little of the windows as can be; then the smallest, over the panels too.
  * Always whole in the DM View, and not above `room.top`.
  */
@@ -61,6 +65,7 @@ export function freeSpot(room: Room, windows: Rect[], from?: Rect): Rect {
     windows.filter((w) => hidesBar(place, w)).length,
     everything.reduce((sum, b) => sum + overlapArea(place, b), 0),
     from && !apart(place, from, gap) ? 1 : 0,
+    ...(room.beside ? [between(place, room.beside), Math.abs(place.y - room.beside.y)] : []),
     Math.hypot(place.x + place.width - room.wishedCorner.x, place.y - room.wishedCorner.y),
   ]
   const tries: { blocks: Rect[]; gap: number; sizes: Size[] }[] = [

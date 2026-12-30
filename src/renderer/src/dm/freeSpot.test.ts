@@ -73,6 +73,43 @@ describe('where a new window opens on a crowded screen', () => {
   })
 })
 
+describe('where a new window opens with the Vault open (#403)', () => {
+  /** 1920x1080 with the Vault there. */
+  const room = (vault: Rect): Room => {
+    const now = bare(1920, 1080)
+    return { ...now, panels: [...now.panels, vault], wishedCorner: { x: 1570, y: 68 }, beside: vault }
+  }
+
+  it('right beside it where it stands now, their tops in line', () => {
+    // Where it first opens, at the right edge, and dragged to the left one.
+    expect(freeSpot(room(rect(1580, 68, 330, 560)), [])).toEqual(rect(1170, 68, 400, 560))
+    expect(freeSpot(room(rect(10, 120, 330, 560)), [])).toEqual(rect(350, 120, 400, 560))
+  })
+
+  it('at its other side, then next to the windows there, as it fills up around it', () => {
+    const vault = rect(700, 200, 330, 560)
+    const first = freeSpot(room(vault), [])
+    expect(first).toEqual(rect(1040, 200, 400, 560))
+    const second = freeSpot(room(vault), [first])
+    expect(second).toEqual(rect(290, 200, 400, 560))
+    expect(freeSpot(room(vault), [first, second])).toEqual(rect(1450, 200, 400, 560))
+  })
+
+  it('above or under it where there is no room beside it, and never smaller to be nearer', () => {
+    // 1600 px wide: 160 px is left at each side, and 400x560 fits only under it.
+    expect(freeSpot(room(rect(160, 68, 1600, 300)), [])).toMatchObject({ y: 378, width: 400, height: 560 })
+    // 280 px is free right of it, enough for the smallest only.
+    const kept = rect(640, 68, 1270, 560)
+    expect(freeSpot(room(rect(10, 68, 330, 560)), [kept])).toMatchObject({ width: 340, height: 380, y: 638 })
+  })
+
+  it('beside its bar when it is folded, over it only when nothing fits', () => {
+    expect(freeSpot(room(rect(10, 120, 330, 38)), [])).toEqual(rect(350, 120, 400, 560))
+    const full: Room = { window: { width: 700, height: 500 }, top: 0, panels: [rect(10, 10, 680, 480)], wishedCorner: { x: 690, y: 68 }, beside: rect(10, 10, 680, 480) }
+    expect(freeSpot(full, [])).toMatchObject({ width: 280, height: 200 })
+  })
+})
+
 describe('where an item opened from a Vault that folded opens (#400)', () => {
   const room = (bar: Rect, more: Rect[] = []): Room => {
     const { window, top, panels } = bare(1280, 800)
