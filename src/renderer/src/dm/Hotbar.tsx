@@ -19,9 +19,9 @@ const ICONS: Record<Tool, InterfaceIcon> = {
   // Not on the Hotbar: setting up a Map starts from its Map tab's menu.
   pieces: ImagesIcon,
   calibrate: GridNineIcon,
-  // Not on the Hotbar: placing Tokens starts from the Library.
+  // Not on the Hotbar: placing Tokens starts from the Vault or Search all.
   token: MapPinIcon,
-  // Not on the Hotbar: placing an area starts from a Token's Stat Block.
+  // Not on the Hotbar: placing an area starts from a Token's Stat Block, or a Spell in the Vault or Search all.
   area: CrosshairSimpleIcon,
   notePin: PushPinIcon,
   ...MARKER_ICONS,

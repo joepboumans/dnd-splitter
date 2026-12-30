@@ -42,9 +42,9 @@ Map box, sit right above it. When the panels leave too little room it moves asid
 _Avoid_: Tool Rail (the old bar on the left), toolbar, action bar
 
 **Dock**:
-The row of buttons at the top right of the DM View: On this Map, Combat Tracker, Vault, Library, Settings, File
-and Help. One thing at a time is open under it: On this Map, the Library, the Fog Edge and Backdrop menu, or the
-selected Areas, which cover the others until they are deselected (ADR-0038).
+The row of buttons at the top right of the DM View: On this Map, Combat Tracker, Vault, Settings, File and Help. One
+thing at a time is open under it: On this Map, the Fog Edge and Backdrop menu, or the selected Areas, which cover the
+others until they are deselected (ADR-0038).
 _Avoid_: Menu bar, top bar, Tool Rail (the old bar on the left)
 
 **Settings**:
@@ -266,7 +266,7 @@ _Avoid_: Preview, ghost, template
 **Marker Texture**:
 The animated texture drawn as an Effect Marker's outline, on both screens, while Animations are on: the one its Spell
 has, else the one for its damage type, else none (a plain line). There are ten built-in ones: Fire, Cold, Lightning,
-Acid, Necrotic, Radiant, Poison, Psychic, Darkness and Smoke. In the Library the DM chooses any of them for a damage type or for one Spell,
+Acid, Necrotic, Radiant, Poison, Psychic, Darkness and Smoke. In the Vault the DM chooses any of them for a damage type or for one Spell,
 in its original colour or one of their own, or uploads one. A damage type's upload is kept while a built-in one is chosen, to choose again. A default the DM puts back is a choice as well: an
 older Project does not change it. The built-in Spells Darkness and Fog Cloud have Darkness and Smoke of their own. A built-in one reaches from the edge of the marker's area outward; an uploaded one lies over that
 edge. An Effect Marker nobody coloured is filled with its built-in texture's picked
@@ -485,7 +485,7 @@ _Avoid_: Marker (which is for Effect Markers), bookmark
 A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions, Condition, Feature Template or
 Marker Texture, and edits it there. It can also show a PC's Character Sheet, only to read, which is no item of the Vault. A row of the Vault window,
 a Note Pin, Search all, a Library reference or, for a Character Sheet, Open sheet in the PC's Details opens it. It is either the Reading window or kept open;
-an item is open in one window at a time. A new one opens right under the Vault window when that folded for it, else in a free spot, where it covers no other window, the Vault window or a fixed panel,
+an item is open in one window at a time. A new one opens right under the Vault window when that folded for it, else in a free spot, as near as can be to an open Vault window, where it covers no other window, the Vault window or a fixed panel,
 smaller if needed; only when nothing fits does it overlap. It always shows whole in the DM View, below the Dock.
 _Avoid_: Note window (its old name), popup, pinned window
 

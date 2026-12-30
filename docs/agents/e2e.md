@@ -79,6 +79,10 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 - **The Notes tree's pictures** are the same for the Vault's Notes, at its first width and its narrowest, with deep folders and long names, at the
   top and scrolled, searched, and with a Note dragged onto a folder, in a dark and a light Theme, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/notesTree.spec.ts` (1 minute; its other tests run too).
+- **The Vault's pictures** are the same for the Vault and what opens from it: each section, searched, with its filters and folded, one Reading window and
+  three windows in and out of Combat, each editor, a Character Sheet, no Notes folder and the guided tour's Monsters step, at both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/vaultPictures.spec.ts` (2 minutes). Look at the contact sheets in `<folder>/sheets`. When you add a
+  section or an editor, add a picture of it.
 - **The Settings and File pictures** are the same for File and every page of Settings, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/settingsPictures.spec.ts` (half a minute). When you add a page, add a picture of it.
 
@@ -105,7 +109,7 @@ screenshot.
 Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
-images; `withNotes` in `e2e/notesFolder.ts` makes a Notes folder. Reach the tools and their options, the Library, Notes,
+images; `withNotes` in `e2e/notesFolder.ts` makes a Notes folder. Reach the tools and their options, the Vault, its Notes,
 File, the pages of Settings, the Areas and Effect Markers lists and the Details of a selected Token through
 `e2e/dmPanels.ts`, never by naming the Hotbar, the Dock, what is under it or the Combat column: when one of those moves,
 only that file changes. A spec about one of them itself may name it.

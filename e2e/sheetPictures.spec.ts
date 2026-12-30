@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
 import { openSheetSection, selectedDetails, setDetailsWidth, sheetSection, turnBox } from './dmPanels'
 import { mapFollowed, openNarrowCombatTracker, resizeDm, settled, startCombat, withApp } from './electronApp'
-import { drawArt, drawSheets, px, type Sheet, SIZES, SQUARE } from './pictures'
+import { drawArt, drawSheets, px, sheet, type Sheet, SIZES, SQUARE } from './pictures'
 import { dispatch } from './pixels'
 
 /**
@@ -106,11 +106,6 @@ for (const size of SIZES) {
   })
 }
 
-const sheet = (title: string, all: [string, string][]): Sheet => ({
-  title,
-  width: 1200,
-  rows: all.map(([name, caption]) => SIZES.map((s): [string, string] => [`${caption}, ${s.join('x')}`, `${s.join('x')}/${name}.png`])),
-})
 const pcs = (after: string): [string, string][] => [
   [`full-sheet-top${after}`, 'A PC with a full sheet, as it opens'],
   [`full-sheet${after}`, 'The same, scrolled to its sheet'],

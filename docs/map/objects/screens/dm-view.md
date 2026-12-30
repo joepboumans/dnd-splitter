@@ -54,8 +54,9 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
   open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:131` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:202` draws them.
 - A new Item window opens in a free spot (#395): `src/renderer/src/dm/freeSpot.ts` (pure) tries sizes from 400×560 down to 280×200
-  clear of the open windows, the Vault window and the panels, nearest the place left of where the Vault window opens; then right against them, without
-  the 10 px margin; and overlaps when nothing fits. `roomNow` (`src/renderer/src/dm/freeArea.ts`) measures the panels (`PANELS`, those with
+  clear of the open windows, the Vault window and the panels, nearest the Vault window where it stands now (`Room.beside`, #403), or while that is closed
+  nearest the place left of where it first opens (`Room.wishedCorner`); then right against them, without the 10 px margin; and overlaps when nothing
+  fits. `roomNow` (`src/renderer/src/dm/freeArea.ts`) measures the panels (`PANELS`, those with
   `windowsAvoid`), and the open windows count where they are drawn. Dragging and resizing avoid nothing.
 - The Vault window (#396, `src/renderer/src/dm/Vault.tsx`) is one more window in that stack; `useItemWindows` holds where it is, its
   section and whether it is open. Its box on screen is that of `.vault`. While the DM places something or drags one of its
@@ -67,7 +68,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - The Vault window folds to its title bar (#400): `folded` in `VaultWindow` (`src/renderer/src/dm/vaultSections.ts:27`), beside its `box`,
   which keeps the size it unfolds to. Its button does it at any size (`src/renderer/src/dm/Vault.tsx:205`); an item opened from a row does it under
   `VAULT_FOLDS_UNDER` (1600 px, `src/renderer/src/dm/vaultSections.ts:50`; `openFromVault`, `src/renderer/src/dm/ItemWindows.tsx:118`), and `freeSpot` then puts a new window right
-  under the bar (`Room.under`, `src/renderer/src/dm/freeArea.ts:23`; `rightUnder`, `src/renderer/src/dm/freeSpot.ts:35`). The rows stay in the DOM, so the list keeps its scroll. L, J and the Dock's button unfold it (`src/renderer/src/dm/ItemWindows.tsx:85`; `toggledSection`, `src/renderer/src/dm/vaultSections.ts`).
+  under the bar (`Room.under`, `src/renderer/src/dm/freeArea.ts:25`; `rightUnder`, `src/renderer/src/dm/freeSpot.ts:39`). The rows stay in the DOM, so the list keeps its scroll. L, J and the Dock's button unfold it (`src/renderer/src/dm/ItemWindows.tsx:85`; `toggledSection`, `src/renderer/src/dm/vaultSections.ts`).
   A Note opened from the tree leaves the focus on its row, but where the Vault folds its window has it.
   Where the row is no longer under the mouse after the first click, the fast clicks that follow in the same place are taken: the second
   keeps the item open and none reaches the Map (`takeSecondClick`, `src/renderer/src/dm/secondClick.ts:21`). The browser counts them.
@@ -98,7 +99,7 @@ Citations: `src/renderer/src/dm/App.tsx:98`, `:346`, `:354`, `:434`, `:612`, `:8
 `src/renderer/src/dm/panelArrangement.ts:13`, `:32`, `:64`, `:95`; `src/renderer/src/dm/usePanelArrangement.ts:10`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:33`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
 `src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:407`, `:124`;
-`src/renderer/src/dm/MapView.ts:98`, `:505`, `:515`, `:567`, `:992`; `src/renderer/src/dm/freeArea.ts:57`, `:96`, `:125`; `src/renderer/src/dm/freeSpot.ts:55`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
+`src/renderer/src/dm/MapView.ts:98`, `:505`, `:515`, `:567`, `:992`; `src/renderer/src/dm/freeArea.ts:59`, `:98`, `:127`; `src/renderer/src/dm/freeSpot.ts:59`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:992`.
 
 ## Connected to

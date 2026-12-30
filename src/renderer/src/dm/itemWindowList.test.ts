@@ -267,7 +267,7 @@ describe('the Item windows', () => {
 })
 
 describe('the Note marked in the Notes tree', () => {
-  it('is that of the Note window last used, also behind the Vault or a Library item', () => {
+  it('is that of the Item window with a Note last used, also behind the Vault or a Library item', () => {
     expect(lastUsedNote([])).toBeNull()
     let ws = kept('Bob.md', 'Lila.md')
     expect(lastUsedNote(ws)).toBe('Lila.md')

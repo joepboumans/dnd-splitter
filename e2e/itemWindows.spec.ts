@@ -2,8 +2,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { apart, box, inside, themeColour, windowBox } from './boxes'
-import { combatColumnCard, dock, hotbar, onThisMap, openFile, openOnThisMap, notesTree, openNote, openNotes, panelButton, sendBox, setDetailsWidth, underDock, vaultWindow } from './dmPanels'
+import { apart, box, inside, right, themeColour, windowBox } from './boxes'
+import {
+  closeVault, combatColumnCard, dock, hotbar, onThisMap, openFile, openItem, openOnThisMap, notesTree, openNote, openNotes, panelButton, sendBox, setDetailsWidth, underDock, vaultFold, vaultWindow,
+} from './dmPanels'
 import { mapFit, mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -628,6 +630,60 @@ test('a window opened from a Note Pin leaves the pin in sight, and one opens cle
     await search(dm, 'Bob')
     await expect(win(dm, 'Bob')).toBeVisible()
     if (shots) await dm.screenshot({ path: join(shots, 'beside-the-vault.png') })
+    expect(await lies(dm, 'Bob')).toEqual(FREE)
+  }))
+
+test('with the Vault open a new window opens right beside it, wherever the DM moved it; with it closed, left of where it first opens (#403)', () =>
+  withPins(async (dm, _folder, app) => {
+    await resizeDm(app, dm, 1920, 1080)
+    const vault = await openNotes(dm).then(() => vaultWindow(dm))
+    /** Drags the Vault by its title bar to this place. */
+    const moveVault = async (x: number, y: number) => {
+      const from = await box(vault)
+      await dm.mouse.move(from.x + 100, from.y + 15)
+      await dm.mouse.down()
+      await dm.mouse.move(x + 100, y + 15, { steps: 6 })
+      await dm.mouse.up()
+      await expect.poll(() => box(vault)).toMatchObject({ x, y })
+      return box(vault)
+    }
+    /** Opened with nothing in the way: at its largest, 10 px from the Vault, their tops in line, and over nothing. */
+    const besideVault = async (name: string, side: 'left' | 'right') => {
+      await expect(win(dm, name)).toBeVisible()
+      const [own, at] = [await box(win(dm, name)), await box(vault)]
+      expect(own, name).toEqual({ x: side === 'right' ? right(at) + 10 : at.x - 410, y: at.y, width: 400, height: 560 })
+      expect(await lies(dm, name), name).toEqual(FREE)
+    }
+
+    // At the left edge: from a row, then one more from Search all beside that.
+    const atLeft = await moveVault(10, 150)
+    await openItem(dm, 'Stat Blocks', 'Goblin')
+    await besideVault('Goblin', 'right')
+    expect(await box(vault), 'the Vault stays where it is, unfolded').toEqual(atLeft)
+    await keepOpen(win(dm, 'Goblin')).click()
+    await search(dm, 'Cave')
+    await expect(win(dm, 'Cave')).toBeVisible()
+    expect(await box(win(dm, 'Cave'))).toEqual({ x: right(await box(win(dm, 'Goblin'))) + 10, y: 150, width: 400, height: 560 })
+    expect(await lies(dm, 'Cave')).toEqual(FREE)
+    if (shots) await dm.screenshot({ path: join(shots, 'beside-the-moved-vault.png') })
+    for (const name of ['Cave', 'Goblin']) await win(dm, name).getByRole('button', { name: 'Close' }).click()
+
+    // Where there is no room right of it, left of it; folded by its button it is still what a window opens beside.
+    await moveVault(1300, 250)
+    await search(dm, 'Bob')
+    await besideVault('Bob', 'left')
+    await win(dm, 'Bob').getByRole('button', { name: 'Close' }).click()
+    await vaultFold(dm).click()
+    await expect(vaultFold(dm)).toHaveAttribute('aria-expanded', 'false')
+    await search(dm, 'Bob')
+    await besideVault('Bob', 'left')
+    await win(dm, 'Bob').getByRole('button', { name: 'Close' }).click()
+
+    // Closed, where the DM moved it no longer counts.
+    await closeVault(dm)
+    await search(dm, 'Bob')
+    await expect(win(dm, 'Bob')).toBeVisible()
+    expect(right(await box(win(dm, 'Bob')))).toBe((await windowBox(dm)).width - 10 - 330 - 10)
     expect(await lies(dm, 'Bob')).toEqual(FREE)
   }))
 

@@ -47,7 +47,7 @@ export function recentSpellCommand(placing: PlacingEffect): Command | null {
 }
 
 /**
- * A Spell's shape, size and damage type, as the Spell search and the Library list show it: such as "Cone · 15 ft · fire",
+ * A Spell's shape, size and damage type, as its row in the Vault and its card show it: such as "Cone · 15 ft · fire",
  * "Sphere · 20 ft radius" or "Line · 100 × 5 ft".
  */
 export function spellSummary(spell: Spell): string {

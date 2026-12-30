@@ -6,8 +6,8 @@ import {
   closeVault, dock, openItem, openNote, openOnThisMap, openTableViewSettings, panelButton, pickEffectMarkerTool, pickTool, readUnsent, selectArea,
   selectEffectMarker, selectedDetails, sendBox, tableZoom, toolButton, toolOptions, turnBox,
 } from './dmPanels'
-import { browserWindowShowing, mapFollowed, resizeDm, settled, showTableViewWindow, startCombat, unsent, withApp } from './electronApp'
-import { drawArt, drawSheets, px, type Sheet, SIZES, slug, SQUARE } from './pictures'
+import { mapFollowed, resizeDm, settled, showTableViewWindow, startCombat, unsent, withApp } from './electronApp'
+import { drawArt, drawSheets, px, sheet, type Sheet, SIZES, slug, SQUARE, startAtSize } from './pictures'
 import { dispatch } from './pixels'
 
 /**
@@ -23,11 +23,8 @@ const shots = process.env.E2E_SHOTS
 
 const NOTE = '# The Ruined Hall\n\nThe party meets **Marla** at the gate. The bell in the tower rings by itself at night.\n\n## Read aloud\n\n> Rain drips through the broken roof onto a red rug.\n\n## Loot\n\n- 50 gp in a clay jar\n- *A silver key*, for the crypt\n'
 
-async function setUp(app: ElectronApplication, dm: Page, [width, height]: readonly [number, number], notes: string) {
-  // The app maximises its window as it starts, which would undo a size set before that.
-  const win = await browserWindowShowing(app, 'dm.html')
-  await expect.poll(() => win.evaluate((w) => w?.isMaximized() ?? false)).toBe(true)
-  await resizeDm(app, dm, width, height)
+async function setUp(app: ElectronApplication, dm: Page, size: readonly [number, number], notes: string) {
+  await startAtSize(app, dm, size)
   const { map } = await drawArt(dm, 'light')
   writeFileSync(join(notes, 'The Ruined Hall.md'), NOTE)
   writeFileSync(join(notes, 'Marla.md'), '# Marla\n\nKeeper of the gate.\n')
@@ -204,9 +201,7 @@ for (const size of SIZES) {
   })
 }
 
-const both = (name: string, caption: string): [string, string][] => SIZES.map((s) => [`${caption}, ${s.join('x')}`, `${s.join('x')}/${name}.png`])
 const pairs = <T,>(all: T[], of: number) => Array.from({ length: Math.ceil(all.length / of) }, (_, i) => all.slice(i * of, i * of + of))
-const sheet = (title: string, all: [string, string][]): Sheet => ({ title, width: 1200, rows: all.map(([name, caption]) => both(name, caption)) })
 const TOOLS = ['Table View', 'Path', 'Polygon', 'Rectangle', 'Edit corners', 'Fog', 'Ping', 'Ruler', 'Cone', 'Map Pieces', 'Calibrate']
 const tools = (size: string): Sheet => ({ title: `Each tool's options, at ${size}`, width: 960, rows: pairs(TOOLS.map((t): [string, string] => [t, `${size}/tool-${slug(t)}.png`]), 3) })
 const tour = (name: string, title: string): Sheet => ({ title: `The guided tour ${title}, at 1280x800`, width: 800, rows: pairs([1, 2, 3, 4, 5, 6, 7, 8, 9].map((i): [string, string] => [`Step ${i}`, `1280x800/tour-${i === 1 ? 'empty' : name}-${i}.png`]), 3) })

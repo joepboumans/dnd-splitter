@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type ElectronApplication, type Page } from '@playwright/test'
 import type { Command, Point } from '../src/core/types'
@@ -116,15 +116,19 @@ export const drawArt = (page: Page, map: (typeof MAPS)[number]) =>
     { dark: map === 'dark', SQUARE, COLS, ROWS },
   )
 
+/** Makes the DM View `width`×`height`, frame included, as it starts. The app maximises its window then, which would undo a size set before that. */
+export async function startAtSize(app: ElectronApplication, dm: Page, [width, height]: readonly [number, number]): Promise<void> {
+  const win = await browserWindowShowing(app, 'dm.html')
+  await expect.poll(() => win.evaluate((w) => w?.isMaximized() ?? false)).toBe(true)
+  await resizeDm(app, dm, width, height)
+}
+
 /**
  * Puts the drawn `map` in the Project, with nothing on it, and both windows at the pictures' size; gives the Table View
  * window. Its Table Display is as big as the window, and one Square on it is an inch.
  */
 export async function openWindows(app: ElectronApplication, dm: Page, map: number[], width: number, height: number): Promise<Page> {
-  // The app maximises its window as it starts, which would undo a size set before that.
-  const dmWindow = await browserWindowShowing(app, 'dm.html')
-  await expect.poll(() => dmWindow.evaluate((w) => w?.isMaximized() ?? false)).toBe(true)
-  await resizeDm(app, dm, width, height)
+  await startAtSize(app, dm, [width, height])
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   await openNarrowCombatTracker(dm)
   const dispatch = (command: Command) => sendCommand(dm, command)
@@ -155,6 +159,19 @@ export interface Sheet {
   rows: [string, string][][]
 }
 
+/** A contact sheet with a row for each picture, which is there at both `SIZES`: `all` has their names and captions. */
+export const sheet = (title: string, all: [name: string, caption: string][]): Sheet => ({
+  title,
+  width: 1200,
+  rows: all.map(([name, caption]) => SIZES.map((s): [string, string] => [`${caption}, ${s.join('x')}`, `${s.join('x')}/${name}.png`])),
+})
+
+/** The pictures in the `shots` folder that are on none of `sheets`, where nobody would see them. */
+export function onNoSheet(shots: string, sheets: Record<string, Sheet>): string[] {
+  const shown = new Set(Object.values(sheets).flatMap(({ rows }) => rows.flat().map(([, file]) => file)))
+  return SIZES.map((s) => s.join('x')).flatMap((at) => readdirSync(join(shots, at)).map((file) => `${at}/${file}`)).filter((file) => !shown.has(file))
+}
+
 /** Draws each of `sheets` from the pictures in the `shots` folder, as `<shots>/sheets/<name>.png`; gives the pictures that are missing. */
 export async function drawSheets(dm: Page, shots: string, sheets: Record<string, Sheet>): Promise<string[]> {
   const folder = join(shots, 'sheets')
@@ -168,7 +185,7 @@ export async function drawSheets(dm: Page, shots: string, sheets: Record<string,
         return { caption, png: existsSync(path) ? readFileSync(path).toString('base64') : null }
       }),
     )
-    const sheet = await dm.evaluate(
+    const drawn = await dm.evaluate(
       async ({ title, width, cells }) => {
         const [gap, line] = [16, 44]
         // A canvas does not wait for its font: the first sheet's title and captions would be in another one.
@@ -211,7 +228,7 @@ export async function drawSheets(dm: Page, shots: string, sheets: Record<string,
       },
       { title, width, cells },
     )
-    writeFileSync(join(folder, `${name}.png`), Buffer.from(sheet, 'base64'))
+    writeFileSync(join(folder, `${name}.png`), Buffer.from(drawn, 'base64'))
   }
   return missing
 }

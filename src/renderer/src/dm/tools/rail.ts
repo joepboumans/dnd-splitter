@@ -66,7 +66,7 @@ export const RAIL_GROUPS: ToolInfo[][] = [
 
 const ALL_TOOLS = RAIL_GROUPS.flat()
 
-/** Placing Tokens is not in the Hotbar: it starts from a Stat Block in the Library and Esc ends it. */
+/** Placing Tokens is not in the Hotbar: it starts from a Stat Block in the Vault or Search all and Esc ends it. */
 const PLACE_TOKEN: ToolInfo = {
   tool: 'token',
   name: 'Place Token',
