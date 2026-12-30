@@ -21,33 +21,36 @@ export function useNoteFile(current: string, folder: string | null, moves: numbe
   const [viewLoads, setViewLoads] = useState(0)
   const dirty = draft !== null && draft !== text
   const ask = useAsk()
-  const live = useRef({ dirty, text })
-  live.current = { dirty, text }
+  /** Both as they are now: a save, an outside change or a key can come before the render that follows the last one. */
+  const live = useRef({ text, draft })
+  const put = useCallback((next: { text?: string | null; draft?: string | null }) => {
+    Object.assign(live.current, next)
+    setText(live.current.text)
+    setDraft(live.current.draft)
+  }, [])
+  const edit = useCallback((draft: string) => put({ draft }), [put])
 
   useEffect(() => {
-    setText(null)
-    setDraft(null)
+    put({ text: null, draft: null })
     if (isImagePath(current)) return
     let live = true
     void api.readNote(current).then((r) => {
       if (!live) return
       if (!r.ok) return onError(r.error)
-      setText(r.value)
-      setDraft(r.value)
+      put({ text: r.value, draft: r.value })
       setLoaded(current)
     })
     return () => {
       live = false
     }
-  }, [current, onError, folder])
+  }, [current, onError, folder, put])
   /** Shows `onDisk`, unless the DM has unsaved edits. */
   const reload = useCallback((onDisk: string) => {
-    const { dirty, text } = live.current
-    if (dirty || onDisk === text) return
-    setText(onDisk)
-    setDraft(onDisk)
+    const { draft, text } = live.current
+    if (draft !== text || onDisk === text) return
+    put({ text: onDisk, draft: onDisk })
     setViewLoads((n) => n + 1)
-  }, [])
+  }, [put])
   useEffect(() => api.onNoteChanged((change) => change.path === current && reload(change.text)), [current, reload])
   const seenMoves = useRef(moves)
   useEffect(() => {
@@ -60,15 +63,16 @@ export function useNoteFile(current: string, folder: string | null, moves: numbe
 
   /** Writes the open Note's edits; true when there were none or they are saved. */
   const save = useCallback(async (): Promise<boolean> => {
-    if (draft === null || draft === text) return true
+    const { draft } = live.current
+    if (draft === null || draft === live.current.text) return true
     const onDisk = await api.readNote(current)
     const question = `${noteName(current)} was changed elsewhere since it was opened here. Save over those changes?`
-    if (onDisk.ok && onDisk.value !== text && !(await ask(question, 'Save over them'))) return false
+    if (onDisk.ok && onDisk.value !== live.current.text && !(await ask(question, 'Save over them'))) return false
     const r = await api.writeNote(current, draft)
     if (!r.ok) return (onError(r.error), false)
-    setText(draft)
+    put({ text: draft })
     return true
-  }, [current, draft, text, onError, ask])
+  }, [current, onError, ask, put])
 
-  return { text, setDraft, loaded, dirty, save, viewLoads }
+  return { text, setDraft: edit, loaded, dirty, save, viewLoads }
 }
