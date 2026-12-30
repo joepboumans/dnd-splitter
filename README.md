@@ -111,7 +111,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    window under 1600 px wide the Vault folds to its title bar when you open an item; its fold button, or L, unfolds it.
    The Vault and all open Item windows, such as a Note's or a PC's Character Sheet, are saved in the Project, and are back when you open it, also on another computer.
    **Notes** (J opens the Vault there) shows this Project's Notes folder, a folder of Markdown files such as an Obsidian vault: click a Note to read
-   and edit it, and pin it to a spot on the Map with **Pin on Map** or by dragging it there. Right-click for New Note, Rename, Move to…,
+   and edit it, and pin it to a spot on the Map with **Pin on Map** or by dragging it there. Each folder shows how many Notes and files are in it. Right-click for New Note, Rename, Move to…,
    Delete, Add files here… and Import from Notion…. Only you see Notes and their pins, until you show one to players. The
    **Library** (books icon in the Dock) is where you make, edit, import and delete them. It opens a drawer under the Dock that lists your monsters and NPCs as Stat
    Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
