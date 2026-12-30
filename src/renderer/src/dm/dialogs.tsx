@@ -13,6 +13,21 @@ import { NumberField, RangeField } from './fields'
 import { rowDragOn } from './rowDrag'
 import { diagonalInUnit, diagonalToCm, resolutionSource, tableScaleReadout } from './tableScaleText'
 
+const OPENED = 'opened-on-top'
+/** Tells an open menu that something opened over the rest: a dialog, a question, Search all, a pop-up, or a floating window, also one that comes to the front. */
+export const tellOpened = () => window.dispatchEvent(new Event(OPENED))
+
+/** Closes a menu that is drawn over the whole page as something else opens, by a key or by itself: it would lie on top of that. */
+export function useCloseUnder(onClose: () => void) {
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const onOpened = () => close.current()
+    window.addEventListener(OPENED, onOpened)
+    return () => window.removeEventListener(OPENED, onOpened)
+  }, [])
+}
+
 /** Esc closes what is open (`open` false: nothing is yet), without also reaching the DM View's own shortcuts. */
 export function useEscape(onClose: () => void, open = true) {
   const close = useRef(onClose)
@@ -20,6 +35,7 @@ export function useEscape(onClose: () => void, open = true) {
   // Before it is drawn: with useEffect an Esc right after it showed got lost.
   useLayoutEffect(() => {
     if (!open) return
+    tellOpened()
     // Capture phase, so it runs before the shortcuts. During a row drag (ADR-0018) Esc cancels the drag instead.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || rowDragOn()) return
@@ -108,6 +124,7 @@ export function ConfirmDialog({ question, confirmLabel, otherLabel, primary, onA
   const answer = useRef(onAnswer)
   answer.current = onAnswer
   useEffect(() => {
+    tellOpened()
     const before = document.activeElement as HTMLElement | null
     confirmButton.current?.focus()
     // Capture phase, and every key stops here, so none reaches the DM View's shortcuts.

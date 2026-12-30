@@ -16,10 +16,10 @@ test('the formatting bar, / menu and shortcuts write Markdown, and ticks keep th
       const bar = note.getByRole('toolbar', { name: 'Formatting' })
       await expect(bar).toBeVisible()
 
-      // The bar never covers the Note's first line.
+      // Along the bottom (#408), the bar never covers the Note's first line.
       const barBox = (await bar.boundingBox())!
       const firstLine = (await editor.locator('.cm-line').first().boundingBox())!
-      expect(firstLine.y).toBeGreaterThanOrEqual(barBox.y + barBox.height)
+      expect(firstLine.y + firstLine.height).toBeLessThanOrEqual(barBox.y)
 
       // The v1.2 tick: a text-sized rounded box, the done task struck through.
       const tick = editor.getByRole('button', { name: 'Buy rope' })

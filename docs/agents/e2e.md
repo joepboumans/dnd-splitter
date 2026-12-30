@@ -71,10 +71,11 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
 - **The Character Sheet's pictures** are the same for a PC's Character Sheet in the Details and in its window: a PC with a full sheet, one without and
   one whose PDF changed, in and out of Combat, at both sizes with the column 340 px wide:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/sheetPictures.spec.ts` (half a minute).
-- **The Note's pictures** are the same for a Note's text in an Item window of four sizes, in a dark and two light Themes, with the cursor
-  in the small gap under a heading and in a list, and for a code block in a list, a Handout, an Embed and a Link preview:
-  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/noteText.spec.ts` (1 minute; its other tests run too). When you change how
-  something in a Note is drawn, put it in its Note.
+- **The Note's pictures** are the same for a Note's window at 280×200, 360, 440 and 780 px, in the Themes Default and Light, and at 440 px in Parchment:
+  its text with a table, an image and long code, being edited, the / menu, and beside the Notes tree. In Default also its header with every button and
+  faint, the cursor in the small gap under a heading and in a list, and the menus of its formatting bar in a window at the bottom. At both sizes:
+  `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/noteText.spec.ts -g pictures` (1 minute). Without `-g pictures` its other tests run too, and add
+  a code block in a list, a Handout, an Embed and a Link preview. When you change how something in a Note is drawn, put it in its Note.
 - **The Notes tree's pictures** are the same for the Vault's Notes, at its first width and its narrowest, with deep folders and long names, at the
   top and scrolled, searched, and with a Note dragged onto a folder, in a dark and a light Theme, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/notesTree.spec.ts` (1 minute; its other tests run too).
@@ -147,3 +148,7 @@ Any other failure is real.
   2.5 seconds, so on a busy computer the Table View's may be over before the test looks
 - `embedWhileEditing.spec.ts`: "an Embed being edited shows its raw text…", once in the PR pipeline (#496): the Library card ended 26 px
   past the bottom of the Item window's body instead of more than 120 above it; cause unknown
+- `vault.spec.ts`: "the Vault lists every item of each kind in its section…", once in the PR pipeline (#497), 24 of 24 on Windows: the Vault draws
+  its list a moment after the section's button is pressed in, and the test waits only for the button, so it can read the list before
+- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", once in the PR pipeline (#497), 12 of 12 on Windows: a row was
+  1.16 px over its level's name instead of at most 1; the two are measured one after the other, cause unknown

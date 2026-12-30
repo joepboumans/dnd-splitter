@@ -6,7 +6,7 @@ import { isNoteOrImage, resolveLink, type NoteLink } from '../../../core/noteLin
 import { api } from '../api'
 import { FormatBar } from './FormatBar'
 import { headingPosition, keepLineEndings, linkAt, livePreview, type LivePreviewHost } from './livePreview'
-import { ADD_FILE_EVENT, formatKeymap, slashMenu } from './noteCommands'
+import { ADD_FILE_EVENT, formatKeymap, slashHint, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
 import { fileLink, linksText, pastedImageName } from './noteDrop'
 import { noteEmbeds } from './noteEmbeds'
@@ -164,6 +164,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
         }),
         noteTables(links),
         livePreview(links),
+        slashHint,
         EditorView.domEventHandlers({
           // A plain click below the last line types on an empty last line, adding one after text (#334). CodeMirror
           // still handles the press, so a drag from there selects; the line is added on release if the pointer stayed.
@@ -241,8 +242,10 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
 
   return (
     <>
+      <div className="item-window-body">
+        <div className="note-live" ref={host} />
+      </div>
       <FormatBar view={() => view.current} />
-      <div className="note-live" ref={host} />
     </>
   )
 }

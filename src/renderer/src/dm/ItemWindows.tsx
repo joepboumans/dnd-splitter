@@ -44,6 +44,7 @@ import { closeLinkPreview } from './noteEmbeds'
 import { NO_FLOATING, stackTop, type Floating } from './savedWindows'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
+import { dirOf, nameOf } from './noteFiles'
 import { useNoteFile } from './useNoteFile'
 import type { NotesList } from './useNotesList'
 import { VAULT_FOLDS_UNDER, firstVaultBox, toggledSection, type VaultSection, type VaultWindow } from './vaultSections'
@@ -207,10 +208,14 @@ function useUnsaved(unsaved: Unsaved, id: number, dirty: boolean, save: (() => P
 }
 
 /** The frame of an Item window (`FloatingBox`): its title bar, a double click on which keeps it open, and Esc. */
-function WindowFrame({ win, state, name, title, dirty, box, historyInput, before, actions, onEsc, children }: {
+function WindowFrame({ win, state, name, plain = false, inFolder, title, dirty, box, historyInput, before, actions, onEsc, children }: {
   win: ItemWindow
   state: ItemWindowsState
   name: string
+  /** A plain title bar on one line, without a border or grip: a Note's (#408). */
+  plain?: boolean
+  /** The name of the folder it is in, before its own where there is room; none at the top of the Notes folder. */
+  inFolder?: string
   /** What resting on the name says. */
   title: string
   dirty: boolean
@@ -228,7 +233,7 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
   return (
     <FloatingBox
       box={box}
-      className="item-window"
+      className={plain ? 'item-window plain-bar' : 'item-window'}
       label={`Item window ${name}`}
       place={{ ...win.at, w: win.size.width, h: win.size.height }}
       least={ITEM_WINDOW_LEAST}
@@ -249,12 +254,15 @@ function WindowFrame({ win, state, name, title, dirty, box, historyInput, before
       onBarDoubleClick={() => setWindows((ws) => keepItemWindow(ws, id))}
       bar={
         <>
-          <DotsSixIcon size={16} className="muted" />
+          {!plain && <DotsSixIcon size={16} className="muted" />}
           {before}
-          <strong className="item-window-title" title={title}>
-            {name}
-            {dirty && ' •'}
-          </strong>
+          <span className="item-window-name">
+            {inFolder && <span>{inFolder} /</span>}
+            <strong className="item-window-title" title={title}>
+              {name}
+              {dirty && ' •'}
+            </strong>
+          </span>
           {actions}
           <button
             className="toggle icon"
@@ -359,6 +367,8 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
       win={win}
       state={state}
       name={noteName(current)}
+      plain
+      inFolder={nameOf(dirOf(current))}
       title={current}
       dirty={dirty}
       box={box}
@@ -366,34 +376,41 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
       onEsc={closeLinkPreview}
       before={
         <>
-          <button className="icon" aria-label="Back" disabled={win.history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
-            <ArrowLeftIcon size={16} />
-          </button>
-          <button className="icon" aria-label="Forward" disabled={win.history.at >= win.history.paths.length - 1} title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
-            <ArrowRightIcon size={16} />
-          </button>
+          {win.history.at > 0 && (
+            <button className="icon" aria-label="Back" title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
+              <ArrowLeftIcon size={16} />
+            </button>
+          )}
+          {win.history.at < win.history.paths.length - 1 && (
+            <button className="icon forward" aria-label="Forward" title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
+              <ArrowRightIcon size={16} />
+            </button>
+          )}
         </>
       }
       actions={
         <>
           <span className="floating-bar-fill" />
+          {/* First, so that when it goes no other button takes its place under the pointer. */}
+          {dirty && (
+            <button className="icon save" aria-label="Save" onClick={() => void save()} title="Save (Ctrl+S)">
+              <FloppyDiskIcon size={16} />
+            </button>
+          )}
           {headerActions?.(current)}
           {notes.obsidian && (
             <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then((r) => !r.ok && onError(r.error))}>
               <ArrowSquareOutIcon size={16} />
             </button>
           )}
-          {!isImagePath(current) && (
-            <button className="primary small" aria-label="Save" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
-              <FloppyDiskIcon size={14} /> <span className="save-label">Save</span>
-            </button>
-          )}
         </>
       }
     >
-      <div className="item-window-body" onFocus={onEditorFocus}>
+      <div className="item-window-note" onFocus={onEditorFocus}>
         {isImagePath(current) ? (
-          <NoteImage path={current} />
+          <div className="item-window-body">
+            <NoteImage path={current} />
+          </div>
         ) : (
           text !== null &&
           paths &&
