@@ -25,7 +25,7 @@ import {
 const room: Room = { window: { width: 1920, height: 1080 }, top: 0, panels: [], wishedCorner: { x: 1910, y: 20 } }
 const at = { x: 1510, y: 20 }
 /** The Vault's place in the stack while it was never open. */
-const vaultZ = 0
+const othersZ = 0
 /** The size a new window likes. */
 const usual = { width: 400, height: 560 }
 const goblin = { kind: 'Stat Block', id: 'g1' } as const
@@ -33,33 +33,33 @@ const spell = { kind: 'Spell', id: 'g1' } as const
 const sheet = (id: string) => ({ kind: 'Character Sheet', id }) as const
 const note = (path: string) => ({ path })
 /** Opens each Note in a window that is kept open. */
-const kept = (...paths: string[]) => paths.reduce<ItemWindow[]>((ws, p) => openItemWindow(ws, note(p), { room, keep: true, vaultZ }), [])
-const read = (ws: ItemWindow[], path: string, how: Partial<OpenHow> = {}) => openItemWindow(ws, note(path), { room, vaultZ, ...how })
+const kept = (...paths: string[]) => paths.reduce<ItemWindow[]>((ws, p) => openItemWindow(ws, note(p), { room, keep: true, othersZ }), [])
+const read = (ws: ItemWindow[], path: string, how: Partial<OpenHow> = {}) => openItemWindow(ws, note(path), { room, othersZ, ...how })
 const shown = (ws: ItemWindow[]) => ws.map((w) => w.item?.id ?? currentNote(w.history))
-const top = (ws: ItemWindow[]) => shown([topItemWindow(ws, vaultZ)!])[0]
+const top = (ws: ItemWindow[]) => shown([topItemWindow(ws, othersZ)!])[0]
 const named = (ws: ItemWindow[], path: string) => ws.find((w) => currentNote(w.history) === path)!
 
 describe('what an open replaces', () => {
   it('the next item takes the place, size and top of the Reading window, Notes and Library items alike', () => {
     let ws = read(kept('Map key.md'), 'Cave.md')
     ws = placeItemWindow(ws, named(ws, 'Cave.md').id, { x: 300, y: 200 }, { width: 500, height: 420 })
-    ws = focusItemWindow(ws, named(ws, 'Map key.md').id, vaultZ)
+    ws = focusItemWindow(ws, named(ws, 'Map key.md').id, othersZ)
     const cave = named(ws, 'Cave.md').id
     for (const next of [note('Bob.md'), goblin, spell, note('Inn.md')]) {
-      ws = openItemWindow(ws, next, { room, vaultZ })
+      ws = openItemWindow(ws, next, { room, othersZ })
       expect(ws).toHaveLength(2)
-      expect(topItemWindow(ws, vaultZ)).toMatchObject({ kept: false, at: { x: 300, y: 200 }, size: { width: 500, height: 420 } })
+      expect(topItemWindow(ws, othersZ)).toMatchObject({ kept: false, at: { x: 300, y: 200 }, size: { width: 500, height: 420 } })
     }
     expect(shown(ws)).toEqual(['Map key.md', 'Inn.md'])
     // Another window to the DM View: nothing of the last item stays in it.
-    expect(topItemWindow(ws, vaultZ)!.id).not.toBe(cave)
-    expect(topItemWindow(ws, vaultZ)!.history.paths).toEqual(['Inn.md'])
+    expect(topItemWindow(ws, othersZ)!.id).not.toBe(cave)
+    expect(topItemWindow(ws, othersZ)!.history.paths).toEqual(['Inn.md'])
   })
 
   it('a Note that replaces a Note goes on from the Notes read there, for Back; what was ahead of it is gone', () => {
     let ws = read(read(read([], 'Cave.md'), 'Bob.md'), 'Inn.md')
     expect(ws).toMatchObject([{ history: { paths: ['Cave.md', 'Bob.md', 'Inn.md'], at: 2 } }])
-    ws = read(stepItemWindow(ws, ws[0].id, back, vaultZ), 'Lila.md')
+    ws = read(stepItemWindow(ws, ws[0].id, back, othersZ), 'Lila.md')
     expect(ws).toMatchObject([{ history: { paths: ['Cave.md', 'Bob.md', 'Lila.md'], at: 2 } }])
     // One in a new window has only its own, and leaves the other's as it was.
     ws = read(ws, 'Inn.md', { unsaved: new Set([ws[0].id]) })
@@ -101,16 +101,16 @@ describe('what an open replaces', () => {
 
   it('nothing when the item is already open: its window comes to the front, where it is, at the heading or line asked for', () => {
     let ws = read(kept('Cave.md', 'Bob.md'), 'Inn.md')
-    ws = openItemWindow(ws, note('Cave.md'), { room, vaultZ, target: { name: 'Exits' } })
+    ws = openItemWindow(ws, note('Cave.md'), { room, othersZ, target: { name: 'Exits' } })
     expect(shown(ws)).toEqual(['Cave.md', 'Bob.md', 'Inn.md'])
     expect(top(ws)).toBe('Cave.md')
     expect(ws[0]).toMatchObject({ at, kept: true, heading: { name: 'Exits' } })
     expect(read(ws, 'Cave.md', { target: { line: 12 } })[0].heading).toEqual({ line: 12 })
     // The same id in another kind is another item.
-    ws = openItemWindow(openItemWindow(ws, goblin, { room, keep: true, vaultZ }), spell, { room, keep: true, vaultZ })
-    ws = openItemWindow(ws, goblin, { room, vaultZ })
+    ws = openItemWindow(openItemWindow(ws, goblin, { room, keep: true, othersZ }), spell, { room, keep: true, othersZ })
+    ws = openItemWindow(ws, goblin, { room, othersZ })
     expect(ws).toHaveLength(5)
-    expect(topItemWindow(ws, vaultZ)!.item).toEqual(goblin)
+    expect(topItemWindow(ws, othersZ)!.item).toEqual(goblin)
   })
 
   it('a place outside a DM View that got smaller stays as the DM left it; a new window opens clear of where that one is drawn (#395)', () => {
@@ -151,7 +151,7 @@ describe('what Esc closes', () => {
 
   it('on the Map: the Reading window, also when a kept one is on top, and never a kept one', () => {
     const cave = named(ws, 'Cave.md').id
-    expect(closedByEsc(focusItemWindow(ws, cave, vaultZ), null)).toBe(named(ws, 'Inn.md').id)
+    expect(closedByEsc(focusItemWindow(ws, cave, othersZ), null)).toBe(named(ws, 'Inn.md').id)
     expect(closedByEsc(kept('Cave.md', 'Bob.md'), null)).toBeNull()
     expect(closedByEsc([], null)).toBeNull()
   })
@@ -172,10 +172,10 @@ describe('what Esc closes', () => {
 
 describe('the Item windows', () => {
   it('a new window opens in a free spot beside the others, at its largest while there is room, and in the place of one that closed (#395)', () => {
-    const ws = openItemWindow(kept('Cave.md', 'Bob.md'), spell, { room, keep: true, vaultZ })
+    const ws = openItemWindow(kept('Cave.md', 'Bob.md'), spell, { room, keep: true, othersZ })
     expect(ws.map((w) => [w.at, w.size])).toEqual([1510, 1100, 690].map((x) => [{ x, y: 20 }, usual]))
     const bob = ws[1]
-    expect(topItemWindow(read(ws.filter((w) => w !== bob), 'Inn.md'), vaultZ)!).toMatchObject({ at: bob.at, size: bob.size })
+    expect(topItemWindow(read(ws.filter((w) => w !== bob), 'Inn.md'), othersZ)!).toMatchObject({ at: bob.at, size: bob.size })
     // Where the DM moved a window to is what counts.
     expect(read(placeItemWindow(kept('Cave.md'), 1, { x: 10, y: 500 }, usual), 'Inn.md')[1].at).toEqual(at)
   })
@@ -183,57 +183,57 @@ describe('the Item windows', () => {
   it('the one last used is on top', () => {
     const ws = kept('Cave.md', 'Bob.md')
     expect(top(ws)).toBe('Bob.md')
-    expect(top(focusItemWindow(ws, ws[0].id, vaultZ))).toBe('Cave.md')
+    expect(top(focusItemWindow(ws, ws[0].id, othersZ))).toBe('Cave.md')
   })
 
   it('goes above the Vault when it is used after it: the top window, an opened, replaced or followed one', () => {
-    const vaultZ = 40
+    const othersZ = 40
     const ws = read(kept('Cave.md', 'Bob.md'), 'Inn.md')
-    const above = (after: ItemWindow[], path: string) => expect(named(after, path).z).toBeGreaterThan(vaultZ)
-    above(focusItemWindow(ws, named(ws, 'Inn.md').id, vaultZ), 'Inn.md')
-    above(focusItemWindow(ws, named(ws, 'Cave.md').id, vaultZ), 'Cave.md')
-    above(read(ws, 'New.md', { vaultZ }), 'New.md')
-    above(read(ws, 'Bob.md', { vaultZ }), 'Bob.md')
-    above(stepItemWindow(ws, named(ws, 'Inn.md').id, (h) => openInHistory(h, 'Bob.md'), vaultZ), 'Bob.md')
+    const above = (after: ItemWindow[], path: string) => expect(named(after, path).z).toBeGreaterThan(othersZ)
+    above(focusItemWindow(ws, named(ws, 'Inn.md').id, othersZ), 'Inn.md')
+    above(focusItemWindow(ws, named(ws, 'Cave.md').id, othersZ), 'Cave.md')
+    above(read(ws, 'New.md', { othersZ }), 'New.md')
+    above(read(ws, 'Bob.md', { othersZ }), 'Bob.md')
+    above(stepItemWindow(ws, named(ws, 'Inn.md').id, (h) => openInHistory(h, 'Bob.md'), othersZ), 'Bob.md')
     // One already above it stays where it is.
-    const used = focusItemWindow(ws, named(ws, 'Cave.md').id, vaultZ)
-    expect(focusItemWindow(used, named(used, 'Cave.md').id, vaultZ)).toBe(used)
+    const used = focusItemWindow(ws, named(ws, 'Cave.md').id, othersZ)
+    expect(focusItemWindow(used, named(used, 'Cave.md').id, othersZ)).toBe(used)
   })
 
   it('gives each window its own back and forward through the links followed in it', () => {
     let ws = kept('Cave.md', 'Bob.md')
     const [cave, bob] = ws.map((w) => w.id)
-    ws = stepItemWindow(ws, cave, (h) => openInHistory(h, 'Inn.md'), vaultZ, { name: 'Rooms' })
+    ws = stepItemWindow(ws, cave, (h) => openInHistory(h, 'Inn.md'), othersZ, { name: 'Rooms' })
     expect(shown(ws)).toEqual(['Inn.md', 'Bob.md'])
     expect(ws[0].heading).toEqual({ name: 'Rooms' })
-    ws = stepItemWindow(ws, cave, back, vaultZ)
+    ws = stepItemWindow(ws, cave, back, othersZ)
     expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
     expect(ws[0].heading).toBeUndefined()
-    expect(shown(stepItemWindow(ws, cave, forward, vaultZ))).toEqual(['Inn.md', 'Bob.md'])
-    expect(stepItemWindow(ws, bob, back, vaultZ)[1].history).toEqual(ws[1].history)
+    expect(shown(stepItemWindow(ws, cave, forward, othersZ))).toEqual(['Inn.md', 'Bob.md'])
+    expect(stepItemWindow(ws, bob, back, othersZ)[1].history).toEqual(ws[1].history)
   })
 
   it('a link, or Back, to a Note open in another window brings that window to the front instead', () => {
     let ws = kept('Cave.md', 'Bob.md')
-    ws = stepItemWindow(focusItemWindow(ws, 1, vaultZ), 1, (h) => openInHistory(h, 'Bob.md'), vaultZ, { name: 'Debts' })
+    ws = stepItemWindow(focusItemWindow(ws, 1, othersZ), 1, (h) => openInHistory(h, 'Bob.md'), othersZ, { name: 'Debts' })
     expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
     expect(top(ws)).toBe('Bob.md')
     expect(ws[1].heading).toEqual({ name: 'Debts' })
-    ws = stepItemWindow(ws, 1, (h) => openInHistory(h, 'Inn.md'), vaultZ)
+    ws = stepItemWindow(ws, 1, (h) => openInHistory(h, 'Inn.md'), othersZ)
     ws = read(ws, 'Cave.md')
-    expect(shown(stepItemWindow(ws, 1, back, vaultZ))).toEqual(['Inn.md', 'Bob.md', 'Cave.md'])
+    expect(shown(stepItemWindow(ws, 1, back, othersZ))).toEqual(['Inn.md', 'Bob.md', 'Cave.md'])
   })
 
   it('Back and Forward go past a Note open in another window to the next one, so they are never stuck on it', () => {
     let ws = kept('Cave.md')
-    for (const path of ['Bob.md', 'Inn.md']) ws = stepItemWindow(ws, 1, (h) => openInHistory(h, path), vaultZ)
+    for (const path of ['Bob.md', 'Inn.md']) ws = stepItemWindow(ws, 1, (h) => openInHistory(h, path), othersZ)
     ws = read(ws, 'Bob.md', { keep: true })
-    ws = stepItemWindow(ws, 1, back, vaultZ)
+    ws = stepItemWindow(ws, 1, back, othersZ)
     expect(shown(ws)).toEqual(['Cave.md', 'Bob.md'])
-    expect(shown(stepItemWindow(ws, 1, forward, vaultZ))).toEqual(['Inn.md', 'Bob.md'])
+    expect(shown(stepItemWindow(ws, 1, forward, othersZ))).toEqual(['Inn.md', 'Bob.md'])
     // With only that one left to go back to, its window comes to the front.
-    const end = read(stepItemWindow(kept('Bob.md'), 1, (h) => openInHistory(h, 'Inn.md'), vaultZ), 'Bob.md', { keep: true })
-    expect(top(stepItemWindow(focusItemWindow(end, 1, vaultZ), 1, back, vaultZ))).toBe('Bob.md')
+    const end = read(stepItemWindow(kept('Bob.md'), 1, (h) => openInHistory(h, 'Inn.md'), othersZ), 'Bob.md', { keep: true })
+    expect(top(stepItemWindow(focusItemWindow(end, 1, othersZ), 1, back, othersZ))).toBe('Bob.md')
   })
 
   it('a window whose Note is deleted goes back to the nearest earlier Note no other window shows, else closes', () => {
@@ -241,8 +241,8 @@ describe('the Item windows', () => {
     const walked = (...walks: string[][]) =>
       walks.reduce<ItemWindow[]>((ws, [first, ...rest]) => {
         const opened = read(ws, first, { keep: true })
-        const { id } = topItemWindow(opened, vaultZ)!
-        return rest.reduce((now, path) => stepItemWindow(now, id, (h) => openInHistory(h, path), vaultZ), opened)
+        const { id } = topItemWindow(opened, othersZ)!
+        return rest.reduce((now, path) => stepItemWindow(now, id, (h) => openInHistory(h, path), othersZ), opened)
       }, [])
     const deleted = (ws: ItemWindow[], path: string) => shown(moveInItemWindows(ws, path, `.trash/${path}`))
     expect(deleted(walked(['Bob.md', 'Cave.md']), 'Cave.md')).toEqual(['Bob.md'])
@@ -253,14 +253,14 @@ describe('the Item windows', () => {
   })
 
   it('a Library item saved under another id stays in its window', () => {
-    const ws = openItemWindow(kept('Cave.md'), spell, { room, vaultZ })
+    const ws = openItemWindow(kept('Cave.md'), spell, { room, othersZ })
     const after = showSavedItem(ws, 2, 'copy-1')
     expect(after[1]).toEqual({ ...ws[1], item: { kind: 'Spell', id: 'copy-1' } })
     expect(after[0]).toBe(ws[0])
   })
 
   it('follows a renamed Note and closes the window of a deleted one, never a Library item’s', () => {
-    const ws = openItemWindow(kept('NPCs/Bob.md', 'Cave.md'), goblin, { room, vaultZ })
+    const ws = openItemWindow(kept('NPCs/Bob.md', 'Cave.md'), goblin, { room, othersZ })
     expect(shown(moveInItemWindows(ws, 'NPCs', 'People'))).toEqual(['People/Bob.md', 'Cave.md', 'g1'])
     expect(shown(moveInItemWindows(ws, 'Cave.md', '.trash/Cave.md'))).toEqual(['NPCs/Bob.md', 'g1'])
   })
@@ -273,19 +273,19 @@ describe('the Note marked in the Notes tree', () => {
     expect(lastUsedNote(ws)).toBe('Lila.md')
     ws = focusItemWindow(ws, named(ws, 'Bob.md').id, 50)
     expect(lastUsedNote(ws)).toBe('Bob.md')
-    ws = openItemWindow(ws, goblin, { room, vaultZ, keep: true })
+    ws = openItemWindow(ws, goblin, { room, othersZ, keep: true })
     expect(lastUsedNote(ws)).toBe('Bob.md')
     expect(lastUsedNote(ws.filter((w) => w.item))).toBeNull()
   })
 })
 
 describe('a window with a Character Sheet', () => {
-  const both = () => [sheet('bran'), sheet('aria'), goblin].reduce<ItemWindow[]>((ws, what) => openItemWindow(ws, what, { room, keep: true, vaultZ }), kept('Cave.md'))
+  const both = () => [sheet('bran'), sheet('aria'), goblin].reduce<ItemWindow[]>((ws, what) => openItemWindow(ws, what, { room, keep: true, othersZ }), kept('Cave.md'))
 
   it('is one per PC, that comes to the front when it is opened again', () => {
     const ws = both()
     expect(shown(ws)).toEqual(['Cave.md', 'bran', 'aria', 'g1'])
-    const again = openItemWindow(ws, sheet('bran'), { room, keep: true, vaultZ })
+    const again = openItemWindow(ws, sheet('bran'), { room, keep: true, othersZ })
     expect(shown(again)).toEqual(shown(ws))
     expect(top(again)).toBe('bran')
   })
@@ -301,13 +301,13 @@ describe('a window with a Character Sheet', () => {
 
 describe('a window with a new item, which is not in the Library yet (#398)', () => {
   const made = { kind: 'Stat Block', id: null } as const
-  const open = (ws: ItemWindow[], what: OpenItem, how: Partial<OpenHow> = {}) => openItemWindow(ws, what, { room, vaultZ, ...how })
+  const open = (ws: ItemWindow[], what: OpenItem, how: Partial<OpenHow> = {}) => openItemWindow(ws, what, { room, othersZ, ...how })
 
   it('is one per kind: asking for another brings it to the front, with what was typed', () => {
     const ws = open(open([], made), { kind: 'Spell', id: null }, { keep: true })
     expect(ws).toHaveLength(2)
     expect(open(ws, made)).toHaveLength(2)
-    expect(topItemWindow(open(ws, made), vaultZ)?.item).toEqual(made)
+    expect(topItemWindow(open(ws, made), othersZ)?.item).toEqual(made)
   })
 
   it('makes room for the next item while it is untouched, and never once something was typed', () => {
@@ -325,7 +325,7 @@ describe('a window with a new item, which is not in the Library yet (#398)', () 
 })
 
 describe('the windows of Library items that go', () => {
-  const keep = (...items: OpenItem[]) => items.reduce<ItemWindow[]>((ws, what) => openItemWindow(ws, what, { room, keep: true, vaultZ }), [])
+  const keep = (...items: OpenItem[]) => items.reduce<ItemWindow[]>((ws, what) => openItemWindow(ws, what, { room, keep: true, othersZ }), [])
 
   it('the one of a deleted item closes, and no other', () => {
     expect(shown(closeDeletedItem(keep(goblin, spell, note('Cave.md')), goblin))).toEqual(['g1', 'Cave.md'])

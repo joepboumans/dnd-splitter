@@ -64,6 +64,7 @@ import { readProjectFile, writeProjectFile } from '../projectFile'
 import { STRIP_EDGES } from '../turnOrderStrip'
 import { STRIP_SIZES } from '../stripSize'
 import { withRecentSpell } from '../spells'
+import { NO_WINDOWS, usableArrangement, type WindowArrangement } from '../windowArrangement'
 import type { ProjectLibraryItems } from '../library'
 import { applyCombat, combatantOfToken, dropCombatantsWithoutTokens } from './combat'
 import { applyAreas, areaById } from './areas'
@@ -182,6 +183,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   setGridOverlay: { undo: 'none' },
   setNotesFolder: { undo: 'none' },
   addRecentSpell: { undo: 'none' },
+  arrangeWindows: { undo: 'none' },
   setBackdropColour: { undo: 'openMap' },
   resetBackdropColour: { undo: 'openMap' },
   provideMapPixels: { undo: 'none' },
@@ -315,6 +317,8 @@ export class Session {
   private readonly markerTextures = new SessionMarkerTextures()
   /** Names of the Spells most recently placed from the Spell search, most recent first. Kept out of undo. */
   private recentSpells: string[] = []
+  /** The DM View's Vault window and Item windows (#401). Kept out of undo, Unsent Changes and the players' model. */
+  private windowArrangement: WindowArrangement = NO_WINDOWS
   /** When each Effect Marker was placed, by id, for it to grow in (#285): never undone or saved. */
   private readonly placedAt = new Map<string, number>()
   /** The running Pings: kept out of PrepState, undo, Revert and the saved Project. */
@@ -541,6 +545,7 @@ export class Session {
       customConditions: this.customConditions(),
       fiveEIcons: {},
       markerTextures: markerTextures.textures,
+      windowArrangement: this.windowArrangement,
       ...(this.deletedShownMarkers ? { deletedShownMarkers: this.deletedShownMarkers } : {}),
     }
     const sents = Object.values(mapLive).flatMap((l) => (l.sent ? [l.sent] : []))
@@ -627,6 +632,7 @@ export class Session {
     }
     for (const [id, statBlock] of Object.entries(state.statBlocks)) session.statBlocks.set(id, statBlock)
     session.recentSpells = [...state.recentSpells]
+    session.windowArrangement = usableArrangement(state.windowArrangement)
     // An icon whose image is missing from the file falls back to the built-in icon or the two letters.
     for (const { target, icon } of conditionIconTargets(state.customConditions, state.fiveEIcons)) {
       const image = conditionIcons[icon]
@@ -1122,6 +1128,9 @@ export class Session {
         if (!command.name.trim()) throw new Error('A Spell needs a name')
         this.recentSpells = withRecentSpell(this.recentSpells, command.name)
         return {}
+      case 'arrangeWindows':
+        this.windowArrangement = usableArrangement(command.arrangement)
+        return {}
       case 'setBackdropColour':
         if (!isHexColour(command.colour)) throw new Error('Backdrop colour must look like #rrggbb')
         this.openMapState.backdrop = { colour: command.colour.toLowerCase(), custom: true }
@@ -1371,6 +1380,7 @@ export class Session {
       pcs: this.prep.pcs.map((p) => ({ id: p.id, name: p.name, colour: p.colour ?? null, inCombat: !!this.prep.combat?.combatants.some((c) => c.kind === 'pc' && c.pcId === p.id), sheet: p.sheet ?? null, tracking: p.tracking })),
       lairActions: this.prep.lairActions.map((a) => ({ ...a })),
       recentSpells: [...this.recentSpells],
+      windowArrangement: this.windowArrangement,
       fiveEIcons: this.fiveEIcons(),
       markerTextures: this.markerTextures.view(),
       mapPixelsNeeded: [...this.shownImageIds()].filter((id) => !this.mapPixels.has(id)),

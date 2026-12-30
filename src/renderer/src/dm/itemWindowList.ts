@@ -1,6 +1,10 @@
-import type { LibraryKind } from '../../../core/libraryRefs'
+import { DAMAGE_TYPES } from '../../../core/areaEffects'
+import { capitalise } from '../../../core/library'
+import type { LibraryFeatureTemplate } from '../../../core/libraryFeatureTemplates'
+import { libraryEntries } from '../../../core/libraryRefs'
 import { inTrash } from '../../../core/notePins'
 import type { Point, Rect } from '../../../core/types'
+import type { ItemKind } from '../../../core/windowArrangement'
 import { clampFloat } from '../../../shared/floatRect'
 import type { Room, Size } from './freeArea'
 import { freeSpot } from './freeSpot'
@@ -12,8 +16,21 @@ export type NoteTarget = { name: string } | { line: number }
 /** The least an Item window can be used at. */
 export const ITEM_WINDOW_LEAST = { w: 280, h: 180 }
 
-/** What the Library keeps that has an Item window: what a Library reference can name, and the Vault's supporting items (#398). */
-export type ItemKind = LibraryKind | 'Feature Template' | 'Marker Texture'
+export type { ItemKind }
+
+/** An item of the Library by which its window is found: a Library reference's entry is one. */
+export interface NamedItem {
+  kind: ItemKind
+  id: string
+  name: string
+}
+
+/** Everything in `library` that has an Item window. */
+export const libraryItems = (library: Parameters<typeof libraryEntries>[0] & { featureTemplates: readonly LibraryFeatureTemplate[] }): NamedItem[] => [
+  ...libraryEntries(library),
+  ...library.featureTemplates.map(({ id, name }): NamedItem => ({ kind: 'Feature Template', id, name })),
+  ...DAMAGE_TYPES.map((type): NamedItem => ({ kind: 'Marker Texture', id: type, name: capitalise(type) })),
+]
 
 /** What the button and the editor for a new item of `kind` are called. */
 export const newItemName = (kind: ItemKind) => `New ${kind === 'Condition' ? 'Custom Condition' : kind}`
@@ -26,6 +43,8 @@ export interface LibraryItem {
   kind: ItemKind
   /** Null for a new item, until it is saved; a Feature Template's id (`featureTemplateId`), a Marker Texture's damage type. */
   id: string | null
+  /** The last name the Library had for it, by which its window is found where its id is another (#401); its window shows the one it has now. */
+  name?: string
 }
 
 /** A PC's Character Sheet an Item window shows (#402), by the PC's id: no item of the Vault. */
@@ -54,15 +73,18 @@ export interface ItemWindow {
   z: number
   /** The heading the link that opened it names, or the line (from 1) the search found, to scroll to: a new object each time. */
   heading?: NoteTarget
-  /** It came to the front without taking the focus, which stays on the row of the Notes tree the DM clicked. */
+  /** It came to the front without taking the focus, which stays on the row of the Notes tree the DM clicked, or where it was when the window came back with its Project (#401). */
   quiet?: boolean
 }
 
-/** The highest place in the stack, the Vault's (`vaultZ`) included: every function that stacks a window asks for it, or that could end up under the Vault. */
-export const topZ = (ws: ItemWindow[], vaultZ: number) => Math.max(vaultZ, ...ws.map((w) => w.z))
+/**
+ * The highest place in the stack, with `othersZ`, the highest of what is in the stack but not in `ws`: the Vault, or a window that
+ * waits unseen for its folder (`Floating.waiting`). Every function that stacks a window asks for it, or that could end up under those.
+ */
+export const topZ = (ws: ItemWindow[], othersZ: number) => Math.max(othersZ, ...ws.map((w) => w.z))
 const change = (ws: ItemWindow[], id: number, to: Partial<ItemWindow>) => ws.map((w) => (w.id === id ? { ...w, ...to } : w))
 /** On top even when it was already: a new `z` tells its window to take the focus, unless `quiet`. */
-const toFront = (ws: ItemWindow[], id: number, vaultZ: number, to: Partial<ItemWindow> = {}) => change(ws, id, { quiet: false, ...to, z: topZ(ws, vaultZ) + 1 })
+const toFront = (ws: ItemWindow[], id: number, othersZ: number, to: Partial<ItemWindow> = {}) => change(ws, id, { quiet: false, ...to, z: topZ(ws, othersZ) + 1 })
 
 /** Where window `w` is drawn in the `room` there is now (`FloatingBox`), which the place the DM left it at may lie partly outside. */
 const drawnBox = ({ at, size }: ItemWindow, { window, top }: Room): Rect => {
@@ -70,15 +92,16 @@ const drawnBox = ({ at, size }: ItemWindow, { window, top }: Room): Rect => {
   return { x, y, width, height }
 }
 
-/** The window on top; undefined when the Vault is. */
-export const topItemWindow = (ws: ItemWindow[], vaultZ: number): ItemWindow | undefined => ws.find((w) => w.z === topZ(ws, vaultZ))
+/** The window on top; undefined when the Vault or a window that waits is. */
+export const topItemWindow = (ws: ItemWindow[], othersZ: number): ItemWindow | undefined => ws.find((w) => w.z === topZ(ws, othersZ))
 
 /** The DM used window `id`: it comes on top, the Vault included. */
-export const focusItemWindow = (ws: ItemWindow[], id: number, vaultZ: number): ItemWindow[] => (topItemWindow(ws, vaultZ)?.id === id ? ws : toFront(ws, id, vaultZ))
+export const focusItemWindow = (ws: ItemWindow[], id: number, othersZ: number): ItemWindow[] => (topItemWindow(ws, othersZ)?.id === id ? ws : toFront(ws, id, othersZ))
 
 const placed = ({ x, y, width, height }: Rect) => ({ at: { x, y }, size: { width, height } })
 
-const shows = (w: ItemWindow, what: OpenItem) => ('path' in what ? !w.item && currentNote(w.history) === what.path : w.item?.kind === what.kind && w.item.id === what.id)
+/** Whether window `w` shows `what`. */
+export const shows = (w: ItemWindow, what: OpenItem) => ('path' in what ? !w.item && currentNote(w.history) === what.path : w.item?.kind === what.kind && w.item.id === what.id)
 
 /** The window that shows `path`, other than window `than`. */
 const otherWindowOf = (ws: ItemWindow[], path: string | null, than: number): ItemWindow | undefined => (path === null ? undefined : ws.find((w) => w.id !== than && shows(w, { path })))
@@ -96,8 +119,8 @@ export interface OpenHow {
   quiet?: boolean
   /** The windows with unsaved edits, which are never replaced. */
   unsaved?: ReadonlySet<number>
-  /** The Vault's place in the stack; the opened window goes above it. */
-  vaultZ: number
+  /** The highest place in the stack of the Vault and the windows that wait (`topZ`); the opened window goes above it. */
+  othersZ: number
 }
 
 /**
@@ -105,10 +128,10 @@ export interface OpenHow {
  * the item replaces the Reading window's, at its place and size, and a Note there goes on from the Notes read before it (Back). With `keep`, or without a Reading window, it opens in a new window
  * in a free spot; a Reading window with unsaved edits stays as it is, kept open from then on.
  */
-export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep = false, target, quiet = false, unsaved, vaultZ }: OpenHow): ItemWindow[] {
+export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep = false, target, quiet = false, unsaved, othersZ }: OpenHow): ItemWindow[] {
   const scroll = target && { heading: target }
   const open = ws.find((w) => shows(w, what))
-  if (open) return toFront(ws, open.id, vaultZ, { ...scroll, quiet, kept: open.kept || keep })
+  if (open) return toFront(ws, open.id, othersZ, { ...scroll, quiet, kept: open.kept || keep })
   const reading = keep ? undefined : ws.find((w) => !w.kept)
   const replaced = reading && !unsaved?.has(reading.id) ? reading : undefined
   const place = replaced ? { at: replaced.at, size: replaced.size } : placed(freeSpot(room, ws.map((w) => drawnBox(w, room)), from))
@@ -118,7 +141,7 @@ export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, k
     ...('path' in what ? { history: openInHistory(replaced?.history ?? EMPTY_HISTORY, what.path) } : { history: EMPTY_HISTORY, item: what }),
     kept: keep,
     ...place,
-    z: topZ(ws, vaultZ) + 1,
+    z: topZ(ws, othersZ) + 1,
     quiet,
     ...scroll,
   }
@@ -155,11 +178,11 @@ export function stepOf(ws: ItemWindow[], win: ItemWindow, step: (h: NoteHistory)
 }
 
 /** Moves one window through its history, or brings the window that shows the Note to the front (`stepOf`). */
-export function stepItemWindow(ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory, vaultZ: number, target?: NoteTarget): ItemWindow[] {
+export function stepItemWindow(ws: ItemWindow[], id: number, step: (h: NoteHistory) => NoteHistory, othersZ: number, target?: NoteTarget): ItemWindow[] {
   const from = ws.find((w) => w.id === id)
   if (!from) return ws
   const to = stepOf(ws, from, step)
-  return 'front' in to ? toFront(ws, to.front, vaultZ, target && { heading: target }) : change(ws, id, { history: to.history, heading: target })
+  return 'front' in to ? toFront(ws, to.front, othersZ, target && { heading: target }) : change(ws, id, { history: to.history, heading: target })
 }
 
 /**

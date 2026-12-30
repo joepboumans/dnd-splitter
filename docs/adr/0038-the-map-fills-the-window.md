@@ -33,6 +33,10 @@ Map now fills the whole window. Everything else floats on it, and folds before i
 - **The window arrangement is saved in the Project file**, so a Project prepared on one computer opens the same on
   another. It is not a Project change: no Undo, no Unsent Change, and players never see it. Panel widths and the Theme
   stay per computer, as they suit a screen and not a Project.
+  Built in [#401](https://github.com/joepboumans/dnd-splitter/issues/401): places are in pixels of the DM View where the DM
+  left them, and a smaller one only shows them moved and shrunk into view. Notes are found by path, Library items by id and
+  then by kind and name, as ids can differ between computers. Windows whose Notes folder or Library can't be read stay in the
+  file, unseen, until it can.
 
 ## Considered options
 

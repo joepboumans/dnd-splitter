@@ -28,8 +28,8 @@ earlier strokes. Each stroke is checked on the way in (`validStroke`).
   through `pointClearOfFog`, `circleClearOfFog` and `pathClearOfFog`, which take the Clearings and the revealed Areas
   together (`ClearGround`).
 
-Citations: `src/core/types.ts:50`; `src/core/clearings.ts:6`, `:45`, `:59`; `src/core/session/areas.ts:75`, `:78`;
-`src/core/session/state.ts:161`; `src/core/tokens.ts:47`, `:57`, `:85`; `src/core/ping.ts:11`; `src/core/session/index.ts:1807`.
+Citations: `src/core/types.ts:51`; `src/core/clearings.ts:6`, `:45`, `:59`; `src/core/session/areas.ts:75`, `:78`;
+`src/core/session/state.ts:162`; `src/core/tokens.ts:47`, `:57`, `:85`; `src/core/ping.ts:11`; `src/core/session/index.ts:1817`.
 
 ## Connected to
 

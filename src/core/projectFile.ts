@@ -3,9 +3,10 @@ import { damageColour, isDamageType } from './areaEffects'
 import { CONDITION_ICONS_DIR } from './conditions'
 import { MARKER_TEXTURES_DIR } from './markerTexture'
 import { mapImageId } from './contentId'
+import { NO_WINDOWS } from './windowArrangement'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 30
+export const FORMAT_VERSION = 31
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -247,6 +248,9 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
     for (const { sent } of Object.values((state.mapLive ?? {}) as Record<string, { sent: Tokens | null }>)) for (const t of sent?.tokens ?? []) delete t.path
     return state
   },
+  // Format 31 saves the window arrangement (#401): the Vault window and the Item windows. Earlier Projects open with the
+  // Vault closed and no windows.
+  30: (state) => ({ ...state, windowArrangement: NO_WINDOWS }),
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {

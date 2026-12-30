@@ -45,7 +45,7 @@ export function WindowFrame({ win, state, name, title, dirty, box, historyInput,
       room={useFloatingRoom(false)}
       z={win.z}
       quiet={win.quiet}
-      onUsed={() => setWindows((ws, vaultZ) => focusItemWindow(ws, id, vaultZ))}
+      onUsed={() => setWindows((ws, othersZ) => focusItemWindow(ws, id, othersZ))}
       onPlace={({ x, y, w, h }) => setWindows((ws) => placeItemWindow(ws, id, { x, y }, { width: w, height: h }))}
       onKeyDown={(e) => {
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.

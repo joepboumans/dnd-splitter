@@ -86,7 +86,7 @@ _Avoid_: Player Zoom (its old name), zoom (alone), scale
 ## Map
 
 **Project**:
-One saved file holding one or more Maps, plus what they share: the PCs, the lair actions, Combat and the Table Display settings.
+One saved file holding one or more Maps, plus what they share: the PCs, the lair actions, Combat, the Table Display settings and the Window arrangement.
 _Avoid_: Scene, encounter, save, campaign
 
 **Map**:
@@ -456,7 +456,7 @@ _Avoid_: Page, document, entry
 
 **Notes tree**:
 The Vault window's Notes section: the Notes folder's files and subfolders, which the DM opens, makes, renames, moves,
-deletes and adds there, with an Undo of its own for each Notes folder until the app quits. A Note opens from it in an Item window, as one live view: it reads rendered and the
+deletes and adds there, with an Undo of its own for each Notes folder until the app quits. A folder's count is of every Note and other file in it, subfolders too. A Note opens from it in an Item window, as one live view: it reads rendered and the
 DM edits it in place. Pin on Map on its row, or dragging the row onto the Map, makes a Note Pin.
 _Avoid_: Notes drawer (its old place), Notes panel, sidebar, journal
 
@@ -494,6 +494,13 @@ The one Item window that the next opened item replaces, at the same place and si
 stays, as do unsaved edits, and the next item then opens in a new Reading window. Esc on the Map closes it, never a window
 that is kept open.
 _Avoid_: Preview, pinned window (a pin is a Note Pin on the Map)
+
+**Window arrangement**:
+The Vault window and the Item windows as the DM has them: what each shows, its place, size and order, which are kept
+open, and whether the Vault window is open or folded and at which section. It is saved with the Project and comes back with
+it, but it is no change of the Project: no Undo, no Unsent Change, and players never see it. A window whose Notes folder or
+Library can't be found is not shown until that is back; one whose item is gone is left out, and so is a new item until the DM saves it.
+_Avoid_: Layout, workspace, session, panel widths (which are kept per computer)
 
 **Handout**:
 What the players see of a Note Pin the DM shows: a card with the Note or image on the Table View window, at its own spot

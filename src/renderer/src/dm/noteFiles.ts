@@ -7,6 +7,16 @@ export const shownName = (path: string) => nameOf(path).replace(/\.md$/i, '')
 export const dirOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 export const joinPath = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)
 
+/** How many folders deep a path is: 0 at the top level. */
+export const depthOf = (path: string) => path.split('/').length - 1
+
+/** How many Notes and other files are in each folder, those in its subfolders too, as the Notes section's heading counts them. */
+export function folderCounts(entries: readonly NoteEntry[]): ReadonlyMap<string, number> {
+  const counts = new Map(entries.filter((e) => e.folder).map((e) => [e.path, 0]))
+  for (const { path, folder } of entries) if (!folder) for (let dir = dirOf(path); dir; dir = dirOf(dir)) counts.set(dir, (counts.get(dir) ?? 0) + 1)
+  return counts
+}
+
 /** The folder a drop on the Notes tree moves into (#308): the folder dropped on, a Note's folder, or the top level (null: the empty tree). */
 export const dropFolder = (entry: NoteEntry | null) => (entry === null ? '' : entry.folder ? entry.path : dirOf(entry.path))
 

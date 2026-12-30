@@ -1,14 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { spellCatalogue, type DamageType } from '../../../core/areaEffects'
 import type { FiveECondition } from '../../../core/conditions'
-import { capitalise } from '../../../core/library'
 import { nameOfFeatureTemplateId } from '../../../core/libraryFeatureTemplates'
-import { libraryEntries } from '../../../core/libraryRefs'
 import type { LibraryCommand, LibraryResponse, LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { ConditionDetails, ConditionEditor } from './ConditionCard'
 import { FeatureTemplateDetails, FeatureTemplateEditor } from './FeatureTemplateCard'
-import { closeDeletedItem, newItemName, showSavedItem, unsavedItem, type ItemWindow, type LibraryItem } from './itemWindowList'
+import { closeDeletedItem, libraryItems, newItemName, showSavedItem, unsavedItem, type ItemWindow, type LibraryItem } from './itemWindowList'
 import type { ItemWindowsState } from './ItemWindows'
 import { LairActionsDetails, LairActionsEditor } from './LairActionsCard'
 import { MarkerTextureCard } from './MarkerTextureCard'
@@ -21,11 +19,7 @@ import { leaveUnsaved, type Ask } from './dialogs'
 import type { LibraryShelf } from './useLibrary'
 
 /** What `item` is called; undefined when it is not in the Library. */
-function nameOf(library: LibraryView, item: LibraryItem): string | undefined {
-  if (item.kind === 'Marker Texture') return capitalise(item.id!)
-  if (item.kind === 'Feature Template') return library.featureTemplates.find((t) => t.id === item.id)?.name
-  return libraryEntries(library).find((e) => e.kind === item.kind && e.id === item.id)?.name
-}
+const nameOf = (library: LibraryView, item: LibraryItem): string | undefined => libraryItems(library).find((e) => e.kind === item.kind && e.id === item.id)?.name
 
 /** Whether the Library's own file has `item`, to write over; a built-in Spell it has not. While it can't be read nothing tells, and a Save says so. */
 function isThere(library: LibraryView, { kind, id }: LibraryItem): boolean {
