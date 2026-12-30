@@ -561,6 +561,8 @@ export class FogLayer {
       const clip = (this.clips[k] ??= RenderTexture.create({ dynamic: true }))
       clip.resize(width, height, resolution)
       this.showChannel(k)
+      // White there is for the distances only: a pixel with its middle on the Map edge would show hidden Map.
+      this.pastMapEdge.visible = this.revealsOutside[k]
       this.renderMaskScene(matrix, clip)
     }
     this.fog.setClips(this.clips.map((c) => c.source), matrix.clone().scale(resolution, resolution))
