@@ -39,11 +39,13 @@ const CHECK = renderToStaticMarkup(createElement(CheckIcon, { size: '100%', 'ari
 export const tickChange = (ticked: boolean, at: number): ChangeSpec => ({ from: at, to: at + 1, insert: ticked ? ' ' : 'x' })
 
 /**
- * Keeps the Note's own line ending (CRLF or LF, by its first line break) on save; without it every line of a CRLF Note
- * would turn LF at the first keystroke. Read the text back with `state.sliceDoc()`, which joins lines with it.
- * shortcut: a Note mixing CRLF and LF keeps the first kind as line breaks and the other inside lines; fine unless a DM hits one.
+ * Gives the editor's text the line ending of the Note's file `text` back, for saving: CRLF or LF, by its first line
+ * break, on every line, so a Note mixing them has one kind from its first edit. The editor itself holds LF only. Never
+ * set its `lineSeparator` to CRLF (#490): `state.sliceDoc()` then has two characters for a line break where positions
+ * count one, and LF text put into the editor stays inside one line.
  */
-export const keepLineEndings = (text: string): Extension => (/\r?\n/.exec(text)?.[0] === '\r\n' ? EditorState.lineSeparator.of('\r\n') : [])
+export const keepLineEndings = (text: string): ((edited: string) => string) =>
+  /\r?\n/.exec(text)?.[0] === '\r\n' ? (edited) => edited.replaceAll('\n', '\r\n') : (edited) => edited
 
 /** The link (wikilink or Markdown link) holding the cursor at `pos`, or null. */
 export function linkAt(state: EditorState, pos: number): NoteLink | null {

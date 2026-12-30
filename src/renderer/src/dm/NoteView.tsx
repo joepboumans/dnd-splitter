@@ -23,8 +23,8 @@ async function noteFileUrl(path: string): Promise<string | null> {
 
 /**
  * The open Note, live (#298): Markdown renders as the DM types it, the file stays plain Markdown and is never
- * reformatted, line endings included. Links follow on click or Ctrl+Enter, task ticks toggle, Ctrl+S saves. It takes
- * `text` once; give it a new `key` to load other text. The formatting bar, `/` menu and shortcuts write Markdown (#309); tables are edited in their cells (#311).
+ * reformatted, line endings included; only a file that mixes them gets its first one throughout, at the first edit (#490).
+ * Links follow on click or Ctrl+Enter, task ticks toggle, Ctrl+S saves. It takes `text` once; give it a new `key` to load other text. The formatting bar, `/` menu and shortcuts write Markdown (#309); tables are edited in their cells (#311).
  * Files dropped on it, and pasted images, are copied next to it and linked where they land (#326); a link to a file that
  * is neither a Note nor an image opens in the computer's default app.
  * `heading` scrolls to that heading (or line, from 1) whenever a new object is passed.
@@ -144,11 +144,11 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
       openLibrary: (entry) => latest.current.libraryRefs.open(entry, { keep: true }),
     }
     const readNote = (file: string) => api.readNote(file).then((r) => (r.ok ? r.value : null))
+    const forFile = keepLineEndings(text)
     const v = new EditorView({
       doc: text,
       parent: host.current!,
       extensions: [
-        keepLineEndings(text),
         history(),
         keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (latest.current.onSave(), true) }, { key: 'Mod-Enter', run: followAtCursor }, ...formatKeymap, ...defaultKeymap, ...historyKeymap]),
         noteCompletion({ path, paths: known, readNote, library: () => latest.current.libraryRefs.entries }, [slashMenu]),
@@ -205,7 +205,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
         }),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
-        EditorView.updateListener.of((u) => u.docChanged && latest.current.onChange(u.state.sliceDoc())),
+        EditorView.updateListener.of((u) => u.docChanged && latest.current.onChange(forFile(u.state.sliceDoc()))),
       ],
     })
     view.current = v
