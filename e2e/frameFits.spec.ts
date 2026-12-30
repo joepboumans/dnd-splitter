@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import {
-  aboveHotbar, clearSelection, combatColumn, libraryDrawer, onThisMap, openEffectMarkers, openLibrary, openOnThisMap, openTableViewSettings, panelButton, pickEffectMarkerTool, pickTool,
+  aboveHotbar, clearSelection, combatColumn, onThisMap, openEffectMarkers, openOnThisMap, openTableViewSettings, panelButton, pickEffectMarkerTool, pickTool,
   selectArea, selectedArea, selectedDetails, sendBox, sendWarning, setDetailsWidth, tableZoom, toolOptions, turnBar, turnBox, underDock,
   closeVault,
   openNotes,
@@ -119,7 +119,6 @@ const UNDER: [string, (dm: Page) => Locator, (dm: Page) => Promise<unknown>][] =
   ['nothing', underDock, async () => {}],
   ['On this Map', onThisMap, openOnThisMap],
   ['a selected Area', selectedArea, (dm) => selectArea(dm, LONG)],
-  ['Library', libraryDrawer, openLibrary],
   ['Fog Edge', fogEdgeMenu, async (dm) => (await openTableViewSettings(dm)).getByRole('button', { name: 'Fog Edge and Backdrop…' }).click()],
 ]
 const TOOLS = [
@@ -258,14 +257,14 @@ test('at 1280x800 the panels keep clear of each other however wide the DM drags 
     withApp(async (app, dm) => {
       await openFullProject(app, dm, [1280, 800], notes)
       await eightInCombat(dm)
-      await openLibrary(dm)
+      await openOnThisMap(dm)
       await pickTool(dm, 'Fog')
       for (const column of [280, 340, 700]) {
         await setDetailsWidth(dm, column)
         await pickTool(dm, 'Fog')
-        for (const drawer of [280, 1600]) {
-          await dm.evaluate((w) => window.dndSplitter.setPanelWidth('libraryDrawer', w), drawer)
-          await expectFits(dm, `a ${column} px column and ${drawer} px Library`)
+        for (const list of [280, 1600]) {
+          await dm.evaluate((w) => window.dndSplitter.setPanelWidth('rightPanel', w), list)
+          await expectFits(dm, `a ${column} px column and ${list} px On this Map`)
         }
       }
       // Dragged as far as they go, both stop where the other panels need the room.
@@ -276,12 +275,12 @@ test('at 1280x800 the panels keep clear of each other however wide the DM drags 
         await dm.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2, { steps: 6 })
         await dm.mouse.up()
       }
-      await drag('Resize the Library', -500)
-      await expectFits(dm, 'the Library dragged wide')
+      await drag('Resize what is under the Dock', -500)
+      await expectFits(dm, 'On this Map dragged wide')
       await drag('Resize the Combat column', 500)
       await expectFits(dm, 'the Combat column dragged wide')
       // What the edge says is what is drawn, so the next drag starts there.
-      for (const [name, panel] of [['Resize the Library', libraryDrawer(dm)], ['Resize the Combat column', combatColumn(dm)]] as const) {
+      for (const [name, panel] of [['Resize what is under the Dock', onThisMap(dm)], ['Resize the Combat column', combatColumn(dm)]] as const) {
         const width = Number(await dm.getByRole('separator', { name }).getAttribute('aria-valuenow'))
         expect(Math.abs((await panel.boundingBox())!.width - width), name).toBeLessThanOrEqual(3)
       }

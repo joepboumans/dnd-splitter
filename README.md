@@ -10,8 +10,8 @@ The Map fills the DM View's window, and the panels lie over it, never over each 
 Drag a panel's inner edge to make it wider or narrower, as far as the others leave room. The Hotbar at the
 bottom centre holds undo and redo, then the tools. The options of the tool in hand show right above it, or the controls
 of the Effect Marker you just selected. The Dock at the top right has a button for On this Map (the lists of Areas and Effect
-Markers), the Combat Tracker, Vault, Library, Settings, File and Help. On this Map and the Library
-open under it, one at a time, and so do the details of the Area you select, until you deselect it. Settings and File
+Markers), the Combat Tracker, Vault, Settings, File and Help. On this Map opens
+under it, and so do the details of the Area you select, until you deselect it. Settings and File
 open over them, one at a time; Esc or a click anywhere outside closes only that. Settings has a page for the Table View, the
 Appearance, the folders, updates and the guided tour. The Combat column on
 the left holds the Combat Tracker, with the Details of the selected Token or PC under it, or during Combat whose turn it
@@ -74,7 +74,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    The outline is narrower on small markers, such as a 5 ft wide line, to leave the Squares beside them in sight.
    **Animations** in Settings, Table View, turns both off, and stills the mist, on both screens at once.
 
-   To change the outlines, open the Library's **Textures** tab. Each damage type can have any of the ten built-in ones,
+   To change the outlines, open **Marker Textures** in the Vault and click a damage type. Each can have any of the ten built-in ones,
    Darkness and Smoke included, or a plain line where that is its default. Its colour field repaints it, for green or blue
    fire: dark parts stay dark and the brightest stay white, and **Original** brings its own colours back. The preview shows
    a colour while you pick it; markers on both screens change once you close the picker. A marker still in its default
@@ -112,12 +112,17 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    The Vault and all open Item windows, such as a Note's or a PC's Character Sheet, are saved in the Project, and are back when you open it, also on another computer.
    **Notes** (J opens the Vault there) shows this Project's Notes folder, a folder of Markdown files such as an Obsidian vault: click a Note to read
    and edit it, and pin it to a spot on the Map with **Pin on Map** or by dragging it there. Each folder shows how many Notes and files are in it. Right-click for New Note, Rename, Move to…,
-   Delete, Add files here… and Import from Notion…. Only you see Notes and their pins, until you show one to players. The
-   **Library** (books icon in the Dock) is where you make, edit, import and delete them. It opens a drawer under the Dock that lists your monsters and NPCs as Stat
-   Blocks. On first use it holds a sample of SRD 5.1 creatures. Search by name, and click one to read its Stat Block,
-   laid out in sections: ability scores, details, traits, actions, reactions and legendary actions. The folder button, or
-   **Choose…** in Settings, Folders, picks another Library folder; the app remembers it. Edit `library.json` in that folder by hand (see
-   [docs/library-schema.md](docs/library-schema.md)), then press **Reload**. An image given as a web URL is
+   Delete, Add files here… and Import from Notion…. Only you see Notes and their pins, until you show one to players.
+
+   All but the Notes are your **Library**, which every Project shares. On first use it holds a sample of SRD 5.1 creatures. A
+   monster or NPC opens as its Stat Block, laid out in sections: ability scores, details, traits, actions, reactions and
+   legendary actions. The **+** beside the search makes a new item of the section you are in: its editor opens in a window of
+   its own, and once you save it, its card shows there and its row in the list. **Edit**, **Duplicate** and the bin on a card change what is
+   there; Tokens already placed keep their copy. Behind the line stand the Feature Templates, which fill a Feature's numbers in from a Stat Block; the Marker Textures; and **Import
+   and export**: import from Open5e, 5etools or Improved Initiative, and export everything or only the Stat Blocks you tick with **Choose Stat Blocks**.
+
+   **Choose Library folder** in Import and export, or **Choose…** in Settings, Folders, picks another Library folder; the app remembers it. Edit
+   `library.json` in that folder by hand (see [docs/library-schema.md](docs/library-schema.md)), then press **Reload** beside the search. An image given as a web URL is
    downloaded, shrunk to 512 px and stored as WebP in the folder's `images/`, so the Library works offline.
 10. During Combat, put a Condition on a Combatant with the **+** on its Combat Tracker row, or **+ Condition…** in its
     Details. The Conditions box lists Concentrating, the 15 5e conditions, your Custom Conditions and the

@@ -1,6 +1,6 @@
 import { XIcon } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
-import { useEscape } from './dialogs'
+import { dialogShows, useEscape } from './dialogs'
 
 /**
  * A pop-up under the Dock (#380), over the panels and windows; it dims nothing, so the DM sees the Map change. Esc, its ✕
@@ -8,7 +8,7 @@ import { useEscape } from './dialogs'
  */
 export function DockPopup({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   // A dialog over it, such as a question, takes its own Esc.
-  useEscape(() => !document.querySelector('.modal-backdrop:not(.aside)') && onClose())
+  useEscape(() => !dialogShows() && onClose())
   return (
     <>
       {/* It closes once the button is up: any sooner, and the Map would get the rest of the click. A press that starts in the pop-up is no click here. */}

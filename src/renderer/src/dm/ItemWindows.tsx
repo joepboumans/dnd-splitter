@@ -1,59 +1,44 @@
-import { ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, DotsSixIcon, FloppyDiskIcon, PencilSimpleIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, FloppyDiskIcon } from '@phosphor-icons/react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { spellCatalogue } from '../../../core/areaEffects'
-import { libraryEntries } from '../../../core/libraryRefs'
 import { isImagePath } from '../../../core/noteLinks'
 import { noteName } from '../../../core/notePins'
 import type { PcView } from '../../../core/types'
-import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
 import { CharacterSheetView } from './CharacterSheetView'
-import { DescriptionField } from './LibraryConditionsTab'
-import { StatBlockDetails } from './LibraryDrawer'
-import { LairActionList, LairActionsEditor } from './LibraryLairActionsTab'
-import { SpellDetails } from './LibrarySpellsTab'
-import { SpellEditor } from './SpellEditor'
-import { StatBlockEditor } from './StatBlockEditor'
+import { LibraryWindowBox } from './LibraryWindow'
+import { WindowFrame, useUnsaved } from './WindowFrame'
 import { leaveUnsaved, type Ask } from './dialogs'
 import { back, currentNote, forward, openInHistory, under, type NoteHistory } from './noteHistory'
 import { NoteImage, NoteView } from './NoteView'
 import {
-  ITEM_WINDOW_LEAST,
   closedByEsc,
-  focusItemWindow,
-  keepItemWindow,
   lastUsedNote,
   moveInItemWindows,
   openItemWindow,
-  placeItemWindow,
-  showSavedItem,
   stepItemWindow,
   stepOf,
-  toggleKept,
+  unsavedItem,
   type ItemWindow,
-  type LibraryItem,
   type NoteTarget,
   type OpenHow,
   type OpenItem,
 } from './itemWindowList'
-import { FloatingBox } from './FloatingBox'
-import { useFloatingRoom } from './floatingRoom'
 import { freeAreaNow, roomNow } from './freeArea'
 import { closeLinkPreview } from './noteEmbeds'
 import { NO_FLOATING, stackTop, type Floating } from './savedWindows'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { dirOf, nameOf } from './noteFiles'
+import type { LibraryShelf } from './useLibrary'
 import { useNoteFile } from './useNoteFile'
 import type { NotesList } from './useNotesList'
 import { VAULT_FOLDS_UNDER, firstVaultBox, toggledSection, type VaultSection, type VaultWindow } from './vaultSections'
 
 const UNSAVED = 'This Note has edits you have not saved.'
-const unsavedItem = (kind: string) => `This ${kind} has edits you have not saved. Leave it without saving?`
 
 /** The windows with unsaved edits, each with its save; null for a Library item's, whose editor saves only by its own button. */
-type Unsaved = Map<number, (() => Promise<boolean>) | null>
+export type Unsaved = Map<number, (() => Promise<boolean>) | null>
 
 /** Saves each in turn, stopping at one that fails or is kept back; undefined when one cannot be saved from here. */
 function saveAll(saves: ((() => Promise<boolean>) | null)[]) {
@@ -67,7 +52,11 @@ function saveAll(saves: ((() => Promise<boolean>) | null)[]) {
 /** The Vault changed and brought on top. */
 const raiseVault = (now: Floating, to: Partial<VaultWindow> = {}): Floating => ({ ...now, vault: { ...now.vault, ...to, z: stackTop(now) + 1, quiet: false } })
 
-const unsavedIn = (w: ItemWindow) => (w.item ? unsavedItem(w.item.kind) : UNSAVED)
+/** The question about the windows with unsaved edits that are to close: names one, or counts them. */
+const unsavedIn = (edited: ItemWindow[]) => {
+  const [{ item }] = edited
+  return edited.length > 1 ? `${edited.length} windows have edits you have not saved.` : item ? unsavedItem(item.kind) : UNSAVED
+}
 
 /**
  * The windows floating over the DM View's Map: the Item windows (#318, #394) and the Vault (#396), which share one stack.
@@ -98,19 +87,26 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     })
   }, [])
   const unsaved = useRef<Unsaved>(new Map())
-  /** Before a switch of Project, which takes them all; until it does, a window's edits still count as unsaved. */
-  const leave = useCallback(async () => !unsaved.current.size || leaveUnsaved(ask, UNSAVED, saveAll([...unsaved.current.values()])), [ask])
   const windowsRef = useRef(windows)
   windowsRef.current = windows
+  /** Asks about the unsaved edits in the windows `picked` picks; false when the DM keeps them. */
+  const leaveEdits = useCallback(
+    async (picked: (w: ItemWindow) => boolean) => {
+      const edited = windowsRef.current.filter((w) => picked(w) && unsaved.current.has(w.id))
+      return !edited.length || leaveUnsaved(ask, unsavedIn(edited), saveAll(edited.map((w) => unsaved.current.get(w.id)!)))
+    },
+    [ask],
+  )
+  /** Before a switch of Project, which takes them all; until it does, a window's edits still count as unsaved. */
+  const leave = useCallback(() => leaveEdits(() => true), [leaveEdits])
   /** Switches Notes folder with `pick`, which says whether the DM picked one: that closes the open Notes, first asking about their unsaved edits. */
   const leaveNotesFor = useCallback(
     async (pick: () => Promise<boolean>) => {
       const notes = windowsRef.current.filter((w) => !w.item)
-      const edits = notes.flatMap((w) => unsaved.current.get(w.id) ?? [])
-      if (edits.length && !(await leaveUnsaved(ask, UNSAVED, saveAll(edits)))) return
+      if (!(await leaveEdits((w) => !w.item))) return
       if (await pick()) setWindows((ws) => ws.filter((w) => !notes.some((n) => n.id === w.id)))
     },
-    [ask, setWindows],
+    [leaveEdits, setWindows],
   )
   const vaultOpen = useRef(vault.open)
   vaultOpen.current = vault.open
@@ -132,7 +128,7 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     async (picked: (w: ItemWindow) => boolean) => {
       const closing = windowsRef.current.filter(picked)
       const edited = closing.filter((w) => unsaved.current.has(w.id))
-      if (edited.length && !(await leaveUnsaved(ask, unsavedIn(edited[0]), saveAll(edited.map((w) => unsaved.current.get(w.id)!))))) return false
+      if (edited.length && !(await leaveUnsaved(ask, unsavedIn(edited), saveAll(edited.map((w) => unsaved.current.get(w.id)!))))) return false
       setWindows((ws) => ws.filter((w) => !closing.some((c) => c.id === w.id)))
       return true
     },
@@ -197,107 +193,18 @@ export interface VaultState extends VaultWindow {
 }
 export type ItemWindowsState = ReturnType<typeof useItemWindows>
 
-/** Holds window `id` as one with unsaved edits, with its `save`, while `dirty`. */
-function useUnsaved(unsaved: Unsaved, id: number, dirty: boolean, save: (() => Promise<boolean>) | null) {
-  // Before anything else can happen: an item opened next must not replace it.
-  useLayoutEffect(() => {
-    if (!dirty) return
-    unsaved.set(id, save)
-    return () => void unsaved.delete(id)
-  }, [dirty, save, unsaved, id])
-}
-
-/** The frame of an Item window (`FloatingBox`): its title bar, a double click on which keeps it open, and Esc. */
-function WindowFrame({ win, state, name, plain = false, inFolder, title, dirty, box, historyInput, before, actions, onEsc, children }: {
-  win: ItemWindow
-  state: ItemWindowsState
-  name: string
-  /** A plain title bar on one line, without a border or grip: a Note's (#408). */
-  plain?: boolean
-  /** The name of the folder it is in, before its own where there is room; none at the top of the Notes folder. */
-  inFolder?: string
-  /** What resting on the name says. */
-  title: string
-  dirty: boolean
-  box: RefObject<HTMLElement>
-  historyInput?: ReturnType<typeof useHistoryInput>
-  /** In the title bar, before the name and after it. */
-  before?: ReactNode
-  actions?: ReactNode
-  /** Takes an Esc for something open in the window; false to let it close the window. */
-  onEsc: (box: HTMLElement) => boolean
-  children: ReactNode
-}) {
-  const { setWindows } = state
-  const { id, kept } = win
-  return (
-    <FloatingBox
-      box={box}
-      className={plain ? 'item-window plain-bar' : 'item-window'}
-      label={`Item window ${name}`}
-      place={{ ...win.at, w: win.size.width, h: win.size.height }}
-      least={ITEM_WINDOW_LEAST}
-      room={useFloatingRoom(false)}
-      z={win.z}
-      quiet={win.quiet}
-      onUsed={() => setWindows((ws, othersZ) => focusItemWindow(ws, id, othersZ))}
-      onPlace={({ x, y, w, h }) => setWindows((ws) => placeItemWindow(ws, id, { x, y }, { width: w, height: h }))}
-      onKeyDown={(e) => {
-        // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
-        // While the DM places something, the Esc goes on to the Map and ends that; the window stays (#343).
-        if (e.key !== 'Escape' || e.defaultPrevented || state.mapTakesEsc()) return
-        e.stopPropagation()
-        if (!onEsc(e.currentTarget)) state.closeByEsc(id)
-      }}
-      {...historyInput}
-      barTitle={kept ? 'Drag to move' : 'Drag to move, double-click to keep open'}
-      onBarDoubleClick={() => setWindows((ws) => keepItemWindow(ws, id))}
-      bar={
-        <>
-          {!plain && <DotsSixIcon size={16} className="muted" />}
-          {before}
-          <span className="item-window-name">
-            {inFolder && <span>{inFolder} /</span>}
-            <strong className="item-window-title" title={title}>
-              {name}
-              {dirty && ' •'}
-            </strong>
-          </span>
-          {actions}
-          <button
-            className="toggle icon"
-            aria-label="Keep open"
-            aria-pressed={kept}
-            title={kept ? 'Kept open: click to let the next item replace it' : 'Keep open: the next item opens beside it, instead of in its place'}
-            onClick={() => setWindows((ws) => toggleKept(ws, id))}
-          >
-            <PushPinIcon size={16} weight={kept ? 'fill' : 'regular'} />
-          </button>
-          <button className="icon" aria-label="Close" title="Close" onClick={() => void state.close(id)}>
-            <XIcon size={16} />
-          </button>
-        </>
-      }
-    >
-      {children}
-    </FloatingBox>
-  )
-}
-
 /**
  * The Item windows floating over the DM Map: each shows one Note as one live view (#298), moves by its header,
  * resizes by its corner and closes; links open in the same window (with Back and Forward), Ctrl+click in one that is kept
  * open. The next opened item replaces the Reading window, the one that is not kept (`openItemWindow`).
- * Or one Library item (#337), its card and the Library drawer's editor; or a PC's Character Sheet, to read (#402). DM-only, and saved with the Project (#401, `useSavedWindows`).
+ * Or one Library item (#337), its card or its editor; or a PC's Character Sheet, to read (#402). DM-only, and saved with the Project (#401, `useSavedWindows`).
  */
-export function ItemWindows({ state, folder, notes, library, pcs, onLibraryChange, ask, onError, onFilesAdded, headerActions, faded, children }: {
+export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, onFilesAdded, headerActions, faded, children }: {
   state: ItemWindowsState
   /** The Library, for the windows showing its items. */
-  library: LibraryView | null
+  shelf: LibraryShelf
   /** The Project's PCs, for the windows showing a Character Sheet. */
   pcs: PcView[]
-  /** The Library after an item was changed in a window. */
-  onLibraryChange: (library: LibraryView) => void
   /** The Notes folder, to read the open Notes again when the DM picks another. */
   folder: string | null
   /** What is in it. */
@@ -320,7 +227,7 @@ export function ItemWindows({ state, folder, notes, library, pcs, onLibraryChang
         w.item?.kind === 'Character Sheet' ? (
           <SheetWindowBox key={w.id} win={w} pc={pcs.find((pc) => pc.id === w.item?.id)} state={state} />
         ) : w.item ? (
-          <LibraryWindowBox key={w.id} win={w} item={w.item} library={library} ask={ask} state={state} onLibraryChange={onLibraryChange} />
+          <LibraryWindowBox key={w.id} win={w} item={w.item} shelf={shelf} ask={ask} state={state} />
         ) : (
         <NoteWindowBox
           key={w.id}
@@ -465,110 +372,6 @@ function SheetWindowBox({ win, pc, state }: { win: ItemWindow; pc: PcView | unde
       <div className="item-window-body">
         <CharacterSheetView pcName={pc.name} sheet={pc.sheet} tracking={pc.tracking} />
       </div>
-    </WindowFrame>
-  )
-}
-
-/**
- * An Item window showing one Library item (#337): its card as the Library drawer shows it, and Edit for the drawer's
- * own editor; Save writes to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card.
- */
-function LibraryWindowBox({ win, item, library, ask, state, onLibraryChange }: {
-  win: ItemWindow
-  item: LibraryItem
-  library: LibraryView | null
-  ask: Ask
-  state: ItemWindowsState
-  onLibraryChange: (library: LibraryView) => void
-}) {
-  const entry = useMemo(() => library && libraryEntries(library).find((e) => e.kind === item.kind && e.id === item.id), [library, item])
-  /** The folder of the Library whose item is being edited, or null. */
-  const [editingIn, setEditingIn] = useState<string | null>(null)
-  // Another Library was chosen: its item with the same id is not the one in the editor, so back to the card.
-  if (editingIn !== null && library && library.folder !== editingIn) setEditingIn(null)
-  const editing = editingIn !== null
-  /** The editor's draft differs from the saved item, whether typed or changed with a button. */
-  const [changed, setChanged] = useState(false)
-  const dirty = editing && changed
-  useUnsaved(state.unsaved, win.id, dirty, null)
-  const leave = async () => !dirty || leaveUnsaved(ask, unsavedItem(item.kind))
-  const back = () => (setEditingIn(null), setChanged(false))
-  /** After a Save: the Library changed, and the item may have a new id (a built-in Spell saved as a Library copy). */
-  const saved = (changed: LibraryView, id: string) => {
-    onLibraryChange(changed)
-    state.setWindows((ws) => showSavedItem(ws, win.id, id))
-    back()
-  }
-  const name = entry?.name ?? item.id
-  const edit = () => library && setEditingIn(library.folder)
-  const itemBox = useRef<HTMLElement>(null)
-
-  let body: ReactNode = <p className="muted small">Not in the Library any more.</p>
-  if (library && entry?.kind === 'Stat Block') {
-    const statBlock = library.statBlocks.find((s) => s.id === item.id)!
-    body = editing ? <StatBlockEditor statBlock={statBlock} library={library} onLibraryChange={onLibraryChange} onSaved={saved} onCancel={back} onDirtyChange={setChanged} /> : <StatBlockDetails statBlock={statBlock} warning={null} onEdit={edit} />
-  } else if (library && entry?.kind === 'Spell') {
-    const spell = spellCatalogue(library.spells).find((s) => s.id === item.id)!
-    body = editing ? <SpellEditor spell={spell} builtIn={spell.kind === 'srd'} onSaved={saved} onCancel={back} onDirtyChange={setChanged} /> : <SpellDetails spell={spell} onEdit={edit} />
-  } else if (entry?.kind === 'Lair Actions') {
-    body = editing ? (
-      <LairActionsEditor entry={entry.lairActions} onSaved={(after) => saved(after, item.id)} onCancel={back} onDirtyChange={setChanged} />
-    ) : (
-      <div className="library-details">
-        <div className="row">
-          <button onClick={edit} aria-label={`Edit ${name}`} title="Edit these Lair Actions">
-            <PencilSimpleIcon size={14} /> Edit
-          </button>
-        </div>
-        <h3>{name}</h3>
-        <LairActionList actions={entry.lairActions.actions} />
-      </div>
-    )
-  } else if (library && entry?.kind === 'Condition') {
-    const custom = library.customConditions.find((c) => c.name === item.id)
-    body = (
-      <div className="library-details" aria-label={`${name} Condition`}>
-        {custom && (
-          <div className="row">
-            {editing ? (
-              <>
-                <DescriptionField condition={custom} onSaved={(r) => r.ok && onLibraryChange(r.library)} />
-                <button onClick={back}>Done</button>
-              </>
-            ) : (
-              <button onClick={edit} aria-label={`Edit ${name}`} title="Edit its description">
-                <PencilSimpleIcon size={14} /> Edit
-              </button>
-            )}
-          </div>
-        )}
-        <h3>{name}</h3>
-        <p className="small">{custom ? custom.description || 'A Custom Condition.' : 'A 5e condition.'}</p>
-      </div>
-    )
-  }
-
-  return (
-    <WindowFrame
-      win={win}
-      state={state}
-      name={name}
-      title={`${name} (${item.kind})`}
-      dirty={dirty}
-      box={itemBox}
-      // Esc: in Edit, back to the card; on the card, close as the X does.
-      onEsc={() => {
-        if (editing) void leave().then((ok) => ok && back())
-        return editing
-      }}
-      actions={
-        <>
-          <span className="muted small">{item.kind}</span>
-          <span className="floating-bar-fill" />
-        </>
-      }
-    >
-      <div className="item-window-body">{body}</div>
     </WindowFrame>
   )
 }

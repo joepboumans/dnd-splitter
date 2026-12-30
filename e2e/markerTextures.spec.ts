@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { growthClock, markersFullSize, textureClock } from './clocks'
-import { closeLibrary, openLibrary, openTableViewSettings, pickEffectMarkerTool, setLibraryWidth } from './dmPanels'
+import { closeVault, editItem, itemWindow, newItem, openRow, openTableViewSettings, openVault, pickEffectMarkerTool, reloadLibrary, setItemWindowWidth, vaultPlace, vaultSearch } from './dmPanels'
 import { mapPoint, mapFit, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
+import { box as boxOf } from './boxes'
 import type { EffectMarkerInput, Point } from '../src/core/types'
 
 const shots = process.env.E2E_SHOTS
@@ -62,7 +63,7 @@ async function arena(app: ElectronApplication, dm: Page, { map = MAP, growing = 
   const player = await windowFor(app, 'player.html')
   await dm.getByRole('button', { name: /^Send/ }).click()
   await expect.poll(() => player.evaluate(() => window.__playerModel?.map?.width)).toBe(1120)
-  /** Where a Map point is in the DM View now: a drawer, or the Map box of a selected Effect Marker, changes how the Map is fitted. */
+  /** Where a Map point is in the DM View now: a panel, or the Map box of a selected Effect Marker, changes how the Map is fitted. */
   const onPage = (x: number, y: number) => mapPoint(dm, x, y)
   const onPlayer = await player.evaluate(() => {
     const { mapRect } = window.__playerModel!.tableViewRect
@@ -292,10 +293,9 @@ for (const [name, map] of [['dark', [45, 45, 45]], ['light', [225, 225, 225]], [
       }
       const markers = () => player.evaluate(() => window.__playerModel!.effectMarkers.map((m) => ({ label: m.label, placed: m.placedAt !== undefined })))
       const aimFireball = async () => {
-        const library = await openLibrary(dm)
-        await library.getByRole('tab', { name: 'Spells' }).click()
-        await library.getByRole('searchbox', { name: 'Spell search' }).fill('Fireball')
-        await library.getByRole('button', { name: 'Place Fireball', exact: true }).click()
+        await openVault(dm, 'Spells')
+        await vaultSearch(dm).fill('Fireball')
+        await vaultPlace(dm, 'Fireball').click()
         const at = await onPage(490, 315)
         await dm.mouse.move(at.x, at.y, { steps: 3 })
         await expect.poll(markers).toContainEqual({ label: 'Fireball', placed: false })
@@ -711,11 +711,14 @@ test('every built-in Marker Texture has a solid edge on the true boundary, all a
     const { player, place, onBoth, finished } = await arena(app, dm)
     const spots = { lightning: { x: 280, y: 315 }, poison: { x: 840, y: 315 } }
     for (const [damageType, origin] of Object.entries(spots)) await place({ ...fireball, origin, damageType: damageType as 'poison', colour: '#9aa0a6', label: '' })
-    const library = await openLibraryTab(dm, 'Textures')
-    // Darkness and Smoke on two that have none of their own.
-    await library.getByRole('combobox', { name: 'Texture for Thunder' }).selectOption('Darkness')
-    await library.getByRole('combobox', { name: 'Texture for Force' }).selectOption('Smoke')
-    const previews = TEN.map((name) => library.getByRole('img', { name: `${name === 'Darkness' ? 'Thunder' : name === 'Smoke' ? 'Force' : name} texture` }))
+    // Darkness and Smoke on two that have none of their own; the Vault shows them all.
+    for (const [type, texture] of [['Thunder', 'Darkness'], ['Force', 'Smoke']]) {
+      const win = await openTexture(dm, type)
+      await win.getByRole('combobox', { name: `Texture for ${type}` }).selectOption(texture)
+      await win.getByRole('button', { name: 'Close' }).click()
+    }
+    const vault = await openVault(dm, 'Marker Textures')
+    const previews = TEN.map((name) => vault.getByRole('img', { name: `${name === 'Darkness' ? 'Thunder' : name === 'Smoke' ? 'Force' : name} texture` }))
     for (const preview of previews) await expect.poll(() => previewShare(preview, () => true)).toBeGreaterThan(0.1)
 
     /** How opaque a preview is, 0 to 1, along the boundary: its last row but one, as the last is half a pixel of edge. */
@@ -753,7 +756,7 @@ test('every built-in Marker Texture has a solid edge on the true boundary, all a
     }
   }))
 
-test('with Animations off the previews are still pictures too, built-in ones and uploads, in the drawer and in an Item window', () =>
+test('with Animations off the previews are still pictures too, built-in ones and uploads, in the Vault and in Item windows', () =>
   withApp(async (app, dm) => {
     await arena(app, dm)
     await dm.evaluate(
@@ -763,9 +766,9 @@ test('with Animations off the previews are still pictures too, built-in ones and
       },
       [...solidPng(512, 16, MAGENTA, (x) => (x >= 256 ? GREEN : undefined))],
     )
-    const library = await openLibraryTab(dm, 'Textures')
-    const fire = library.getByRole('img', { name: 'Fire texture' })
-    const upload = library.getByRole('img', { name: 'Thunder texture' })
+    const vault = await openVault(dm, 'Marker Textures')
+    const fire = vault.getByRole('img', { name: 'Fire texture' })
+    const upload = vault.getByRole('img', { name: 'Thunder texture' })
     /** How many different pictures a preview shows in 0.9 s of its clock, moved on: more than one whole turn of the upload's two frames. */
     const pictures = async (preview: Locator) => new Set(await overTime(preview, 12, 75, (c) => c.toDataURL())).size
     await expect.poll(() => previewShare(fire, isRed)).toBeGreaterThan(0.3)
@@ -782,12 +785,13 @@ test('with Animations off the previews are still pictures too, built-in ones and
     expect(await picturesLive(upload), 'the upload stands still').toBe(1)
     expect(await previewColour(upload)).toEqual(MAGENTA)
     // A choice still shows, also of one nothing has drawn before.
-    const colour = library.getByLabel('Colour of the texture for Fire')
-    await tryColour(colour, '#35c94a')
-    await expect.poll(() => previewShare(fire, isGreen)).toBeGreaterThan(0.3)
-    await library.getByRole('combobox', { name: 'Texture for Force' }).selectOption('Smoke')
-    await expect.poll(() => previewShare(library.getByRole('img', { name: 'Force texture' }), (p) => Math.max(...p.slice(0, 3)) > 90)).toBeGreaterThan(0.3)
-    if (shots) await library.screenshot({ path: `${shots}/previews-still.png` })
+    const fireWindow = await openTexture(dm, 'Fire')
+    await tryColour(fireWindow.getByLabel('Colour of the texture for Fire'), '#35c94a')
+    await expect.poll(() => previewShare(fireWindow.getByRole('img', { name: 'Fire texture' }), isGreen)).toBeGreaterThan(0.3)
+    await (await openTexture(dm, 'Force')).getByRole('combobox', { name: 'Texture for Force' }).selectOption('Smoke')
+    await openVault(dm, 'Marker Textures')
+    await expect.poll(() => previewShare(vault.getByRole('img', { name: 'Force texture' }), (p) => Math.max(...p.slice(0, 3)) > 90)).toBeGreaterThan(0.3)
+    if (shots) await vault.screenshot({ path: `${shots}/previews-still.png` })
 
     await dm.keyboard.press('Control+Space')
     await dm.getByRole('dialog', { name: 'Search all', exact: true }).getByRole('combobox').fill('Darkness')
@@ -851,8 +855,7 @@ test('Lightning holds a shape and snaps to another at irregular moments, and nev
   withApp(async (app, dm) => {
     const { player, place } = await arena(app, dm)
     await place({ ...fireball, damageType: 'lightning', label: '' })
-    const library = await openLibraryTab(dm, 'Textures')
-    const preview = library.getByRole('img', { name: 'Lightning texture' })
+    const preview = (await openTexture(dm, 'Lightning')).getByRole('img', { name: 'Lightning texture' })
     await expect.poll(() => previewShare(preview, () => true)).toBeGreaterThan(0.1)
     await textureClock([dm, player], 0)
     /** Which pixels of the preview are the white-hot bolt. */
@@ -979,42 +982,35 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     await place({ ...fireball, damageType: 'thunder', label: 'Shatter' })
     const beside = ring(centre, RADIUS + 6)
 
-    const library = await openLibraryTab(dm, 'Textures')
-    const table = library.getByRole('table', { name: 'Marker Textures' })
-    await expect(table.getByRole('row')).toHaveCount(13)
-
-    // Every row: a preview on its dark ground beside its name, nothing overlapping or outside the drawer.
-    const around = (await library.boundingBox())!
-    const fits = () => library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)
-    // Nor at its narrowest does anything stick out sideways.
-    await setLibraryWidth(dm, 280)
-    await expect.poll(async () => (await library.boundingBox())!.width).toBe(280)
-    if (shots) await library.screenshot({ path: `${shots}/textures-tab-narrow.png` })
-    expect(await fits()).toBe(true)
-    await setLibraryWidth(dm, around.width)
-    await expect.poll(async () => (await library.boundingBox())!.width).toBe(around.width)
-    if (shots) await library.screenshot({ path: `${shots}/textures-tab.png` })
-    expect(await fits()).toBe(true)
-    for (const row of await table.getByRole('row').all()) {
-      const boxes = await Promise.all([row.locator('canvas'), row.locator('.name'), row.getByRole('button', { name: 'texture for' }), row.getByRole('combobox'), row.getByRole('button', { name: 'Back to default' })].map(async (l) => (await l.boundingBox())!))
-      expect(boxes[0].width).toBeGreaterThan(80)
-      expect(boxes[0].height).toBeGreaterThan(15)
-      boxes.forEach((box, i) => {
-        expect(box.x).toBeGreaterThanOrEqual(around.x)
-        expect(box.x + box.width).toBeLessThanOrEqual(around.x + around.width)
-        for (const other of boxes.slice(i + 1)) expect(disjoint(box, other)).toBe(true)
-      })
+    // Every row: a preview on its dark ground before its name and what it is, nothing overlapping or outside the Vault, also at its narrowest.
+    const vault = await openVault(dm, 'Marker Textures')
+    const table = vault.getByRole('region', { name: 'Marker Textures' })
+    await expect(table.getByRole('listitem')).toHaveCount(13)
+    for (const width of [380, 280]) {
+      await setItemWindowWidth(dm, vault, width)
+      if (shots) await vault.screenshot({ path: `${shots}/textures-${width}.png` })
+      expect(await vault.locator('.floating-body, .vault-list').evaluateAll((all) => all.every((e) => e.scrollWidth <= e.clientWidth))).toBe(true)
+      const around = await boxOf(vault)
+      for (const row of await table.getByRole('listitem').all()) {
+        const boxes = await Promise.all([row.locator('canvas'), row.locator('.name'), row.locator('.about')].map(boxOf))
+        expect(boxes[0].width).toBeGreaterThan(80)
+        expect(boxes[0].height).toBeGreaterThan(15)
+        boxes.forEach((box, i) => {
+          expect(box.x).toBeGreaterThanOrEqual(around.x)
+          expect(box.x + box.width).toBeLessThanOrEqual(around.x + around.width)
+          for (const other of boxes.slice(i + 1)) expect(disjoint(box, other)).toBe(true)
+        })
+      }
     }
-    const tabs = await Promise.all((await library.getByRole('tab').all()).map(async (t) => (await t.boundingBox())!))
-    // At the usual width all five tabs are on one line.
-    for (const box of tabs) expect(box.y).toBe(tabs[0].y)
-    expect(tabs.at(-1)!.x + tabs.at(-1)!.width).toBeLessThanOrEqual(around.x + around.width)
+    await setItemWindowWidth(dm, vault, 380)
+    await expect(openRow(dm, 'Thunder')).toContainText('Default')
     await expect(table.locator('canvas').first()).toHaveCSS('background-color', 'rgb(28, 31, 38)')
     // Fire's built-in one animates; thunder has a still, plain line in its colour.
     const fire = table.getByRole('img', { name: 'Fire texture' })
     await expect.poll(() => previewShare(fire, isRed), 'its shaders are compiled').toBeGreaterThan(0.3)
     expect((await previewColours(fire)).length).toBeGreaterThan(1)
-    const thunder = table.getByRole('img', { name: 'Thunder texture' })
+    const win = await openTexture(dm, 'Thunder')
+    const thunder = win.getByRole('img', { name: 'Thunder texture' })
     expect(await picturesLive(thunder), 'a still line').toBe(1)
     expect(await previewColours(thunder)).toEqual(['125,107,240'])
     // By now a texture it wrongly had would be drawn, as Fire's is.
@@ -1025,25 +1021,25 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     }
 
     // A file that only looks like a PNG is refused.
-    const upload = table.getByRole('button', { name: 'Upload the texture for Thunder' })
+    const upload = win.getByRole('button', { name: 'Upload the texture for Thunder' })
     const fake = join(folder, 'fake.png')
     writeFileSync(fake, 'GIF89a, really')
     await pickFile(app, fake)
     await upload.click()
-    await expect(library.getByText('A Marker Texture must be a PNG')).toBeVisible()
+    await expect(win.getByText('A Marker Texture must be a PNG')).toBeVisible()
 
     await pickFile(app, sheet)
     await upload.click()
-    const box = library.getByRole('group', { name: 'New texture for Thunder' })
+    const box = win.getByRole('group', { name: 'New texture for Thunder' })
     const frames = box.getByRole('spinbutton', { name: 'Frames' })
     await expect(frames).toHaveValue('1')
     const save = box.getByRole('button', { name: 'Save' })
     await frames.fill('3')
     await expect(box.getByRole('alert')).toHaveText('512 × 16 px does not divide evenly into 3 frames, in a row or a column')
     await expect(save).toBeDisabled()
-    // The refused file's message is gone, and this one wraps inside the drawer.
-    await expect(library.getByText('A Marker Texture must be a PNG')).toBeHidden()
-    expect(await fits()).toBe(true)
+    // The refused file's message is gone, and this one wraps inside the window.
+    await expect(win.getByText('A Marker Texture must be a PNG')).toBeHidden()
+    expect(await fits(win)).toBe(true)
     if (shots) await box.screenshot({ path: `${shots}/textures-uneven.png` })
 
     await frames.fill('2')
@@ -1061,20 +1057,29 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
     await box.getByRole('button', { name: 'A column' }).click()
     await expect.poll(() => previewColour(preview)).toEqual(MAGENTA)
     await box.getByRole('button', { name: 'A row' }).click()
-    const boxAt = (await box.boundingBox())!
-    expect(boxAt.x + boxAt.width).toBeLessThanOrEqual(around.x + around.width)
+    for (const width of [440, 280]) {
+      await toTheRight(dm, win, width)
+      const [boxAt, around] = [await boxOf(box), await boxOf(win)]
+      expect(boxAt.x + boxAt.width).toBeLessThanOrEqual(around.x + around.width)
+      expect(await fits(win)).toBe(true)
+      // Each on one line, also at its narrowest.
+      for (const part of [box.getByRole('button', { name: 'A row' }), box.getByRole('button', { name: 'A column' }), box.getByText('1 for a still')]) expect((await boxOf(part)).height).toBeLessThan(36)
+      if (shots) await win.screenshot({ path: `${shots}/texture-upload-${width}.png` })
+    }
     expect((await preview.boundingBox())!.width).toBeCloseTo(192, 0)
-    if (shots) await library.screenshot({ path: `${shots}/textures-upload-box.png` })
 
     await save.click()
     await expect(box).toBeHidden()
-    await expect(table.getByRole('button', { name: 'Replace the texture for Thunder' })).toBeVisible()
+    await expect(win.getByRole('button', { name: 'Replace the texture for Thunder' })).toBeVisible()
     // An upload looks as it did before there were live textures: 16 px high, and whole.
     await expect(thunder).toHaveCSS('height', '16px')
     await expect(thunder).toHaveCSS('object-fit', 'fill')
     expect((await thunder.boundingBox())!.height).toBeCloseTo(16, 0)
-    await expect(table.getByRole('img', { name: 'Fire texture' })).toHaveCSS('height', '32px')
-    if (shots) await library.screenshot({ path: `${shots}/textures-tab-upload.png` })
+    await openVault(dm, 'Marker Textures')
+    for (const name of ['Fire', 'Thunder']) await expect(table.getByRole('img', { name: `${name} texture` })).toHaveCSS('height', '16px')
+    await expect(openRow(dm, 'Thunder')).toContainText('Your upload')
+    if (shots) await vault.screenshot({ path: `${shots}/textures-upload.png` })
+    await closeVault(dm)
     await showsInTurn(thunder, [MAGENTA, GREEN])
     // Without Send, both frames show in turn along the outline of the marker already placed, on each screen.
     for (const [at, colour] of [[0, MAGENTA], [250, GREEN]] as const) {
@@ -1087,7 +1092,7 @@ test("the DM uploads a sprite sheet for a damage type: it previews, then flicker
       await dm.screenshot({ path: `${shots}/textures-own-dm.png` })
     }
 
-    const back = table.getByRole('button', { name: 'Back to default for Thunder' })
+    const back = win.getByRole('button', { name: 'Back to default for Thunder' })
     await back.click()
     await expect(back).toBeDisabled()
     await untilBoth(beside, (pixels, screen) => expect(drawn(pixels), `a plain line again, ${screen}`).toBe(0))
@@ -1105,9 +1110,10 @@ test("a Spell's own texture beats its damage type's, goes with the Project to a 
     const green = (pixels: number[][]) => pixels.filter((p) => near(p, GREEN)).length
     const onlyGreen = () => untilBoth(beside, (pixels, screen) => expect(green(pixels), `all green, ${screen}`).toBe(beside.length))
 
-    const library = await openLibraryTab(dm, 'Spells')
-    await library.getByRole('button', { name: 'New Spell' }).click()
-    const editor = library.getByRole('form', { name: 'New Spell' })
+    const win = await newItem(dm, 'New Spell')
+    await closeVault(dm)
+    await toTheRight(dm, win, 440)
+    const editor = win.getByRole('form', { name: 'New Spell' })
     await editor.getByRole('textbox', { name: 'Name' }).fill('Green Flames')
     await editor.getByRole('textbox', { name: 'Size in feet' }).fill('15')
     await editor.getByRole('combobox', { name: 'Damage type' }).selectOption('fire')
@@ -1127,7 +1133,7 @@ test("a Spell's own texture beats its damage type's, goes with the Project to a 
     expect(choiceBox.y).toBeGreaterThanOrEqual(damageBox.y + damageBox.height)
     expect(previewBox.y).toBeGreaterThan(choiceBox.y + choiceBox.height)
     expect(durationBox.y).toBeGreaterThanOrEqual(previewBox.y + previewBox.height)
-    if (shots) await library.screenshot({ path: `${shots}/textures-spell-editor.png` })
+    if (shots) await win.screenshot({ path: `${shots}/textures-spell-editor.png` })
     await save.click()
     await expect(editor).toBeHidden()
 
@@ -1145,15 +1151,18 @@ test("a Spell's own texture beats its damage type's, goes with the Project to a 
 
     // Back in the Library that has it: From damage type gives the marker fire's again.
     await useLibrary(app, dm, ownLibrary)
-    await library.getByRole('button', { name: 'Reload Library' }).click()
-    await library.getByRole('button', { name: 'Edit Green Flames' }).click()
-    const edit = library.getByRole('form', { name: 'Edit Green Flames' })
+    await openVault(dm, 'Spells')
+    await reloadLibrary(dm)
+    const card = await editItem(dm, 'Spells', 'Green Flames')
+    await closeVault(dm)
+    await toTheRight(dm, card, 280)
+    const edit = card.getByRole('form', { name: 'Edit Green Flames' })
     await expect(edit.getByRole('button', { name: 'Own' })).toHaveAttribute('aria-pressed', 'true')
     const ownPreview = edit.getByRole('img', { name: 'Its own texture' })
     await expect.poll(() => previewColour(ownPreview)).toEqual(GREEN)
     await expect(ownPreview).toHaveCSS('width', '96px')
     await expect(ownPreview).toHaveCSS('height', '16px')
-    if (shots) await library.screenshot({ path: `${shots}/textures-spell-edit.png` })
+    if (shots) await card.screenshot({ path: `${shots}/textures-spell-edit.png` })
     await edit.getByRole('button', { name: 'From damage type' }).click()
     await edit.getByRole('button', { name: 'Save' }).click()
     await expect.poll(fire).toBeGreaterThan(beside.length * 0.7)
@@ -1191,22 +1200,22 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     await looks('fire', isRed, 'red')
     await plain()
 
-    const library = await openLibraryTab(dm, 'Textures')
-    const texture = (type: string) => library.getByRole('combobox', { name: `Texture for ${type}` })
-    const colour = (type: string) => library.getByLabel(`Colour of the texture for ${type}`)
-    const original = (type: string) => library.getByRole('button', { name: `Original colour for ${type}` })
-    const back = (type: string) => library.getByRole('button', { name: `Back to default for ${type}` })
-    const preview = (type: string) => library.getByRole('img', { name: `${type} texture` })
+    const texture = (type: string) => itemWindow(dm, type).getByRole('combobox', { name: `Texture for ${type}` })
+    const colour = (type: string) => itemWindow(dm, type).getByLabel(`Colour of the texture for ${type}`)
+    const original = (type: string) => itemWindow(dm, type).getByRole('button', { name: `Original colour for ${type}` })
+    const back = (type: string) => itemWindow(dm, type).getByRole('button', { name: `Back to default for ${type}` })
+    const preview = (type: string) => itemWindow(dm, type).getByRole('img', { name: `${type} texture` })
 
     // Every damage type offers all ten, and shows its default; only those with a plain line can choose that.
+    await openTexture(dm, 'Fire')
     await expect(texture('Fire').locator('option')).toHaveText(TEN)
-    await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN])
-    await expect(library.getByRole('combobox')).toHaveCount(13)
     await expect(texture('Fire').locator('option:checked')).toHaveText('Fire')
-    await expect(texture('Thunder').locator('option:checked')).toHaveText('Plain line')
     await expect(colour('Fire')).toBeVisible()
-    await expect(colour('Thunder')).toHaveCount(0)
     await expect(back('Fire')).toBeDisabled()
+    const win = await openTexture(dm, 'Thunder')
+    await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN])
+    await expect(texture('Thunder').locator('option:checked')).toHaveText('Plain line')
+    await expect(colour('Thunder')).toHaveCount(0)
 
     await texture('Thunder').selectOption('Fire')
     await looks('thunder', isRed, 'in flames')
@@ -1222,22 +1231,18 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     await looks('fire', isRed, 'red still')
     await expect(original('Thunder')).toBeEnabled()
     if (shots) {
-      await library.screenshot({ path: `${shots}/built-in-choice-tab.png` })
       await player.screenshot({ path: `${shots}/built-in-choice-player.png` })
       await dm.screenshot({ path: `${shots}/built-in-choice-dm.png` })
     }
 
-    // The controls are under the name, in the Theme's colours, beside nothing they overlap, also in a narrow drawer.
-    await expect(texture('Thunder')).toHaveCSS('background-color', await inputBackground(library))
-    const width = (await library.boundingBox())!.width
-    for (const w of [280, width]) {
-      await setLibraryWidth(dm, w)
-      await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
-      if (shots) await library.screenshot({ path: `${shots}/built-in-choice-tab-${w}.png` })
-      expect(await library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
-      const row = library.getByRole('row').filter({ has: dm.getByRole('combobox', { name: 'Texture for Thunder' }) })
-      const boxes = await Promise.all([preview('Thunder'), texture('Thunder'), colour('Thunder'), original('Thunder'), row.getByRole('button', { name: 'Upload the texture' }), back('Thunder')].map(async (l) => (await l.boundingBox())!))
-      const [outer, name] = [(await library.boundingBox())!, (await row.locator('.name').boundingBox())!]
+    // The controls are under the name and the preview, in the Theme's colours, beside nothing they overlap, also in a narrow window.
+    await expect(texture('Thunder')).toHaveCSS('background-color', await inputBackground(win))
+    for (const w of [440, 280]) {
+      await toTheRight(dm, win, w)
+      if (shots) await win.screenshot({ path: `${shots}/built-in-choice-${w}.png` })
+      expect(await fits(win)).toBe(true)
+      const boxes = await Promise.all([preview('Thunder'), texture('Thunder'), colour('Thunder'), original('Thunder'), win.getByRole('button', { name: 'Upload the texture' }), back('Thunder')].map(boxOf))
+      const [outer, name] = [await boxOf(win), await boxOf(win.getByRole('heading', { name: 'Thunder' }))]
       boxes.forEach((box, i) => {
         expect(box.width).toBeGreaterThan(18)
         expect(box.height).toBeGreaterThan(15)
@@ -1247,10 +1252,14 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
       })
       for (const box of boxes.slice(1, 4)) {
         expect(box.y).toBeGreaterThanOrEqual(name.y + name.height)
-        // On one line at the usual width; the narrowest drawer wraps them.
-        if (w === width) expect(Math.abs(box.y + box.height / 2 - boxes[1].y - boxes[1].height / 2)).toBeLessThan(2)
+        // On one line where there is room; the narrowest window may wrap them.
+        if (w === 440) expect(Math.abs(box.y + box.height / 2 - boxes[1].y - boxes[1].height / 2)).toBeLessThan(2)
       }
     }
+    // Its row in the Vault says what it is now.
+    await openVault(dm, 'Marker Textures')
+    await expect(openRow(dm, 'Thunder')).toContainText('Fire, your colour')
+    await closeVault(dm)
 
     // Another texture keeps the colour, and Original takes only that off.
     await texture('Thunder').selectOption('Poison')
@@ -1261,6 +1270,7 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     await looks('thunder', isRed, 'in its original colour')
 
     // A damage type with a texture of its own: recoloured, then its original colour, which is its default again.
+    await openTexture(dm, 'Fire')
     await colour('Fire').fill('#35c94a')
     await looks('fire', isGreen, 'green')
     await original('Fire').click()
@@ -1273,14 +1283,15 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     await expect(texture('Fire').locator('option:checked')).toHaveText('Fire')
 
     // An upload takes its place, in no colour but its own; a built-in one can take it back.
+    await openTexture(dm, 'Thunder')
     await pickFile(app, still)
-    await library.getByRole('button', { name: 'Upload the texture for Thunder' }).click()
-    await library.getByRole('group', { name: 'New texture for Thunder' }).getByRole('button', { name: 'Save' }).click()
+    await win.getByRole('button', { name: 'Upload the texture for Thunder' }).click()
+    await win.getByRole('group', { name: 'New texture for Thunder' }).getByRole('button', { name: 'Save' }).click()
     await expect(texture('Thunder').locator('option:checked')).toHaveText('Your upload')
     await expect(colour('Thunder')).toHaveCount(0)
     await expect(original('Thunder')).toHaveCount(0)
     await untilBoth(ring(centre, RADIUS + 6), (pixels, screen) => expect(pixels.filter((p) => near(p, MAGENTA)).length, `the upload is drawn, ${screen}`).toBeGreaterThan(20))
-    if (shots) await library.screenshot({ path: `${shots}/built-in-choice-upload.png` })
+    if (shots) await win.screenshot({ path: `${shots}/built-in-choice-upload.png` })
     await texture('Thunder').selectOption('Fire')
     await looks('thunder', isRed, 'in flames')
     await expect(texture('Thunder').locator('option')).toHaveText(['Plain line', ...TEN, 'Your upload'])
@@ -1290,12 +1301,33 @@ test('the DM chooses a built-in Marker Texture and a colour for a damage type, s
     await expect(texture('Thunder').locator('option:checked')).toHaveText('Plain line')
   }))
 
-/** The Library drawer, opened on one of its tabs. */
-async function openLibraryTab(dm: Page, tab: 'Spells' | 'Textures') {
-  const library = await openLibrary(dm)
-  await library.getByRole('tab', { name: tab }).click()
-  return library
+/** Puts an Item window `width` px wide at the right edge of the DM View, off the markers. */
+async function toTheRight(dm: Page, win: Locator, width: number) {
+  const to = async (x: number) => {
+    const [at, bar] = [await boxOf(win), await boxOf(win.locator('.item-window-title'))]
+    await dm.mouse.move(bar.x + 5, bar.y + 5)
+    await dm.mouse.down()
+    await dm.mouse.move(bar.x + 5 + x - at.x, bar.y + 5, { steps: 4 })
+    await dm.mouse.up()
+    await expect.poll(async () => (await boxOf(win)).x).toBe(x)
+  }
+  // To the left first: it can't grow past the edge.
+  await to(20)
+  await setItemWindowWidth(dm, win, width)
+  await to((await dm.evaluate(() => innerWidth)) - width)
 }
+/** Opens a damage type's Marker Texture from the Vault in the Reading window, at the right edge with the Vault closed again. */
+async function openTexture(dm: Page, type: string) {
+  await openVault(dm, 'Marker Textures')
+  await openRow(dm, type).click()
+  const win = itemWindow(dm, type)
+  await expect(win).toBeVisible()
+  await closeVault(dm)
+  await toTheRight(dm, win, 280)
+  return win
+}
+/** Whether nothing in an Item window sticks out sideways. */
+const fits = (win: Locator) => win.locator('.item-window-body').evaluate((e) => e.scrollWidth <= e.clientWidth)
 
 /** The Spell editor's texture controls. */
 const spellTexture = (editor: Locator) => ({
@@ -1311,10 +1343,9 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
   withApp(async (app, dm) => {
     const { player, place, untilBoth } = await arena(app, dm)
     const others = { x: 840, y: 315 }
-    const library = await openLibraryTab(dm, 'Spells')
-    const width = (await library.boundingBox())!.width
-    await library.getByRole('button', { name: 'New Spell' }).click()
-    const editor = library.getByRole('form', { name: 'New Spell' })
+    const win = await newItem(dm, 'New Spell')
+    await closeVault(dm)
+    const editor = win.getByRole('form', { name: 'New Spell' })
     await editor.getByRole('textbox', { name: 'Name' }).fill('Green Boom')
     await editor.getByRole('textbox', { name: 'Size in feet' }).fill('15')
     await editor.getByRole('combobox', { name: 'Damage type' }).selectOption('thunder')
@@ -1340,15 +1371,14 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
     await closePicker(colour)
     await expect(original).toBeEnabled()
 
-    // The controls and the preview, between the choice and Duration, at the usual width and the narrowest.
-    for (const w of [280, width]) {
-      await setLibraryWidth(dm, w)
-      await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
+    // The controls and the preview, between the choice and Duration, with room and at the narrowest.
+    for (const w of [440, 280]) {
+      await toTheRight(dm, win, w)
       await choice('Built-in').scrollIntoViewIfNeeded()
-      if (shots) await library.screenshot({ path: `${shots}/spell-built-in-editor-${w}.png` })
-      expect(await library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+      if (shots) await win.screenshot({ path: `${shots}/spell-built-in-editor-${w}.png` })
+      expect(await fits(win)).toBe(true)
       const box = async (l: Locator) => (await l.boundingBox())!
-      const [outer, group, duration] = await Promise.all([box(library), box(editor.getByRole('group', { name: 'Texture' })), box(editor.getByRole('textbox', { name: 'Duration' }))])
+      const [outer, group, duration] = await Promise.all([box(win), box(editor.getByRole('group', { name: 'Texture' })), box(editor.getByRole('textbox', { name: 'Duration' }))])
       const choices = await Promise.all((['From damage type', 'Built-in', 'Own'] as const).map((name) => box(choice(name))))
       const controls = await Promise.all([preview, texture, colour, original].map(box))
       for (const boxes of [choices, controls]) {
@@ -1364,11 +1394,11 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
         expect(b.y).toBeGreaterThanOrEqual(group.y + group.height)
         expect(b.y + b.height).toBeLessThanOrEqual(duration.y)
       }
-      // Not squeezed: every choice's words are on one line, and at the usual width so are the choices.
+      // Not squeezed: every choice's words are on one line, and with room so are the choices.
       for (const b of choices) expect(b.height).toBeLessThan(32)
-      if (w === width) for (const b of choices) expect(b.y).toBe(choices[0].y)
+      if (w === 440) for (const b of choices) expect(b.y).toBe(choices[0].y)
     }
-    await expect(texture).toHaveCSS('background-color', await inputBackground(library))
+    await expect(texture).toHaveCSS('background-color', await inputBackground(win))
     const background = (l: Locator) => l.evaluate((e) => getComputedStyle(e).backgroundColor)
     expect(await background(choice('Built-in'))).not.toBe(await background(choice('Own')))
 
@@ -1382,8 +1412,7 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
     await save.click()
     await expect(editor).toBeHidden()
 
-    // At its usual width the Library covers the right marker on a 1920x1080 screen.
-    await setLibraryWidth(dm, 280)
+    await itemWindow(dm, 'Green Boom').getByRole('button', { name: 'Close' }).click()
     // Two markers of the Spell, and one that only shares its damage type.
     await place({ ...fireball, damageType: 'thunder', spellId: 'green-boom', label: '' })
     await place({ ...fireball, origin: others, sizeFt: 10, damageType: 'thunder', spellId: 'green-boom', label: '' })
@@ -1403,11 +1432,14 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
     const ownLibrary = await toAnotherComputer(app, dm, async () => void (await plain(beside)))
     await green()
     await useLibrary(app, dm, ownLibrary)
-    await library.getByRole('button', { name: 'Reload Library' }).click()
+    await openVault(dm, 'Spells')
+    await reloadLibrary(dm)
 
     // Opened again it shows what was chosen, and From damage type takes that off.
-    await library.getByRole('button', { name: 'Edit Green Boom' }).click()
-    const edit = library.getByRole('form', { name: 'Edit Green Boom' })
+    const card = await editItem(dm, 'Spells', 'Green Boom')
+    await closeVault(dm)
+    await toTheRight(dm, card, 280)
+    const edit = card.getByRole('form', { name: 'Edit Green Boom' })
     const saved = spellTexture(edit)
     await expect(saved.choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
     await expect(saved.texture.locator('option:checked')).toHaveText('Fire')
@@ -1422,11 +1454,11 @@ test("a Spell's built-in Marker Texture and colour beat its damage type's on eve
 test('Darkness and Fog Cloud have their own textures as they come, and a Library copy of one starts with it, on both screens', () =>
   withApp(async (app, dm) => {
     const { player, moveTo, untilBoth } = await arena(app, dm)
-    const library = await openLibraryTab(dm, 'Spells')
     const at = { x: 560, y: 315 }
     const placeSpell = async (name: string) => {
-      await library.getByRole('searchbox', { name: 'Spell search' }).fill(name)
-      await library.getByRole('button', { name: `Place ${name}`, exact: true }).click()
+      await openVault(dm, 'Spells')
+      await vaultSearch(dm).fill(name)
+      await vaultPlace(dm, name).click()
       await moveTo(at.x, at.y, 3)
       await dm.mouse.down()
       await dm.mouse.up()
@@ -1482,17 +1514,17 @@ test('Darkness and Fog Cloud have their own textures as they come, and a Library
     await expect(win).toBeHidden()
 
     // Editing the built-in Spell makes a copy, which has its texture until the DM changes it.
-    await library.getByRole('list', { name: 'Spells' }).getByText('Fog Cloud', { exact: true }).click()
-    await library.getByRole('button', { name: 'Edit Fog Cloud' }).click()
-    const editor = library.getByRole('form', { name: 'Edit Fog Cloud' })
+    const card = await editItem(dm, 'Spells', 'Fog Cloud')
+    const editor = card.getByRole('form', { name: 'Edit Fog Cloud' })
     const { choice, texture, colour, original, save } = spellTexture(editor)
     await expect(choice('Built-in')).toHaveAttribute('aria-pressed', 'true')
     await expect(texture.locator('option:checked')).toHaveText('Smoke')
     await expect(original).toBeDisabled()
     await colour.fill('#c92a2a')
-    if (shots) await library.screenshot({ path: `${shots}/spell-default-copy.png` })
+    if (shots) await card.screenshot({ path: `${shots}/spell-default-copy.png` })
     await save.click()
     await expect(editor).toBeHidden()
+    await card.getByRole('button', { name: 'Close' }).click()
     await placeSpell('Fog Cloud')
     await looks(4 * SQUARE, ([r, g, b]) => r > g + 40 && r > b + 40, 'red smoke')
     await filled([0xc9, 0x2a, 0x2a], "the texture's picked colour, before the Theme's")
@@ -1639,12 +1671,12 @@ test('an upload is kept while a built-in texture is chosen, also after a restart
   const sheet = join(folder, 'still.png')
   writeFileSync(sheet, solidPng(64, 16, MAGENTA))
   const uploads = () => readdirSync(join(libraryFolder, 'marker-textures'))
-  const tab = (library: Locator) => ({
-    texture: library.getByRole('combobox', { name: 'Texture for Thunder' }),
-    colour: library.getByLabel('Colour of the texture for Thunder'),
-    back: library.getByRole('button', { name: 'Back to default for Thunder' }),
-    preview: library.getByRole('img', { name: 'Thunder texture' }),
-    replace: library.getByRole('button', { name: 'Replace the texture for Thunder' }),
+  const parts = (win: Locator) => ({
+    texture: win.getByRole('combobox', { name: 'Texture for Thunder' }),
+    colour: win.getByLabel('Colour of the texture for Thunder'),
+    back: win.getByRole('button', { name: 'Back to default for Thunder' }),
+    preview: win.getByRole('img', { name: 'Thunder texture' }),
+    replace: win.getByRole('button', { name: 'Replace the texture for Thunder' }),
   })
   const start = async (app: ElectronApplication, dm: Page) => {
     const { player, place, untilBoth } = await arena(app, dm)
@@ -1659,11 +1691,11 @@ test('an upload is kept while a built-in texture is chosen, also after a restart
     await withApp(async (app, dm) => {
       await useLibrary(app, dm, libraryFolder)
       const { magenta, red } = await start(app, dm)
-      const library = await openLibraryTab(dm, 'Textures')
-      const { texture, back, replace } = tab(library)
+      const win = await openTexture(dm, 'Thunder')
+      const { texture, back, replace } = parts(win)
       await pickFile(app, sheet)
-      await library.getByRole('button', { name: 'Upload the texture for Thunder' }).click()
-      await library.getByRole('group', { name: 'New texture for Thunder' }).getByRole('button', { name: 'Save' }).click()
+      await win.getByRole('button', { name: 'Upload the texture for Thunder' }).click()
+      await win.getByRole('group', { name: 'New texture for Thunder' }).getByRole('button', { name: 'Save' }).click()
       await magenta(true)
 
       await texture.selectOption('Fire')
@@ -1678,31 +1710,29 @@ test('an upload is kept while a built-in texture is chosen, also after a restart
       await expect(back).toBeEnabled()
       await magenta(false)
       await texture.selectOption('Fire')
-      await tab(library).colour.fill('#35c94a')
-      await expect(library.getByRole('button', { name: 'Original colour for Thunder' })).toBeEnabled()
+      await parts(win).colour.fill('#35c94a')
+      await expect(win.getByRole('button', { name: 'Original colour for Thunder' })).toBeEnabled()
       expect(uploads()).toHaveLength(1)
     }, userData)
 
     await withApp(async (app, dm) => {
       const { player, magenta } = await start(app, dm)
-      const library = await openLibraryTab(dm, 'Textures')
-      const { texture, colour, back, preview, replace } = tab(library)
+      const win = await openTexture(dm, 'Thunder')
+      const { texture, colour, back, preview, replace } = parts(win)
       await expect(texture.locator('option:checked')).toHaveText('Fire')
       await expect(colour).toHaveValue('#35c94a')
       const kept = texture.locator('option', { hasText: 'Your upload' })
       await expect(kept).toBeEnabled()
       await expect.poll(() => previewShare(preview, isGreen)).toBeGreaterThan(0.3)
 
-      // The row with a kept upload has the controls of any other, in the Theme's colours, side by side, also in a narrow drawer.
-      await expect(texture).toHaveCSS('background-color', await inputBackground(library))
-      const width = (await library.boundingBox())!.width
-      for (const w of [280, width]) {
-        await setLibraryWidth(dm, w)
-        await expect.poll(async () => (await library.boundingBox())!.width).toBe(w)
+      // One with a kept upload has the controls of any other, in the Theme's colours, side by side, also in a narrow window.
+      await expect(texture).toHaveCSS('background-color', await inputBackground(win))
+      for (const w of [440, 280]) {
+        await toTheRight(dm, win, w)
         await texture.scrollIntoViewIfNeeded()
-        if (shots) await library.screenshot({ path: `${shots}/kept-upload-${w}.png` })
-        expect(await library.locator('.library-body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
-        const outer = (await library.boundingBox())!
+        if (shots) await win.screenshot({ path: `${shots}/kept-upload-${w}.png` })
+        expect(await fits(win)).toBe(true)
+        const outer = (await win.boundingBox())!
         const boxes = await Promise.all([preview, texture, colour, replace, back].map(async (l) => (await l.boundingBox())!))
         boxes.forEach((box, i) => {
           expect(box.width).toBeGreaterThan(18)
@@ -1719,7 +1749,7 @@ test('an upload is kept while a built-in texture is chosen, also after a restart
       await expect(colour).toHaveCount(0)
       await expect.poll(() => previewColour(preview)).toEqual(MAGENTA)
       if (shots) {
-        await library.screenshot({ path: `${shots}/kept-upload-chosen.png` })
+        await win.screenshot({ path: `${shots}/kept-upload-chosen.png` })
         await player.screenshot({ path: `${shots}/kept-upload-player.png` })
         await dm.screenshot({ path: `${shots}/kept-upload-dm.png` })
       }
@@ -1728,7 +1758,7 @@ test('an upload is kept while a built-in texture is chosen, also after a restart
       await back.click()
       await expect(texture.locator('option')).toHaveText(['Plain line', ...TEN])
       await expect(back).toBeDisabled()
-      await expect(library.getByRole('button', { name: 'Upload the texture for Thunder' })).toBeVisible()
+      await expect(win.getByRole('button', { name: 'Upload the texture for Thunder' })).toBeVisible()
       await magenta(false)
       expect(uploads()).toEqual([])
     }, userData)
@@ -1743,7 +1773,7 @@ test('a default put back stays when the DM opens an older Project with another c
     const sheet = join(folder, 'still.png')
     writeFileSync(sheet, solidPng(64, 16, MAGENTA))
     const { place, untilBoth } = await arena(app, dm)
-    // Clear of the Library, which opens over the right of the Map.
+    // Clear of what opens over the right of the Map.
     const others = { x: 770, y: 315 }
     const spell = { name: 'Boom', shape: 'sphere' as const, size: 15, damageType: 'force' as const }
     await dm.evaluate(
@@ -1786,30 +1816,28 @@ test('a default put back stays when the DM opens an older Project with another c
       await dm.getByRole('button', { name: /^Send/ }).click()
     }
 
-    const library = await openLibraryTab(dm, 'Textures')
-    // At its usual width it covers the Spell's marker on a 1920x1080 screen.
-    await setLibraryWidth(dm, 280)
-    await library.getByRole('button', { name: 'Reload Library' }).click()
-    const back = library.getByRole('button', { name: 'Back to default for Thunder' })
-    const edit = library.getByRole('form', { name: 'Edit Boom' })
+    /** Reads the Library again, as the DM does after changing library.json. */
+    const reread = async () => (await openVault(dm, 'Spells'), await reloadLibrary(dm), await closeVault(dm))
+    await reread()
+    const boom = itemWindow(dm, 'Boom')
+    const edit = boom.getByRole('form', { name: 'Edit Boom' })
     const { choice, preview, save } = spellTexture(edit)
-    const editSpell = async () => {
-      // By way of another tab, so no Spell is selected yet.
-      await library.getByRole('tab', { name: 'Textures' }).click()
-      await library.getByRole('tab', { name: 'Spells' }).click()
-      await library.getByRole('list', { name: 'Spells' }).getByText('Boom', { exact: true }).click()
-      await library.getByRole('button', { name: 'Edit Boom' }).click()
+    const editSpell = async () => (await editItem(dm, 'Spells', 'Boom'), await closeVault(dm))
+    /** Saves the Spell and closes its window, off the markers. */
+    const saveSpell = async () => {
+      await save.click()
+      await expect(edit).toBeHidden()
+      await boom.getByRole('button', { name: 'Close' }).click()
     }
-    /** Puts both back in the drawer, which shows what is drawn now, whoever chose it. */
+    /** Puts both back in their Item windows, which show what is drawn now, whoever chose it. */
     const putBack = async () => {
-      await library.getByRole('tab', { name: 'Textures' }).click()
+      const back = (await openTexture(dm, 'Thunder')).getByRole('button', { name: 'Back to default for Thunder' })
       await back.click()
       await expect(back).toBeDisabled()
       await editSpell()
       await expect(choice('Own')).toHaveAttribute('aria-pressed', 'true')
       await choice('From damage type').click()
-      await save.click()
-      await expect(edit).toBeHidden()
+      await saveSpell()
       await shows('plain', 'plain')
     }
     await putBack()
@@ -1819,7 +1847,7 @@ test('a default put back stays when the DM opens an older Project with another c
     // A Library with the Spell, but which never had a choice.
     await useLibrary(app, dm)
     await dm.evaluate((spell) => window.dndSplitter.library({ type: 'createSpell', spell }), spell)
-    await library.getByRole('button', { name: 'Reload Library' }).click()
+    await reread()
     await openOlder()
     await shows('green', 'magenta')
 
@@ -1827,10 +1855,9 @@ test('a default put back stays when the DM opens an older Project with another c
     await editSpell()
     await expect(choice('Own')).toHaveAttribute('aria-pressed', 'true')
     await expect.poll(() => previewColour(preview)).toEqual(MAGENTA)
-    if (shots) await library.screenshot({ path: `${shots}/project-only-spell.png` })
+    if (shots) await boom.screenshot({ path: `${shots}/project-only-spell.png` })
     await edit.getByRole('textbox', { name: 'Duration' }).fill('1 minute')
-    await save.click()
-    await expect(edit).toBeHidden()
+    await saveSpell()
     await shows('green', 'magenta')
 
     // Put back there too, it sticks.
@@ -1841,7 +1868,7 @@ test('a default put back stays when the DM opens an older Project with another c
     // The Spell editor in an Item window does the same, with another Library that never had a choice.
     await useLibrary(app, dm)
     await dm.evaluate((spell) => window.dndSplitter.library({ type: 'createSpell', spell }), spell)
-    await library.getByRole('button', { name: 'Reload Library' }).click()
+    await reread()
     await openOlder()
     await shows('green', 'magenta')
     await dm.keyboard.press('Control+Space')
@@ -1969,17 +1996,16 @@ test("a Spell's own picked colour fills its markers nobody coloured, over its da
     }, BLUE)
 
     // Two of the Spell, placed as the DM does, and one that only shares its damage type.
-    const library = await openLibraryTab(dm, 'Spells')
+    await openVault(dm, 'Spells')
     for (const [i, p] of [at.spell, at.coloured].entries()) {
-      await library.getByRole('searchbox', { name: 'Spell search' }).fill('Green Boom')
-      await library.getByRole('button', { name: 'Place Green Boom', exact: true }).click()
+      await vaultSearch(dm).fill('Green Boom')
+      await vaultPlace(dm, 'Green Boom').click()
       await moveTo(p.x, p.y, 3)
       await dm.mouse.down()
       await dm.mouse.up()
       await expect.poll(() => player.evaluate(() => window.__playerModel!.effectMarkers.filter((m) => m.placedAt !== undefined).length)).toBe(i + 1)
     }
-    await closeLibrary(dm)
-    await expect(library).toBeHidden()
+    await closeVault(dm)
     await place({ kind: 'sphere', origin: at.other, sizeFt: 10, damageType: 'thunder', label: '' })
 
     /** The fill in the middle, 20% over the Map (60, 90, 60). */

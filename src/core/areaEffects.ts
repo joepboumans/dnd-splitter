@@ -179,7 +179,7 @@ export interface CatalogueSpell extends Spell {
  * The built-in SRD 5.1 (2014) area spells. Their ids start with "srd:", which an id made from a name never does. The
  * table writes a concentration spell's duration as "Up to 1 minute", so that is what marks it as one.
  */
-/** The Source a built-in Spell shows, in the Library drawer and its Spells filters (ADR-0031). */
+/** The Source a built-in Spell shows, in the Vault and its Spells filters (ADR-0031). */
 export const SRD_SOURCE = 'SRD 5.1 (built-in)'
 
 /** By id: the built-in Spells whose look no damage type gives (#452). */

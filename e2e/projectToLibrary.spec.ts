@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openLibrary } from './dmPanels'
+import { Session } from '../src/core'
+import { openVault, vaultRow } from './dmPanels'
 import { withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -40,10 +41,12 @@ test('opening a Project adds its Stat Blocks to the Library, and a clash asks in
         dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
       }, project)
       await dm.evaluate(() => window.dndSplitter.saveProjectAs())
-      // The Library drawer is open while the Project opens: it shows what was added without reopening.
-      const drawer = await openLibrary(dm)
-      await expect(drawer.getByText('Goblin', { exact: true })).toBeVisible()
-      await expect(drawer.getByText('Zaso Bogheart')).toHaveCount(0)
+      // The Vault is open while the Project opens: it shows what was added without reopening. A Project brings back its own
+      // windows (#401), so the Vault must be open in its file first, which autosaves a moment after the DM opens it.
+      await openVault(dm, 'Stat Blocks')
+      await expect(vaultRow(dm, 'Goblin')).toBeVisible()
+      await expect(vaultRow(dm, 'Zaso Bogheart')).toHaveCount(0)
+      await expect.poll(() => Session.load(new Uint8Array(readFileSync(project))).dmModel().windowArrangement.vault.open).toBe(true)
 
       await dm.evaluate(() => window.dndSplitter.openProject())
       const added = dm.getByRole('status').filter({ hasText: 'Added 1 Stat Block from Crypt to the Library' })
@@ -51,7 +54,7 @@ test('opening a Project adds its Stat Blocks to the Library, and a clash asks in
       const resolve = dm.getByRole('dialog', { name: 'Resolve duplicates' })
       await expect(resolve).toBeVisible()
       await expect(resolve.getByText('Crypt has 2 items named like one in the Library but different.')).toBeVisible()
-      await expect(drawer.getByText('Zaso Bogheart')).toBeVisible()
+      await expect(vaultRow(dm, 'Zaso Bogheart')).toBeVisible()
 
       // Looks: the two versions side by side, not overlapping, inside the window, each with its Token Image; Keep both is picked and looks it.
       const library = resolve.getByRole('region', { name: 'In the Library' }).first()
@@ -111,7 +114,7 @@ test('opening a Project adds its Stat Blocks to the Library, and a clash asks in
           ['Zaso Bogheart', 'Project · Crypt'],
           ['Goblin (copy)', 'Project · Crypt'],
         ])
-      await expect(drawer.getByText('Goblin (copy)')).toBeVisible()
+      await expect(vaultRow(dm, 'Goblin (copy)')).toBeVisible()
 
       // Search all finds the monster that was only in the Combat Tracker.
       await dm.keyboard.press('Control+Space')

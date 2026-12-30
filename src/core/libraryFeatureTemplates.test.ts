@@ -36,6 +36,8 @@ describe('a Feature keeps its Feature Template', () => {
 
 const bite = { name: 'Bite', section: 'actions', template: 'Melee Weapon Attack: {atk:str} to hit. Hit: {dmg:1d8+str} piercing damage.' }
 
+const idOf = (json: string, name: string) => readFeatureTemplates(json).templates.find((t) => t.name === name)!.id
+
 describe("the Library's own Feature Templates", () => {
   it('reads none from a Library without a featureTemplates list', () => {
     expect(readFeatureTemplates(library({}))).toEqual({ templates: [], errors: [] })
@@ -56,8 +58,8 @@ describe("the Library's own Feature Templates", () => {
     const { templates, errors } = readFeatureTemplates(json)
 
     expect(templates).toEqual([
-      { index: 0, ...bite },
-      { index: 1, name: 'Breath', section: 'actions', template: 'DC {dc:con}', effect: { shape: 'cone', size: 15, damageType: 'fire' } },
+      { index: 0, id: '["Bite","actions","Melee Weapon Attack: {atk:str} to hit. Hit: {dmg:1d8+str} piercing damage."]', ...bite },
+      { index: 1, id: '["Breath","actions","DC {dc:con}",{"shape":"cone","size":15,"damageType":"fire"}]', name: 'Breath', section: 'actions', template: 'DC {dc:con}', effect: { shape: 'cone', size: 15, damageType: 'fire' } },
     ])
     expect(errors.map((e) => [e.index, e.message])).toEqual([
       [2, '"section" must be one of traits, actions, bonusActions, reactions, legendaryActions, lairActions'],
@@ -77,15 +79,29 @@ describe("the Library's own Feature Templates", () => {
     const added = addFeatureTemplate(start, { name: ' Claw ', section: 'actions', template: '{dmg:1d6+str}' })
     expect(readFeatureTemplates(added).templates.map((t) => t.name)).toEqual(['Bite', 'Claw'])
 
-    const edited = updateFeatureTemplate(added, 0, { ...bite, template: '{dmg:2d8+str}' })
+    const edited = updateFeatureTemplate(added, idOf(added, 'Bite'), { ...bite, template: '{dmg:2d8+str}' })
     expect(JSON.parse(edited).featureTemplates[0]).toEqual({ ...bite, template: '{dmg:2d8+str}', note: 'mine' })
 
-    const deleted = deleteFeatureTemplate(edited, 0)
+    const deleted = deleteFeatureTemplate(edited, idOf(edited, 'Bite'))
     expect(JSON.parse(deleted)).toEqual({ schemaVersion: 1, statBlocks: [goblin], featureTemplates: [{ name: 'Claw', section: 'actions', template: '{dmg:1d6+str}' }], other: 1 })
   })
 
   it('refuses an invalid template, writing nothing', () => {
     expect(() => addFeatureTemplate(library({}), { name: 'X', section: 'actions', template: '{atk}' })).toThrow('"{atk}" needs an ability')
-    expect(() => updateFeatureTemplate(library({ featureTemplates: [bite] }), 3, bite)).toThrow('No Feature Template at 3')
+  })
+
+  it('edits and deletes the one it was given, wherever that is by now, and never another in its place', () => {
+    const claw = { ...bite, name: 'Claw' }
+    const before = library({ featureTemplates: [bite, claw] })
+    const id = idOf(before, 'Bite')
+    const moved = library({ featureTemplates: [claw, 'odd', bite] })
+    expect(JSON.parse(updateFeatureTemplate(moved, id, { ...bite, name: 'Big Bite' })).featureTemplates).toEqual([claw, 'odd', { ...bite, name: 'Big Bite' }])
+    expect(JSON.parse(deleteFeatureTemplate(moved, id)).featureTemplates).toEqual([claw, 'odd'])
+
+    // Taken out, or written differently: refused, naming it.
+    for (const left of [[claw], [{ ...bite, template: 'Hit.' }, claw]]) {
+      expect(() => updateFeatureTemplate(library({ featureTemplates: left }), id, bite)).toThrow('library.json no longer has "Bite" as it was here')
+      expect(() => deleteFeatureTemplate(library({ featureTemplates: left }), id)).toThrow('library.json no longer has "Bite" as it was here')
+    }
   })
 })

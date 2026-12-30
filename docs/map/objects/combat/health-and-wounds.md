@@ -26,8 +26,8 @@ Token's Health from players (`healthHidden`). Only monsters have HP: players tra
 - Commands: `changeHp`, `setHp` (undo on the Token's Map), `setHealthHidden`.
 - Wounds: `sentHealthMark` / `healthMark`; drawn by `src/renderer/src/render/wounds.ts` and `woundArt.ts`.
 
-Citations: `src/core/combat.ts:284`, `:290`, `:297`, `:308`, `:319`; `src/core/session/state.ts:167`, `:253`, `:391`;
-`src/core/session/combat.ts:256`, `:270`; `src/core/session/combatViews.ts:179`, `:240`; `src/core/session/index.ts:206`, `:829`.
+Citations: `src/core/combat.ts:284`, `:290`, `:297`, `:308`, `:319`; `src/core/session/state.ts:173`, `:259`, `:397`;
+`src/core/session/combat.ts:256`, `:270`; `src/core/session/combatViews.ts:179`, `:242`; `src/core/session/index.ts:206`, `:829`.
 
 ## Connected to
 

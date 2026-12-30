@@ -59,7 +59,7 @@ describe('the Spell search caster', () => {
 })
 
 describe('placing a Spell from the Spell search', () => {
-  it('remembers whichever tool was active when Place was pressed in the Library drawer', () => {
+  it('remembers whichever tool was active when Place was pressed in the Vault', () => {
     const fireball = spellCatalogue().find((s) => s.name === 'Fireball')!
     expect(pickSpell(fireball, null, 'select').returnTo).toBe('select')
     expect(afterEscape('area', pickSpell(fireball, 'token-mage', 'select'), selectToken('token-mage'))).toEqual({ tool: 'select', selection: selectToken('token-mage') })

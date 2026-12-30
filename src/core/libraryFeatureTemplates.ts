@@ -5,7 +5,7 @@
  */
 import type { FeatureEffect } from './areaEffects'
 import { templateProblem } from './templatePlaceholders'
-import { FEATURE_SECTIONS, isRecord, parseLibrary, readEffect, type FeatureSection, type LibraryEntryError } from './library'
+import { FEATURE_SECTIONS, isRecord, LIBRARY_FILE, parseLibrary, readEffect, type FeatureSection, type LibraryEntryError } from './library'
 
 /** One of the DM's own Feature Templates, offered first for its `section` by "Add from Library…". */
 export interface FeatureTemplate {
@@ -15,10 +15,19 @@ export interface FeatureTemplate {
   effect?: FeatureEffect
 }
 
-/** A Feature Template as loaded, with its position in the file's list, by which it is edited and deleted. */
+/** A Feature Template as loaded. */
 export interface LibraryFeatureTemplate extends FeatureTemplate {
+  /** Its position in the file's list, which another program can change. */
   index: number
+  /** What it is edited and deleted by: made of all it says, so it never names another one (`featureTemplateId`). */
+  id: string
 }
+
+/** The file keeps no ids for them, so one is known by what it says; two that say the same are the same. */
+export const featureTemplateId = ({ name, section, template, effect }: FeatureTemplate): string => JSON.stringify([name, section, template, ...(effect ? [effect] : [])])
+
+/** The name of the Feature Template with `id`, also of one that is gone. */
+export const nameOfFeatureTemplateId = (id: string): string => (JSON.parse(id) as [string])[0]
 
 const FIELDS: readonly string[] = ['name', 'section', 'template', 'effect']
 
@@ -53,7 +62,7 @@ export function readFeatureTemplates(json: string): { templates: LibraryFeatureT
     if (typeof checked === 'string') {
       const label = isRecord(entry) && typeof entry.name === 'string' && entry.name ? entry.name : `Entry ${index + 1}`
       errors.push({ index, label, message: checked })
-    } else templates.push({ index, ...checked })
+    } else templates.push({ index, id: featureTemplateId(checked), ...checked })
   })
   return { templates, errors }
 }
@@ -77,8 +86,14 @@ function checked(entry: unknown): FeatureTemplate {
 
 const unknownFields = (entry: unknown) => (isRecord(entry) ? Object.fromEntries(Object.entries(entry).filter(([key]) => !FIELDS.includes(key))) : {})
 
-function at(list: unknown[], index: number): void {
-  if (!Number.isInteger(index) || index < 0 || index >= list.length) throw new Error(`No Feature Template at ${index}`)
+/** Where in the file the Feature Template with `id` is now. */
+function placeOf(list: unknown[], id: string): number {
+  const place = list.findIndex((entry) => {
+    const read = validateFeatureTemplate(entry)
+    return typeof read !== 'string' && featureTemplateId(read) === id
+  })
+  if (place < 0) throw new Error(`${LIBRARY_FILE} no longer has "${nameOfFeatureTemplateId(id)}" as it was here; Reload to see what it has now`)
+  return place
 }
 
 /** Adds a Feature Template to the end of the list (made when the file has none). Throws when it is invalid. */
@@ -88,18 +103,17 @@ export function addFeatureTemplate(json: string, fields: unknown): string {
   return serialise(root)
 }
 
-/** Replaces the Feature Template at `index`, keeping fields outside the schema. Throws when it is invalid. */
-export function updateFeatureTemplate(json: string, index: number, edited: unknown): string {
+/** Replaces the Feature Template with `id`, wherever in the list it is, keeping fields outside the schema. Throws when it is invalid, or not there as it was. */
+export function updateFeatureTemplate(json: string, id: string, edited: unknown): string {
   const { root, list } = editable(json)
-  at(list, index)
+  const index = placeOf(list, id)
   list[index] = { ...checked(edited), ...unknownFields(list[index]) }
   return serialise(root)
 }
 
-/** Removes the Feature Template at `index`. Monsters that used it keep their own copy. */
-export function deleteFeatureTemplate(json: string, index: number): string {
+/** Removes the Feature Template with `id`; throws when it is not there as it was. Monsters that used it keep their own copy. */
+export function deleteFeatureTemplate(json: string, id: string): string {
   const { root, list } = editable(json)
-  at(list, index)
-  list.splice(index, 1)
+  list.splice(placeOf(list, id), 1)
   return serialise(root)
 }

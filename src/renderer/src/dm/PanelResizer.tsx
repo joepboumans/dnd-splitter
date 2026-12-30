@@ -3,7 +3,6 @@ import { draggedPanelWidth, MIN_PANEL_WIDTH, type ResizablePanel } from '../../.
 
 const LABELS: Record<ResizablePanel, string> = {
   rightPanel: 'Resize what is under the Dock',
-  libraryDrawer: 'Resize the Library',
   combatColumn: 'Resize the Combat column',
 }
 /** Arrow keys move the edge this far. */

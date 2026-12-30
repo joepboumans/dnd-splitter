@@ -35,7 +35,7 @@ marks its caster, a Token or a PC, [Concentrating](../combat/concentration.md).
 - Recent Spells (at most `MAX_RECENT_SPELLS` = 10, per Project) live on Session and are saved.
 
 Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:93`, `:120`, `:135`, `:197`, `:219`, `:228`, `:245`, `:283`,
-`:332`; `src/core/session/index.ts:322`, `:545`, `:1134`; `src/core/spells.ts:13`; `src/renderer/src/dm/placeEffect.ts:39`.
+`:332`; `src/core/session/index.ts:322`, `:545`, `:1134`; `src/core/spells.ts:13`; `src/renderer/src/dm/placeEffect.ts:43`.
 
 ## Connected to
 
@@ -47,7 +47,7 @@ Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:93`, `:120`, `:135`, `:
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/StatBlockView.tsx` (place buttons), `CombatSpells.tsx`, `LibrarySpellsTab.tsx`, `QuickSearch.tsx`, `ItemWindows.tsx`, `Vault.tsx`,
+- **Hits:** `src/renderer/src/dm/StatBlockView.tsx` (place buttons), `CombatSpells.tsx`, `QuickSearch.tsx`, `ItemWindows.tsx`, `Vault.tsx`,
   `src/renderer/src/dm/tools/area.ts`, `src/core/spells.ts`, `src/core/libraryRefs.ts`, `src/core/areaEffects.test.ts`,
   `e2e/areaEffects.spec.ts` (known flaky under load).
 - **Does not hit:** saved Effect Markers, which keep the numbers, `spellId` and `damageType` they were placed with. Their

@@ -28,7 +28,7 @@ Each style keeps every number, so switching style and back restores the DM's set
 - Drawn by `src/renderer/src/render/fog.ts` and the shader in `src/renderer/src/render/fogEdge.ts`, from a distance field.
 
 Citations: `src/core/types.ts:57`, `:60`; `src/core/fogEdge.ts:5`, `:8`, `:35`, `:55`; `src/core/session/areas.ts:82`;
-`src/core/session/index.ts:431`, `:599`; `src/renderer/src/render/fog.ts:1`.
+`src/core/session/index.ts:430`, `:598`; `src/renderer/src/render/fog.ts:1`.
 
 ## Connected to
 

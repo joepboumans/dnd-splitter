@@ -198,13 +198,14 @@ holds the Library.
 _Avoid_: Library (which is only the shared part), Obsidian vault (which can be a Notes folder), compendium
 
 **Vault window**:
-The one window over the Map that lists the Vault in sections, Notes first; the app calls it the Vault. A row opens its
-item in an Item window; a Stat Block or Spell is placed from its row, and a Note or image is pinned from its row there (see **Notes tree**). Its search is over
+The one window over the Map that lists the Vault in sections, Notes first; the app calls it the Vault. Behind a line stand
+what the others are made with: Feature Templates, Marker Textures, and the Library's import and export. A row opens its
+item in an Item window; a new one, by the + beside the search, opens its editor in one; a Stat Block or Spell is placed from its row, and a Note or image is pinned from its row there (see **Notes tree**). Its search is over
 the section that shows, or over everything in All, the best match of the name first, Notes by name or folder; a search in All shows the first few of each kind, and the rest on request. While
 the DM places something it fades with the Item windows, and clicks go through them to the Map. Esc closes it after the
 Reading window. It folds to its title bar by a button there, and on a DM View under 1600 px wide by itself when an item
 opens from it; that item opens right under the bar.
-_Avoid_: Library drawer (which edits the Library, under the Dock), browser, sidebar
+_Avoid_: Library drawer (its old place), Library (which is only the shared part), browser, sidebar
 
 ## Library
 
@@ -237,7 +238,7 @@ One of the 14 5e creature types, read from a Stat Block's type line, or "Other" 
 _Avoid_: Monster type, category, kind
 
 **Library filters**:
-The Filters panel under the search over the Stat Blocks, in the Vault window and in the Library drawer: Creature Type, CR range, size and Source. Picks within one filter are OR, filters together are AND. They last until the app restarts (ADR-0023). The Vault window and the drawer each have their own, and the Vault's section All does not follow them. The Spells have the like, by Shape, damage type, Source and Concentration: the Spells filters.
+The Filters panel under the search over the Stat Blocks, in the Vault window: Creature Type, CR range, size and Source. Picks within one filter are OR, filters together are AND. They last until the app restarts (ADR-0023). The Vault's section All does not follow them. The Spells have the like, by Shape, damage type, Source and Concentration: the Spells filters.
 _Avoid_: Facets, tags
 
 **Identical Stat Block**:
@@ -277,7 +278,7 @@ The point an Effect Marker is measured from: the centre of a sphere, the tip of 
 _Avoid_: Anchor, pivot
 
 **Spell search**:
-The fuzzy search in the Vault window's Spells section and in the Library drawer's Spells tab, over every Spell, built-in and the Library's own, with the Spells filters. Enter places the top one. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031). Search all (Ctrl+Space) finds Spells by name only, and places them the same way.
+The fuzzy search in the Vault window's Spells section, over every Spell, built-in and the Library's own, with the Spells filters. Enter places the top one. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031). Search all (Ctrl+Space) finds Spells by name only, and places them the same way.
 _Avoid_: Spell picker, spell browser, quick find
 
 **Recent Spells**:
@@ -323,7 +324,7 @@ _Avoid_: Lair action entry, environment
 **Lair Actions**:
 A named list of lair actions kept in the Library, such as "Haunted Crypt", for the DM to add to the Lair of any
 Project. Adding copies them into the Project, headed by the list's name; changing the list later never changes a
-Project (ADR-0031). The Library drawer's Lair Actions tab also shows the lair actions on Stat Blocks.
+Project (ADR-0031). The Vault window's Lair Actions section also shows the lair actions on Stat Blocks.
 _Avoid_: Lair (that is the Combatant), lair set, lair template, environment
 
 **Round**:
@@ -481,8 +482,8 @@ Notes folder. One Note can be pinned more than once.
 _Avoid_: Marker (which is for Effect Markers), bookmark
 
 **Item window**:
-A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions or Condition,
-and edits it there. It can also show a PC's Character Sheet, only to read, which is no item of the Vault. A row of the Vault window,
+A floating window on the DM View that shows one item of the Vault, a Note, Stat Block, Spell, Lair Actions, Condition, Feature Template or
+Marker Texture, and edits it there. It can also show a PC's Character Sheet, only to read, which is no item of the Vault. A row of the Vault window,
 a Note Pin, Search all, a Library reference or, for a Character Sheet, Open sheet in the PC's Details opens it. It is either the Reading window or kept open;
 an item is open in one window at a time. A new one opens right under the Vault window when that folded for it, else in a free spot, where it covers no other window, the Vault window or a fixed panel,
 smaller if needed; only when nothing fits does it overlap. It always shows whole in the DM View, below the Dock.
@@ -498,7 +499,7 @@ _Avoid_: Preview, pinned window (a pin is a Note Pin on the Map)
 The Vault window and the Item windows as the DM has them: what each shows, its place, size and order, which are kept
 open, and whether the Vault window is open or folded and at which section. It is saved with the Project and comes back with
 it, but it is no change of the Project: no Undo, no Unsent Change, and players never see it. A window whose Notes folder or
-Library can't be found is not shown until that is back; one whose item is gone is left out.
+Library can't be found is not shown until that is back; one whose item is gone is left out, and so is a new item until the DM saves it.
 _Avoid_: Layout, workspace, session, panel widths (which are kept per computer)
 
 **Handout**:

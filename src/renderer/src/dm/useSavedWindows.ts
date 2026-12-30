@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { libraryEntries, type LibraryEntry } from '../../../core/libraryRefs'
 import type { DmViewModel } from '../../../core/types'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
+import { libraryItems, type NamedItem } from './itemWindowList'
 import type { ItemWindowsState } from './ItemWindows'
 import { arrangementOf, bringBackLibraryItems, bringBackNotes, nameLibraryItems, openedArrangement, setNotesAside } from './savedWindows'
 import type { NotesList } from './useNotesList'
@@ -16,7 +16,7 @@ export function useSavedWindows({ floating, setFloating, unsaved }: ItemWindowsS
   model: DmViewModel | null
   opened: number
   notes: NotesList
-  entries: readonly LibraryEntry[]
+  entries: readonly NamedItem[]
   onLibraryRead: (library: LibraryView) => void
 }) {
   /** The Project whose windows show. */
@@ -50,7 +50,7 @@ export function useSavedWindows({ floating, setFloating, unsaved }: ItemWindowsS
     void api.loadLibrary().then((r) => {
       if (!current || !r.ok || r.library.error) return
       onLibraryRead(r.library)
-      setFloating((now) => bringBackLibraryItems(now, libraryEntries(r.library)))
+      setFloating((now) => bringBackLibraryItems(now, libraryItems(r.library)))
     })
     return () => {
       current = false

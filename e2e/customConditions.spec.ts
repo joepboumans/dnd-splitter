@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openLibrary, selectedDetails } from './dmPanels'
+import { editItem, openRow, openVault, vaultRow, selectedDetails } from './dmPanels'
 import { openConditionsBox, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -78,24 +78,25 @@ test('a Custom Condition named in one Combat is suggested on the next Map, and c
     await dm.keyboard.press('Control+z')
     await expect(chips).toHaveText([/^Hexed/])
 
-    // The Library's Conditions tab edits its description, and deletes it after asking; the chip already placed stays.
-    const library = await openLibrary(dm)
-    await library.getByRole('tab', { name: 'Conditions' }).click()
-    const customs = library.getByRole('table', { name: 'Custom Conditions' })
-    const description = customs.getByRole('textbox', { name: 'Description of Hexed' })
+    // Its card in an Item window edits its description, and deletes it after asking; the chip already placed stays.
+    const card = await editItem(dm, 'Conditions', 'Hexed')
+    const description = card.getByRole('textbox', { name: 'Description' })
     await expect(description).toHaveValue('')
     await description.fill('Disadvantage on one ability')
     await description.press('Enter')
+    await expect(card.getByRole('form')).toHaveCount(0)
+    await openVault(dm, 'Conditions')
+    await expect(vaultRow(dm, 'Hexed')).toContainText('Disadvantage on one ability')
     await expect
       .poll(() => dm.evaluate(async () => {
         const r = await window.dndSplitter.loadLibrary()
         return r.ok ? r.library.customConditions : null
       }))
       .toEqual([{ name: 'Hexed', description: 'Disadvantage on one ability' }])
-    await customs.getByRole('button', { name: 'Delete Hexed' }).click()
-    await dm.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
-    await expect(customs.getByRole('row')).toHaveCount(0)
-    await library.getByRole('button', { name: 'Close Library' }).click()
+    await card.getByRole('button', { name: 'Delete Hexed' }).click()
+    await card.getByRole('button', { name: 'Delete Hexed' }).click()
+    await expect(card).toHaveCount(0)
+    await expect(openRow(dm, 'Hexed')).toHaveCount(0)
     await expect(chips).toHaveText([/^Hexed/])
     const saved = await dm.evaluate(async () => {
       const r = await window.dndSplitter.loadLibrary()

@@ -23,7 +23,7 @@ let inTextMode = false
 export function QuickSearch({ onPickNote, onPlace, onClose }: {
   /** Opens `path` (in a window that is kept open when `keep`, Shift+Enter), at the heading or line (from 1) the hit was (`target`). */
   onPickNote: (path: string, how: Pick<OpenHow, 'keep' | 'target'>) => void
-  /** Starts placing a Library item, as its Place button in the Library drawer does. */
+  /** Starts placing a Library item, as its Place button in the Vault does. */
   onPlace: (entry: PlaceableEntry) => void
   onClose: () => void
 }) {
@@ -57,7 +57,7 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
     return firstHits(searchNotes(query, notes, inText, library.entries))
   }, [paths, read, query, inText, library.entries])
   const spells = useMemo(() => library.entries.flatMap((e) => (e.kind === 'Spell' ? [e.spell] : [])), [library.entries])
-  /** What a row is called; a Spell as the Library drawer shows it, with its source when another has the same name. */
+  /** What a row is called; a Spell as the Vault shows it, with its source when another has the same name. */
   const titleOf = (hit: SearchHit) => (!('entry' in hit) ? nameOf(hit.path) : hit.entry.kind === 'Spell' ? spellTitle(hit.entry.spell, spells) : hit.entry.name)
   const picked = Math.min(at, hits.length - 1)
   const pick = (hit: SearchHit, keep: boolean) => {

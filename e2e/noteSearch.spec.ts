@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { closeLibrary, openLibrary, panelButton, vaultWindow } from './dmPanels'
+import { closeVault, openVault, panelButton, vaultRow, vaultWindow } from './dmPanels'
 import { withApp } from './electronApp'
 
 test('Ctrl+Space opens the search over Notes and the Library: Enter opens in the Reading window, Shift+Enter in one that is kept open, a Note at its heading (#330, #337, #394)', async () => {
@@ -14,14 +14,16 @@ test('Ctrl+Space opens the search over Notes and the Library: Enter opens in the
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Searing Fan', shape: 'cone', size: 15 } }))
-      // The Library is read again when its drawer closes.
-      await openLibrary(dm)
-      await closeLibrary(dm)
+      // The Library is read again when the Vault opens.
+      await openVault(dm, 'Spells')
+      await expect(vaultRow(dm, 'Searing Fan')).toBeVisible()
+      await closeVault(dm)
       const vault = vaultWindow(dm)
       const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
 
       await expect(panelButton(dm, 'Vault')).toBeVisible()
-      // A bare Space does not open it.
+      // A bare Space does not open it. On the Vault's button, which has the focus now, it would press that.
+      await panelButton(dm, 'Vault').blur()
       await dm.keyboard.press('Space')
       await expect(search).toHaveCount(0)
 

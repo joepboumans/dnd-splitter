@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openLibrary, selectedDetails, openTableViewSettings } from './dmPanels'
+import { editItem, openVault, vaultRow, selectedDetails, openTableViewSettings } from './dmPanels'
 import { openConditionsBox, putCondition, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -179,9 +179,10 @@ test('the Conditions box ticks Tags, replaces Concentrating through step 2, and 
     await expect(chips).toHaveText([/^Glowing/, /^Hexed/])
     await dm.keyboard.press('Escape')
 
-    // The Library's Conditions tab.
-    const library = await openLibrary(dm)
-    await library.getByRole('tab', { name: 'Conditions' }).click()
-    await expect(library.getByRole('textbox', { name: 'Description of Glowing' })).toHaveValue('Sheds dim light')
-    await shot(dm, 'library-conditions-tab')
+    // In the Vault, with the description it got here.
+    await openVault(dm, 'Conditions')
+    await expect(vaultRow(dm, 'Glowing')).toContainText('Sheds dim light')
+    await shot(dm, 'vault-conditions')
+    const glowing = await editItem(dm, 'Conditions', 'Glowing')
+    await expect(glowing.getByRole('textbox', { name: 'Description' })).toHaveValue('Sheds dim light')
   }))

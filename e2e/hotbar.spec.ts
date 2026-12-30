@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, box, inside, windowBox, type Box } from './boxes'
 import {
-  aboveHotbar, effectMarkersButton, effectMarkersMenu, hotbar, openAreas, openEffectMarkers, openLibrary, openNotes, panelButton, pickEffectMarkerTool, pickTool, redoButton, selectArea, selectedArea,
+  aboveHotbar, effectMarkersButton, effectMarkersMenu, hotbar, openAreas, openEffectMarkers, openNotes, openOnThisMap, openVault, panelButton, pickEffectMarkerTool, pickTool, redoButton, selectArea, selectedArea,
   selectEffectMarker, toolButton, toolOptions, dock, undoButton, combatColumn, sendBox, setDetailsWidth, type MarkerToolName, type ToolName,
 } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, showTableViewWindow, startCombat, tellStatus, unsent, withApp } from './electronApp'
@@ -250,8 +250,8 @@ test('at 1280×800 the Effect Markers menu opens upwards, whole on screen, whate
     await dispatch(dm, { type: 'addToken', statBlock: goblin, at: { x: 625, y: 375 } })
     await expect(tracker(dm)).toBeVisible()
     await opensUpwards('tracker')
-    await openLibrary(dm)
-    await opensUpwards('tracker-library')
+    await openOnThisMap(dm)
+    await opensUpwards('tracker-on-this-map')
     await openNotes(dm)
     await opensUpwards('tracker-vault')
     // With the Fog tool's options open under it.
@@ -259,7 +259,7 @@ test('at 1280×800 the Effect Markers menu opens upwards, whole on screen, whate
     await opensUpwards('options')
   }))
 
-test('an open drawer leaves the options above the Hotbar in reach, and a click beside the Hotbar reaches the Map', () =>
+test('an open window leaves the options above the Hotbar in reach, and a click beside the Hotbar reaches the Map', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm, [1280, 800])
     await openAreas(dm)
@@ -268,7 +268,7 @@ test('an open drawer leaves the options above the Hotbar in reach, and a click b
     expect(besides).toBe('CANVAS')
     const under = await dm.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [bar.x + bar.width / 2, bar.y + bar.height + 5])
     expect(under).toBe('CANVAS')
-    await openLibrary(dm)
+    await openVault(dm, 'Stat Blocks')
     await pickTool(dm, 'Fog')
     await toolOptions(dm, 'Fog').getByRole('button', { name: 'Brush', exact: true }).click()
     await expect(toolOptions(dm, 'Fog').getByRole('button', { name: 'Brush', exact: true })).toHaveAttribute('aria-pressed', 'true')

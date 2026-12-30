@@ -1,6 +1,6 @@
 // The Conditions box's list (step 1): what it offers for the typed text, in which order, and which entries are already
 // on the Combatant, and how Up and Down move its highlight. Pure, so it can be unit-tested.
-import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, type CustomCondition, type FiveECondition } from '../../../core/conditions'
+import { customConditionKey, FIVE_E_CONDITIONS, fiveELabel, takenConditionName, type CustomCondition, type FiveECondition } from '../../../core/conditions'
 import type { Command, ConditionView, TurnDuration } from '../../../core/types'
 
 /**
@@ -44,7 +44,7 @@ export function conditionsBoxEntries(typed: string, c: OnCombatant, saved: Custo
   for (const id of FIVE_E_CONDITIONS) if (fiveELabel(id).toLowerCase().includes(key)) entries.push({ kind: '5e', condition: id, on: has('5e', id) })
   for (const s of matchingCustomConditions(typed, saved)) entries.push({ kind: 'custom', custom: s, on: has('custom', s.name) })
   for (const k of c.conditions) if (k.kind === 'tag' && customConditionKey(k.name).includes(key)) entries.push({ kind: 'tag', text: k.name, on: k.id })
-  if (key && !entries.some((e) => customConditionKey(e.kind === 'tag' ? e.text : entryLabel(e)) === key)) {
+  if (key && !takenConditionName(typed, saved) && !entries.some((e) => e.kind === 'tag' && customConditionKey(e.text) === key)) {
     const text = typed.trim()
     entries.push({ kind: 'tag', text, on: null }, { kind: 'new', name: text, on: null })
   }

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeVault, effectMarkersButton, effectMarkersMenu, hotbar, openEffectMarkers, openFile, openLibrary, openNote, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openSettingsPage, openTableViewSettings, openAppearance, toolButton, toolOptions, dock } from './dmPanels'
+import { closeVault, effectMarkersButton, effectMarkersMenu, hotbar, openEffectMarkers, openFile, openItem, openVault, newItem, openNote, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectedArea, selectedDetails, openSettingsPage, openTableViewSettings, openAppearance, toolButton, toolOptions, dock } from './dmPanels'
 import { openConditionsBox, panClear, putCondition, settled, showTableViewWindow, withApp } from './electronApp'
 import { drawingIn, iconFaults, phosphor } from './icons'
 import { pickFile } from './notionExport'
@@ -28,7 +28,6 @@ test('the Hotbar, the Dock and the Send box wear the Phosphor icons the DM appro
       Ruler: 'ruler',
       'On this Map': 'stack',
       'Combat Tracker': 'sword',
-      Library: 'books',
       Settings: 'gear-six',
     }
     for (const [name, icon] of Object.entries(approved)) {
@@ -59,7 +58,7 @@ test('the Hotbar, the Dock and the Send box wear the Phosphor icons the DM appro
     expect(await iconFaults(dm)).toEqual([])
   }))
 
-test('panels, menus, drawers and dialogs show Phosphor icons at full size and centred in their buttons, never a text character (#419)', async () => {
+test('panels, menus, windows and dialogs show Phosphor icons at full size and centred in their buttons, never a text character (#419)', async () => {
   test.setTimeout(120_000)
   const notes = mkdtempSync(join(tmpdir(), 'dnd-splitter-icons-e2e-'))
   writeFileSync(join(notes, 'Crypt.md'), '# Crypt\n\n- [x] Light the torches\n- [ ] Open the tomb\n')
@@ -174,17 +173,20 @@ test('panels, menus, drawers and dialogs show Phosphor icons at full size and ce
       await clean('lair-actions')
       await tracker.getByLabel('Lair actions').first().click()
 
-      // The Library's tabs and its Stat Block editor.
-      const library = await openLibrary(dm)
-      for (const tab of ['Spells', 'Lair Actions', 'Conditions', 'Textures', 'Stat Blocks']) {
-        await library.getByRole('tab', { name: tab }).click()
-        await clean(`library-${tab.toLowerCase().replace(' ', '-')}`)
+      // The sections of the Vault, a card, and the Stat Block editor.
+      for (const section of ['All', 'Spells', 'Lair Actions', 'Conditions', 'Feature Templates', 'Marker Textures', 'Import and export', 'Stat Blocks'] as const) {
+        await openVault(dm, section)
+        await clean(`vault-${section.toLowerCase().replaceAll(' ', '-')}`)
       }
-      await library.getByRole('button', { name: 'New Stat Block' }).click()
-      await icon(library.getByTitle('Pick an image file'), 'user-square')
+      for (const [section, name] of [['Conditions', 'Prone'], ['Marker Textures', 'Fire'], ['Stat Blocks', 'Ogre']] as const) {
+        await openItem(dm, section, name)
+        await clean(`item-${name.toLowerCase()}`)
+      }
+      const editor = await newItem(dm, 'New Stat Block')
+      await icon(editor.getByTitle('Pick an image file'), 'user-square')
       await clean('stat-block-editor')
-      await library.getByRole('button', { name: 'Cancel' }).last().click()
-      await library.getByRole('button', { name: 'Close Library' }).click()
+      await editor.getByRole('button', { name: 'Close' }).click()
+      await closeVault(dm)
 
       // The Vault at Notes with its tree.
       await openNotes(dm)

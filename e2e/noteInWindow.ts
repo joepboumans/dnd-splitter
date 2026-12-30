@@ -1,6 +1,6 @@
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { box } from './boxes'
-import { noteWindow } from './dmPanels'
+import { makeRoomFor, noteWindow } from './dmPanels'
 import { resizeDm, settled, withApp } from './electronApp'
 import { importMap, setFolder, withNotes, type NotesFiles } from './notesFolder'
 
@@ -47,8 +47,9 @@ export async function drawnLine(win: Locator, holds: string): Promise<Locator> {
   return line
 }
 
-/** Gives an Item window this size, as its corner does; its top left corner stays where it is. */
+/** Gives an Item window this size, as its corner does; its top left corner stays where it is, unless the edge of the DM View would stop it: then it moves left first. */
 export async function size(win: Locator, width: number, height: number): Promise<void> {
+  await makeRoomFor(win.page(), win, width)
   await win.evaluate((el, [w, h]) => Object.assign(el.style, { width: `${w}px`, height: `${h}px` }), [width, height])
   await expect.poll(async () => (await win.boundingBox())!).toMatchObject({ width, height })
   // The app follows it a frame later, and until then would drag the window at its old size.

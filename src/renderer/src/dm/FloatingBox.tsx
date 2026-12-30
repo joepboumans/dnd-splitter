@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from 'react'
+import { flushSync } from 'react-dom'
 import type { Point, Rect } from '../../../core/types'
 import { clampFloat, type FloatRect } from '../../../shared/floatRect'
 import { tellOpened } from './dialogs'
@@ -49,7 +50,8 @@ export function FloatingBox({ box, className, label, place, least, room, z, quie
     const observer = new ResizeObserver(() => {
       const { x, y, w, h, onPlace } = latest.current
       const [width, height] = [el.offsetWidth, el.offsetHeight]
-      if (width && (width !== w || height !== h)) onPlace({ x, y, w: width, h: height })
+      // At once: a render that came after the corner moved on would put it back at this size.
+      if (width && (width !== w || height !== h)) flushSync(() => onPlace({ x, y, w: width, h: height }))
     })
     observer.observe(el)
     return () => observer.disconnect()

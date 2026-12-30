@@ -169,8 +169,8 @@ test('the blank line under a heading is a small gap the cursor reaches by keyboa
       await dm.keyboard.press('Control+s')
       await expect.poll(file).toBe(there)
       await dm.keyboard.press('Control+a')
-      await dm.keyboard.press('Control+z')
-      await expect.poll(() => tall(1)).toBeLessThan(12)
+      // Two letters typed slowly are two steps to undo.
+      await expect.poll(async () => (await dm.keyboard.press('Control+z'), await tall(1))).toBeLessThan(12)
     }
     // Down from the heading, and up from the text under it.
     await row(0).click()
@@ -204,10 +204,13 @@ test('the blank line under a heading is a small gap the cursor reaches by keyboa
 
 /** Types `what` where the cursor is, sees the file become `there`, and takes it back. */
 async function typeAndUndo(dm: Page, file: string, what: string, there: string): Promise<void> {
+  const shown = () => dm.evaluate(() => (document.activeElement as HTMLElement).innerText)
+  const before = await shown()
   await dm.keyboard.type(what)
   await dm.keyboard.press('Control+s')
   await expect.poll(() => readFileSync(file, 'utf8')).toBe(there)
-  await dm.keyboard.press('Control+z')
+  // On a slow computer half a second can pass between two letters, which are then two steps to undo.
+  await expect.poll(async () => (await dm.keyboard.press('Control+z'), await shown())).toBe(before)
 }
 
 test('↑ from under a table stops at the small gap above it, and at what is nearer than a gap (#406)', async () => {
@@ -323,10 +326,23 @@ test('the wrapped lines of a list item line up with its text: nested, numbered, 
   await withNotesInApp({ 'Lists.md': LISTS }, async (dm, folder) => {
     const win = await openWindow(dm, 'Lists')
     const editor = text(win)
-    /** The line that holds `name`, in sight. */
+    /** The line that holds `name`, whole in sight: the editor draws only the lines near what shows, and drops the others a frame after a scroll. */
     const find = async (name: string) => {
-      const line = await drawnLine(win, name)
-      await line.scrollIntoViewIfNeeded()
+      const line = editor.locator('.cm-line', { hasText: name }).first()
+      const body = win.locator('.item-window-body')
+      const scroller = await body.elementHandle()
+      const inSight = async () => {
+        await body.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))))
+        return line.evaluateAll(([line], b) => {
+          const [at, room] = [line?.getBoundingClientRect(), b!.getBoundingClientRect()]
+          if (at && at.top >= room.top && at.bottom <= room.bottom) return true
+          // From where it is to the end, then again from the top.
+          if (line) line.scrollIntoView({ block: 'center' })
+          else b!.scrollTop = b!.scrollTop + b!.clientHeight >= b!.scrollHeight - 2 ? 0 : b!.scrollTop + 400
+          return false
+        }, scroller)
+      }
+      await expect.poll(inSight, { message: name, intervals: [0] }).toBe(true)
       return line
     }
     for (const w of [280, 600]) {

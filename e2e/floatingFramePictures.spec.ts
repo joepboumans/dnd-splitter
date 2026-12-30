@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import {
-  closeLibrary, closeVault, dock, libraryDrawer, openLibrary, openNote, openOnThisMap, openTableViewSettings, panelButton, pickEffectMarkerTool, pickTool, readUnsent, selectArea,
+  closeVault, dock, openItem, openNote, openOnThisMap, openTableViewSettings, panelButton, pickEffectMarkerTool, pickTool, readUnsent, selectArea,
   selectEffectMarker, selectedDetails, sendBox, tableZoom, toolButton, toolOptions, turnBox,
 } from './dmPanels'
 import { browserWindowShowing, mapFollowed, resizeDm, settled, showTableViewWindow, startCombat, unsent, withApp } from './electronApp'
@@ -92,10 +92,9 @@ for (const size of SIZES) {
     await selectArea(dm, 'Great hall')
     await save(`selected-area${after}`)
     await dm.keyboard.press('Escape')
-    await openLibrary(dm)
-    await libraryDrawer(dm).getByText('Ogre', { exact: true }).first().click()
-    await save(`library${after}`)
-    await closeLibrary(dm)
+    const ogre = await openItem(dm, 'Stat Blocks', 'Ogre')
+    await save(`stat-blocks${after}`)
+    await ogre.getByRole('button', { name: 'Close' }).click()
     const note = await openNote(dm, 'The Ruined Hall')
     await expect(note.getByText('Read aloud')).toBeVisible()
     await save(`notes${after}`)
@@ -215,8 +214,8 @@ const tour = (name: string, title: string): Sheet => ({ title: `The guided tour 
 const SHEETS: Record<string, Sheet> = {
   '01-map': sheet('The Map, with nothing open', [['map', 'Map tabs, Dock, Hotbar and Send box']]),
   '02-combat': sheet('Combat with 8 Combatants', [['combat', 'The Combat Tracker with the Turn box'], ['details', 'The Details of the selected Combatant'], ['combat-without-tracker', 'The Combat Tracker closed']]),
-  '03-under-the-dock': sheet('What opens from the Dock', [['on-this-map', 'On this Map'], ['selected-area', 'A selected Area'], ['library', 'Library'], ['notes', 'The Vault at Notes, with a Note open'], ['fog-edge', 'Fog Edge and Backdrop']]),
-  '04-under-the-dock-in-combat': sheet('The same in Combat, with the Fog tool in hand', [['on-this-map-combat', 'On this Map'], ['selected-area-combat', 'A selected Area'], ['library-combat', 'Library'], ['notes-combat', 'The Vault at Notes, with a Note open'], ['fog-edge-combat', 'Fog Edge and Backdrop']]),
+  '03-under-the-dock': sheet('What opens from the Dock', [['on-this-map', 'On this Map'], ['selected-area', 'A selected Area'], ['stat-blocks', 'The Vault at Stat Blocks, with one open'], ['notes', 'The Vault at Notes, with a Note open'], ['fog-edge', 'Fog Edge and Backdrop']]),
+  '04-under-the-dock-in-combat': sheet('The same in Combat, with the Fog tool in hand', [['on-this-map-combat', 'On this Map'], ['selected-area-combat', 'A selected Area'], ['stat-blocks-combat', 'The Vault at Stat Blocks, with one open'], ['notes-combat', 'The Vault at Notes, with a Note open'], ['fog-edge-combat', 'Fog Edge and Backdrop']]),
   '05-tools-1280x800': tools('1280x800'),
   '06-tools-1920x1080': tools('1920x1080'),
   '07-map-box': sheet('The Map box of a selected Effect Marker', [['map-box', 'Map box']]),

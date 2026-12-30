@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { characterSheetPdf } from '../src/main/characterSheetFixtures'
-import { closeVault, combatColumnCard, effectMarkersButton, effectMarkersMenu, openAppearance, openAreas, openEffectMarkers, openFile, openLibrary, openNote, openNotes, openSheetSection, selectedDetails, clearSelection } from './dmPanels'
+import { closeVault, combatColumnCard, effectMarkersButton, effectMarkersMenu, openAppearance, openAreas, openEffectMarkers, newItem, openFile, openItem, openNote, openNotes, openSheetSection, openVault, selectedDetails, clearSelection, vaultRow } from './dmPanels'
 import { clickMap, openConditionsBox, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
@@ -123,7 +123,7 @@ test('text, headings and names, and numbers are drawn in the three fonts the app
     await expectFont(dm, dm.locator('.turn-name'), HEADING)
   }))
 
-test('names in lists, and the titles of drawers and boxes, are in the heading font too (#418)', () =>
+test('names in lists, and the titles of windows and boxes, are in the heading font too (#418)', () =>
   withApp(async (app, dm) => {
     await resizeDm(app, dm, 1280, 800)
     await expect(dm.locator('.map-host canvas')).toBeVisible()
@@ -154,15 +154,16 @@ test('names in lists, and the titles of drawers and boxes, are in the heading fo
     await dm.keyboard.press('Escape')
     await dm.keyboard.press('Escape')
 
-    const library = await openLibrary(dm)
-    await expectFont(dm, library.locator('.list .name').first(), HEADING)
+    await openVault(dm, 'Stat Blocks')
+    await expectFont(dm, vaultRow(dm, 'Ogre').locator('.name'), HEADING)
+    await expectFont(dm, (await openItem(dm, 'Stat Blocks', 'Ogre')).locator('.item-window-title'), HEADING)
     // The Feature picker's rows say what a Feature does: text, not names.
-    await library.getByRole('button', { name: 'New Stat Block' }).click()
-    await library.getByRole('button', { name: 'Add Actions from Library' }).click()
-    await expectFont(dm, library.locator('.feature-picker-list .name').first(), TEXT)
-    await library.getByRole('button', { name: 'Cancel' }).last().click()
-    await library.getByRole('tab', { name: 'Conditions' }).click()
-    await expectFont(dm, library.locator('td.name').first(), HEADING)
+    const editor = await newItem(dm, 'New Stat Block')
+    await editor.getByRole('button', { name: 'Add Actions from Library' }).click()
+    await expectFont(dm, editor.locator('.feature-picker-list .name').first(), TEXT)
+    await editor.getByRole('button', { name: 'Close' }).click()
+    await openVault(dm, 'Conditions')
+    await expectFont(dm, vaultRow(dm, 'Prone').locator('.name'), HEADING)
     await expectFont(dm, (await openNotes(dm)).getByRole('heading', { level: 3 }).first(), HEADING)
   }))
 

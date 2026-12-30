@@ -23,13 +23,14 @@ unique ignoring case.
 ## Shape
 
 - `CustomCondition`: `name`, `description?`, `icon?` (a [Condition Icon](../library/condition-icon.md) id).
-- `customConditionKey`: trimmed, lower case.
+- `customConditionKey`: trimmed, lower case. `takenConditionName` says why a new one cannot have a name: a 5e condition or
+  a saved one has it.
 - Library: `readCustomConditions`, `add` / `update` / `deleteCustomCondition`, `mergeCustomConditions`; edits take
   and return the file text, keeping unknown fields.
 - Session: `customConditions()` builds the Project's copy from the chips; `forgetCustomCondition`.
 
-Citations: `src/core/conditions.ts:48`, `:59`; `src/core/libraryCustomConditions.ts:23`, `:51`, `:85`;
-`src/core/session/index.ts:664`, `:722`; `src/core/session/state.ts:308`.
+Citations: `src/core/conditions.ts:48`, `:59`, `:64`; `src/core/libraryCustomConditions.ts:23`, `:51`, `:85`;
+`src/core/session/index.ts:664`, `:722`; `src/core/session/state.ts:314`.
 
 ## Connected to
 
@@ -41,7 +42,7 @@ Citations: `src/core/conditions.ts:48`, `:59`; `src/core/libraryCustomConditions
 ## If you change this
 
 - **Hits:** `library.json` readers and `src/main/libraryStore.ts`, the Project file (`customConditions`),
-  `src/renderer/src/dm/LibraryConditionsTab.tsx` and `ConditionsEditor.tsx`, `src/core/libraryCustomConditions.test.ts`,
+  `src/renderer/src/dm/ConditionCard.tsx` and `ConditionsEditor.tsx`, `src/core/libraryCustomConditions.test.ts`,
   `e2e/customConditions.spec.ts`.
 - **Does not hit:** 5e condition rules; but their uploaded icons (`fiveEIcons`) are edited in the same file,
   `src/core/libraryCustomConditions.ts`.

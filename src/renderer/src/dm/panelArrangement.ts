@@ -4,18 +4,14 @@
 import { DEFAULT_PANEL_WIDTHS, maxPanelWidth, MIN_PANEL_WIDTH, type PanelWidths, type ResizablePanel } from '../../../shared/panelWidths'
 import { HOTBAR_WIDTH, MARGIN, OPTIONS_ROOM } from './hotbarPlace'
 
-/** The drawer the Dock opens (ADR-0033). */
-export type Drawer = 'library'
-
 /** What can be open under the Dock (GLOSSARY), one thing at a time (ADR-0038). */
-export type UnderDock = 'area' | 'onThisMap' | 'fogEdge' | Drawer
+export type UnderDock = 'area' | 'onThisMap' | 'fogEdge'
 
 /** The remembered width each has; the Fog Edge and Backdrop menu has one of its own, which the DM can't change. */
-export const UNDER_DOCK_WIDTH: Record<UnderDock, ResizablePanel | null> = { area: 'rightPanel', onThisMap: 'rightPanel', library: 'libraryDrawer', fogEdge: null }
+export const UNDER_DOCK_WIDTH: Record<UnderDock, ResizablePanel | null> = { area: 'rightPanel', onThisMap: 'rightPanel', fogEdge: null }
 
 export interface PanelArrangement {
-  drawer: Drawer | null
-  /** What else is open under the Dock: "On this Map", or the Fog Edge and Backdrop menu. Never with a drawer. */
+  /** What the DM opened under the Dock: "On this Map", or the Fog Edge and Backdrop menu. */
   panel: 'onThisMap' | 'fogEdge' | null
   /** Whether Areas are selected, whose details cover what is open there, or are behind what the DM opened after that. */
   area: 'front' | 'behind' | null
@@ -26,7 +22,6 @@ export interface PanelArrangement {
 }
 
 export const initialArrangement: PanelArrangement = {
-  drawer: null,
   panel: null,
   area: null,
   tracker: { open: false, closedByDm: false },
@@ -35,8 +30,7 @@ export const initialArrangement: PanelArrangement = {
 
 /** What shows under the Dock, if anything: what the DM did last. */
 export function underDock(now: PanelArrangement): UnderDock | null {
-  const opened = now.drawer ?? now.panel
-  return now.area && (now.area === 'front' || !opened) ? 'area' : opened
+  return now.area && (now.area === 'front' || !now.panel) ? 'area' : now.panel
 }
 
 /** Brings what was just opened in front of a selected Area. */
@@ -47,12 +41,7 @@ export function showSelectedAreas(now: PanelArrangement, selected: boolean): Pan
   return { ...now, area: selected ? 'front' : null }
 }
 
-/** The drawer's button, its ✕ and Esc: closes it when it shows, else opens it. */
-export function toggleDrawer(now: PanelArrangement, drawer: Drawer): PanelArrangement {
-  return underDock(now) === drawer ? { ...now, drawer: null } : inFront({ ...now, drawer, panel: null })
-}
-
-const openPanel = (now: PanelArrangement, panel: 'onThisMap' | 'fogEdge'): PanelArrangement => inFront({ ...now, panel, drawer: null })
+const openPanel = (now: PanelArrangement, panel: 'onThisMap' | 'fogEdge'): PanelArrangement => inFront({ ...now, panel })
 
 /** The Dock's "On this Map" button. */
 export function toggleOnThisMap(now: PanelArrangement): PanelArrangement {
@@ -108,7 +97,6 @@ export function widestPanels(windowWidth: number, room: number): PanelWidths {
   const under = room - OPTIONS_ROOM - MARGIN
   return {
     rightPanel: within('rightPanel', under),
-    libraryDrawer: within('libraryDrawer', under),
     combatColumn: within('combatColumn', Math.floor((windowWidth - HOTBAR_WIDTH) / 2 - MARGIN - COLUMN_EDGES)),
   }
 }
@@ -120,5 +108,5 @@ export function widestPanels(windowWidth: number, room: number): PanelWidths {
 export function shownWidths({ widths }: PanelArrangement, windowWidth: number, room: number): PanelWidths {
   const widest = widestPanels(windowWidth, room)
   const shown = (panel: ResizablePanel) => Math.min(widths[panel], widest[panel])
-  return { rightPanel: shown('rightPanel'), libraryDrawer: shown('libraryDrawer'), combatColumn: shown('combatColumn') }
+  return { rightPanel: shown('rightPanel'), combatColumn: shown('combatColumn') }
 }

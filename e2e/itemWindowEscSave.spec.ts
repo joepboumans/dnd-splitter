@@ -148,6 +148,67 @@ test('leaving a Note with unsaved edits offers Save first: it saves and goes on,
   }
 })
 
+/** Holds back what React draws later, as a computer too busy for it does, until the returned function is called. A key's own changes it still draws. */
+async function holdDrawing(dm: Page): Promise<() => Promise<void>> {
+  await dm.evaluate(() => {
+    const post = MessagePort.prototype.postMessage
+    const held: (() => void)[] = []
+    // React asks itself for its next turn with a message.
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...args: unknown[]) {
+      held.push(() => post.apply(this, args as Parameters<typeof post>))
+    } as typeof post
+    Object.assign(window, { drawAgain: () => (Object.assign(MessagePort.prototype, { postMessage: post }), held.forEach((go) => go())) })
+  })
+  return () => dm.evaluate(() => (window as unknown as { drawAgain: () => void }).drawAgain())
+}
+
+test('a computer too busy to draw a Note\'s save still saves what is typed next, unasked (#398)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-busy-e2e-'))
+  const read = (name: string) => readFileSync(join(folder, name), 'utf8')
+  try {
+    await withApp(async (_app, dm) => {
+      await setUp(dm, folder)
+      await dm.getByRole('button', { name: 'Note Pin Cave' }).click()
+      await typeIn(dm, 'Cave', 'D')
+      const drawAgain = await holdDrawing(dm)
+      await dm.keyboard.press('Control+s')
+      await expect.poll(() => read('Cave.md')).toBe('# The Cave\nD')
+      await dm.keyboard.type('E')
+      await dm.keyboard.press('Control+s')
+      await expect.poll(() => read('Cave.md'), 'the second save is not taken for a change made elsewhere').toBe('# The Cave\nDE')
+      await drawAgain()
+      await expect(dm.getByRole('alertdialog')).toHaveCount(0)
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('a computer too busy to draw a Note\'s save keeps an Undo made right after it (#398)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-busy-undo-e2e-'))
+  try {
+    await withApp(async (_app, dm) => {
+      await setUp(dm, folder)
+      await dm.getByRole('button', { name: 'Note Pin Bob' }).click()
+      const bob = await typeIn(dm, 'Bob', 'X')
+      // The app hears of its own save as of any change of the file.
+      const heard = dm.evaluate(() => new Promise<void>((done) => {
+        const stop = window.dndSplitter.onNoteChanged((change) => change.path === 'Bob.md' && (stop(), done()))
+      }))
+      const drawAgain = await holdDrawing(dm)
+      await dm.keyboard.press('Control+s')
+      await expect.poll(() => readFileSync(join(folder, 'Bob.md'), 'utf8')).toBe('# Bob\nX')
+      await dm.keyboard.press('Control+z')
+      await heard
+      await drawAgain()
+      await expect(dm.getByRole('dialog', { name: 'Item window Bob' }).locator('.item-window-title'), 'the Undo is an edit not saved yet').toHaveText('Bob •')
+      await expect(bob).not.toContainText('X')
+    })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
 test('an Item window opened from a Note Pin or Search all has focus, so Esc closes it at once; an image window too', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-item-window-focus-e2e-'))
   try {

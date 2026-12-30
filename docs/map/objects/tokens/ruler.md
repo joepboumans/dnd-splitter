@@ -36,7 +36,7 @@ use it: a Token's Off-Grid move is rounded to 5 ft, the Ruler shows 0.1 ft.
 - The ✕ is HTML over the canvas, with a `z-index` above the Note Pins: under them it splits the HTML over the Map into other
   compositor layers (the suspected, unreproduced cause of a black box seen on Linux).
 - `Selection.ruler`: selected alone. Under Tokens and over Effect Markers for a click. Esc removes it when selected, and
-  otherwise only when Esc has nothing else to do and no Reading window, Vault window or drawer to close (`escapeCloses`).
+  otherwise only when Esc has nothing else to do and no Reading window, Vault window or panel under the Dock to close (`escapeCloses`).
 
 Citations: `src/core/ruler.ts:15`, `:30`; `src/core/types.ts:156`, `:287`; `src/core/session/index.ts:327`, `:412`, `:1058`,
 `:1352`; `src/main/index.ts:407`; `src/renderer/src/dm/tools/ruler.ts:20`; `src/renderer/src/dm/tools/select.ts:40`;

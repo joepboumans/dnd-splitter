@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { apart, box, inside, windowBox } from './boxes'
-import { aboveHotbar, closeLibrary, combatColumn, dock, hotbar, openLibrary, pickTool, readUnsent, sendBox, sendWarning, setDetailsWidth, tableZoom, underDock } from './dmPanels'
+import { aboveHotbar, closeOnThisMap, combatColumn, dock, hotbar, openOnThisMap, pickTool, readUnsent, sendBox, sendWarning, setDetailsWidth, tableZoom, underDock } from './dmPanels'
 import { barePoint, mapFollowed, resizeDm, showTableViewWindow, startCombat, unsent, windowFor, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -128,8 +128,8 @@ test('the Unsent Changes can be read in full by pointing at their count or with 
     await count.focus()
     await expect(text).toBeVisible()
 
-    // It lies over the Library under the Dock, which ends right above the Send box.
-    await openLibrary(dm)
+    // It lies over what is under the Dock, which ends right above the Send box.
+    await openOnThisMap(dm)
     await readUnsent(dm)
     const over = await text.evaluate((el) => {
       const { x, y, width, height } = el.getBoundingClientRect()
@@ -140,7 +140,7 @@ test('the Unsent Changes can be read in full by pointing at their count or with 
       return top === el
     })
     expect(over).toBe(true)
-    await save(dm, 'unsent-text-over-library')
+    await save(dm, 'unsent-text-over-on-this-map')
   }))
 
 for (const size of [[1280, 800], [1910, 1070]] as const)
@@ -197,10 +197,10 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
         await save(dm, `${name}-${size[0]}`)
         await pickTool(dm, 'Table View')
         await standsOpen(text, `${name}, with options`)
-        await openLibrary(dm)
-        await standsOpen(text, `${name}, with options and the Library`)
-        await save(dm, `${name}-library-${size[0]}`)
-        await closeLibrary(dm)
+        await openOnThisMap(dm)
+        await standsOpen(text, `${name}, with options and On this Map`)
+        await save(dm, `${name}-on-this-map-${size[0]}`)
+        await closeOnThisMap(dm)
         await pickTool(dm, 'Select')
       }
       await tableZoom(dm).out.click()

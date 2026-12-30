@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { bottom, box, right as rightOf, type Box } from './boxes'
-import { closeLibrary, closeVault, combatColumn, combatColumnResizer, hotbar, libraryDrawer, openFile, openHelp, openLibrary, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, onThisMapResizer, closeOnThisMap, pickTool, sendBox, sendWarning, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox, detailsTab, vaultWindow } from './dmPanels'
+import { closeVault, combatColumn, combatColumnResizer, hotbar, openFile, openHelp, openItem, openNotes, openTableViewSettings, panelButton, openOnThisMap, onThisMap, onThisMapResizer, closeOnThisMap, pickTool, sendBox, sendWarning, selectedDetails, selectedDetailsBox, setDetailsWidth, toolOptions, dock, turnBox, detailsTab, vaultWindow } from './dmPanels'
 import { mapFollowed, resizeDm, startCombat, withApp } from './electronApp'
 import { dispatch, onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
@@ -102,7 +102,6 @@ for (const size of SIZES)
         const inner = await dm.evaluate(() => ({ width: innerWidth, height: innerHeight }))
         expect(before.canvas).toEqual({ x: 0, y: 0, ...inner })
         const stays = async (what: string) => expect(await mapNow(dm), what).toEqual(before)
-        const resizer = (name: string) => dm.getByRole('separator', { name: `Resize the ${name}` })
 
         await openOnThisMap(dm)
         await stays('On this Map open')
@@ -119,14 +118,11 @@ for (const size of SIZES)
         await expect(toolOptions(dm, 'Fog')).toHaveCount(0)
         await stays('tool options closed')
 
-        await openLibrary(dm)
-        await stays('Library open')
-        if (shots) await dm.screenshot({ path: `${shots}/library-${view}-${size[0]}.png` })
-        await dragBy(dm, resizer('Library'), -80)
-        await expect.poll(async () => (await box(libraryDrawer(dm))).width).toBeCloseTo(460, 0)
-        await stays('Library wider')
-        await closeLibrary(dm)
-        await stays('Library closed')
+        const ogre = await openItem(dm, 'Stat Blocks', 'Ogre')
+        await stays('Vault and an Item window open')
+        if (shots) await dm.screenshot({ path: `${shots}/vault-${view}-${size[0]}.png` })
+        await ogre.getByRole('button', { name: 'Close' }).click()
+        await stays('Item window closed')
 
         await openNotes(dm)
         await stays('Vault open')
@@ -180,17 +176,17 @@ for (const size of SIZES)
       const before = await mapNow(dm)
       await addGoblin(dm, 625, 375)
       await expect(tracker(dm)).toBeVisible()
-      await openLibrary(dm)
+      await openOnThisMap(dm)
       expect(await mapNow(dm)).toEqual(before)
       await resizeDm(app, dm, size[0] - 20, size[1] - 40)
       await expect.poll(async () => (await mapNow(dm)).map).not.toEqual(before.map)
-      await expectFitted(dm, await uncovered(dm, { left: combatColumn(dm), right: libraryDrawer(dm) }))
+      await expectFitted(dm, await uncovered(dm, { left: combatColumn(dm), right: onThisMap(dm) }))
       if (shots) await dm.screenshot({ path: `${shots}/fitted-panels-${size[0]}.png` })
 
       // Another Map opens beside the panels that are open.
       await importMap(dm, 'Cellar')
       await expect(tabs(dm)).toContainText('Cellar')
-      await expectFitted(dm, await uncovered(dm, { left: combatColumn(dm), right: libraryDrawer(dm) }))
+      await expectFitted(dm, await uncovered(dm, { left: combatColumn(dm), right: onThisMap(dm) }))
 
       // Zoomed by the DM, the Map keeps its place as the window changes size.
       const { map } = await mapNow(dm)
@@ -248,12 +244,12 @@ for (const size of SIZES)
       await expect.poll(async () => (await mapNow(dm)).map.width).toBeGreaterThan(map.width * 2)
       const { width } = (await mapNow(dm)).map
 
-      for (const drawer of [false, true]) {
-        if (drawer) await openLibrary(dm)
+      for (const lists of [false, true]) {
+        if (lists) await openOnThisMap(dm)
         for (const [name, [x, y]] of Object.entries(places)) {
           await row(dm, name).click()
           await expect(selectedDetails(dm)).toContainText(name)
-          const area = await uncovered(dm, { left: combatColumn(dm), right: drawer ? libraryDrawer(dm) : undefined })
+          const area = await uncovered(dm, { left: combatColumn(dm), right: lists ? onThisMap(dm) : undefined })
           await expect.poll(async () => {
             const t = await tokenBox(dm, x, y)
             // One wider than the room there is stands in its middle.
@@ -262,7 +258,7 @@ for (const size of SIZES)
           }, { message: name }).toBe(true)
           const t = await tokenBox(dm, x, y)
           expect(await topAt(dm, { x: t.x + t.width / 2, y: t.y + t.height / 2 }), `${name} in sight`).toBe('CANVAS')
-          if (shots) await dm.screenshot({ path: `${shots}/row-${name.replace(' ', '')}${drawer ? '-library' : ''}-${size[0]}.png` })
+          if (shots) await dm.screenshot({ path: `${shots}/row-${name.replace(' ', '')}${lists ? '-on-this-map' : ''}-${size[0]}.png` })
         }
       }
       expect((await mapNow(dm)).map.width, 'the zoom stays').toBeCloseTo(width, 3)
@@ -424,8 +420,7 @@ test('dialogs lie above every panel', () =>
     const fixed = [dock(dm), ...underPopups]
     await aboveAll(() => openFile(dm), [...underPopups, onThisMap(dm)])
     await aboveAll(() => openHelp(dm), [...fixed, onThisMap(dm)])
-    await openLibrary(dm)
-    await aboveAll(startsCombat, [...fixed, libraryDrawer(dm)])
+    await aboveAll(startsCombat, [...fixed, onThisMap(dm)])
     await openNotes(dm)
     await aboveAll(() => openTableViewSettings(dm), [...underPopups, vaultWindow(dm)])
     await expect(panelButton(dm, 'Vault')).toHaveAttribute('aria-pressed', 'true')

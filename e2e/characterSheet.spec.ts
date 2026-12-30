@@ -8,7 +8,7 @@ import type { StatBlock } from '../src/core/library'
 import type { PcView } from '../src/core/types'
 import { BARD, characterSheetPdf, FIGHTER_SORCERER, spellRows, WARLOCK, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
 import { themeColour } from './boxes'
-import { clearSelection, closeLibrary, openLibrary, openSheetSection, openTurnSection, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions, detailsTab } from './dmPanels'
+import { clearSelection, closeVault, openSheetSection, openTurnSection, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions, detailsTab, openVault, vaultRow, vaultSearch } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, panClear, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
@@ -1388,10 +1388,10 @@ for (const combat of [false, true]) {
       // Bran's slots are as they were, and the Spell search does not list it as recent.
       await row(dm, 'Bran').click()
       await expect(noSlotSpent).toBeVisible()
-      const library = await openLibrary(dm)
-      await library.getByRole('tab', { name: /^Spells/ }).click()
-      await expect(library.getByText('Burning Hands').first()).toBeVisible()
-      await expect(library.getByText('· recent')).toHaveCount(0)
+      const vault = await openVault(dm, 'Spells')
+      await vaultSearch(dm).fill('Burning')
+      await expect(vaultRow(dm, 'Burning Hands')).toBeVisible()
+      await expect(vault.getByText('recent', { exact: true })).toHaveCount(0)
     }))
 }
 
@@ -1443,8 +1443,11 @@ test('Place is a small icon beside each sheet spell that is a Spell, the Library
     // The DM gives Hold Person an area of its own in the Library: it can then be placed too.
     const saved = await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Hold Person', shape: 'cube', size: 5 } }))
     expect(saved).toMatchObject({ ok: true })
-    await expect(await openLibrary(dm)).toBeVisible()
-    await closeLibrary(dm)
+    // The Library is read again when the Vault opens.
+    await openVault(dm, 'Spells')
+    await vaultSearch(dm).fill('Hold Person')
+    await expect(vaultRow(dm, 'Hold Person')).toBeVisible()
+    await closeVault(dm)
     await expect.poll(placed).toContain('Place Hold Person')
     await options.getByRole('button', { name: 'Place Hold Person' }).click()
     await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'false')
@@ -1603,8 +1606,11 @@ test('a PC is marked Concentrating by placing a concentration Spell from its she
 
     // With an area of its own in the Library, but not ticked there as concentration, placing it marks Bran all the same.
     await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Hold Person', shape: 'cube', size: 5 } }))
-    await expect(await openLibrary(dm)).toBeVisible()
-    await closeLibrary(dm)
+    // The Library is read again when the Vault opens.
+    await openVault(dm, 'Spells')
+    await vaultSearch(dm).fill('Hold Person')
+    await expect(vaultRow(dm, 'Hold Person')).toBeVisible()
+    await closeVault(dm)
     await startCombat(dm)
     await setDetailsWidth(dm, 280)
     await expect(selectedDetailsBox(dm)).toHaveCSS('width', '280px')

@@ -6,7 +6,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { SavedItemWindow, WindowArrangement } from '../src/core/windowArrangement'
 import { apart, box, inside, themeColour, windowBox, type Box } from './boxes'
-import { dock, folderSetting, notesSection, openFile, openNotes, openSettingsPage, openVault, selectedDetails, vaultFold, vaultSection, vaultWindow } from './dmPanels'
+import { dock, editItem, folderSetting, newItem, notesSection, openFile, openItem, openNotes, openSettingsPage, openTransfer, openVault, reloadLibrary, selectedDetails, transferSection, vaultFold, vaultRow, vaultSection, vaultWindow } from './dmPanels'
 import { followSends, mapFollowed, resizeDm, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
@@ -97,6 +97,28 @@ function edit(change: (state: ReturnType<typeof savedState>) => void) {
   change(json.state)
   writeFileSync(path, zipSync({ ...files, 'project.json': strToU8(JSON.stringify(json)) }))
 }
+
+/** The app's own library.json, once the app has made it. */
+const libraryJson = () => join(userData, 'library', 'library.json')
+type LibraryJson = Record<'statBlocks' | 'featureTemplates', { name: string; [field: string]: unknown }[]>
+/** Changes library.json, as another program or another computer would. */
+function editLibrary(to: (library: LibraryJson) => Partial<LibraryJson>) {
+  const now = JSON.parse(readFileSync(libraryJson(), 'utf8'))
+  writeFileSync(libraryJson(), JSON.stringify({ ...now, ...to(now) }))
+}
+const bite = { name: 'Bite', section: 'actions', template: 'Hit: {dmg:1d8+str} piercing damage.' }
+const claw = { name: 'Claw', section: 'actions', template: 'Hit: {dmg:1d6+str} slashing damage.' }
+/** Starts at 1920×1080 with a Map, and with Bite and Claw among the Library's Feature Templates. */
+async function withTemplates(app: ElectronApplication, dm: Page) {
+  await resizeDm(app, dm, 1920, 1080)
+  await importMap(dm)
+  await openVault(dm, 'Feature Templates')
+  editLibrary(() => ({ featureTemplates: [bite, claw] }))
+  await reloadLibrary(dm)
+  await expect(vaultRow(dm, 'Bite')).toBeVisible()
+}
+/** Each saved window's kind of item and its name. */
+const namesOf = (arrangement: WindowArrangement) => arrangement.windows.map(({ item }) => ('path' in item ? item.path : item.kind === 'Character Sheet' ? item.id : `${item.kind}: ${item.name}`))
 
 /** Every file the DM is asked to save to from now on is `path`. */
 const saveTo = (app: ElectronApplication, path: string) =>
@@ -363,7 +385,8 @@ test('while the Library can’t be read its windows wait in the file too, and a 
   writeFileSync(library, 'not a Library')
   await withApp(async (app, dm) => {
     await resizeDm(app, dm, 1920, 1080)
-    await expect(win(dm, 'Bran')).toBeVisible()
+    // It is drawn where it was once the DM View is that wide.
+    await expect.poll(() => box(win(dm, 'Bran'))).toMatchObject({ x: 1480, y: 460 })
     await expect(win(dm, 'Cave')).toBeVisible()
     await moveTo(dm, win(dm, 'Bran'), { x: 1400, y: 440 })
     await expect.poll(() => sheetOf(saved()).box.x).toBe(1400)
@@ -509,3 +532,252 @@ test('importing the first Map keeps the Vault and the windows as the DM laid the
     await expect(windows(dm)).toHaveCount(0)
     await expect(vaultWindow(dm)).toHaveCount(0)
   }, userData))
+
+test('the windows of a Feature Template and a Marker Texture come back, the first also after an edit, but a new item that was not saved does not (#398)', async () => {
+  let before: Record<string, Box>
+  const HERE = 'Hit: {dmg:2d8+str} piercing damage.'
+  const ELSEWHERE = 'Hit: {dmg:3d8+str} piercing damage.'
+  /** What shows of the two, as it always looks and without the focus. */
+  const bothAreBack = async (dm: Page, text: string) => {
+    await expect(win(dm, 'Bite').getByText(text, { exact: true })).toBeVisible()
+    await expect(win(dm, 'Bite').getByRole('button', { name: 'Edit Bite' })).toBeVisible()
+    await expect(win(dm, 'Fire').locator('canvas').first()).toBeVisible()
+    await expect(windows(dm)).toHaveCount(2)
+    await expect(dm.getByRole('alert')).toHaveCount(0)
+    expect(await onDmView(dm)).toBe(true)
+    for (const name of ['Bite', 'Fire']) {
+      expect(inside(await box(win(dm, name)), await windowBox(dm)), `${name} is in the DM View`).toBe(true)
+      await expect(win(dm, name)).toHaveCSS('background-color', await themeColour(dm, 'panel'))
+      await expect(keepOpen(win(dm, name))).toHaveAttribute('aria-pressed', 'true')
+    }
+  }
+  await withApp(async (app, dm) => {
+    await withTemplates(app, dm)
+    const template = await editItem(dm, 'Feature Templates', 'Bite')
+    await keepOpen(template).click()
+    await moveTo(dm, template, { x: 420, y: 90 })
+    // A Save gives it another id.
+    await template.getByLabel('Template text').fill(HERE)
+    await template.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(template.getByRole('form')).toHaveCount(0)
+    const texture = await openItem(dm, 'Marker Textures', 'Fire')
+    await keepOpen(texture).click()
+    await moveTo(dm, texture, { x: 860, y: 120 })
+    const made = await newItem(dm, 'New Stat Block')
+    await made.getByLabel('Name', { exact: true }).first().fill('Bugbear')
+    await moveTo(dm, made, { x: 500, y: 430 })
+    await openTransfer(dm)
+    await expect.poll(() => namesOf(saved())).toEqual(['Feature Template: Bite', 'Marker Texture: Fire'])
+    await expect.poll(() => saved().vault).toMatchObject({ open: true, section: 'Transfer', above: 2 })
+    before = await boxes(dm, 'Bite', 'Fire', 'Vault')
+    await shot(dm, 'supporting-before-1920')
+  }, userData)
+  await withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1920, 1080)
+    await bothAreBack(dm, HERE)
+    await expect.poll(() => boxes(dm, 'Bite', 'Fire', 'Vault')).toEqual(before)
+    expect(await stack(dm)).toEqual(['Bite', 'Fire', 'Vault'])
+    await expect(vaultSection(dm, 'Import and export')).toHaveAttribute('aria-pressed', 'true')
+    await expect(transferSection(dm).getByRole('button', { name: 'Choose Library folder' })).toBeVisible()
+    await shot(dm, 'supporting-after-1920')
+    await vaultSection(dm, 'Marker Textures').click()
+    await expect.poll(() => saved().vault.section).toBe('Marker Texture')
+  }, userData)
+  // Edited elsewhere, it is found by its name.
+  editLibrary((l) => ({ featureTemplates: [claw, { ...l.featureTemplates[0], template: ELSEWHERE }] }))
+  await withApp(async (_app, dm) => {
+    await bothAreBack(dm, ELSEWHERE)
+    await expect(vaultSection(dm, 'Marker Textures')).toHaveAttribute('aria-pressed', 'true')
+    await expect(vaultRow(dm, 'Fire')).toBeVisible()
+    await vaultSection(dm, 'Feature Templates').click()
+    await expect.poll(() => saved().vault.section).toBe('Feature Template')
+  }, userData)
+  editLibrary(() => ({ featureTemplates: [claw] }))
+  await withApp(async (_app, dm) => {
+    await expect(win(dm, 'Fire').locator('canvas').first()).toBeVisible()
+    await expect(windows(dm)).toHaveCount(1)
+    await expect(dm.getByRole('alert')).toHaveCount(0)
+    await expect(vaultSection(dm, 'Feature Templates')).toHaveAttribute('aria-pressed', 'true')
+    await expect(vaultRow(dm, 'Claw')).toBeVisible()
+    await expect.poll(() => namesOf(saved())).toEqual(['Marker Texture: Fire'])
+  }, userData)
+})
+
+test('an edit whose item a Reload took away keeps its window and its text, but after a restart that item is left out (#398)', async () => {
+  const ooze = { id: 'ooze', name: 'Lost Ooze', size: 'large', ac: 8, hp: 45, speed: '10 ft.' }
+  await withApp(async (app, dm) => {
+    await withTemplates(app, dm)
+    editLibrary((l) => ({ statBlocks: [...l.statBlocks, ooze] }))
+    await reloadLibrary(dm)
+    const template = await editItem(dm, 'Feature Templates', 'Bite')
+    await template.getByLabel('Template text').fill('An hour of typing.')
+    const statBlock = await editItem(dm, 'Stat Blocks', 'Lost Ooze')
+    await statBlock.getByLabel('HP', { exact: true }).fill('46')
+    editLibrary((l) => ({ statBlocks: l.statBlocks.filter((s) => s.id !== 'ooze'), featureTemplates: [claw] }))
+    await reloadLibrary(dm)
+    await expect(vaultRow(dm, 'Lost Ooze')).toHaveCount(0)
+    await moveTo(dm, statBlock, { x: 420, y: 90 })
+    await expect(template.getByLabel('Template text')).toHaveValue('An hour of typing.')
+    await expect(statBlock.getByLabel('HP', { exact: true })).toHaveValue('46')
+    // Saved as they show, as Save would put them back.
+    await expect.poll(() => namesOf(saved())).toEqual(['Feature Template: Bite', 'Stat Block: Lost Ooze'])
+  }, userData)
+  await withApp(async (_app, dm) => {
+    await expect(vaultRow(dm, 'Goblin')).toBeVisible()
+    await expect.poll(() => namesOf(saved())).toEqual([])
+    await expect(windows(dm)).toHaveCount(0)
+    await expect(dm.getByRole('alert')).toHaveCount(0)
+  }, userData)
+})
+
+test('another Library, chosen with windows open, takes the new item and leaves the rest, which come back from it by name or are left out (#398)', async () => {
+  const other = join(work, 'other-library')
+  mkdirSync(other)
+  await withApp(async (app, dm) => {
+    await withTemplates(app, dm)
+    // There the Goblin has another id, and there is a Bite but no Claw.
+    const library = JSON.parse(readFileSync(libraryJson(), 'utf8'))
+    library.statBlocks.find((s: { id: string }) => s.id === 'goblin').id = 'its-id-elsewhere'
+    writeFileSync(join(other, 'library.json'), JSON.stringify({ ...library, featureTemplates: [{ ...bite, template: 'Hit: {dmg:3d8+str}.' }] }))
+    for (const [section, name, x] of [['Feature Templates', 'Bite', 20], ['Feature Templates', 'Claw', 430], ['Stat Blocks', 'Goblin', 840]] as const) {
+      const opened = await openItem(dm, section, name)
+      await keepOpen(opened).click()
+      await moveTo(dm, opened, { x, y: 90 })
+    }
+    const made = await newItem(dm, 'New Spell')
+    await made.getByLabel('Name', { exact: true }).fill('Searing Fan')
+    await pickFile(app, other)
+    const choose = () => transferSection(dm).getByRole('button', { name: 'Choose Library folder' }).click()
+    await openTransfer(dm)
+    await choose()
+    await expect(question(dm)).toContainText('not saved')
+    await question(dm).getByRole('button', { name: 'Cancel' }).click()
+    await expect(made.getByLabel('Name', { exact: true })).toHaveValue('Searing Fan')
+    await choose()
+    await question(dm).getByRole('button', { name: 'Leave without saving' }).click()
+    await expect(made).toHaveCount(0)
+    await expect(windows(dm)).toHaveCount(3)
+    // Saved by the names they had, though this Library has other ids for them.
+    await expect.poll(() => namesOf(saved())).toEqual(['Feature Template: Bite', 'Feature Template: Claw', 'Stat Block: Goblin'])
+  }, userData)
+  await withApp(async (_app, dm) => {
+    await expect(win(dm, 'Goblin')).toContainText('Armor Class')
+    await expect(win(dm, 'Bite').getByText('Hit: {dmg:3d8+str}.', { exact: true })).toBeVisible()
+    await expect(windows(dm)).toHaveCount(2)
+    await expect.poll(() => namesOf(saved())).toEqual(['Feature Template: Bite', 'Stat Block: Goblin'])
+  }, userData)
+})
+
+test('while the Library can’t be read a Feature Template’s window waits too, and another Library the DM chooses brings it back (#398)', async () => {
+  await withApp(async (app, dm) => {
+    await withTemplates(app, dm)
+    await openItem(dm, 'Feature Templates', 'Bite')
+    await openTransfer(dm)
+    await expect.poll(() => namesOf(saved())).toEqual(['Feature Template: Bite'])
+  }, userData)
+  const other = join(work, 'mended-library')
+  mkdirSync(other)
+  writeFileSync(join(other, 'library.json'), readFileSync(libraryJson()))
+  writeFileSync(libraryJson(), 'not a Library')
+  await withApp(async (app, dm) => {
+    await expect(vaultWindow(dm).locator('.vault-error')).toBeVisible()
+    await expect(windows(dm)).toHaveCount(0)
+    expect(namesOf(saved())).toEqual(['Feature Template: Bite'])
+    await pickFile(app, other)
+    await transferSection(dm).getByRole('button', { name: 'Choose Library folder' }).click()
+    await expect(win(dm, 'Bite').getByText(bite.template, { exact: true })).toBeVisible()
+    await expect(vaultWindow(dm).locator('.vault-error')).toHaveCount(0)
+  }, userData)
+})
+
+test('opening another Project asks about a new item, then shows that Project’s windows and section of the Vault (#398)', () =>
+  withApp(async (app, dm) => {
+    const [cave, inn] = [join(work, 'cave.dndsplit'), join(work, 'inn.dndsplit')]
+    const saveAs = async (path: string) => {
+      await saveTo(app, path)
+      await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+    }
+    const open = async (path: string) => {
+      await pickFile(app, path)
+      await (await openFile(dm)).getByRole('button', { name: 'Open…' }).click()
+    }
+    await withTemplates(app, dm)
+    await openItem(dm, 'Feature Templates', 'Claw')
+    await openTransfer(dm)
+    await saveAs(cave)
+    await (await openFile(dm)).getByRole('button', { name: 'New Project' }).click()
+    await expect(windows(dm)).toHaveCount(0)
+    await importMap(dm)
+    const texture = await openItem(dm, 'Marker Textures', 'Cold')
+    await keepOpen(texture).click()
+    await saveAs(inn)
+
+    const made = await newItem(dm, 'New Feature Template')
+    await made.getByLabel('Template name', { exact: true }).fill('Tail')
+    await open(cave)
+    await expect(question(dm)).toContainText('This Feature Template has edits you have not saved.')
+    await question(dm).getByRole('button', { name: 'Cancel' }).click()
+    await expect(made.getByLabel('Template name', { exact: true })).toHaveValue('Tail')
+    await open(cave)
+    await question(dm).getByRole('button', { name: 'Leave without saving' }).click()
+    await expect(win(dm, 'Claw')).toContainText(claw.template)
+    await expect(windows(dm)).toHaveCount(1)
+    await expect(vaultSection(dm, 'Import and export')).toHaveAttribute('aria-pressed', 'true')
+
+    await open(inn)
+    await expect(win(dm, 'Cold').locator('canvas').first()).toBeVisible()
+    await expect(windows(dm)).toHaveCount(1)
+    await expect(vaultSection(dm, 'Feature Templates')).toHaveAttribute('aria-pressed', 'true')
+    expect(namesOf(saved(cave))).toEqual(['Feature Template: Claw'])
+    expect(namesOf(saved(inn))).toEqual(['Marker Texture: Cold'])
+  }, userData))
+
+test('beside windows that came back on a smaller DM View a new editor opens in view, and only what the DM resizes gets another size in the Project (#398)', async () => {
+  await withApp(async (app, dm) => {
+    await withTemplates(app, dm)
+    const template = await openItem(dm, 'Feature Templates', 'Bite')
+    await keepOpen(template).click()
+    await resizeTo(dm, template, 620, 700)
+    await moveTo(dm, template, { x: 1280, y: 330 })
+    const texture = await openItem(dm, 'Marker Textures', 'Fire')
+    await keepOpen(texture).click()
+    await moveTo(dm, texture, { x: 1200, y: 90 })
+    // Low enough for its corner to stay above the Hotbar on the smaller one.
+    await resizeTo(dm, texture, 420, 440)
+    await moveTo(dm, vaultWindow(dm), { x: 700, y: 480 })
+    await expect.poll(() => saved().vault.box).toMatchObject({ x: 700, y: 480 })
+  }, userData)
+  const big = saved()
+  const [biteId, fireId] = big.windows.map(nameOf)
+  await withApp(async (app, dm) => {
+    await expect(windows(dm)).toHaveCount(2)
+    await resizeDm(app, dm, 1000, 700)
+    await expect.poll(async () => (await windowBox(dm)).width).toBeLessThanOrEqual(1000)
+    const view = await windowBox(dm)
+    for (const name of ['Bite', 'Fire', 'Vault']) await expect.poll(async () => inside(await box(hostOf(dm, name)), view), `${name} is in view`).toBe(true)
+
+    // It lies over what it can't clear in a DM View this small, where the Vault folds.
+    const made = await newItem(dm, 'New Stat Block')
+    expect(inside(await box(made), view)).toBe(true)
+    expect((await box(made)).width).toBeGreaterThanOrEqual(280)
+    expect((await stack(dm)).at(-1)).toBe('New Stat Block')
+    await shot(dm, 'supporting-smaller-1000')
+    await made.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect.poll(() => saved().vault.folded).toBe(true)
+    for (const w of big.windows) expect(savedBox(nameOf(w)), nameOf(w)).toEqual(w.box)
+    expect(saved().vault.box).toEqual(big.vault.box)
+
+    const fire = win(dm, 'Fire')
+    await moveTo(dm, fire, { x: 40, y: 90 })
+    await resizeTo(dm, fire, 340, 330)
+    const drawn = await box(fire)
+    await expect.poll(() => savedBox(fireId)).toEqual(drawn)
+    expect(savedBox(biteId)).toEqual(big.windows[0].box)
+  }, userData)
+  await withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1920, 1080)
+    await expect(windows(dm)).toHaveCount(2)
+    await expect.poll(() => box(win(dm, 'Bite'))).toEqual(big.windows[0].box)
+    await expect.poll(() => box(win(dm, 'Fire'))).toMatchObject({ width: 340, height: 330 })
+  }, userData)
+})

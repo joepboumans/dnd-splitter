@@ -29,8 +29,8 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   symlinks, wherever a file is written with content or opened in another app.
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
-- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:104`; what Esc closes, `:132`;
-  stacking, `:60`; a renamed or deleted Note, `:165`) and `src/renderer/src/dm/ItemWindows.tsx:76` (`useItemWindows`: every
+- Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:131`; what Esc closes, `:159`;
+  stacking, `:87`; a renamed or deleted Note, `:192`) and `src/renderer/src/dm/ItemWindows.tsx:65` (`useItemWindows`: every
   way to open or close one, asking about unsaved edits). They show Library items and Character Sheets too. A new one opens in a free spot
   (`src/renderer/src/dm/freeSpot.ts`, [DM View](../screens/dm-view.md)).
 - The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:165`): it opens, makes, renames, moves, deletes and
@@ -39,27 +39,27 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   an open Note know a renamed one at once. Pin on Map is a tool of one click (`tools/notePin.ts:5`).
 - The tree's look (#407): a folder shows how many files are in it and its subfolders (`folderCounts`, `src/renderer/src/dm/noteFiles.ts:14`), images and other
   files too, as the section's heading counts them, from the same list, so it follows that. Guide lines and the room before a row come from its
-  `--depth` in `styles.css:879`, `:881`; the steps get smaller in a narrow Vault with deep folders. The open Note's row is filled, the row last clicked, where New Note goes, only outlined.
+  `--depth` in `styles.css:858`, `:860`; the steps get smaller in a narrow Vault with deep folders. The open Note's row is filled, the row last clicked, where New Note goes, only outlined.
 - A search of the Vault finds Notes and files by name or folder, the best name first (`foundNotes`, `src/renderer/src/dm/vaultSections.ts`); what it finds takes the place of
   the tree, with the same actions, and New Note ends it. Their text is searched only by Search all.
 - A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
-  (`src/renderer/src/dm/NotesSection.tsx:248`, `:262`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:145`). A window follows its Note, and the others
-  read theirs again, as main has rewritten the links in them (`noteMoved`, `:153`).
+  (`src/renderer/src/dm/NotesSection.tsx:248`, `:262`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:141`). A window follows its Note, and the others
+  read theirs again, as main has rewritten the links in them (`noteMoved`, `:149`).
 - How its text looks (#406): `src/renderer/src/dm/livePreview.ts` marks the lines (headings, `:277`; the small gap under
   one, in a quote too, `isGap`, `:147`; list items set in by their marks' room, `listItemLook`, `:201`) and
-  `src/renderer/src/dm/styles.css` (`.note-live`, `:954`) draws them. Only the look: the file's text is never changed for it, so
+  `src/renderer/src/dm/styles.css` (`.note-live`, `:933`) draws them. Only the look: the file's text is never changed for it, so
   the gap is still a blank line and ↑/↓ stop at it (`ontoGap`, `livePreview.ts:161`). A window under 370 px has smaller text
-  (`styles.css:955`), by the `note-window` container that each window showing a Note must be (`:953`).
-- The frame of an Item window with a Note or an image (#408): `WindowFrame` (`src/renderer/src/dm/ItemWindows.tsx:211`) gives it a `plain` title bar, which
-  `.plain-bar` (`src/renderer/src/dm/styles.css:1104`) draws as one line without a border: the folder where there is room for it whole (`:1114`), the name, and only
-  the buttons that can be used (`ItemWindows.tsx:379`, `:395`), faint until the pointer or the focus is in the window (`styles.css:1105`). Any part of it but a
-  button drags the window (`src/renderer/src/dm/FloatingBox.tsx:81`).
+  (`styles.css:934`), by the `note-window` container that each window showing a Note must be (`:932`).
+- The frame of an Item window with a Note or an image (#408): `WindowFrame` (`src/renderer/src/dm/WindowFrame.tsx:20`) gives it a `plain` title bar, which
+  `.plain-bar` (`src/renderer/src/dm/styles.css:1083`) draws as one line without a border: the folder where there is room for it whole (`:1093`), the name, and only
+  the buttons that can be used (`src/renderer/src/dm/ItemWindows.tsx:286`, `:302`), faint until the pointer or the focus is in the window (`styles.css:1084`). Any part of it but a
+  button drags the window (`src/renderer/src/dm/FloatingBox.tsx:83`).
 - A Note's text scrolls between that and the formatting bar (`src/renderer/src/dm/FormatBar.tsx:26`), one row along the bottom of its window
-  (`src/renderer/src/dm/NoteView.tsx:245`; `styles.css:1042`). The bar's menus open upwards (`styles.css:1050`) in the browser's top layer (`onTop`, `FormatBar.tsx:54`),
-  so no window or panel cuts them off; whatever opens over the page closes them, or they would lie on top of it (`useCloseUnder`, `src/renderer/src/dm/dialogs.tsx:21`).
-  Under 370 px the bar leaves out Image, Table and Code (`.format-wide`, `styles.css:1044`), which stay in the / menu.
+  (`src/renderer/src/dm/NoteView.tsx:245`; `styles.css:1021`). The bar's menus open upwards (`styles.css:1029`) in the browser's top layer (`onTop`, `FormatBar.tsx:54`),
+  so no window or panel cuts them off; whatever opens over the page closes them, or they would lie on top of it (`useCloseUnder`, `src/renderer/src/dm/dialogs.tsx:22`).
+  Under 370 px the bar leaves out Image, Table and Code (`.format-wide`, `styles.css:1023`), which stay in the / menu.
 - "Type / for more" on the empty line with the cursor (#408) is a class on that line (`slashHint`, `src/renderer/src/dm/noteCommands.ts:186`) and text the
-  style sheet draws (`styles.css:965`): never in the Note, so never saved.
+  style sheet draws (`styles.css:944`): never in the Note, so never saved.
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:292`;

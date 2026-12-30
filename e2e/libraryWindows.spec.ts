@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { closeLibrary, closeVault, libraryDrawer, openLibrary, openNote, panelButton } from './dmPanels'
+import { closeVault, openNote, openRow, openVault, panelButton, vaultRow } from './dmPanels'
 import { apart, windowBox } from './boxes'
 import { withApp } from './electronApp'
 
@@ -15,9 +15,10 @@ test('Library items open in an Item window (#337): Enter in Search all or a refe
     await withApp(async (_app, dm) => {
       await dm.evaluate((path) => window.dndSplitter.dispatch({ type: 'setNotesFolder', path }), folder)
       await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Searing Fan', shape: 'cone', size: 15 } }))
-      // The Library is read again when its drawer closes.
-      await openLibrary(dm)
-      await closeLibrary(dm)
+      // The Library is read again when the Vault opens.
+      await openVault(dm, 'Spells')
+      await expect(vaultRow(dm, 'Searing Fan')).toBeVisible()
+      await closeVault(dm)
       await expect(panelButton(dm, 'Vault')).toBeVisible()
       const search = dm.getByRole('combobox', { name: 'Search Notes and the Library' })
       const box = dm.getByRole('dialog', { name: 'Search all', exact: true })
@@ -46,15 +47,14 @@ test('Library items open in an Item window (#337): Enter in Search all or a refe
       expect(parseFloat(look.radius)).toBeGreaterThan(6)
       if (shots) await box.screenshot({ path: `${shots}/search-switch.png` })
 
-      // Enter on a Spell opens it in an Item window beside the place where the Library opens (#395), its card showing.
+      // Enter on a Spell opens it in an Item window at the right (#395), its card showing.
       await search.pressSequentially('searing')
       await expect(dm.getByRole('option', { selected: true })).toContainText('Spell')
       await search.press('Enter')
       const spellWin = dm.getByRole('dialog', { name: 'Item window Searing Fan' })
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('Cone')
       const win = (await spellWin.boundingBox())!
-      expect(win.x + win.width).toBe((await windowBox(dm)).width - 400)
-      await expect(libraryDrawer(dm)).toHaveCount(0)
+      expect(win.x + win.width).toBe((await windowBox(dm)).width - 350)
 
       // Edit swaps in the Library's Spell editor; Esc goes back to the card, asking first when something changed.
       await spellWin.getByRole('button', { name: 'Edit Searing Fan' }).click()
@@ -70,17 +70,17 @@ test('Library items open in an Item window (#337): Enter in Search all or a refe
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('1 minute')
       await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('Homebrew')
 
-      // Shift+Enter keeps its window open; the Library drawer shows the saved change.
+      // Shift+Enter keeps its window open; the Vault shows the saved change, and its row brings that window to the front.
       await dm.keyboard.press('Control+Space')
       await search.pressSequentially('searing')
       await search.press('Shift+Enter')
       await expect(spellWin.getByRole('button', { name: 'Keep open' })).toHaveAttribute('aria-pressed', 'true')
       await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(1)
-      const library = await openLibrary(dm)
-      await library.getByRole('tab', { name: 'Spells' }).click()
-      await library.getByRole('list', { name: 'Spells' }).getByText('Searing Fan').click()
-      await expect(library.getByLabel('Searing Fan Spell')).toContainText('1 minute')
-      await closeLibrary(dm)
+      await openVault(dm, 'Spells')
+      await openRow(dm, 'Searing Fan').click()
+      await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(1)
+      await expect(spellWin.getByLabel('Searing Fan Spell')).toContainText('1 minute')
+      await closeVault(dm)
       await spellWin.getByRole('button', { name: 'Close' }).click()
 
       // A Library reference in a Note opens its item in an Item window; one window per item.
@@ -91,7 +91,6 @@ test('Library items open in an Item window (#337): Enter in Search all or a refe
       await expect(goblin.getByRole('article', { name: 'Goblin Stat Block' })).toContainText('Armor Class')
       await link.click()
       await expect(dm.getByRole('dialog', { name: /^Item window / })).toHaveCount(2)
-      await expect(libraryDrawer(dm)).toHaveCount(0)
       await plans.getByRole('button', { name: 'Close' }).click()
       await closeVault(dm)
       if (shots) await goblin.screenshot({ path: `${shots}/stat-block-window.png` })
