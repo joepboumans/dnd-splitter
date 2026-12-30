@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-27 3db7dae
+status: verified: 2026-12-30 1ecab24
 title: Note and Notes folder
 entity: src/main/notesStore.ts
 description: "Markdown files in the DM's Notes folder, read and watched on disk."
@@ -30,7 +30,7 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
 - Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:104`; what Esc closes, `:132`;
-  stacking, `:60`; a renamed or deleted Note, `:165`) and `src/renderer/src/dm/ItemWindows.tsx:75` (`useItemWindows`: every
+  stacking, `:60`; a renamed or deleted Note, `:165`) and `src/renderer/src/dm/ItemWindows.tsx:76` (`useItemWindows`: every
   way to open or close one, asking about unsaved edits). They show Library items and Character Sheets too. A new one opens in a free spot
   (`src/renderer/src/dm/freeSpot.ts`, [DM View](../screens/dm-view.md)).
 - The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:165`): it opens, makes, renames, moves, deletes and
@@ -43,13 +43,20 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
 - A search of the Vault finds Notes and files by name or folder, the best name first (`foundNotes`, `src/renderer/src/dm/vaultSections.ts`); what it finds takes the place of
   the tree, with the same actions, and New Note ends it. Their text is searched only by Search all.
 - A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
-  (`src/renderer/src/dm/NotesSection.tsx:248`, `:262`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:144`). A window follows its Note, and the others
-  read theirs again, as main has rewritten the links in them (`noteMoved`, `:152`).
+  (`src/renderer/src/dm/NotesSection.tsx:248`, `:262`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:145`). A window follows its Note, and the others
+  read theirs again, as main has rewritten the links in them (`noteMoved`, `:153`).
 - How its text looks (#406): `src/renderer/src/dm/livePreview.ts` marks the lines (headings, `:277`; the small gap under
   one, in a quote too, `isGap`, `:147`; list items set in by their marks' room, `listItemLook`, `:201`) and
   `src/renderer/src/dm/styles.css` (`.note-live`, `:954`) draws them. Only the look: the file's text is never changed for it, so
   the gap is still a blank line and ↑/↓ stop at it (`ontoGap`, `livePreview.ts:161`). A window under 370 px has smaller text
   (`styles.css:955`), by the `note-window` container that each window showing a Note must be (`:953`).
+- The frame of a Note's window (#408): `WindowFrame` (`src/renderer/src/dm/ItemWindows.tsx:211`) gives a window with a `folder` the class
+  `note-window`, and `styles.css:1104` draws its header as one line without a border, dragged by any part but a button: the folder where there is room for it whole,
+  the name, and only the buttons that can be used, faint until the pointer or the focus is in the window. The text scrolls between it and
+  the formatting bar (`src/renderer/src/dm/FormatBar.tsx`), one row along the bottom. The bar's menus open upwards in the browser's top layer, so
+  no window or panel cuts them off. Under 370 px it leaves out Image, Table and Code (`.format-wide`, `styles.css:1044`), which stay in the / menu.
+- "Type / for more" on the empty line with the cursor (#408) is a class on that line (`slashHint`, `src/renderer/src/dm/noteCommands.ts:186`) and text the
+  style sheet draws (`styles.css:965`): never in the Note, so never saved.
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:292`;
@@ -65,8 +72,8 @@ Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:18
 ## If you change this
 
 - **Hits:** `src/main/notesStore.ts` path guards (security), the notes IPC channels in `src/shared/api.ts`,
-  the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx`), `src/renderer/src/dm/NotesSection.tsx`, `NoteView.tsx`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
-  `e2e/vaultNotes.spec.ts`, `e2e/notesTree.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`, `e2e/noteText.spec.ts`.
+  the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx`), `src/renderer/src/dm/NotesSection.tsx`, `NoteView.tsx`, `FormatBar.tsx`, `noteCommands.ts`, `ItemWindows.tsx`, `itemWindowList.ts`, `src/main/notesStore.test.ts`,
+  `e2e/vaultNotes.spec.ts`, `e2e/notesTree.spec.ts`, `e2e/noteFiles.spec.ts`, `e2e/itemWindows.spec.ts`, `e2e/noteText.spec.ts`, `e2e/noteFrame.spec.ts`, `e2e/formatBar.spec.ts`.
 - **Does not hit:** the Project file's format (only paths are saved: the folder's, those of Note Pins and of the Notes open in Item windows, #401); a change of the text's look does not reach
   [Handouts](handout.md), which have their own (`src/renderer/src/render/handoutCard.ts:34`).
 
