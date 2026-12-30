@@ -10,7 +10,7 @@ import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { circle, INK, strokeEdged, type Line } from '../render/edgedLine'
 import type { Frame } from '../render/frameRate'
-import { paceFrames, StillLayer } from '../render/frames'
+import { paceFrames } from '../render/frames'
 import { arrowhead, dashSegments, edgeSteps, lineFrom, segmentsIn, tickedDashes, ticksFrom } from '../render/geometry'
 import { mapColour, setMapColours } from '../render/mapColours'
 import { MAP_FONT, mapFontsReady } from '../render/mapFonts'
@@ -22,6 +22,7 @@ import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
 import { RulerLayer } from '../render/ruler'
+import { StillLayer } from '../render/stillLayer'
 import { TokenLayer } from '../render/tokens'
 import { emptySelection, selectedTokenIds, type Selection } from './selectTool'
 import { FIT_ROOM, freeAreaNow, inSight, SIGHT_ROOM } from './freeArea'
@@ -144,7 +145,7 @@ export class MapView {
   })
 
   /** The frames of the last 30 seconds, for the frame rate graph (F7). */
-  frames: Frame[] = []
+  readonly frames: Frame[] = []
   private model: DmViewModel | null = null
   /** How far past the Map edge the Backdrop is drawn; grows as the DM pans and zooms out (see grownExtent). */
   private extent: Rect | null = null
@@ -261,7 +262,7 @@ export class MapView {
     this.resizeObserver = new ResizeObserver(() => this.onHostResize())
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
-    this.frames = paceFrames(this.app, this.fog, this.under)
+    paceFrames(this.app, this.fog, this.under, this.frames)
     this.tableViewRectLabel.anchor.set(0, 1)
     // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
     // clear of Fog, so those Tokens show above the markers; then the Ruler, Pings, and the DM's outlines and previews on top.

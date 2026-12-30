@@ -24,7 +24,7 @@ export function FrameRate({ view }: { view: MapView }) {
         <path className="bars" d={bars.join('')} />
         <path className="half" d={`M0 ${y(top / 2)}H${WIDTH}`} />
       </svg>
-      <div className="frame-rate-axis"><span>30 s ago</span><span>top {top} fps, line {top / 2}</span><span>now</span></div>
+      <div className="frame-rate-axis"><span>{FRAMES_KEPT_MS / 1000} s ago</span><span>top {top} fps, line {top / 2}</span><span>now</span></div>
       {frames.length ? (
         <dl>
           {([['p50', p50], ['p95', p95], ['p99', p99], ['slowest', slowest]] as const).map(([name, ms]) => (

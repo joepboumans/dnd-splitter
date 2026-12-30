@@ -1,4 +1,7 @@
-/** A frame that followed one in which the Map was drawn: when it came, and how long after the last one (ms). */
+/**
+ * A frame that followed one in which the Map was drawn: when it came, and how long after the last one (ms). So it tells how late drawing
+ * the Map made the next frame, not how often the Map was drawn: a Marker Texture alone is drawn every other frame.
+ */
 export interface Frame {
   at: number
   ms: number

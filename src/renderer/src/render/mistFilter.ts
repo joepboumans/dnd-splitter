@@ -1,5 +1,5 @@
 import { defaultFilterVert, Filter, GlProgram, RenderTexture, UniformGroup, type Renderer } from 'pixi.js'
-import { pass } from './distanceField'
+import { fullTargetPass } from './distanceField'
 import { noiseGlsl } from './noise'
 
 /** Screen pixels to a texel of the mist, each way: it is too soft to show the difference, and its noise is what costs. */
@@ -55,7 +55,7 @@ void main() {
 export class MistFilter extends Filter {
   private readonly mist: RenderTexture
   private readonly uniforms: UniformGroup
-  private readonly scene: ReturnType<typeof pass>['scene']
+  private readonly scene: ReturnType<typeof fullTargetPass>['scene']
 
   constructor() {
     const mist = RenderTexture.create({ dynamic: true })
@@ -69,9 +69,9 @@ export class MistFilter extends Filter {
     })
     this.mist = mist
     this.uniforms = uniforms
-    // `pass` compiles at full precision too, or the noise loses its fraction and the mist breaks into flat, axis-aligned
+    // `fullTargetPass` compiles at full precision too, or the noise loses its fraction and the mist breaks into flat, axis-aligned
     // blocks. WebGL2 guarantees highp in fragment shaders.
-    this.scene = pass(mistFragment, 'mist', { mistUniforms: uniforms }).scene
+    this.scene = fullTargetPass(mistFragment, 'mist', { mistUniforms: uniforms }).scene
   }
 
   /** Draws the mist as it is at a time, over the whole screen; call it before each frame that shows it. */

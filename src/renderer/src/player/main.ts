@@ -10,9 +10,10 @@ import { currentTheme, mapColours } from '../../../shared/theme'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
-import { paceFrames, StillLayer } from '../render/frames'
+import { paceFrames } from '../render/frames'
 import { drawGrid } from '../render/grid'
 import { setMapColours } from '../render/mapColours'
+import { StillLayer } from '../render/stillLayer'
 import { mapFontsReady } from '../render/mapFonts'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
@@ -133,8 +134,10 @@ async function start() {
     const w = display.widthPx * fit
     const h = display.heightPx * fit
     clip.rect((app.screen.width - w) / 2, (app.screen.height - h) / 2, w, h).fill(0xffffff)
-    // Only a letterboxed Table Display has anything to cut off, and a mask as large as the window costs a laptop much.
-    clip.visible = w < app.screen.width || h < app.screen.height
+    // Only a letterboxed window has anything to cut off, and a mask as large as the window costs a laptop much. With display
+    // scaling the window can be a pixel off the shape of the Table Display.
+    const letterbox = Math.max(app.screen.width - w, app.screen.height - h)
+    clip.visible = letterbox > 2 / app.renderer.resolution
     world.mask = clip.visible ? clip : null
     handouts.layout(world, { left: (app.screen.width - w) / 2, top: (app.screen.height - h) / 2, width: w, height: h })
   }
@@ -289,9 +292,12 @@ async function start() {
     else if (fading) setMarkerAlphas()
     fog.tick(ticker.deltaMS)
   })
-  window.addEventListener('resize', () => {
+  // Once Pixi has the new size, a frame after the window has it, and before Pixi draws at it.
+  app.renderer.on('resize', () => {
     layout()
     drawStrip()
+    // What is revealed is drawn at the pixels of the window.
+    fog.tick(0)
   })
   api.ready()
 }

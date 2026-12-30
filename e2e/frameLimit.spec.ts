@@ -138,3 +138,38 @@ test('while an Effect Marker is dragged, all under it is one picture, the same a
     expect(same(await edge(), revealed)).toBe(true)
     await dm.mouse.up()
   }, undefined, { maxFps: 0 }))
+
+test('while an Effect Marker is dragged, the Map and Tokens under it stay one picture on the Table View window', () =>
+  withApp(async (app, dm) => {
+    const player = await sentMap(app, dm)
+    await dispatch(dm, { type: 'setGridOverlay', screen: 'player', visible: true })
+    await dispatch(dm, { type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 100, y: 600 }, sizeFt: 5, damageType: 'fire' } })
+    await markersFullSize([dm, player])
+    const at = await mapPoint(dm, 100, 600)
+    await dm.mouse.move(at.x, at.y)
+    await dm.mouse.down()
+    let step = 0
+    const drag = async (steps: number) => {
+      for (let i = 0; i < steps; i++) await dm.mouse.move(at.x + 20 + ((++step * 5) % 200), at.y - 20)
+    }
+    await expect.poll(async () => (await drag(10), await player.evaluate(() => !window.__tokenLayer!.view.parent!.renderable))).toBe(true)
+    /** How many of the frames in one second drew what is under the marker again, and where the marker was in them. */
+    const seen = player.evaluate(async () => {
+      const under = window.__tokenLayer!.view.parent!
+      const places = new Set<string>()
+      let again = 0
+      for (const end = performance.now() + 1000; performance.now() < end; ) {
+        await window.__mapDrawn!()
+        if (under.renderable) again++
+        places.add(JSON.stringify(window.__playerModel!.effectMarkers.map((m) => m.origin)))
+      }
+      return { again, places: places.size }
+    })
+    let done = false
+    void seen.finally(() => (done = true))
+    while (!done) await drag(5)
+    const { again, places } = await seen
+    await dm.mouse.up()
+    expect(places, 'the marker moved on the Table View window').toBeGreaterThan(3)
+    expect(again).toBe(0)
+  }, undefined, { maxFps: 0 }))

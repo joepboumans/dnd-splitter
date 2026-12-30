@@ -4,9 +4,9 @@ import type { Calibration, ClearingStroke, FogEdge, Point, Rect } from '../../..
 import { DistanceField, FIELD_CHANNELS } from './distanceField'
 import { sameRect } from './extent'
 import { FogEdgeShader, fogEdgeDepth, type FieldOn } from './fogEdge'
-import { sceneChanged } from './frames'
 import { drawGrid } from './grid'
 import { MistFilter } from './mistFilter'
+import { sceneChanged } from './stillLayer'
 
 export interface AreaFog {
   id: string
@@ -61,8 +61,8 @@ const PAD_SQUARES = 2
  *
  * The Fog Edge (`setFogEdge`, ADR-0035) is drawn from how far each point is from the nearest one not revealed. Those
  * distances are only worked out when what is revealed changes. The Map edge has none: no distance counts from there.
- * As they are coarser than the screen on a large Map, what is revealed is also drawn pixel for pixel (`drawClips`), and
- * any pixel outside it is under Fog.
+ * As they are coarser than the screen on a large Map, what is revealed is also drawn as large as the screen (`drawClips`), and
+ * any pixel outside it is under Fog: pixel for pixel for players, up to half a pixel off on the DM View.
  *
  * While Areas fade open, the distances are kept both without them and with them, and the cover goes from one to the
  * other, so every other edge stays as it is; a reveal during a fade adds another step on top.
@@ -72,8 +72,10 @@ const PAD_SQUARES = 2
  */
 export class FogLayer {
   readonly view = new Container()
-  /** Whether the Fog or a mask of it changed since `paceFrames` last drew it, in a way Pixi does not know of. */
+  /** Whether the Fog or a mask of it changed since `beforeDraw`, in a way Pixi does not know of. */
   changed = true
+  /** The same for what of it is under the Effect Markers' `StillLayer`: see `redraw`. */
+  private underChanged = true
   /** Where the shapes given to `clearOf` are clear of Fog: drawn into `clearTexture`, shown by `clearMask`. */
   private readonly clearScene = new Container()
   private clearShapes: Container | null = null
@@ -102,6 +104,7 @@ export class FogLayer {
   private readonly inverseAreas = new Container()
   private readonly mapCut = new Graphics()
   private readonly holes = new Map<string, AreaHole>()
+  private edgeKey = ''
   private clearingsKey = ''
   private areasKey = ''
   /** Over the Map, and a little past its edge when there is an Inverse Area. */
@@ -195,10 +198,14 @@ export class FogLayer {
 
   /** How the Fog ends along Areas and Clearings. */
   setFogEdge(edge: FogEdge) {
+    // Every model brings one, also each step of a dragged Effect Marker.
+    const key = JSON.stringify(edge)
+    if (key === this.edgeKey) return
+    this.edgeKey = key
     if (fogEdgeDepth(edge) !== fogEdgeDepth(this.edge)) this.dirty = this.outsideDirty = true
     this.edge = edge
     this.fog.setEdge(edge)
-    this.changed = true
+    this.redraw()
   }
 
   /**
@@ -440,10 +447,22 @@ export class FogLayer {
     return !!this.mist && this.view.visible && !!this.view.parent?.visible
   }
 
-  /** Draws what only a frame that is drawn needs: the mist as it is now, and `clearMask`. */
-  beforeDraw() {
+  /** Draws what only a frame that is drawn needs: the mist as it is now, and `clearMask`. Returns whether what stands still under the Effect Markers changed. */
+  beforeDraw(): boolean {
     if (this.drifting) this.mist?.draw(this.renderer, this.elapsed)
     this.drawClearMask()
+    const { underChanged } = this
+    this.changed = this.underChanged = false
+    return underChanged
+  }
+
+  /**
+   * Has the next frame drawn. All of the Fog stands still under the Effect Markers on the DM View, but on the Table View window it
+   * drifts, so only the Backdrop does there.
+   */
+  private redraw(backdropToo = false) {
+    this.changed = true
+    if (backdropToo || !this.mist) this.underChanged = true
   }
 
   /** Whether an Area is still fading open. */
@@ -465,7 +484,7 @@ export class FogLayer {
     for (const hole of fading) {
       if (this.drawn.includes(hole.reveal)) hole.opening = Math.min(hole.target, hole.opening + deltaMs / this.fadeMs)
     }
-    if (fading.length) this.changed = true
+    if (fading.length) this.redraw()
     this.weighFields()
     this.drawClips()
   }
@@ -491,7 +510,8 @@ export class FogLayer {
         return this.drawMask(on, on.mask)
       })
     }
-    if (outside && reached && this.reachedDirty) {
+    const backdropToo = !!outside && !!reached && this.reachedDirty
+    if (backdropToo) {
       this.reachedDirty = false
       this.clearings.visible = this.areas.visible = this.pastMapEdge.visible = false
       this.mapCut.visible = true
@@ -502,7 +522,7 @@ export class FogLayer {
     this.fog.setFields(onMap, outside, reached?.source ?? null, this.pixelsPerSquare)
     this.fog.revealsOutside = this.revealsOutside
     this.clipMatrix = null
-    this.changed = true
+    this.redraw(backdropToo)
   }
 
   private inChannel(hole: AreaHole, k: number): boolean {
@@ -536,7 +556,7 @@ export class FogLayer {
     if (kept && first.source.pixelWidth === size[0] && first.source.pixelHeight === size[1]) return
     if (!this.onMap || this.mapRect.width <= 0) return
     this.clipMatrix = matrix.translate(margin, margin)
-    this.changed = true
+    this.redraw()
     for (let k = 0; k <= this.drawn.length; k++) {
       const clip = (this.clips[k] ??= RenderTexture.create({ dynamic: true }))
       clip.resize(width, height, resolution)
