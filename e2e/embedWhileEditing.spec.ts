@@ -109,15 +109,18 @@ test('an Embed being edited shows its raw text with the image, Note or Library c
 
       // A click on the card adds no line; one below it types on a new last line, and the card shows alone again.
       const lines = await editor.locator('.cm-line').count()
-      const box = (await card.boundingBox())!
-      await dm.mouse.click(box.x + box.width / 2, box.y + box.height - 10)
+      const at = await box(card)
+      await dm.mouse.click(at.x + at.width / 2, at.y + at.height - 10)
       await expect(editor.locator('.cm-line')).toHaveCount(lines)
-      // On a smaller screen the Note is longer than its window: scroll to its end, where room is kept under the card.
-      await camp.locator('.item-window-body').evaluate((el) => el.scrollTo(0, el.scrollHeight))
-      const under = (await card.boundingBox())!
-      const body = (await camp.locator('.item-window-body').boundingBox())!
-      expect(body.y + body.height - (under.y + under.height)).toBeGreaterThan(120)
-      await dm.mouse.click(under.x + 40, body.y + body.height - 60)
+      // On a smaller screen the Note is longer than its window: scroll to its end, where room is kept under the card. The editor draws
+      // the card anew a moment after the click, and it has no place until then.
+      const body = camp.locator('.item-window-body')
+      const room = async () => {
+        await body.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+        return bottom(await box(body)) - bottom(await box(card))
+      }
+      await expect.poll(room).toBeGreaterThan(120)
+      await dm.mouse.click((await box(card)).x + 40, bottom(await box(body)) - 60)
       await expect(raw('![[@Goblin]]')).toHaveCount(0)
       await expect(card).toHaveCount(1)
       await dm.keyboard.type('After.')
