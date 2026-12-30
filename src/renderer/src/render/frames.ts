@@ -28,6 +28,7 @@ export function paceFrames(app: Application, fog: FogLayer, under: StillLayer, f
     under.dropPicture()
   })
   app.canvas.addEventListener('webglcontextrestored', () => (stale = true))
+  /** When the Map was last drawn, or was due to be for what drifts. */
   let drawnAt = 0
   /** The last frame drew the Map: a drawing that takes long makes the next one late. */
   let drew = false
@@ -43,7 +44,8 @@ export function paceFrames(app: Application, fog: FogLayer, under: StillLayer, f
       // A few ms early, or a frame that comes just too soon waits a whole one more.
       const animationDue = now - drawnAt > ANIMATION_FRAME_MS - 4 && (fog.drifting || animates(app.stage))
       if (!stale && !fog.changed && !animationDue && !sceneChanged(app.stage)) return
-      drawnAt = now
+      // From when it was due, or it would be drawn more or less often than that, as the monitor's frames happen to come.
+      drawnAt = animationDue && now - drawnAt < 2 * ANIMATION_FRAME_MS ? drawnAt + ANIMATION_FRAME_MS : now
       drew = true
       const underChanged = fog.beforeDraw()
       under.beforeDraw(app, stale || underChanged)
