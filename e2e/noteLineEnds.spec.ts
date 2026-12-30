@@ -1,29 +1,27 @@
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator } from '@playwright/test'
 import { bottom, box, inside } from './boxes'
-import { look, openWindow, text, withNotesInApp } from './noteInWindow'
+import { line, look, onDisk, openWindow, save, saveButton, text, withNotesInApp } from './noteInWindow'
 
 // A Note file with Windows line ends (CRLF), or with both kinds (#490): an edit lands where the DM makes it, and the file has one kind of line end after it.
 
 const shots = process.env.E2E_SHOTS
 
 /** The text of a file written with Windows line ends. */
-const windows = (text: string) => text.replaceAll('\n', '\r\n')
-/** The text of a Note's file as it is on disk. */
-const onDisk = (folder: string, name: string) => readFileSync(join(folder, `${name}.md`), 'utf8')
+const crlf = (lf: string) => lf.replaceAll('\n', '\r\n')
 
 const TABLE = '| Item | Value |\n| --- | --- |\n| Rope | 1 gp |'
 const cell = (win: Locator) => text(win).getByRole('textbox', { name: 'Row 1, column 2', exact: true })
 const lines = (win: Locator) => text(win).locator('.cm-line')
-const line = (win: Locator, words: string) => lines(win).filter({ hasText: words })
-const saveButton = (win: Locator) => win.getByRole('button', { name: 'Save', exact: true })
+const fontSize = async (at: Locator) => parseFloat((await look(at, 'font-size'))['font-size'])
 
-/** Saves the edits made in this window with Ctrl+S, and waits until they are written. */
-async function save(win: Locator): Promise<void> {
-  await expect(saveButton(win)).toBeVisible()
-  await win.page().keyboard.press('Control+s')
-  await expect(saveButton(win)).toBeHidden()
+/** A line is drawn in full: under what is `above` it and over what is `below` it, in sight and as tall as its text. */
+async function expectInFull(win: Locator, own: Locator, above: Locator, below: Locator): Promise<void> {
+  const at = await box(own)
+  expect(at.y).toBeGreaterThanOrEqual(bottom(await box(above)) - 1)
+  expect(bottom(at)).toBeLessThanOrEqual((await box(below)).y + 1)
+  expect(inside(at, await box(win.locator('.item-window-body')))).toBe(true)
+  expect(at.height).toBeGreaterThanOrEqual(await fontSize(own))
 }
 
 for (const [where, before, after] of [
@@ -33,7 +31,7 @@ for (const [where, before, after] of [
   ['with padded columns', 'Loot\n\n| Item | Value |\n| ---- | ----- |\n| Rope | 1 gp  |\n\nEnd\n', 'Loot\r\n\r\n| Item | Value |\r\n| ---- | ----- |\r\n| Rope | 1 gpX |\r\n\r\nEnd\r\n'],
 ])
   test(`typing in a cell of a table ${where} of a CRLF Note changes that cell only (#490)`, () =>
-    withNotesInApp({ 'Loot.md': windows(before) }, async (dm, folder) => {
+    withNotesInApp({ 'Loot.md': crlf(before) }, async (dm, folder) => {
       const win = await openWindow(dm, 'Loot')
       await cell(win).click()
       await dm.keyboard.press('End')
@@ -47,7 +45,7 @@ for (const [choice, after] of [
   ['Insert column right', 'Loot\r\n\r\n| Item | Value |  |\r\n| --- | --- | --- |\r\n| Rope | 1 gp |  |\r\n\r\nEnd\r\n'],
 ])
   test(`${choice} in a CRLF Note changes the table only (#490)`, () =>
-    withNotesInApp({ 'Loot.md': windows(`Loot\n\n${TABLE}\n\nEnd\n`) }, async (dm, folder) => {
+    withNotesInApp({ 'Loot.md': crlf(`Loot\n\n${TABLE}\n\nEnd\n`) }, async (dm, folder) => {
       const win = await openWindow(dm, 'Loot')
       await cell(win).click({ button: 'right' })
       await dm.getByRole('menuitem', { name: choice }).click()
@@ -56,7 +54,7 @@ for (const [choice, after] of [
     }))
 
 test('lines pasted in a CRLF Note get CRLF line ends (#490)', () =>
-  withNotesInApp({ 'Inn.md': windows('One\nTwo\n') }, async (dm, folder) => {
+  withNotesInApp({ 'Inn.md': crlf('One\nTwo\n') }, async (dm, folder) => {
     const win = await openWindow(dm, 'Inn')
     await line(win, 'One').click()
     await dm.keyboard.press('End')
@@ -70,12 +68,12 @@ test('lines pasted in a CRLF Note get CRLF line ends (#490)', () =>
     expect(onDisk(folder, 'Inn')).toBe('One and\r\na half\r\nmore\r\nTwo\r\n')
   }))
 
-for (const [name, drawn, after] of [
-  ['Table', ['One', '', 'Two', ''], 'One\r\n\r\n| Column 1 | Column 2 | Column 3 |\r\n| --- | --- | --- |\r\n|  |  |  |\r\n|  |  |  |\r\nTwo\r\n'],
-  ['Code', ['One', '```', '', '```', 'Two', ''], 'One\r\n```\r\n\r\n```\r\nTwo\r\n'],
+for (const [name, last, drawn, after] of [
+  ['Table', '.cm-note-table', ['One', '', 'Two', ''], 'One\r\n\r\n| Column 1 | Column 2 | Column 3 |\r\n| --- | --- | --- |\r\n|  |  |  |\r\n|  |  |  |\r\nTwo\r\n'],
+  ['Code', '.cm-lp-codeblock-last', ['One', '```', '', '```', 'Two', ''], 'One\r\n```\r\n\r\n```\r\nTwo\r\n'],
 ] as const)
-  test(`/${name.toLowerCase()} in a CRLF Note adds lines with CRLF line ends, and the next line stays in sight (#490)`, () =>
-    withNotesInApp({ 'Inn.md': windows('One\nTwo\n') }, async (dm, folder) => {
+  test(`/${name.toLowerCase()} in a CRLF Note adds lines with CRLF line ends, and the next line is drawn in full under them (#490)`, () =>
+    withNotesInApp({ 'Inn.md': crlf('One\nTwo\n') }, async (dm, folder) => {
       const win = await openWindow(dm, 'Inn')
       await line(win, 'One').click()
       await dm.keyboard.press('End')
@@ -90,33 +88,25 @@ for (const [name, drawn, after] of [
       await save(win)
       expect.soft(onDisk(folder, 'Inn')).toBe(after)
       await expect(lines(win)).toHaveText([...drawn])
+      await expectInFull(win, line(win, 'Two'), text(win).locator(last), lines(win).last())
       if (shots) await win.screenshot({ path: join(shots, `crlf-slash-${name.toLowerCase()}.png`) })
     }))
 
 test('the line after a table in a CRLF Note is drawn in full under the table, and can be made a heading (#490)', () =>
-  withNotesInApp({ 'Loot.md': windows(`Loot\n\n${TABLE}\nEnd of the loot\nLast line\n`) }, async (dm, folder) => {
+  withNotesInApp({ 'Loot.md': crlf(`Loot\n\n${TABLE}\nEnd of the loot\nLast line\n`) }, async (dm, folder) => {
     const win = await openWindow(dm, 'Loot')
     await expect(lines(win)).toHaveText(['Loot', '', 'End of the loot', 'Last line', ''])
     const [table, end, last] = [text(win).locator('.cm-note-table'), line(win, 'End of the loot'), line(win, 'Last line')]
-    const fontSize = async () => parseFloat((await look(end, 'font-size'))['font-size'])
-    /** Under the table, above the line after it, in sight and as tall as its text. */
-    const drawnInFull = async () => {
-      const at = await box(end)
-      expect(at.y).toBeGreaterThanOrEqual(bottom(await box(table)) - 1)
-      expect(bottom(at)).toBeLessThanOrEqual((await box(last)).y + 1)
-      expect(inside(at, await box(win.locator('.item-window-body')))).toBe(true)
-      expect(at.height).toBeGreaterThanOrEqual(await fontSize())
-    }
-    await drawnInFull()
+    await expectInFull(win, end, table, last)
     expect(await look(end, 'color', 'font-size')).toEqual(await look(last, 'color', 'font-size'))
     if (shots) await win.screenshot({ path: join(shots, 'crlf-line-after-table.png') })
 
-    const plain = await fontSize()
+    const plain = await fontSize(end)
     await end.click()
     await dm.keyboard.press('Control+1')
     await expect(end).toHaveRole('heading')
-    expect(await fontSize()).toBeGreaterThan(plain)
-    await drawnInFull()
+    expect(await fontSize(end)).toBeGreaterThan(plain)
+    await expectInFull(win, end, table, last)
     if (shots) await win.screenshot({ path: join(shots, 'crlf-heading-after-table.png') })
     await save(win)
     expect(onDisk(folder, 'Loot')).toBe('Loot\r\n\r\n| Item | Value |\r\n| --- | --- |\r\n| Rope | 1 gp |\r\n# End of the loot\r\nLast line\r\n')
@@ -125,7 +115,7 @@ test('the line after a table in a CRLF Note is drawn in full under the table, an
 const MIXED = { 'CRLF first': 'One\r\nTwo\nThree\r\nFour\n', 'LF first': 'One\nTwo\r\nThree\nFour\r\n' }
 
 test('a CRLF, an LF and a mixed Note opened and saved without typing keep their files byte for byte (#490)', () => {
-  const notes: Record<string, string> = { ...MIXED, Harbour: windows(`Loot\n\n${TABLE}\n\nEnd\n`), Tavern: `Loot\n\n${TABLE}\n\nEnd\n` }
+  const notes: Record<string, string> = { ...MIXED, Harbour: crlf(`Loot\n\n${TABLE}\n\nEnd\n`), Tavern: `Loot\n\n${TABLE}\n\nEnd\n` }
   const names = Object.keys(notes)
   return withNotesInApp(Object.fromEntries(names.map((name) => [`${name}.md`, notes[name]])), async (dm, folder) => {
     for (const name of names) {

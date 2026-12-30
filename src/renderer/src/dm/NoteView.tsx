@@ -5,7 +5,7 @@ import { resolveLibraryRef } from '../../../core/libraryRefs'
 import { isNoteOrImage, resolveLink, type NoteLink } from '../../../core/noteLinks'
 import { api } from '../api'
 import { FormatBar } from './FormatBar'
-import { headingPosition, keepLineEndings, linkAt, livePreview, type LivePreviewHost } from './livePreview'
+import { headingPosition, linkAt, livePreview, withLineEndingsOf, type LivePreviewHost } from './livePreview'
 import { ADD_FILE_EVENT, formatKeymap, slashHint, slashMenu } from './noteCommands'
 import { noteCompletion } from './noteCompletion'
 import { fileLink, linksText, pastedImageName } from './noteDrop'
@@ -144,7 +144,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
       openLibrary: (entry) => latest.current.libraryRefs.open(entry, { keep: true }),
     }
     const readNote = (file: string) => api.readNote(file).then((r) => (r.ok ? r.value : null))
-    const forFile = keepLineEndings(text)
+    const forFile = withLineEndingsOf(text)
     const v = new EditorView({
       doc: text,
       parent: host.current!,

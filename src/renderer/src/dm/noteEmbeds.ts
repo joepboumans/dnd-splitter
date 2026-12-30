@@ -216,7 +216,6 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
       return texts.get(path)
     }
     const out: Range<Decoration>[] = []
-    // The lines joined as the editor counts them, not with the file's own line ends, or a CRLF Note's first heading is covered too.
     const fm = parseFrontMatter(doc.toString())
     if (fm && fm.properties.length && !near(0, fm.end)) {
       out.push(Decoration.replace({ widget: new HtmlWidget(propertiesHtml(fm.properties), 'cm-lp-properties', host), block: true }).range(0, fm.end))
@@ -243,8 +242,8 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
             ? libraryHtml(link, source)
             : embedHtml(link, resolved, host.path, paths, source)
         const widget = new HtmlWidget(html, `cm-lp-embed${image ? ' cm-lp-embed-image' : ''}${editing ? ' cm-lp-embed-under' : ''}`, host)
-        // While its text is edited (#336) the Embed stays in sight, under the line. It is drawn at the end of that line, not as a block between it
-        // and the next: CodeMirror then takes the line break for deleted when it reads what is typed on the line back from the page (#491).
+        // While its text is edited (#336) the Embed stays in sight, under the line: drawn in it, at its end. As a block between this line and the
+        // next, CodeMirror would take the line break for deleted when it reads what is typed on the line back from the page (#491).
         out.push(editing ? Decoration.widget({ widget, side: 1 }).range(line.to) : Decoration.replace({ widget, block: whole }).range(from, to))
       }
     }
