@@ -348,8 +348,8 @@ for (const { name, source, keys, rest, edited } of PRESSES)
 
 test('a drag of the mouse still selects text across an Embed, onto its frame and from it, and a link in the frame still opens its Note (#491)', () => {
   const note = 'Before.\n\n![[Lore]]\n\nAfter.\n'
-  return withNotesInApp({ ...EMBEDDED, 'Drag.md': note }, async (dm, folder) => {
-    const win = await openWindow(dm, 'Drag')
+  return withNotesInApp({ ...EMBEDDED, 'Across.md': note }, async (dm, folder) => {
+    const win = await openWindow(dm, 'Across')
     const [frame, before, after] = [frames(win), line(win, 'Before'), line(win, 'After')]
     await drawn(win)
     const beforeIt = async () => (({ x, y, height }) => ({ x: x + 1, y: y + height / 2 }))(await box(before))
@@ -377,10 +377,10 @@ test('a drag of the mouse still selects text across an Embed, onto its frame and
       await dm.mouse.up()
       await dm.keyboard.press('Backspace')
       await save(win)
-      expect.soft(onDisk(folder, 'Drag'), name).toBe(left)
+      expect.soft(onDisk(folder, 'Across'), name).toBe(left)
       await dm.keyboard.press('Control+z')
       await save(win)
-      expect(onDisk(folder, 'Drag')).toBe(note)
+      expect(onDisk(folder, 'Across')).toBe(note)
     }
 
     await reach(win, '![[Lore]]', 'click')
