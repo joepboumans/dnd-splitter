@@ -182,7 +182,7 @@ test('after a restart the Vault and every Item window are back at the same place
     await expect(noteText(win(dm, 'Cave')).getByRole('heading', { level: 1 })).toHaveText('The Cave')
     await expect(noteText(win(dm, 'Cave'))).not.toContainText('Never saved.')
     await expect(win(dm, 'Cave').locator('.item-window-title')).toHaveText('Cave')
-    await expect(win(dm, 'Bob').getByRole('button', { name: 'Back', exact: true })).toBeDisabled()
+    await expect(win(dm, 'Bob').getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
     await expect(win(dm, 'Goblin')).toContainText('Armor Class')
     await expect(win(dm, 'Bran').getByRole('article', { name: 'Character Sheet of Bran' })).toBeVisible()
     for (const name of LAID_OUT) {

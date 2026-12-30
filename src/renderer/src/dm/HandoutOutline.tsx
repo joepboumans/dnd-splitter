@@ -167,12 +167,12 @@ export function HandoutToggle({ path, pins, dispatch, onShow }: { path: string; 
     if (!shown) onShow(path)
   }
   return shown ? (
-    <button className="small" aria-label="Hide" onClick={toggle} title="Take its card out of the Table View window on the next Send">
-      <EyeSlashIcon size={14} /> <span className="show-label">Hide</span>
+    <button className="icon" aria-label="Hide" onClick={toggle} title={'Hide\nTake its card out of the Table View window on the next Send'}>
+      <EyeSlashIcon size={16} />
     </button>
   ) : (
-    <button className="small" aria-label="Show to players" onClick={toggle} title={'Show to players\nA card of this in the Table View window, after Send'}>
-      <EyeIcon size={14} /> <span className="show-label">Show to players</span>
+    <button className="icon" aria-label="Show to players" onClick={toggle} title={'Show to players\nA card of this in the Table View window, after Send'}>
+      <EyeIcon size={16} />
     </button>
   )
 }

@@ -29,6 +29,7 @@ import { closeLinkPreview } from './noteEmbeds'
 import { NO_FLOATING, stackTop, type Floating } from './savedWindows'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
+import { dirOf, nameOf } from './noteFiles'
 import type { LibraryShelf } from './useLibrary'
 import { useNoteFile } from './useNoteFile'
 import type { NotesList } from './useNotesList'
@@ -273,6 +274,8 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
       win={win}
       state={state}
       name={noteName(current)}
+      plain
+      inFolder={nameOf(dirOf(current))}
       title={current}
       dirty={dirty}
       box={box}
@@ -280,34 +283,41 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
       onEsc={closeLinkPreview}
       before={
         <>
-          <button className="icon" aria-label="Back" disabled={win.history.at <= 0} title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
-            <ArrowLeftIcon size={16} />
-          </button>
-          <button className="icon" aria-label="Forward" disabled={win.history.at >= win.history.paths.length - 1} title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
-            <ArrowRightIcon size={16} />
-          </button>
+          {win.history.at > 0 && (
+            <button className="icon" aria-label="Back" title="Back (Alt+←, mouse Back)" onClick={() => void navigate(back)}>
+              <ArrowLeftIcon size={16} />
+            </button>
+          )}
+          {win.history.at < win.history.paths.length - 1 && (
+            <button className="icon forward" aria-label="Forward" title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
+              <ArrowRightIcon size={16} />
+            </button>
+          )}
         </>
       }
       actions={
         <>
           <span className="floating-bar-fill" />
+          {/* First, so that when it goes no other button takes its place under the pointer. */}
+          {dirty && (
+            <button className="icon save" aria-label="Save" onClick={() => void save()} title="Save (Ctrl+S)">
+              <FloppyDiskIcon size={16} />
+            </button>
+          )}
           {headerActions?.(current)}
           {notes.obsidian && (
             <button className="icon" aria-label="Open in Obsidian" title="Open in Obsidian" onClick={() => void api.openInObsidian(current).then((r) => !r.ok && onError(r.error))}>
               <ArrowSquareOutIcon size={16} />
             </button>
           )}
-          {!isImagePath(current) && (
-            <button className="primary small" aria-label="Save" disabled={!dirty} onClick={() => void save()} title="Save (Ctrl+S)">
-              <FloppyDiskIcon size={14} /> <span className="save-label">Save</span>
-            </button>
-          )}
         </>
       }
     >
-      <div className="item-window-body" onFocus={onEditorFocus}>
+      <div className="item-window-note" onFocus={onEditorFocus}>
         {isImagePath(current) ? (
-          <NoteImage path={current} />
+          <div className="item-window-body">
+            <NoteImage path={current} />
+          </div>
         ) : (
           text !== null &&
           paths &&

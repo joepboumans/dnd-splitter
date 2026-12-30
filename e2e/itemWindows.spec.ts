@@ -328,13 +328,13 @@ test('the mouse Back and Forward buttons and Alt+arrows go through the Notes of 
     await command('browser-forward')
     await expect(heading(inn)).toHaveText('The Inn')
 
-    // Alt+arrows go to the window with the focus, wherever the pointer is; Back and Forward show what there is to go to.
+    // Alt+arrows go to the window with the focus, wherever the pointer is; Back and Forward are there when there is a Note to go to.
     await text(inn).locator('.cm-line').last().click()
     await bob.locator('.item-window-title').hover()
     await dm.keyboard.press('Alt+ArrowLeft')
     await expect(heading(cave)).toHaveText('The Cave')
-    await expect(cave.getByRole('button', { name: 'Back' })).toBeDisabled()
-    await expect(cave.getByRole('button', { name: 'Forward' })).toBeEnabled()
+    await expect(cave.getByRole('button', { name: 'Back' })).toHaveCount(0)
+    await expect(cave.getByRole('button', { name: 'Forward' })).toBeVisible()
     await dm.keyboard.press('Alt+ArrowRight')
     await expect(heading(inn)).toHaveText('The Inn')
     await expect(heading(bob)).toHaveText('Bob')
@@ -360,12 +360,12 @@ test('Esc after the button or text with the focus is gone still belongs to its w
     await search(dm, 'Bob')
     await expect(heading(bob)).toHaveText('Bob')
 
-    // Save, which is off once it has saved.
+    // Save, which goes once it has saved.
     await search(dm, 'Cave', 'Shift+Enter')
     await type(cave, 'Dark.')
     const save = cave.getByRole('button', { name: 'Save' })
     await save.click()
-    await expect(save).toBeDisabled()
+    await expect(save).toHaveCount(0)
     await escCloses(cave)
 
     // A link followed from the text, then Alt+Left from the text, each of which shows another text.
@@ -382,11 +382,12 @@ test('Esc after the button or text with the focus is gone still belongs to its w
     await expect(heading(cave)).toHaveText('The Cave')
     await escCloses(cave)
 
-    // Back, off at the first Note.
+    // Back, gone at the first Note.
     await search(dm, 'Cave', 'Shift+Enter')
     await text(cave).getByRole('link', { name: 'Inn' }).click()
     await inn.getByRole('button', { name: 'Back' }).click()
-    await expect(cave.getByRole('button', { name: 'Back' })).toBeDisabled()
+    await expect(heading(cave)).toHaveText('The Cave')
+    await expect(cave.getByRole('button', { name: 'Back' })).toHaveCount(0)
     await escCloses(cave)
 
     // Edit, gone once the editor shows: Esc goes back to the card, and a second Esc closes the window.
@@ -405,7 +406,7 @@ test('Esc after the button or text with the focus is gone still belongs to its w
     await hotbar(dm).getByRole('button', { name: 'Select', exact: true }).click()
     await dm.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await dm.keyboard.press('Control+s')
-    await expect(save).toBeDisabled()
+    await expect(save).toHaveCount(0)
     await dm.keyboard.press('Escape')
     await expect(bob).toHaveCount(0)
     await expect(cave).toBeVisible()
@@ -615,7 +616,7 @@ test('a window opened from a Note Pin leaves the pin in sight, and one opens cle
     const small = await box(inn)
     expect(Math.abs(small.width - 280)).toBeLessThanOrEqual(2)
     expect(await nameShows(inn)).toBe(true)
-    for (const name of ['Back', 'Forward', 'Show to players', 'Save', 'Keep open', 'Close']) {
+    for (const name of ['Show to players', 'Keep open', 'Close']) {
       const button = inn.getByRole('button', { name })
       expect(inside(await box(button), small), name).toBe(true)
       expect((await box(button.locator('svg'))).width, name).toBeGreaterThan(12)

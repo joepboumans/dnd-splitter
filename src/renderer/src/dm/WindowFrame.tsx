@@ -17,10 +17,14 @@ export function useUnsaved(unsaved: Unsaved, id: number, dirty: boolean, save: (
 }
 
 /** The frame of an Item window (`FloatingBox`): its title bar, a double click on which keeps it open, and Esc. */
-export function WindowFrame({ win, state, name, title, dirty, box, historyInput, before, actions, onEsc, children }: {
+export function WindowFrame({ win, state, name, plain = false, inFolder, title, dirty, box, historyInput, before, actions, onEsc, children }: {
   win: ItemWindow
   state: ItemWindowsState
   name: string
+  /** A plain title bar on one line, without a border or grip: a Note's (#408). */
+  plain?: boolean
+  /** The name of the folder it is in, before its own where there is room; none at the top of the Notes folder. */
+  inFolder?: string
   /** What resting on the name says. */
   title: string
   dirty: boolean
@@ -38,7 +42,7 @@ export function WindowFrame({ win, state, name, title, dirty, box, historyInput,
   return (
     <FloatingBox
       box={box}
-      className="item-window"
+      className={plain ? 'item-window plain-bar' : 'item-window'}
       label={`Item window ${name}`}
       place={{ ...win.at, w: win.size.width, h: win.size.height }}
       least={ITEM_WINDOW_LEAST}
@@ -59,12 +63,15 @@ export function WindowFrame({ win, state, name, title, dirty, box, historyInput,
       onBarDoubleClick={() => setWindows((ws) => keepItemWindow(ws, id))}
       bar={
         <>
-          <DotsSixIcon size={16} className="muted" />
+          {!plain && <DotsSixIcon size={16} className="muted" />}
           {before}
-          <strong className="item-window-title" title={title}>
-            {name}
-            {dirty && ' •'}
-          </strong>
+          <span className="item-window-name">
+            {inFolder && <span>{inFolder} /</span>}
+            <strong className="item-window-title" title={title}>
+              {name}
+              {dirty && ' •'}
+            </strong>
+          </span>
           {actions}
           <button
             className="toggle icon"

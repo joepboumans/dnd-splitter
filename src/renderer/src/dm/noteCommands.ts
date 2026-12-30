@@ -1,6 +1,6 @@
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import { EditorSelection, type EditorState, type Transaction } from '@codemirror/state'
-import type { EditorView, KeyBinding } from '@codemirror/view'
+import { Decoration, EditorView, type KeyBinding } from '@codemirror/view'
 import { findTables, NEW_TABLE } from '../../../core/noteTables'
 import type { HelpRow } from './help'
 import { openNotePicker } from './noteCompletion'
@@ -181,6 +181,12 @@ export const formatKeymap: KeyBinding[] = ALL.filter((f) => f.key).map((f) => ({
 
 /** The help overlay's rows for the formatting shortcuts, read from the choices so the two never drift apart. */
 export const formatHelp = (): HelpRow[] => ALL.filter((f) => f.shortcut).map((f) => ({ keys: `${f.shortcut} (Note)`, action: `${f.label}${f.id.startsWith('h') || f.id === 'p' ? '' : ' (again to undo it)'}` }))
+
+/** Marks the empty line that holds the cursor, on which the style sheet draws "Type / for more" (#408): never in the text itself. */
+export const slashHint = EditorView.decorations.compute(['doc', 'selection'], ({ doc, selection: { main } }) => {
+  const line = doc.lineAt(main.head)
+  return main.empty && !line.length ? Decoration.set(Decoration.line({ class: 'cm-slash-hint' }).range(line.from)) : Decoration.none
+})
 
 /** `/` and the words typed after it: one space between them, none right after the `/`. */
 const SLASH = /\/(?:\w+(?: \w+)* ?)?$/

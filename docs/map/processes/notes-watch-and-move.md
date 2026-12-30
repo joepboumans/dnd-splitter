@@ -31,7 +31,7 @@ to a path that no longer exists.
 4. DM View dispatches `moveNotePins`; Session moves pins in every Map, undo step and Sent Handout
    (`src/renderer/src/dm/App.tsx:772`; `src/core/session/index.ts:891`).
 5. The Item windows follow: the moved Note's keeps its place, and the others read theirs again for the rewritten links
-   (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:148`).
+   (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:149`).
 6. Switching Projects stops all watches (`src/main/index.ts:189`).
 
 ## If you change this

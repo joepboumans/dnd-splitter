@@ -118,9 +118,10 @@ export async function makeRoomFor(dm: Page, win: Locator, width: number): Promis
   const from = await box(win)
   const over = from.x + width + 12 - (await windowBox(dm)).width
   if (over > 0) {
-    await dm.mouse.move(from.x + 14, from.y + 14)
+    // Left of everything on the title bar: in a Note's, Back starts 12 px in (#408).
+    await dm.mouse.move(from.x + 8, from.y + 14)
     await dm.mouse.down()
-    await dm.mouse.move(from.x + 14 - over, from.y + 14, { steps: 4 })
+    await dm.mouse.move(from.x + 8 - over, from.y + 14, { steps: 4 })
     await dm.mouse.up()
     await expect.poll(async () => (await box(win)).x).toBeLessThan(from.x)
   }

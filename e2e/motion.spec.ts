@@ -156,7 +156,7 @@ const innerOpenings = (dm: Page): [string, () => Promise<unknown>, () => Promise
     ['the Feature picker', async () => {
       await text.press('Control+s')
       const note = noteWindow(dm, 'Cave')
-      await expect(note.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+      await expect(note.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
       await note.getByRole('button', { name: 'Close', exact: true }).click()
       await expect(note).toHaveCount(0)
       await newItem(dm, 'New Stat Block')

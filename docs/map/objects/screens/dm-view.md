@@ -52,7 +52,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   panel. The Dock rises above that (`.dock.over`, `src/renderer/src/dm/styles.css:105`); its button of a panel that shows closes only the
   pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1078`). `App` keeps the page last used (`:370`).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
-  open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:131` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:201` draws them.
+  open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:131` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:202` draws them.
 - A new Item window opens in a free spot (#395): `src/renderer/src/dm/freeSpot.ts` (pure) tries sizes from 400×560 down to 280×200
   clear of the open windows, the Vault window and the panels, nearest the place left of where the Vault window opens; then right against them, without
   the 10 px margin; and overlaps when nothing fits. `roomNow` (`src/renderer/src/dm/freeArea.ts`) measures the panels (`PANELS`, those with
@@ -66,13 +66,13 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   the window is open, the filters in `App` until a restart. Esc in the search with text in it is the browser's, which clears it (`filled search` in `escape.ts`).
 - The Vault window folds to its title bar (#400): `folded` in `VaultWindow` (`src/renderer/src/dm/vaultSections.ts:27`), beside its `box`,
   which keeps the size it unfolds to. Its button does it at any size (`src/renderer/src/dm/Vault.tsx:205`); an item opened from a row does it under
-  `VAULT_FOLDS_UNDER` (1600 px, `src/renderer/src/dm/vaultSections.ts:50`; `openFromVault`, `src/renderer/src/dm/ItemWindows.tsx:117`), and `freeSpot` then puts a new window right
-  under the bar (`Room.under`, `src/renderer/src/dm/freeArea.ts:23`; `rightUnder`, `src/renderer/src/dm/freeSpot.ts:35`). The rows stay in the DOM, so the list keeps its scroll. L, J and the Dock's button unfold it (`src/renderer/src/dm/ItemWindows.tsx:84`; `toggledSection`, `src/renderer/src/dm/vaultSections.ts`).
+  `VAULT_FOLDS_UNDER` (1600 px, `src/renderer/src/dm/vaultSections.ts:50`; `openFromVault`, `src/renderer/src/dm/ItemWindows.tsx:118`), and `freeSpot` then puts a new window right
+  under the bar (`Room.under`, `src/renderer/src/dm/freeArea.ts:23`; `rightUnder`, `src/renderer/src/dm/freeSpot.ts:35`). The rows stay in the DOM, so the list keeps its scroll. L, J and the Dock's button unfold it (`src/renderer/src/dm/ItemWindows.tsx:85`; `toggledSection`, `src/renderer/src/dm/vaultSections.ts`).
   A Note opened from the tree leaves the focus on its row, but where the Vault folds its window has it.
   Where the row is no longer under the mouse after the first click, the fast clicks that follow in the same place are taken: the second
   keeps the item open and none reaches the Map (`takeSecondClick`, `src/renderer/src/dm/secondClick.ts:21`). The browser counts them.
-- A dialog (`Dialog`, `src/renderer/src/dm/dialogs.tsx:72`) is drawn in `document.body`, over all of these, and makes the rest
-  of the page `inert`; while one shows (`dialogShows`, `:57`) the shortcuts in `App.tsx` do nothing. Help keeps its own.
+- A dialog (`Dialog`, `src/renderer/src/dm/dialogs.tsx:88`) is drawn in `document.body`, over all of these, and makes the rest
+  of the page `inert`; while one shows (`dialogShows`, `:73`) the shortcuts in `App.tsx` do nothing. Help keeps its own.
 - All these windows share a frame (`src/renderer/src/dm/FloatingBox.tsx`), which draws them whole below the Dock, and the Vault window
   also beside what is open under it (`src/renderer/src/dm/floatingRoom.ts`). In a smaller room only where they are drawn changes; the
   place the DM chose is kept until the DM moves or resizes the window.
@@ -83,7 +83,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   for it, also when that is another Library now (`nameLibraryItems`, `src/renderer/src/dm/savedWindows.ts:32`). Character Sheets show at once. A Note waits for the Notes folder and a Library item for
   the Library (`Floating.waiting`, `src/renderer/src/dm/savedWindows.ts:15`): unseen but saved, for as long as those can't be read, and left out when the item is gone (`bringBackNotes`, `:100`; `bringBackLibraryItems`, `:105`; `setNotesAside`, `:115`). They come back
   `quiet`, without the focus. What is found by name is all that has an Item window (`libraryItems`, `src/renderer/src/dm/itemWindowList.ts`), so a new kind goes in
-  there and in `ITEM_KINDS` (`src/core/windowArrangement.ts`); a new item is not saved until it is in the Library (`isNew`, `savedWindows.ts`). Another Notes folder closes the open Notes (`leaveNotesFor`, `src/renderer/src/dm/ItemWindows.tsx:102`) and brings back those that wait for it.
+  there and in `ITEM_KINDS` (`src/core/windowArrangement.ts`); a new item is not saved until it is in the Library (`isNew`, `savedWindows.ts`). Another Notes folder closes the open Notes (`leaveNotesFor`, `src/renderer/src/dm/ItemWindows.tsx:103`) and brings back those that wait for it.
 - The Map fills the window (`.map-host`) and the panels lie over it in `.frame`, which lets clicks between them through
   (ADR-0038). No panel moves the Map. `MapView` fits it when it opens and when the window changes size, until the DM pans
   or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).
@@ -96,7 +96,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 
 Citations: `src/renderer/src/dm/App.tsx:98`, `:346`, `:354`, `:434`, `:612`, `:870`, `:930`, `:1127`, `:1180`, `:538`;
 `src/renderer/src/dm/panelArrangement.ts:13`, `:32`, `:64`, `:95`; `src/renderer/src/dm/usePanelArrangement.ts:10`;
-`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:18`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
+`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:33`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
 `src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:407`, `:124`;
 `src/renderer/src/dm/MapView.ts:98`, `:505`, `:515`, `:567`, `:992`; `src/renderer/src/dm/freeArea.ts:57`, `:96`, `:125`; `src/renderer/src/dm/freeSpot.ts:55`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:992`.
