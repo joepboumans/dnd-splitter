@@ -1,6 +1,7 @@
 import type { EditorView } from '@codemirror/view'
 import { CaretDownIcon, CodeSimpleIcon, ImageIcon, LinkSimpleHorizontalIcon, ListBulletsIcon, ListChecksIcon, QuotesIcon, TableIcon, TextBIcon, TextHIcon, TextItalicIcon } from '@phosphor-icons/react'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCloseUnder } from './dialogs'
 import { useCloseOutside } from './MoveToMap'
 import { BLOCKS, HEADINGS, IMAGES, INLINE, LINK, QUOTES, type FormatChoice } from './noteCommands'
 
@@ -81,8 +82,9 @@ function FormatMenu({ label, icon, choices, run }: { label: string; icon: ReactN
   )
 }
 
-/** Closes an open menu on Esc or a press outside; mounted only while it is open, so Esc is not taken otherwise. */
+/** Closes an open menu on Esc, a press outside, or a dialog that opens; mounted only while it is open, so Esc is not taken otherwise. */
 function CloseOutside({ anchor, onClose }: { anchor: RefObject<HTMLElement | null>; onClose: () => void }) {
   useCloseOutside(anchor, onClose)
+  useCloseUnder(onClose)
   return null
 }

@@ -1,12 +1,12 @@
 import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { READY_MADE_THEMES } from '../src/shared/theme'
 import { box, themeColour, windowBox } from './boxes'
 import { closeVault, noteEntry, noteWindow, openAppearance, openNotes, settingsPopup } from './dmPanels'
 import { mapFollowed, resizeDm, settled, showTableViewWindow, tick, windowFor, withApp } from './electronApp'
-import { look, moveTo, openWindow, size, text } from './noteInWindow'
-import { setFolder, withNotes as withFolder } from './notesFolder'
+import { drawnLine, look, moveTo, openWindow, size, text, withNotesInApp } from './noteInWindow'
+import { comeBack, setFolder, withNotes } from './notesFolder'
 import { drawArt, SIZES } from './pictures'
 import { contrast, dispatch, rgba } from './pixels'
 import { solidPng } from './pngFixture'
@@ -16,17 +16,6 @@ import { solidPng } from './pngFixture'
 const shots = process.env.E2E_SHOTS
 
 const LONG = 'The road to the marsh is long and wet, and the lanterns of the ferrymen hang low over the black water while the frogs keep singing until the moon is gone behind the hills.'
-
-/** Runs `body` with these files in the Notes folder, and a Map. */
-const withNotes = (files: Record<string, string | Buffer>, body: (dm: Page, folder: string, app: ElectronApplication) => Promise<void>) =>
-  withFolder(files, (folder) =>
-    withApp(async (app, dm) => {
-      await resizeDm(app, dm, 1500, 900)
-      await setFolder(dm, folder)
-      await dm.evaluate((png) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Marsh' }), [...solidPng(700, 700, [60, 90, 60])])
-      await body(dm, folder, app)
-    }),
-  )
 
 /** Picks a Theme as `pickTheme` does, but the Note's window, a dialog too, stays open. */
 async function pickThemeBesideNote(dm: Page, name: string): Promise<void> {
@@ -67,7 +56,7 @@ const lines = (host: Locator, holds: string) =>
   })
 
 test('a Note is 15.5 px in lines of at most 580 px, centred, and 14 px in a window under 370 px (#406)', async () => {
-  await withNotes({ 'Road.md': `# Road\n\n${LONG}\n` }, async (dm) => {
+  await withNotesInApp({ 'Road.md': `# Road\n\n${LONG}\n` }, async (dm) => {
     const win = await openWindow(dm, 'Road')
     for (const [w, h] of [[280, 200], [360, 300], [369, 300]]) {
       await size(win, w, h)
@@ -108,7 +97,7 @@ const HEADINGS = '# Keep\n\nText.\n\n## The great hall\n\nMore.\n\n### A door\n\
 
 test('heading 1 is gold, heading 2 small purple capitals and heading 3 as the text, readable in every ready-made Theme, also in a callout (#406)', async () => {
   test.slow()
-  await withNotes({ 'Keep.md': HEADINGS }, async (dm) => {
+  await withNotesInApp({ 'Keep.md': HEADINGS }, async (dm) => {
     const win = await openWindow(dm, 'Keep')
     await size(win, 700, 760)
     const h = (name: string) => text(win).getByRole('heading', { name })
@@ -136,7 +125,7 @@ test('heading 1 is gold, heading 2 small purple capitals and heading 3 as the te
 })
 
 test('callout titles are small capitals, and a table has only lines between its rows, as wide as the text (#406)', async () => {
-  await withNotes({ 'Loot.md': '# Loot\n\n> [!note] Read aloud\n> Gold glitters.\n\n| Item | Worth |\n| --- | --- |\n| Rope | 1 gp |\n| [[Loot]] | 2 gp |\n| Lamp | 5 sp |\n\nEnd.\n' }, async (dm) => {
+  await withNotesInApp({ 'Loot.md': '# Loot\n\n> [!note] Read aloud\n> Gold glitters.\n\n| Item | Worth |\n| --- | --- |\n| Rope | 1 gp |\n| [[Loot]] | 2 gp |\n| Lamp | 5 sp |\n\nEnd.\n' }, async (dm) => {
     const win = await openWindow(dm, 'Loot')
     await size(win, 500, 600)
     const title = text(win).locator('.cm-lp-callout-title')
@@ -160,7 +149,7 @@ test('callout titles are small capitals, and a table has only lines between its 
 
 test('the blank line under a heading is a small gap the cursor reaches by keyboard and mouse, and typing in it makes it a line (#406)', async () => {
   const NOTE = '# Keep\n\nFirst text.\n\nSecond text.\n\n## Hall\n\nThird text.\n'
-  await withNotes({ 'Keep.md': NOTE }, async (dm, folder) => {
+  await withNotesInApp({ 'Keep.md': NOTE }, async (dm, folder) => {
     const file = () => readFileSync(join(folder, 'Keep.md'), 'utf8')
     const win = await openWindow(dm, 'Keep')
     await size(win, 600, 600)
@@ -224,7 +213,7 @@ async function typeAndUndo(dm: Page, file: string, what: string, there: string):
 test('↑ from under a table stops at the small gap above it, and at what is nearer than a gap (#406)', async () => {
   const table = '| a | b |\n| - | - |\n| 1 | 2 |\n'
   const files = { 'Loot.md': `# Loot\n\n${table}\nAfter.\n`, 'Near.md': `# Near\n\nNearer.\n\n${table}\nAfter.\n`, 'Held.md': `# Held\n\n![[Loot]]\n\nAfter.\n` }
-  await withNotes(files, async (dm, folder) => {
+  await withNotesInApp(files, async (dm, folder) => {
     const under = async (name: string) => {
       const win = await openWindow(dm, name)
       await size(win, 600, 700)
@@ -244,7 +233,7 @@ test('↑ from under a table stops at the small gap above it, and at what is nea
 
 test('the blank > line under a heading in a quote or callout is a small gap too, and typing in it stays in the quote (#406)', async () => {
   const NOTE = 'Top.\n\n> # Quoted\n>\n> First text.\n>\n> Second text.\n\n> [!note] Box\n> ## Boxed\n> \n> Third text.\n\n# Hall\n>\n> Fourth text.\n'
-  await withNotes({ 'Keep.md': NOTE }, async (dm, folder) => {
+  await withNotesInApp({ 'Keep.md': NOTE }, async (dm, folder) => {
     const file = join(folder, 'Keep.md')
     const win = await openWindow(dm, 'Keep')
     await size(win, 600, 700)
@@ -279,7 +268,7 @@ test('the blank > line under a heading in a quote or callout is a small gap too,
 })
 
 test('a code block that starts beside its bullet has the bullet inside its box (#406)', async () => {
-  await withNotes({ 'Code.md': '# Code\n\n- ```js\n  const chest = 1\n  ```\n- After\n\n```\nalone\n```\n' }, async (dm) => {
+  await withNotesInApp({ 'Code.md': '# Code\n\n- ```js\n  const chest = 1\n  ```\n- After\n\n```\nalone\n```\n' }, async (dm) => {
     const win = await openWindow(dm, 'Code')
     await size(win, 600, 500)
     if (shots) await win.screenshot({ path: `${shots}/note-code-in-list.png` })
@@ -331,16 +320,12 @@ const starts = (host: Locator, name: string) =>
 const ITEMS = ['Bullet', 'Nested', 'Deeper', 'Numbered', 'Under a number', 'Tenth', 'Hundredth', 'Open task', 'Done task', 'Nested task', 'Star', 'Goes on', 'Quoted', 'Quoting on', 'Inner', 'Cited', 'Citing on', 'Boxed', 'Boxing on', 'Ticked', 'Said', 'Saying on', 'Held', 'Holding on', 'Within']
 
 test('the wrapped lines of a list item line up with its text: nested, numbered, tasks, in a quote or callout and around a quote, read and edited (#406)', async () => {
-  await withNotes({ 'Lists.md': LISTS }, async (dm, folder) => {
+  await withNotesInApp({ 'Lists.md': LISTS }, async (dm, folder) => {
     const win = await openWindow(dm, 'Lists')
     const editor = text(win)
-    /** The line that holds `name`, in sight: the editor draws only the lines near what shows. */
+    /** The line that holds `name`, in sight. */
     const find = async (name: string) => {
-      const line = editor.locator('.cm-line', { hasText: name }).first()
-      const body = win.locator('.item-window-body')
-      // From where it is to the end, then again from the top.
-      const on = () => body.evaluate((b) => void (b.scrollTop = b.scrollTop + b.clientHeight >= b.scrollHeight - 2 ? 0 : b.scrollTop + 400))
-      await expect.poll(async () => (await line.count()) || (await on(), await settled(dm), await line.count()), { message: name, intervals: [0] }).toBeGreaterThan(0)
+      const line = await drawnLine(win, name)
       await line.scrollIntoViewIfNeeded()
       return line
     }
@@ -401,7 +386,7 @@ const CODE = `${'const treasure = findTheHiddenChest(room, "the third pillar");'
 
 test('images, long code and the text beside a wide table stay inside the window, also in a list (#406)', async () => {
   const note = `# Art\n\n| A wide table | With many columns | That does not fit | In a small window |\n| - | - | - | - |\n| Unshortened words | Unshortened words | Unshortened words | Unshortened words |\n\n${LONG}\n\n![[wide.png]]\n\n- In a list\n- ![[wide.png]]\n\n\`\`\`js\n${CODE}\n\`\`\`\n\nSome \`${CODE}\` code.\n\n- \`${CODE}\`\n`
-  await withNotes({ 'Art.md': note, 'wide.png': solidPng(1600, 300, [90, 60, 120]) }, async (dm) => {
+  await withNotesInApp({ 'Art.md': note, 'wide.png': solidPng(1600, 300, [90, 60, 120]) }, async (dm) => {
     const win = await openWindow(dm, 'Art')
     for (const w of [280, 440, 780]) {
       await size(win, w, 600)
@@ -430,7 +415,7 @@ test('images, long code and the text beside a wide table stay inside the window,
 test('a Note opened and saved without typing keeps its file byte for byte, and typing changes only what is typed (#406)', async () => {
   const odd = '---\r\ntags: [a,  b]\r\n---\r\n# Odd  #\r\n\r\n\r\n##Not a heading\r\n## Two ##\r\n   \r\n* star\r\n\t- tab  \r\n 1) one\r\n\r\n|a|b|\r\n|-|:-:|\r\n|1|2|\r\n\r\n> [!tip]- Fold\r\n> x\r\n\r\ntrailing   \r\n\r\n'
   const files = { 'Odd.md': Buffer.from(odd), 'Unix.md': Buffer.from('# Unix\n\n## Two\n\n- a\n    - b\n\n\nEnd without a line end') }
-  await withNotes(files, async (dm, folder) => {
+  await withNotesInApp(files, async (dm, folder) => {
     for (const name of ['Odd', 'Unix'] as const) {
       const win = await openWindow(dm, name)
       const file = join(folder, `${name}.md`)
@@ -462,7 +447,7 @@ const rendered = (note: Locator, kinds: string[]) =>
     })), kinds)
 
 test('a Handout, an Embed and a Link preview look as they did before the Notes changed (#406)', async () => {
-  await withNotes({ 'Letter.md': SHOWN, 'Inner.md': INNER, 'Links.md': 'To [[Inner]].\n\n![[Inner]]\n\n- ![[Inner]]\n' }, async (dm, _folder, app) => {
+  await withNotesInApp({ 'Letter.md': SHOWN, 'Inner.md': INNER, 'Links.md': 'To [[Inner]].\n\n![[Inner]]\n\n- ![[Inner]]\n' }, async (dm, _folder, app) => {
     const pinId = await dispatch(dm, { type: 'addNotePin', path: 'Letter.md', x: 350, y: 350 })
     await dispatch(dm, { type: 'showHandout', pinId })
     const outline = dm.getByRole('group', { name: 'Handout Letter' })
@@ -583,7 +568,7 @@ for (const [width, height] of SIZES)
     mkdirSync(to, { recursive: true })
     const art = solidPng(900, 420, [70, 80, 110], (x, y) => ((x >> 5) + (y >> 5)) % 2 ? [90, 100, 130] : undefined)
     const files = { 'Places/The Ruined Hall.md': PICTURE, 'Places/Goblins.md': '# Goblins\n\nFour of them, with *short bows*. Their chief is [[Old Marrow]].\n', 'Places/hall.png': art, 'NPCs/Old Marrow.md': '# Old Marrow\n\nWaits in the cellar.\n', 'Session 1.md': '# Session 1\n' }
-    await withFolder(files, (folder) =>
+    await withNotes(files, (folder) =>
       withApp(async (app, dm) => {
         await resizeDm(app, dm, width, height)
         await setFolder(dm, folder)
@@ -597,8 +582,6 @@ for (const [width, height] of SIZES)
         const save = async (name: string, { here = false } = {}) => {
           if (!here) await dm.mouse.move(2, 400)
           await settled(dm)
-          // Menus and buttons change in 180 ms at the most.
-          await dm.waitForTimeout(250)
           await dm.screenshot({ path: join(to, `${name}.png`), caret: 'initial' })
         }
         const place = async (w: number, h: number) => {
@@ -606,16 +589,8 @@ for (const [width, height] of SIZES)
           await size(hall, w, h)
           await hall.locator('.item-window-body').evaluate((b) => (b.scrollTop = 0))
         }
-        /** Scrolls to a line further on, to the top or `block`: only those near what shows are drawn. */
-        const scrollTo = async (holds: string, block: ScrollLogicalPosition = 'start') => {
-          await expect.poll(async () => {
-            if (await line(holds).count()) return true
-            await hall.locator('.item-window-body').evaluate((b) => (b.scrollTop += 300))
-            await settled(dm)
-            return false
-          }).toBe(true)
-          await line(holds).evaluate((l, block) => l.scrollIntoView({ block }), block)
-        }
+        /** Scrolls to a line further on, to the top or `block`. */
+        const scrollTo = async (holds: string, block: ScrollLogicalPosition = 'start') => (await drawnLine(hall, holds)).evaluate((l, block) => l.scrollIntoView({ block }), block)
         await openWindow(dm, 'The Ruined Hall')
         for (const theme of ['Default', 'Light', 'Parchment']) {
           await pickThemeBesideNote(dm, theme)
@@ -685,11 +660,13 @@ for (const [width, height] of SIZES)
         await menu('Image').click()
         await save('default-menu-image-440-at-the-bottom')
         await dm.keyboard.press('Escape')
-        // Every button of the header: read on from a link and back, kept open, and with something typed.
+        // Every button of the header: between two other Notes read there, in an Obsidian vault, kept open, and with something typed.
         await size(hall, 280, 200)
         await moveTo(hall, 100, 80)
+        mkdirSync(join(folder, '.obsidian'))
+        await comeBack(dm)
         await openWindow(dm, 'Session 1')
-        await noteWindow(dm, 'Session 1').getByRole('button', { name: 'Back' }).click()
+        await openWindow(dm, 'The Ruined Hall')
         await scrollTo('Three')
         await text(hall).getByRole('link', { name: 'Goblins' }).first().click()
         const goblins = noteWindow(dm, 'Goblins')
@@ -700,6 +677,7 @@ for (const [width, height] of SIZES)
         await dm.keyboard.press('End')
         await dm.keyboard.type('!')
         await hall.getByRole('button', { name: 'Keep open' }).click()
+        for (const name of ['Back', 'Forward', 'Save', 'Show to players', 'Open in Obsidian', 'Keep open', 'Close']) await expect(hall.getByRole('button', { name, exact: true })).toBeVisible()
         await save('default-header-every-button-280')
         await size(hall, 440, 600)
         await save('default-header-every-button-440')

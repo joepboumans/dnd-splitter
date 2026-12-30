@@ -943,7 +943,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-image { max-width: 100%; }
 /* The Note view's live preview (#298) */
 /* The editor fills the space under the Note, so a click below its last line lands in it (#334). */
-.item-window-body:has(> .note-live) { display: flex; flex-direction: column; }
+.item-window-body:has(> .note-live) { display: flex; flex-direction: column; padding: 0 18px; }
 .note-live { flex: 1 0 auto; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .note-live .cm-editor { flex: 1 0 auto; background: transparent; min-height: 12em; }
 .note-live .cm-scroller { flex: 1 0 auto; }
@@ -963,8 +963,8 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-live .cm-cursor { border-left-color: var(--accent); }
 /* Beside the cursor on an empty line, while the text has the focus; nothing for a screen reader to read out. */
 .note-live .cm-focused .cm-slash-hint::before { content: 'Type / for more' / ''; position: absolute; color: var(--muted); opacity: .55; pointer-events: none; }
-/* A gap is lower than the hint: moved up a little, it stays clear of a callout or table under it. */
-.note-live .cm-lp-gap.cm-slash-hint::before { font-size: .8em; line-height: .56; translate: 0 -.2em; }
+/* A gap is lower than the hint: small and moved up a little, even the tails of its letters stay clear of a callout or code block under it. */
+.note-live .cm-lp-gap.cm-slash-hint::before { font-size: .7em; line-height: .643; translate: 0 -.3em; }
 .note-live .cm-selectionBackground, .note-live .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }
 .cm-lp-h { font-weight: 700; line-height: 1.35; }
 .note-live .cm-lp-h1 { color: var(--gold); font-size: 1.4em; }
@@ -1101,22 +1101,21 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .item-window .floating-bar button { white-space: nowrap; }
 @container item-window-bar (max-width: 339px) { .item-window .floating-bar > svg { display: none; } }
 /* A Note's header (#408) is one plain line, its buttons faint until the pointer or the focus is in the window. */
-.note-window > .floating-bar { gap: 0; padding: 2px 4px 2px 18px; background: none; border: 0; color: var(--muted); font-size: 12px; }
-.note-window > .floating-bar button { opacity: .35; }
-.note-window:is(:hover, :focus-within) > .floating-bar button { opacity: 1; }
-.note-window > .floating-bar button:not(:hover, [aria-pressed='true']) { background: none; border-color: transparent; color: inherit; }
-.note-window > .floating-bar button.save { color: var(--accent); }
-/* The arrow of the first one is above the text's edge. Back's place stays free while only Forward shows, so a second press on Back does not go forward again. */
-.note-window > .floating-bar > button:first-child { margin-left: -6px; }
-.note-window > .floating-bar > [aria-label='Forward']:first-child { margin-left: 22px; }
+.plain-bar > .floating-bar { gap: 0; padding: 2px 4px 2px 18px; background: none; border: 0; color: var(--muted); font-size: 12px; }
+.plain-bar > .floating-bar button { opacity: .35; }
+.plain-bar:is(:hover, :focus-within) > .floating-bar button { opacity: 1; }
+.plain-bar > .floating-bar button:not(:hover, [aria-pressed='true']) { background: none; border-color: transparent; color: inherit; }
+.plain-bar > .floating-bar button.save { color: var(--accent); }
+/* The arrow of the first one is above the text's edge. While only Forward shows, the 28 px of Back stay free before it, so a second press on Back does not go forward again. */
+.plain-bar > .floating-bar > button:first-child { margin-left: -6px; }
+.plain-bar > .floating-bar > .forward:first-child { margin-left: calc(28px - 6px); }
 /* The folder before the name, whole or not at all: where the two don't fit on a line, the name's is the one in sight. */
 .item-window-name { display: contents; }
-.note-window .item-window-name { display: flex; flex-wrap: wrap-reverse; align-content: flex-end; gap: 0 4px; min-width: 0; height: 1lh; overflow: hidden; white-space: nowrap; }
-.note-window .item-window-title { max-width: 100%; }
+.plain-bar .item-window-name { display: flex; flex-wrap: wrap-reverse; align-content: flex-end; gap: 0 4px; min-width: 0; height: 1lh; overflow: hidden; white-space: nowrap; }
+.plain-bar .item-window-title { max-width: 100%; }
 .item-window-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-window-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 32px; }
 .item-window-body .note-image { max-width: 100%; }
-.item-window-body:has(> .note-live) { padding: 0 18px; }
 .item-window-note { display: contents; }
 /* While the DM places something, the windows fade and clicks go through them to the Map; while they drag a Note only the Item windows do. */
 .item-windows[data-faded='all'] > *, .item-windows[data-faded] > .item-window { opacity: 0.25; transition: opacity var(--motion-press); pointer-events: none; }

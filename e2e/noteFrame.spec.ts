@@ -1,44 +1,60 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, cutOff, inside, onTopAt, right, themeColour, windowBox } from './boxes'
-import { dock, hotbar, sendBox } from './dmPanels'
-import { resizeDm, withApp } from './electronApp'
-import { importMap, setFolder, withNotes, type NotesFiles } from './notesFolder'
-import { look, moveTo, openWindow, size, text } from './noteInWindow'
+import { dock, helpDialog, hotbar, noteWindow, panelButton, sendBox, settingsPopup, vaultWindow } from './dmPanels'
+import { settled } from './electronApp'
+import { drawingIn, phosphor } from './icons'
+import { comeBack, type NotesFiles } from './notesFolder'
+import { look, moveTo, openFromSearch, openWindow, size, text, withNotesInApp } from './noteInWindow'
 import { dispatch } from './pixels'
+import { solidPng } from './pngFixture'
 
 // What is around the text of a Note in its window (#408): its one-line header, and the formatting bar along the bottom.
 
 const shots = process.env.E2E_SHOTS
 
 const LONG = 'The throne of the forgotten kings under the old hill'
+const LONG_FOLDER = 'Halls and cellars of the forgotten kings under the old hill, beyond the marsh where the lanterns of the ferrymen hang low'
 const NOTES: NotesFiles = {
   'Places/Cellar.md': '# Cellar\n\nTo [[Bob]].\n\nLast line.\n',
   'Bob.md': '# Bob\n',
   [`Places/Old ruins/${LONG}.md`]: `# ${LONG}\n\n${'Filler line.\n\n'.repeat(40)}`,
+  [`${LONG_FOLDER}/Den.md`]: '# Den\n',
+  'Boxed.md': '# Boxed\n\n> [!note] Read aloud\n> It is dark.\n\nEnd.\n',
+  'Places/Sketch.png': solidPng(900, 500, [90, 60, 120]),
 }
 
-/** Runs `body` with those Notes and a Map with a Note Pin for Cellar. */
-const withCellar = (body: (dm: Page, folder: string, app: ElectronApplication) => Promise<void>) =>
-  withNotes(NOTES, (folder) =>
-    withApp(async (app, dm) => {
-      await resizeDm(app, dm, 1500, 900)
-      await setFolder(dm, folder)
-      await importMap(dm)
-      await dispatch(dm, { type: 'addNotePin', path: 'Places/Cellar.md', x: 100, y: 700 })
-      await body(dm, folder, app)
-    }),
-  )
+/** Runs `body` with those Notes and a Map with a Note Pin for Cellar and one for Sketch. */
+const withCellar = (body: (dm: Page, folder: string) => Promise<void>) =>
+  withNotesInApp(NOTES, async (dm, folder) => {
+    for (const [path, x] of [['Places/Cellar.md', 100], ['Places/Sketch.png', 300]] as const) await dispatch(dm, { type: 'addNotePin', path, x, y: 700 })
+    await body(dm, folder)
+  })
 
 const header = (win: Locator) => win.locator('.floating-bar')
 const title = (win: Locator) => header(win).locator('.item-window-title')
 const button = (win: Locator, name: string) => header(win).getByRole('button', { name, exact: true })
-/** The names of the header's buttons, from left to right. */
-const buttons = async (win: Locator) => {
-  const all = await header(win).getByRole('button').all()
-  const at = await Promise.all(all.map(async (b) => ({ name: (await b.getAttribute('aria-label'))!, x: (await box(b)).x })))
-  return at.sort((a, b) => a.x - b.x).map((b) => b.name)
+/** Waits until the header's buttons have these names, from left to right. */
+const shows = (win: Locator, names: string[], why?: string) =>
+  expect.poll(() => header(win).getByRole('button').evaluateAll((all) => all.map((b) => ({ name: b.getAttribute('aria-label'), x: b.getBoundingClientRect().x })).sort((a, b) => a.x - b.x).map((b) => b.name)), why).toEqual(names)
+const ICONS: Record<string, string> = {
+  Back: 'arrow-left', Forward: 'arrow-right', Save: 'floppy-disk', 'Show to players': 'eye', Hide: 'eye-slash', 'Open in Obsidian': 'arrow-square-out', 'Keep open': 'push-pin', Close: 'x',
+}
+/** The header has these buttons, each its own icon in a box of one size, whole in the header and clear of the others and of the name. */
+const showsIcons = async (win: Locator, names: string[]) => {
+  await shows(win, names)
+  const all = names.map((name) => button(win, name))
+  const at = await Promise.all(all.map(box))
+  for (const [i, name] of names.entries()) {
+    expect(inside(at[i], await box(header(win))), name).toBe(true)
+    expect([at[i].y, at[i].height, at[i].width], name).toEqual([at[0].y, at[0].height, at[0].width])
+    expect(await drawingIn(all[i]), name).toBe(await phosphor(ICONS[name]))
+    expect((await box(all[i].locator('svg'))).width, name).toBe(16)
+    if (i) expect(apart(at[i], at[i - 1]), name).toBe(true)
+    expect(apart(at[i], await box(title(win))), name).toBe(true)
+    await expect(all[i], name).toHaveText('')
+  }
 }
 const CLEAR = 'rgba(0, 0, 0, 0)'
 const middle = async (l: Locator) => {
@@ -95,12 +111,20 @@ test('a Note’s header is one line without a border or grip: the name small and
     }
     if (shots) await long.screenshot({ path: join(shots, 'header-cut.png') })
 
+    // A folder longer than the window goes whole too, and the name shows whole.
+    const den = await openWindow(dm, 'Den')
+    for (const w of [280, 440]) {
+      await size(den, w, 200)
+      const [folder, line] = [await box(header(den).getByText(`${LONG_FOLDER} /`, { exact: true })), await box(header(den).locator('.item-window-name'))]
+      expect(folder.width, `${w} px wide`).toBeGreaterThan(w)
+      expect(apart(folder, line), `${w} px wide`).toBe(true)
+      expect(inside(await box(title(den)), line) && (await inSight(title(den))), `${w} px wide`).toBe(true)
+      expect(await title(den).evaluate((el) => el.scrollWidth > el.clientWidth), `${w} px wide`).toBe(false)
+    }
+    if (shots) await den.screenshot({ path: join(shots, 'header-long-folder.png') })
+
     // The other kinds of Item windows keep theirs.
-    await dm.keyboard.press('Control+Space')
-    await dm.getByRole('combobox', { name: 'Search Notes and the Library' }).pressSequentially('Goblin')
-    await expect(dm.getByRole('option', { selected: true })).toContainText('Goblin')
-    await dm.keyboard.press('Enter')
-    const goblin = dm.getByRole('dialog', { name: 'Item window Goblin' })
+    const goblin = await openFromSearch(dm, 'Goblin')
     await size(goblin, 440, 300)
     await expect(header(goblin).locator('> svg')).toBeVisible()
     expect(await look(header(goblin), 'border-bottom-width', 'background-color')).toEqual({ 'border-bottom-width': '1px', 'background-color': await themeColour(dm, 'bg') })
@@ -108,19 +132,19 @@ test('a Note’s header is one line without a border or grip: the name small and
 
 test('a Note’s header has only the buttons that can be used, icons with a name, faint until the pointer or the focus is in the window (#408)', () =>
   withCellar(async (dm, folder) => {
-    const [cellar, bob] = ['Cellar', 'Bob'].map((name) => dm.getByRole('dialog', { name: `Item window ${name}` }))
+    const [cellar, bob] = [noteWindow(dm, 'Cellar'), noteWindow(dm, 'Bob')]
     await openWindow(dm, 'Bob')
-    expect(await buttons(bob), 'not pinned to the Map, nothing typed, nowhere to go back to').toEqual(['Keep open', 'Close'])
+    await shows(bob, ['Keep open', 'Close'], 'not pinned to the Map, nothing typed, nowhere to go back to')
     await button(bob, 'Close').click()
     await openWindow(dm, 'Cellar')
     await size(cellar, 280, 200)
-    expect(await buttons(cellar)).toEqual(['Show to players', 'Keep open', 'Close'])
+    await shows(cellar, ['Show to players', 'Keep open', 'Close'])
 
     // Save, while there is something to save.
     await text(cellar).locator('.cm-line', { hasText: 'Last line' }).click()
     await dm.keyboard.press('Control+End')
     await dm.keyboard.type('New.')
-    expect(await buttons(cellar)).toEqual(['Save', 'Show to players', 'Keep open', 'Close'])
+    await shows(cellar, ['Save', 'Show to players', 'Keep open', 'Close'])
     await expect(title(cellar)).toHaveText('Cellar •')
     await expect(button(cellar, 'Save')).toHaveCSS('color', await themeColour(dm, 'accent'))
     await button(cellar, 'Save').click()
@@ -130,31 +154,29 @@ test('a Note’s header has only the buttons that can be used, icons with a name
     // Back and Forward, while there is a Note to go to.
     await text(cellar).getByRole('link', { name: 'Bob' }).click()
     await expect(text(bob).getByRole('heading', { name: 'Bob' })).toBeVisible()
-    expect(await buttons(bob)).toEqual(['Back', 'Keep open', 'Close'])
+    await shows(bob, ['Back', 'Keep open', 'Close'])
     await button(bob, 'Back').click()
     await expect(text(cellar)).toContainText('Last line')
-    expect(await buttons(cellar)).toEqual(['Forward', 'Show to players', 'Keep open', 'Close'])
-    await dm.keyboard.press('Control+End')
+    await shows(cellar, ['Forward', 'Show to players', 'Keep open', 'Close'])
+
+    // All there can be, in the narrowest window: between two other Notes read there, in an Obsidian vault, and with something typed.
+    await openWindow(dm, 'Bob')
+    await openWindow(dm, 'Cellar')
+    await text(cellar).getByRole('link', { name: 'Bob' }).click()
+    await button(bob, 'Back').click()
+    mkdirSync(join(folder, '.obsidian'))
+    await comeBack(dm)
     await text(cellar).locator('.cm-line', { hasText: 'To Bob' }).click()
     await dm.keyboard.type('!')
-    await expect(button(cellar, 'Save')).toBeVisible()
-
-    // Each an icon of one size with a box of its own, in the narrowest window; the eye has a name and says what it does.
-    const all = await header(cellar).getByRole('button').all()
-    const at = await Promise.all(all.map(box))
-    for (const [i, b] of at.entries()) {
-      const name = (await all[i].getAttribute('aria-label'))!
-      expect(inside(b, await box(header(cellar))), name).toBe(true)
-      expect([b.y, b.height, b.width], name).toEqual([at[0].y, at[0].height, at[0].width])
-      expect((await box(all[i].locator('svg'))).width, name).toBe(16)
-      if (i) expect(apart(b, at[i - 1]), name).toBe(true)
-      expect(apart(b, await box(title(cellar))), name).toBe(true)
-      await expect(all[i], name).toHaveText('')
-    }
-    await expect(button(cellar, 'Show to players')).toHaveAttribute('title', /^Show to players/)
+    await showsIcons(cellar, ['Back', 'Forward', 'Save', 'Show to players', 'Open in Obsidian', 'Keep open', 'Close'])
+    expect((await box(cellar)).width).toBe(280)
+    expect((await box(title(cellar))).width, 'room for some of the name').toBeGreaterThan(30)
+    expect(await inSight(title(cellar))).toBe(true)
+    await expect(button(cellar, 'Show to players')).toHaveAttribute('title', /^Show to players\n/)
     if (shots) await cellar.screenshot({ path: join(shots, 'header-all.png') })
 
     // Faint while the pointer and the focus are elsewhere.
+    const all = await header(cellar).getByRole('button').all()
     const eye = button(cellar, 'Show to players')
     const faint = (yes: boolean, when: string) =>
       expect.poll(async () => Promise.all(all.map(async (b) => Number((await look(b, 'opacity')).opacity) < 0.6)), when).toEqual(all.map(() => yes))
@@ -169,28 +191,65 @@ test('a Note’s header has only the buttons that can be used, icons with a name
     await expect(eye).toHaveCSS('background-color', CLEAR)
     await eye.hover()
     await expect(eye).toHaveCSS('background-color', await themeColour(dm, 'panel-2'))
+
+    // Shown to players, which closes the window: opened again, the eye is crossed out and hides it.
+    await button(cellar, 'Save').click()
+    await expect(button(cellar, 'Save')).toHaveCount(0)
+    await eye.click()
+    await expect(cellar).toHaveCount(0)
+    await openWindow(dm, 'Cellar')
+    await size(cellar, 280, 200)
+    await showsIcons(cellar, ['Hide', 'Open in Obsidian', 'Keep open', 'Close'])
+    await expect(button(cellar, 'Hide')).toHaveAttribute('title', /^Hide\n/)
+    if (shots) await cellar.screenshot({ path: join(shots, 'header-hide.png') })
+    await button(cellar, 'Hide').click()
+    await showsIcons(cellar, ['Show to players', 'Open in Obsidian', 'Keep open', 'Close'])
+  }))
+
+test('an image in an Item window has the header of a Note, and no formatting bar under it (#408)', () =>
+  withCellar(async (dm) => {
+    const sketch = await openFromSearch(dm, 'Sketch.png')
+    const image = sketch.getByRole('img', { name: 'Sketch.png' })
+    await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(900)
+    for (const [w, h] of [[280, 200], [780, 600]]) {
+      await size(sketch, w, h)
+      const [bar, frame, body] = [await box(header(sketch)), await box(sketch), await box(sketch.locator('.item-window-body'))]
+      expect(bar.height, `${w} px wide`).toBeLessThanOrEqual(34)
+      expect(await look(header(sketch), 'border-bottom-width', 'background-color')).toEqual({ 'border-bottom-width': '0px', 'background-color': CLEAR })
+      expect(await look(title(sketch), 'font-size', 'color')).toEqual({ 'font-size': '12px', color: await themeColour(dm, 'muted') })
+      expect((await inSight(header(sketch).getByText('Places /', { exact: true }))) && (await inSight(title(sketch))), `${w} px wide`).toBe(true)
+      await showsIcons(sketch, ['Show to players', 'Keep open', 'Close'])
+      // The image has the rest, down to the bottom edge, and is as wide as there is room.
+      expect([body.y, bottom(body)], `${w} px wide`).toEqual([bottom(bar), bottom(frame) - 1])
+      const drawn = await box(image)
+      expect(drawn.width, `${w} px wide`).toBeGreaterThan(w - 60)
+      expect(drawn.x >= body.x && right(drawn) <= right(body) && drawn.y >= body.y, `${w} px wide`).toBe(true)
+      expect(await onTopAt(image, { x: drawn.x + 20, y: drawn.y + 20 }), `${w} px wide`).toBe(true)
+      if (shots) await sketch.screenshot({ path: join(shots, `image-${w}.png`) })
+    }
+    await expect(header(sketch).locator('> svg'), 'no grip').toHaveCount(0)
+    await expect(sketch.getByRole('toolbar')).toHaveCount(0)
   }))
 
 test('the whole header of a Note drags its window, and a second press where a button just went does nothing (#408)', () =>
   withCellar(async (dm) => {
-    const [cellar, bob] = ['Cellar', 'Bob'].map((name) => dm.getByRole('dialog', { name: `Item window ${name}` }))
+    const [cellar, bob] = [noteWindow(dm, 'Cellar'), noteWindow(dm, 'Bob')]
     await openWindow(dm, 'Cellar')
     await size(cellar, 440, 300)
-    const drag = async (from: { x: number; y: number }) => {
+    const drags = async (from: { x: number; y: number }, by: string) => {
       const before = await box(cellar)
       await dm.mouse.move(from.x, from.y)
       await dm.mouse.down()
       await dm.mouse.move(from.x - 30, from.y + 20, { steps: 4 })
       await dm.mouse.up()
-      const after = await box(cellar)
-      return [after.x - before.x, after.y - before.y].map(Math.round)
+      await expect.poll(async () => { const after = await box(cellar); return [after.x - before.x, after.y - before.y].map(Math.round) }, by).toEqual([-30, 20])
     }
     await expect(header(cellar)).toHaveCSS('cursor', 'grab')
-    expect(await drag(await middle(title(cellar))), 'by the name').toEqual([-30, 20])
-    expect(await drag(await middle(header(cellar).getByText('Places /'))), 'by the folder').toEqual([-30, 20])
+    await drags(await middle(title(cellar)), 'by the name')
+    await drags(await middle(header(cellar).getByText('Places /')), 'by the folder')
     const b = await box(header(cellar))
-    expect(await drag({ x: b.x + b.width / 2, y: b.y + 3 }), 'by the empty part').toEqual([-30, 20])
-    expect(await drag({ x: b.x - 30 + 4, y: b.y + 20 + b.height - 3 }), 'by its corner').toEqual([-30, 20])
+    await drags({ x: b.x + b.width / 2, y: b.y + 3 }, 'by the empty part')
+    await drags({ x: b.x - 30 + 4, y: b.y + 20 + b.height - 3 }, 'by its corner')
 
     // Save goes once it has saved. A quick second press there is no double click on the header, which would keep the window open.
     const twice = async (l: Locator) => {
@@ -260,12 +319,12 @@ test('the formatting bar is one row along the bottom at every width, and leaves 
     await dm.keyboard.press('Control+End')
     await dm.keyboard.type('Last words')
     const last = line.filter({ hasText: 'Last words' })
-    expect(bottom(await box(last))).toBeLessThanOrEqual(tools.y)
-    expect(await inSight(last)).toBe(true)
+    await expect.poll(async () => bottom(await box(last))).toBeLessThanOrEqual(tools.y)
+    await expect.poll(() => inSight(last)).toBe(true)
     expect(await box(bar(win))).toEqual(tools)
     for (let i = 0; i < 8; i++) await dm.keyboard.press('Enter')
     await dm.keyboard.type('More words')
-    expect(bottom(await box(line.filter({ hasText: 'More words' })))).toBeLessThanOrEqual(tools.y)
+    await expect.poll(async () => bottom(await box(line.filter({ hasText: 'More words' })))).toBeLessThanOrEqual(tools.y)
     if (shots) await win.screenshot({ path: join(shots, 'bar-typed.png') })
   }))
 
@@ -343,7 +402,39 @@ test('the menus of the formatting bar open upwards and stay whole on screen in t
     await expect.poll(() => readFileSync(join(folder, 'Places/Cellar.md'), 'utf8')).toContain('```\n\n```')
   }))
 
-/** The hint the browser draws on a line, or null: where, and in what colour. */
+test('Search all, a pop-up or a dialog that opens by a key closes an open menu of the formatting bar, and one Esc closes only what opened (#408)', () =>
+  withCellar(async (dm) => {
+    // Bob first, for a Note to go back to. Kept open, or an Esc in the Vault closes it before the Vault.
+    await openWindow(dm, 'Bob')
+    const cellar = await openWindow(dm, 'Cellar')
+    await size(cellar, 440, 300)
+    await button(cellar, 'Keep open').click()
+    const inText = () => text(cellar).locator('.cm-line', { hasText: 'Last line' }).click()
+    const search = dm.getByRole('dialog', { name: 'Search all', exact: true })
+    const question = dm.getByRole('alertdialog', { name: 'This Note has edits you have not saved.' })
+    // Each by a key, with the focus where the DM left it: a press of the mouse outside the menu closes it anyway.
+    for (const [opens, focus, key] of [
+      [search, inText, 'Control+Space'],
+      [helpDialog(dm), () => title(cellar).click(), '?'],
+      [settingsPopup(dm), () => panelButton(dm, 'Settings').focus(), 'Space'],
+      [vaultWindow(dm), () => title(cellar).click(), 'l'],
+      [question, async () => (await inText(), await dm.keyboard.type('!')), 'Alt+ArrowLeft'],
+    ] as const) {
+      await focus()
+      await bar(cellar).getByRole('button', { name: 'Heading' }).click()
+      await expect(dm.getByRole('menu', { name: 'Heading' })).toBeVisible()
+      await dm.keyboard.press(key)
+      await expect(opens).toBeVisible()
+      await expect(dm.getByRole('menu'), `after ${key}`).toHaveCount(0)
+      expect(await inSight(opens), `after ${key}`).toBe(true)
+      if (shots) await dm.screenshot({ path: join(shots, `menu-closed-by-${key.replace('?', 'help')}.png`) })
+      await dm.keyboard.press('Escape')
+      await expect(opens).toHaveCount(0)
+      await expect(cellar).toBeVisible()
+    }
+  }))
+
+/** The hint the browser draws on a line, or nothing: where, and in what colour. */
 const hints = (win: Locator) =>
   text(win).locator('.cm-line').evaluateAll((lines) =>
     lines.flatMap((line, i) => {
@@ -408,4 +499,23 @@ test('the empty line that holds the cursor shows a faint "Type / for more" until
     await dm.keyboard.type('Typed')
     await dm.keyboard.press('Control+s')
     await expect.poll(file).toBe('# Cellar\n\nTo [[Bob]].\nTyped\nLast line.\n')
+  }))
+
+test('the hint in the small gap under a heading stays clear of the callout under that, at both text sizes (#408)', () =>
+  withCellar(async (dm) => {
+    const win = await openWindow(dm, 'Boxed')
+    for (const w of [280, 440]) {
+      await size(win, w, 400)
+      const [gap, callout] = [await box(text(win).locator('.cm-lp-gap')), await box(text(win).locator('.cm-lp-callout-title'))]
+      // The callout from its first whole row of pixels: the hint must change none of them.
+      const top = Math.ceil(callout.y)
+      const callouts = async () => (await settled(dm), dm.screenshot({ clip: { x: Math.ceil(callout.x), y: top, width: 160, height: 12 } }))
+      await text(win).locator('.cm-line', { hasText: 'End.' }).click()
+      await expect.poll(() => hints(win), `${w} px wide`).toEqual([])
+      const without = await callouts()
+      await dm.mouse.click(gap.x + 100, gap.y + gap.height / 2)
+      await expect.poll(async () => (await hints(win)).length, `${w} px wide`).toBe(1)
+      if (shots) await win.screenshot({ path: join(shots, `hint-over-callout-${w}.png`), caret: 'initial' })
+      expect((await callouts()).equals(without), `${w} px wide`).toBe(true)
+    }
   }))

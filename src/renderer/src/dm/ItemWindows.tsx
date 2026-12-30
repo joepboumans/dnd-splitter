@@ -208,12 +208,14 @@ function useUnsaved(unsaved: Unsaved, id: number, dirty: boolean, save: (() => P
 }
 
 /** The frame of an Item window (`FloatingBox`): its title bar, a double click on which keeps it open, and Esc. */
-function WindowFrame({ win, state, name, folder, title, dirty, box, historyInput, before, actions, onEsc, children }: {
+function WindowFrame({ win, state, name, plain = false, inFolder, title, dirty, box, historyInput, before, actions, onEsc, children }: {
   win: ItemWindow
   state: ItemWindowsState
   name: string
-  /** Only for a Note's window, which gives it a Note's plain header without a grip (#408): the folder it is in, '' for none. */
-  folder?: string
+  /** A plain title bar on one line, without a border or grip: a Note's (#408). */
+  plain?: boolean
+  /** The name of the folder it is in, before its own where there is room; none at the top of the Notes folder. */
+  inFolder?: string
   /** What resting on the name says. */
   title: string
   dirty: boolean
@@ -231,7 +233,7 @@ function WindowFrame({ win, state, name, folder, title, dirty, box, historyInput
   return (
     <FloatingBox
       box={box}
-      className={folder === undefined ? 'item-window' : 'item-window note-window'}
+      className={plain ? 'item-window plain-bar' : 'item-window'}
       label={`Item window ${name}`}
       place={{ ...win.at, w: win.size.width, h: win.size.height }}
       least={ITEM_WINDOW_LEAST}
@@ -252,10 +254,10 @@ function WindowFrame({ win, state, name, folder, title, dirty, box, historyInput
       onBarDoubleClick={() => setWindows((ws) => keepItemWindow(ws, id))}
       bar={
         <>
-          {folder === undefined && <DotsSixIcon size={16} className="muted" />}
+          {!plain && <DotsSixIcon size={16} className="muted" />}
           {before}
           <span className="item-window-name">
-            {folder && <span>{folder} /</span>}
+            {inFolder && <span>{inFolder} /</span>}
             <strong className="item-window-title" title={title}>
               {name}
               {dirty && ' •'}
@@ -365,7 +367,8 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
       win={win}
       state={state}
       name={noteName(current)}
-      folder={nameOf(dirOf(current))}
+      plain
+      inFolder={nameOf(dirOf(current))}
       title={current}
       dirty={dirty}
       box={box}
@@ -379,7 +382,7 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
             </button>
           )}
           {win.history.at < win.history.paths.length - 1 && (
-            <button className="icon" aria-label="Forward" title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
+            <button className="icon forward" aria-label="Forward" title="Forward (Alt+→, mouse Forward)" onClick={() => void navigate(forward)}>
               <ArrowRightIcon size={16} />
             </button>
           )}
