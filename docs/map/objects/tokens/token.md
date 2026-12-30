@@ -43,9 +43,9 @@ the hidden part of the way (#245).
   outward. The DM View puts corner brackets round the selected one, outside all its rings. The turn ring, the brackets and the Path have a
   dark edge (`strokeEdged`, #428). The Path, DM View only, is dashed with an arrowhead.
 
-Citations: `src/core/session/state.ts:50`, `:78`, `:338`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
-`:196`, `:208`; `src/core/tokens.ts:11`, `:19`, `:33`, `:57`, `:70`, `:85`; `src/core/movement.ts:1`; `src/core/session/index.ts:296`,
-`:1233`, `:1819`, `:1835`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:38`, `:55`, `:367`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:85`, `:765`.
+Citations: `src/core/session/state.ts:51`, `:79`, `:341`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
+`:196`, `:208`; `src/core/tokens.ts:11`, `:19`, `:33`, `:57`, `:70`, `:85`; `src/core/movement.ts:1`; `src/core/session/index.ts:298`,
+`:1242`, `:1829`, `:1845`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:38`, `:55`, `:367`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:85`, `:765`.
 
 ## Connected to
 

@@ -8,6 +8,7 @@ import type { Combat, Hp } from '../combat'
 import type { CreatureSize, StatBlock } from '../library'
 import type { CustomCondition, FiveECondition } from '../conditions'
 import type { ImageSize } from '../mapPieces'
+import type { WindowArrangement } from '../windowArrangement'
 
 export interface Shape {
   id: string
@@ -315,6 +316,8 @@ export interface SavedState {
   fiveEIcons: Partial<Record<FiveECondition, string>>
   /** The Marker Textures the DM chose that its Effect Markers use: uploads (format 26, #286), built-in ones (format 28, #451). */
   markerTextures: ChosenMarkerTextures
+  /** The Vault window and the Item windows (format 31, #401). */
+  windowArrangement: WindowArrangement
 }
 
 /** Sets an optional list, or unsets it when empty, so "none" is always stored the same way. */

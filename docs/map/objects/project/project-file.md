@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-27 acf6860
+status: verified: 2026-12-27 19868fa
 title: Project file
 entity: src/core/projectFile.ts
 description: "The self-contained .dndsplit format and its versions (ADR-0005)."
@@ -20,18 +20,20 @@ file from a newer app is refused instead of misread.
 
 ## Shape
 
-- `FORMAT_VERSION = 30`; `MIGRATIONS[n]` turns format n into n + 1.
+- `FORMAT_VERSION = 31`; `MIGRATIONS[n]` turns format n into n + 1.
 - Zip entries: `project.json`, `map-images/`, `token-images/`, `condition-icons/`, `handout-images/`,
   `marker-textures/`.
+- Format 31 adds `windowArrangement` (#401): names of Notes and Library items, readable by whoever gets the file
+  (`src/core/projectFile.ts:253`, `src/core/windowArrangement.ts:11`, `src/core/session/state.ts:320`).
 - `writeProjectFile` / `readProjectFile`; Session's `save()` keeps only images still in use.
 
-Citations: `src/core/projectFile.ts:8`, `:20`, `:252`, `:258`, `:291`, `:312`, `:322`; `src/core/session/index.ts:518`, `:585`.
+Citations: `src/core/projectFile.ts:9`, `:21`, `:256`, `:262`, `:295`, `:316`, `:326`; `src/core/session/index.ts:522`, `:590`.
 
 ## Connected to
 
 - **owns:** nothing; it is the saved form of [Project](project.md).
 - **owned-by:** [Session](session.md) (`save` / `load`, the only importer of this file).
-- **joins:** `src/main/index.ts` reads and writes it (`:104`, `:481`, `:1115`); `src/main/projectStore.ts` autosaves.
+- **joins:** `src/main/index.ts` reads and writes it (`:107`, `:496`, `:1130`); `src/main/projectStore.ts` autosaves.
 - **looks-like-but-is-not:** the Library folder ([Library](../library/library.md)), which has its own schema.
 
 ## If you change this

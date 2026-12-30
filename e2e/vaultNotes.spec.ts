@@ -1079,7 +1079,8 @@ test('Pin on Map waits for a Map, and ends when the DM opens another Project or 
         await expect(dm.getByText('No Map yet.')).toBeVisible()
         expect((await modelNow(dm)).notesFolder).toBe(folder)
         await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
-        await expect(vaultWindow(dm)).toHaveCSS('opacity', '1')
+        // A new Project starts with the Vault closed (#401).
+        await expect(vaultWindow(dm)).toHaveCount(0)
       }),
     ),
   ))

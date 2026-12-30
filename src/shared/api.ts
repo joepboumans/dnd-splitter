@@ -12,6 +12,7 @@ import type { StatBlockFields } from '../core/statBlockDraft'
 import type { EditedSpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
+import type { WindowArrangement } from '../core/windowArrangement'
 import type { Command, CommandResult, DmViewModel, TableViewWindowModel } from '../core/types'
 
 /** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
@@ -331,7 +332,10 @@ export interface DndSplitterApi {
   reimportCharacterSheet(pcId: string): Promise<DispatchResponse>
   /** Whether the PDF of a PC's sheet was modified after the import, or that main does not follow its path. */
   characterSheetChanged(pcId: string): Promise<SheetChange>
-  onDmModel(listener: (model: DmViewModel) => void): () => void
+  /** `opened` counts the Projects opened, so another number is another Project, also when it is the same file again. */
+  onDmModel(listener: (model: DmViewModel, opened: number) => void): () => void
+  /** Saves the Vault window and the Item windows of Project `opened` (#401); dropped when another was opened since. */
+  arrangeWindows(opened: number, arrangement: WindowArrangement): Promise<void>
   // Notes (#272): paths are inside the Project's Notes folder (`DmViewModel.notesFolder`), with `/`; others are refused.
   /** Lets the DM pick the Project's Notes folder, which new Projects then start with. The path, or null when cancelled. */
   chooseNotesFolder(): Promise<NotesResponse<string | null>>
@@ -470,6 +474,7 @@ export const IPC = {
   noteChanged: 'notes:changed',
   notesListChanged: 'notes:list-changed',
   appCommand: 'app:command',
+  arrangeWindows: 'dm:arrange-windows',
   dmModel: 'model:dm',
   playerModel: 'model:player',
   theme: 'app:theme',

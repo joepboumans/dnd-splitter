@@ -5,6 +5,7 @@ import { searchLairActions } from '../../../core/libraryLairActions'
 import { LIBRARY_KINDS, type LibraryEntry, type LibraryKind } from '../../../core/libraryRefs'
 import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellKey, spellTitle, type SpellFilters } from '../../../core/spells'
 import type { Rect } from '../../../core/types'
+import { VAULT_SECTIONS, type VaultSection } from '../../../core/windowArrangement'
 import type { NoteEntry } from '../../../shared/api'
 import type { FloatRect } from '../../../shared/floatRect'
 import { MARGIN } from './hotbarPlace'
@@ -12,9 +13,7 @@ import { dirOf, shownName } from './noteFiles'
 import { spellSummary } from './spellSearch'
 import { SIZE_NAMES } from './StatBlockView'
 
-/** The Notes and every kind of the Library, in the order All has them. */
-export const VAULT_SECTIONS = ['All', 'Note', ...LIBRARY_KINDS] as const
-export type VaultSection = (typeof VAULT_SECTIONS)[number]
+export { VAULT_SECTIONS, type VaultSection }
 
 /** What a kind's section and its heading are called. */
 export const SECTION_NAMES: Record<VaultSection, string> = { All: 'All', Note: 'Notes', 'Stat Block': 'Stat Blocks', Spell: 'Spells', 'Lair Actions': 'Lair Actions', Condition: 'Conditions' }
@@ -29,6 +28,8 @@ export interface VaultWindow {
   box: FloatRect | null
   /** Its place in the stack of the Item windows (`ItemWindow.z`). */
   z: number
+  /** It came back with its Project (#401), without taking the focus. */
+  quiet?: boolean
 }
 
 export const CLOSED_VAULT: VaultWindow = { open: false, folded: false, section: 'All', box: null, z: 0 }
