@@ -1,11 +1,13 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { READY_MADE_THEMES } from '../src/shared/theme'
-import { box, themeColour } from './boxes'
-import { openAppearance, settingsPopup } from './dmPanels'
-import { resizeDm, settled, showTableViewWindow, tick, windowFor, withApp } from './electronApp'
+import { box, themeColour, windowBox } from './boxes'
+import { closeVault, noteEntry, noteWindow, openAppearance, openNotes, settingsPopup } from './dmPanels'
+import { mapFollowed, resizeDm, settled, showTableViewWindow, tick, windowFor, withApp } from './electronApp'
+import { look, moveTo, openWindow, size, text } from './noteInWindow'
+import { setFolder, withNotes as withFolder } from './notesFolder'
+import { drawArt, SIZES } from './pictures'
 import { contrast, dispatch, rgba } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -16,45 +18,15 @@ const shots = process.env.E2E_SHOTS
 const LONG = 'The road to the marsh is long and wet, and the lanterns of the ferrymen hang low over the black water while the frogs keep singing until the moon is gone behind the hills.'
 
 /** Runs `body` with these files in the Notes folder, and a Map. */
-async function withNotes(files: Record<string, string | Buffer>, body: (dm: Page, folder: string, app: ElectronApplication) => Promise<void>) {
-  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-note-text-e2e-'))
-  for (const [name, content] of Object.entries(files)) writeFileSync(join(folder, name), content)
-  try {
-    await withApp(async (app, dm) => {
+const withNotes = (files: Record<string, string | Buffer>, body: (dm: Page, folder: string, app: ElectronApplication) => Promise<void>) =>
+  withFolder(files, (folder) =>
+    withApp(async (app, dm) => {
       await resizeDm(app, dm, 1500, 900)
-      await dm.evaluate(
-        async ({ path, png }) => {
-          await window.dndSplitter.dispatch({ type: 'setNotesFolder', path })
-          await window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Marsh' })
-        },
-        { path: folder, png: [...solidPng(700, 700, [60, 90, 60])] },
-      )
+      await setFolder(dm, folder)
+      await dm.evaluate((png) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Marsh' }), [...solidPng(700, 700, [60, 90, 60])])
       await body(dm, folder, app)
-    })
-  } finally {
-    rmSync(folder, { recursive: true, force: true })
-  }
-}
-
-const text = (host: Locator) => host.getByRole('textbox', { name: 'Note text' })
-
-/** Opens a Note in an Item window, from Search all. */
-async function openWindow(dm: Page, name: string): Promise<Locator> {
-  await dm.keyboard.press('Control+Space')
-  const search = dm.getByRole('dialog', { name: 'Search all', exact: true })
-  await search.getByRole('combobox', { name: 'Search Notes and the Library' }).pressSequentially(name)
-  await expect(search.getByRole('option', { selected: true })).toContainText(name)
-  await dm.keyboard.press('Enter')
-  const win = dm.getByRole('dialog', { name: `Item window ${name}` })
-  await expect(text(win)).toBeVisible()
-  return win
-}
-
-/** Gives an Item window this size, as its corner does, at the top left of its room. */
-async function size(win: Locator, width: number, height: number): Promise<void> {
-  await win.evaluate((el, [w, h]) => Object.assign(el.style, { width: `${w}px`, height: `${h}px` }), [width, height])
-  await expect.poll(async () => (await win.boundingBox())!).toMatchObject({ width, height })
-}
+    }),
+  )
 
 /** Picks a Theme as `pickTheme` does, but the Note's window, a dialog too, stays open. */
 async function pickThemeBesideNote(dm: Page, name: string): Promise<void> {
@@ -62,13 +34,6 @@ async function pickThemeBesideNote(dm: Page, name: string): Promise<void> {
   await dm.keyboard.press('Escape')
   await expect(settingsPopup(dm)).toBeHidden()
 }
-
-/** The computed styles of an element. */
-const look = <K extends string>(l: Locator, ...names: K[]): Promise<Record<K, string>> =>
-  l.evaluate((el, names) => {
-    const s = getComputedStyle(el)
-    return Object.fromEntries(names.map((n) => [n, s.getPropertyValue(n)])) as never
-  }, names as string[]) as Promise<Record<K, string>>
 
 /** The colour under an element: that of the nearest one around it that has any. */
 const ground = (l: Locator): Promise<string> =>
@@ -609,36 +574,135 @@ ${'rollInitiative(goblins, { surprised: false, light: "dim" }); '.repeat(3)}
 End.
 `
 
-/** A picture of each kind, for the DM to judge; it asserts nothing itself. */
-test('pictures of a Note at every size, in a dark and a light Theme (#406)', { tag: '@pictures' }, async () => {
-  test.skip(!shots, 'needs E2E_SHOTS')
-  test.slow()
-  const art = solidPng(900, 420, [70, 80, 110], (x, y) => ((x >> 5) + (y >> 5)) % 2 ? [90, 100, 130] : undefined)
-  await withNotes({ 'The Ruined Hall.md': PICTURE, 'Goblins.md': '# Goblins\n\nFour of them, with *short bows*.\n', 'hall.png': art }, async (dm) => {
-    const win = await openWindow(dm, 'The Ruined Hall')
-    const body = win.locator('.item-window-body')
-    for (const theme of ['Default', 'Light', 'Parchment']) {
-      await pickThemeBesideNote(dm, theme)
-      for (const [w, h] of [[280, 200], [360, 480], [440, 760], [780, 760]]) {
-        await size(win, w, h)
-        for (let part = 1, at = 0; part <= (h < 700 ? 1 : 4); part++) {
-          await body.evaluate((b, at) => (b.scrollTop = at), at)
+/** Pictures of a Note in its window (#406, #408), for the DM to judge; they assert nothing themselves. */
+for (const [width, height] of SIZES)
+  test(`pictures of a Note at ${width}x${height}: every size, edited, its menus and header, beside the tree, in a dark and two light Themes (#406, #408)`, { tag: '@pictures' }, async () => {
+    test.skip(!shots, 'needs E2E_SHOTS')
+    test.slow()
+    const to = join(shots!, `${width}x${height}`)
+    mkdirSync(to, { recursive: true })
+    const art = solidPng(900, 420, [70, 80, 110], (x, y) => ((x >> 5) + (y >> 5)) % 2 ? [90, 100, 130] : undefined)
+    const files = { 'Places/The Ruined Hall.md': PICTURE, 'Places/Goblins.md': '# Goblins\n\nFour of them, with *short bows*. Their chief is [[Old Marrow]].\n', 'Places/hall.png': art, 'NPCs/Old Marrow.md': '# Old Marrow\n\nWaits in the cellar.\n', 'Session 1.md': '# Session 1\n' }
+    await withFolder(files, (folder) =>
+      withApp(async (app, dm) => {
+        await resizeDm(app, dm, width, height)
+        await setFolder(dm, folder)
+        const { map } = await drawArt(dm, 'dark')
+        await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Ruined hall' }), map)
+        await mapFollowed(dm)
+        await dispatch(dm, { type: 'addNotePin', path: 'Places/The Ruined Hall.md', x: 1900, y: 400 })
+        const hall = noteWindow(dm, 'The Ruined Hall')
+        const line = (holds: string) => text(hall).locator('.cm-line', { hasText: holds }).first()
+        /** The whole DM View, the pointer away from the window unless `here`. */
+        const save = async (name: string, { here = false } = {}) => {
+          if (!here) await dm.mouse.move(2, 400)
           await settled(dm)
-          await win.screenshot({ path: `${shots}/note-${theme}-${w}x${h}-${part}.png` })
-          const more = await body.evaluate((b) => b.scrollHeight - b.clientHeight - b.scrollTop)
-          if (more < 5) break
-          at += h - 140
+          // Menus and buttons change in 180 ms at the most.
+          await dm.waitForTimeout(250)
+          await dm.screenshot({ path: join(to, `${name}.png`), caret: 'initial' })
         }
-      }
-    }
-    await pickThemeBesideNote(dm, 'Default')
-    await size(win, 440, 760)
-    await body.evaluate((b) => (b.scrollTop = 0))
-    await text(win).getByRole('heading', { level: 1 }).click()
-    await dm.keyboard.press('ArrowDown')
-    await win.screenshot({ path: `${shots}/note-cursor-in-gap.png`, caret: 'initial' })
-    await text(win).locator('.cm-line', { hasText: 'Its back reads' }).click()
-    await dm.keyboard.press('Home')
-    await win.screenshot({ path: `${shots}/note-editing-list.png`, caret: 'initial' })
+        const place = async (w: number, h: number) => {
+          await moveTo(hall, 100, 80)
+          await size(hall, w, h)
+          await hall.locator('.item-window-body').evaluate((b) => (b.scrollTop = 0))
+        }
+        /** Scrolls to a line further on, to the top or `block`: only those near what shows are drawn. */
+        const scrollTo = async (holds: string, block: ScrollLogicalPosition = 'start') => {
+          await expect.poll(async () => {
+            if (await line(holds).count()) return true
+            await hall.locator('.item-window-body').evaluate((b) => (b.scrollTop += 300))
+            await settled(dm)
+            return false
+          }).toBe(true)
+          await line(holds).evaluate((l, block) => l.scrollIntoView({ block }), block)
+        }
+        await openWindow(dm, 'The Ruined Hall')
+        for (const theme of ['Default', 'Light', 'Parchment']) {
+          await pickThemeBesideNote(dm, theme)
+          const own = theme.toLowerCase()
+          for (const [w, h] of [[280, 200], [360, 480], [440, 600], [780, 600]]) {
+            if (theme === 'Parchment' && w !== 440) continue
+            await place(w, h)
+            await save(`${own}-note-${w === 780 ? 'wide-' : ''}${w}x${h}`)
+            if (w < 440 || theme === 'Parchment') continue
+            await scrollTo('Treasure')
+            await save(`${own}-table-and-image-${w}`)
+            await scrollTo('rollInitiative', 'center')
+            await save(`${own}-long-code-${w}`)
+          }
+          if (theme === 'Parchment') continue
+
+          // Typed in, with words selected, then on a new line.
+          await place(440, 600)
+          await line('keep watch').click()
+          // The end of the row, then of the paragraph.
+          for (let i = 0; i < 2; i++) await dm.keyboard.press('End')
+          await dm.keyboard.type(' They want to go home.')
+          for (let i = 0; i < 2; i++) await dm.keyboard.press('Control+Shift+ArrowLeft')
+          await save(`${own}-editing-440`)
+          await dm.keyboard.press('ArrowRight')
+          for (const key of ['End', 'Enter', 'Enter', 'ArrowUp']) await dm.keyboard.press(key)
+          await save(`${own}-editing-new-line-440`)
+          await dm.keyboard.type('/')
+          await expect(dm.locator('.cm-tooltip-autocomplete')).toBeVisible()
+          await save(`${own}-slash-menu-440`)
+          await dm.keyboard.press('Escape')
+          for (let i = 0; i < 4; i++) await dm.keyboard.press('Control+z')
+          await expect(line('Three')).not.toContainText('home')
+          await dm.keyboard.press('Control+s')
+          await expect(hall.getByRole('button', { name: 'Save' })).toHaveCount(0)
+
+          // Beside the tree. Where the Vault is, and whether it is folded, is the app's.
+          await openNotes(dm)
+          for (const name of ['Places', 'NPCs']) if ((await noteEntry(dm, name).getAttribute('aria-expanded')) !== 'true') await noteEntry(dm, name).click()
+          await save(`${own}-tree-and-note-440`)
+          await closeVault(dm)
+        }
+
+        // The rest in Default's colours. The small gap under a heading and a list, edited.
+        await pickThemeBesideNote(dm, 'Default')
+        await place(440, 600)
+        await line('The Ruined Hall').click()
+        await dm.keyboard.press('ArrowDown')
+        await save('default-editing-in-gap-440')
+        await line('Its back reads').click()
+        await dm.keyboard.press('Home')
+        await save('default-editing-list-440')
+        // The pointer and the focus elsewhere.
+        await dm.evaluate(() => (document.activeElement as HTMLElement).blur())
+        await save('default-header-faint-440')
+        // The smallest window at the bottom, with each menu.
+        await size(hall, 280, 200)
+        const low = (await windowBox(dm)).height - 200
+        await moveTo(hall, 60, low)
+        const menu = (name: string) => hall.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name, exact: true })
+        for (const [name, file] of [['Heading', 'heading'], ['Quote or callout', 'quote']]) {
+          await menu(name).click()
+          await save(`default-menu-${file}-280-at-the-bottom`)
+          await dm.keyboard.press('Escape')
+        }
+        await size(hall, 440, 200)
+        await menu('Image').click()
+        await save('default-menu-image-440-at-the-bottom')
+        await dm.keyboard.press('Escape')
+        // Every button of the header: read on from a link and back, kept open, and with something typed.
+        await size(hall, 280, 200)
+        await moveTo(hall, 100, 80)
+        await openWindow(dm, 'Session 1')
+        await noteWindow(dm, 'Session 1').getByRole('button', { name: 'Back' }).click()
+        await scrollTo('Three')
+        await text(hall).getByRole('link', { name: 'Goblins' }).first().click()
+        const goblins = noteWindow(dm, 'Goblins')
+        await text(goblins).getByRole('link', { name: 'Old Marrow' }).click()
+        await noteWindow(dm, 'Old Marrow').getByRole('button', { name: 'Back' }).click()
+        await goblins.getByRole('button', { name: 'Back' }).click()
+        await line('The Ruined Hall').click()
+        await dm.keyboard.press('End')
+        await dm.keyboard.type('!')
+        await hall.getByRole('button', { name: 'Keep open' }).click()
+        await save('default-header-every-button-280')
+        await size(hall, 440, 600)
+        await save('default-header-every-button-440')
+      }),
+    )
   })
-})

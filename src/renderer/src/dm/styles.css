@@ -955,12 +955,16 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 @container note-window (width < 368px) { .note-live .cm-scroller { font-size: 14px; line-height: 1.5; } }
 /* Room under the last line, so a click below it still lands in the editor when the Note is longer than its view (#334). The
    room beside the lines is the editor's too, so a press there lands in them. A wide table scrolls by itself, and never widens the text. */
-.note-live .cm-content { align-self: stretch; min-width: 0; padding: 10px max(0px, (100% - 580px) / 2) 6em; caret-color: var(--accent); }
+.note-live .cm-content { align-self: stretch; min-width: 0; padding: 4px max(0px, (100% - 580px) / 2) 8em; caret-color: var(--accent); }
 /* --left and --right: the room a quote or callout keeps beside its text. --lead: how far a list item is set in; --hang: how
    far its first line reaches back out, for its mark (livePreview.ts). */
 .note-live .cm-line { padding: 0 var(--right, 0px) 0 calc(var(--left, 0px) + var(--lead, 0px)); text-indent: calc(-1 * var(--hang, 0px)); }
 .cm-lp-lead { display: inline-block; text-indent: 0; white-space: pre; }
 .note-live .cm-cursor { border-left-color: var(--accent); }
+/* Beside the cursor on an empty line, while the text has the focus; nothing for a screen reader to read out. */
+.note-live .cm-focused .cm-slash-hint::before { content: 'Type / for more' / ''; position: absolute; color: var(--muted); opacity: .55; pointer-events: none; }
+/* A gap is lower than the hint: moved up a little, it stays clear of a callout or table under it. */
+.note-live .cm-lp-gap.cm-slash-hint::before { font-size: .8em; line-height: .56; translate: 0 -.2em; }
 .note-live .cm-selectionBackground, .note-live .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }
 .cm-lp-h { font-weight: 700; line-height: 1.35; }
 .note-live .cm-lp-h1 { color: var(--gold); font-size: 1.4em; }
@@ -1033,13 +1037,17 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .cm-tooltip-autocomplete .cm-completionLabel { font-weight: 600; }
 .cm-tooltip-autocomplete .cm-completionDetail { color: var(--muted); font-style: normal; margin-left: 0; }
 .cm-note-inserted { margin-left: auto; color: var(--muted); font: 11px var(--font-number); }
-/* The formatting bar on top of the Note (#309): sticky at the very top of the scrolling page, over the page's top
-   padding, so it never covers the Note's first line. */
-.note-format-bar { position: sticky; top: -16px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 0; margin-top: -16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-.note-format-bar > button, .format-menu > button { padding: 4px 6px; display: inline-flex; align-items: center; gap: 1px; border: none; background: none; }
-.note-format-bar > button:hover, .format-menu > button:hover { background: var(--panel-2); }
-.format-menu { position: relative; }
-.format-menu .map-tab-menu { min-width: 220px; }
+/* The formatting bar (#309): one row along the bottom of the window, under the text that scrolls (#408). What it leaves out of a
+   window under 370 px wide is in the / menu. */
+.note-format-bar { flex: none; display: flex; align-items: center; gap: 1px; padding: 3px 12px; background: var(--bg); border-top: 1px solid var(--line); }
+.format-wide { display: contents; }
+@container note-window (width < 368px) { .format-wide, .format-sep { display: none; } }
+:is(.note-format-bar, .format-wide, .format-menu) > button { padding: 4px 6px; display: inline-flex; align-items: center; gap: 1px; border: none; background: none; }
+:is(.note-format-bar, .format-wide, .format-menu) > button:is(:hover, [aria-expanded='true']) { background: var(--panel-2); }
+/* A menu is above its button, from its left edge or, where the screen ends, to its right edge. */
+.format-menu { display: flex; }
+.format-menu > [aria-expanded='true'] { anchor-name: --format-menu; }
+.format-menu .map-tab-menu { position: fixed; position-anchor: --format-menu; position-area: top span-right; position-try-fallbacks: flip-inline; inset: auto; margin: 0 0 4px; min-width: 220px; color: inherit; }
 /* Tables in a Note (#311): always drawn, each cell a field sized to its text. */
 .cm-note-table { overflow-x: auto; padding: 4px 0; }
 .cm-note-table table { width: 100%; border-collapse: collapse; font-size: .95em; }
@@ -1058,7 +1066,6 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .format-h2 span:first-child { font-size: 1.2em; font-weight: 700; }
 .format-h3 span:first-child { font-size: 1.05em; font-weight: 700; }
 .format-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
-.format-hint { margin-left: auto; }
 
 /* Note Pins on the DM Map (#317). */
 .note-pins-layer { position: absolute; inset: 0; pointer-events: none; }
@@ -1092,12 +1099,25 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .item-window, .vault { position: absolute; pointer-events: auto; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); overflow: hidden; resize: both; box-shadow: var(--shadow-window); }
 .item-window .floating-bar { container: item-window-bar / inline-size; }
 .item-window .floating-bar button { white-space: nowrap; }
-/* In a narrow window the buttons are their icons, so the name keeps its room. */
-@container item-window-bar (max-width: 439px) { .item-window .show-label { display: none; } }
-@container item-window-bar (max-width: 339px) { .item-window .save-label, .item-window .floating-bar > svg { display: none; } }
+@container item-window-bar (max-width: 339px) { .item-window .floating-bar > svg { display: none; } }
+/* A Note's header (#408) is one plain line, its buttons faint until the pointer or the focus is in the window. */
+.note-window > .floating-bar { gap: 0; padding: 2px 4px 2px 18px; background: none; border: 0; color: var(--muted); font-size: 12px; }
+.note-window > .floating-bar button { opacity: .35; }
+.note-window:is(:hover, :focus-within) > .floating-bar button { opacity: 1; }
+.note-window > .floating-bar button:not(:hover, [aria-pressed='true']) { background: none; border-color: transparent; color: inherit; }
+.note-window > .floating-bar button.save { color: var(--accent); }
+/* The arrow of the first one is above the text's edge. Back's place stays free while only Forward shows, so a second press on Back does not go forward again. */
+.note-window > .floating-bar > button:first-child { margin-left: -6px; }
+.note-window > .floating-bar > [aria-label='Forward']:first-child { margin-left: 22px; }
+/* The folder before the name, whole or not at all: where the two don't fit on a line, the name's is the one in sight. */
+.item-window-name { display: contents; }
+.note-window .item-window-name { display: flex; flex-wrap: wrap-reverse; align-content: flex-end; gap: 0 4px; min-width: 0; height: 1lh; overflow: hidden; white-space: nowrap; }
+.note-window .item-window-title { max-width: 100%; }
 .item-window-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-window-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 32px; }
 .item-window-body .note-image { max-width: 100%; }
+.item-window-body:has(> .note-live) { padding: 0 18px; }
+.item-window-note { display: contents; }
 /* While the DM places something, the windows fade and clicks go through them to the Map; while they drag a Note only the Item windows do. */
 .item-windows[data-faded='all'] > *, .item-windows[data-faded] > .item-window { opacity: 0.25; transition: opacity var(--motion-press); pointer-events: none; }
 /* Where the Token of a Stat Block dragged from the Vault lands, a circle on the Map. */

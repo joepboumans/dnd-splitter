@@ -36,7 +36,7 @@ test('Ctrl+S saves the Note last worked in from anywhere on the DM View: an Item
       await expect(windowEditor).not.toBeFocused()
       await dm.keyboard.press('Control+s')
       await expect.poll(read('Bob.md')).toBe('# Bob\nOwes 5 gp.')
-      await expect(bob.getByRole('button', { name: 'Save' })).toBeDisabled()
+      await expect(bob.getByRole('button', { name: 'Save' })).toHaveCount(0)
 
       const innEditor = (await openNote(dm, 'Inn')).getByRole('textbox', { name: 'Note text' })
       await expect(innEditor.getByRole('heading', { level: 1 })).toHaveText('The Inn')

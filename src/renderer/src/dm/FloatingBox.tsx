@@ -57,6 +57,8 @@ export function FloatingBox({ box, className, label, place, least, room, z, quie
     Object.assign(box.current!.style, { width: `${w}px`, height: `${h}px` })
   }, [box, w, h, most.w, most.h])
   const { onFocus, onBlur } = useKeptFocus(box)
+  /** Whether each of the last two presses on the title bar was beside its buttons: one that goes when pressed, as a Note's Save, leaves the next press to the bar. */
+  const beside = useRef([false, false])
   return (
     <section
       ref={box}
@@ -74,8 +76,11 @@ export function FloatingBox({ box, className, label, place, least, room, z, quie
       <div
         className="floating-bar"
         title={barTitle}
-        onPointerDown={(e) => drag(e, { x, y }, (at) => onPlace(clampFloat({ ...at, w, h }, room, least)))}
-        onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && onBarDoubleClick?.()}
+        onPointerDown={(e) => {
+          beside.current = [beside.current[1], !(e.target as HTMLElement).closest('button')]
+          drag(e, { x, y }, (at) => onPlace(clampFloat({ ...at, w, h }, room, least)))
+        }}
+        onDoubleClick={() => beside.current.every(Boolean) && onBarDoubleClick?.()}
       >
         {bar}
       </div>

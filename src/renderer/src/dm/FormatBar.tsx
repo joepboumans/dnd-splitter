@@ -18,8 +18,9 @@ const ICONS: Record<string, ReactNode> = {
 const keepFocus = (e: React.MouseEvent) => e.preventDefault()
 
 /**
- * The formatting bar on top of the open Note (#309): Heading ▾, Bold, Italic, List, Task, Quote/Callout ▾, Link to Note,
- * Image ▾ (Image from Notes, Add file…), Table, Code, each with a tooltip naming its shortcut. The same choices are in the `/` menu.
+ * The formatting bar along the bottom of the open Note's window (#309, #408): Heading ▾, Bold, Italic, List, Task, Quote/Callout ▾, Link to Note,
+ * Image ▾ (Image from Notes, Add file…), Table, Code, each with a tooltip naming its shortcut. The same choices are in the `/` menu, which
+ * in a window under 370 px wide is the only place for the last three: the bar is always one row (`styles.css`).
  */
 export function FormatBar({ view }: { view: () => EditorView | null }) {
   const run = (f: FormatChoice) => {
@@ -40,14 +41,22 @@ export function FormatBar({ view }: { view: () => EditorView | null }) {
       <FormatMenu label="Quote or callout" icon={<QuotesIcon size={16} />} choices={QUOTES} run={run} />
       <span className="format-sep" />
       {button(LINK)}
-      <FormatMenu label="Image" icon={<ImageIcon size={16} />} choices={IMAGES} run={run} />
-      {BLOCKS.map(button)}
-      <span className="muted small format-hint">Type / for more</span>
+      <span className="format-wide">
+        <FormatMenu label="Image" icon={<ImageIcon size={16} />} choices={IMAGES} run={run} />
+        {BLOCKS.map(button)}
+      </span>
     </div>
   )
 }
 
-/** A bar button with a menu under it (Heading ▾, Quote ▾, Image ▾). */
+/** Puts a menu over everything on the page, so its window does not cut it off. */
+const onTop = (menu: HTMLElement | null) => {
+  if (!menu) return
+  menu.popover = 'manual'
+  menu.showPopover()
+}
+
+/** A bar button with a menu above it (Heading ▾, Quote ▾, Image ▾). */
 function FormatMenu({ label, icon, choices, run }: { label: string; icon: ReactNode; choices: FormatChoice[]; run: (f: FormatChoice) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
@@ -59,7 +68,7 @@ function FormatMenu({ label, icon, choices, run }: { label: string; icon: ReactN
       </button>
       {open && <CloseOutside anchor={ref} onClose={() => setOpen(false)} />}
       {open && (
-        <div className="map-tab-menu" role="menu" aria-label={label}>
+        <div className="map-tab-menu" role="menu" aria-label={label} ref={onTop}>
           {choices.map((f) => (
             <button key={f.id} role="menuitem" className={`format-choice format-${f.id}`} onMouseDown={keepFocus} onClick={() => (setOpen(false), run(f))}>
               <span>{f.label}</span>
