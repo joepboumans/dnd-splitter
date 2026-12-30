@@ -661,6 +661,27 @@ test('a window stays whole in the DM View when dragged to its edges or when that
     await expect.poll(() => box(win(dm, 'Bob'))).toEqual(corner)
   }))
 
+test('a corner dragged on before the last size is drawn keeps the size it is dragged to (#398)', () =>
+  withPins(async (dm) => {
+    await pin(dm, 'Cave').click()
+    const cave = win(dm, 'Cave')
+    await expect(heading(cave)).toHaveText('The Cave')
+    // The corner is the browser's own. The next move comes right after the window has heard of the last one.
+    await cave.evaluate((el: HTMLElement) => new Promise<void>((done) => {
+      const next = new ResizeObserver(() => {
+        if (el.offsetWidth !== 300) return
+        next.disconnect()
+        el.style.width = '360px'
+        done()
+      })
+      next.observe(el)
+      el.style.width = '300px'
+    }))
+    // Two turns of what React does later, and what that changes.
+    await dm.evaluate(() => new Promise((drawn) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(drawn)))))
+    expect((await box(cave)).width).toBe(360)
+  }))
+
 test('a window opened from a Note Pin with a long name leaves the whole name in sight (#395)', () =>
   withPins(async (dm, folder, app) => {
     await resizeDm(app, dm, 1920, 1080)
