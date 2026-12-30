@@ -52,7 +52,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   panel. The Dock rises above that (`.dock.over`, `src/renderer/src/dm/styles.css:105`); its button of a panel that shows closes only the
   pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1100`). `App` keeps the page last used (`:365`).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
-  open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:104` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:291` draws them.
+  open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:104` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:293` draws them.
 - A new Item window opens in a free spot (#395): `src/renderer/src/dm/freeSpot.ts` (pure) tries sizes from 400×560 down to 280×200
   clear of the open windows, the Vault window and the panels, nearest the place left of what the Dock opens; then right against them, without
   the 10 px margin; and overlaps when nothing fits. `roomNow` (`src/renderer/src/dm/freeArea.ts`) measures the panels (`PANELS`, those with
@@ -93,7 +93,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 
 Citations: `src/renderer/src/dm/App.tsx:98`, `:341`, `:349`, `:440`, `:621`, `:882`, `:948`, `:1149`, `:1202`, `:547`;
 `src/renderer/src/dm/panelArrangement.ts:16`, `:37`, `:75`, `:106`; `src/renderer/src/dm/usePanelArrangement.ts:11`, `:26`;
-`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:17`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
+`src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:32`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
 `src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:407`, `:124`;
 `src/renderer/src/dm/MapView.ts:98`, `:505`, `:515`, `:567`, `:992`; `src/renderer/src/dm/freeArea.ts:55`, `:94`, `:123`; `src/renderer/src/dm/freeSpot.ts:55`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:992`.

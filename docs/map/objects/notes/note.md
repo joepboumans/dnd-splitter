@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-30 1ecab24
+status: verified: 2026-12-30 77ad54a
 title: Note and Notes folder
 entity: src/main/notesStore.ts
 description: "Markdown files in the DM's Notes folder, read and watched on disk."
@@ -50,11 +50,14 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   `src/renderer/src/dm/styles.css` (`.note-live`, `:954`) draws them. Only the look: the file's text is never changed for it, so
   the gap is still a blank line and ↑/↓ stop at it (`ontoGap`, `livePreview.ts:161`). A window under 370 px has smaller text
   (`styles.css:955`), by the `note-window` container that each window showing a Note must be (`:953`).
-- The frame of a Note's window (#408): `WindowFrame` (`src/renderer/src/dm/ItemWindows.tsx:211`) gives a window with a `folder` the class
-  `note-window`, and `styles.css:1104` draws its header as one line without a border, dragged by any part but a button: the folder where there is room for it whole,
-  the name, and only the buttons that can be used, faint until the pointer or the focus is in the window. The text scrolls between it and
-  the formatting bar (`src/renderer/src/dm/FormatBar.tsx`), one row along the bottom. The bar's menus open upwards in the browser's top layer, so
-  no window or panel cuts them off. Under 370 px it leaves out Image, Table and Code (`.format-wide`, `styles.css:1044`), which stay in the / menu.
+- The frame of an Item window with a Note or an image (#408): `WindowFrame` (`src/renderer/src/dm/ItemWindows.tsx:211`) gives it a `plain` title bar, which
+  `.plain-bar` (`src/renderer/src/dm/styles.css:1104`) draws as one line without a border: the folder where there is room for it whole (`:1114`), the name, and only
+  the buttons that can be used (`ItemWindows.tsx:379`, `:395`), faint until the pointer or the focus is in the window (`styles.css:1105`). Any part of it but a
+  button drags the window (`src/renderer/src/dm/FloatingBox.tsx:81`).
+- A Note's text scrolls between that and the formatting bar (`src/renderer/src/dm/FormatBar.tsx:26`), one row along the bottom of its window
+  (`src/renderer/src/dm/NoteView.tsx:245`; `styles.css:1042`). The bar's menus open upwards (`styles.css:1050`) in the browser's top layer (`onTop`, `FormatBar.tsx:54`),
+  so no window or panel cuts them off; whatever opens over the page closes them, or they would lie on top of it (`useCloseUnder`, `src/renderer/src/dm/dialogs.tsx:21`).
+  Under 370 px the bar leaves out Image, Table and Code (`.format-wide`, `styles.css:1044`), which stay in the / menu.
 - "Type / for more" on the empty line with the cursor (#408) is a class on that line (`slashHint`, `src/renderer/src/dm/noteCommands.ts:186`) and text the
   style sheet draws (`styles.css:965`): never in the Note, so never saved.
 - Tables: `src/core/noteTables.ts`.
