@@ -988,6 +988,8 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .cm-lp-hr { border-bottom: 1px solid var(--line); line-height: .8 !important; margin-bottom: .8em; }
 /* An Embed keeps its own text, whatever line it is in (#406). */
 .cm-lp-embed { text-indent: 0; text-transform: none; letter-spacing: normal; }
+/* Under the text of an Embed being edited, at the end of its line: a row of its own, with no empty one after it for the cursor. */
+.cm-lp-embed-under { display: inline-block; width: 100%; vertical-align: top; }
 .note-live .note-embed { font-size: 15px; line-height: 1.6; }
 /* Embeds (#312): another Note framed and read-only, its name on top; properties as a small table */
 .note-embed { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-card); padding: 2px 12px; margin: 4px 0; background: var(--panel-2); white-space: normal; }

@@ -195,9 +195,10 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
           : link.kind === 'library'
             ? libraryHtml(link, source)
             : embedHtml(link, resolved, host.path, paths, source)
-        const widget = new HtmlWidget(html, image ? 'cm-lp-embed cm-lp-embed-image' : 'cm-lp-embed', host)
-        // While its text is edited (#336) the Embed stays in sight, under the line.
-        out.push(editing ? Decoration.widget({ widget, block: true, side: 1 }).range(line.to) : Decoration.replace({ widget, block: whole }).range(from, to))
+        const widget = new HtmlWidget(html, `cm-lp-embed${image ? ' cm-lp-embed-image' : ''}${editing ? ' cm-lp-embed-under' : ''}`, host)
+        // While its text is edited (#336) the Embed stays in sight, under the line. It is drawn at the end of that line, not as a block between it
+        // and the next: CodeMirror then takes the line break for deleted when it reads what is typed on the line back from the page (#491).
+        out.push(editing ? Decoration.widget({ widget, side: 1 }).range(line.to) : Decoration.replace({ widget, block: whole }).range(from, to))
       }
     }
     return Decoration.set(out, true)
