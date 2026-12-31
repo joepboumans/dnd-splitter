@@ -110,4 +110,5 @@ An empty Project gets its first model at 797 ms, so the Map image is about 560 m
 Not a cause at today's sizes: reading a Project (8 ms for 19 MB), building the DM View's model (0.4 ms), a Library of 400 Stat Blocks
 (11 ms; 3000 take 68 ms, read several times at start), listing 5000 Notes (27 ms).
 
-The packaged app no longer restarts itself through XWayland, found on the way: #501.
+Found on the way: the AppImage stayed on Wayland, as the restart that had to bring it to XWayland never happened (#501). A launcher
+script now picks XWayland before Electron starts. On WSL that takes 2 ms, where a second start would add 0.8 s.

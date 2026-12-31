@@ -83,7 +83,7 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
 `src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:163`;
 `src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:606`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;
-`src/main/index.ts:402`, `:1038`; `src/renderer/src/dm/App.tsx:509`; `src/renderer/src/dm/Details.tsx:70`, `:240`;
+`src/main/index.ts:386`, `:1022`; `src/renderer/src/dm/App.tsx:509`; `src/renderer/src/dm/Details.tsx:70`, `:240`;
 `src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;
 `src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:20`; `src/renderer/src/dm/RestButtons.tsx:12`.
 

@@ -527,8 +527,10 @@ sequenceDiagram
   Main->>Main: before-quit: autosaver.flush()
 ```
 
-On native Linux under Wayland, a packaged build first relaunches itself through XWayland (ADR-0007), before
-`whenReady` registers anything.
+On Linux a packaged build starts through `scripts/linux-launcher.sh`, which has the executable's name; Electron is
+`dnd-splitter.bin` beside it (`scripts/after-pack.mjs`). On a native Wayland desktop the launcher adds the switch for XWayland
+(ADR-0007), and then becomes Electron, in the same process. The app can't make that choice itself and start again:
+`app.relaunch` starts a helper from inside the AppImage's mount, which goes away when the app closes, so the app never comes back (#501).
 
 ### Displays
 
@@ -768,8 +770,8 @@ The contract between processes: types, IPC channel names and small pure helpers,
 modules.
 
 - **Entrypoints:** `api.ts` (`DndSplitterApi`, the `IPC` channel names, response unions and DTOs such as `AppStatus`,
-  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `floatRect.ts` (the box of a floating window, kept inside the app window), `theme.ts` (Themes: colour roles, those of the Map among them, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, plain JS so the
-  Node launcher can load it too).
+  `LibraryView` and `LibraryCommand`, the one message for every Library edit), `panelWidths.ts`, `floatRect.ts` (the box of a floating window, kept inside the app window), `theme.ts` (Themes: colour roles, those of the Map among them, ready-made Themes, Theme files), `displayNames.ts`, `electronDisplay.mjs` (the XWayland setup, for the
+  Node launcher and the e2e tests, so in plain JS; no module here imports it).
 - **Imports:** core types only. **Imported by:** main, preload, renderer-dm, renderer-player, renderer-render,
   `renderer/src/api.ts`.
 

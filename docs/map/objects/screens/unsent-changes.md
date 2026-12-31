@@ -25,7 +25,7 @@ Effect Markers and combat are live and never unsent.
 - What Send and Revert do step by step: [Send and Revert](../../processes/send-and-revert.md).
 
 Citations: `src/core/types.ts:1051`; `src/core/session/index.ts:479`, `:1152`, `:1217`, `:1397`;
-`src/core/session/state.ts:227`, `:240`; `src/main/index.ts:403`.
+`src/core/session/state.ts:227`, `:240`; `src/main/index.ts:387`.
 
 ## Connected to
 
