@@ -235,3 +235,18 @@ export async function firstPictureAt(page: Page, decoder: Page, resize: () => Pr
   await resize()
   return pictureIn(Buffer.from((await first.evaluate((f) => f.png)).split(',')[1], 'base64'), decoder, null)
 }
+
+/** A picture, by the pixels of the screen, of a text as `page` itself writes it: the way the Turn Order Strip is written. Decoded on a canvas in `decoder`. */
+export async function pagePicture(page: Page, decoder: Page, { text, style }: { text: string; style: string }): Promise<Picture> {
+  const written = await page.evaluateHandle(({ text, style }) => {
+    const written = Object.assign(document.createElement('div'), { textContent: text })
+    written.style.cssText = `position: fixed; left: 0; top: 0; z-index: 2147483647; padding: 4px; line-height: 1.3; white-space: nowrap; ${style}`
+    return document.body.appendChild(written)
+  }, { text, style })
+  try {
+    return await pictureIn(await written.asElement()!.screenshot(), decoder, null)
+  } finally {
+    await written.evaluate((element) => element.remove())
+    await written.dispose()
+  }
+}
