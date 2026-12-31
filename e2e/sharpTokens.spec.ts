@@ -1,11 +1,12 @@
-// What is written on Tokens is as sharp as the text of the page, and their pictures show nothing that is not in them (#502).
+// What is drawn on Tokens is sharp (#502): what is written on them is as sharp as the text of the page, their pictures show nothing that is
+// not in them, the edges of their shapes go without steps, and Wounds are as sharp as their art.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { FIVE_E_CONDITIONS } from '../src/core/conditions'
 import { markRings } from '../src/renderer/src/render/concentrationRing'
-import { markersFullSize } from './clocks'
-import { followSends, mapFollowed, openNarrowCombatTracker, panClear, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { markersFullSize, ringClock } from './clocks'
+import { followSends, mapFollowed, openNarrowCombatTracker, panClear, showTableViewWindow, tokensSharp, windowFor, withApp } from './electronApp'
 import { canvasPicture, combatantsOf, dispatch, is, onScreen, pagePicture, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -81,6 +82,14 @@ async function zoomTo(dm: Page, zoom: number, on: { x: number; y: number }) {
   await mapFollowed(dm)
 }
 
+/** Sends the Table View rectangle to a Map point, enlarged so a Square is large on the table: at a `zoom` of 2 a Map pixel is about 5 pixels of the window. */
+async function zoomTableTo(dm: Page, send: () => Promise<void>, zoom: number, centre: { x: number; y: number }) {
+  await dispatch(dm, { type: 'setDisplay', diagonalCm: 22 })
+  await dispatch(dm, { type: 'zoomTableViewRect', zoom })
+  await dispatch(dm, { type: 'centreTableViewRect', centre })
+  await send()
+}
+
 /** A round part of a picture. */
 interface Round { x: number; y: number; from?: number; to: number }
 
@@ -147,7 +156,7 @@ for (const scale of [1, 1.5])
     withApp(async (app, dm) => {
       const { player } = await fight(app, dm)
       const check = async (page: Page, where: string) => {
-        await page.waitForTimeout(400)
+        await tokensSharp(page)
         if (shots) await page.screenshot({ path: `${shots}/sharp-${scale}-${where.replaceAll(' ', '-')}.png` })
         const seen = await written(page, dm)
         expect(seen.length).toBeGreaterThan(0)
@@ -209,14 +218,14 @@ for (const scale of [1, 1.5])
     withApp(async (app, dm) => {
       const { player } = await fight(app, dm)
       // The ring stands still, at an angle where no letter is straight.
-      for (const page of [dm, player]) await page.evaluate(() => Object.defineProperty(window.__tokenLayer!, 'elapsed', { get: () => 1700, set: () => {} }))
+      await ringClock([dm, player], 1700)
       const token = async (page: Page, at: { x: number; y: number }): Promise<Seen> => {
-        await page.waitForTimeout(400)
+        await tokensSharp(page)
         const [{ x, y }] = await onScreen(page, [at])
         return { picture: await canvasPicture(page, dm), x: x * scale, y: y * scale, one: await zoomOf(page) }
       }
       const icon = async (page: Page): Promise<Seen> => {
-        await page.waitForTimeout(400)
+        await tokensSharp(page)
         const { x, y, d } = await iconOn(page, 2)
         return { picture: await canvasPicture(page, dm), x, y, one: d }
       }
@@ -282,7 +291,7 @@ for (const scale of [1, 1.5])
       await dispatch(dm, { type: 'setGridOverlay', screen: 'player', visible: false })
       await send()
       const see = async (page: Page) => {
-        await page.waitForTimeout(400)
+        await tokensSharp(page)
         // Wounds are a picture of their own, baked for each size.
         await page.evaluate(() => window.__tokenLayer!.view.children.forEach((token) => token.getChildByLabel('wounds')?.destroy()))
         const [rings, cross] = await onScreen(page, [CONCENTRATING, HEXED])
@@ -322,12 +331,8 @@ for (const scale of [1, 1.5])
       }
       const table = await see(player)
       if (shots) await player.screenshot({ path: `${shots}/edges-${scale}-table.png` })
-      // On a table of 22 cm a Square is large.
-      await dispatch(dm, { type: 'setDisplay', diagonalCm: 22 })
-      await dispatch(dm, { type: 'zoomTableViewRect', zoom: 2 })
       const largeOn = async (centre: { x: number; y: number }) => {
-        await dispatch(dm, { type: 'centreTableViewRect', centre })
-        await send()
+        await zoomTableTo(dm, send, 2, centre)
         return see(player)
       }
       const onTable = { ...(await largeOn({ x: HEXED.x, y: HEXED.y - 15 })), rings: (await largeOn(CONCENTRATING)).rings }
@@ -345,53 +350,64 @@ for (const scale of [1, 1.5])
       expect.soft(inDead(large.cross).size, 'colours inside the Dead Token on the DM View').toBe(1)
     }, undefined, { scale }))
 
-test('the symbol of each built-in Condition Icon looks like its artwork', { tag: '@local' }, () =>
+test('the symbol of each built-in Condition Icon looks like its artwork, on both screens', () =>
   withApp(async (app, dm) => {
-    const { tokens } = await fight(app, dm)
-    const [, hexed] = await combatantsOf(dm, tokens)
-    for (const condition of FIVE_E_CONDITIONS.filter((c) => c !== 'charmed')) await dispatch(dm, { type: 'addCondition', combatantId: hexed, condition })
-    await zoomTo(dm, 4, HEXED)
-    await dm.waitForTimeout(400)
-    if (shots) await dm.screenshot({ path: `${shots}/symbols.png` })
-    const names = await dm.evaluate(() => window.__tokenLayer!.inspect().icons[1].map((icon) => icon.split(':')[0]))
-    const picture = await canvasPicture(dm, dm)
-    const seen: string[] = []
-    for (const [i, name] of names.entries()) {
-      const { x, y, d } = await iconOn(dm, 1, i)
-      const [left, top, size] = [Math.round(x - 0.33 * d), Math.round(y - 0.33 * d), Math.round(0.66 * d)]
-      const inside = left > picture.clip.x && top > picture.clip.y && left + size < picture.clip.x + picture.clip.width && top + size < picture.clip.y + picture.clip.height
-      if (name === 'Hexed' || !inside) continue
-      const [path] = readFileSync(join(__dirname, `../src/renderer/src/assets/condition-icons/${name}.svg`), 'utf8').match(/<path[^>]*>/)!
-      const art = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}"><g fill="#fff">${path}</g></svg>`)}`
-      const page = await pagePicture(dm, dm, { text: '', style: `padding: 0; width: ${size}px; height: ${size}px; background: #1e1e2e url('${art}')` })
-      const off = page.where((rgb, px, py) => Math.abs(rgb[1] - picture.at(left + px, top + py)[1]) > 160)
-      expect.soft(off.length / size ** 2, `${name}: the share of it that is light in one and dark in the other`).toBeLessThan(0.01)
-      seen.push(name)
+    // G1 has no other Condition, whose turns left would lie over a symbol.
+    const { player, combatants, send } = await fight(app, dm)
+    for (const condition of FIVE_E_CONDITIONS.filter((c) => c !== 'charmed')) await dispatch(dm, { type: 'addCondition', combatantId: combatants[0], condition })
+    await zoomTo(dm, 4, CONCENTRATING)
+    await zoomTableTo(dm, send, 1.6, CONCENTRATING)
+    for (const [screen, page] of [['DM View', dm], ['table', player]] as const) {
+      await tokensSharp(page)
+      if (shots) await page.screenshot({ path: `${shots}/symbols-${page === dm ? 'dm' : 'table'}.png` })
+      const names = await page.evaluate(() => window.__tokenLayer!.inspect().icons[0].map((icon) => icon.split(':')[0]))
+      const picture = await canvasPicture(page, dm)
+      const seen: string[] = []
+      for (const [i, name] of names.entries()) {
+        const { x, y, d } = await iconOn(page, 0, i)
+        const [from, down, side] = [x - 0.33 * d, y - 0.33 * d, 0.66 * d]
+        const [left, top, size] = [Math.floor(from), Math.floor(down), Math.ceil(side) + 1]
+        const inside = left > picture.clip.x && top > picture.clip.y && left + size < picture.clip.x + picture.clip.width && top + size < picture.clip.y + picture.clip.height
+        if (!inside) continue
+        const [path] = readFileSync(join(__dirname, `../src/renderer/src/assets/condition-icons/${name}.svg`), 'utf8').match(/<path[^>]*>/)!
+        // On the same part of a pixel as on the Token: the box starts there within the picture, as the page puts a picture on whole pixels.
+        const box = [left - from, top - down, size, size].map((v) => (v * 512) / side).join(' ')
+        const art = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${size}" height="${size}"><g fill="#fff">${path}</g></svg>`)}`
+        const drawn = await pagePicture(dm, dm, { text: '', style: `padding: 0; width: ${size}px; height: ${size}px; background: #1e1e2e url('${art}')` })
+        const off = drawn.where((rgb, px, py) => Math.abs(rgb[1] - picture.at(left + px, top + py)[1]) > 160)
+        expect.soft(off.length / size ** 2, `${name} on the ${screen}: the share of it that is light in one and dark in the other`).toBeLessThan(0.005)
+        seen.push(name)
+      }
+      expect(seen.length, `symbols seen on the ${screen}`).toBeGreaterThan(8)
     }
-    expect(seen.length).toBeGreaterThan(8)
   }))
 
 for (const scale of [1, 1.5])
-  test(`Wounds on a Token drawn large are sharp and stay inside its band, at ${scale * 100}%`, { tag: '@local' }, () =>
+  test(`Wounds on a Token drawn large are sharp and stay inside its band, on both screens, at ${scale * 100}%`, { tag: '@local' }, () =>
     withApp(async (app, dm) => {
-      const { tokens } = await fight(app, dm)
+      const { player, tokens, send } = await fight(app, dm)
       await dispatch(dm, { type: 'setHp', tokenId: tokens[1], hp: { current: 3 } })
-      await dispatch(dm, { type: 'setGridOverlay', screen: 'dm', visible: false })
+      for (const screen of ['dm', 'player'] as const) await dispatch(dm, { type: 'setGridOverlay', screen, visible: false })
       await zoomTo(dm, 6, HEXED)
-      await dm.waitForTimeout(1000)
-      if (shots) await dm.screenshot({ path: `${shots}/wounds-${scale}.png` })
-      const zoom = await zoomOf(dm)
-      const [{ x, y }] = (await onScreen(dm, [HEXED])).map((p) => ({ x: p.x * scale, y: p.y * scale }))
-      const picture = await canvasPicture(dm, dm)
-      // Between the Token and its HP ring there is only the Map, clear of the Condition Icon at the top.
-      const past = picture.where((rgb, px, py) => {
-        const off = Math.hypot(px + 0.5 - x, py + 0.5 - y)
-        return py > y && off > R * zoom + 1.5 && off < (R + 1.5) * zoom && !is(rgb, '#3c5a3c', 3)
-      })
-      expect.soft(past.length, 'pixels of Wounds past the band').toBe(0)
-      // Between the Token Label and the band.
-      const wounds = sharpness(picture, { x, y, from: 0.68 * R * zoom, to: 0.8 * R * zoom })
-      expect(wounds).toBeGreaterThan(0.25)
+      await zoomTableTo(dm, send, 2, HEXED)
+      for (const [screen, page] of [['DM View', dm], ['table', player]] as const) {
+        await tokensSharp(page)
+        if (shots) await page.screenshot({ path: `${shots}/wounds-${scale}-${page === dm ? 'dm' : 'table'}.png` })
+        const zoom = await zoomOf(page)
+        // At 256 pixels across, as they were once at most, they would be drawn enlarged.
+        expect(2 * R * zoom, `how large it is on the ${screen}`).toBeGreaterThan(300)
+        const [{ x, y }] = (await onScreen(page, [HEXED])).map((p) => ({ x: p.x * scale, y: p.y * scale }))
+        const picture = await canvasPicture(page, dm)
+        // Right round the band, on the DM View as far as the HP ring, there is only the Map, clear of the Condition Icon at the top.
+        const past = picture.where((rgb, px, py) => {
+          const off = Math.hypot(px + 0.5 - x, py + 0.5 - y)
+          return py > y && off > R * zoom + 1.5 && off < (R + 1.5) * zoom && !is(rgb, '#3c5a3c', 3)
+        })
+        expect.soft(past.length, `pixels of Wounds past the band on the ${screen}`).toBe(0)
+        // Between the Token Label and the band.
+        const wounds = sharpness(picture, { x, y, from: 0.68 * R * zoom, to: 0.8 * R * zoom })
+        expect.soft(wounds, `how sharp they are on the ${screen}`).toBeGreaterThan(0.25)
+      }
     }, undefined, { scale }))
 
 test('while an Effect Marker is dragged without a stop, what players see of the Tokens gets sharp after a Table Zoom', { tag: '@local' }, () =>
@@ -413,7 +429,7 @@ test('while an Effect Marker is dragged without a stop, what players see of the 
     await dispatch(dm, { type: 'zoomTableViewRect', zoom: 3 })
     await send()
     expect(await zoomOf(player)).toBeGreaterThan(before * 1.5)
-    await player.waitForTimeout(500)
+    await tokensSharp(player)
     const seen = await written(player, dm)
     await dm.evaluate(async () => {
       const { drag, dragging } = window as unknown as { drag: { stop: boolean }; dragging: Promise<void> }
@@ -456,14 +472,18 @@ test('dragged over just after a zoom, an Effect Marker leaves the Tokens under i
     // Another step, and the drag starts before the zoom has come to rest.
     await dm.mouse.wheel(0, -100)
     await dm.mouse.down()
-    const drag = async (steps: number) => {
-      for (let i = 0; i < steps; i++) await dm.mouse.move(from.x + 20 + 10 * (i % 2), from.y)
+    /** Goes on with the drag until something is done. */
+    const during = async <T>(something: Promise<T>): Promise<T> => {
+      let over = false
+      const end = () => void (over = true)
+      something.then(end, end)
+      for (let i = 0; !over; i++) await dm.mouse.move(from.x + 20 + 10 * (i % 2), from.y)
+      return something
     }
-    await drag(60)
-    const during = written(dm, dm)
-    await Promise.all([during, drag(60)])
+    await during(tokensSharp(dm))
+    const seen = await during(written(dm, dm))
     await dm.mouse.up()
-    const label = (await during).find((seen) => seen.what === 'the Token Label')!
+    const label = seen.find(({ what }) => what === 'the Token Label')!
     expect(label.is).toBeGreaterThan(label.page * 0.75)
   }))
 
@@ -471,16 +491,19 @@ test('what is written on Tokens is drawn once for each size, after a zoom comes 
   withApp(async (app, dm) => {
     const { player, tokens, send } = await fight(app, dm)
     const everything = ['7', 'A', 'C', 'E', 'G1', 'G2', 'G3', 'He', 'I', 'N', 'O', 'R', 'T']
-    const at = await dm.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }))
-    await dm.mouse.move(at.x, at.y)
-    await dm.waitForTimeout(400)
+    await tokensSharp(dm, player)
     const [onDm, onTable] = [await countDrawing(dm), await countDrawing(player)]
     const texts = async (counted: typeof onDm) => (await counted.evaluate((c) => c.texts.splice(0))).sort()
 
-    // One zoom of many steps: each text once, those written twice too.
-    for (let i = 0; i < 12; i++) await dm.mouse.wheel(0, -60)
-    await expect.poll(() => onDm.evaluate((c) => c.texts.length)).toBeGreaterThan(0)
-    await dm.waitForTimeout(400)
+    // One zoom of many steps, one in each frame so it rests nowhere on its way: each text once, those written twice too.
+    await dm.evaluate(async () => {
+      const canvas = document.querySelector('canvas')!
+      for (let i = 0; i < 12; i++) {
+        await new Promise(requestAnimationFrame)
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -60, clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true, cancelable: true }))
+      }
+    })
+    await tokensSharp(dm)
     expect(await texts(onDm)).toEqual(everything)
 
     // Moved, wounded and with the turn passed on, the Tokens are drawn again, but not what is written on them: only the turns
@@ -491,18 +514,69 @@ test('what is written on Tokens is drawn once for each size, after a zoom comes 
       await dispatch(dm, { type: 'nextTurn' })
       await send()
     }
-    await dm.waitForTimeout(400)
+    for (const page of [dm, player]) await expect.poll(() => page.evaluate(() => window.__tokenLayer!.inspect().icons[1])).toEqual(['Hexed:letters:6'])
+    await tokensSharp(dm, player)
     expect(await texts(onDm)).toEqual(['6'])
     expect(await texts(onTable)).toEqual(['6'])
 
     // There and back again leaves no pictures of the sizes on the way. What goes out of sight as it gets large is not drawn.
+    const at = await dm.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }))
+    await dm.mouse.move(at.x, at.y)
     const before = await onDm.evaluate((c) => c.textures)
     for (const step of [-300, -300, 300, 300]) {
       await dm.mouse.wheel(0, step)
       await expect.poll(() => onDm.evaluate((c) => c.texts.length)).toBeGreaterThan(0)
-      await dm.waitForTimeout(400)
+      await tokensSharp(dm)
       const drawn = await texts(onDm)
       expect(drawn).toEqual([...new Set(drawn)])
     }
     expect(await onDm.evaluate((c) => c.textures)).toBeLessThanOrEqual(before)
+  }))
+
+test('what is written large on a Token stays as it is when the Token is wounded, instead of turning soft for a moment', () =>
+  withApp(async (app, dm) => {
+    const { tokens } = await fight(app, dm)
+    // As large as the DM View goes. With display scaling the Token Label is then over 512 pixels tall.
+    await zoomTo(dm, 8, CONCENTRATING)
+    await tokensSharp(dm)
+    const counted = await countDrawing(dm)
+    const draws = () => dm.evaluate(() => window.__tokenLayer!.inspect().draws)
+    const before = await draws()
+    await dispatch(dm, { type: 'setHp', tokenId: tokens[0], hp: { current: 5 } })
+    await expect.poll(draws).toBeGreaterThan(before)
+    await tokensSharp(dm)
+    expect(await counted.evaluate((c) => c.texts)).toEqual([])
+  }, undefined, { scale: 1.5 }))
+
+test('a Token Label has its black line, and the same letters on a Condition Icon as large have none, on both screens', () =>
+  withApp(async (app, dm) => {
+    const { player, tokens, send } = await fight(app, dm)
+    // On the image of a Tiny Token the letters are as tall as those of Hexed at this Condition Icon size.
+    const TINY = { x: 385, y: 245 }
+    await dispatch(dm, { type: 'setDisplay', conditionIconSize: 0.3 })
+    const tiny = await dm.evaluate(async (at) => {
+      const context = Object.assign(new OffscreenCanvas(64, 64).getContext('2d')!, { fillStyle: '#d08020' })
+      context.fillRect(0, 0, 64, 64)
+      const tokenImage = new Uint8Array(await (await context.canvas.convertToBlob({ type: 'image/webp', quality: 1 })).arrayBuffer())
+      const r = await window.dndSplitter.dispatch({ type: 'addToken', statBlock: { id: 'imp', name: 'Imp', size: 'tiny', ac: 13, hp: 10, speed: '20 ft.' }, tokenImage, at })
+      if (!r.ok) throw new Error(r.error)
+      return r.result.createdId!
+    }, TINY)
+    await dispatch(dm, { type: 'updateToken', tokenId: tiny, changes: { label: 'He' } })
+    await send()
+    await zoomTo(dm, 6, { x: 420, y: 240 })
+    await zoomTableTo(dm, send, 2, { x: 420, y: 240 })
+    for (const [screen, page] of [['DM View', dm], ['table', player]] as const) {
+      await expect.poll(() => page.evaluate(() => window.__tokenLayer!.view.children.length)).toBe(tokens.length + 1)
+      await tokensSharp(page)
+      if (shots) await page.screenshot({ path: `${shots}/same-letters-${page === dm ? 'dm' : 'table'}.png` })
+      const [zoom, scale] = [await zoomOf(page), await page.evaluate(() => devicePixelRatio)]
+      const picture = await canvasPicture(page, dm)
+      const black = (centre: { x: number; y: number }, across: number, tall: number) =>
+        picture.where((rgb, x, y) => Math.max(...rgb) < 12 && Math.abs(x - centre.x) < across && Math.abs(y - centre.y) < tall).length
+      const [label] = (await onScreen(page, [{ x: TINY.x, y: TINY.y + 0.55 * 17.5 }])).map(({ x, y }) => ({ x: x * scale, y: y * scale }))
+      const icon = await iconOn(page, 1)
+      expect.soft(black(label, 9 * zoom, 3 * zoom), `black pixels at the Token Label on the ${screen}`).toBeGreaterThan(10 * zoom)
+      expect.soft(black(icon, 0.35 * icon.d, 0.2 * icon.d), `black pixels at the letters of the Condition Icon on the ${screen}`).toBe(0)
+    }
   }))

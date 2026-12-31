@@ -53,7 +53,7 @@ export class TokenLayer {
   private woundsDue = false
   private woundArt: WoundArt | 'loading' | null = null
   private last: { tokens: DrawnToken[]; labelRotation: number; iconSize: IconSize } = { tokens: [], labelRotation: 0, iconSize: { square: 0, size: 0 } }
-  /** The letters on each Concentration ring drawn now, turned each frame by `tick`: the ring under them looks the same at every angle. */
+  /** The letters on each Concentration ring drawn now, turned each frame by `turnRings`: the ring under them looks the same at every angle. */
   private rings: Container[] = []
   /** Time on the clock that turns the Concentration rings, in ms. */
   private elapsed = 0
@@ -117,9 +117,11 @@ export class TokenLayer {
 
   /** Puts Tokens already drawn at `centres`, by id: along their Path (ADR-0026), jumping without one, or not moved at all. */
   moveTo(centres: Map<string, Point>) {
-    this.last.tokens = this.last.tokens.map((t) => ({ ...t, centre: centres.get(t.id) ?? t.centre }))
+    const { tokens } = this.last
+    this.last.tokens = tokens.map((t) => ({ ...t, centre: centres.get(t.id) ?? t.centre }))
     for (const { children } of [this.view, this.shapes]) this.last.tokens.forEach((t, i) => children[i]?.position.set(t.centre.x, t.centre.y))
-    this.stillFor = 0
+    // While the DM drags an Effect Marker, this comes with each of its steps, and no Token moves.
+    if (this.last.tokens.some(({ centre }, i) => centre.x !== tokens[i].centre.x || centre.y !== tokens[i].centre.y)) this.stillFor = 0
     this.conceal()
   }
 
@@ -140,13 +142,19 @@ export class TokenLayer {
   }
 
   /**
-   * Moves the clock on by `deltaMS`, once a frame: the Concentration rings turn clockwise, one full turn every 20 s,
-   * whatever is redrawn. Only each ring's container turns; no Token is drawn again. Once a zoom has come to rest, the text
-   * and the Wounds on the Tokens are drawn for their new size, and not at each step, which would hold up the zoom (#502).
+   * Turns the Concentration rings on by `deltaMS`, once a frame: clockwise, one full turn every 20 s, whatever is redrawn. Only each
+   * ring's container turns; no Token is drawn again.
    */
-  tick(deltaMS: number) {
+  turnRings(deltaMS: number) {
     this.elapsed += deltaMS
     for (const ring of this.rings) ring.rotation = this.spin()
+  }
+
+  /**
+   * Call it once a frame, `deltaMS` after the last: once a zoom has come to rest, the text and the Wounds on the Tokens are drawn for
+   * their new size, and not at each step, which would hold up the zoom (#502).
+   */
+  sharpenAtRest(deltaMS: number) {
     if (!this.view.getGlobalTransform(this.at, false).equals(this.lastAt)) {
       this.lastAt.copyFrom(this.at)
       this.stillFor = 0
@@ -158,13 +166,20 @@ export class TokenLayer {
     } else if (this.woundsDue) this.woundsDue = this.bakeNextWounds()
   }
 
+  /** Whether every image is there, and the text and the Wounds are drawn for the size they have on the screen now. */
+  private sharp(): boolean {
+    const loading = this.woundArt === 'loading' || [...this.textures.values()].includes('loading')
+    return !loading && !this.woundsDue && this.stillFor >= STILL_MS && this.view.getGlobalTransform(this.at, false).equals(this.lastAt)
+  }
+
   /**
    * What is drawn, for the e2e tests: how often the Tokens were drawn, the Concentration rings, every mark's label and
    * each Token's Condition Icons as `name:picture[:turns left]`, picture being `built-in`, `upload` or `letters`, and
    * each Token's baked Wounds by id as `Health Description|size`, and each Token's Condition Icon diameter in Map px
-   * (null without icons).
+   * (null without icons). `sharp`: whether all that is still to come once the view and the Tokens stand still is drawn, and
+   * `ringsAt` the time on the clock that turns the rings, in ms.
    */
-  inspect(): { draws: number; rings: { rotation: number; word: string }[]; labels: string[]; labelTurns: number[]; icons: string[][]; iconDiameters: (number | null)[]; wounds: Record<string, string> } {
+  inspect(): { draws: number; sharp: boolean; ringsAt: number; rings: { rotation: number; word: string }[]; labels: string[]; labelTurns: number[]; icons: string[][]; iconDiameters: (number | null)[]; wounds: Record<string, string> } {
     const labels: string[] = []
     const visit = (c: Container) => {
       if (c.label) labels.push(c.label)
@@ -173,6 +188,8 @@ export class TokenLayer {
     this.view.children.forEach(visit)
     return {
       draws: this.draws,
+      sharp: this.sharp(),
+      ringsAt: this.elapsed,
       rings: this.rings.map((ring) => ({
         rotation: ring.rotation,
         word: ring.children.map((letter) => (letter as Writing).text).join(''),

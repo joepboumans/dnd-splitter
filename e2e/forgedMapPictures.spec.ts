@@ -5,7 +5,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import type { FiveECondition } from '../src/core/conditions'
 import type { Command, Point } from '../src/core/types'
 import { pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
-import { growthClock, mistClock, textureClock } from './clocks'
+import { growthClock, mistClock, ringClock, textureClock } from './clocks'
 import { mapFollowed, pickTheme, settled, withApp } from './electronApp'
 import { combatantIds, drawArt, drawSheets, MAPS, openWindows, px, type Sheet, SIZES, slug, SQUARE } from './pictures'
 import { dispatch as dispatchFrom, onScreen } from './pixels'
@@ -25,6 +25,8 @@ const shots = process.env.E2E_SHOTS
 const THEMES = ['Default', 'Dark', 'Light', 'Parchment', 'High contrast']
 /** How long after its start the Ping is pictured, in ms: its rings are apart, and still clear. */
 const PING_AT = 650
+/** Where on their way round the Concentration rings are pictured, in ms: a little past the top. */
+const RINGS_AT = 1273
 
 interface Placed {
   name: string
@@ -237,17 +239,8 @@ async function holdStill(page: Page, now: number | null) {
   await growthClock([page], now)
   await textureClock([page], now === null ? null : 10_000)
   await mistClock(page, now === null ? null : 5)
+  await ringClock([page], now === null ? null : RINGS_AT)
   await page.evaluate(async (now) => {
-    if (now !== null) {
-      // The Concentration rings.
-      const layer = window.__tokenLayer!
-      const ring = layer.inspect().rings[0]?.rotation
-      if (ring !== undefined) {
-        delete (layer as { tick?: unknown }).tick
-        layer.tick(((0.4 - ring) / (2 * Math.PI)) * 20_000)
-        layer.tick = () => {}
-      }
-    }
     // The mist of the placer: its time is set just before each frame is drawn.
     type Part = { children: Part[]; onRender: (() => void) | null; shader?: { resources?: { placerUniforms?: { uniforms: { uTime: number } } } } }
     const drawn: Promise<void>[] = []

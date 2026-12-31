@@ -66,10 +66,11 @@ export class TokenText {
 
   /** Writes a text `size` Map pixels tall, to put on a Token. */
   write(text: string, lettering: Lettering | Tracing, size: number): Writing {
-    const wanted = this.pixelsFor(size, false)
-    let px = wanted
-    // The nearest there is, unless it is so far off that it would show.
-    let off = 2
+    const wanted = this.pixelsFor(size, true)
+    // Whether it is in the window is not known yet, so one drawn now is small.
+    let px = this.pixelsFor(size, false)
+    // The nearest there is, unless it is so far off that it would show and a new one would be nearer.
+    let off = Math.max(2, wanted / px)
     for (const drawn of this.picturesOf(text, lettering).keys()) {
       const by = Math.max(drawn / wanted, wanted / drawn)
       if (by <= off) [px, off] = [drawn, by]
@@ -98,13 +99,21 @@ export class TokenText {
     }
   }
 
+  /** Frees every picture, once no Token is drawn any more. */
+  destroy() {
+    this.writings = []
+    for (const sizes of this.pictures.values()) for (const picture of sizes.values()) picture.destroy(true)
+    this.pictures.clear()
+  }
+
   /** How many pixels tall a text of `size` Map pixels is drawn. */
   private pixelsFor(size: number, seen: boolean): number {
     return Math.ceil(Math.min(seen ? MAX_PX : MAX_UNSEEN_PX, FINENESS * size * this.screenScale))
   }
 
   private picturesOf(text: string, lettering: Lettering | Tracing): Map<number, Texture> {
-    const key = `${'font' in lettering ? lettering.font : 'symbol'}|${lettering.ink}|${text}`
+    // All of how it looks: a Token Label and a Condition Icon can have the same letters, and only one has a line round them.
+    const key = JSON.stringify([lettering, text])
     const sizes = this.pictures.get(key) ?? new Map<number, Texture>()
     this.pictures.set(key, sizes)
     return sizes

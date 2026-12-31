@@ -277,6 +277,11 @@ export async function mapFollowed(dm: Page): Promise<void> {
   }, { intervals: [0, 20, 50] }).toBe(true)
 }
 
+/** Waits until all that comes to the Tokens a moment later is drawn in these windows: their images, and text and Wounds for the size they have on the screen now. */
+export async function tokensSharp(...windows: Page[]): Promise<void> {
+  for (const w of windows) await expect.poll(() => w.evaluate(() => window.__tokenLayer!.inspect().sharp), { timeout: 20_000 }).toBe(true)
+}
+
 /**
  * Returns a wait for the Table View window to show what it was last sent, with nothing moving or fading any more. On a
  * busy computer both the model's arrival and the animations take seconds, and until it arrives the old one is at rest.

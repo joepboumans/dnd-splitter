@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { MARKER_GROW_MS } from '../src/core/effectMarkers'
+import type { TokenLayer } from '../src/renderer/src/render/tokens'
 
 /**
  * The two clocks a window's animations follow: `date` (Date.now) for Effect Markers growing in, a placer's mist and Pings,
@@ -44,6 +45,28 @@ export const textureClock = (windows: Page[], at: number | null) => setClock(win
 
 /** Shows every Effect Marker at its full size from now on, in these windows, instead of growing in: their clock runs that much ahead, also after `growthClock` lets it run again. */
 export const markersFullSize = (windows: Page[]) => setClock(windows, 'date', { ahead: MARKER_GROW_MS })
+
+/**
+ * Stops the Concentration rings, in each of these windows, at `at` ms on the clock that turns them, a full turn in
+ * `CONCENTRATION_TURN_MS`, or where they are 'now'; null lets them turn on. It follows neither of the clocks above, but the frames
+ * drawn. Only the rings stand still: text and Wounds still get sharp.
+ */
+export const ringClock = (windows: Page[], at: number | 'now' | null) =>
+  Promise.all(
+    windows.map((w) =>
+      w.evaluate(async (at) => {
+        const layer = window.__tokenLayer! as Partial<Pick<TokenLayer, 'turnRings'>> & Pick<TokenLayer, 'inspect'>
+        delete layer.turnRings
+        if (at !== null) {
+          if (at !== 'now') layer.turnRings!(at - layer.inspect().ringsAt)
+          layer.turnRings = () => {}
+        }
+        // A frame may be on its way to the screen.
+        await window.__mapDrawn!()
+        await window.__mapDrawn!()
+      }, at),
+    ),
+  )
 
 /**
  * Stops the mist of the Fog on the Table View window at `at` seconds, or with null lets it drift again: it follows neither of the

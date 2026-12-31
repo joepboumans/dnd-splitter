@@ -291,7 +291,8 @@ export class MapView {
     this.app.canvas.addEventListener('lostpointercapture', () => this.pointerLost(), { signal })
     this.app.ticker.add((t) => {
       this.fog.tick(t.deltaMS)
-      this.tokens.tick(t.deltaMS)
+      this.tokens.turnRings(t.deltaMS)
+      this.tokens.sharpenAtRest(t.deltaMS)
       if (this.markersUnsettled) this.drawMarkerLayer(true)
       // One more frame after the last Ping ends clears it away.
       if (this.pings.running(Date.now()) || window.__dmPingsDrawn?.length) this.drawPings()

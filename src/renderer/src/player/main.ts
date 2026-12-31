@@ -268,7 +268,8 @@ async function start() {
     render()
   })
   app.ticker.add((ticker) => {
-    tokens.tick(ticker.deltaMS)
+    tokens.turnRings(ticker.deltaMS)
+    tokens.sharpenAtRest(ticker.deltaMS)
     if (tableViewRect.running) {
       tableViewRect.tick(ticker.deltaMS)
       layout()

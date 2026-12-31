@@ -2,8 +2,8 @@
 // Texture, and an edge line in the selection colour with a dark edge once selected. On a light Map, where lines are hard to see.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { EffectMarkerInput, Point } from '../src/core/types'
-import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
-import { markersFullSize } from './clocks'
+import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, tokensSharp, windowFor, withApp } from './electronApp'
+import { markersFullSize, ringClock } from './clocks'
 import { combatantsOf, dark, dispatch, is, onScreen, pictureRound, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -208,7 +208,7 @@ test('the HP ring of a Token in an Effect Marker looks just as it does without o
 
 /** Large Tokens in Combat, each Concentrating and with four Conditions; it is the first one's turn. Their Concentration rings stand still, to compare. */
 async function fight(dm: Page, player: Page, sentArrived: () => Promise<void>, tokens: { at: Point; hidden?: boolean }[]) {
-  for (const page of [dm, player]) await page.evaluate(() => void (window.__tokenLayer!.tick = () => {}))
+  await ringClock([dm, player], 'now')
   const ids: string[] = []
   for (const { at, hidden } of tokens) {
     const tokenId = await dispatch(dm, { type: 'addToken', statBlock: ogre, at, offGrid: true })
@@ -230,6 +230,7 @@ async function fight(dm: Page, player: Page, sentArrived: () => Promise<void>, t
   const shown = tokens.filter((t) => !t.hidden && t.at.x < 750).length
   await expect.poll(() => marked(player)).toEqual([shown, shown])
   await sentArrived()
+  await tokensSharp(dm, player)
 }
 
 /** A screen's pixels within `reach` Map pixels of a point, read by Map pixels from it. */
@@ -331,7 +332,7 @@ test('an Effect Marker gives away no marks of a Token that is hidden or under Fo
     expect(inMarks(bareHidden).filter((p) => apart(bareHidden.at(p), overHidden.at(p)) > 6).length, 'tinted marks of the hidden Token on the DM View').toBe(0)
   }))
 
-test('the rings round a Token are whole: nothing under them shows where a circle starts and ends (#377)', () =>
+test('the rings round a Token are whole: nothing under them shows, whichever way they are turned (#377)', () =>
   withApp(async (app, dm) => {
     const { player, sentArrived } = await arena(app, dm)
     const tokens = [160, 420, 680].flatMap((x) => [{ x: x + 0.3, y: 160.6 }, { x, y: 460 }])
@@ -342,7 +343,7 @@ test('the rings round a Token are whole: nothing under them shows where a circle
       { label: 'concentrating', from: 88, to: 101, colour: '#24489a', of: tokens },
       { label: 'turn', from: 112, to: 116, colour: '#f9e2af', of: tokens.slice(0, 1) },
     ]
-    // By themselves, and turned, which brings where they start to other pixels.
+    // By themselves, and turned, which brings where two of the triangles that cover them meet to other pixels.
     for (const turn of [0, 0.225, 0.236, 0.247, 0.258, 0.269]) {
       await dm.evaluate((turn) => {
         for (const token of window.__tokenLayer!.view.children)
