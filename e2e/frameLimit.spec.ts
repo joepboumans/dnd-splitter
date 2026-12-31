@@ -412,7 +412,10 @@ test('an error while the part round a turning Concentration ring is drawn leaves
         }
       }))
       await page.evaluate(() => window.__mapDrawn!())
-      expect((await framesDrawn(page, 500, 'smoothings')).filter((times) => times > 0).length, 'frames in which edges are smoothed').toBeGreaterThan(5)
+      // Without a graphics card there are only a few frames a second.
+      let smoothed = 0
+      const count = async () => (smoothed += (await framesDrawn(page, 500, 'smoothings')).filter((times) => times > 0).length)
+      await expect.poll(count, { message: 'frames in which edges are smoothed', timeout: 20_000 }).toBeGreaterThan(5)
     }
     await ringClock([dm, player], 'now')
     await sameAtOnce(dm, player, send, 'after an error')

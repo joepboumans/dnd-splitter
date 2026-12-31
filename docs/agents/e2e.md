@@ -163,3 +163,5 @@ Any other failure is real.
   measured one after the other, cause unknown
 - `markerTextures.spec.ts`: "a colour repaints all of Cold…", once in the PR pipeline (#499), 10 of 10 on Windows: 28% of the crystals in the
   force colour were light on the Table View window instead of more than 35%; cause unknown
+- `frameRateGraph.spec.ts`: "in a narrow window the graph stands on the Send box…", once in the PR pipeline (#505), 8 of 8 on Windows: at 560 px the
+  graph lay over the Combat column; the two are measured one after the other, right after the window got narrower; cause unknown
