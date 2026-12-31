@@ -1,60 +1,49 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { barePoint, browserWindowShowing, followSends, mapFollowed, mapPoint, openNarrowCombatTracker, pickTheme, resizeTableView, showTableViewWindow, tableViewBrowserWindow, windowFor, withApp } from './electronApp'
-import { markersFullSize, mistClock, textureClock } from './clocks'
+import { barePoint, browserWindowShowing, followSends, mapFollowed, mapPoint, openNarrowCombatTracker, pickTheme, resizeTableView, showTableViewWindow, tableViewBrowserWindow, tokensSharp, windowFor, withApp } from './electronApp'
+import { markersFullSize, mistClock, ringClock, textureClock } from './clocks'
 import type { Point } from '../src/core/types'
 import { canvasPicture, combatantsOf, dispatch, firstPictureAt, is, onScreen, pictureRound, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
 
 /**
- * Every frame in which `page` draws its canvas in the next `ms`, as how many corners the shapes in it have, or in how many draws they
- * are. A draw that can only reach part of a picture as large as the canvas counts for that part: drawing a small part of the Map again
- * costs little.
+ * Every frame in which `page` draws its canvas in the next `ms`, by how much it draws:
+ * - `corners`: how many corners all shapes in it have, however small the part of the window they can reach.
+ * - `draws`: in how many draws they are. One that can only reach part of a picture as large as the canvas counts for that part, as
+ *   drawing a small part of the Map again costs little: so this does not tell when something small is drawn that need not be.
+ * - `smoothings`: how often the edges in a picture as large as the canvas are smoothed. On Windows that takes in the whole picture each
+ *   time, also for a small part of it.
  */
-const framesDrawn = (page: Page, ms = 1000, as: 'corners' | 'draws' = 'corners') =>
-  page.evaluate(async ({ ms, as }) => {
+const framesDrawn = (page: Page, ms = 1000, by: 'corners' | 'draws' | 'smoothings' = 'corners') =>
+  page.evaluate(async ({ ms, by }) => {
     const proto = WebGL2RenderingContext.prototype
-    const { clear, drawElements } = proto
+    const { clear, drawElements, blitFramebuffer } = proto
     const frames = new Map<number, number>()
     // All that is drawn for one frame shares the timeline's time.
-    const drew = (much: number) => {
+    const drew = (what: 'corners' | 'draws' | 'smoothings' | 'nothing yet', much: number) => {
       const at = document.timeline.currentTime as number
-      frames.set(at, (frames.get(at) ?? 0) + much)
+      frames.set(at, (frames.get(at) ?? 0) + (what === by ? much : 0))
     }
     // Every draw of the canvas clears it first.
     proto.clear = function (mask) {
-      drew(0)
+      drew('nothing yet', 0)
       return clear.call(this, mask)
     }
     proto.drawElements = function (mode, count, type, offset) {
       const area = ([, , width, height]: Int32Array) => width * height
       const reach = Math.min(area(this.getParameter(this.VIEWPORT)), this.isEnabled(this.SCISSOR_TEST) ? area(this.getParameter(this.SCISSOR_BOX)) : Infinity)
-      drew((as === 'corners' ? count : 1) * Math.min(1, reach / (this.canvas.width * this.canvas.height)))
+      drew('corners', count)
+      drew('draws', Math.min(1, reach / (this.canvas.width * this.canvas.height)))
       return drawElements.call(this, mode, count, type, offset)
     }
-    await new Promise((done) => setTimeout(done, ms))
-    Object.assign(proto, { clear, drawElements })
-    return [...frames.values()]
-  }, { ms, as })
-
-/**
- * In how many frames of the next `ms` `page` smooths the edges in a picture as large as its canvas, and how often in the busiest one. On
- * Windows that takes in the whole picture each time, also for a small part of it.
- */
-const smoothings = (page: Page, ms = 500) =>
-  page.evaluate(async (ms) => {
-    const proto = WebGL2RenderingContext.prototype
-    const { blitFramebuffer } = proto
-    const frames = new Map<number, number>()
     proto.blitFramebuffer = function (...args) {
-      const at = document.timeline.currentTime as number
       const [left, top, right, bottom] = args
-      if (right - left >= this.canvas.width && bottom - top >= this.canvas.height) frames.set(at, (frames.get(at) ?? 0) + 1)
+      if (right - left >= this.canvas.width && bottom - top >= this.canvas.height) drew('smoothings', 1)
       return blitFramebuffer.apply(this, args)
     }
     await new Promise((done) => setTimeout(done, ms))
-    Object.assign(proto, { blitFramebuffer })
-    return { frames: frames.size, most: Math.max(0, ...frames.values()) }
-  }, ms)
+    Object.assign(proto, { clear, drawElements, blitFramebuffer })
+    return [...frames.values()]
+  }, { ms, by })
 
 /** How many times a second `page` draws its canvas, over one second. */
 const drawsPerSecond = async (page: Page) => (await framesDrawn(page)).length
@@ -181,6 +170,7 @@ async function fight(app: ElectronApplication, dm: Page) {
   }
   await send()
   await mapFollowed(dm)
+  await tokensSharp(dm, player)
   return { player, tokens, crypt, send }
 }
 
@@ -268,16 +258,6 @@ async function concentrate(dm: Page, player: Page, tokens: string[]) {
   for (const page of [dm, player]) await expect.poll(() => page.evaluate(() => window.__tokenLayer!.inspect().rings.length)).toBe(tokens.length)
 }
 
-/** Stops the Concentration rings where they are, on these screens, or lets them turn on. */
-const holdRings = (pages: Page[], held = true) =>
-  Promise.all(pages.map((page) => page.evaluate(async (held) => {
-    const layer = window.__tokenLayer! as { tick?: (deltaMS: number) => void }
-    if (held) layer.tick = () => {}
-    else delete layer.tick
-    await window.__mapDrawn!()
-    await window.__mapDrawn!()
-  }, held)))
-
 /** Has all of what stands still drawn again, on both screens, and leaves it as it was. */
 async function drawAllAgain(dm: Page, send: () => Promise<void>) {
   for (const visible of [false, true]) {
@@ -357,17 +337,17 @@ for (const scale of [1, 1.5])
       await concentrate(dm, player, [tokens[4], tokens[3]])
       await dm.waitForTimeout(500)
       const atRest = [await framesDrawn(dm, 1000, 'draws'), await framesDrawn(player, 1000, 'draws')]
-      const smoothed = [await smoothings(dm), await smoothings(player)]
+      const smoothed = [await framesDrawn(dm, 500, 'smoothings'), await framesDrawn(player, 500, 'smoothings')]
       const underMarker = await dragged()
       for (const [i, screen] of ['DM View', 'Table View window'].entries()) {
-        expect(smoothed[i].frames, `${screen}: frames in which edges are smoothed`).toBeGreaterThan(10)
-        expect(smoothed[i].most, `${screen}: how often in one frame, for two rings`).toBe(1)
+        expect(smoothed[i].filter((times) => times > 0).length, `${screen}: frames in which edges are smoothed`).toBeGreaterThan(10)
+        expect(Math.max(...smoothed[i]), `${screen}: how often in one frame, for two rings`).toBe(1)
         for (const [when, drawn] of [['at rest', atRest[i]], ['under a dragged Effect Marker', underMarker[i]]] as const) {
           expect(drawn.length, `${screen}, ${when}: frames drawn`).toBeGreaterThan(20)
           expect(drawn.filter((draws) => draws > most[i]).length, `${screen}, ${when}: frames of ${drawn.length} with more than ${most[i]} draws`).toBe(0)
         }
       }
-      await holdRings([dm, player])
+      await ringClock([dm, player], 'now')
       await sameAtOnce(dm, player, send, 'with the rings held')
     }, undefined, { maxFps: 0, scale }))
 
@@ -387,7 +367,7 @@ for (const scale of [1, 1.5])
       await sameAtOnce(dm, player, send, 'once it arrived')
     }, undefined, { maxFps: 0, scale }))
 
-test('with a Concentration ring turning, zooming, a new window size and another Table Zoom leave nothing old on either screen', { tag: '@local' }, () =>
+test('with a Concentration ring turning, zooming, a new window size and another Table Zoom leave nothing old on either screen', () =>
   withApp(async (app, dm) => {
     const { player, tokens, send } = await fight(app, dm)
     await concentrate(dm, player, [tokens[4], tokens[1]])
@@ -408,10 +388,34 @@ test('with a Concentration ring turning, zooming, a new window size and another 
       await mapFollowed(dm)
       // Some frames in which only the rings turn.
       await dm.waitForTimeout(200)
-      await holdRings([dm, player])
+      await ringClock([dm, player], 'now')
       await sameAtOnce(dm, player, send, when)
-      await holdRings([dm, player], false)
+      await ringClock([dm, player], null)
     }
+  }))
+
+test('an error while the part round a turning Concentration ring is drawn leaves no later frame cut off or with old edges, on either screen', () =>
+  withApp(async (app, dm) => {
+    const { player, tokens, send } = await fight(app, dm)
+    await concentrate(dm, player, [tokens[4], tokens[1]])
+    for (const page of [dm, player]) {
+      // Half of the frame's draws in: Pixi asks for no more frames then, until something else is to be drawn.
+      await page.evaluate(() => new Promise<void>((failed) => {
+        const proto = WebGL2RenderingContext.prototype
+        const { drawElements } = proto
+        let left = 10
+        proto.drawElements = function (...args) {
+          if (!this.isEnabled(this.SCISSOR_TEST) || --left) return drawElements.apply(this, args)
+          proto.drawElements = drawElements
+          failed()
+          throw new Error('The graphics card is not there for a moment')
+        }
+      }))
+      await page.evaluate(() => window.__mapDrawn!())
+      expect((await framesDrawn(page, 500, 'smoothings')).filter((times) => times > 0).length, 'frames in which edges are smoothed').toBeGreaterThan(5)
+    }
+    await ringClock([dm, player], 'now')
+    await sameAtOnce(dm, player, send, 'after an error')
   }))
 
 test('hidden Map stays hidden in every frame of the Table View window while a ring turns, a Token travels, the Table View rectangle moves and the window gets another size', { tag: '@local' }, () =>
@@ -548,7 +552,7 @@ for (const moving of ['a drag of an Effect Marker', 'the turning of a Concentrat
       for (const page of [dm, player]) await expect.poll(() => band(page), `the Theme ${theme}, on the ${page === dm ? 'DM View' : 'Table View window'}`).toBe(dark)
     }
     if (!turning) return
-    await holdRings([dm, player])
+    await ringClock([dm, player], 'now')
     await sameAtOnce(dm, player, send, 'after all changes')
   }))
 

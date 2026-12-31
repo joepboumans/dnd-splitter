@@ -1,6 +1,6 @@
 import { Bounds, Container, Matrix, RenderTexture, Sprite, type Application, type RenderGroup, type WebGLRenderer } from 'pixi.js'
 import type { Rect } from '../../../core/types'
-import { fewRects } from './fewRects'
+import { areaOf, around, fewRects } from './fewRects'
 
 /**
  * Whether anything in `scene` changed since it was last drawn, but for what `animates` and what is in `except`, a render group. Pixi
@@ -41,6 +41,13 @@ function stateOf(thing: Container, state: number[] = []): number[] {
 
 /** The most parts of the picture drawn again for one frame: each goes through the whole scene once. */
 const MAX_PARTS = 4
+/**
+ * How many more pixels it may take to have one part less. Going through the scene costs draw calls and JavaScript, the pixels time on the
+ * graphics chip. A fast card would rather draw a million more; this is about what they are worth to a laptop's (#502, load-times.md).
+ */
+const PART_IN_PIXELS = 100_000
+/** With more places than this where something moved, such as all Tokens drawn anew on a busy Map, working out the parts takes longer than it saves. */
+const MAX_PLACES = 40
 /** How much is drawn again round what moved, in pixels of the window: a smoothed edge reaches a little past its shape. */
 const PART_MARGIN = 2
 
@@ -55,6 +62,8 @@ export class StillLayer {
   /** What to show; add to this, `movers` too. No filter or texture may be drawn as part of it: that would be cut off as well. */
   readonly content = new Container({ isRenderGroup: true })
   private readonly picture = new Sprite({ texture: RenderTexture.create({ dynamic: true, antialias: true, scaleMode: 'nearest' }), visible: false })
+  /** The picture has all of `content` as it was last drawn. */
+  private kept = false
   private lastTransform = new Matrix()
   private last: Mover[] = []
 
@@ -70,13 +79,15 @@ export class StillLayer {
     const moved = this.moved()
     const restStill = !changed && at.equals(this.lastTransform) && !sceneChanged(this.content, this.movers) && !animates(this.content)
     this.lastTransform = at
-    const parts = restStill ? this.partsOf(app, moved) : []
-    const { width, height } = app.canvas
-    // With more than that moving, drawing it all in the window itself is as fast.
-    const still = restStill && parts.reduce((sum, p) => sum + p.width * p.height, 0) <= (width * height) / 2
-    if (still && !this.picture.visible) this.draw(app, at)
-    else if (still) this.draw(app, at, parts)
-    this.picture.visible = still
+    const few = restStill && moved.length <= MAX_PLACES
+    const parts = few ? this.partsOf(app, moved) : []
+    // With more than half of the window to draw again, drawing it all in the window itself is as fast.
+    const still = few && parts.reduce((sum, part) => sum + areaOf(part), 0) <= areaOf(app.canvas) / 2
+    // Not any more if drawing fails halfway.
+    const { kept } = this
+    this.kept = false
+    if (still) this.draw(app, at, kept ? parts : undefined)
+    this.kept = this.picture.visible = still
     this.content.renderable = !still
   }
 
@@ -113,7 +124,7 @@ export class StillLayer {
       const [width, height] = [Math.min(canvas.width, Math.ceil(right) + PART_MARGIN) - x, Math.min(canvas.height, Math.ceil(bottom) + PART_MARGIN) - y]
       return width > 0 && height > 0 ? [{ x, y, width, height }] : []
     })
-    return fewRects(parts, MAX_PARTS)
+    return fewRects(parts, { most: MAX_PARTS, spare: PART_IN_PIXELS })
   }
 
   /**
@@ -128,23 +139,32 @@ export class StillLayer {
     const flip = new Matrix(1, 0, 0, -1, 0, screen.height)
     const transform = at.clone().prepend(flip)
     const render = () => renderer.render({ container: this.content, target, transform: transform.clone(), clear: true, clearColor: background.colorRgba })
-    if (!parts) render()
-    else if (parts.length) {
-      const { gl } = renderer as WebGLRenderer
-      // Pixi never sets this. It cuts off the clearing too, and the smoothing of the picture's edges after it is drawn.
-      const cutOff = ({ x, y, width, height }: Rect) => gl.scissor(x, target.source.pixelHeight - y - height, width, height)
-      gl.enable(gl.SCISSOR_TEST)
-      // Once for all parts: Windows smooths the whole picture for each.
-      const smooth = renderTarget.finishRenderPass
-      renderTarget.finishRenderPass = () => {}
-      for (const part of parts) {
-        cutOff(part)
-        render()
+    const { gl } = renderer as WebGLRenderer
+    const smooth = renderTarget.finishRenderPass
+    const { parent, renderGroup } = this.content
+    const { renderGroupParent } = renderGroup
+    try {
+      if (!parts) render()
+      else if (parts.length) {
+        // Pixi never sets this. It cuts off the clearing too, and the smoothing of the picture's edges after it is drawn.
+        const cutOff = ({ x, y, width, height }: Rect) => gl.scissor(x, target.source.pixelHeight - y - height, width, height)
+        gl.enable(gl.SCISSOR_TEST)
+        // Once for all parts: Windows smooths the whole picture for each.
+        renderTarget.finishRenderPass = () => {}
+        for (const part of parts) {
+          cutOff(part)
+          render()
+        }
+        cutOff(parts.reduce(around))
+        smooth.call(renderTarget)
       }
-      renderTarget.finishRenderPass = smooth
-      cutOff(fewRects(parts, 1)[0])
-      renderTarget.finishRenderPass()
+    } finally {
+      // After an error halfway, Pixi would leave `content` out of the stage and moved, and all later frames cut off without smooth edges.
       gl.disable(gl.SCISSOR_TEST)
+      renderTarget.finishRenderPass = smooth
+      this.content.parent = parent
+      renderGroup.renderGroupParent = renderGroupParent
+      this.content.localTransform.identity()
     }
     // On the pixels of the window, wherever the view is.
     this.picture.setFromMatrix(flip.prepend(at.clone().invert()))
