@@ -248,7 +248,7 @@ electron-builder packs the app.
 ### Running on WSL
 
 Electron's X11 GPU path crashes on WSL with "X connection error received". `npm run dev` and `npm start` go through
-`scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL. The smoke test does the same. To run
+`scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL. The e2e tests do the same. To run
 Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
 
 By default, Electron on WSL also can't find the GPU, because there is no `/dev/dri`, and falls back to software

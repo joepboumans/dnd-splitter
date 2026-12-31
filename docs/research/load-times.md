@@ -67,7 +67,8 @@ every time**, and a full save that **freezes the main process** shortly after ea
 - Timestamps logged from a scratch copy, from launch to the first frame with the Map's image in it. Medians of 3 to 5
   starts, but one for `npm start` and for the first `npm run dev`. In-app times are 1 to 4 readings each.
 - `npm run dev` was timed from `electron-vite`, without npm's own start.
-- Apart from the cold-disk row, files were already in memory. Not measured: Windows, WSL, the NVIDIA GPU, a 4K table.
+- Apart from the cold-disk row, files were already in memory. Not measured: Windows, WSL (but for the
+  launcher script, at the end), the NVIDIA GPU, a 4K table.
 
 ## Where the 1.4 s of a built start goes
 
@@ -111,4 +112,4 @@ Not a cause at today's sizes: reading a Project (8 ms for 19 MB), building the D
 (11 ms; 3000 take 68 ms, read several times at start), listing 5000 Notes (27 ms).
 
 Found on the way: the AppImage stayed on Wayland, as the restart that had to bring it to XWayland never happened (#501). A launcher
-script now picks XWayland before Electron starts. On WSL that takes 4 ms, where a second start would add 0.8 s.
+script now picks XWayland before Electron starts. Measured on WSL on 2026-12-31, that takes 4 ms, where a second start would add 0.8 s.

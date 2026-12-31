@@ -26,4 +26,4 @@ Claude Code reads this file directly, so there is no `CLAUDE.md` pointer.
 | Building and running the app | [`README.md`](README.md), Development |
 
 Skills live in `.claude/skills/` (see its `README.md`). Code lives in `src/` (`core`, `main`, `preload`, `renderer`,
-`shared`); e2e specs in `e2e/`; dev scripts in `scripts/`.
+`shared`); e2e specs in `e2e/`; dev and packaging scripts, and the AppImage's launcher, in `scripts/`.
