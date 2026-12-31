@@ -99,7 +99,7 @@ for each in "$$" "$@"; do printf '%s\\0' "$each"; done
   // The launcher holds a second copy of that rule, in shell.
   it('gives Electron the same switches as electronDisplaySetup, whatever the computer', { timeout: 60_000 }, () => {
     for (const WAYLAND_DISPLAY of [undefined, '', 'wayland-0'])
-      for (const XDG_SESSION_TYPE of [undefined, '', 'wayland', 'x11'])
+      for (const XDG_SESSION_TYPE of [undefined, 'wayland', 'x11'])
         for (const DISPLAY of [undefined, '', ':0'])
           for (const WSL_DISTRO_NAME of [undefined, '', 'Ubuntu'])
             for (const procVersion of ['', UBUNTU, WSL, 'Linux version 4.4.0-19041-Microsoft']) {

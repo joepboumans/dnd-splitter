@@ -1,8 +1,9 @@
-// Picks Electron's display backend on Linux (ADR 0007). Plain JavaScript so that both the Node launcher
-// (scripts/run-electron-vite.mjs) and the bundled main process can use it.
+// Picks Electron's display backend on Linux (ADR 0007). Plain JavaScript so that the Node launcher
+// (scripts/run-electron-vite.mjs) can use it as it is.
 //
 // Electron picks its display backend before any app code runs, so the choice has to be made by whoever starts
-// Electron: the launcher for `npm run dev` / `npm start`, the smoke test, and a one-off relaunch for the AppImage.
+// Electron: the launcher for `npm run dev` / `npm start`, the e2e tests, and scripts/linux-launcher.sh for the AppImage.
+// That script holds the rule of electronDisplaySetup once more, in shell: change both.
 import { readFileSync } from 'node:fs'
 
 const XWAYLAND_SWITCH = '--ozone-platform=x11'
@@ -34,8 +35,8 @@ export function electronDisplaySetup(host) {
 
 /**
  * On WSL, draws on the GPU through WSL's D3D12 driver. Electron otherwise judges WSL's GPU unusable and draws
- * everything in software, about 10x slower. Kept apart from {@link electronDisplaySetup}: the packaged app relaunches
- * itself whenever that one adds switches. A `GALLIUM_DRIVER` already set is left alone.
+ * everything in software, about 10x slower. Kept apart from {@link electronDisplaySetup}, whose switches the packaged app
+ * gets too. A `GALLIUM_DRIVER` already set is left alone.
  *
  * @param {{ platform: string, env: Record<string, string | undefined>, procVersion?: string }} host
  * @returns {{ env: Record<string, string>, args: string[] }} environment additions and Electron switches
