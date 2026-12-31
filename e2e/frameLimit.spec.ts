@@ -6,18 +6,19 @@ import { canvasPicture, combatantsOf, dispatch, firstPictureAt, is, onScreen, pi
 import { solidPng } from './pngFixture'
 
 /**
- * Every frame in which `page` draws its canvas in the next `ms`, as how many corners the shapes in it have. A draw that can only reach
- * part of a picture as large as the canvas counts for that part: drawing a small part of the Map again costs little.
+ * Every frame in which `page` draws its canvas in the next `ms`, as how many corners the shapes in it have, or in how many draws they
+ * are. A draw that can only reach part of a picture as large as the canvas counts for that part: drawing a small part of the Map again
+ * costs little.
  */
-const framesDrawn = (page: Page, ms = 1000) =>
-  page.evaluate(async (ms) => {
+const framesDrawn = (page: Page, ms = 1000, as: 'corners' | 'draws' = 'corners') =>
+  page.evaluate(async ({ ms, as }) => {
     const proto = WebGL2RenderingContext.prototype
     const { clear, drawElements } = proto
     const frames = new Map<number, number>()
     // All that is drawn for one frame shares the timeline's time.
-    const drew = (corners: number) => {
+    const drew = (much: number) => {
       const at = document.timeline.currentTime as number
-      frames.set(at, (frames.get(at) ?? 0) + corners)
+      frames.set(at, (frames.get(at) ?? 0) + much)
     }
     // Every draw of the canvas clears it first.
     proto.clear = function (mask) {
@@ -27,13 +28,13 @@ const framesDrawn = (page: Page, ms = 1000) =>
     proto.drawElements = function (mode, count, type, offset) {
       const area = ([, , width, height]: Int32Array) => width * height
       const reach = Math.min(area(this.getParameter(this.VIEWPORT)), this.isEnabled(this.SCISSOR_TEST) ? area(this.getParameter(this.SCISSOR_BOX)) : Infinity)
-      drew(count * Math.min(1, reach / (this.canvas.width * this.canvas.height)))
+      drew((as === 'corners' ? count : 1) * Math.min(1, reach / (this.canvas.width * this.canvas.height)))
       return drawElements.call(this, mode, count, type, offset)
     }
     await new Promise((done) => setTimeout(done, ms))
     Object.assign(proto, { clear, drawElements })
     return [...frames.values()]
-  }, ms)
+  }, { ms, as })
 
 /**
  * In how many frames of the next `ms` `page` smooths the edges in a picture as large as its canvas, and how often in the busiest one. On
@@ -287,15 +288,15 @@ async function drawAllAgain(dm: Page, send: () => Promise<void>) {
 }
 
 /**
- * The most corners a frame of each screen may have that draws only a small part of what stands still again: a tenth of the way from a
- * frame that draws none of it (`still`) to one that draws all.
+ * The most draws a frame of each screen may have that draws only a small part of what stands still again: a tenth of the way from a
+ * frame that draws none of it (`still`) to one that draws all. In corners the two are too close, as Tokens have few.
  */
 async function mostInPart(dm: Page, player: Page, send: () => Promise<void>, still: number[][]): Promise<number[]> {
-  const all = [dm, player].map((page) => framesDrawn(page, 2000))
+  const all = [dm, player].map((page) => framesDrawn(page, 2000, 'draws'))
   await drawAllAgain(dm, send)
   return (await Promise.all(all)).map((frames, i) => {
     const none = Math.max(...still[i])
-    expect(Math.max(...frames), 'corners of a frame that draws all').toBeGreaterThan(2 * none)
+    expect(Math.max(...frames), 'draws of a frame that draws all').toBeGreaterThan(2 * none)
     return none + (Math.max(...frames) - none) / 10
   })
 }
@@ -346,7 +347,7 @@ for (const scale of [1, 1.5])
       const dragged = async () => {
         const during = await dragMarker(dm, player)
         await during(dm.waitForTimeout(500))
-        const frames = [await during(framesDrawn(dm)), await during(framesDrawn(player))]
+        const frames = [await during(framesDrawn(dm, 1000, 'draws')), await during(framesDrawn(player, 1000, 'draws'))]
         await dm.keyboard.press('Escape')
         await dm.mouse.up()
         return frames
@@ -355,7 +356,7 @@ for (const scale of [1, 1.5])
 
       await concentrate(dm, player, [tokens[4], tokens[3]])
       await dm.waitForTimeout(500)
-      const atRest = [await framesDrawn(dm), await framesDrawn(player)]
+      const atRest = [await framesDrawn(dm, 1000, 'draws'), await framesDrawn(player, 1000, 'draws')]
       const smoothed = [await smoothings(dm), await smoothings(player)]
       const underMarker = await dragged()
       for (const [i, screen] of ['DM View', 'Table View window'].entries()) {
@@ -363,7 +364,7 @@ for (const scale of [1, 1.5])
         expect(smoothed[i].most, `${screen}: how often in one frame, for two rings`).toBe(1)
         for (const [when, drawn] of [['at rest', atRest[i]], ['under a dragged Effect Marker', underMarker[i]]] as const) {
           expect(drawn.length, `${screen}, ${when}: frames drawn`).toBeGreaterThan(20)
-          expect(drawn.filter((corners) => corners > most[i]).length, `${screen}, ${when}: frames of ${drawn.length} with more than ${most[i]} corners`).toBe(0)
+          expect(drawn.filter((draws) => draws > most[i]).length, `${screen}, ${when}: frames of ${drawn.length} with more than ${most[i]} draws`).toBe(0)
         }
       }
       await holdRings([dm, player])
@@ -374,15 +375,15 @@ for (const scale of [1, 1.5])
   test(`while a Token travels its Path only the part round it is drawn again on the Table View window, and nothing of it stays behind, at ${scale * 100}%`, { tag: '@local' }, () =>
     withApp(async (app, dm) => {
       const { player, tokens, send } = await fight(app, dm)
-      const [, most] = await mostInPart(dm, player, send, [[0], await framesDrawn(player)])
+      const [, most] = await mostInPart(dm, player, send, [[0], await framesDrawn(player, 1000, 'draws')])
       // Past the others and under two of them.
       await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: tokens[0], waypoints: [{ x: 402, y: 262 }, { x: 402, y: 402 }, { x: 332, y: 472 }] })
-      const frames = framesDrawn(player, 1500)
+      const frames = framesDrawn(player, 1500, 'draws')
       await send()
       const drawn = await frames
       expect(drawn.length).toBeGreaterThan(20)
       // The Send itself has all of it drawn.
-      expect(drawn.filter((corners) => corners > most).length, `frames of ${drawn.length} with more than ${most} corners`).toBeLessThan(6)
+      expect(drawn.filter((draws) => draws > most).length, `frames of ${drawn.length} with more than ${most} draws`).toBeLessThan(6)
       await sameAtOnce(dm, player, send, 'once it arrived')
     }, undefined, { maxFps: 0, scale }))
 

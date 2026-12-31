@@ -1,7 +1,7 @@
 // The shapes of Tokens and their marks, with edges worked out for each pixel (#502): a pixel gets as much of a colour as the
 // shape covers of it. The graphics card smooths other edges with a few samples in each pixel, so those go in steps, and some
 // cards do not smooth them at all.
-import { Color, Geometry, Mesh, Shader, type ColorSource } from 'pixi.js'
+import { Buffer, BufferUsage, Color, Geometry, Mesh, Shader, type ColorSource } from 'pixi.js'
 import type { Point } from '../../../core/types'
 import type { RingAt } from './concentrationRing'
 
@@ -28,7 +28,11 @@ export interface SmoothShape {
   /** What the kind needs besides: see the shader. */
   shape: [number, number, number, number]
   layers: Layers[]
-  /** Triangles that cover all of it, and which way each corner moves to cover the pixels its edge is on too. */
+  /** Triangles that cover all of it, from nothing but the above. */
+  cover: () => Cover
+}
+interface Cover {
+  /** Which way each moves `out`, to cover the pixels the edge is on too. */
   corners: { at: Point; out: Point }[]
   triangles: number[]
 }
@@ -55,6 +59,11 @@ export function rings(layers: Layers[], arc?: { of: Layers; share: number }): Sm
   const end = -Math.PI / 2 + share * 2 * Math.PI
   // Past the top and before the end: for up to half a ring both have to hold, for more one of them.
   const sides = share >= 1 ? 0 : share <= 0.5 ? 1 : 2
+  const shape: SmoothShape['shape'] = [Math.cos(end), Math.sin(end), sides, arc ? layers.indexOf(arc.of) : 0]
+  return { kind: ROUND, centre: MIDDLE, shape, layers, cover: () => coverRound(inner, outer) }
+}
+
+function coverRound(inner: number, outer: number): Cover {
   const wider = 1 / Math.cos(Math.PI / SIDES)
   const round = (radius: number, out: number) =>
     Array.from({ length: SIDES }, (_, i) => {
@@ -69,27 +78,33 @@ export function rings(layers: Layers[], arc?: { of: Layers; share: number }): Sm
     corners.push(...round(inner, -1))
     strip = Array.from({ length: 2 * SIDES + 2 }, (_, i) => (Math.floor(i / 2) % SIDES) + (i % 2) * SIDES)
   }
-  const triangles = strip.slice(2).flatMap((third, i) => [strip[i], strip[i + 1], third])
-  return { kind: ROUND, centre: MIDDLE, shape: [Math.cos(end), Math.sin(end), sides, arc ? layers.indexOf(arc.of) : 0], layers, corners, triangles }
+  return { corners, triangles: strip.slice(2).flatMap((third, i) => [strip[i], strip[i + 1], third]) }
 }
+
+/** Two triangles over a square, for its corners from the first one round. */
+const coverSquare = (corner: (i: number, j: number) => Cover['corners'][number]): Cover => ({
+  corners: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)],
+  triangles: [0, 1, 2, 0, 2, 3],
+})
 
 /** A square or a pill with rounded corners. */
 export function roundedSquare(centre: Point, { width, height, radius }: { width: number; height: number; radius: number }, layers: Layers): SmoothShape {
   const past = Math.max(layers.over.to, layers.under?.to ?? 0)
   const [x, y] = [width / 2 + past, height / 2 + past]
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => ({ at: { x: centre.x + i * x, y: centre.y + j * y }, out: { x: i, y: j } }))
-  return { kind: SQUARE, centre, shape: [width / 2, height / 2, radius, 0], layers: [layers], corners, triangles: [0, 1, 2, 0, 2, 3] }
+  const cover = () => coverSquare((i, j) => ({ at: { x: centre.x + i * x, y: centre.y + j * y }, out: { x: i, y: j } }))
+  return { kind: SQUARE, centre, shape: [width / 2, height / 2, radius, 0], layers: [layers], cover }
 }
 
 /** A straight line through the Token's middle with round ends, `to` one of them and the other opposite. */
 export function lineAcross(to: Point, width: number, paint: Paint): SmoothShape {
   const length = Math.hypot(to.x, to.y)
   const [along, aside] = [{ x: to.x / length, y: to.y / length }, { x: -to.y / length, y: to.x / length }]
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
-    const by = (a: number, b: number) => ({ x: i * a * along.x + j * b * aside.x, y: i * a * along.y + j * b * aside.y })
-    return { at: by(length + width / 2, width / 2), out: by(1, 1) }
-  })
-  return { kind: LINE, centre: MIDDLE, shape: [to.x, to.y, 0, 0], layers: [{ over: lineAt({ at: 0, width }, paint) }], corners, triangles: [0, 1, 2, 0, 2, 3] }
+  const cover = () =>
+    coverSquare((i, j) => {
+      const by = (a: number, b: number) => ({ x: i * a * along.x + j * b * aside.x, y: i * a * along.y + j * b * aside.y })
+      return { at: by(length + width / 2, width / 2), out: by(1, 1) }
+    })
+  return { kind: LINE, centre: MIDDLE, shape: [to.x, to.y, 0, 0], layers: [{ over: lineAt({ at: 0, width }, paint) }], cover }
 }
 
 /**
@@ -103,16 +118,19 @@ export function ringPoints({ at, width }: RingAt, { tip, half }: { tip: number; 
   // Along the outside of that line, as far in as the ring's middle line and as far out as the line reaches.
   const [near, far] = [at * Math.cos(half), tip + edge.width]
   const aside = (x: number) => (tip - x) * slope + edge.width * Math.hypot(1, slope)
-  const corners: SmoothShape['corners'] = []
-  const triangles: number[] = []
-  for (const angle of [1, 3, 5, 7].map((n) => (n * Math.PI) / 4)) {
-    const turned = (x: number, y: number) => ({ x: x * Math.cos(angle) - y * Math.sin(angle), y: x * Math.sin(angle) + y * Math.cos(angle) })
-    const first = corners.length
-    corners.push(...[[near, -1], [far, -1], [far, 1], [near, 1]].map(([x, side]) => ({ at: turned(x, side * aside(x)), out: turned(x === near ? -1 : 1, 2 * side) })))
-    triangles.push(first, first + 1, first + 2, first, first + 2, first + 3)
+  const cover = () => {
+    const points = [1, 3, 5, 7].map((n) => {
+      const angle = (n * Math.PI) / 4
+      const turned = (x: number, y: number) => ({ x: x * Math.cos(angle) - y * Math.sin(angle), y: x * Math.sin(angle) + y * Math.cos(angle) })
+      return coverSquare((i, side) => {
+        const x = i < 0 ? near : far
+        return { at: turned(x, side * aside(x)), out: turned(i, 2 * side) }
+      })
+    })
+    return { corners: points.flatMap((p) => p.corners), triangles: points.flatMap((p, n) => p.triangles.map((i) => i + 4 * n)) }
   }
   const line = { ...edge, from: rim + edge.width * edge.start, to: edge.width }
-  return { kind: POINTS, centre: MIDDLE, shape: [at, half, rim, tip], layers: [{ over: { ...paint, from: 0, to: 0 }, under: line }], corners, triangles }
+  return { kind: POINTS, centre: MIDDLE, shape: [at, half, rim, tip], layers: [{ over: { ...paint, from: 0, to: 0 }, under: line }], cover }
 }
 
 const vertex = /* glsl */ `
@@ -253,11 +271,12 @@ const STRIDE = 19 + 4 * MOST
 const packed = (paint?: Paint) => (paint ? Color.shared.setValue(paint.color).toBgrNumber() + Math.round((paint.alpha ?? 1) * 255) * 0x1000000 : 0)
 
 function geometryOf(shapes: SmoothShape[]): Geometry {
-  const numbers = new Float32Array(shapes.reduce((sum, { corners }) => sum + corners.length, 0) * STRIDE)
+  const covered = shapes.map((s) => ({ ...s, ...s.cover() }))
+  const numbers = new Float32Array(covered.reduce((sum, { corners }) => sum + corners.length, 0) * STRIDE)
   const colours = new Uint32Array(numbers.buffer)
   const triangles: number[] = []
   let corner = 0
-  for (const { kind, centre, shape, layers, corners, triangles: own } of shapes) {
+  for (const { kind, centre, shape, layers, corners, triangles: own } of covered) {
     triangles.push(...own.map((i) => i + corner))
     const reach = layers.flatMap(({ over, under }) => [over.from, over.to, under?.from ?? 0, under?.to ?? 0])
     const over = layers.map((l) => packed(l.over))
@@ -269,20 +288,39 @@ function geometryOf(shapes: SmoothShape[]): Geometry {
       colours.set(under, i + 15 + 4 * MOST)
     }
   }
-  const attributes = Object.fromEntries(PARTS.map(([name, format, offset]) => [name, { buffer: numbers, format, stride: STRIDE * 4, offset: offset * 4 }]))
+  // One buffer for all: of the bare numbers Pixi makes one for each part.
+  const buffer = new Buffer({ data: numbers, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST })
+  const attributes = Object.fromEntries(PARTS.map(([name, format, offset]) => [name, { buffer, format, stride: STRIDE * 4, offset: offset * 4 }]))
   return new Geometry({ attributes, indexBuffer: new Uint32Array(triangles) })
 }
 
+/**
+ * The geometries in use, by what they show, each with how many use it. Every change draws all Tokens anew, and most of them look as
+ * they did: make the new ones before the old ones are destroyed, and only what changed goes to the graphics card.
+ */
+const inUse = new Map<string, { geometry: Geometry; users: number }>()
+
 /** Shapes on a Token, each over the ones before it, in Map pixels from its middle. */
 export class SmoothShapes extends Mesh<Geometry, Shader> {
+  private readonly key: string
+
   constructor(label: string, shapes: SmoothShape[]) {
+    // Without `cover`, a function.
+    const key = JSON.stringify(shapes)
+    const shared = inUse.get(key) ?? { geometry: geometryOf(shapes), users: 0 }
+    shared.users++
+    inUse.set(key, shared)
     shader ??= Shader.from({ gl: { vertex, fragment, name: 'smooth-shapes', preferredFragmentPrecision: 'highp' }, resources: {} })
-    super({ geometry: geometryOf(shapes), shader, label })
+    super({ geometry: shared.geometry, shader, label })
+    this.key = key
   }
 
   override destroy(options?: Parameters<Mesh['destroy']>[0]) {
-    const { geometry } = this
+    if (this.destroyed) return
     super.destroy(options)
-    geometry.destroy(true)
+    const shared = inUse.get(this.key)!
+    if (--shared.users) return
+    shared.geometry.destroy(true)
+    inUse.delete(this.key)
   }
 }

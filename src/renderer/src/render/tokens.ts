@@ -76,11 +76,13 @@ export class TokenLayer {
     this.iconScale = this.viewScale()
     this.text.startOver(this.screenScale())
     this.stillFor = 0
-    for (const child of [...this.view.removeChildren(), ...this.selectedTurnsLeft.removeChildren(), ...this.shapes.removeChildren()]) child.destroy({ children: true })
+    const before = [...this.view.removeChildren(), ...this.selectedTurnsLeft.removeChildren(), ...this.shapes.removeChildren()]
     for (const token of tokens) {
       this.view.addChild(this.drawToken(token, labelRotation))
       this.shapes.addChild(tokenShape(token, labelRotation, this.iconRoom()))
     }
+    // Only now: what looks the same goes on with its `SmoothShapes`' geometry.
+    for (const child of before) child.destroy({ children: true })
     this.conceal()
     const icons = tokens.flatMap((t) => (t.marks?.conditions ?? []).flatMap((c) => (c.icon ? [c.icon] : [])))
     this.freeUnused(new Set([...tokens.flatMap((t) => (t.imageId ? [t.imageId] : [])), ...icons]))
