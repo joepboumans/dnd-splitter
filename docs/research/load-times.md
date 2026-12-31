@@ -1,9 +1,9 @@
-# Load times: findings for a spec
+# Load times and drawing: measurements
 
-Measured on 2026-12-29 at `b157198a` (v1.4.0). This is input for step 2 of `CONTEXT.md` (`/grill-with-docs`, then
-`/to-spec`); only the drawing fixes in the first section are built.
+Measured on 2026-12-29 at `b157198a` (v1.4.0), on the owner's laptop. The drawing half is built (#495, ADR-0040). What to do about
+loading, with the open questions, is in #500; dragging a Token and a turning Concentration ring are in #502.
 
-## The slow laptop: drawing without need (fixed on this branch)
+## The slow laptop: drawing without need (fixed in #495)
 
 The app was slow on the laptop with any Map, as both windows drew every pixel again 60 times a second, also with nothing
 moving. The laptop draws two 2560×1440 monitors with its Intel graphics; the desktop PC's card hid the cost. The first
@@ -11,7 +11,7 @@ measurements below missed it: they used one 1920×1080 screen and looked at the 
 
 Panning the DM View at 2560×1440, before → after. A frame has 16.7 ms at 60 fps; 95% of the frames came within p95.
 
-| | DM View fps | DM View p95 | Table View fps |
+| | DM View fps | DM View p95 | Table View window fps |
 |---|---|---|---|
 | Small Map (0.9 MB, an Inverse Area) | 46 → 60 | 36 → 17 ms | |
 | The same, Table View window open | 17 → 60 | 69 → 17 ms | 17 → 60 |
@@ -26,16 +26,19 @@ JavaScript took a few percent of the time; the graphics chip was the limit. What
 4. **The mist's noise is worked out at a quarter of the resolution**; the Fog's edges are not (`mistFilter.ts`).
 5. **The mask that keeps markers off Tokens** covers only where the two meet, and is drawn only with a frame (`fog.ts`).
 6. **The Map image has mipmaps** (`mapImage.ts`), which take a third more graphics memory.
-7. **The Table View has no letterbox mask** when there is nothing to letterbox (`player/main.ts`).
-8. **What stands still under the Effect Markers is one picture** (`StillLayer` in `frames.ts`): on the DM View the Map, Grid,
-   Tokens and Fog, on the Table View all but the drifting Fog. Dragging a marker on the big Map with both windows open went from
+7. **The Table View window has no letterbox mask** when there is nothing to letterbox (`player/main.ts`).
+8. **What stands still under the Effect Markers is one picture** (`stillLayer.ts`): on the DM View the Map, Grid,
+   Tokens and Fog, on the Table View window all but the drifting Fog. Dragging a marker on the big Map with both windows open went from
    36–42 to 58–59 fps. It does not help panning, dragging a Token, or while a Concentration ring turns: those change the picture.
 
-F7 on the DM View shows its frame rate over the last 30 seconds.
+F7 on the DM View shows its frame rate over the last 30 seconds. The table is from before the last fixes (the graph's place, no Grid
+or Fog Edge drawn again when it stays the same, and `main` merged in). With those the owner measured the laptop again on
+2026-12-31: both frame rates #495 asks for are reached, also in the normal power mode (p95 with the big Map and the Table View window open: at
+least 35 fps while panning and 55 fps while dragging an Effect Marker).
 
-Still open, for the owner: edge smoothing (4× MSAA) is almost half of what is left. Without it the big Map also pans at 60 fps
-with both windows open, but lines and Token edges are jagged. Next after that is the noise of a Tendrils Fog Edge,
-about 3.5 of the 15 ms of a Table View frame; drawing it at half the resolution gained nothing.
+What is left of the time: edge smoothing (4× MSAA) is almost half. Without it the big Map also panned at 60 fps with both windows
+open, but with jagged lines and Token edges, so it stays on (ADR-0040). Next is the noise of a Tendrils Fog Edge, about 3.5 of the
+15 ms of a frame of the Table View window; drawing it at half the resolution gained nothing.
 
 ## Summary
 
@@ -94,7 +97,7 @@ An empty Project gets its first model at 797 ms, so the Map image is about 560 m
    no window. Opening a Project also does this at once (`replaceSession` → `saveNow`).
 6. **Main loads two libraries it seldom needs at start**: `pdf-lib` (about 54 ms) and `electron-updater` (about 48 ms).
 
-## Tried, and not worth a ticket
+## Tried, with little gain
 
 | Change | Start with the 19 MB Map |
 |---|---|
@@ -107,38 +110,4 @@ An empty Project gets its first model at 797 ms, so the Map image is about 560 m
 Not a cause at today's sizes: reading a Project (8 ms for 19 MB), building the DM View's model (0.4 ms), a Library of 400 Stat Blocks
 (11 ms; 3000 take 68 ms, read several times at start), listing 5000 Notes (27 ms).
 
-## Proposed scope for the spec
-
-In order of what the DM gains. Gains marked *expected* follow from the numbers above but were not built.
-
-1. **A fast way to start on the laptop.** `npm start` without a build when nothing changed: 10.5 → about 1.5 s *(expected)*.
-2. **An installed Linux package beside the AppImage**, such as a `.deb`: 3 → about 1.4 s *(expected, from the unpacked app)*.
-3. **Keep decoded Maps.** Going back to a Map shows it at once *(expected)*. A Map of this size takes about 68 MB of
-   graphics memory (5504 × 3072 × 4 bytes), so it needs a limit.
-4. **Load the Map image once, and sooner**: ask for it while Pixi starts, and take the Backdrop colour from the decoded
-   image. Up to 135 ms *(expected)* plus about 35 ms (measured).
-5. **Autosave without freezing**: off the main thread, or reusing the unchanged images' checksums. It must keep
-   the temp-file-and-rename safety and the flush on quit.
-6. **Load `pdf-lib` and `electron-updater` when first needed**: up to 100 ms *(expected)*.
-
-Suggested targets, on this laptop with the 19 MB Project: start to Map within 1.5 s however it is started, going back
-to a Map within 100 ms, and main never blocked over 16 ms by an autosave. A first ticket could add the timestamps used here, so each
-later ticket can show its gain.
-
-## Questions for the owner
-
-1. Which wait bothers you: starting the app, opening Maps, or something at the table? And on which computer?
-2. How do you start it on game night? If with `npm start` or the dev server, scope 1 or 2 is the biggest gain and needs
-   little code.
-3. May `npm start` run an older build when sources changed, or must it check first?
-4. How many large Maps does a Project hold? That sets the limit in 3 and how urgent 5 is.
-5. May the Table View window stay loaded while Hidden? It would show almost at once, but ADR-0006 and the
-   Hidden Mode need a look first.
-
-## Found on the way: a separate bug
-
-The packaged app no longer restarts itself through XWayland (ADR-0007). `relaunchThroughXWayland` stops when
-`app.commandLine.hasSwitch('ozone-platform')` is true, and on Electron 39 that is **always** true: Electron sets it to
-`wayland` or `x11` itself before the app's code runs. So on Ubuntu the AppImage stays on Wayland, where the Table View window may
-not reach the picked Table Display. Until fixed, start it with `--ozone-platform=x11`. The switch was checked with a small
-Electron app; where the AppImage's window lands was not. Fixing it adds a second start to every AppImage launch.
+The packaged app no longer restarts itself through XWayland, found on the way: #501.

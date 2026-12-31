@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-27 acf6860
+status: verified: 2026-12-31 49e695d
 title: Marker Texture
 entity: src/renderer/src/render/markerTextures.ts
 description: "The animated outline of an Effect Marker, picked by its Spell or damage type; built in or uploaded."
@@ -64,7 +64,8 @@ icon, a default put back is remembered and wins too, and a damage type's upload 
 - Geometry, a whole number of tiles around: `outwardBand` for live ones, from the boundary outward and round at corners,
   `liveBandSquares` wide (0.8 Square; less on a marker under 10 ft across, 0.4 on a 5 ft line); `markerBand` for
   uploads, over the outline, `BAND_SQUARES` wide.
-- Both kinds advance in the mesh's `onRender`, so they pause with the window.
+- Both kinds advance in the mesh's `onRender`, so they pause with the window. That is also how `animates` (`src/renderer/src/render/stillLayer.ts`) knows
+  the Map has to be drawn 30 times a second while nothing else changes (ADR-0040): a texture that changes another way has to be reported, or it stands still.
 - Growing in is separate and every marker does it: the Session gives a marker `placedAt` when it is placed, never saved
   or undone, and `drawMarkers` draws it at `growthOf` of its size (`grownMarker`).
 - The Animations switch: `animations` in `settings.json`, `dm:set-animations`; to the DM View in `app:status`, to the
@@ -73,7 +74,7 @@ icon, a default put back is remembered and wins too, and a damage type's upload 
 Citations: `src/core/markerTexture.ts:15`, `:21`, `:27`, `:30`, `:53`, `:60`, `:62`, `:64`, `:88`, `:98`, `:104`, `:125`, `:157`, `:165`, `:193`; `src/core/areaEffects.ts:192`; `src/core/session/markerTextures.ts:26`;
 `src/core/session/index.ts:317`, `:323`, `:771`; `src/main/libraryStore.ts:76`, `:496`, `:507`, `:514`, `:555`, `:654`;
 `src/main/index.ts:573`, `:707`; `src/renderer/src/render/markerBand.ts:33`, `:78`, `:91`;
-`src/renderer/src/render/markerTextures.ts:13`, `:15`, `:64`, `:92`; `src/renderer/src/dm/BuiltInTextureFields.tsx:25`;
+`src/renderer/src/render/markerTextures.ts:13`, `:15`, `:64`, `:92`, `:113`; `src/renderer/src/render/stillLayer.ts:19`; `src/renderer/src/dm/BuiltInTextureFields.tsx:25`;
 `src/renderer/src/render/liveTextures.ts:50`, `:59`; `src/renderer/src/render/liveLooks.ts:474`, `:490`; `src/renderer/src/render/markers.ts:18`; `src/renderer/src/dm/animations.ts:4`;
 `src/renderer/src/dm/TextureSheet.tsx:21`; `src/renderer/src/dm/SpellEditor.tsx:28`; `src/core/libraryMarkerTextures.ts:31`, `:41`;
 `src/core/library.ts:1032`; `src/core/spellDraft.ts:76`;
