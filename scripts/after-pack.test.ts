@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { electronDisplaySetup } from '../src/shared/electronDisplay.mjs'
 import { afterPack } from './after-pack.mjs'
+import { electronDisplaySetup } from './electronDisplay.mjs'
 
 /** Where electron-builder has just put the app, with a stand-in for the Electron binary. */
 let packed: string
@@ -57,11 +57,11 @@ for each in "$$" "$@"; do printf '%s\\0' "$each"; done
   beforeEach(() => pack('linux', 'dnd-splitter', ELECTRON))
 
   /** The arguments Electron gets when the DM starts the app with `args` on this computer. */
-  function start(env: Record<string, string | undefined>, args: string[] = [], procVersion = UBUNTU): string[] {
+  function start(env: Record<string, string | undefined>, args: string[] = [], procVersion = UBUNTU, executable = join(packed, 'dnd-splitter')): string[] {
     const version = join(packed, 'version')
     if (procVersion) writeFileSync(version, `${procVersion}\n`)
     else rmSync(version, { force: true })
-    const launcher = spawnSync(join(packed, 'dnd-splitter'), args, { encoding: 'utf8', env: { PATH: process.env.PATH, ...env, DND_SPLITTER_PROC_VERSION: version } })
+    const launcher = spawnSync(executable, args, { encoding: 'utf8', env: { PATH: process.env.PATH, ...env, DND_SPLITTER_PROC_VERSION: version } })
     expect(launcher).toMatchObject({ status: 0, stderr: '' })
     const [electronPid, ...electronArgs] = launcher.stdout.split('\0').slice(0, -1)
     expect(electronPid, 'Electron takes over the process of the launcher').toBe(String(launcher.pid))
@@ -74,6 +74,13 @@ for each in "$$" "$@"; do printf '%s\\0' "$each"; done
   it('hands every argument to Electron unchanged', () => {
     const args = ['--no-sandbox', '/home/dm/The lost  mine.dndsplit', '', '*', '$HOME "quoted"', '--', '-x']
     expect(start(X11, args)).toEqual(args)
+  })
+
+  it('finds Electron when the DM starts the app through a symlink in another folder', () => {
+    mkdirSync(join(packed, 'bin'))
+    const link = join(packed, 'bin', 'dnd')
+    symlinkSync('../dnd-splitter', link)
+    expect(start(X11, ['my map.dndsplit'], UBUNTU, link)).toEqual(['my map.dndsplit'])
   })
 
   it('starts Electron through XWayland on a native Wayland desktop', () => {
@@ -96,7 +103,7 @@ for each in "$$" "$@"; do printf '%s\\0' "$each"; done
     expect(start({ XDG_SESSION_TYPE: 'wayland', WAYLAND_DISPLAY: 'wayland-0' })).toEqual([])
   })
 
-  // The launcher holds a second copy of that rule, in shell.
+  // The launcher holds a second copy of its rule for the switches, in shell.
   it('gives Electron the same switches as electronDisplaySetup, whatever the computer', { timeout: 60_000 }, () => {
     for (const WAYLAND_DISPLAY of [undefined, '', 'wayland-0'])
       for (const XDG_SESSION_TYPE of [undefined, 'wayland', 'x11'])

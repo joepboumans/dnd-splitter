@@ -4,8 +4,8 @@
 # backend before any app code runs, and an AppImage can't start itself again: app.relaunch starts a helper from inside the
 # AppImage's mount, which is gone once the app has closed (#501).
 #
-# The rule is electronDisplaySetup's in src/shared/electronDisplay.mjs, written once more in shell: change both.
-# after-pack.test.ts compares them.
+# The rule for the switches is electronDisplaySetup's in electronDisplay.mjs, written once more in shell: change both.
+# after-pack.test.ts compares the switches.
 
 # In a subshell, so that Electron gets the DM's own environment.
 needs_xwayland() (

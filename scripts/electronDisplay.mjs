@@ -1,9 +1,10 @@
 // Picks Electron's display backend on Linux (ADR 0007). Plain JavaScript so that the Node launcher
-// (scripts/run-electron-vite.mjs) can use it as it is.
+// (run-electron-vite.mjs) can use it as it is.
 //
 // Electron picks its display backend before any app code runs, so the choice has to be made by whoever starts
-// Electron: the launcher for `npm run dev` / `npm start`, the e2e tests, and scripts/linux-launcher.sh for the AppImage.
-// That script holds the rule of electronDisplaySetup once more, in shell: change both.
+// Electron: the launcher for `npm run dev` / `npm start`, the e2e tests, and linux-launcher.sh for the AppImage.
+// That script holds electronDisplaySetup's rule for the switches once more, in shell: change both. It adds nothing to the
+// environment.
 import { readFileSync } from 'node:fs'
 
 const XWAYLAND_SWITCH = '--ozone-platform=x11'
