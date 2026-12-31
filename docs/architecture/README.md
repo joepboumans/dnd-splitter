@@ -791,7 +791,7 @@ colours, with `BuiltInTextureFields.tsx` as in the Spell editor; uploads in both
   `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `Vault.tsx` (the Vault window in the same stack, #396, which folds to its title bar, #400: its rows, searched and filtered with core's rules for the Library, from `vaultSections.ts`, what a search says around them from `VaultFound.tsx`, Place through
   `App`, a dragged row dropped by `StatBlockDrop.tsx`; its Notes from `NotesSection.tsx`, with the list `useNotesList.ts` reads once for it and the windows and the Undo `useNotesUndo.ts` holds for each folder, #399), sharing its frame with them (`FloatingBox.tsx`; `WindowFrame.tsx` has the title bar of an Item window), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
   `savedWindows.ts` and `useSavedWindows.ts` (the windows as the Project saves them, and bringing them back, #401),
-  `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
+  `FrameRate.tsx` (F7: the frame rate graph over the Send box, #495), `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and
   `MAP_SETUP_TOOLS` for Map Pieces and Calibrate, which open from the Map tab's menu).
 - **Imports:** core, shared (types), renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
@@ -808,7 +808,9 @@ rectangle, Effect Markers and Token glides, and draws the Turn Order Strip as HT
 ### renderer-render (`src/renderer/src/render`)
 
 Pixi layers both screens compose: Map Pieces, Fog, Grid, Tokens, Effect Markers, Pings, the Ruler, plus texture loading and extent
-helpers. No UI state, tools or commands. A Token's Wounds are baked from art bundled with the app
+helpers. No UI state, tools or commands. `paceFrames` (`frames.ts`) draws each window's Map only when something on it changed (ADR-0040): Pixi says
+what it saw change (`sceneChanged`, `animates` in `stillLayer.ts`), and `FogLayer.changed` and `drifting` what it can't. `StillLayer` shows what stands still
+under the Effect Markers as one picture while only they move. `frameRate.ts` has the numbers of the frame rate graph. A Token's Wounds are baked from art bundled with the app
 (`src/renderer/src/assets/wounds/`), not fetched over IPC. The built-in Condition Icons (`conditionIcons.ts`, art in
 `src/renderer/src/assets/condition-icons/`) are bundled the same way, for the Tokens and the Turn Order Strip; uploaded
 ones load over IPC like Token Images. `drawMarkers` draws a new Effect Marker being aimed as its placer (`placer.ts`, a mist shader on the noise of `noise.ts`), fills any other so that it fades inward from its edge (#429, on the geometry of `inwardFade` in `markerBand.ts`), grows a newly placed Effect Marker in and, for one with a Marker
@@ -821,7 +823,7 @@ Text on the Map takes `MAP_FONT`, or `MAP_NUMBER_FONT` for a number by itself (`
 `mapFontsReady` before it draws anything. A line or ring that needs a dark edge, to show on a light Map, is stroked with
 `strokeEdged` (`edgedLine.ts`, #428); a circle stroked over another takes `circle` from there, so no gap shows where they start (#377).
 
-- **Entrypoints:** `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
+- **Entrypoints:** `paceFrames`, `StillLayer`, `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
   `InverseRegion`, `grownExtent`, `mapColour`, `mapFontsReady`, `strokeEdged`.
 - **Imports:** core, shared (types, `theme.ts`), `renderer/src/api.ts` (image bytes). **Imported by:** renderer-dm,
   renderer-player.

@@ -24,6 +24,7 @@ import { FoldersSettings, TourSettings, UpdatesSettings } from './settingsPages'
 import { currentTheme, mapColours, type Theme } from '../../../shared/theme'
 import { MapColoursContext } from './mapColoursContext'
 import { trackFieldUndo, undoKey, type UndoStep } from './fields'
+import { FrameRate } from './FrameRate'
 import { toolHelp, type HelpSection } from './help'
 import { formatHelp } from './noteCommands'
 import { clickArea, doubleClickArea, emptySelection, pruneSelection, selectAreas, selectMapPiece, selectRuler, selectMarker, selectPc, selectToken, type Selection } from './selectTool'
@@ -166,6 +167,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl+Z (Notes tree)', action: 'Undo the last create, rename, move or delete in the tree, or file added to a Note (apart from the Map’s Undo). Each Notes folder keeps its own until you quit the app, also while the Vault is closed' },
       { keys: 'Drag a Note or folder (Notes tree)', action: 'Move it into the folder dropped on, or the folder of the Note dropped on; hold it over a closed folder to open it. Links to it are updated' },
       { keys: '?', action: 'Open or close this help' },
+      { keys: 'F7', action: 'Show or hide the frame rate graph above the Send box at the bottom right, to find out what makes the Map stutter; also while you type. It shows how smoothly the Map on your screen was drawn over the last 30 seconds: a low bar is a stutter, a gap is when nothing moved. The numbers under it are in fps, frames a second (the more, the smoother), and in ms, how long one frame took: half of the frames were at least as fast as p50, 95% as p95 and 99% as p99, and slowest is the one that took longest. A p95 far below p50 means that the Map stutters now and then. Clicks go through the graph, players never see it, and it is hidden again after a start' },
       { keys: 'Esc (guided tour)', action: 'End the guided tour; it never starts by itself again' },
     ],
   },
@@ -865,6 +867,8 @@ export function App() {
   // the keyboard to itself, so there it stops at the field.
   useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && projectUndo(step)), [projectUndo])
 
+  const [frameRateShown, setFrameRateShown] = useState(false)
+
   // Keyboard shortcuts.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -880,6 +884,7 @@ export function App() {
       if (dialogShows() && openDialogRef.current !== 'help') return
       // One press, one thing: something inside a window (a completion list, a menu) took this Esc, or it is held.
       if (esc && (e.defaultPrevented || e.repeat)) return
+      if (e.key === 'F7' && !e.repeat && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) return setFrameRateShown((shown) => !shown)
       // Ctrl+Space (never a bare Space) opens the search, from text fields and the Note editor too.
       if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
         e.preventDefault()
@@ -1021,7 +1026,7 @@ export function App() {
     const observer = new ResizeObserver(measure)
     observer.observe(area)
     measure()
-    // At once: a resize fits the Map to what the panels leave (MapView.onHostResize), so they must be in place by then.
+    // At once: a resize fits the Map to what the panels leave (MapView.onResize), so they must be in place by then.
     const resized = () =>
       flushSync(() => {
         setWindowWidth(window.innerWidth)
@@ -1198,6 +1203,7 @@ export function App() {
               </div>
               <div className="send-box-slot">
                 {model && <div className="send-box-stack">
+                  {frameRateShown && mapView && <FrameRate view={mapView} room={mapArea.width - 2 * MARGIN} />}
                   <SendBox
                     model={model}
                     status={status}

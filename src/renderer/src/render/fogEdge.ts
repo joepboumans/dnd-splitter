@@ -13,10 +13,13 @@ uniform mat3 uWorldTransformMatrix;
 uniform mat3 uTransformMatrix;
 uniform vec4 uColor;
 uniform vec4 uRect;
+uniform float uPastEdge;
 void main() {
-  vMap = uRect.xy + aPosition * uRect.zw;
+  // So much larger on every side, or the pixels just past the Map edge would not be drawn at all.
+  vec2 wider = (aPosition * 2.0 - 1.0) * uPastEdge;
+  vMap = uRect.xy + aPosition * uRect.zw + wider;
   vColor = uColor;
-  gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
+  gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition + wider / uRect.zw, 1.0)).xy, 0.0, 1.0);
 }
 `
 
@@ -35,6 +38,8 @@ uniform sampler2D uClip1;
 uniform sampler2D uClip2;
 uniform sampler2D uClip3;
 uniform mat3 uClipMatrix;
+uniform float uPastEdge;
+uniform float uInside;
 uniform vec4 uMapRect;
 uniform vec4 uFieldRect;
 uniform vec2 uFieldSquares;
@@ -114,16 +119,27 @@ float cover(int style, float d, vec3 shape, vec3 breathe) {
 #endif
 }
 
+// Whether each channel reveals the very pixel a point of the Map is in, whatever the distances say: those are coarser on a large Map.
+vec4 revealedAt(vec2 map) {
+  ivec2 pixel = clamp(ivec2((uClipMatrix * vec3(map, 1.0)).xy), ivec2(0), textureSize(uClip0, 0) - 1);
+  return vec4(texelFetch(uClip0, pixel, 0).a, texelFetch(uClip1, pixel, 0).a, texelFetch(uClip2, pixel, 0).a, texelFetch(uClip3, pixel, 0).a);
+}
+
 void main() {
   vec2 past = max(max(uMapRect.xy - vMap, vMap - uMapRect.xy - uMapRect.zw), 0.0);
   bool onMap = past == vec2(0.0);
   // Past the Map edge there is Fog only where an Inverse Area reaches.
-  if (!onMap && texture(uReached, (vMap - uOutsideRect.xy) / uOutsideRect.zw).a <= 0.0) {
+  bool reached = !onMap && uOutsideRect.z > 0.0 && texture(uReached, (vMap - uOutsideRect.xy) / uOutsideRect.zw).a > 0.0;
+  // And on a pixel that has its middle past the edge and yet some of the Map or its Grid on it: there it is as on the last pixel
+  // that is all on the Map.
+  bool partly = !onMap && max(past.x, past.y) < uPastEdge;
+  if (!onMap && !reached && !partly) {
     finalColor = vec4(0.0);
     return;
   }
-  vec4 d = texture(uField, (vMap - uFieldRect.xy) / uFieldRect.zw) * uFieldSquares.x - uFieldSquares.y;
-  if (!onMap) {
+  vec2 at = partly ? clamp(vMap, uMapRect.xy + uInside, uMapRect.xy + uMapRect.zw - uInside) : vMap;
+  vec4 d = texture(uField, (at - uFieldRect.xy) / uFieldRect.zw) * uFieldSquares.x - uFieldSquares.y;
+  if (!onMap && !partly) {
     // The Map's finer distances go on a Square past its edge, so the two join up there without a seam.
     vec4 o = texture(uOutside, (vMap - uOutsideRect.xy) / uOutsideRect.zw) * uOutsideSquares.x - uOutsideSquares.y;
     d = mix(d, o, min(1.0, length(past) / uSquare));
@@ -136,14 +152,14 @@ void main() {
   for (int k = 0; k < 4; k++) {
     if (uWeights[k] > 0.0 && d[k] > 0.0 && d[k] < uReach + uSoftness) onEdge = true;
   }
-  if (onEdge) shapeAt(style, vMap / uSquare, shape, breathe);
+  if (onEdge) shapeAt(style, at / uSquare, shape, breathe);
 #endif
-  // Whether each channel reveals this very pixel, whatever the distances say: those are coarser on a large Map.
-  ivec2 pixel = clamp(ivec2((uClipMatrix * vec3(vMap, 1.0)).xy), ivec2(0), textureSize(uClip0, 0) - 1);
-  vec4 revealed = vec4(texelFetch(uClip0, pixel, 0).a, texelFetch(uClip1, pixel, 0).a, texelFetch(uClip2, pixel, 0).a, texelFetch(uClip3, pixel, 0).a);
+  vec4 revealed = revealedAt(at);
+  // Where an Inverse Area reaches, only such Areas reveal anything.
+  if (reached) revealed = min(revealed, min(revealedAt(vMap), uRevealsOutside));
   float c = 0.0;
   for (int k = 0; k < 4; k++) {
-    if (uWeights[k] > 0.0) c += uWeights[k] * (revealed[k] > 0.5 && (onMap || uRevealsOutside[k] > 0.5) ? cover(style, d[k], shape, breathe) : 1.0);
+    if (uWeights[k] > 0.0) c += uWeights[k] * (revealed[k] > 0.5 ? cover(style, d[k], shape, breathe) : 1.0);
   }
   finalColor = vColor * c;
 }
@@ -180,6 +196,8 @@ export class FogEdgeShader {
     uWeights: vec4([1, 0, 0, 0]),
     uRevealsOutside: vec4(),
     uClipMatrix: { value: new Matrix(), type: 'mat3x3<f32>' },
+    uPastEdge: { value: 0, type: 'f32' },
+    uInside: { value: 0, type: 'f32' },
     uStyle: { value: 0, type: 'f32' },
     uSoftness: { value: 0, type: 'f32' },
     uReach: { value: 0, type: 'f32' },
@@ -234,10 +252,9 @@ export class FogEdgeShader {
     u.uSquare = pixelsPerSquare
     u.uFieldRect = rectArray(onMap.rect)
     u.uFieldSquares = squares(onMap)
-    if (outside) {
-      u.uOutsideRect = rectArray(outside.rect)
-      u.uOutsideSquares = squares(outside)
-    }
+    // Without one, no width says that nothing past the Map edge is reached, whatever the textures still hold.
+    u.uOutsideRect = outside ? rectArray(outside.rect) : new Float32Array(4)
+    if (outside) u.uOutsideSquares = squares(outside)
     for (const { resources } of [this.plain, this.shaped]) {
       resources.uField = onMap.field.texture.source
       resources.uOutside = outside?.field.texture.source ?? Texture.EMPTY.source
@@ -245,9 +262,21 @@ export class FogEdgeShader {
     }
   }
 
-  /** What each channel reveals, at the pixels `matrix` takes Map pixels to. */
-  setClips(clips: TextureSource[], matrix: Matrix) {
-    this.uniforms.uniforms.uClipMatrix = matrix
+  /**
+   * What each channel reveals, at the pixels `matrix` takes Map pixels to. With `wholePixels` the Fog also covers the pixels past
+   * the Map edge that have some of the Map on them, or of the Grid line along it, wherever the Map beside them is hidden: those
+   * end smoothly within a pixel, and the Fog does not when a filter draws it.
+   */
+  setClips(clips: TextureSource[], matrix: Matrix, wholePixels: boolean) {
+    const { a, b } = matrix
+    const u = this.uniforms.uniforms
+    u.uClipMatrix = matrix
+    // In Map pixels: a pixel, and from its middle to its corner that is furthest across the Map edge; a little less, or rounding adds a pixel.
+    const pixel = 1 / Math.hypot(a, b)
+    const corner = 0.475 * (Math.abs(a) + Math.abs(b)) * pixel ** 2
+    // Half of a Grid line on the Map edge lies past it: Windows draws one 1.4 pixels wide.
+    u.uPastEdge = wholePixels ? corner + 0.7 * pixel : 0
+    u.uInside = wholePixels ? 1.5 * corner : 0
     for (const { resources } of [this.plain, this.shaped]) clips.forEach((clip, k) => (resources[`uClip${k}`] = clip))
   }
 

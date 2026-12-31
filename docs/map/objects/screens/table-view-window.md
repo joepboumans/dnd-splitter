@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-25 f857069
+status: verified: 2026-12-31 773c792
 title: Table View window
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."
@@ -25,11 +25,19 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 - `tokens` are the Tokens players see at rest. `passingTokens` end under Fog and are drawn only while `TokenGlides` has them on
   their Path (ADR-0026, #245); `tokens.concealed` leaves out a Token past the Map edge where no Fog covers it.
 - The Strip and the Tokens are drawn only when their key (`drawnStrip`, `drawnTokens`) changes (#461): anything new they depend on goes in that key.
+- The Map is drawn only when something on it changed, 30 times a second while only the mist or a Marker Texture moves (`paceFrames`
+  in `src/renderer/src/render/frames.ts`, ADR-0040). Pixi sees what is added, moved or redrawn; a change inside a texture or a shader's settings
+  has to be reported, as `FogLayer.changed` does, or the old picture stays.
+- `under` (`StillLayer`) holds what stands still under the Effect Markers: the Backdrop, Map, Grid and Tokens. While only a marker moves
+  it is shown as one picture. The Fog drifts, so it is not in it.
+- The Strip is HTML, laid on whole pixels of the screen (`whole` in `strip.ts`): turned to another edge it would be blurred between them. It also
+  covers the pixels in which a letterboxed Table Display ends, so no Map shows beside it.
+- The letterbox mask is there only when the window is not the Table Display's shape.
 - Drawing helpers come from `src/renderer/src/render/` (shared with the DM View); Strip and Handouts from
   `src/renderer/src/player/`.
 - `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md), which comes by itself (`onTheme`).
 
-Citations: `src/renderer/src/player/main.ts:171`, `:193`, `:200`, `:219`; `src/renderer/src/player/transition.ts:125`; `src/core/types.ts:912`;
+Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:29`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:62`, `:140`, `:177`, `:199`, `:206`, `:225`; `src/renderer/src/player/transition.ts:125`; `src/core/types.ts:912`;
 `src/core/session/index.ts:1268`; `src/core/session/state.ts:240`.
 
 ## Connected to
@@ -42,7 +50,7 @@ Citations: `src/renderer/src/player/main.ts:171`, `:193`, `:200`, `:219`; `src/r
 ## If you change this
 
 - **Hits:** `TableViewWindowModel` and `playerModel()`, `src/renderer/src/render/` (shared drawing), e2e pixel checks
-  (`e2e/pixels.ts`).
+  (`e2e/pixels.ts`), and how often it draws (`e2e/frameLimit.spec.ts`).
 - **Does not hit:** [Unsent Changes](unsent-changes.md) counting, unless what players see changes.
 
 ## Surfaces
@@ -55,4 +63,4 @@ Citations: `src/renderer/src/player/main.ts:171`, `:193`, `:200`, `:219`; `src/r
 ## See
 
 - Source: [`src/renderer/src/player/main.ts`](../../../../src/renderer/src/player/main.ts)
-- As built: [ADR-0006](../../../adr/0006-player-screen-changes-only-on-send.md)
+- As built: [ADR-0006](../../../adr/0006-player-screen-changes-only-on-send.md), [ADR-0040](../../../adr/0040-the-map-is-drawn-only-when-something-changed.md)

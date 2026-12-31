@@ -9,6 +9,7 @@ import { ringsReach } from '../render/concentrationRing'
 import { grownExtent } from '../render/extent'
 import { FogLayer } from '../render/fog'
 import { circle, INK, strokeEdged, type Line } from '../render/edgedLine'
+import type { Frame } from '../render/frameRate'
 import { paceFrames } from '../render/frames'
 import { arrowhead, dashSegments, edgeSteps, lineFrom, segmentsIn, tickedDashes, ticksFrom } from '../render/geometry'
 import { mapColour, setMapColours } from '../render/mapColours'
@@ -21,6 +22,7 @@ import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
 import { RulerLayer } from '../render/ruler'
+import { StillLayer } from '../render/stillLayer'
 import { TokenLayer } from '../render/tokens'
 import { emptySelection, selectedTokenIds, type Selection } from './selectTool'
 import { FIT_ROOM, freeAreaNow, inSight, SIGHT_ROOM } from './freeArea'
@@ -115,6 +117,7 @@ interface Pan {
 export class MapView {
   private app = new Application()
   private world = new Container()
+  private under = new StillLayer()
   private pieces = new MapPieceLayer()
   private grid = new Graphics()
   private fog!: FogLayer
@@ -141,6 +144,8 @@ export class MapView {
     style: { fill: 0xffffff, fontSize: 14, fontFamily: MAP_FONT, fontWeight: '600', stroke: { color: 0x000000, width: 3 } },
   })
 
+  /** The frames of the last 30 seconds, for the frame rate graph (F7). */
+  readonly frames: Frame[] = []
   private model: DmViewModel | null = null
   /** How far past the Map edge the Backdrop is drawn; grows as the DM pans and zooms out (see grownExtent). */
   private extent: Rect | null = null
@@ -240,7 +245,6 @@ export class MapView {
       this.app.destroy(true)
       return
     }
-    paceFrames(this.app)
     this.host.appendChild(this.app.canvas)
     this.readout.className = 'token-readout'
     this.readout.setAttribute('role', 'status')
@@ -255,15 +259,17 @@ export class MapView {
     this.rulerRemove.addEventListener('click', () => void run(this.toolContext, { type: 'clearRuler' }))
     this.rulerRemove.addEventListener('wheel', (e) => this.onWheel(e), { passive: false })
     this.host.appendChild(this.rulerRemove)
-    this.resizeObserver = new ResizeObserver(() => this.onHostResize())
+    this.resizeObserver = new ResizeObserver(() => this.app.resize())
     this.resizeObserver.observe(this.host)
     this.fog = new FogLayer(this.app.renderer, 'dm')
+    this.app.renderer.on('resize', () => this.onResize())
+    paceFrames(this.app, this.fog, this.under, this.frames)
     this.tableViewRectLabel.anchor.set(0, 1)
     // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
     // clear of Fog, so those Tokens show above the markers; then the Ruler, Pings, and the DM's outlines and previews on top.
-    const tokensClearOfFog = this.fog.clearOf(this.tokens.shapes)
-    this.markers.setMask({ mask: tokensClearOfFog, inverse: true })
-    this.world.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.areaLines, this.outlines, this.tokens.selectedTurnsLeft, this.tableViewRectG, this.tableViewRectLabel, this.draft, this.dragLabel)
+    const tokensClearOfFog = this.fog.clearOf(this.tokens.shapes, this.markers)
+    this.under.content.addChild(this.fog.backdrop, this.pieces.view, this.grid, this.tokens.view, this.fog.view)
+    this.world.addChild(this.under.view, this.inverseHighlights, this.markers, tokensClearOfFog, this.ruler.view, this.pings.view, this.areaLines, this.outlines, this.tokens.selectedTurnsLeft, this.tableViewRectG, this.tableViewRectLabel, this.draft, this.dragLabel)
     this.app.stage.addChild(this.world)
     this.app.stage.eventMode = 'static'
     this.app.stage.hitArea = this.app.screen
@@ -469,14 +475,17 @@ export class MapView {
 
   /**
    * The window changed size, the one thing that changes the Map's (ADR-0038): a Map still fitted is fitted again, after a
-   * press on it, and a view the DM panned or zoomed to stays where it is.
+   * press on it, and a view the DM panned or zoomed to stays where it is. Pixi draws at the new size right after this.
    */
-  private onHostResize() {
-    this.app.resize()
+  private onResize() {
     if (this.fitted && this.pressing) this.fitAfterPress = true
-    else if (this.fitted) return this.fitMap()
-    this.drawOverlays()
-    this.viewChanged()
+    if (this.fitted && !this.pressing) this.fitMap()
+    else {
+      this.drawOverlays()
+      this.viewChanged()
+    }
+    // What is revealed is drawn at the pixels of the window.
+    this.fog.tick(0)
   }
 
   /** Whether a mouse button is down on the Map. */

@@ -368,8 +368,17 @@ h4:has(> .fold-bar) { display: grid; grid-template-columns: auto auto 1fr; colum
 .update-notice { position: fixed; bottom: var(--above-the-hotbar); left: 10px; z-index: 50; display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 8px 12px; }
 /* Above the Hotbar, and over what sits there. */
 .toast { position: fixed; z-index: 50; bottom: var(--above-the-hotbar); left: 50%; transform: translateX(-50%); background: var(--toast-bg); color: var(--toast-text); padding: 10px 16px; border-radius: var(--radius-card); cursor: pointer; max-width: 70vw; }
+/* The frame rate graph (F7): a gauge and not a panel, so it takes no room, lies over what is open under the Dock and lets every click
+   through. It stands on the Send box and its warnings; what is unsent shows over it. */
+.frame-rate { position: absolute; right: 0; bottom: calc(100% + 8px); padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); font-size: 12px; pointer-events: none; }
+.frame-rate svg { display: block; background: var(--bg); }
+.frame-rate .bars { stroke: var(--accent); }
+.frame-rate .half { stroke: var(--muted); stroke-dasharray: 3; }
+.frame-rate .frame-rate-axis, .frame-rate dl { display: flex; justify-content: space-between; margin: 4px 0 0; color: var(--muted); }
+.frame-rate dd { margin: 0; color: var(--text); font-family: var(--font-number); }
+.frame-rate p { margin: 4px 0 0; }
 /* Stacking order on the DM View: panels and their headers 1–6, boxes floating on the Map (the Dock, the Hotbar and what is above it, the
-   Send box) 10, the Hotbar with its menu open 12, their pop-ups and menus 20–30. Dialogs sit
+   Send box with the frame rate graph) 10, the Hotbar with its menu open 12, their pop-ups and menus 20–30, messages 50. Dialogs sit
    above them all at 100 (#215). */
 /* The guided tour (#282): under the modals (100), so the app's own confirm dialog shows over it. */
 .tour { position: fixed; inset: 0; z-index: 90; }

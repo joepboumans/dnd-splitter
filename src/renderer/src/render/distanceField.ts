@@ -98,7 +98,8 @@ const BIAS = 0.5
 /** A mesh's geometry from 0 to 1 both ways. */
 export const unitSquare = () => new MeshGeometry({ positions: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) })
 
-function pass(fragment: string, name: string, resources: Record<string, unknown>): { scene: Container; shader: Shader } {
+/** A scene that runs a fragment shader over the whole of the target it is drawn to. */
+export function fullTargetPass(fragment: string, name: string, resources: Record<string, unknown>): { scene: Container; shader: Shader } {
   const shader = Shader.from({ gl: { vertex, fragment, name, preferredFragmentPrecision: 'highp' }, resources })
   const state = State.for2d()
   state.blend = false
@@ -118,14 +119,14 @@ export class DistanceField {
   private readonly nothing = new Container()
   private farthest = 1
   private readonly seedUniforms = new UniformGroup({ uEdge: { value: new Float32Array(4), type: 'vec4<f32>' } })
-  private readonly seed = pass(seedFragment, 'fog-seed', { uMask: Texture.EMPTY.source, seedUniforms: this.seedUniforms })
+  private readonly seed = fullTargetPass(seedFragment, 'fog-seed', { uMask: Texture.EMPTY.source, seedUniforms: this.seedUniforms })
   private readonly floodUniforms = new UniformGroup({ uStep: { value: 1, type: 'f32' } })
-  private readonly flood = pass(floodFragment, 'fog-flood', { uSeeds: Texture.EMPTY.source, floodUniforms: this.floodUniforms })
+  private readonly flood = fullTargetPass(floodFragment, 'fog-flood', { uSeeds: Texture.EMPTY.source, floodUniforms: this.floodUniforms })
   private readonly distanceUniforms = new UniformGroup({
     uFarthest: { value: 1, type: 'f32' },
     uChannel: { value: new Float32Array(4), type: 'vec4<f32>' },
   })
-  private readonly distance = pass(distanceFragment, 'fog-distance', { uSeeds: Texture.EMPTY.source, uMask: Texture.EMPTY.source, distanceUniforms: this.distanceUniforms })
+  private readonly distance = fullTargetPass(distanceFragment, 'fog-distance', { uSeeds: Texture.EMPTY.source, uMask: Texture.EMPTY.source, distanceUniforms: this.distanceUniforms })
 
   constructor(private readonly renderer: Renderer) {
     const mesh = this.distance.scene.children[0] as Mesh

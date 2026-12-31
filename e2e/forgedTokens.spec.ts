@@ -398,7 +398,10 @@ test('Tiny to Gargantuan Tokens read well with and without an image, wounded, Co
     await dispatch(dm, { type: 'rotateTableViewRect', rotation: 90 })
     await dispatch(dm, { type: 'fitTableViewRectToMap' })
     await dm.getByRole('button', { name: /^Send/ }).click()
-    await expect.poll(() => player.evaluate(() => window.__tokenLayer!.view.parent!.rotation % (2 * Math.PI))).not.toBeCloseTo(0)
+    await expect.poll(() => player.evaluate(() => {
+      const { a, b } = window.__tokenLayer!.view.worldTransform
+      return Math.atan2(b, a)
+    })).not.toBeCloseTo(0)
     await sentArrived()
     await shoot(player, 'all-sizes-table-turned')
     await readsWell(player, 'turned table')

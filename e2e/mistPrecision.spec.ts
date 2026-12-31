@@ -35,7 +35,10 @@ test('the Table View window compiles the Fog mist at full precision', () =>
     await dm.getByRole('button', { name: /^Send/ }).click()
     await expect.poll(() => player.evaluate(() => window.__playerModel?.areas[0]?.fogged ?? null)).toBe(true)
 
-    const mistShader = () => player.evaluate(() => window.__shaderSources?.find((s) => s.includes('SHADER_NAME mist-filter-fragment')) ?? null)
-    await expect.poll(mistShader).not.toBeNull()
-    expect(await mistShader()).toMatch(/precision highp float;/)
+    // The mist itself, and what shows it on the screen.
+    for (const name of ['mist-fragment', 'mist-filter-fragment']) {
+      const shader = () => player.evaluate((name) => window.__shaderSources?.find((s) => s.includes(`SHADER_NAME ${name}`)) ?? null, name)
+      await expect.poll(shader).not.toBeNull()
+      expect(await shader()).toMatch(/precision highp float;/)
+    }
   }))

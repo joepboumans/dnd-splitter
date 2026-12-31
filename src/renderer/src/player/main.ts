@@ -13,6 +13,7 @@ import { FogLayer } from '../render/fog'
 import { paceFrames } from '../render/frames'
 import { drawGrid } from '../render/grid'
 import { setMapColours } from '../render/mapColours'
+import { StillLayer } from '../render/stillLayer'
 import { mapFontsReady } from '../render/mapFonts'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
@@ -51,7 +52,6 @@ async function start() {
     autoDensity: true,
     resolution: window.devicePixelRatio || 1,
   })
-  paceFrames(app)
   await fonts
   stage.appendChild(app.canvas)
 
@@ -59,6 +59,8 @@ async function start() {
   const pieces = new MapPieceLayer()
   const grid = new Graphics()
   const fog = new FogLayer(app.renderer, 'player')
+  const under = new StillLayer()
+  paceFrames(app, fog, under)
   const markers = new Container()
   const tokens = new TokenLayer()
   window.__tokenLayer = tokens
@@ -68,10 +70,9 @@ async function start() {
   // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
   // clear of Fog. So the Fog hides Tokens, markers show over it as ever, and a Token players see is above a marker.
   // The Ruler and Pings go on top: the Ruler shows over Fog, and players only get the Pings on what they can see.
-  const tokensClearOfFog = fog.clearOf(tokens.shapes)
-  markers.setMask({ mask: tokensClearOfFog, inverse: true })
-  world.addChild(fog.backdrop, pieces.view, grid, tokens.view, fog.view, markers, tokensClearOfFog, ruler.view, pings.view)
-  world.mask = clip
+  const tokensClearOfFog = fog.clearOf(tokens.shapes, markers)
+  under.content.addChild(fog.backdrop, pieces.view, grid, tokens.view)
+  world.addChild(under.view, fog.view, markers, tokensClearOfFog, ruler.view, pings.view)
   app.stage.addChild(world, clip)
 
   let model: TableViewWindowModel | null = null
@@ -105,14 +106,14 @@ async function start() {
   }
 
   function stripDrawing(): Parameters<TurnOrderStrip['draw']> {
-    if (!model) return [null, { left: 0, top: 0, width: 0, height: 0 }, 1, 1]
+    if (!model) return [null, { left: 0, top: 0, width: 0, height: 0 }, 1, 1, 1]
     const { display } = model
     const fit = playerFit(app.screen, display)
     const width = display.widthPx * fit
     const height = display.heightPx * fit
     const box: Box = { left: (app.screen.width - width) / 2, top: (app.screen.height - height) / 2, width, height }
     // Sized in inches at Table Scale, whatever the Table Zoom.
-    return [model.combat, box, fit, pixelsPerInch(display)]
+    return [model.combat, box, fit, pixelsPerInch(display), window.devicePixelRatio]
   }
 
   function layout() {
@@ -133,6 +134,11 @@ async function start() {
     const w = display.widthPx * fit
     const h = display.heightPx * fit
     clip.rect((app.screen.width - w) / 2, (app.screen.height - h) / 2, w, h).fill(0xffffff)
+    // Only a letterboxed window has anything to cut off, and a mask as large as the window costs a laptop much. With display
+    // scaling the window can be a pixel off the shape of the Table Display.
+    const letterbox = Math.max(app.screen.width - w, app.screen.height - h)
+    clip.visible = letterbox > 2 / app.renderer.resolution
+    world.mask = clip.visible ? clip : null
     handouts.layout(world, { left: (app.screen.width - w) / 2, top: (app.screen.height - h) / 2, width: w, height: h })
   }
 
@@ -286,9 +292,12 @@ async function start() {
     else if (fading) setMarkerAlphas()
     fog.tick(ticker.deltaMS)
   })
-  window.addEventListener('resize', () => {
+  // In the frame the window gets another size, before Pixi draws at it.
+  app.renderer.on('resize', () => {
     layout()
     drawStrip()
+    // What is revealed is drawn at the pixels of the window.
+    fog.tick(0)
   })
   api.ready()
 }

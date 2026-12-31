@@ -122,6 +122,12 @@ export async function resizeDm(app: ElectronApplication, dm: Page, width: number
 /** The Table View window, or a handle to null while it is Hidden. */
 export const tableViewBrowserWindow = (app: ElectronApplication) => browserWindowShowing(app, 'player.html')
 
+/** The Table View window with a page of about `width`×`height`: with display scaling it can come out a few pixels larger. */
+export async function resizeTableView(app: ElectronApplication, player: Page, width: number, height: number): Promise<void> {
+  await (await tableViewBrowserWindow(app)).evaluate((win, [width, height]) => win!.setContentSize(width, height), [width, height])
+  await expect.poll(() => player.evaluate(([width, height]) => Math.max(Math.abs(innerWidth - width), Math.abs(innerHeight - height)), [width, height])).toBeLessThan(4)
+}
+
 /**
  * The Send box's count of Unsent Changes ("2 Unsent Changes"), or "Players see everything" when it is a pill
  * (ADR-0033).

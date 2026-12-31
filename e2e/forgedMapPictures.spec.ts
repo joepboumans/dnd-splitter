@@ -5,7 +5,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import type { FiveECondition } from '../src/core/conditions'
 import type { Command, Point } from '../src/core/types'
 import { pickEffectMarkerTool, selectedDetails, toolButton } from './dmPanels'
-import { growthClock, textureClock } from './clocks'
+import { growthClock, mistClock, textureClock } from './clocks'
 import { mapFollowed, pickTheme, settled, withApp } from './electronApp'
 import { combatantIds, drawArt, drawSheets, MAPS, openWindows, px, type Sheet, SIZES, slug, SQUARE } from './pictures'
 import { dispatch as dispatchFrom, onScreen } from './pixels'
@@ -236,6 +236,7 @@ async function openStage(app: ElectronApplication, dm: Page, notes: string, map:
 async function holdStill(page: Page, now: number | null) {
   await growthClock([page], now)
   await textureClock([page], now === null ? null : 10_000)
+  await mistClock(page, now === null ? null : 5)
   await page.evaluate(async (now) => {
     if (now !== null) {
       // The Concentration rings.
@@ -247,16 +248,20 @@ async function holdStill(page: Page, now: number | null) {
         layer.tick = () => {}
       }
     }
-    // The mist of the placer and the Fog: its time is set just before each frame is drawn.
-    type Uniforms = Record<string, { uniforms: { uTime: number } } | undefined>
-    type Part = { children: Part[]; onRender: (() => void) | null; shader?: { resources?: Uniforms }; filters?: { resources?: Uniforms }[] }
+    // The mist of the placer: its time is set just before each frame is drawn.
+    type Part = { children: Part[]; onRender: (() => void) | null; shader?: { resources?: { placerUniforms?: { uniforms: { uTime: number } } } } }
+    const drawn: Promise<void>[] = []
     const visit = (part: Part) => {
-      const mists = [part.shader, ...(part.filters ?? [])].flatMap((drawn) => [drawn?.resources?.placerUniforms, drawn?.resources?.mistUniforms]).flatMap((group) => (group ? [group.uniforms] : []))
-      if (mists.length) part.onRender = now === null ? null : () => mists.forEach((mist) => (mist.uTime = 5))
+      const mist = part.shader?.resources?.placerUniforms?.uniforms
+      if (mist && now === null) part.onRender = null
+      else if (mist) drawn.push(new Promise((done) => (part.onRender = () => ((mist.uTime = 5), done()))))
       part.children.forEach(visit)
     }
-    visit(window.__tokenLayer!.view.parent as unknown as Part)
-    for (let i = 0; i < 4; i++) await new Promise((done) => requestAnimationFrame(done))
+    let scene = window.__tokenLayer!.view
+    while (scene.parent) scene = scene.parent
+    visit(scene as unknown as Part)
+    await Promise.all(drawn)
+    await window.__mapDrawn!()
   }, now)
 }
 
