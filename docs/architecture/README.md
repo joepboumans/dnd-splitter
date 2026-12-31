@@ -820,7 +820,9 @@ own, one tile for every marker and preview that shows the texture in the same co
 what stands still in one, Cold's crystals (#450), only once for all colours; an uploaded one loads over IPC and is cut
 into frames there. What the Theme colours on the Map is asked for by role as it is drawn, with `mapColour` (`mapColours.ts`, #422); each window sets them with `setMapColours` and draws again.
 Text on the Map takes `MAP_FONT`, or `MAP_NUMBER_FONT` for a number by itself (`mapFonts.ts`, #425); each window waits for
-`mapFontsReady` before it draws anything. A line or ring that needs a dark edge, to show on a light Map, is stroked with
+`mapFontsReady` before it draws anything. Text on Tokens is drawn by `TokenText` (`tokenText.ts`, #502) for its size on the screen, so that it is as
+sharp as the page's, and again once a zoom is at rest; Pixi's own `Text` is one picture made larger or smaller.
+A line or ring that needs a dark edge, to show on a light Map, is stroked with
 `strokeEdged` (`edgedLine.ts`, #428); a circle stroked over another takes `circle` from there, so no gap shows where they start (#377).
 
 - **Entrypoints:** `paceFrames`, `StillLayer`, `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,

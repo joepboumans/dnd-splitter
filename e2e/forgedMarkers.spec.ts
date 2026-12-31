@@ -272,7 +272,8 @@ test('the turn ring, Concentration ring and Condition Icons of a Token in an Eff
       bare.set(page, seen)
       const all = inMarks(seen[0]).map(seen[0].at)
       // The turn ring, the Concentration ring, an icon's border and ground, a Custom Condition's ground and a badge.
-      for (const colour of ['#f9e2af', '#24489a', '#ffffff', '#1e1e2e', '#574a78', '#f4f1ea']) expect(all.filter((p) => is(p, colour, 3)).length, `${colour} on the ${screen}`).toBeGreaterThan(8)
+      // A badge is 8 px across on the table, nearly all of it its number and its edge, so few of its pixels are well inside.
+      for (const colour of ['#f9e2af', '#24489a', '#ffffff', '#1e1e2e', '#574a78', '#f4f1ea']) expect(all.filter((p) => is(p, colour, 3)).length, `${colour} on the ${screen}`).toBeGreaterThan(colour === '#f4f1ea' ? 4 : 8)
     }
     await place({ kind: 'sphere', origin: tokens[0], sizeFt: 20, colour: BLUE, label: '' })
     for (const [screen, page] of screens) {

@@ -46,6 +46,8 @@ export function bakeWounds(tokenId: string, level: HealthDescription, size: numb
   const n = size * size
   // Premultiplied RGBA, 0..1.
   const out = new Float32Array(n * 4)
+  // One for all pixels: making one for each takes most of the time.
+  const sampled = new Float64Array(4)
   const R = size / 2
   for (const layer of layers) {
     const random = mulberry32(hash(tokenId + layer))
@@ -62,7 +64,8 @@ export function bakeWounds(tokenId: string, level: HealthDescription, size: numb
       for (let px = 0; px < size; px++) {
         const cx = px + 0.5 - R
         const cy = py + 0.5 - R
-        const inside = clamp01(R - Math.hypot(cx, cy) + 0.5)
+        // A pixel short of the edge, where the Token's band covers it: made larger, the last one would show past the band.
+        const inside = clamp01(R - 1 - Math.sqrt(cx * cx + cy * cy) + 0.5)
         if (inside === 0) continue
         const mask = clamp01((amount - valueNoise(grid, (px + 0.5) / size, (py + 0.5) / size)) / MASK_EDGE + 0.5)
         if (mask === 0) continue
@@ -74,11 +77,12 @@ export function bakeWounds(tokenId: string, level: HealthDescription, size: numb
           const u = (rx - copy.x) / w + 0.5
           const v = (ry - copy.y) / w + 0.5
           if (u < 0 || u >= 1 || v < 0 || v >= 1) continue
-          const [sr, sg, sb, sa] = sample(texture, u, v)
-          r = sr + r * (1 - sa)
-          g = sg + g * (1 - sa)
-          b = sb + b * (1 - sa)
-          a = sa + a * (1 - sa)
+          sample(texture, u, v, sampled)
+          const under = 1 - sampled[3]
+          r = sampled[0] + r * under
+          g = sampled[1] + g * under
+          b = sampled[2] + b * under
+          a = sampled[3] + a * under
         }
         const k = mask * inside
         if (a === 0 || k === 0) continue
@@ -137,9 +141,9 @@ function valueNoise(grid: number[], u: number, v: number): number {
   const iy = Math.min(g - 1, Math.floor(fy))
   const sx = smoothstep(fx - ix)
   const sy = smoothstep(fy - iy)
-  const at = (i: number, j: number) => grid[j * (g + 1) + i]
-  const top = at(ix, iy) * (1 - sx) + at(ix + 1, iy) * sx
-  const bottom = at(ix, iy + 1) * (1 - sx) + at(ix + 1, iy + 1) * sx
+  const at = iy * (g + 1) + ix
+  const top = grid[at] * (1 - sx) + grid[at + 1] * sx
+  const bottom = grid[at + g + 1] * (1 - sx) + grid[at + g + 2] * sx
   return top * (1 - sy) + bottom * sy
 }
 
@@ -194,8 +198,8 @@ function halve(t: Texture): Texture {
   return { width, height, data }
 }
 
-/** Bilinear, clamped at the edges. */
-function sample(t: Texture, u: number, v: number): [number, number, number, number] {
+/** Bilinear, clamped at the edges, into `result`. */
+function sample(t: Texture, u: number, v: number, result: Float64Array) {
   const fx = Math.max(0, Math.min(t.width - 1, u * t.width - 0.5))
   const fy = Math.max(0, Math.min(t.height - 1, v * t.height - 0.5))
   const x0 = Math.floor(fx)
@@ -204,11 +208,14 @@ function sample(t: Texture, u: number, v: number): [number, number, number, numb
   const y1 = Math.min(t.height - 1, y0 + 1)
   const tx = fx - x0
   const ty = fy - y0
-  const result: [number, number, number, number] = [0, 0, 0, 0]
-  for (let c = 0; c < 4; c++) {
-    const top = t.data[(y0 * t.width + x0) * 4 + c] * (1 - tx) + t.data[(y0 * t.width + x1) * 4 + c] * tx
-    const bottom = t.data[(y1 * t.width + x0) * 4 + c] * (1 - tx) + t.data[(y1 * t.width + x1) * 4 + c] * tx
-    result[c] = top * (1 - ty) + bottom * ty
+  const { data } = t
+  const a = (y0 * t.width + x0) * 4
+  const b = (y0 * t.width + x1) * 4
+  const c = (y1 * t.width + x0) * 4
+  const d = (y1 * t.width + x1) * 4
+  for (let i = 0; i < 4; i++) {
+    const top = data[a + i] * (1 - tx) + data[b + i] * tx
+    const bottom = data[c + i] * (1 - tx) + data[d + i] * tx
+    result[i] = top * (1 - ty) + bottom * ty
   }
-  return result
 }
