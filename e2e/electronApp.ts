@@ -109,7 +109,7 @@ export async function tellStatus(app: ElectronApplication, dm: Page, over: Parti
   }, [IPC.status, status, over] as const)
 }
 
-/** The DM View at `width`×`height`, whatever the screen it runs on. */
+/** The DM View at `width`×`height`, whatever the screen it runs on, with its panels where they belong at that size. */
 export async function resizeDm(app: ElectronApplication, dm: Page, width: number, height: number): Promise<void> {
   await (await browserWindowShowing(app, 'dm.html')).evaluate((win, [width, height]) => {
     win!.unmaximize()
@@ -117,6 +117,9 @@ export async function resizeDm(app: ElectronApplication, dm: Page, width: number
     win!.setSize(width, height)
   }, [width, height])
   await expect.poll(() => dm.evaluate(() => [window.outerWidth, window.outerHeight])).toEqual([width, height])
+  // The page has its new width a moment before the frame in which it hears of it. Until then a panel that follows the window by a
+  // script is as wide as before, which is never painted but can be measured.
+  await dm.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 }
 
 /** The Table View window, or a handle to null while it is Hidden. */

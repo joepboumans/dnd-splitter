@@ -306,7 +306,7 @@ test('a Path being drawn starts at its Token’s edge and leaves its label alone
     // Clear of the band, which the brackets do not reach either.
     const inside = async () => {
       const { picture, c, px } = await tokenOn(dm, dm, centre, 34)
-      return { px, c, seen: picture.where((_, x, y) => Math.hypot(x - c.x, y - c.y) < 32 * px).map((p) => hex(picture.at(p.x, p.y))) }
+      return { px, c, seen: picture.where((_, x, y) => Math.hypot(x - c.x, y - c.y) < 32 * px).map((p) => picture.at(p.x, p.y)) }
     }
     const before = await inside()
     const [first, to] = await onScreen(dm, [{ x: 105, y: 245 }, { x: 245, y: 245 }])
@@ -318,7 +318,11 @@ test('a Path being drawn starts at its Token’s edge and leaves its label alone
     await shoot(dm, 'path-drawing')
     const after = await inside()
     expect(after.c).toEqual(before.c)
-    expect(after.seen).toEqual(before.seen)
+    expect(after.seen).toHaveLength(before.seen.length)
+    // A shade off is no difference: a Token that changed is drawn straight in the window, and one that stands still under something
+    // that changes comes from the picture kept of it, where a pixel on the edge of its band can be rounded the other way.
+    const changed = after.seen.flatMap((p, i) => (p.some((v, k) => Math.abs(v - before.seen[i][k]) > 2) ? [`${hex(before.seen[i])} → ${hex(p)}`] : []))
+    expect(changed).toEqual([])
   }))
 
 test('Tiny to Gargantuan Tokens read well with and without an image, wounded, Concentrating or Dead, also on a turned table, with health the same in every Theme (#426)', () =>
