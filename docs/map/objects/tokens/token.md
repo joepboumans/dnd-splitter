@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-31 86754da
+status: verified: 2026-12-31 f416078
 title: Token
 entity: src/core/session/tokens.ts
 description: "A monster or NPC on the Map, with Label, Image and Path (ADR-0010, 0026)."
@@ -44,16 +44,17 @@ the hidden part of the way (#245).
   dark edge (#428; the last two with `strokeEdged`). The Path, DM View only, is dashed with an arrowhead.
 - Its disc, band, rings, Dead cross and the squares and badges of its Condition Icons are `SmoothShapes` (#502): a shader works out how much of
   each pixel they cover, so their edges go without steps, whatever the graphics card smooths. The band and all rings are one shape
-  (`tokenRings`), as nothing may show between two that touch; only the letters on the Concentration ring turn. A shape added there or in
-  `drawMarks` goes into `tokenShape` too, which Effect Markers leave out.
+  (`tokenRings`), as nothing may show between two that touch; only the letters on the Concentration ring turn.
+- Effect Markers leave out all a Token covers, `tokenShape`: the `silhouette` of its rings, Condition Icons and turns left. A ring added to
+  `tokenRings` is in it by itself; a mark added to `drawMarks` that reaches past the rings goes in there too.
 - What is written on it (Token Label, letters on the Concentration ring, symbol or letters and turns left of Condition Icons) is a `Writing` of
-  `TokenText`, drawn for its size on the screen (#502). `TokenLayer.tick` draws it and the Wounds for a new size once the view and the
-  Tokens stood still for 0.1 s: not while the zoom moves, nor for a Token that moves.
+  `TokenText`, drawn for its size on the screen (#502). `TokenLayer.sharpenAtRest` draws it and the Wounds for a new size once the view and the
+  Tokens stood still for 0.1 s: not while the zoom moves, nor for a Token that moves. `turnRings` turns the letters round the Concentration ring.
 - Token Images have mipmaps, so one drawn small shows no patterns (#502).
 
 Citations: `src/core/session/state.ts:51`, `:79`, `:341`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
 `:196`, `:208`; `src/core/tokens.ts:11`, `:19`, `:33`, `:57`, `:70`, `:85`; `src/core/movement.ts:1`; `src/core/session/index.ts:298`,
-`:1242`, `:1829`, `:1845`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:43`, `:62`, `:147`, `:384`, `:458`, `:590`; `src/renderer/src/render/smoothShapes.ts:304`; `src/renderer/src/render/tokenText.ts:39`, `:55`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:87`, `:774`.
+`:1242`, `:1829`, `:1845`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:43`, `:62`, `:148`, `:157`, `:411`, `:461`, `:481`, `:610`; `src/renderer/src/render/smoothShapes.ts:70`, `:370`; `src/renderer/src/render/tokenText.ts:39`, `:55`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:87`, `:776`.
 
 ## Connected to
 

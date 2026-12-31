@@ -218,7 +218,7 @@ async function fight(dm: Page, player: Page, sentArrived: () => Promise<void>, t
   await dispatch(dm, { type: 'startCombat', tokenIds: ids, initiatives: Object.fromEntries(ids.map((id, i) => [id, 20 - i])) })
   for (const combatantId of await combatantsOf(dm, ids)) {
     await dispatch(dm, { type: 'setConcentration', combatantId })
-    for (const condition of ['restrained', 'prone', 'poisoned'] as const) await dispatch(dm, { type: 'addCondition', combatantId, condition, ends: { combatantId, at: 'end', rounds: 8 } })
+    for (const condition of ['restrained', 'prone', 'poisoned'] as const) await dispatch(dm, { type: 'addCondition', combatantId, condition, ends: { combatantId, at: 'end', rounds: 1 } })
     await dispatch(dm, { type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
   }
   await dm.getByRole('button', { name: /^Send/ }).click()
@@ -273,7 +273,7 @@ test('the turn ring, Concentration ring and Condition Icons of a Token in an Eff
       bare.set(page, seen)
       const all = inMarks(seen[0]).map(seen[0].at)
       // The turn ring, the Concentration ring, an icon's border and ground, a Custom Condition's ground and a badge.
-      // A badge is 8 px across on the table, nearly all of it its number and its edge, so few of its pixels are well inside.
+      // A badge is 8 px across on the table: even with a narrow 1 on it, few of its pixels are well inside.
       for (const colour of ['#f9e2af', '#24489a', '#ffffff', '#1e1e2e', '#574a78', '#f4f1ea']) expect(all.filter((p) => is(p, colour, 3)).length, `${colour} on the ${screen}`).toBeGreaterThan(colour === '#f4f1ea' ? 4 : 8)
     }
     await place({ kind: 'sphere', origin: tokens[0], sizeFt: 20, colour: BLUE, label: '' })

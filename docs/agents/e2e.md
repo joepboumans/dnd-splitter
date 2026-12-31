@@ -123,9 +123,10 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
 - **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window with
   its first model.
-- **An animation**: move the clock it follows instead of waiting it out, with `growthClock`, `textureClock` and
-  `mistClock` in `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real wait where
-  a test is about nothing happening.
+- **An animation**: move the clock it follows instead of waiting it out, with `growthClock`, `textureClock`, `mistClock` and
+  `ringClock` (Concentration rings) in `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real
+  wait where a test is about nothing happening.
+- **Text and Wounds on Tokens** are drawn for their size a moment after the last zoom or move: `tokensSharp` in `e2e/electronApp.ts`.
 - **Pixels on both screens**: assert both on one reading. A reading is the slowest step, the more so the further apart
   its points are, as `pixelsAt` takes a picture of only the part they are in (#470).
 
@@ -139,6 +140,8 @@ Any other failure is real.
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", `arrowKeys.spec.ts`: "in the Table View tool the
   arrow keys nudge…" and `motion.spec.ts`: "a control responds to hover and press in 80 ms", each seen once or twice
   beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
+- `frameLimit.spec.ts`: "the first picture of the Table View window at a new size is right…, at 175%", 2 of 10 runs on Windows with
+  v1.5.0 and 1 of 5 after #502: always 52 pixels at 1300×700 that change after the first picture, cause unknown
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and
