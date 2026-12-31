@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-31 49e695d
+status: verified: 2026-12-31 773c792
 title: Fog and Fog Edge
 entity: src/core/fogEdge.ts
 description: "What covers unrevealed ground and how its edge is drawn (ADR-0035)."
@@ -28,15 +28,16 @@ Each style keeps every number, so switching style and back restores the DM's set
 - Drawn by `src/renderer/src/render/fog.ts` and the shader in `src/renderer/src/render/fogEdge.ts`, from a distance field.
 - Pixi can't see a change inside a texture or in the settings of a shader (ADR-0040), and that is what most of the Fog is. So all
   that changes how it looks goes through `redraw`, which sets `changed`; what also changes the still picture under the Effect Markers sets
-  `underChanged`. Without it the old Fog stays on the screen. Setting what is already set does nothing.
-- What is revealed is drawn at the pixels of the window too (`drawClips`), and no pixel outside it is without Fog. On the DM View it reaches
-  `CLIP_MARGIN` past the window's edges and is kept while the DM pans within that.
-- On the Table View window the Fog covers whole pixels (`uHalfPixel`), while the Map ends smoothly within one: so a pixel with
-  only a bit of hidden Map on it, at the Map edge, is under Fog as well.
+  `underChanged`. Without it the old Fog stays on the screen. Setting what is already set does nothing. Only what drifts for players, the
+  mist and a moving Fog Edge, does without: while `drifting` some 30 frames a second are drawn anyway.
+- What is revealed is drawn at the pixels of the window too (`drawClips`), and for players no pixel outside it is without Fog. On the DM View
+  it reaches `CLIP_MARGIN` past the window's edges and is kept while the DM pans within that, up to half a pixel off.
+- On the Table View window the Fog covers whole pixels, while the Map and the Grid line on its edge end smoothly within one. So it goes on
+  past the Map edge (`uPastEdge`) over each pixel with some of those on it, wherever the Map beside it is hidden.
 - The mist is worked out at a quarter of the window's resolution (`mistFilter.ts`), its edge at the full one.
 
 Citations: `src/core/types.ts:57`, `:60`; `src/core/fogEdge.ts:5`, `:8`, `:35`, `:55`; `src/core/session/areas.ts:82`;
-`src/core/session/index.ts:430`, `:598`; `src/renderer/src/render/fog.ts:45`, `:73`, `:463`, `:546`; `src/renderer/src/render/fogEdge.ts:40`;
+`src/core/session/index.ts:430`, `:598`; `src/renderer/src/render/fog.ts:45`, `:74`, `:469`, `:552`; `src/renderer/src/render/fogEdge.ts:41`;
 `src/renderer/src/render/mistFilter.ts:6`.
 
 ## Connected to

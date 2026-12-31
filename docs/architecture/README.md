@@ -809,7 +809,7 @@ rectangle, Effect Markers and Token glides, and draws the Turn Order Strip as HT
 
 Pixi layers both screens compose: Map Pieces, Fog, Grid, Tokens, Effect Markers, Pings, the Ruler, plus texture loading and extent
 helpers. No UI state, tools or commands. `paceFrames` (`frames.ts`) draws each window's Map only when something on it changed (ADR-0040): Pixi says
-what it saw change (`sceneChanged`, `animates` in `stillLayer.ts`), and `FogLayer.changed` what it can't. `StillLayer` shows what stands still
+what it saw change (`sceneChanged`, `animates` in `stillLayer.ts`), and `FogLayer.changed` and `drifting` what it can't. `StillLayer` shows what stands still
 under the Effect Markers as one picture while only they move. `frameRate.ts` has the numbers of the frame rate graph. A Token's Wounds are baked from art bundled with the app
 (`src/renderer/src/assets/wounds/`), not fetched over IPC. The built-in Condition Icons (`conditionIcons.ts`, art in
 `src/renderer/src/assets/condition-icons/`) are bundled the same way, for the Tokens and the Turn Order Strip; uploaded

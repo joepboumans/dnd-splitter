@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-31 49e695d
+status: verified: 2026-12-31 773c792
 title: DM View
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -93,7 +93,8 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   row of the Vault window does the same for the window it opens (`openOnClick`, `src/renderer/src/dm/secondClick.ts:6`).
 - Both use the free area: `src/renderer/src/dm/freeArea.ts` lists the panels and the edge each takes its room from
   (`PANELS`), and measures them as drawn. The Send box counts only while it stands above the Hotbar, and the Combat column takes its room from the top while it is only the Turn bar. A new or moved fixed panel changes that one list, which also says what lies over a Token and what a new Item window keeps clear of.
-- The Map is drawn only when something on it changed, and not at all at rest (`paceFrames`, `src/renderer/src/render/frames.ts`, ADR-0040). Pixi sees what
+- The Map is drawn only when something on it changed, and not at all at rest (`paceFrames`, `src/renderer/src/render/frames.ts`, ADR-0040), but for
+  about 30 times a second while a Marker Texture or the mist of an Effect Marker being aimed moves on it. Pixi sees what
   is added, moved or redrawn; a change inside a texture or a shader's settings has to be reported, as `FogLayer.changed` does, or the old
   picture stays. `under` (`StillLayer`) in `MapView.ts` holds what stands still under the Effect Markers, the Fog too, and is one picture while only a marker moves.
 - F7 shows the frame rate graph (`src/renderer/src/dm/FrameRate.tsx`) above the Send box, of the frames `paceFrames` keeps for 30 seconds. It is

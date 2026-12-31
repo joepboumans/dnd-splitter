@@ -33,7 +33,7 @@ hidden Health Description also hides that a monster is Dead.
   Outside Combat the tracker's header can rest all PCs (`restAllPcs`). A tracker row is one line of numbers and, for a
   monster, one with its saves and reaction (#389); the `.tracker-row` rules in `styles.css` decide what goes beside what.
 - Players, in `src/renderer/src/player/`: `stripLayout.ts` places the cards (`handLayout`), `stripLook.ts` decides colours,
-  sizes and names (`SIZES`, `raisedName`), `strip.ts` draws them, on whole pixels of the screen so that they stay sharp on every edge, and `cardFlashes.ts` flashes them.
+  sizes and names (`SIZES`, `raisedName`), `strip.ts` draws them, and `cardFlashes.ts` flashes them.
 
 Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:189`, `:242`; `src/core/combat.ts:218`;
 `src/core/turnBox.ts:47`; `src/core/turnFolds.ts:24`; `src/core/session/combat.ts:301`; `src/renderer/src/player/stripLayout.ts:56`; `stripLook.ts:18`, `:246`;

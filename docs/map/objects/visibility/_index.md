@@ -4,4 +4,4 @@
 - [Area](area.md) - A predefined region the DM reveals or hides; Shape and Inverse Area (ADR-0002). (verified: 2026-12-27 acf6860)
 - [Backdrop](backdrop.md) - The flat colour past the Map edge where a revealed Inverse Area reaches. (verified: 2026-12-21 10b2a53)
 - [Clearing](clearing.md) - Fog the DM cleared by hand, alongside Areas (ADR-0030). (verified: 2026-12-25 a206df1)
-- [Fog and Fog Edge](fog-and-fog-edge.md) - What covers unrevealed ground and how its edge is drawn (ADR-0035). (verified: 2026-12-31 49e695d)
+- [Fog and Fog Edge](fog-and-fog-edge.md) - What covers unrevealed ground and how its edge is drawn (ADR-0035). (verified: 2026-12-31 773c792)

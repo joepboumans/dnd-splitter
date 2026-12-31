@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-31 49e695d
+status: verified: 2026-12-31 773c792
 title: Table View window
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."
@@ -30,13 +30,14 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
   has to be reported, as `FogLayer.changed` does, or the old picture stays.
 - `under` (`StillLayer`) holds what stands still under the Effect Markers: the Backdrop, Map, Grid and Tokens. While only a marker moves
   it is shown as one picture. The Fog drifts, so it is not in it.
-- The Strip is HTML, laid on whole pixels of the screen (`whole` in `strip.ts`): turned to another edge it would be blurred between them.
+- The Strip is HTML, laid on whole pixels of the screen (`whole` in `strip.ts`): turned to another edge it would be blurred between them. It also
+  covers the pixels in which a letterboxed Table Display ends, so no Map shows beside it.
 - The letterbox mask is there only when the window is not the Table Display's shape.
 - Drawing helpers come from `src/renderer/src/render/` (shared with the DM View); Strip and Handouts from
   `src/renderer/src/player/`.
 - `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md), which comes by itself (`onTheme`).
 
-Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:29`; `src/renderer/src/player/strip.ts:220`; `src/renderer/src/player/main.ts:62`, `:140`, `:177`, `:199`, `:206`, `:225`; `src/renderer/src/player/transition.ts:125`; `src/core/types.ts:912`;
+Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:29`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:62`, `:140`, `:177`, `:199`, `:206`, `:225`; `src/renderer/src/player/transition.ts:125`; `src/core/types.ts:912`;
 `src/core/session/index.ts:1268`; `src/core/session/state.ts:240`.
 
 ## Connected to
