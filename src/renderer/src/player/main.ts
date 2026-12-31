@@ -59,10 +59,10 @@ async function start() {
   const pieces = new MapPieceLayer()
   const grid = new Graphics()
   const fog = new FogLayer(app.renderer, 'player')
-  const under = new StillLayer()
-  paceFrames(app, fog, under)
   const markers = new Container()
   const tokens = new TokenLayer()
+  const under = new StillLayer(tokens.view)
+  paceFrames(app, fog, under)
   window.__tokenLayer = tokens
   const ruler = new RulerLayer()
   const pings = new PingLayer()

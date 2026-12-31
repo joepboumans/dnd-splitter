@@ -117,7 +117,6 @@ interface Pan {
 export class MapView {
   private app = new Application()
   private world = new Container()
-  private under = new StillLayer()
   private pieces = new MapPieceLayer()
   private grid = new Graphics()
   private fog!: FogLayer
@@ -133,6 +132,7 @@ export class MapView {
   private highlightRegions = new Map<string, InverseRegion>()
   private markers = new Container()
   private tokens = new TokenLayer()
+  private under = new StillLayer(this.tokens.view)
   private ruler = new RulerLayer()
   private pings = new PingLayer()
   private tableViewRectG = new Graphics()

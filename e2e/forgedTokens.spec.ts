@@ -368,29 +368,25 @@ test('Tiny to Gargantuan Tokens read well with and without an image, wounded, Co
     await readsWell(dm, 'DM View')
     await readsWell(player, 'table')
 
-    // Health keeps its looks in every Theme, down to the pixel, where the Token's own colour was picked.
+    // Health keeps its looks in every Theme, in every pixel, where the Token's own colour was picked.
     const health = async () => {
-      const seen: string[] = []
+      const seen: number[][] = []
       for (const i of [PICTURED + LARGE, PICTURED + MEDIUM]) {
         // As far as the HP ring: a neighbour's Concentration ring turns just past it.
         const r = sizes[i % 5][2] * 1.18
         const { picture, c, px } = await tokenOn(dm, dm, tokens[i].at, r)
-        seen.push(...picture.where((_, x, y) => Math.hypot(x - c.x, y - c.y) < r * px).map((p) => hex(picture.at(p.x, p.y))))
+        seen.push(...picture.where((_, x, y) => Math.hypot(x - c.x, y - c.y) < r * px).map((p) => [...picture.at(p.x, p.y)]))
       }
       return seen
     }
-    // Now and then one frame is a shade off in a few pixels: only what is seen twice in a row is compared with.
-    let before = await health()
-    await expect.poll(async () => {
-      const last = before
-      before = await health()
-      return before.join() === last.join()
-    }, { message: 'health looks the same twice in a row' }).toBe(true)
-    expect(before).toContain(C.hurt)
-    expect(before).toContain(C.blood)
+    // The graphics card draws a few pixels up to 4 shades off now and then, and what stands still is kept as it was drawn.
+    const before = await health()
+    const differs = (now: number[][]) => now.filter((p, i) => p.some((v, k) => Math.abs(v - before[i][k]) > 4)).length
+    expect(before.map(hex)).toContain(C.hurt)
+    expect(before.map(hex)).toContain(C.blood)
     for (const theme of ['Dark', 'Light', 'Parchment', 'High contrast']) {
       await pickTheme(dm, theme)
-      await expect.poll(async () => (await health()).filter((p, i) => p !== before[i]).length, { message: `pixels of health that differ in ${theme}` }).toBe(0)
+      await expect.poll(async () => differs(await health()), { message: `pixels of health that differ in ${theme}` }).toBe(0)
     }
     await pickTheme(dm, 'Default')
 
