@@ -821,7 +821,8 @@ what stands still in one, Cold's crystals (#450), only once for all colours; an 
 into frames there. What the Theme colours on the Map is asked for by role as it is drawn, with `mapColour` (`mapColours.ts`, #422); each window sets them with `setMapColours` and draws again.
 Text on the Map takes `MAP_FONT`, or `MAP_NUMBER_FONT` for a number by itself (`mapFonts.ts`, #425); each window waits for
 `mapFontsReady` before it draws anything. Text on Tokens and the symbols of their Condition Icons are drawn by `TokenText` (`tokenText.ts`, #502) for their size on the screen, so that they are as
-sharp as the page's, and again once a zoom is at rest; Pixi's own `Text` is one picture made larger or smaller. Discs, rings, lines and squares on Tokens are
+sharp as the page's, and again once a zoom is at rest; Pixi's own `Text` is one picture made larger or smaller. Each picture is in the corner of a canvas whose sides
+are powers of two: without a graphics card, Mesa compiles Pixi's shader again for each mix of textures with and without such sides. Discs, rings, lines and squares on Tokens are
 `SmoothShapes` (`smoothShapes.ts`, #502): one shader works out how much of each pixel they cover, where a `Graphics` leaves its edges to the few samples of the graphics card.
 Rings that touch are the `strokes` of one shape, so nothing shows between them; shapes that look the same share their geometry, so a redraw of all Tokens sends little to the card.
 A line or ring that needs a dark edge, to show on a light Map, is stroked with

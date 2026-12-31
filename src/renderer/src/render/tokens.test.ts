@@ -9,6 +9,9 @@ const context = {
   getShaderPrecisionFormat: () => ({ precision: 23 }),
   strokeText() {},
   fillText() {},
+  translate() {},
+  scale() {},
+  fill() {},
 }
 class CanvasStandIn {
   constructor(readonly width: number, readonly height: number) {}
@@ -18,6 +21,7 @@ class CanvasStandIn {
 // The layer's modules reach for the preload bridge on `window` when they load.
 vi.stubGlobal('window', { devicePixelRatio: 1 })
 vi.stubGlobal('OffscreenCanvas', CanvasStandIn)
+vi.stubGlobal('Path2D', class {})
 const adapter = DOMAdapter.get()
 DOMAdapter.set({ ...adapter, createCanvas: (width = 1, height = 1) => new CanvasStandIn(width, height) as unknown as ICanvas })
 afterAll(() => DOMAdapter.set(adapter))
@@ -58,5 +62,20 @@ describe('a Token layer that is closed', () => {
     expect(new Set([...shapes(), ...texts()])).toEqual(new Set([true]))
     open.destroy()
     expect(new Set([...shapes(), ...texts()])).toEqual(new Set([false]))
+  })
+})
+
+describe('what is written on Tokens', () => {
+  it('goes to the graphics card in pictures whose sides are powers of two, whatever the text and its size (#502)', () => {
+    const layer = new TokenLayer()
+    const conditions: DmTokenMarks['conditions'] = [
+      { kind: '5e', condition: 'prone', turnsLeft: 3 },
+      { kind: 'custom', name: 'Hexed', turnsLeft: 12 },
+    ]
+    layer.draw([32, 50, 64, 100, 210, 280].map((diameterPx, i): DrawnToken => ({ ...GOBLIN, id: `${i}`, label: ['G', 'G1', 'WM12'][i % 3], diameterPx, marks: { ...marks, conditions } })), 0, { square: 64, size: 0 })
+    const sides = parts(layer.view).flatMap((c) => (c instanceof Writing ? [c.texture.source.pixelWidth, c.texture.source.pixelHeight] : []))
+    expect(sides.length).toBeGreaterThan(200)
+    expect([...new Set(sides)].filter((side) => !Number.isInteger(Math.log2(side)))).toEqual([])
+    layer.destroy()
   })
 })

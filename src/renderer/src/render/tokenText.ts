@@ -1,6 +1,6 @@
 // What is written on Tokens, and the symbols of their Condition Icons (#502). Each text is drawn for its size on the screen, so
 // it is as sharp there as the page's own text at every zoom: a picture of one size, made larger or smaller, is blurry or ragged.
-import { CanvasTextMetrics, ImageSource, Sprite, Texture, type Container } from 'pixi.js'
+import { CanvasTextMetrics, ImageSource, Rectangle, Sprite, Texture, type Container } from 'pixi.js'
 
 /** How a text looks: its font, the colour of its letters, and how wide the black line round them is, as a share of its size. */
 export interface Lettering {
@@ -133,28 +133,42 @@ export const inWindow = (part: Container) => {
   return maxX > 0 && maxY > 0 && minX < innerWidth && minY < innerHeight
 }
 
-/** A picture of a text `px` pixels tall, with the text in its middle. One of it is as large as the text's size, so a sprite's scale is that size. */
+/**
+ * An empty picture of `width` by `height` pixels, and what to draw it with. One of it is `px` pixels, the text's size, so a sprite's
+ * scale is that size. It is a corner of a canvas whose sides are powers of two. Without a graphics card, Mesa compiles Pixi's shader
+ * again for each mix of textures with and without such sides among the 16 it reads. With a canvas as large as each letter, that held
+ * up both windows for seconds.
+ */
+function emptyPicture(width: number, height: number, px: number): { picture: Texture; context: OffscreenCanvasRenderingContext2D } {
+  const canvas = new OffscreenCanvas(powerOfTwoFrom(width), powerOfTwoFrom(height))
+  const source = new ImageSource({ resource: canvas, resolution: px })
+  return { picture: new Texture({ source, frame: new Rectangle(0, 0, width / px, height / px) }), context: canvas.getContext('2d')! }
+}
+
+const powerOfTwoFrom = (least: number) => 2 ** Math.ceil(Math.log2(least))
+
+/** A picture of a text `px` pixels tall, with the text in its middle. */
 function drawn(text: string, lettering: Lettering, px: number): Texture {
   const { font, ink, outline = 0 } = lettering
   // Pixi's measure, for the place of the letters above and below the middle.
   const { ascent, descent } = CanvasTextMetrics.measureFont(fontAt(font, MEASURED_PX))
-  const canvas = new OffscreenCanvas(Math.ceil(textWidth(text, lettering) * px) + 2 * MARGIN_PX, Math.ceil(((ascent + descent) / MEASURED_PX + outline) * px) + 2 * MARGIN_PX)
-  const context = canvas.getContext('2d')!
-  const middle = canvas.width / 2
-  const baseline = canvas.height / 2 + ((ascent - descent) / 2 / MEASURED_PX) * px
+  const width = Math.ceil(textWidth(text, lettering) * px) + 2 * MARGIN_PX
+  const height = Math.ceil(((ascent + descent) / MEASURED_PX + outline) * px) + 2 * MARGIN_PX
+  const { picture, context } = emptyPicture(width, height, px)
+  const middle = width / 2
+  const baseline = height / 2 + ((ascent - descent) / 2 / MEASURED_PX) * px
   Object.assign(context, { font: fontAt(font, px), textAlign: 'center', fillStyle: ink, strokeStyle: '#000000', lineWidth: outline * px, lineJoin: 'round' })
   if (outline) context.strokeText(text, middle, baseline)
   context.fillText(text, middle, baseline)
-  return new Texture({ source: new ImageSource({ resource: canvas, resolution: px }) })
+  return picture
 }
 
 /** The same of a symbol, whose box is `px` pixels across. */
 function traced(path: string, { box, ink }: Tracing, px: number): Texture {
-  const canvas = new OffscreenCanvas(px + 2 * MARGIN_PX, px + 2 * MARGIN_PX)
-  const context = canvas.getContext('2d')!
+  const { picture, context } = emptyPicture(px + 2 * MARGIN_PX, px + 2 * MARGIN_PX, px)
   context.translate(MARGIN_PX, MARGIN_PX)
   context.scale(px / box, px / box)
   context.fillStyle = ink
   context.fill(new Path2D(path))
-  return new Texture({ source: new ImageSource({ resource: canvas, resolution: px }) })
+  return picture
 }
