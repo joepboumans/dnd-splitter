@@ -1,11 +1,14 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { barePoint, browserWindowShowing, followSends, mapFollowed, mapPoint, openNarrowCombatTracker, resizeTableView, showTableViewWindow, tableViewBrowserWindow, windowFor, withApp } from './electronApp'
+import { barePoint, browserWindowShowing, followSends, mapFollowed, mapPoint, openNarrowCombatTracker, pickTheme, resizeTableView, showTableViewWindow, tableViewBrowserWindow, windowFor, withApp } from './electronApp'
 import { markersFullSize, mistClock, textureClock } from './clocks'
 import type { Point } from '../src/core/types'
-import { canvasPicture, dispatch, firstPictureAt, is, onScreen, pictureRound, type Picture } from './pixels'
+import { canvasPicture, combatantsOf, dispatch, firstPictureAt, is, onScreen, pictureRound, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
 
-/** Every frame in which `page` draws its canvas in the next `ms`, as how many corners the shapes in it have. */
+/**
+ * Every frame in which `page` draws its canvas in the next `ms`, as how many corners the shapes in it have. A draw that can only reach
+ * part of a picture as large as the canvas counts for that part: drawing a small part of the Map again costs little.
+ */
 const framesDrawn = (page: Page, ms = 1000) =>
   page.evaluate(async (ms) => {
     const proto = WebGL2RenderingContext.prototype
@@ -22,12 +25,34 @@ const framesDrawn = (page: Page, ms = 1000) =>
       return clear.call(this, mask)
     }
     proto.drawElements = function (mode, count, type, offset) {
-      drew(count)
+      const area = ([, , width, height]: Int32Array) => width * height
+      const reach = Math.min(area(this.getParameter(this.VIEWPORT)), this.isEnabled(this.SCISSOR_TEST) ? area(this.getParameter(this.SCISSOR_BOX)) : Infinity)
+      drew(count * Math.min(1, reach / (this.canvas.width * this.canvas.height)))
       return drawElements.call(this, mode, count, type, offset)
     }
     await new Promise((done) => setTimeout(done, ms))
     Object.assign(proto, { clear, drawElements })
     return [...frames.values()]
+  }, ms)
+
+/**
+ * In how many frames of the next `ms` `page` smooths the edges in a picture as large as its canvas, and how often in the busiest one. On
+ * Windows that takes in the whole picture each time, also for a small part of it.
+ */
+const smoothings = (page: Page, ms = 500) =>
+  page.evaluate(async (ms) => {
+    const proto = WebGL2RenderingContext.prototype
+    const { blitFramebuffer } = proto
+    const frames = new Map<number, number>()
+    proto.blitFramebuffer = function (...args) {
+      const at = document.timeline.currentTime as number
+      const [left, top, right, bottom] = args
+      if (right - left >= this.canvas.width && bottom - top >= this.canvas.height) frames.set(at, (frames.get(at) ?? 0) + 1)
+      return blitFramebuffer.apply(this, args)
+    }
+    await new Promise((done) => setTimeout(done, ms))
+    Object.assign(proto, { blitFramebuffer })
+    return { frames: frames.size, most: Math.max(0, ...frames.values()) }
   }, ms)
 
 /** How many times a second `page` draws its canvas, over one second. */
@@ -236,9 +261,226 @@ for (const scale of [1, 1.5, 1.75])
       expect(differ(now[1], before[1], 4), 'Table View window: pixels that changed').toBe(0)
     }, undefined, { maxFps: 0, scale }))
 
-test('a Reveal, the health of a Token, the Grid and the Backdrop show at once when they change during a drag of an Effect Marker, or right after', () =>
+/** Has these Tokens of `fight` Concentrate, and waits for their turning rings on both screens. */
+async function concentrate(dm: Page, player: Page, tokens: string[]) {
+  for (const combatantId of await combatantsOf(dm, tokens)) await dispatch(dm, { type: 'setConcentration', combatantId })
+  for (const page of [dm, player]) await expect.poll(() => page.evaluate(() => window.__tokenLayer!.inspect().rings.length)).toBe(tokens.length)
+}
+
+/** Stops the Concentration rings where they are, on these screens, or lets them turn on. */
+const holdRings = (pages: Page[], held = true) =>
+  Promise.all(pages.map((page) => page.evaluate(async (held) => {
+    const layer = window.__tokenLayer! as { tick?: (deltaMS: number) => void }
+    if (held) layer.tick = () => {}
+    else delete layer.tick
+    await window.__mapDrawn!()
+    await window.__mapDrawn!()
+  }, held)))
+
+/** Has all of what stands still drawn again, on both screens, and leaves it as it was. */
+async function drawAllAgain(dm: Page, send: () => Promise<void>) {
+  for (const visible of [false, true]) {
+    for (const screen of ['dm', 'player'] as const) await dispatch(dm, { type: 'setGridOverlay', screen, visible })
+    await send()
+  }
+  await mapFollowed(dm)
+}
+
+/**
+ * The most corners a frame of each screen may have that draws only a small part of what stands still again: a tenth of the way from a
+ * frame that draws none of it (`still`) to one that draws all.
+ */
+async function mostInPart(dm: Page, player: Page, send: () => Promise<void>, still: number[][]): Promise<number[]> {
+  const all = [dm, player].map((page) => framesDrawn(page, 2000))
+  await drawAllAgain(dm, send)
+  return (await Promise.all(all)).map((frames, i) => {
+    const none = Math.max(...still[i])
+    expect(Math.max(...frames), 'corners of a frame that draws all').toBeGreaterThan(2 * none)
+    return none + (Math.max(...frames) - none) / 10
+  })
+}
+
+/**
+ * Has frames drawn on these screens with nothing changed under the Effect Markers, so that shows as the one picture kept of it. A frame
+ * with a change there is drawn without one, and then smoothed edges that lie over each other come out some shades different.
+ */
+const drawnAsPicture = (pages: Page[]) =>
+  Promise.all(pages.map((page) => page.evaluate(async () => {
+    const { view } = window.__tokenLayer!
+    let stage = view
+    while (stage.parent) stage = stage.parent
+    const nothing = stage.addChild(new (view.constructor as new () => typeof view)())
+    await window.__mapDrawn!()
+    await window.__mapDrawn!()
+    nothing.destroy()
+    await window.__mapDrawn!()
+    await window.__mapDrawn!()
+  })))
+
+/** Checks that what is drawn part by part, held still, is on both screens what it is with all of it drawn at once. */
+async function sameAtOnce(dm: Page, player: Page, send: () => Promise<void>, when: string) {
+  await mistClock(player, 5)
+  await drawnAsPicture([dm, player])
+  const inParts = [await canvasPicture(dm, dm), await canvasPicture(player, dm)]
+  await drawAllAgain(dm, send)
+  await drawnAsPicture([dm, player])
+  const atOnce = [await canvasPicture(dm, dm), await canvasPicture(player, dm)]
+  await mistClock(player, null)
+  for (const [i, screen] of ['DM View', 'Table View window'].entries()) {
+    const other = inParts[i].where((rgb, x, y) => atOnce[i].at(x, y).some((v, k) => Math.abs(v - rgb[k]) > 4))
+    const some = other.slice(0, 5).map(({ x, y }) => `${x},${y}: ${inParts[i].at(x, y).join(' ')}, not ${atOnce[i].at(x, y).join(' ')}`)
+    expect(other.length, `${screen}, ${when}: pixels that differ, from ${some.join('; ')}`).toBe(0)
+  }
+}
+
+for (const scale of [1, 1.5])
+  test(`while Concentration rings turn only the part round them is drawn again on either screen, also under a dragged Effect Marker, and it looks the same, at ${scale * 100}%`, { tag: '@local' }, () =>
+    withApp(async (app, dm) => {
+      const { player, tokens, send } = await fight(app, dm)
+      // One ring half under the next Token and under an Effect Marker, and one that the edge of the Fog runs through.
+      await dispatch(dm, { type: 'moveToken', tokenId: tokens[5], to: { x: 390, y: 412 }, offGrid: true })
+      await dispatch(dm, { type: 'moveToken', tokenId: tokens[3], to: { x: 190, y: 402 }, offGrid: true })
+      await dispatch(dm, { type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 350, y: 430 }, sizeFt: 5 } })
+      await markersFullSize([dm, player])
+      await send()
+      const dragged = async () => {
+        const during = await dragMarker(dm, player)
+        await during(dm.waitForTimeout(500))
+        const frames = [await during(framesDrawn(dm)), await during(framesDrawn(player))]
+        await dm.keyboard.press('Escape')
+        await dm.mouse.up()
+        return frames
+      }
+      const most = await mostInPart(dm, player, send, await dragged())
+
+      await concentrate(dm, player, [tokens[4], tokens[3]])
+      await dm.waitForTimeout(500)
+      const atRest = [await framesDrawn(dm), await framesDrawn(player)]
+      const smoothed = [await smoothings(dm), await smoothings(player)]
+      const underMarker = await dragged()
+      for (const [i, screen] of ['DM View', 'Table View window'].entries()) {
+        expect(smoothed[i].frames, `${screen}: frames in which edges are smoothed`).toBeGreaterThan(10)
+        expect(smoothed[i].most, `${screen}: how often in one frame, for two rings`).toBe(1)
+        for (const [when, drawn] of [['at rest', atRest[i]], ['under a dragged Effect Marker', underMarker[i]]] as const) {
+          expect(drawn.length, `${screen}, ${when}: frames drawn`).toBeGreaterThan(20)
+          expect(drawn.filter((corners) => corners > most[i]).length, `${screen}, ${when}: frames of ${drawn.length} with more than ${most[i]} corners`).toBe(0)
+        }
+      }
+      await holdRings([dm, player])
+      await sameAtOnce(dm, player, send, 'with the rings held')
+    }, undefined, { maxFps: 0, scale }))
+
+for (const scale of [1, 1.5])
+  test(`while a Token travels its Path only the part round it is drawn again on the Table View window, and nothing of it stays behind, at ${scale * 100}%`, { tag: '@local' }, () =>
+    withApp(async (app, dm) => {
+      const { player, tokens, send } = await fight(app, dm)
+      const [, most] = await mostInPart(dm, player, send, [[0], await framesDrawn(player)])
+      // Past the others and under two of them.
+      await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: tokens[0], waypoints: [{ x: 402, y: 262 }, { x: 402, y: 402 }, { x: 332, y: 472 }] })
+      const frames = framesDrawn(player, 1500)
+      await send()
+      const drawn = await frames
+      expect(drawn.length).toBeGreaterThan(20)
+      // The Send itself has all of it drawn.
+      expect(drawn.filter((corners) => corners > most).length, `frames of ${drawn.length} with more than ${most} corners`).toBeLessThan(6)
+      await sameAtOnce(dm, player, send, 'once it arrived')
+    }, undefined, { maxFps: 0, scale }))
+
+test('with a Concentration ring turning, zooming, a new window size and another Table Zoom leave nothing old on either screen', { tag: '@local' }, () =>
   withApp(async (app, dm) => {
-    const { player, tokens, crypt } = await fight(app, dm)
+    const { player, tokens, send } = await fight(app, dm)
+    await concentrate(dm, player, [tokens[4], tokens[1]])
+    const at = await barePoint(dm)
+    await dm.mouse.move(at.x, at.y)
+    const resize = async (page: string, width: number, height: number) => (await browserWindowShowing(app, page)).evaluate((w, [width, height]) => w!.setSize(width, height), [width, height])
+    const changes: [string, () => Promise<unknown>][] = [
+      ['zoomed in', () => dm.mouse.wheel(0, -500)],
+      // Then the ring is most of the window, which is drawn directly.
+      ['zoomed in far', () => dm.mouse.wheel(0, -900)],
+      ['zoomed out', () => dm.mouse.wheel(0, 1500)],
+      ['the DM View smaller', () => resize('dm.html', 1000, 640)],
+      ['the Table View window smaller', () => resize('player.html', 620, 460)],
+      ['at another Table Zoom', async () => (await dispatch(dm, { type: 'zoomTableViewRect', zoom: 0.5 }), await send())],
+    ]
+    for (const [when, change] of changes) {
+      await change()
+      await mapFollowed(dm)
+      // Some frames in which only the rings turn.
+      await dm.waitForTimeout(200)
+      await holdRings([dm, player])
+      await sameAtOnce(dm, player, send, when)
+      await holdRings([dm, player], false)
+    }
+  }))
+
+test('hidden Map stays hidden in every frame of the Table View window while a ring turns, a Token travels, the Table View rectangle moves and the window gets another size', { tag: '@local' }, () =>
+  withApp(async (app, dm) => {
+    const player = await sentMap(app, dm)
+    const sent = await followSends(app, player)
+    const hall = await largeHall(dm)
+    const goblin = { id: 'goblin', name: 'Goblin', size: 'medium', ac: 15, hp: 8, speed: '30 ft.' } as const
+    const tokens: string[] = []
+    for (const at of [{ x: 245, y: 245 }, { x: 455, y: 455 }]) tokens.push(await dispatch(dm, { type: 'addToken', statBlock: goblin, at }))
+    await dispatch(dm, { type: 'startCombat', tokenIds: tokens, initiatives: { [tokens[0]]: 20, [tokens[1]]: 10 } })
+    await concentrate(dm, player, [])
+    await dispatch(dm, { type: 'fitTableViewRectToMap' })
+    await dispatch(dm, { type: 'send' })
+    await sent()
+    await concentrate(dm, player, tokens)
+    /** Per frame how many pixels lighter than the mist lie outside the Hall, and how many inside, until it is told to stop. */
+    const watch = await player.evaluateHandle((hall) => {
+      const canvas = document.querySelector('canvas')!
+      const context = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!
+      const watch = { stop: false, frames: [] as { outside: number; inside: number }[] }
+      const frame = () => {
+        if (watch.stop) return
+        requestAnimationFrame(frame)
+        const { width, height } = Object.assign(context.canvas, { width: canvas.width, height: canvas.height })
+        context.drawImage(canvas, 0, 0)
+        const light = () => {
+          const { data } = context.getImageData(0, 0, width, height)
+          let count = 0
+          for (let i = 1; i < data.length; i += 4) if (data[i] > 75) count++
+          return count
+        }
+        const all = light()
+        // The Hall as it lies in this very frame, and the pixels its edge runs through.
+        context.beginPath()
+        for (const p of hall) {
+          const { x, y } = window.__tokenLayer!.view.toGlobal(p)
+          context.lineTo(x * devicePixelRatio, y * devicePixelRatio)
+        }
+        context.closePath()
+        context.lineWidth = 3
+        context.fill()
+        context.stroke()
+        const outside = light()
+        if (all) watch.frames.push({ outside, inside: all - outside })
+      }
+      requestAnimationFrame(frame)
+      return watch
+    }, hall)
+    const win = await tableViewBrowserWindow(app)
+    await dispatch(dm, { type: 'moveTokenAlongPath', tokenId: tokens[0], waypoints: [{ x: 245, y: 455 }, { x: 385, y: 595 }] })
+    await dispatch(dm, { type: 'zoomTableViewRect', zoom: 0.7 })
+    await dispatch(dm, { type: 'send' })
+    for (const [width, height] of [[560, 460], [900, 640], [700, 500]]) {
+      await win.evaluate((w, [width, height]) => w!.setSize(width, height), [width, height])
+      await player.waitForTimeout(400)
+    }
+    await sent()
+    const frames = await watch.evaluate((watch) => ((watch.stop = true), watch.frames))
+    expect(frames.length).toBeGreaterThan(20)
+    expect(Math.min(...frames.map((f) => f.inside))).toBeGreaterThan(1000)
+    expect(Math.max(...frames.map((f) => f.outside)), 'pixels of hidden Map in the worst frame').toBe(0)
+  }))
+
+for (const moving of ['a drag of an Effect Marker', 'the turning of a Concentration ring'])
+  test(`a Reveal, the health of a Token, a Token Image, the Theme, the Grid and the Backdrop show at once when they change during ${moving}, or right after`, () =>
+  withApp(async (app, dm) => {
+    const { player, tokens, crypt, send } = await fight(app, dm)
+    const turning = moving.startsWith('the turning')
+    if (turning) await concentrate(dm, player, [tokens[0]])
     const round = async (page: Page, x: number, y: number, reach: number) => {
       const [middle, side] = await onScreen(page, [{ x, y }, { x: x + reach, y }])
       return pictureRound(page, dm, middle, side.x - middle.x, { partOnly: page !== dm })
@@ -257,9 +499,24 @@ test('a Reveal, the health of a Token, the Grid and the Backdrop show at once wh
       if (left) shapeId = await dispatch(dm, { type: 'addShape', areaId: around, shape: { kind: 'rectangle', from: { x: -210, y: 280 }, to: { x: 210, y: 420 } } })
       else await dispatch(dm, { type: 'removeShape', areaId: around, shapeId })
     }
+    const face = await dm.evaluate(async () => {
+      const { canvas } = Object.assign(new OffscreenCanvas(64, 64).getContext('2d')!, { fillStyle: '#d08020' })
+      canvas.getContext('2d')!.fillRect(0, 0, 64, 64)
+      return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp', quality: 1 })).arrayBuffer())]
+    })
+    let withFace = ''
+    const place = async (on: boolean) => {
+      if (!on) return dispatch(dm, { type: 'removeToken', tokenId: withFace })
+      withFace = await dm.evaluate(async (face) => {
+        const r = await window.dndSplitter.dispatch({ type: 'addToken', statBlock: { id: 'ogre', name: 'Ogre', size: 'medium', ac: 11, hp: 59, speed: '40 ft.' }, tokenImage: new Uint8Array(face), at: { x: 472, y: 332 } })
+        if (!r.ok) throw new Error(r.error)
+        return r.result.createdId!
+      }, face)
+    }
     const changes: { name: string; to: (on: boolean) => Promise<unknown>; shows: (page: Page) => Promise<unknown>; live: Page[]; onSend: Page[] }[] = [
       { name: 'the Crypt is revealed', to: (revealed) => dispatch(dm, { type: 'setRevealed', areaIds: [crypt], revealed }), shows: async (page) => ({ 0: false, 1: true })[await share(page, 648, 683)] ?? 'in part', live: [dm], onSend: [player] },
       { name: 'a Goblin is wounded', to: (hurt) => dispatch(dm, { type: 'setHp', tokenId: tokens[4], hp: { current: hurt ? 1 : 8 } }), shows: async (page) => differ(await goblin(page), healthy.get(page)!) > 20, live: [dm, player], onSend: [] },
+      { name: 'an Ogre with a Token Image is placed', to: place, shows: async (page) => (await round(page, 472, 326, 3)).where((rgb) => is(rgb, '#d08020', 40)).length > 10, live: [dm], onSend: [player] },
       { name: 'the DM View is without its Grid', to: (off) => dispatch(dm, { type: 'setGridOverlay', screen: 'dm', visible: !off }), shows: async (page) => (await share(page, 350, 332)) === 1, live: [dm], onSend: [] },
       { name: 'the Table View is without its Grid', to: (off) => dispatch(dm, { type: 'setGridOverlay', screen: 'player', visible: !off }), shows: async (page) => (await share(page, 350, 332)) === 1, live: [], onSend: [player] },
       { name: 'the Inverse Area leaves out a part past the Map edge', to: leaveOut, shows: async (page) => (await share(page, -100, 350, '#000000')) === 1, live: [], onSend: [player] },
@@ -275,14 +532,23 @@ test('a Reveal, the health of a Token, the Grid and the Backdrop show at once wh
         await dispatch(dm, { type: 'send' })
         await see(onSend)
       }
-      const during = await dragMarker(dm, player)
+      const during = turning ? <T>(something: Promise<T>) => something : await dragMarker(dm, player)
       // Until what is under the marker stands still, which nothing tells: a change in the first frames would show without being noticed.
       await during(dm.waitForTimeout(300))
       await during(change(true))
       // And back, right after the drag.
-      await dm.mouse.up()
+      if (!turning) await dm.mouse.up()
       await change(false)
     }
+    // The band of a Token, on its left. Settings lie over the Map meanwhile.
+    const band = async (page: Page) => (await round(page, 367 - 16, 262, 2)).where((rgb) => is(rgb, '#b33a3a', 30)).length > 0
+    for (const [theme, dark] of [['Dark', true], ['Default', false]] as const) {
+      await pickTheme(dm, theme)
+      for (const page of [dm, player]) await expect.poll(() => band(page), `the Theme ${theme}, on the ${page === dm ? 'DM View' : 'Table View window'}`).toBe(dark)
+    }
+    if (!turning) return
+    await holdRings([dm, player])
+    await sameAtOnce(dm, player, send, 'after all changes')
   }))
 
 for (const scale of [1, 1.5, 1.75])
