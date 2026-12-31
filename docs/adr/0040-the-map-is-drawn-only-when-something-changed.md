@@ -14,8 +14,9 @@ moves or a Concentration ring turns, only the part of that picture round it is d
 
 - **What drifts by itself**, the mist of the Fog and the Marker Textures, is drawn 30 times a second while nothing else
   changes, and with every frame when something does. It moves too slowly to show the difference.
-- **Edge smoothing stays on while panning.** Without it a large Map pans at 60 frames a second on that laptop, but lines and
-  the edges of Tokens are jagged until the DM stops.
+- **Edge smoothing stays on while panning.** Without it a large Map pans at 60 frames a second on that laptop, but the lines of
+  the Grid, Areas, Paths and Effect Markers are jagged until the DM stops. Tokens are no reason for it any more: their shapes smooth their own
+  edges ([#502](https://github.com/joepboumans/dnd-splitter/issues/502)).
 - **The Map's image has smaller copies of itself** for when it is zoomed out. It draws faster and shimmers less in motion, for a third
   more graphics memory and a slightly softer Map at some zoom levels.
 
@@ -30,4 +31,5 @@ moves or a Concentration ring turns, only the part of that picture round it is d
 - The part round a Token is drawn with everything that is there, in the same order, and the rest is cut off. So what is drawn in
   that picture must not first go through a texture or a filter as part of the same draw: that would be cut off as well.
 - Each such part goes through the whole scene once: far fewer pixels, but more draw calls. That helps a slow graphics chip and costs a
-  fast one a little. So there are never more than four parts, and with more than half the window to draw again, all of it is.
+  fast one a little. So parts close together are drawn as one, there are never more than four, and with more than half the window to
+  draw again, or more than 40 places where something changed, all of it is.

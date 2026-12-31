@@ -321,6 +321,7 @@ export class MapView {
     this.destroyed = true
     for (const region of this.highlightRegions.values()) region.destroy()
     this.highlightRegions.clear()
+    this.tokens.destroy()
     if (this.ready) this.app.destroy(true, { children: true })
   }
 

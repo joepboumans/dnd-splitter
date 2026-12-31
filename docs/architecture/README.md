@@ -810,7 +810,7 @@ rectangle, Effect Markers and Token glides, and draws the Turn Order Strip as HT
 Pixi layers both screens compose: Map Pieces, Fog, Grid, Tokens, Effect Markers, Pings, the Ruler, plus texture loading and extent
 helpers. No UI state, tools or commands. `paceFrames` (`frames.ts`) draws each window's Map only when something on it changed (ADR-0040): Pixi says
 what it saw change (`sceneChanged`, `animates` in `stillLayer.ts`), and `FogLayer.changed` and `drifting` what it can't. `StillLayer` shows what stands still
-under the Effect Markers as one picture while only they move, and draws just the parts of it round the Tokens that changed again (#502; `fewRects.ts` joins them). `frameRate.ts` has the numbers of the frame rate graph. A Token's Wounds are baked from art bundled with the app
+under the Effect Markers as one picture while only they move, and draws just the parts of it round the Tokens that changed again (#502; `fewRects.ts` joins those that are close together). `frameRate.ts` has the numbers of the frame rate graph. A Token's Wounds are baked from art bundled with the app
 (`src/renderer/src/assets/wounds/`), not fetched over IPC. The built-in Condition Icons (`conditionIcons.ts`, art in
 `src/renderer/src/assets/condition-icons/`) are bundled the same way, for the Tokens and the Turn Order Strip; uploaded
 ones load over IPC like Token Images. `drawMarkers` draws a new Effect Marker being aimed as its placer (`placer.ts`, a mist shader on the noise of `noise.ts`), fills any other so that it fades inward from its edge (#429, on the geometry of `inwardFade` in `markerBand.ts`), grows a newly placed Effect Marker in and, for one with a Marker
@@ -823,12 +823,12 @@ Text on the Map takes `MAP_FONT`, or `MAP_NUMBER_FONT` for a number by itself (`
 `mapFontsReady` before it draws anything. Text on Tokens and the symbols of their Condition Icons are drawn by `TokenText` (`tokenText.ts`, #502) for their size on the screen, so that they are as
 sharp as the page's, and again once a zoom is at rest; Pixi's own `Text` is one picture made larger or smaller. Discs, rings, lines and squares on Tokens are
 `SmoothShapes` (`smoothShapes.ts`, #502): one shader works out how much of each pixel they cover, where a `Graphics` leaves its edges to the few samples of the graphics card.
-Shapes that touch are the `layers` of one, so nothing shows between them; shapes that look the same share their geometry, so a redraw of all Tokens sends little to the card.
+Rings that touch are the `strokes` of one shape, so nothing shows between them; shapes that look the same share their geometry, so a redraw of all Tokens sends little to the card.
 A line or ring that needs a dark edge, to show on a light Map, is stroked with
 `strokeEdged` (`edgedLine.ts`, #428); a circle stroked over another takes `circle` from there, so no gap shows where they start (#377).
 
 - **Entrypoints:** `paceFrames`, `StillLayer`, `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
-  `InverseRegion`, `grownExtent`, `mapColour`, `mapFontsReady`, `strokeEdged`, `SmoothShapes`.
+  `InverseRegion`, `grownExtent`, `mapColour`, `mapFontsReady`, `strokeEdged`.
 - **Imports:** core, shared (types, `theme.ts`), `renderer/src/api.ts` (image bytes). **Imported by:** renderer-dm,
   renderer-player.
 
