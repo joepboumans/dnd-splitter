@@ -24,7 +24,8 @@ Token's Health from players (`healthHidden`). Only monsters have HP: players tra
 - `Hp`: `current`, `max`, `temp`; Tokens without a change use their Stat Block's HP (`tokenHp`).
 - `healthDescription`; `applyHpChange` (temp HP soaks damage first); `parseHpChange` (`5` or `-5` is damage, only `+5` heals).
 - Commands: `changeHp`, `setHp` (undo on the Token's Map), `setHealthHidden`.
-- Wounds: `sentHealthMark` / `healthMark`; drawn by `src/renderer/src/render/wounds.ts` and `woundArt.ts`.
+- Wounds: `sentHealthMark` / `healthMark`; drawn by `src/renderer/src/render/wounds.ts` and `woundArt.ts`. `TokenLayer` bakes them once per
+  Health Description, and again for their size on the screen once a zoom is at rest, one Token in each frame, 512 px at most (#502).
 
 Citations: `src/core/combat.ts:284`, `:290`, `:297`, `:308`, `:319`; `src/core/session/state.ts:173`, `:259`, `:397`;
 `src/core/session/combat.ts:256`, `:270`; `src/core/session/combatViews.ts:179`, `:242`; `src/core/session/index.ts:206`, `:829`.
@@ -39,7 +40,7 @@ Citations: `src/core/combat.ts:284`, `:290`, `:297`, `:308`, `:319`; `src/core/s
 ## If you change this
 
 - **Hits:** `combatView`, `stripView`, Token marks, `src/renderer/src/render/wounds.ts`, `src/core/healthOutsideCombat.test.ts`,
-  `src/renderer/src/render/wounds.test.ts`.
+  `src/renderer/src/render/wounds.test.ts`, `e2e/sharpTokens.spec.ts`.
 - **Hits also:** [Unsent Changes](../screens/unsent-changes.md) outside Combat: a Token whose Wounds changed is unsent
   (#269, `src/core/session/index.ts:1427`); in Combat the last Send follows live HP instead.
 - **Does not hit:** a Token's place or Label.
