@@ -1,5 +1,5 @@
-// What is written on Tokens (#502). Each text is drawn for its size on the screen, so it is as sharp there as the page's own
-// text at every zoom: a picture of one size, made larger or smaller, is blurry or ragged.
+// What is written on Tokens, and the symbols of their Condition Icons (#502). Each text is drawn for its size on the screen, so
+// it is as sharp there as the page's own text at every zoom: a picture of one size, made larger or smaller, is blurry or ragged.
 import { CanvasTextMetrics, ImageSource, Sprite, Texture, type Container } from 'pixi.js'
 
 /** How a text looks: its font, the colour of its letters, and how wide the black line round them is, as a share of its size. */
@@ -7,6 +7,11 @@ export interface Lettering {
   font: string
   ink: string
   outline?: number
+}
+/** The same for a symbol. Its text is an SVG path in a square `box` this large, and its size is that of the box. */
+export interface Tracing {
+  box: number
+  ink: string
 }
 
 /** How many pixels a picture of a text has for each one of the screen: with twice as many, letters keep their shape between pixels and as they turn. */
@@ -34,7 +39,7 @@ export function textWidth(text: string, { font, outline = 0 }: Lettering): numbe
 export class Writing extends Sprite {
   constructor(
     readonly text: string,
-    readonly lettering: Lettering,
+    readonly lettering: Lettering | Tracing,
     /** How tall it is, as a font size in Map pixels. */
     readonly size: number,
     picture: Texture,
@@ -60,7 +65,7 @@ export class TokenText {
   }
 
   /** Writes a text `size` Map pixels tall, to put on a Token. */
-  write(text: string, lettering: Lettering, size: number): Writing {
+  write(text: string, lettering: Lettering | Tracing, size: number): Writing {
     const wanted = this.pixelsFor(size, false)
     let px = wanted
     // The nearest there is, unless it is so far off that it would show.
@@ -98,16 +103,16 @@ export class TokenText {
     return Math.ceil(Math.min(seen ? MAX_PX : MAX_UNSEEN_PX, FINENESS * size * this.screenScale))
   }
 
-  private picturesOf(text: string, { font, ink }: Lettering): Map<number, Texture> {
-    const key = `${font}|${ink}|${text}`
+  private picturesOf(text: string, lettering: Lettering | Tracing): Map<number, Texture> {
+    const key = `${'font' in lettering ? lettering.font : 'symbol'}|${lettering.ink}|${text}`
     const sizes = this.pictures.get(key) ?? new Map<number, Texture>()
     this.pictures.set(key, sizes)
     return sizes
   }
 
-  private picture(text: string, lettering: Lettering, px: number): Texture {
+  private picture(text: string, lettering: Lettering | Tracing, px: number): Texture {
     const sizes = this.picturesOf(text, lettering)
-    const picture = sizes.get(px) ?? drawn(text, lettering, px)
+    const picture = sizes.get(px) ?? ('font' in lettering ? drawn(text, lettering, px) : traced(text, lettering, px))
     sizes.set(px, picture)
     return picture
   }
@@ -131,5 +136,16 @@ function drawn(text: string, lettering: Lettering, px: number): Texture {
   Object.assign(context, { font: fontAt(font, px), textAlign: 'center', fillStyle: ink, strokeStyle: '#000000', lineWidth: outline * px, lineJoin: 'round' })
   if (outline) context.strokeText(text, middle, baseline)
   context.fillText(text, middle, baseline)
+  return new Texture({ source: new ImageSource({ resource: canvas, resolution: px }) })
+}
+
+/** The same of a symbol, whose box is `px` pixels across. */
+function traced(path: string, { box, ink }: Tracing, px: number): Texture {
+  const canvas = new OffscreenCanvas(px + 2 * MARGIN_PX, px + 2 * MARGIN_PX)
+  const context = canvas.getContext('2d')!
+  context.translate(MARGIN_PX, MARGIN_PX)
+  context.scale(px / box, px / box)
+  context.fillStyle = ink
+  context.fill(new Path2D(path))
   return new Texture({ source: new ImageSource({ resource: canvas, resolution: px }) })
 }

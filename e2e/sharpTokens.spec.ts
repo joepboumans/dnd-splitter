@@ -1,5 +1,8 @@
 // What is written on Tokens is as sharp as the text of the page, and their pictures show nothing that is not in them (#502).
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { FIVE_E_CONDITIONS } from '../src/core/conditions'
 import { markRings } from '../src/renderer/src/render/concentrationRing'
 import { markersFullSize } from './clocks'
 import { followSends, mapFollowed, openNarrowCombatTracker, panClear, showTableViewWindow, windowFor, withApp } from './electronApp'
@@ -109,13 +112,13 @@ async function pageSharpness(dm: Page, text: string, size: number, font: string,
   return sharpness(picture, { x: x + width / 2, y: y + height / 2, to: Math.max(width, height) })
 }
 
-/** The middle and the size of the Condition Icon on a Token, in pixels of the screen. */
-const iconOn = (page: Page, token: number) => page.evaluate((token) => {
+/** The middle and the size of a Condition Icon on a Token, in pixels of the screen. */
+const iconOn = (page: Page, token: number, icon = 0) => page.evaluate(([token, icon]) => {
   const layer = window.__tokenLayer!
   const { left, top } = document.querySelector('canvas')!.getBoundingClientRect()
-  const { x, y } = layer.view.children[token].getChildByLabel('conditionIcons', true)!.children[0].toGlobal({ x: 0, y: 0 })
+  const { x, y } = layer.view.children[token].getChildByLabel('conditionIcons', true)!.children[icon].toGlobal({ x: 0, y: 0 })
   return { x: (left + x) * devicePixelRatio, y: (top + y) * devicePixelRatio, d: layer.inspect().iconDiameters[token]! * Math.hypot(layer.view.worldTransform.a, layer.view.worldTransform.b) * devicePixelRatio }
-}, token)
+}, [token, icon] as const)
 
 /** What is written on the Tokens, each with how sharp it is and how sharp the page writes the same. */
 async function written(page: Page, dm: Page) {
@@ -126,9 +129,11 @@ async function written(page: Page, dm: Page) {
   const [ring, hexed] = (await onScreen(page, [CONCENTRATING, HEXED])).map(({ x, y }) => ({ x: x * scale, y: y * scale }))
   const icon = await iconOn(page, 1)
   const { at, width } = markRings(R, { hpRing: page === dm, concentrating: true }).concentration!
+  // The letters only, clear of the edges of their band.
+  const letters = Math.min(0.42 * width * zoom, 0.5 * width * zoom - 1.5)
   const all: [string, Round, Parameters<typeof pageSharpness> extends [Page, ...infer Rest] ? Rest : never][] = [
     ['the Token Label', { ...hexed, to: 0.62 * R * zoom }, ['G2', 0.8 * R * zoom, "'Space Grotesk'", '#fff', '#000']],
-    ['the Concentration ring', { ...ring, from: (at - 0.42 * width) * zoom, to: (at + 0.42 * width) * zoom }, ['CONCENTRATION', 0.72 * width * zoom, "'Space Grotesk'", '#fff', '#24489a']],
+    ['the Concentration ring', { ...ring, from: at * zoom - letters, to: at * zoom + letters }, ['CONCENTRATION', 0.72 * width * zoom, "'Space Grotesk'", '#fff', '#24489a']],
     ['the letters of a Condition Icon', { x: icon.x - 0.12 * icon.d, y: icon.y - 0.1 * icon.d, to: 0.2 * icon.d }, ['He', 0.46 * icon.d, "'Space Grotesk'", '#fff', '#574a78']],
     ['the turns left', { x: icon.x + 0.36 * icon.d, y: icon.y + 0.36 * icon.d, to: 0.22 * icon.d }, ['7', 0.39 * icon.d, "'Space Mono'", '#15171b', '#f4f1ea']],
   ]
@@ -240,6 +245,131 @@ for (const scale of [1, 1.5])
       expect.soft(inkOff(besideLarge(ring, ringAt1, band), BLUE), 'the letters of the ring').toBeLessThan(0.15)
       expect.soft(inkOff(besideLarge(ring, small.ring, band), BLUE), 'the letters of the ring, small').toBeLessThan(0.15)
     }, undefined, { scale }))
+
+/**
+ * How far the pixels on the edges of a Token are off, from 0 to 1, smallest first: each has to show as much of either side as the
+ * edge leaves it, or the edge goes in steps. `skip`: what is no edge, or not of the same size in both pictures.
+ */
+function edgesOff(large: Seen, small: Seen, { to, skip }: { to: number; skip: (x: number, y: number) => boolean }): number[] {
+  const ratio = large.one / small.one
+  // The pixels of the large picture that one of the small covers a part of, each with how much of it.
+  const covered = (from: number) =>
+    Array.from({ length: Math.ceil(from + ratio) - Math.floor(from) }, (_, i) => Math.floor(from) + i).map((v) => [v, (Math.min(v + 1, from + ratio) - Math.max(v, from)) / ratio])
+  const range = (all: number[]) => Math.max(...all) - Math.min(...all)
+  const off: number[] = []
+  for (let py = Math.floor(small.y - to * small.one); py < small.y + to * small.one; py++)
+    for (let px = Math.floor(small.x - to * small.one); px < small.x + to * small.one; px++) {
+      if (skip((px + 0.5 - small.x) / small.one, (py + 0.5 - small.y) / small.one)) continue
+      const [xs, ys] = [covered(large.x + (px - small.x) * ratio), covered(large.y + (py - small.y) * ratio)]
+      const under = ys.flatMap(([y, tall]) => xs.map(([x, wide]) => ({ rgb: large.picture.at(x, y), part: wide * tall })))
+      // What is on both sides of the edge can lie half a pixel further.
+      const beside = [xs[0][0] - ratio / 2, xs[xs.length - 1][0] + ratio / 2].flatMap((x) => [ys[0][0] - ratio / 2, ys[ys.length - 1][0] + ratio / 2].map((y) => large.picture.at(x, y)))
+      const channels = [0, 1, 2].map((c) => ({ here: range(under.map(({ rgb }) => rgb[c])), sides: range([...under.map(({ rgb }) => rgb[c]), ...beside.map((rgb) => rgb[c])]), mean: total(under.map(({ rgb, part }) => rgb[c] * part)), is: small.picture.at(px, py)[c] }))
+      const { here, sides, mean, is } = channels.reduce((most, channel) => (channel.sides > most.sides ? channel : most))
+      if (here > 30 && sides > 60) off.push(Math.abs(is - mean) / sides)
+    }
+  return off.sort((a, b) => a - b)
+}
+
+for (const scale of [1, 1.5])
+  test(`the edges of Tokens, their rings and their marks go without steps, on both screens, at ${scale * 100}%`, { tag: '@local' }, () =>
+    withApp(async (app, dm) => {
+      const { player, tokens, send } = await fight(app, dm)
+      // The HP ring of G1 ends at an angle of its own; G2 is Dead, and so has a cross.
+      await dispatch(dm, { type: 'setHp', tokenId: tokens[0], hp: { current: 5 } })
+      await dispatch(dm, { type: 'setHp', tokenId: tokens[1], hp: { current: 0 } })
+      await dispatch(dm, { type: 'setGridOverlay', screen: 'dm', visible: false })
+      await dispatch(dm, { type: 'setGridOverlay', screen: 'player', visible: false })
+      await send()
+      const see = async (page: Page) => {
+        await page.waitForTimeout(400)
+        // Wounds are a picture of their own, baked for each size.
+        await page.evaluate(() => window.__tokenLayer!.view.children.forEach((token) => token.getChildByLabel('wounds')?.destroy()))
+        const [rings, cross] = await onScreen(page, [CONCENTRATING, HEXED])
+        const picture = await canvasPicture(page, dm)
+        const one = await zoomOf(page)
+        const { x, y, d } = await iconOn(page, 1)
+        const at = ({ x, y }: { x: number; y: number }) => ({ picture, x: x * scale, y: y * scale, one })
+        return { rings: at(rings), cross: at(cross), icon: { picture, x, y, one: d } }
+      }
+      /** The colours inside a Dead Token above, below and beside its cross, clear of the Token Label. */
+      const inDead = ({ picture, x, y, one }: Seen) =>
+        new Set(
+          picture
+            .where((_, px, py) => {
+              const [dx, dy] = [Math.abs(px + 0.5 - x) / one, (py + 0.5 - y) / one]
+              return Math.hypot(dx, dy) < R * 0.78 && Math.hypot(dx, dy) > R * 0.6 && (Math.abs(dy) < dx * 0.4 || dx < dy * 0.4)
+            })
+            .map((p) => picture.at(p.x, p.y).join()),
+        )
+      const check = (large: Awaited<ReturnType<typeof see>>, small: Awaited<ReturnType<typeof see>>, where: string) => {
+        const { concentration, halo } = markRings(R, { hpRing: !where.includes('table'), concentrating: true })
+        const { at, width } = concentration!
+        const parts = {
+          // From inside the band to past the points of the turn ring, but for the letters.
+          rings: { to: halo.at + 16, skip: (x: number, y: number) => Math.hypot(x, y) < R * 0.78 || Math.abs(Math.hypot(x, y) - at) < width * 0.4 || Math.hypot(x, y) > halo.at + 16 },
+          // Between the Token Label and the band.
+          cross: { to: R * 0.8, skip: (x: number, y: number) => Math.hypot(x, y) < R * 0.62 || Math.hypot(x, y) > R * 0.8 },
+          // But for its letters and its number.
+          icon: { to: 0.7, skip: (x: number, y: number) => Math.max(Math.abs(x), Math.abs(y)) < 0.36 || Math.hypot(x - 0.36, y - 0.36) < 0.2 },
+        }
+        for (const [part, round] of Object.entries(parts)) {
+          const off = edgesOff(large[part as keyof typeof parts], small[part as keyof typeof parts], round)
+          expect(off.length, `pixels on edges of the ${part}, ${where}`).toBeGreaterThan(40)
+          // Smoothed with 4 samples in each pixel it is 0.14 to 0.18.
+          expect.soft(off[Math.floor(off.length * 0.95)], `the ${part}, ${where}`).toBeLessThan(0.07)
+        }
+      }
+      const table = await see(player)
+      if (shots) await player.screenshot({ path: `${shots}/edges-${scale}-table.png` })
+      // On a table of 22 cm a Square is large.
+      await dispatch(dm, { type: 'setDisplay', diagonalCm: 22 })
+      await dispatch(dm, { type: 'zoomTableViewRect', zoom: 2 })
+      const largeOn = async (centre: { x: number; y: number }) => {
+        await dispatch(dm, { type: 'centreTableViewRect', centre })
+        await send()
+        return see(player)
+      }
+      const onTable = { ...(await largeOn({ x: HEXED.x, y: HEXED.y - 15 })), rings: (await largeOn(CONCENTRATING)).rings }
+      check(onTable, table, 'on the table')
+      expect.soft(inDead(onTable.cross).size, 'colours inside the Dead Token on the table').toBe(1)
+
+      await zoomTo(dm, 1.5, { x: 315, y: 245 })
+      const small = await see(dm)
+      if (shots) await dm.screenshot({ path: `${shots}/edges-${scale}-dm.png` })
+      await zoomTo(dm, 5, CONCENTRATING)
+      const { rings } = await see(dm)
+      await zoomTo(dm, 5, { x: HEXED.x, y: HEXED.y - 15 })
+      const large = { ...(await see(dm)), rings }
+      check(large, small, 'on the DM View')
+      expect.soft(inDead(large.cross).size, 'colours inside the Dead Token on the DM View').toBe(1)
+    }, undefined, { scale }))
+
+test('the symbol of each built-in Condition Icon looks like its artwork', { tag: '@local' }, () =>
+  withApp(async (app, dm) => {
+    const { tokens } = await fight(app, dm)
+    const [, hexed] = await combatantsOf(dm, tokens)
+    for (const condition of FIVE_E_CONDITIONS.filter((c) => c !== 'charmed')) await dispatch(dm, { type: 'addCondition', combatantId: hexed, condition })
+    await zoomTo(dm, 4, HEXED)
+    await dm.waitForTimeout(400)
+    if (shots) await dm.screenshot({ path: `${shots}/symbols.png` })
+    const names = await dm.evaluate(() => window.__tokenLayer!.inspect().icons[1].map((icon) => icon.split(':')[0]))
+    const picture = await canvasPicture(dm, dm)
+    const seen: string[] = []
+    for (const [i, name] of names.entries()) {
+      const { x, y, d } = await iconOn(dm, 1, i)
+      const [left, top, size] = [Math.round(x - 0.33 * d), Math.round(y - 0.33 * d), Math.round(0.66 * d)]
+      const inside = left > picture.clip.x && top > picture.clip.y && left + size < picture.clip.x + picture.clip.width && top + size < picture.clip.y + picture.clip.height
+      if (name === 'Hexed' || !inside) continue
+      const [path] = readFileSync(join(__dirname, `../src/renderer/src/assets/condition-icons/${name}.svg`), 'utf8').match(/<path[^>]*>/)!
+      const art = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="${size}" height="${size}"><g fill="#fff">${path}</g></svg>`)}`
+      const page = await pagePicture(dm, dm, { text: '', style: `padding: 0; width: ${size}px; height: ${size}px; background: #1e1e2e url('${art}')` })
+      const off = page.where((rgb, px, py) => Math.abs(rgb[1] - picture.at(left + px, top + py)[1]) > 160)
+      expect.soft(off.length / size ** 2, `${name}: the share of it that is light in one and dark in the other`).toBeLessThan(0.01)
+      seen.push(name)
+    }
+    expect(seen.length).toBeGreaterThan(8)
+  }))
 
 for (const scale of [1, 1.5])
   test(`Wounds on a Token drawn large are sharp and stay inside its band, at ${scale * 100}%`, { tag: '@local' }, () =>

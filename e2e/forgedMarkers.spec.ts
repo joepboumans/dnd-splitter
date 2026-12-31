@@ -338,20 +338,20 @@ test('the rings round a Token are whole: nothing under them shows where a circle
     await fight(dm, player, sentArrived, tokens.map((at) => ({ at })))
     // Out from the middle of a Large Token on the DM View, well inside each ring's own colour (see `markRings`).
     const rings = [
-      { label: 'hpRing', from: 77, to: 80, colour: '#3ccf5a', of: tokens },
+      { label: 'hp', from: 77, to: 80, colour: '#3ccf5a', of: tokens },
       { label: 'concentrating', from: 88, to: 101, colour: '#24489a', of: tokens },
       { label: 'turn', from: 112, to: 116, colour: '#f9e2af', of: tokens.slice(0, 1) },
     ]
-    // Each ring by itself, as graphics cards then show a gap most often, and turned, which brings its start to other pixels.
-    for (const { label, from, to, colour, of } of rings)
-      for (const turn of [0, 0.225, 0.236, 0.247, 0.258, 0.269]) {
-        await dm.evaluate(([label, turn]) => {
-          for (const token of window.__tokenLayer!.view.children)
-            for (const part of token.children) {
-              part.visible = part.label === label
-              if (part.visible) part.rotation = turn as number
-            }
-        }, [label, turn])
+    // By themselves, and turned, which brings where they start to other pixels.
+    for (const turn of [0, 0.225, 0.236, 0.247, 0.258, 0.269]) {
+      await dm.evaluate((turn) => {
+        for (const token of window.__tokenLayer!.view.children)
+          for (const part of token.children) {
+            part.visible = part.label.startsWith('rings:')
+            if (part.visible) part.rotation = turn
+          }
+      }, turn)
+      for (const { label, from, to, colour, of } of rings)
         for (const [i, token] of of.entries()) {
           const seen = await near(dm, dm, token, 125)
           const start = seen.points.filter((p) => {
@@ -362,5 +362,5 @@ test('the rings round a Token are whole: nothing under them shows where a circle
           expect(start.length, `${label} of Token ${i + 1}`).toBeGreaterThan(20)
           expect.soft(start.map(seen.at).filter((p) => !is(p, colour, 6)), `${label} of Token ${i + 1} turned ${turn}`).toEqual([])
         }
-      }
+    }
   }))
