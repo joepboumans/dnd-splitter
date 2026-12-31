@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import type { Command, FogEdge, Point } from '../src/core/types'
 import { openAreas, openFile, openTableViewSettings, readUnsent } from './dmPanels'
 import { followSends, mapFit, showTableViewWindow, unsent, windowFor, withApp } from './electronApp'
-import { pixelsAt, playerRow } from './pixels'
+import { canvasPicture, dispatch as dispatchTo, onScreen, pixelsAt, playerRow } from './pixels'
 import { solidPng } from './pngFixture'
 
 // 30 x 20 Squares of 70 px. The Map is pale so the dark Fog, its wisps included, is told apart from it by brightness.
@@ -273,6 +273,55 @@ test('the Map edge has no Fog Edge, also where a room meets it inside the Shape 
     expect(Math.min(...(await greens(edge(4, 560, 840)))), 'the Clearing at the Map edge').toBeGreaterThanOrEqual(MAP_AT_LEAST)
     expect(Math.max(...(await greens(edge(-4, 440, 960)))), 'past the Map edge').toBeLessThanOrEqual(FOG_AT_MOST)
   }))
+
+for (const scale of [1, 1.5])
+  test(`wherever in a pixel the Map edge falls, players see no hidden Map along it, nor Fog over what is revealed up to it, at ${scale * 100}%`, () =>
+    withApp(async (app, dm) => {
+      await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Green' }), [...solidPng(700, 700, [0, 255, 0])])
+      const box = (x: number, y: number, width: number, height: number) => polygon([{ x, y }, { x: x + width, y }, { x: x + width, y: y + height }, { x, y: y + height }])
+      // Two halls that cross in the middle of the Map.
+      const halls = await dispatchTo(dm, { type: 'addArea', name: 'Halls', shapes: [box(280, 0, 140, 700), box(0, 280, 700, 140)] })
+      await dispatchTo(dm, { type: 'setRevealed', areaIds: [halls], revealed: true })
+      await dispatchTo(dm, { type: 'setBackdropColour', colour: '#0000ff' })
+      await dispatchTo(dm, { type: 'fitTableViewRectToMap' })
+      await showTableViewWindow(dm)
+      const player = await windowFor(app, 'player.html')
+      const sent = await followSends(app, player)
+      const around = await dispatchTo(dm, { type: 'addArea', name: 'Around', inverse: true, shapes: [box(0, 0, 700, 700)] })
+      await dispatchTo(dm, { type: 'setRevealed', areaIds: [around], revealed: true })
+      for (const past of ['the Backdrop', 'nothing']) {
+        if (past === 'nothing') await dispatchTo(dm, { type: 'removeArea', areaId: around })
+        /** The least of a pixel the Map covered in part, by side. */
+        const least = { left: 1, right: 1, top: 1, bottom: 1 }
+        let perMapPx = 1
+        // The whole Map is as high as the window, so its top and its bottom come into view one after the other. Each time a quarter of a pixel further.
+        for (const y of [250, 450])
+          for (const off of [0, 0.25, 0.5, 0.75]) {
+            await dispatchTo(dm, { type: 'centreTableViewRect', centre: { x: 350 + off / perMapPx, y: y + off / perMapPx } })
+            await dispatchTo(dm, { type: 'send' })
+            await sent()
+            const [from, to] = (await onScreen(player, [{ x: 0, y: 0 }, { x: 700, y: 700 }])).map((p) => ({ x: p.x * scale, y: p.y * scale }))
+            perMapPx = (to.x - from.x) / 700
+            const picture = await canvasPicture(player, dm)
+            const inHall = (v: number, start: number) => Math.abs(v + 0.5 - start - 350 * perMapPx) < 70 * perMapPx + 1.5
+            const at = `${past} past the Map, from ${from.x}, ${from.y} to ${to.x}, ${to.y}`
+            // The mist is as good as grey.
+            expect(picture.where(([r, g], x, y) => g > r + 20 && !inHall(x, from.x) && !inHall(y, from.y)).length, `${at}: pixels of hidden Map`).toBe(0)
+            // In the middle of a hall, across the Map edge: only the Map and the Backdrop, neither of which has any red.
+            const middle = [from.x + 350 * perMapPx, from.y + 350 * perMapPx].map(Math.floor)
+            const sides = { left: from.x, right: to.x, top: from.y, bottom: to.y }
+            for (const [side, edge] of Object.entries(sides) as [keyof typeof sides, number][]) {
+              const across = side === 'left' || side === 'right'
+              if (edge < 3 || edge > (across ? picture.clip.width : picture.clip.height) - 3) continue
+              const seen = [-2, -1, 0, 1, 2].map((by) => (across ? picture.at(Math.floor(edge) + by, middle[1]) : picture.at(middle[0], Math.floor(edge) + by)))
+              expect(seen.every(([r]) => r < 3), `${at}: ${side} end of a hall, ${JSON.stringify(seen)}`).toBe(true)
+              const part = side === 'right' || side === 'bottom' ? edge - Math.floor(edge) : Math.ceil(edge) - edge
+              if (part > 0.13) least[side] = Math.min(least[side], part)
+            }
+          }
+        for (const [side, part] of Object.entries(least)) expect(part, `the least of a pixel the Map covered at its ${side} edge`).toBeLessThan(0.45)
+      }
+    }, undefined, { scale }))
 
 test('Curling mist moves on the Table View window unless its speed is 0, and never on the DM View', () =>
   withApp(async (app, dm) => {

@@ -565,7 +565,7 @@ export class FogLayer {
       this.pastMapEdge.visible = this.revealsOutside[k]
       this.renderMaskScene(matrix, clip)
     }
-    this.fog.setClips(this.clips.map((c) => c.source), matrix.clone().scale(resolution, resolution))
+    this.fog.setClips(this.clips.map((c) => c.source), matrix.clone().scale(resolution, resolution), !!this.mist)
   }
 
   private drawMask({ rect, scale }: FieldOn, target: RenderTexture): RenderTexture {
