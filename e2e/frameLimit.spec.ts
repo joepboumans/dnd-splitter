@@ -111,16 +111,17 @@ for (const scale of [1, 1.5, 1.75])
       await importMap(dm)
       await revealedHall(dm)
       const at = await mapPoint(dm, 350, 270)
-      /** The slanting edge of the Hall, which goes with the mouse. */
-      const edge = () => canvasPicture(dm, dm, { x: Math.round((at.x - 40) * scale), y: Math.round((at.y - 40) * scale), width: 80 * scale, height: 80 * scale })
+      /** The slanting edge of the Hall, which goes with the mouse; or as many pixels beside it. */
+      const edge = (right = 0, down = 0) => canvasPicture(dm, dm, { x: Math.round((at.x - 40) * scale) + right, y: Math.round((at.y - 40) * scale) + down, width: 80 * scale, height: 80 * scale })
       const before = await edge()
+      const onePixelOff = Math.min(differ(await edge(1), before), differ(await edge(0, 1), before))
       const width = await dm.evaluate(() => innerWidth)
       const panned = async (dx: number, dy: number) => {
         await pan(dm, dx, dy, 1)
         at.x += dx
         at.y += dy
-        // A pixel off is one for each pixel along the edge. Without a graphics card the line on it is smoothed a little otherwise.
-        if (at.x + 40 < width) expect(differ(await edge(), before), `pixels that changed, with the edge at ${Math.round(at.x)} of ${width}`).toBeLessThan(40)
+        // Without a graphics card the line on it is smoothed a little otherwise, the more so with display scaling.
+        if (at.x + 40 < width) expect(differ(await edge(), before), `pixels that changed, of ${onePixelOff} when it is one off, with the edge at ${Math.round(at.x)} of ${width}`).toBeLessThan(onePixelOff / 4)
       }
       await panned(-120, 60)
       await panned(-200, 60)
@@ -176,7 +177,11 @@ async function dragMarker(dm: Page, player: Page) {
     while (!over) await dm.mouse.move(left.x + across * ((++step * 0.14) % 1), left.y)
     return something
   }
-  await during(expect.poll(marker).not.toEqual(from))
+  // Each frame: a look now and then can find it back where it was every time.
+  await during(player.waitForFunction(({ x, y }) => {
+    const { origin } = window.__playerModel!.effectMarkers[0]
+    return origin.x !== x || origin.y !== y
+  }, from))
   return during
 }
 
@@ -282,6 +287,8 @@ test('a Reveal, the health of a Token, the Grid and the Backdrop show at once wh
 for (const scale of [1, 1.5, 1.75])
   test(`a Table View window that a rounding makes a little off the shape of the Table Display draws no letterbox, at ${scale * 100}%`, () =>
     withApp(async (app, dm) => {
+      // The screen the tests run on need not have the shape of the windows below.
+      await dm.evaluate(() => window.dndSplitter.setResolutionOverride({ widthPx: 1920, heightPx: 1080 }))
       const player = await sentMap(app, dm)
       const win = await browserWindowShowing(app, 'player.html')
       /** The corners of a frame at a window size, with only the mist drifting. */
@@ -292,7 +299,10 @@ for (const scale of [1, 1.5, 1.75])
         return (await framesDrawn(player)).at(-1)!
       }
       const letterboxed = await corners(900, 700)
-      for (const [width, height] of [[800, 450], [914, 514], [1097, 617]]) expect(await corners(width, height), `${width}x${height}`).toBeLessThan(letterboxed)
+      for (const [width, height] of [[800, 450], [914, 514], [1097, 617]]) {
+        const drawn = await corners(width, height)
+        expect(drawn, `${width}x${height}, which came out as ${await player.evaluate(() => `${innerWidth}x${innerHeight}`)}`).toBeLessThan(letterboxed)
+      }
     }, undefined, { maxFps: 0, scale }))
 
 test('the Map stays on the graphics card however long only an Effect Marker over it moves', () =>

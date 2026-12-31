@@ -222,8 +222,8 @@ async function liesOver(dm: Page, other: Locator) {
 
 test('the graph lies over the Map, On this Map and the Vault, and under what is unsent, messages, Settings, File and dialogs', () =>
   withApp(async (app, dm) => {
-    // So low that the pop-ups under the Dock reach it.
-    await setTable(app, dm, [1000, 600], [], [])
+    // So low that the pop-ups under the Dock reach it, File too, which is the shortest.
+    await setTable(app, dm, [1000, 520], [], [])
     for (let i = 1; i <= 30; i++) await dispatch(dm, { type: 'addArea', name: `Room ${i}`, shapes: [{ kind: 'rectangle', from: { x: 10 * i, y: 100 }, to: { x: 10 * i + 50, y: 200 } }] })
     await dm.keyboard.press('F7')
     expect(await liesOver(dm, dm.locator('.map-host canvas')), 'over the Map').toBe(true)
