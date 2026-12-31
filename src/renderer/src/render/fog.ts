@@ -55,9 +55,10 @@ const PAD_SQUARES = 2
  * Fog over everything that is not a revealed Area or a Clearing (`setClearings`). On the Table View window it is opaque
  * animated mist that fades out over about a second on reveal; on the DM View it is a still, translucent tint.
  *
- * Past the Map edge nothing is drawn, except where an Inverse Area reaches: there the Backdrop (`backdrop`, which goes
- * under the Map) shows its colour and the Grid, under Fog while that Area is hidden. That part is drawn over an extent
- * around the Map (`setExtent`) with distances of its own, so the Fog over the Map keeps its full resolution.
+ * Past the Map edge nothing is drawn, but for the players' Fog on the pixels the edge runs through, and except where an
+ * Inverse Area reaches: there the Backdrop (`backdrop`, which goes under the Map) shows its colour and the Grid, under
+ * Fog while that Area is hidden. That part is drawn over an extent around the Map (`setExtent`) with distances of its
+ * own, so the Fog over the Map keeps its full resolution.
  *
  * The Fog Edge (`setFogEdge`, ADR-0035) is drawn from how far each point is from the nearest one not revealed. Those
  * distances are only worked out when what is revealed changes. The Map edge has none: no distance counts from there.
@@ -442,6 +443,11 @@ export class FogLayer {
     this.showOutside()
   }
 
+  /** Whether this is the Fog on the Table View window: mist, which hides the Map to the pixel. */
+  private get forPlayers(): boolean {
+    return !!this.mist
+  }
+
   /** Whether mist is shown, which looks different each moment; there is none before the first Send. */
   get drifting(): boolean {
     return !!this.mist && this.view.visible && !!this.view.parent?.visible
@@ -462,7 +468,7 @@ export class FogLayer {
    */
   private redraw(backdropToo = false) {
     this.changed = true
-    if (backdropToo || !this.mist) this.underChanged = true
+    if (backdropToo || !this.forPlayers) this.underChanged = true
   }
 
   /** Whether an Area is still fading open. */
@@ -546,7 +552,7 @@ export class FogLayer {
   private drawClips() {
     const { screen, resolution } = this.renderer
     const matrix = this.view.getGlobalTransform(new Matrix(), false)
-    const margin = this.mist ? 0 : CLIP_MARGIN
+    const margin = this.forPlayers ? 0 : CLIP_MARGIN
     const [width, height] = [screen.width + 2 * margin, screen.height + 2 * margin]
     const size = [width, height].map((v) => Math.round(v * resolution))
     const [first] = this.clips
@@ -565,7 +571,7 @@ export class FogLayer {
       this.pastMapEdge.visible = this.revealsOutside[k]
       this.renderMaskScene(matrix, clip)
     }
-    this.fog.setClips(this.clips.map((c) => c.source), matrix.clone().scale(resolution, resolution), !!this.mist)
+    this.fog.setClips(this.clips.map((c) => c.source), matrix.clone().scale(resolution, resolution), this.forPlayers)
   }
 
   private drawMask({ rect, scale }: FieldOn, target: RenderTexture): RenderTexture {

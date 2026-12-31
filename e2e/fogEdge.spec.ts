@@ -307,6 +307,18 @@ for (const scale of [1, 1.5])
             const at = `${past} past the Map, from ${from.x}, ${from.y} to ${to.x}, ${to.y}`
             // The mist is as good as grey.
             expect(picture.where(([r, g], x, y) => g > r + 20 && !inHall(x, from.x) && !inHall(y, from.y)).length, `${at}: pixels of hidden Map`).toBe(0)
+            if (past === 'nothing') {
+              // Half of a Grid line on the Map edge lies past it.
+              const withGrid = async (visible: boolean) => {
+                await dispatchTo(dm, { type: 'setGridOverlay', screen: 'player', visible })
+                await dispatchTo(dm, { type: 'send' })
+                await sent()
+              }
+              await withGrid(true)
+              const grid = await canvasPicture(player, dm)
+              await withGrid(false)
+              expect(grid.where((rgb, x, y) => Math.max(...rgb) > 3 && Math.max(...picture.at(x, y)) <= 3 && !inHall(x, from.x) && !inHall(y, from.y)).length, `${at}: pixels of the Grid past the Fog`).toBe(0)
+            }
             // In the middle of a hall, across the Map edge: only the Map and the Backdrop, neither of which has any red.
             const middle = [from.x + 350 * perMapPx, from.y + 350 * perMapPx].map(Math.floor)
             const sides = { left: from.x, right: to.x, top: from.y, bottom: to.y }
@@ -316,9 +328,11 @@ for (const scale of [1, 1.5])
               const seen = [-2, -1, 0, 1, 2].map((by) => (across ? picture.at(Math.floor(edge) + by, middle[1]) : picture.at(middle[0], Math.floor(edge) + by)))
               expect(seen.every(([r]) => r < 3), `${at}: ${side} end of a hall, ${JSON.stringify(seen)}`).toBe(true)
               const part = side === 'right' || side === 'bottom' ? edge - Math.floor(edge) : Math.ceil(edge) - edge
+              // Less of the Map than an eighth of a pixel need not be drawn at all.
               if (part > 0.13) least[side] = Math.min(least[side], part)
             }
           }
+        // Under half of a pixel its middle is past the Map edge, which is what this is about.
         for (const [side, part] of Object.entries(least)) expect(part, `the least of a pixel the Map covered at its ${side} edge`).toBeLessThan(0.45)
       }
     }, undefined, { scale }))

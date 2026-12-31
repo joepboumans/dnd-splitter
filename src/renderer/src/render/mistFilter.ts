@@ -63,6 +63,8 @@ export class MistFilter extends Filter {
     super({
       // Pixel for pixel, also on a screen with more than one to a CSS pixel, so the Fog does not bleed out when enlarged.
       resolution: 'inherit',
+      // The Fog goes on past the Map edge for up to this many pixels (`FogEdgeShader.setClips`), of which Pixi does not know.
+      padding: 2,
       // At Pixi's default, mediump, GPUs that honour it (16-bit floats) cannot tell pixels next to each other apart.
       glProgram: GlProgram.from({ vertex: defaultFilterVert, fragment, name: 'mist-filter', preferredFragmentPrecision: 'highp' }),
       resources: { uMist: mist.source },
