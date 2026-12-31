@@ -190,10 +190,11 @@ export class TurnOrderStrip {
 
   /**
    * Shows `strip` (or nothing while there is no Combat) on its edge of `box`, the Table Display's rectangle in CSS
-   * pixels; `scale` is CSS pixels per Table Display pixel, and `inchPx` Table Display pixels per inch (Table Scale).
+   * pixels; `scale` is CSS pixels per Table Display pixel, `inchPx` Table Display pixels per inch (Table Scale), and
+   * `resolution` screen pixels per CSS pixel.
    */
-  draw(strip: TurnOrderStripView | null, box: Box, scale: number, inchPx: number) {
-    this.last = [strip, box, scale, inchPx]
+  draw(strip: TurnOrderStripView | null, box: Box, scale: number, inchPx: number, resolution: number) {
+    this.last = [strip, box, scale, inchPx, resolution]
     this.root.hidden = !strip
     this.icons.keepOnly(strip ? strip.combatants.flatMap((c) => c.conditions.flatMap((k) => (k.icon ? [k.icon] : []))) : [])
     if (!strip) {
@@ -214,15 +215,19 @@ export class TurnOrderStrip {
       size: strip.size,
     })
     this.root.classList.toggle('flipped', strip.flipped)
-    const px = (v: number) => `${v * scale}px`
+    // On whole pixels of the screen: the browser draws the Strip as one picture and turns that, which smears every letter
+    // over two pixels when it lands between them.
+    const whole = (v: number) => Math.round(v * resolution) / resolution
+    const px = (v: number) => `${whole(v * scale)}px`
     const { depth, shown } = hand.card
     const { turned } = hand
     const textPx = TEXT_IN * inchPx * strip.size
+    const [left, top, right, bottom] = [box.left, box.top, box.left + box.width, box.top + box.height].map(whole)
     Object.assign(this.root.style, {
       width: px(length),
       height: px(depth),
-      fontSize: px(textPx),
-      transform: `translate(${box.left}px, ${box.top}px) ${edgeTransform(strip.edge, box.width, box.height, depth * scale)}`,
+      fontSize: `${textPx * scale}px`,
+      transform: `translate(${left}px, ${top}px) ${edgeTransform(strip.edge, right - left, bottom - top, whole(depth * scale))}`,
     })
     this.root.style.setProperty('--turn', mapColour('map-turn'))
     this.root.style.setProperty('--turn-ink', nameColour(mapColour('map-turn')))
@@ -231,13 +236,15 @@ export class TurnOrderStrip {
     // Laid out as if on the bottom edge: the rest of a card than `out` is past the strip's bottom, off the screen. Its
     // face is the part on the screen, so flipped text too stays clear of the edge.
     const place = (card: HTMLElement, cardFace: HTMLElement, { start, width, out, z, turned = false }: { start: number; width: number; out: number; z: number; turned?: boolean }) => {
-      Object.assign(card.style, { left: px(start), height: px(depth), top: px(depth - out) })
-      card.style.setProperty('--width', px(width))
+      // To where its end is rounded, so that the next card starts right there.
+      const along = `${whole((start + width) * scale) - whole(start * scale)}px`
+      Object.assign(card.style, { left: px(start), height: px(depth), top: `${whole(depth * scale) - whole(out * scale)}px` })
+      card.style.setProperty('--width', along)
       card.style.setProperty('--z', String(z))
       cardFace.classList.toggle('turned', turned)
       // Turned, the face is as wide as the card stands out and as high as the card is wide, a quarter turn about its corner.
-      const turn = strip.flipped ? `translateX(${px(width)}) rotate(90deg)` : `translateY(${px(out)}) rotate(-90deg)`
-      Object.assign(cardFace.style, turned ? { width: px(out), height: px(width), transform: turn } : { width: '', height: px(out), transform: strip.flipped ? 'rotate(180deg)' : '' })
+      const turn = strip.flipped ? `translateX(${along}) rotate(90deg)` : `translateY(${px(out)}) rotate(-90deg)`
+      Object.assign(cardFace.style, turned ? { width: px(out), height: along, transform: turn } : { width: '', height: px(out), transform: strip.flipped ? 'rotate(180deg)' : '' })
     }
     this.round.style.setProperty('--covered', px(hand.round.covered))
     place(this.round, this.roundFace, { ...hand.round, out: hand.round.shown, z: 0 })

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { openTableViewSettings, selectedDetails } from './dmPanels'
-import { pickTheme, showTableViewWindow, startCombat, windowFor, withApp, settled } from './electronApp'
+import { pickTheme, showTableViewWindow, startCombat, tableViewBrowserWindow, windowFor, withApp, settled } from './electronApp'
 import { coloursIn, dispatch, hex, is, pixelsAt, rgb, rgba } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -178,7 +178,8 @@ for (const [map, ground] of [['light', [238, 232, 214]], ['dark', [24, 22, 28]]]
       const { player, card } = await everyKind(app, dm, ground)
       const before = await box(card('Ogre'))
       await dispatch(dm, { type: 'setDisplay', stripSize: 3 })
-      await expect.poll(async () => (await box(card('Ogre'))).height).toBeCloseTo(before.height * 3, 0)
+      // Both are whole pixels.
+      await expect.poll(async () => Math.abs((await box(card('Ogre'))).height - before.height * 3)).toBeLessThanOrEqual(2)
       await settled(player)
       if (shots) await player.screenshot({ path: `${shots}/strip-edges-${map}.png` })
 
@@ -928,14 +929,15 @@ for (const { edge, flipped, upright, turned } of FACINGS) {
         expect(await out(name), name).toBeCloseTo(1.15 / 1.5, 1)
         expect(await out(name), name).toBeGreaterThan(0.72)
         for (const [other, b] of boxes) if (other !== name) expect(apart(boxes.get(name)!, b), `${name} and ${other}`).toBeGreaterThan(-0.5)
-        expect(boxes.get(name)![along], name).toBeCloseTo(boxes.get(waiting[0])![along], 0)
+        // Each a whole number of pixels, so one can be a pixel wider than another.
+        expect(Math.abs(boxes.get(name)![along] - boxes.get(waiting[0])![along]), name).toBeLessThanOrEqual(1)
         // All that is written is on what shows of its card.
         const seen = await insideDisplay(player, boxes.get(name)!)
         for (const part of await card(name).locator('.name, .health, .condition, .chip, .health-part').all()) expect(within(await box(part), seen), `${name}: ${await part.getAttribute('class')}`).toBe(true)
       }
       // The card taking its turn is upright, whole and as wide as before; the Round card is as it was.
       expect(await runs(card('Ogre').locator('.name'))).toBe(upright)
-      expect(boxes.get('Ogre')![along]).toBeCloseTo(whole[along], 0)
+      expect(Math.abs(boxes.get('Ogre')![along] - whole[along])).toBeLessThanOrEqual(1)
       expect(await out('Ogre')).toBeCloseTo(1, 1)
       expect(await runs(player.locator('.turn-order-strip .round .face'))).toBe(upright)
 
@@ -985,6 +987,78 @@ for (const { edge, flipped, upright, turned } of FACINGS) {
       await isUpright()
     }))
 }
+
+for (const scale of [1, 1.5])
+  test(`the cards lie on the pixels of the screen on every edge, upright, turned and flipped, so nothing on them is smeared, at ${scale * 100}%`, () =>
+    withApp(async (app, dm) => {
+      const { player, cards } = await goblinFight(app, dm, 5)
+      await (await tableViewBrowserWindow(app)).evaluate((w, scale) => w!.setContentSize(Math.round(1100 / scale), Math.round(700 / scale)), scale)
+      const size = () => player.evaluate(() => [innerWidth * devicePixelRatio, innerHeight * devicePixelRatio].map(Math.round))
+      // With display scaling it can come out a few pixels larger.
+      await expect.poll(async () => Math.abs((await size())[0] - 1100)).toBeLessThan(5)
+      const [width, height] = await size()
+      // The Table Display starts halfway through a pixel of the window, and a card stands out a third of a pixel more than 130.
+      const display = { widthPx: width, heightPx: height - 61 }
+      await dm.evaluate((display) => window.dndSplitter.setResolutionOverride(display), display)
+      await dispatch(dm, { type: 'setDisplay', diagonalCm: (Math.hypot(display.widthPx, display.heightPx) * 1.5 * 2.54) / 130.3 })
+
+      /** Pixels of the screen, clear of all that is written: across the last card, from its health into its side's colour, and along the whole hand. */
+      const lines = () =>
+        player.evaluate(() => {
+          type Axis = 'x' | 'y'
+          const box = (el: Element) => {
+            const { left, top, right, bottom } = el.getBoundingClientRect()
+            return { x: [left, right].map((v) => v * devicePixelRatio), y: [top, bottom].map((v) => v * devicePixelRatio) }
+          }
+          const middle = ([from, to]: number[]) => (from + to) / 2
+          const line = (axis: Axis, ends: number[], at: number) => {
+            const [from, to] = [Math.floor(Math.min(...ends)), Math.floor(Math.max(...ends))]
+            return Array.from({ length: to - from }, (_, i) => (axis === 'x' ? { x: from + i, y: Math.floor(at) } : { x: Math.floor(at), y: from + i }))
+          }
+          const card = [...document.querySelectorAll('.turn-order-strip li')].at(-1)!
+          const [face, name, health, word] = ['.face', '.name-row', '.health-part', '.name'].map((c) => box(card.querySelector(c)!))
+          /** A share of the way from what is nearest to `to` in `range` to what is furthest from it. */
+          const away = (range: number[], to: number[], share: number) => {
+            const [near, far] = [...range].sort((a, b) => Math.abs(a - middle(to)) - Math.abs(b - middle(to)))
+            return near + share * (far - near)
+          }
+          const strip = box(document.querySelector('.turn-order-strip ol')!)
+          const [along, across]: Axis[] = strip.x[1] - strip.x[0] > strip.y[1] - strip.y[0] ? ['x', 'y'] : ['y', 'x']
+          // On an upright card the health lies past the name as seen from the edge, on a turned one beside it.
+          const [to, text]: Axis[] = card.querySelector('.turned') ? [along, across] : [across, along]
+          const bare = away(face[text], word[text], 0.9)
+          return { card: line(to, [middle(health[to]), middle(name[to])], bare), hand: line(along, strip[along], text === across ? bare : away(health[across], name[across], 0.75)) }
+        })
+      const [side, health, ink, light] = [SIDE.npc, HEALTH.Healthy, NEAR_BLACK, '#f4f1ea']
+      const solid = (pixel: number[], ...colours: string[]) => colours.some((c) => is(pixel, c, 3))
+      for (const count of [5, 14]) {
+        if (count > 5) {
+          const tokenIds: string[] = []
+          for (let i = 5; i < count; i++) tokenIds.push(await dispatch(dm, { type: 'addToken', statBlock: { ...fighter('Goblin'), size: 'small', hp: 7 }, at: square(i) }))
+          await dispatch(dm, { type: 'addToCombat', tokenIds })
+          await dispatch(dm, { type: 'send' })
+          await expect(cards).toHaveCount(count)
+        }
+        for (const stripFlipped of [false, true]) {
+          for (const stripEdge of ['left', 'right', 'top', 'bottom'] as const) {
+            await dispatch(dm, { type: 'setDisplay', stripEdge, stripFlipped })
+            await expect(cards.last().locator('.turned')).toHaveCount(count > 5 ? 1 : 0)
+            await settled(player)
+            const at = `${count} cards on the ${stripEdge} edge${stripFlipped ? ', flipped' : ''}`
+            if (shots) await player.screenshot({ path: `${shots}/strip-pixels-${scale}-${at}.png` })
+            const { card, hand } = await lines()
+            const pixels = await pixelsAt(player, dm, [...card, ...hand])
+            const across = pixels.slice(0, card.length)
+            expect(solid(across[0], health, side) && solid(across.at(-1)!, health, side), `${at}: from ${hex(across[0])} to ${hex(across.at(-1)!)}`).toBe(true)
+            expect(across.filter((p) => !solid(p, side, health, ink)).map(hex), `${at}: colours that are neither the health, the line nor the side`).toEqual([])
+            // Beside the light edge of each waiting card is its health or its side, and no shade between the two.
+            const along = pixels.slice(card.length)
+            const sharp = along.filter((p, i) => solid(p, light) && [along[i - 1], along[i + 1]].some((next) => next && solid(next, side, health)))
+            expect(sharp.length, `${at}: cards with a sharp edge`).toBeGreaterThanOrEqual(count - 1)
+          }
+        }
+      }
+    }, undefined, { scale }))
 
 test('on a fuller Strip the health word goes and its colour stays, and on the fullest the cards furthest from the turn pile up', () =>
   withApp(async (app, dm) => {
@@ -1200,7 +1274,8 @@ test('with 22 Combatants, the whole hand stays on the edge in turn order: narrow
     expect(share).toBeLessThan(width / 2)
     for (const [i, b] of boxes.entries()) {
       expect(b.width).toBeCloseTo(depth, 0)
-      if (i !== 8) expect(b.height).toBeCloseTo(share, 0)
+      // Each a whole number of pixels, so one can be a pixel wider than another.
+      if (i !== 8) expect(Math.abs(b.height - share)).toBeLessThanOrEqual(1)
     }
     // The active card shows in full; of every other card 1.15 of 1.5 in does.
     boxes.forEach((b, i) => {
@@ -1208,13 +1283,14 @@ test('with 22 Combatants, the whole hand stays on the edge in turn order: narrow
         expect(b.x).toBeGreaterThanOrEqual(edge - 1)
         expect(b.x + b.width).toBeCloseTo(edge + depth, 0)
       } else {
-        expect(b.x).toBeCloseTo(edge - (depth * 0.35) / 1.5, 0)
+        // To a whole pixel, and so is the depth.
+        expect(Math.abs(b.x - edge + (depth * 0.35) / 1.5)).toBeLessThan(1)
       }
     })
     // In turn order along the edge, each where the one before it ends.
     for (let i = 1; i < boxes.length; i++) expect(Math.abs(boxes[i].y - boxes[i - 1].y - boxes[i - 1].height), `card ${i + 1}`).toBeLessThan(1)
     expect(boxes[0].y).toBeGreaterThanOrEqual(-1)
-    expect(boxes[21].y + share).toBeLessThanOrEqual(screen.height + 1)
+    expect(boxes[21].y + boxes[21].height).toBeLessThanOrEqual(screen.height + 1)
     // The active card is drawn on top of every other.
     const z = await cards.evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).zIndex)))
     expect(Math.max(...z)).toBe(z[8])

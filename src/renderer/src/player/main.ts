@@ -106,14 +106,14 @@ async function start() {
   }
 
   function stripDrawing(): Parameters<TurnOrderStrip['draw']> {
-    if (!model) return [null, { left: 0, top: 0, width: 0, height: 0 }, 1, 1]
+    if (!model) return [null, { left: 0, top: 0, width: 0, height: 0 }, 1, 1, 1]
     const { display } = model
     const fit = playerFit(app.screen, display)
     const width = display.widthPx * fit
     const height = display.heightPx * fit
     const box: Box = { left: (app.screen.width - width) / 2, top: (app.screen.height - height) / 2, width, height }
     // Sized in inches at Table Scale, whatever the Table Zoom.
-    return [model.combat, box, fit, pixelsPerInch(display)]
+    return [model.combat, box, fit, pixelsPerInch(display), window.devicePixelRatio]
   }
 
   function layout() {
