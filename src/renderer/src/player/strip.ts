@@ -203,8 +203,15 @@ export class TurnOrderStrip {
       this.flashes.draw(null, () => undefined)
       return
     }
+    // On whole pixels of the screen: the browser draws the Strip as one picture and turns that, which smears every letter
+    // over two pixels when it lands between them.
+    const whole = (v: number) => Math.round(v * resolution) / resolution
+    const px = (v: number) => `${whole(v * scale)}px`
+    // Also over the pixels the Table Display covers in part, or the Map would show there beside the Strip; but not over one that only a rounding reaches.
+    const [left, top] = [box.left, box.top].map((v) => Math.floor(v * resolution + 0.01) / resolution)
+    const [right, bottom] = [box.left + box.width, box.top + box.height].map((v) => Math.ceil(v * resolution - 0.01) / resolution)
     const horizontal = strip.edge === 'top' || strip.edge === 'bottom'
-    const length = (horizontal ? box.width : box.height) / scale
+    const length = (horizontal ? right - left : bottom - top) / scale
     const stripCardList = stripCards(strip)
     const hand = handLayout({
       count: stripCardList.length,
@@ -215,14 +222,9 @@ export class TurnOrderStrip {
       size: strip.size,
     })
     this.root.classList.toggle('flipped', strip.flipped)
-    // On whole pixels of the screen: the browser draws the Strip as one picture and turns that, which smears every letter
-    // over two pixels when it lands between them.
-    const whole = (v: number) => Math.round(v * resolution) / resolution
-    const px = (v: number) => `${whole(v * scale)}px`
     const { depth, shown } = hand.card
     const { turned } = hand
     const textPx = TEXT_IN * inchPx * strip.size
-    const [left, top, right, bottom] = [box.left, box.top, box.left + box.width, box.top + box.height].map(whole)
     Object.assign(this.root.style, {
       width: px(length),
       height: px(depth),
@@ -237,14 +239,14 @@ export class TurnOrderStrip {
     // face is the part on the screen, so flipped text too stays clear of the edge.
     const place = (card: HTMLElement, cardFace: HTMLElement, { start, width, out, z, turned = false }: { start: number; width: number; out: number; z: number; turned?: boolean }) => {
       // To where its end is rounded, so that the next card starts right there.
-      const along = `${whole((start + width) * scale) - whole(start * scale)}px`
+      const widthPx = `${whole((start + width) * scale) - whole(start * scale)}px`
       Object.assign(card.style, { left: px(start), height: px(depth), top: `${whole(depth * scale) - whole(out * scale)}px` })
-      card.style.setProperty('--width', along)
+      card.style.setProperty('--width', widthPx)
       card.style.setProperty('--z', String(z))
       cardFace.classList.toggle('turned', turned)
       // Turned, the face is as wide as the card stands out and as high as the card is wide, a quarter turn about its corner.
-      const turn = strip.flipped ? `translateX(${along}) rotate(90deg)` : `translateY(${px(out)}) rotate(-90deg)`
-      Object.assign(cardFace.style, turned ? { width: px(out), height: along, transform: turn } : { width: '', height: px(out), transform: strip.flipped ? 'rotate(180deg)' : '' })
+      const turn = strip.flipped ? `translateX(${widthPx}) rotate(90deg)` : `translateY(${px(out)}) rotate(-90deg)`
+      Object.assign(cardFace.style, turned ? { width: px(out), height: widthPx, transform: turn } : { width: '', height: px(out), transform: strip.flipped ? 'rotate(180deg)' : '' })
     }
     this.round.style.setProperty('--covered', px(hand.round.covered))
     place(this.round, this.roundFace, { ...hand.round, out: hand.round.shown, z: 0 })

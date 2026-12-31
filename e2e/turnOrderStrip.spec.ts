@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { openTableViewSettings, selectedDetails } from './dmPanels'
-import { pickTheme, showTableViewWindow, startCombat, tableViewBrowserWindow, windowFor, withApp, settled } from './electronApp'
+import { pickTheme, resizeTableView, showTableViewWindow, startCombat, windowFor, withApp, settled } from './electronApp'
 import { coloursIn, dispatch, hex, is, pixelsAt, rgb, rgba } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -992,11 +992,8 @@ for (const scale of [1, 1.5])
   test(`the cards lie on the pixels of the screen on every edge, upright, turned and flipped, so nothing on them is smeared, at ${scale * 100}%`, () =>
     withApp(async (app, dm) => {
       const { player, cards } = await goblinFight(app, dm, 5)
-      await (await tableViewBrowserWindow(app)).evaluate((w, scale) => w!.setContentSize(Math.round(1100 / scale), Math.round(700 / scale)), scale)
-      const size = () => player.evaluate(() => [innerWidth * devicePixelRatio, innerHeight * devicePixelRatio].map(Math.round))
-      // With display scaling it can come out a few pixels larger.
-      await expect.poll(async () => Math.abs((await size())[0] - 1100)).toBeLessThan(5)
-      const [width, height] = await size()
+      await resizeTableView(app, player, Math.round(1100 / scale), Math.round(700 / scale))
+      const [width, height] = await player.evaluate(() => [innerWidth * devicePixelRatio, innerHeight * devicePixelRatio].map(Math.round))
       // The Table Display starts halfway through a pixel of the window, and a card stands out a third of a pixel more than 130.
       const display = { widthPx: width, heightPx: height - 61 }
       await dm.evaluate((display) => window.dndSplitter.setResolutionOverride(display), display)
@@ -1027,7 +1024,7 @@ for (const scale of [1, 1.5])
           // On an upright card the health lies past the name as seen from the edge, on a turned one beside it.
           const [to, text]: Axis[] = card.querySelector('.turned') ? [along, across] : [across, along]
           const bare = away(face[text], word[text], 0.9)
-          return { card: line(to, [middle(health[to]), middle(name[to])], bare), hand: line(along, strip[along], text === across ? bare : away(health[across], name[across], 0.75)) }
+          return { card: line(to, [middle(health[to]), middle(name[to])], bare), hand: line(along, strip[along], text === across ? bare : away(health[across], name[across], 0.75)), clear: Math.floor(to === 'x' ? middle(health.x) : bare) }
         })
       const [side, health, ink, light] = [SIDE.npc, HEALTH.Healthy, NEAR_BLACK, '#f4f1ea']
       const solid = (pixel: number[], ...colours: string[]) => colours.some((c) => is(pixel, c, 3))
@@ -1046,7 +1043,7 @@ for (const scale of [1, 1.5])
             await settled(player)
             const at = `${count} cards on the ${stripEdge} edge${stripFlipped ? ', flipped' : ''}`
             if (shots) await player.screenshot({ path: `${shots}/strip-pixels-${scale}-${at}.png` })
-            const { card, hand } = await lines()
+            const { card, hand, clear } = await lines()
             const pixels = await pixelsAt(player, dm, [...card, ...hand])
             const across = pixels.slice(0, card.length)
             expect(solid(across[0], health, side) && solid(across.at(-1)!, health, side), `${at}: from ${hex(across[0])} to ${hex(across.at(-1)!)}`).toBe(true)
@@ -1055,6 +1052,11 @@ for (const scale of [1, 1.5])
             const along = pixels.slice(card.length)
             const sharp = along.filter((p, i) => solid(p, light) && [along[i - 1], along[i + 1]].some((next) => next && solid(next, side, health)))
             expect(sharp.length, `${at}: cards with a sharp edge`).toBeGreaterThanOrEqual(count - 1)
+            if (stripEdge === 'left' || stripEdge === 'right') continue
+            // The Map does not show between the cards and the black bar beside the Table Display, though that ends halfway through a pixel.
+            const rows = stripEdge === 'top' ? [28, 29, 30, 31, 32] : [height - 29, height - 30, height - 31, height - 32, height - 33]
+            const beside = await pixelsAt(player, dm, rows.map((y) => ({ x: clear, y })))
+            expect(beside.map((p) => (Math.max(...p) <= 3 ? 'black' : solid(p, side, health, ink, light) ? 'card' : hex(p))), `${at}: across the end of the Table Display`).toEqual(['black', 'black', 'card', 'card', 'card'])
           }
         }
       }
@@ -1263,9 +1265,12 @@ test('with 22 Combatants, the whole hand stays on the edge in turn order: narrow
     const screen = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
     const boxes = await Promise.all((await cards.all()).map(box))
     // Its left edge is the window's only when their shapes match: a Windows title bar takes some of the height.
-    const edge = (await displayBox(player)).x
     await expect(player.locator('.turn-order-strip')).toHaveCSS('clip-path', /^inset\(-[\d.]+px 0px 0px\)$/)
-    expect((await box(player.locator('.turn-order-strip'))).x).toBeCloseTo(edge, 0)
+    const edge = (await box(player.locator('.turn-order-strip'))).x
+    // On the whole pixel the Table Display starts in.
+    const beside = (await displayBox(player)).x - edge
+    expect(beside).toBeGreaterThan(-0.1)
+    expect(beside).toBeLessThan(1)
     // On the left edge a card's depth runs across the screen, its width along the edge. The active card is a whole one,
     // 1.25 by 1.5 in; the others share what it leaves.
     const { width: depth, height: width } = boxes[8]
@@ -1310,8 +1315,9 @@ test('the DM sets "Strip size" to 2 and the Turn Order Strip grows on the Table 
     await size.getByRole('button', { name: '2×' }).click()
 
     // On the left edge a card's width runs down the screen and its depth across it: both double, and so does its text.
-    await expect.poll(async () => (await box(card)).height).toBeCloseTo(before.height * 2, 0)
-    expect((await box(card)).width).toBeCloseTo(before.width * 2, 0)
+    // Each to a whole pixel, along the edge at both its ends.
+    await expect.poll(async () => Math.abs((await box(card)).height - before.height * 2)).toBeLessThanOrEqual(2)
+    expect(Math.abs((await box(card)).width - before.width * 2)).toBeLessThanOrEqual(1)
     expect(await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(textBefore * 2, 1)
     await expect(size.getByRole('button', { name: '2×' })).toHaveAttribute('aria-pressed', 'true')
   }))

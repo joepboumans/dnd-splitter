@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { barePoint, browserWindowShowing, followSends, mapFollowed, mapPoint, openNarrowCombatTracker, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { barePoint, browserWindowShowing, followSends, mapFollowed, mapPoint, openNarrowCombatTracker, resizeTableView, showTableViewWindow, tableViewBrowserWindow, windowFor, withApp } from './electronApp'
 import { markersFullSize, mistClock, textureClock } from './clocks'
 import type { Point } from '../src/core/types'
 import { canvasPicture, dispatch, firstPictureAt, is, onScreen, pictureRound, type Picture } from './pixels'
@@ -276,6 +276,7 @@ test('a Reveal, the health of a Token, the Grid and the Backdrop show at once wh
         await see(onSend)
       }
       const during = await dragMarker(dm, player)
+      // Until what is under the marker stands still, which nothing tells: a change in the first frames would show without being noticed.
       await during(dm.waitForTimeout(300))
       await during(change(true))
       // And back, right after the drag.
@@ -288,14 +289,11 @@ for (const scale of [1, 1.5, 1.75])
   test(`a Table View window that a rounding makes a little off the shape of the Table Display draws no letterbox, at ${scale * 100}%`, () =>
     withApp(async (app, dm) => {
       const player = await sentMap(app, dm)
-      const win = await browserWindowShowing(app, 'player.html')
       /** The corners of a frame, with only the mist drifting, in a window of about this size on a Table Display of `shape`. */
       const corners = async (width: number, height: number, shape: (window: { width: number; height: number }) => { widthPx: number; heightPx: number }) => {
-        await win.evaluate((w, size) => w!.setContentSize(size[0], size[1]), [width, height])
-        const size = () => player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
-        // With display scaling it can come out a few pixels larger.
-        await expect.poll(async () => { const now = await size(); return Math.max(Math.abs(now.width - width), Math.abs(now.height - height)) }).toBeLessThan(4)
-        await dm.evaluate((resolution) => window.dndSplitter.setResolutionOverride(resolution), shape(await size()))
+        await resizeTableView(app, player, width, height)
+        const size = await player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+        await dm.evaluate((resolution) => window.dndSplitter.setResolutionOverride(resolution), shape(size))
         return (await framesDrawn(player)).at(-1)!
       }
       const letterboxed = await corners(900, 700, () => ({ widthPx: 1920, heightPx: 1080 }))
@@ -389,7 +387,7 @@ test('the Turn Order Strip is in its place in the first picture of the Table Vie
       new ResizeObserver(() => void (innerWidth !== width && (first.box ??= JSON.stringify(strip.getBoundingClientRect())))).observe(document.documentElement)
       return first
     })
-    await (await browserWindowShowing(app, 'player.html')).evaluate((w) => w!.setSize(620, 460))
+    await (await tableViewBrowserWindow(app)).evaluate((w) => w!.setSize(620, 460))
     await expect.poll(() => first.evaluate((f) => f.box)).toBeDefined()
     await player.evaluate(() => window.__mapDrawn!())
     expect(await box()).not.toBe(before)

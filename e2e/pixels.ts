@@ -113,7 +113,8 @@ export async function dmPixel(dm: Page, at: { x: number; y: number }): Promise<n
 }
 
 /**
- * The colours of a window at points of its page, from one screenshot decoded on a canvas in `decoder`, the DM View.
+ * The colours of a window at points of its page, from one screenshot decoded on a canvas in `decoder`, the DM View. With
+ * display scaling the points are pixels of the screen, `devicePixelRatio` times those of the page.
  * `partOnly` takes only the part the points are in, which on a large window is several times as fast as all of it (#470).
  * On Linux that sends the page a move from the hidden screen's own cursor, which would move what the mouse drags or aims:
  * so the DM View is read whole, unless a test that does neither asks for the part.
