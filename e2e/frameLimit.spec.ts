@@ -287,22 +287,21 @@ test('a Reveal, the health of a Token, the Grid and the Backdrop show at once wh
 for (const scale of [1, 1.5, 1.75])
   test(`a Table View window that a rounding makes a little off the shape of the Table Display draws no letterbox, at ${scale * 100}%`, () =>
     withApp(async (app, dm) => {
-      // The screen the tests run on need not have the shape of the windows below.
-      await dm.evaluate(() => window.dndSplitter.setResolutionOverride({ widthPx: 1920, heightPx: 1080 }))
       const player = await sentMap(app, dm)
       const win = await browserWindowShowing(app, 'player.html')
-      /** The corners of a frame at a window size, with only the mist drifting. */
-      const corners = async (width: number, height: number) => {
+      /** The corners of a frame, with only the mist drifting, in a window of about this size on a Table Display of `shape`. */
+      const corners = async (width: number, height: number, shape: (window: { width: number; height: number }) => { widthPx: number; heightPx: number }) => {
         await win.evaluate((w, size) => w!.setContentSize(size[0], size[1]), [width, height])
+        const size = () => player.evaluate(() => ({ width: innerWidth, height: innerHeight }))
         // With display scaling it can come out a few pixels larger.
-        await expect.poll(() => player.evaluate((size) => Math.max(Math.abs(innerWidth - size[0]), Math.abs(innerHeight - size[1])), [width, height])).toBeLessThan(4)
+        await expect.poll(async () => { const now = await size(); return Math.max(Math.abs(now.width - width), Math.abs(now.height - height)) }).toBeLessThan(4)
+        await dm.evaluate((resolution) => window.dndSplitter.setResolutionOverride(resolution), shape(await size()))
         return (await framesDrawn(player)).at(-1)!
       }
-      const letterboxed = await corners(900, 700)
-      for (const [width, height] of [[800, 450], [914, 514], [1097, 617]]) {
-        const drawn = await corners(width, height)
-        expect(drawn, `${width}x${height}, which came out as ${await player.evaluate(() => `${innerWidth}x${innerHeight}`)}`).toBeLessThan(letterboxed)
-      }
+      const letterboxed = await corners(900, 700, () => ({ widthPx: 1920, heightPx: 1080 }))
+      // As many pixels as the window has, but for up to one more across and one less down: never quite its shape.
+      const rounded = (window: { width: number; height: number }) => ({ widthPx: Math.floor(window.width * scale) + 1, heightPx: Math.floor(window.height * scale) })
+      for (const [width, height] of [[800, 450], [914, 514], [1097, 617]]) expect(await corners(width, height, rounded), `${width}x${height}`).toBeLessThan(letterboxed)
     }, undefined, { maxFps: 0, scale }))
 
 test('the Map stays on the graphics card however long only an Effect Marker over it moves', () =>
