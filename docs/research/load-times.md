@@ -1,7 +1,8 @@
 # Load times and drawing: measurements
 
 Measured on 2026-12-29 at `b157198a` (v1.4.0), on the owner's laptop. The drawing half is built (#495, ADR-0040). What to do about
-loading, with the open questions, is in #500; dragging a Token and a turning Concentration ring are in #502.
+loading, with the open questions, is in #500. Dragging a Token and a turning Concentration ring (#502) were measured on another
+computer: see [their own part](#a-moving-token-and-a-turning-concentration-ring-502).
 
 ## The slow laptop: drawing without need (fixed in #495)
 
@@ -29,7 +30,7 @@ JavaScript took a few percent of the time; the graphics chip was the limit. What
 7. **The Table View window has no letterbox mask** when there is nothing to letterbox (`player/main.ts`).
 8. **What stands still under the Effect Markers is one picture** (`stillLayer.ts`): on the DM View the Map, Grid,
    Tokens and Fog, on the Table View window all but the drifting Fog. Dragging a marker on the big Map with both windows open went from
-   36–42 to 58–59 fps. It does not help panning, dragging a Token, or while a Concentration ring turns: those change the picture.
+   36–42 to 58–59 fps. It does not help panning, which changes the whole picture.
 
 F7 on the DM View shows its frame rate over the last 30 seconds. The table is from before the last fixes (the graph's place, no Grid
 or Fog Edge drawn again when it stays the same, and `main` merged in). With those the owner measured the laptop again on
@@ -39,6 +40,31 @@ least 35 fps while panning and 55 fps while dragging an Effect Marker).
 What is left of the time: edge smoothing (4× MSAA) is almost half. Without it the big Map also panned at 60 fps with both windows
 open, but with jagged lines and Token edges, so it stays on (ADR-0040). Next is the noise of a Tendrils Fog Edge, about 3.5 of the
 15 ms of a frame of the Table View window; drawing it at half the resolution gained nothing.
+
+## A moving Token and a turning Concentration ring (#502)
+
+Measured on 2026-12-31 on a Windows PC with an RTX 3070, not on the laptop: both windows at 2560×1440, a 5504×3072 Map, a Tendrils
+Fog Edge, `9046bbc` (v1.5.0) → with #502. Both ran at the monitor's rate before and after, so the frame rate shows nothing here. The table
+has what each frame draws: how many times all pixels of the window can be drawn over, which is what weighs on integrated graphics.
+
+| | DM View | Table View window |
+|---|---|---|
+| A ring turns, nothing else moves | 94 → 6 | 70 → 10 to 12 |
+| An Effect Marker dragged while a ring turns | 94 → 6 | 70 → 11 |
+| A Token dragged while a ring turns | 96 → 8 | 70 → 10 to 12 |
+| An Effect Marker dragged while three rings turn | 96 → 7 | 75 → 17 |
+| A Token on its Path, no ring | | 68 → 6 |
+| For comparison: an Effect Marker dragged, no ring | 5 | 6 |
+
+- **A dragged Token stands still on the DM View** until the DM lets go; only its landing place moves. So without a ring, dragging one was
+  already as light as dragging a marker. The ring was the cost: it had both windows drawn whole with every frame.
+- Drawn without a graphics card at 1280×720, where every pixel costs time, a frame of the DM View with one ring turning took 33 ms, from 97
+  while a marker was dragged and 75 while a Token was. Without a ring it takes 25 to 31 ms.
+- **The Table View window took as long as before there**, about 270 ms: its drifting Fog, drawn with every frame, is nearly all of it.
+- On the RTX 3070 itself nothing got faster, as it has pixels to spare. With one ring both windows took it as long as before; with three it
+  took longer, on the Table View window 1.9 → 2.9 ms at four times the pixels, as each part drawn again goes through the whole scene
+  once. JavaScript too: 0.6 to 1.2 ms a frame with one ring, as before, and about half a millisecond more with three.
+- Not measured: the laptop. #502 asks for a p95 of at least 55 fps there for both kinds of drag; F7 shows it.
 
 ## Summary
 
