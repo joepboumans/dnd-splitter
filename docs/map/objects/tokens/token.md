@@ -2,7 +2,7 @@
 type: object
 cluster: tokens
 universe: live
-status: verified: 2026-12-31 849e14c
+status: verified: 2026-12-31 86754da
 title: Token
 entity: src/core/session/tokens.ts
 description: "A monster or NPC on the Map, with Label, Image and Path (ADR-0010, 0026)."
@@ -41,15 +41,19 @@ the hidden part of the way (#245).
 - Token Image: at most 512 px WebP, one per Stat Block however many Tokens share it (ADR-0012).
 - Looks (#426): `TokenLayer` draws a dark disc or the Token Image in a band of its colour; on its turn a ring with four points
   outward. The DM View puts corner brackets round the selected one, outside all its rings. The turn ring, the brackets and the Path have a
-  dark edge (`strokeEdged`, #428). The Path, DM View only, is dashed with an arrowhead.
-- What is written on it (Token Label, letters on the Concentration ring, letters and turns left of Condition Icons) is a `Writing` of
+  dark edge (#428; the last two with `strokeEdged`). The Path, DM View only, is dashed with an arrowhead.
+- Its disc, band, rings, Dead cross and the squares and badges of its Condition Icons are `SmoothShapes` (#502): a shader works out how much of
+  each pixel they cover, so their edges go without steps, whatever the graphics card smooths. The band and all rings are one shape
+  (`tokenRings`), as nothing may show between two that touch; only the letters on the Concentration ring turn. A shape added there or in
+  `drawMarks` goes into `tokenShape` too, which Effect Markers leave out.
+- What is written on it (Token Label, letters on the Concentration ring, symbol or letters and turns left of Condition Icons) is a `Writing` of
   `TokenText`, drawn for its size on the screen (#502). `TokenLayer.tick` draws it and the Wounds for a new size once the view and the
   Tokens stood still for 0.1 s: not while the zoom moves, nor for a Token that moves.
 - Token Images have mipmaps, so one drawn small shows no patterns (#502).
 
 Citations: `src/core/session/state.ts:51`, `:79`, `:341`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
 `:196`, `:208`; `src/core/tokens.ts:11`, `:19`, `:33`, `:57`, `:70`, `:85`; `src/core/movement.ts:1`; `src/core/session/index.ts:298`,
-`:1242`, `:1829`, `:1845`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:42`, `:61`, `:144`, `:396`, `:621`; `src/renderer/src/render/tokenText.ts:34`, `:50`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:87`, `:774`.
+`:1242`, `:1829`, `:1845`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:43`, `:62`, `:147`, `:384`, `:458`, `:590`; `src/renderer/src/render/smoothShapes.ts:304`; `src/renderer/src/render/tokenText.ts:39`, `:55`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:87`, `:774`.
 
 ## Connected to
 
@@ -64,7 +68,7 @@ Citations: `src/core/session/state.ts:51`, `:79`, `:341`; `src/core/session/toke
 
 - **Hits:** `playerTokenView` / `sentTokenView`, `SentState.tokens` and `tokenIds` in
   [Unsent Changes](../screens/unsent-changes.md), Revert's `revertedTokens`, Combat (`src/core/session/combat.ts`),
-  `src/renderer/src/render/tokens.ts` and `tokenText.ts`, [Project file](../project/project-file.md) (`token-images/`, `statBlocks`),
+  `src/renderer/src/render/tokens.ts`, `smoothShapes.ts` and `tokenText.ts`, [Project file](../project/project-file.md) (`token-images/`, `statBlocks`),
   `e2e/tokens.spec.ts`, `e2e/tokenPaths.spec.ts`, `e2e/sharpTokens.spec.ts`.
 - **Does not hit:** the Library: placing copies from it, nothing writes back.
 
