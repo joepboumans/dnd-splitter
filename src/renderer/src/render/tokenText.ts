@@ -1,6 +1,6 @@
 // What is written on Tokens (#502). Each text is drawn for its size on the screen, so it is as sharp there as the page's own
 // text at every zoom: a picture of one size, made larger or smaller, is blurry or ragged.
-import { CanvasTextMetrics, ImageSource, Sprite, Texture } from 'pixi.js'
+import { CanvasTextMetrics, ImageSource, Sprite, Texture, type Container } from 'pixi.js'
 
 /** How a text looks: its font, the colour of its letters, and how wide the black line round them is, as a share of its size. */
 export interface Lettering {
@@ -113,8 +113,9 @@ export class TokenText {
   }
 }
 
-const inWindow = (writing: Writing) => {
-  const { minX, minY, maxX, maxY } = writing.getBounds()
+/** Whether part of something on the Map is in the window, which the Map fills. */
+export const inWindow = (part: Container) => {
+  const { minX, minY, maxX, maxY } = part.getBounds()
   return maxX > 0 && maxY > 0 && minX < innerWidth && minY < innerHeight
 }
 

@@ -5,7 +5,7 @@ import { circle, INK, INK_ALPHA, strokeEdged } from './edgedLine'
 import { mapColour } from './mapColours'
 import { MAP_FONT, MAP_NUMBER_FONT } from './mapFonts'
 import { CONCENTRATION_BLUE, CONCENTRATION_TURN_MS, CONCENTRATION_WORD, edgeWidth, markRings, ringWords, turnEdge, type MarkRings, type RingAt } from './concentrationRing'
-import { TokenText, textWidth, type Lettering, type Writing } from './tokenText'
+import { inWindow, TokenText, textWidth, type Lettering, type Writing } from './tokenText'
 import { loadWoundArt } from './woundArt'
 import { bakeWounds, type WoundArt } from './wounds'
 import { conditionIconLayout, ICON_SHARE, MIN_ICON_SCREEN_PX, type IconRound } from './conditionIconLayout'
@@ -26,9 +26,10 @@ export type DrawnToken = Omit<PlayerTokenView, 'marks'> & { faded?: boolean; sel
 /** The inside of a Token without a Token Image, the same in every Theme (#426). */
 const BODY = 0x1e1e2e
 const BLOOD_RED = 0xc81e1e
-/** The most screen pixels across a Token's Wounds are baked at. */
-const MAX_WOUNDS_PX = 256
-/** How long the view and the Tokens stand still before what is written on them is drawn for its new size on the screen, in ms. */
+/** The most pixels across a Token's Wounds are baked at, as large as their art; and where they are not seen, or not at rest yet, as a large one takes some tens of ms. */
+const MAX_WOUNDS_PX = 512
+const MAX_QUICK_WOUNDS_PX = 256
+/** How long the view and the Tokens stand still before their text and Wounds are drawn for a new size on the screen, in ms. */
 const STILL_MS = 100
 
 /**
@@ -46,7 +47,9 @@ export class TokenLayer {
   readonly selectedTurnsLeft = new Container()
   private readonly textures = new Map<string, Texture | 'loading' | 'failed'>()
   /** Each Token's baked Wounds, by Token id, with the Health Description and size they were baked at. */
-  private readonly wounds = new Map<string, { key: string; texture: Texture | null }>()
+  private readonly wounds = new Map<string, { health: HealthMark; size: number; texture: Texture | null }>()
+  /** Some Wounds may have been baked for another size than they have now. */
+  private woundsDue = false
   private woundArt: WoundArt | 'loading' | null = null
   private last: { tokens: DrawnToken[]; labelRotation: number; iconSize: IconSize } = { tokens: [], labelRotation: 0, iconSize: { square: 0, size: 0 } }
   /** The Concentration rings drawn now, turned each frame by `tick`. */
@@ -89,8 +92,7 @@ export class TokenLayer {
   /**
    * Call after the view zooms: Condition Icons are never under 18 px on screen, so Tokens whose icons are held at that
    * size are drawn again at the new scale. Nothing is redrawn while every icon is at its own size, `r * 0.42` or the
-   * Condition Icon size. Wounds are baked for their size on screen, so Tokens whose Wounds now want another size are
-   * drawn again too.
+   * Condition Icon size.
    */
   zoomed() {
     const scale = this.viewScale()
@@ -100,12 +102,7 @@ export class TokenLayer {
       const own = Math.max((t.diameterPx / 2) * ICON_SHARE, this.last.iconSize.size * this.last.iconSize.square)
       return Math.abs(Math.max(own, floor(scale)) - Math.max(own, floor(this.iconScale))) > own * 0.02
     })
-    const wounds = this.last.tokens.some((t) => {
-      const health = t.marks?.health
-      const baked = this.wounds.get(t.id)
-      return !!health && !!baked && baked.key !== this.woundsBake(health, t.diameterPx).key
-    })
-    if (icons || wounds) this.draw(this.last.tokens, this.last.labelRotation, this.last.iconSize)
+    if (icons) this.draw(this.last.tokens, this.last.labelRotation, this.last.iconSize)
   }
 
   /** Screen (CSS) px per Map px, from the zoom of the containers this layer is drawn in. */
@@ -141,8 +138,8 @@ export class TokenLayer {
 
   /**
    * Moves the clock on by `deltaMS`, once a frame: the Concentration rings turn clockwise, one full turn every 20 s,
-   * whatever is redrawn. Only each ring's container turns; no Token is drawn again. Once a zoom has come to rest, what is
-   * written on the Tokens is drawn for its new size, and not at each step, which would hold up the zoom (#502).
+   * whatever is redrawn. Only each ring's container turns; no Token is drawn again. Once a zoom has come to rest, the text
+   * and the Wounds on the Tokens are drawn for their new size, and not at each step, which would hold up the zoom (#502).
    */
   tick(deltaMS: number) {
     this.elapsed += deltaMS
@@ -152,8 +149,10 @@ export class TokenLayer {
       this.stillFor = 0
     } else if (this.stillFor < STILL_MS) {
       this.stillFor += deltaMS
-      if (this.stillFor >= STILL_MS) this.text.sharpen(this.screenScale())
-    }
+      if (this.stillFor < STILL_MS) return
+      this.text.sharpen(this.screenScale())
+      this.woundsDue = true
+    } else if (this.woundsDue) this.woundsDue = this.bakeNextWounds()
   }
 
   /**
@@ -190,7 +189,7 @@ export class TokenLayer {
         const ground = token.getChildByLabel('marks')?.getChildByLabel('conditionIcons')?.children[0]?.children[0]
         return ground ? ground.getLocalBounds().width / ICON_TILE_SHARE : null
       }),
-      wounds: Object.fromEntries([...this.wounds].map(([id, baked]) => [id, baked.key])),
+      wounds: Object.fromEntries([...this.wounds].map(([id, { health, size }]) => [id, `${health}|${size}`])),
     }
   }
 
@@ -232,8 +231,8 @@ export class TokenLayer {
   }
 
   /**
-   * A Token's Wounds, baked once per Health Description and size on screen and kept until either changes. Null while
-   * the art is loading; the layer redraws itself once it arrives.
+   * A Token's Wounds, baked once per Health Description and kept until it changes, or `bakeNextWounds` finds they have another
+   * size on the screen. Null while the art is loading; the layer redraws itself once it arrives.
    */
   private woundTexture(tokenId: string, health: HealthMark, diameterPx: number): Texture | null {
     if (this.woundArt === null) {
@@ -244,11 +243,32 @@ export class TokenLayer {
       })
     }
     if (this.woundArt === 'loading') return null
-    const { key, size } = this.woundsBake(health, diameterPx)
     const baked = this.wounds.get(tokenId)
-    if (baked?.key === key) return baked.texture
-    baked?.texture?.destroy(true)
-    const pixels = bakeWounds(tokenId, health, size, this.woundArt)
+    if (baked?.health === health) return baked.texture
+    return this.bake(tokenId, health, woundsSize(diameterPx * this.screenScale(), MAX_QUICK_WOUNDS_PX), this.woundArt)
+  }
+
+  /** Bakes the Wounds of one Token for the size they have on the screen now, where they were baked for another. One in each frame, as a large one takes a while. Returns whether there was one. */
+  private bakeNextWounds(): boolean {
+    const { woundArt } = this
+    if (!woundArt || woundArt === 'loading') return false
+    const scale = this.screenScale()
+    for (const [i, { id, diameterPx }] of this.last.tokens.entries()) {
+      const baked = this.wounds.get(id)
+      const sprite = this.view.children[i].getChildByLabel('wounds')
+      if (!baked || !(sprite instanceof Sprite)) continue
+      const size = woundsSize(diameterPx * scale, inWindow(sprite) ? MAX_WOUNDS_PX : MAX_QUICK_WOUNDS_PX)
+      if (size === baked.size) continue
+      sprite.texture = this.bake(id, baked.health, size, woundArt)!
+      sprite.setSize(diameterPx)
+      return true
+    }
+    return false
+  }
+
+  private bake(tokenId: string, health: HealthMark, size: number, art: WoundArt): Texture | null {
+    this.wounds.get(tokenId)?.texture?.destroy(true)
+    const pixels = bakeWounds(tokenId, health, size, art)
     let texture: Texture | null = null
     if (pixels) {
       const canvas = document.createElement('canvas')
@@ -256,14 +276,8 @@ export class TokenLayer {
       canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels.data), size, size), 0, 0)
       texture = Texture.from(canvas)
     }
-    this.wounds.set(tokenId, { key, texture })
+    this.wounds.set(tokenId, { health, size, texture })
     return texture
-  }
-
-  /** The size a Token's Wounds are baked at for its size on screen now, and the key of that bake. */
-  private woundsBake(health: HealthMark, diameterPx: number): { key: string; size: number } {
-    const size = woundsSize(diameterPx * this.screenScale())
-    return { key: `${health}|${size}`, size }
   }
 
   /** Screen pixels per Map pixel, from the zoom of the containers this layer is drawn in. */
@@ -599,8 +613,8 @@ function concentrationRing({ at, width, outline }: { at: number; width: number; 
 }
 
 /** The size Wounds are baked at for a Token this many screen pixels across: the next power of two, within limits. */
-function woundsSize(screenPx: number): number {
-  return Math.min(MAX_WOUNDS_PX, Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, screenPx)))))
+function woundsSize(screenPx: number, most: number): number {
+  return Math.min(most, Math.max(16, 2 ** Math.ceil(Math.log2(Math.max(1, screenPx)))))
 }
 
 /** A picture with mipmaps: drawn much smaller than it is, it would show patterns that are not in it (#502). */

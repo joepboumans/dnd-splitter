@@ -3,7 +3,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { markRings } from '../src/renderer/src/render/concentrationRing'
 import { markersFullSize } from './clocks'
 import { followSends, mapFollowed, openNarrowCombatTracker, panClear, showTableViewWindow, windowFor, withApp } from './electronApp'
-import { canvasPicture, combatantsOf, dispatch, onScreen, pagePicture, type Picture } from './pixels'
+import { canvasPicture, combatantsOf, dispatch, is, onScreen, pagePicture, type Picture } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -240,6 +240,59 @@ for (const scale of [1, 1.5])
       expect.soft(inkOff(besideLarge(ring, ringAt1, band), BLUE), 'the letters of the ring').toBeLessThan(0.15)
       expect.soft(inkOff(besideLarge(ring, small.ring, band), BLUE), 'the letters of the ring, small').toBeLessThan(0.15)
     }, undefined, { scale }))
+
+for (const scale of [1, 1.5])
+  test(`Wounds on a Token drawn large are sharp and stay inside its band, at ${scale * 100}%`, { tag: '@local' }, () =>
+    withApp(async (app, dm) => {
+      const { tokens } = await fight(app, dm)
+      await dispatch(dm, { type: 'setHp', tokenId: tokens[1], hp: { current: 3 } })
+      await dispatch(dm, { type: 'setGridOverlay', screen: 'dm', visible: false })
+      await zoomTo(dm, 6, HEXED)
+      await dm.waitForTimeout(1000)
+      if (shots) await dm.screenshot({ path: `${shots}/wounds-${scale}.png` })
+      const zoom = await zoomOf(dm)
+      const [{ x, y }] = (await onScreen(dm, [HEXED])).map((p) => ({ x: p.x * scale, y: p.y * scale }))
+      const picture = await canvasPicture(dm, dm)
+      // Between the Token and its HP ring there is only the Map, clear of the Condition Icon at the top.
+      const past = picture.where((rgb, px, py) => {
+        const off = Math.hypot(px + 0.5 - x, py + 0.5 - y)
+        return py > y && off > R * zoom + 1.5 && off < (R + 1.5) * zoom && !is(rgb, '#3c5a3c', 3)
+      })
+      expect.soft(past.length, 'pixels of Wounds past the band').toBe(0)
+      // Between the Token Label and the band.
+      const wounds = sharpness(picture, { x, y, from: 0.68 * R * zoom, to: 0.8 * R * zoom })
+      expect(wounds).toBeGreaterThan(0.25)
+    }, undefined, { scale }))
+
+test('while an Effect Marker is dragged without a stop, what players see of the Tokens gets sharp after a Table Zoom', { tag: '@local' }, () =>
+  withApp(async (app, dm) => {
+    const { player, send } = await fight(app, dm)
+    const markerId = await dispatch(dm, { type: 'addEffectMarker', marker: { kind: 'cube', origin: { x: 595, y: 595 }, sizeFt: 5 } })
+    await markersFullSize([dm, player])
+    await dm.evaluate((markerId) => {
+      const drag = { stop: false }
+      const run = async () => {
+        for (let n = 0; !drag.stop; n++) {
+          await window.dndSplitter.dispatch({ type: 'showInProgressEffectMarker', inProgress: { markerId, changes: { origin: { x: 595 + 50 * Math.sin(n / 10), y: 595 } } } })
+          await new Promise((next) => setTimeout(next, 8))
+        }
+      }
+      Object.assign(window, { drag, dragging: run() })
+    }, markerId)
+    const before = await zoomOf(player)
+    await dispatch(dm, { type: 'zoomTableViewRect', zoom: 3 })
+    await send()
+    expect(await zoomOf(player)).toBeGreaterThan(before * 1.5)
+    await player.waitForTimeout(500)
+    const seen = await written(player, dm)
+    await dm.evaluate(async () => {
+      const { drag, dragging } = window as unknown as { drag: { stop: boolean }; dragging: Promise<void> }
+      drag.stop = true
+      await dragging
+    })
+    expect(seen.length).toBeGreaterThan(0)
+    for (const { what, is, page } of seen) expect.soft(is, what).toBeGreaterThan(page * 0.75)
+  }))
 
 /** Counts what a window draws from now on: texts on a canvas, by their letters, and the textures there are on the graphics card. */
 const countDrawing = (page: Page) =>
