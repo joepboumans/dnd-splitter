@@ -46,8 +46,8 @@ The Library holds the base version of a spell; the PC's version is worked out fr
   and hover card have it as it is (`libraryCard.ts`). Its `SpellLines` takes any words, and draws a PC's version of a spell too (`PcSpellDetails.tsx`).
 - Built-ins: `SRD_SPELLS`, `spellCatalogue` (all, to list) and `placeableSpells` (those with an area, to place) in `src/core/areaEffects.ts`.
 
-Citations: `src/core/library.ts:92`, `:1020`, `:1062`, `:1078`, `:1120`, `:1165`, `:1171`, `:1209`; `src/core/spellFill.ts:10`, `:13`, `:21`; `src/core/spellImport.ts:65`; `src/core/spells.ts:8`, `:13`, `:19`, `:79`, `:99`;
-`src/core/areaEffects.ts:50`, `:53`, `:209`, `:231`, `:240`; `src/core/spellWording.ts:193`, `:202`, `:212`; `src/core/sheetSpellMatch.ts:38`.
+Citations: `src/core/library.ts:92`, `:1032`, `:1077`, `:1093`, `:1135`, `:1180`, `:1186`, `:1224`; `src/core/spellFill.ts:10`, `:17`; `src/core/spellImport.ts:65`; `src/core/spells.ts:8`, `:13`, `:19`, `:79`, `:99`;
+`src/core/areaEffects.ts:50`, `:53`, `:209`, `:231`, `:240`; `src/core/spellWording.ts:7`, `:11`, `:217`, `:226`, `:236`, `:242`; `src/core/sheetSpellMatch.ts:46`.
 
 ## Connected to
 

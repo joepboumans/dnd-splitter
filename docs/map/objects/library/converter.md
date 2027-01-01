@@ -32,8 +32,8 @@ An export loses no detail of a Spell: what the format has no field for goes in w
 
 - Shared by the three for Spells: `src/core/spellImport.ts` (`spellFromFacts` in; `spellAreaWords`, `areaFromWords`, `takenOn`, `misread`, `lineWidthNote` out).
 
-Citations: `src/core/converters/converter.ts:11`, `:26`, `:31`, `:38`, `:51`, `:65`; `src/core/converters/index.ts:9`, `:11`;
-`src/core/open5eWeb.ts:150`, `:167`; `src/main/libraryStore.ts:596`, `:619`, `:659`;
+Citations: `src/core/converters/converter.ts:12`, `:27`, `:32`, `:39`, `:52`, `:65`; `src/core/converters/index.ts:9`, `:11`;
+`src/core/open5eWeb.ts:150`, `:167`; `src/main/libraryStore.ts:595`, `:618`, `:658`;
 `src/core/spellImport.ts:65`, `:86`, `:92`, `:105`, `:112`, `:118`.
 
 ## Connected to

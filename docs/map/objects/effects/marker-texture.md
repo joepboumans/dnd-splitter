@@ -72,12 +72,12 @@ icon, a default put back is remembered and wins too, and a damage type's upload 
   Table View window as the second value of `model:player`. Off makes no meshes, and the previews show one still picture (`AnimationsContext`).
 
 Citations: `src/core/markerTexture.ts:15`, `:21`, `:27`, `:30`, `:53`, `:60`, `:62`, `:64`, `:88`, `:98`, `:104`, `:125`, `:157`, `:165`, `:193`; `src/core/areaEffects.ts:204`; `src/core/session/markerTextures.ts:26`;
-`src/core/session/index.ts:318`, `:324`, `:772`; `src/main/libraryStore.ts:80`, `:519`, `:530`, `:537`, `:578`, `:677`;
+`src/core/session/index.ts:318`, `:324`, `:772`; `src/main/libraryStore.ts:79`, `:518`, `:529`, `:536`, `:577`, `:676`;
 `src/main/index.ts:560`, `:696`; `src/renderer/src/render/markerBand.ts:33`, `:78`, `:91`;
 `src/renderer/src/render/markerTextures.ts:13`, `:15`, `:64`, `:92`, `:113`; `src/renderer/src/render/stillLayer.ts:19`; `src/renderer/src/dm/BuiltInTextureFields.tsx:25`;
 `src/renderer/src/render/liveTextures.ts:50`, `:59`; `src/renderer/src/render/liveLooks.ts:474`, `:490`; `src/renderer/src/render/markers.ts:18`; `src/renderer/src/dm/animations.ts:4`;
-`src/renderer/src/dm/TextureSheet.tsx:21`; `src/renderer/src/dm/SpellEditor.tsx:40`; `src/core/libraryMarkerTextures.ts:31`, `:41`;
-`src/core/library.ts:1078`; `src/core/spellDraft.ts:85`;
+`src/renderer/src/dm/TextureSheet.tsx:21`; `src/renderer/src/dm/SpellEditor.tsx:33`; `src/core/libraryMarkerTextures.ts:31`, `:41`;
+`src/core/library.ts:1093`; `src/core/spellDraft.ts:86`;
 `src/core/effectMarkers.ts:33`, `:43`.
 
 ## Connected to

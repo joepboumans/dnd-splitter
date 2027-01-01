@@ -30,7 +30,7 @@ one, this computer's Library wins (`iconOf`). Unused images are deleted from the
 - Session: `libraryIcons`, `projectIcons`, `iconOf`, `setConditionIcon`, `useLibraryConditionIcons`; saved as
   `fiveEIcons` plus files in the Project.
 
-Citations: `src/core/conditions.ts:31`, `:106`, `:109`, `:114`, `:119`; `src/main/libraryStore.ts:74`, `:483`, `:493`;
+Citations: `src/core/conditions.ts:31`, `:106`, `:109`, `:114`, `:119`; `src/main/libraryStore.ts:73`, `:482`, `:492`;
 `src/core/session/index.ts:308`, `:703`, `:714`, `:756`; `src/core/session/state.ts:316`.
 
 ## Connected to

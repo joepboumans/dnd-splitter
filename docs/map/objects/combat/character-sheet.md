@@ -109,15 +109,15 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`; `sheet:spells` (main to the DM View) and `sheet:answer-spells`.
 
-Citations: `src/core/characterSheet.ts:89`, `:97`, `:104`, `:185`, `:198`, `:201`, `:207`, `:217`, `:243`, `:251`, `:256`, `:264`; `src/core/combatOptions.ts:61`, `:103`, `:108`, `:122`, `:131`, `:145`, `:159`, `:169`;
+Citations: `src/core/characterSheet.ts:90`, `:101`, `:108`, `:189`, `:202`, `:205`, `:211`, `:221`, `:247`, `:255`, `:260`, `:268`; `src/core/combatOptions.ts:61`, `:103`, `:108`, `:122`, `:131`, `:145`, `:159`, `:169`;
 `src/core/sheetTracking.ts:8`, `:52`, `:62`, `:83`, `:99`, `:107`, `:114`, `:131`, `:145`; `src/core/types.ts:164`;
 `src/core/session/combat.ts:282`, `:288`, `:293`, `:298`, `:303`, `:308`, `:765`; `src/core/session/index.ts:607`; `src/main/characterSheetFiles.ts:14`, `:20`, `:43`,
 `:50`, `:58`, `:63`; `src/main/characterSheetReader.ts:9`, `:14`, `:162`, `:170`; `src/main/characterSheetSpells.ts:59`, `:96`, `:134`, `:185`, `:204`, `:317`;
-`src/main/characterSheetTooltips.ts:26`, `:95`;
+`src/main/characterSheetTooltips.ts:26`, `:101`;
 `src/main/index.ts:389`, `:1036`; `src/renderer/src/dm/App.tsx:517`, `:1089`; `src/renderer/src/dm/Details.tsx:71`, `:241`;
-`src/core/sheetSpellMatch.ts:19`, `:29`, `:38`, `:57`; `src/core/pcSpells.ts:12`, `:49`; `src/core/spellAnswers.ts:16`, `:44`, `:50`;
-`src/core/sheetSpellIntake.ts:68`, `:161`, `:218`; `src/main/sheetSpellAsking.ts:27`; `src/renderer/src/dm/SheetSpellQuestions.tsx:21`; `src/renderer/src/dm/ResolveDuplicates.tsx:95`; `src/core/sheetSpellArea.ts:37`; `src/renderer/src/dm/spellSearch.ts:32`;
-`src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:21`; `src/renderer/src/dm/PcSpellDetails.tsx:18`; `src/renderer/src/dm/SpellNames.tsx:38`; `src/renderer/src/dm/useOpenSpell.ts:6`; `src/renderer/src/dm/RestButtons.tsx:12`.
+`src/core/characterSheet.ts:98`; `src/core/sheetSpellMatch.ts:8`, `:21`, `:37`, `:46`, `:65`; `src/core/pcSpells.ts:12`, `:46`; `src/core/spellAnswers.ts:16`, `:44`, `:50`;
+`src/core/sheetSpellIntake.ts:70`, `:164`, `:221`; `src/main/sheetSpellAsking.ts:27`; `src/renderer/src/dm/SheetSpellQuestions.tsx:21`; `src/renderer/src/dm/ResolveDuplicates.tsx:94`; `src/core/sheetSpellArea.ts:42`; `src/renderer/src/dm/spellSearch.ts:32`;
+`src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:21`; `src/renderer/src/dm/PcSpellDetails.tsx:19`; `src/renderer/src/dm/SpellNames.tsx:38`; `src/renderer/src/dm/useOpenSpell.ts:6`; `src/renderer/src/dm/RestButtons.tsx:12`.
 
 ## Connected to
 
