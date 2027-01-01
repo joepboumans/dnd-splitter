@@ -7,6 +7,6 @@
 - [Condition](condition.md) - A 5e condition, Custom Condition or DM-only tag on a Combatant, with an optional duration. (verified: 2026-12-21 5c58031)
 - [Custom Condition](custom-condition.md) - A condition the DM names once, reused in every Project and seen by players (ADR-0025). (verified: 2026-12-21 5c58031)
 - [Group](group.md) - Monster Combatants joined by hand to share one initiative roll (ADR-0015). (verified: 2026-12-21 5c58031)
-- [Health and Wounds](health-and-wounds.md) - Monster HP, the Health Description players see, and Wounds drawn on a Token. (verified: 2026-12-21 5c58031)
+- [Health and Wounds](health-and-wounds.md) - Monster HP, the Health Description players see, and Wounds drawn on a Token. (verified: 2026-12-31 f416078)
 - [Lair Actions](lair-actions.md) - What the Lair can do on its turn: from Stat Blocks, Library lists and the Project (ADR-0031). (verified: 2026-12-21 5c58031)
 - [Combat Tracker and Turn Order Strip](tracker-views.md) - The views built from combat state for each screen (ADR-0014, 0015, 0027, 0039). (verified: 2026-12-26 be2c334)

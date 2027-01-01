@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-21 fe485e2
+status: verified: 2026-12-31 f416078
 title: Condition Icon
 entity: src/main/libraryStore.ts
 description: "The picture drawn for a Condition; uploads kept with the Library (ADR-0032)."
@@ -21,17 +21,19 @@ one, this computer's Library wins (`iconOf`). Unused images are deleted from the
 
 ## Shape
 
-- Built-ins: `src/renderer/src/assets/*.svg`, one per 5e condition.
+- Built-ins: `src/renderer/src/assets/condition-icons/*.svg`, one per 5e condition.
 - Look: `conditionIconLook` in `src/renderer/src/render/conditionIcons.ts`, a rounded square described without any
-  drawing library; `TokenLayer` draws it on both screens.
+  drawing library; `TokenLayer` draws it on both screens (`conditionIcon`, `turnsLeftBadge`): the square and the badge with `SmoothShapes`, the
+  symbol or letters and the turns left with `TokenText`, and an upload with mipmaps (#502).
 - `ConditionIconTarget` (a 5e condition or a Custom Condition name), `conditionIconKey`, `conditionIconId`,
   `CONDITION_ICONS_DIR`, `CONDITION_ICON_SIZE` (least diameter on a Token, as a share of a Square, #206).
 - Library: `setConditionIcon`, `conditionIcons`, `dropUnusedConditionIcons`; `fiveEIcons` and `icon` fields in `library.json`.
 - Session: `libraryIcons`, `projectIcons`, `iconOf`, `setConditionIcon`, `useLibraryConditionIcons`; saved as
   `fiveEIcons` plus files in the Project.
 
-Citations: `src/core/conditions.ts:31`, `:106`, `:109`, `:114`, `:119`; `src/main/libraryStore.ts:70`, `:460`, `:470`;
-`src/core/session/index.ts:307`, `:702`, `:713`, `:755`; `src/core/session/state.ts:316`.
+Citations: `src/core/conditions.ts:31`, `:106`, `:109`, `:114`, `:119`; `src/main/libraryStore.ts:460`, `:470`, `:487`;
+`src/core/session/index.ts:312`, `:313`, `:701`, `:712`, `:754`; `src/core/session/state.ts:316`; `src/renderer/src/render/conditionIcons.ts:20`, `:88`;
+`src/renderer/src/render/tokens.ts:523`, `:566`, `:610`; `src/renderer/src/render/tokenText.ts:55`.
 
 ## Connected to
 
@@ -42,8 +44,8 @@ Citations: `src/core/conditions.ts:31`, `:106`, `:109`, `:114`, `:119`; `src/mai
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/render/conditionIcons.ts` and `conditionIconLayout.ts`, `ConditionIconPreview.tsx`,
-  `ConditionCard.tsx`, `src/core/conditionIconsSession.test.ts`, `e2e/conditionIcons.spec.ts`.
+- **Hits:** `src/renderer/src/render/conditionIcons.ts`, `conditionIconLayout.ts`, `tokens.ts` and `tokenText.ts`, `ConditionIconPreview.tsx`,
+  `ConditionCard.tsx`, `src/core/conditionIconsSession.test.ts`, `e2e/conditionIcons.spec.ts`, `e2e/sharpTokens.spec.ts`.
 - **Does not hit:** a Condition's name or duration.
 
 ## Surfaces

@@ -132,7 +132,7 @@ test("while an Effect Marker is dragged, Conditions, health, the turn, a Token's
       await expect(card('G1')).toHaveAttribute('aria-current', 'step')
       await dispatch(dm, { type: 'nextTurn' })
       await expect(card('G2')).toHaveAttribute('aria-current', 'step')
-      await expect.poll(() => player.evaluate(() => window.__tokenLayer!.view.children.map((t) => !!t.getChildByLabel('turn')))).toEqual([false, true])
+      await expect.poll(() => player.evaluate(() => window.__tokenLayer!.view.children.map((t) => !!t.getChildByLabel(/^rings:.*turn/)))).toEqual([false, true])
     })
 
     await test.step('a Token moved without a Path', async () => {

@@ -117,7 +117,6 @@ interface Pan {
 export class MapView {
   private app = new Application()
   private world = new Container()
-  private under = new StillLayer()
   private pieces = new MapPieceLayer()
   private grid = new Graphics()
   private fog!: FogLayer
@@ -133,6 +132,7 @@ export class MapView {
   private highlightRegions = new Map<string, InverseRegion>()
   private markers = new Container()
   private tokens = new TokenLayer()
+  private under = new StillLayer(this.tokens.view)
   private ruler = new RulerLayer()
   private pings = new PingLayer()
   private tableViewRectG = new Graphics()
@@ -291,7 +291,8 @@ export class MapView {
     this.app.canvas.addEventListener('lostpointercapture', () => this.pointerLost(), { signal })
     this.app.ticker.add((t) => {
       this.fog.tick(t.deltaMS)
-      this.tokens.tick(t.deltaMS)
+      this.tokens.turnRings(t.deltaMS)
+      this.tokens.sharpenAtRest(t.deltaMS)
       if (this.markersUnsettled) this.drawMarkerLayer(true)
       // One more frame after the last Ping ends clears it away.
       if (this.pings.running(Date.now()) || window.__dmPingsDrawn?.length) this.drawPings()
@@ -320,6 +321,7 @@ export class MapView {
     this.destroyed = true
     for (const region of this.highlightRegions.values()) region.destroy()
     this.highlightRegions.clear()
+    this.tokens.destroy()
     if (this.ready) this.app.destroy(true, { children: true })
   }
 

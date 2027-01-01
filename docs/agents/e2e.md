@@ -25,7 +25,8 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   screen. `escapeWindowed.spec.ts` waits for #472. The summary of its run lists them. Run them yourself when you change
   what they cover. A new test gets this tag only when it can't pass there.
 - **The pipeline tries a failed test once more**, and lists the ones that needed it under "Flaky" in the summary of its
-  run. Add a new one to the known flaky tests below. Local runs try once.
+  run. Add a new one to the known flaky tests below. Local runs try once. A retry that always passes is no proof of a flake: Mesa,
+  which draws there, compiles each shader when it is first used and keeps it on disk, so a hold-up of seconds is gone in the retry (#502).
 
 ## Running
 
@@ -121,11 +122,14 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **Where the Map is**: `mapFit` and `mapPoint` wait until the Map has followed its panels. Expect a panel you opened to
   show first, and measure again after the next one opens or closes.
 - **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
+- **A window of another size**: `resizeDm` also waits until the DM View's panels are in place. Its page has the new width a moment before
+  the frame that moves them, and a box measured in between is of a page nobody sees.
 - **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window with
   its first model.
-- **An animation**: move the clock it follows instead of waiting it out, with `growthClock`, `textureClock` and
-  `mistClock` in `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real wait where
-  a test is about nothing happening.
+- **An animation**: move the clock it follows instead of waiting it out, with `growthClock`, `textureClock`, `mistClock` and
+  `ringClock` (Concentration rings) in `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real
+  wait where a test is about nothing happening.
+- **Text and Wounds on Tokens** are drawn for their size a moment after the last zoom or move: `tokensSharp` in `e2e/electronApp.ts`.
 - **Pixels on both screens**: assert both on one reading. A reading is the slowest step, the more so the further apart
   its points are, as `pixelsAt` takes a picture of only the part they are in (#470).
 
@@ -139,6 +143,8 @@ Any other failure is real.
 - `areaEffects.spec.ts`: "the DM gives a placed marker a duration…", `arrowKeys.spec.ts`: "in the Table View tool the
   arrow keys nudge…" and `motion.spec.ts`: "a control responds to hover and press in 80 ms", each seen once or twice
   beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
+- `frameLimit.spec.ts`: "the first picture of the Table View window at a new size is right…, at 175%", on Windows 7 of 16 runs with
+  v1.5.0 and 6 of 16 after #502: always 52 pixels at 1300×700 that change after the first picture, cause unknown
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and

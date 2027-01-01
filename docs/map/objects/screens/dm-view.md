@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-31 773c792
+status: verified: 2026-12-31 f416078
 title: DM View
 entity: src/renderer/src/dm/App.tsx
 description: "The DM window: full Map and all controls."
@@ -97,6 +97,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   about 30 times a second while a Marker Texture or the mist of an Effect Marker being aimed moves on it. Pixi sees what
   is added, moved or redrawn; a change inside a texture or a shader's settings has to be reported, as `FogLayer.changed` does, or the old
   picture stays. `under` (`StillLayer`) in `MapView.ts` holds what stands still under the Effect Markers, the Fog too, and is one picture while only a marker moves.
+  When a Token changes or its Concentration ring turns, only the part round it is drawn again (#502), so nothing in `under` may be drawn through a filter.
 - F7 shows the frame rate graph (`src/renderer/src/dm/FrameRate.tsx`) above the Send box, of the frames `paceFrames` keeps for 30 seconds. It is
   a gauge, not a panel: it is not in `PANELS`, and clicks go through it.
 - Theme applied from settings (`applyTheme`).
@@ -105,8 +106,8 @@ Citations: `src/renderer/src/dm/App.tsx:99`, `:348`, `:356`, `:436`, `:614`, `:8
 `src/renderer/src/dm/panelArrangement.ts:13`, `:32`, `:64`, `:95`; `src/renderer/src/dm/usePanelArrangement.ts:10`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:33`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
 `src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:391`, `:108`;
-`src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:29`; `src/renderer/src/dm/FrameRate.tsx:13`;
-`src/renderer/src/dm/MapView.ts:100`, `:120`, `:514`, `:524`, `:576`, `:1001`; `src/renderer/src/dm/freeArea.ts:59`, `:98`, `:127`; `src/renderer/src/dm/freeSpot.ts:59`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
+`src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/dm/FrameRate.tsx:13`;
+`src/renderer/src/dm/MapView.ts:100`, `:135`, `:516`, `:526`, `:578`, `:1003`; `src/renderer/src/dm/freeArea.ts:59`, `:98`, `:127`; `src/renderer/src/dm/freeSpot.ts:59`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:992`.
 
 ## Connected to
