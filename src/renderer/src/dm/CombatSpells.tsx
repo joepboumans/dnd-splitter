@@ -5,7 +5,7 @@ import { areaEffectOfSpell, placeableSpells } from '../../../core/areaEffects'
 import type { SheetSpell } from '../../../core/characterSheet'
 import type { CombatOptionsPart, SpellOption } from '../../../core/combatOptions'
 import { sheetConcentration } from '../../../core/sheetConcentration'
-import { matchingSpell } from '../../../core/sheetSpellMatch'
+import { spellMatcher } from '../../../core/sheetSpellMatch'
 import { OptionChargesList, type OnSpend } from './Charges'
 import { BLANK, levelLabel, levelTitle } from './characterSheetParts'
 import { LibrarySpellsContext, PlaceSheetSpellContext } from './placeEffect'
@@ -27,11 +27,11 @@ export function placeOf(spells: SpellOption[], i: number): string {
 export function CombatSpells({ pcId, levels, open, onToggle, onSpend, concentrate }: { pcId: string; levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void; onSpend: OnSpend; concentrate?: (spell: SpellOption) => ReactNode }) {
   const detailsId = useId()
   const librarySpells = useContext(LibrarySpellsContext)
-  const placeable = useMemo(() => placeableSpells(librarySpells), [librarySpells])
+  const toPlace = useMemo(() => spellMatcher(placeableSpells(librarySpells)), [librarySpells])
   const placeSpell = useContext(PlaceSheetSpellContext)?.place
   /** The Place button of a spell that is a Spell with an area, cast by this PC. */
   const placeButton = (sheetSpell: SpellOption, text?: string) => {
-    const spell = placeSpell && matchingSpell(sheetSpell, placeable)
+    const spell = placeSpell && toPlace(sheetSpell)
     return spell && <PlaceButton effect={areaEffectOfSpell(spell)} how="It follows the mouse; turn a cone or line once it is placed." onPlace={() => placeSpell(spell, pcId, sheetConcentration(sheetSpell.duration))} text={text} />
   }
   return levels.map(({ level, spells }) => {

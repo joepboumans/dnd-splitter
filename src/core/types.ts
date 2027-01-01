@@ -2,6 +2,7 @@ import type { ChosenMarkerTextures } from './markerTexture'
 import type { DamageType } from './areaEffects'
 import type { CharacterSheet } from './characterSheet'
 import type { ChargesFor, Rest, SheetTracking } from './sheetTracking'
+import type { SpellAnswer } from './spellAnswers'
 import type { HealthDescription, Hp } from './combat'
 import type { CustomCondition, FiveECondition, PlayerCondition } from './conditions'
 import type { TurnBoundary, TurnEdge } from './turnExpiry'
@@ -421,6 +422,11 @@ export type Command =
    * sheet's character, as `addPc` does. Main's own: see {@link MAIN_ONLY_COMMANDS}.
    */
   | { type: 'importCharacterSheet'; pcId: string | null; sheet: CharacterSheet }
+  /**
+   * Remembers what the DM answered about the spells of the sheet just imported (#488), with no Undo step of its own: undoing the
+   * import takes them back too. The Library keeps what was written to it.
+   */
+  | { type: 'rememberSpellAnswers'; pcId: string; answers: SpellAnswer[] }
   /** Ticks or unticks a spell under "Can prepare" on a PC's Character Sheet as prepared (#440); `spell` is its key. */
   | { type: 'setSpellPrepared'; pcId: string; spell: string; prepared: boolean }
   /** Sets how many Charges of one spell slot level or limited-use feature a PC has spent (#438), 0 to what its Character Sheet gives. */

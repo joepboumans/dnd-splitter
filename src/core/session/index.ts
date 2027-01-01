@@ -211,6 +211,7 @@ const COMMAND_TRAITS: Record<Command['type'], CommandTraits> = {
   renamePc: { undo: 'project' },
   setPcColour: { undo: 'project' },
   importCharacterSheet: { undo: 'project' },
+  rememberSpellAnswers: { undo: 'none' },
   setSpellPrepared: { undo: 'project' },
   setChargesSpent: { undo: 'project' },
   restPc: { undo: 'project' },
@@ -1037,6 +1038,7 @@ export class Session {
       case 'setFriendly':
       case 'setGroupFriendly':
       case 'importCharacterSheet':
+      case 'rememberSpellAnswers':
       case 'setSpellPrepared':
       case 'setChargesSpent':
       case 'restPc':

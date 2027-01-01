@@ -1,5 +1,6 @@
 // Test fixtures: tiny but valid-looking image headers and .dd2vtt files.
 import { strFromU8, strToU8, unzipSync } from 'fflate'
+import type { CharacterSheet, KnownSheetSpell, SheetSpell } from './characterSheet'
 
 /** A PNG with the given size. Only the signature and IHDR are real; enough for header parsing. */
 export function fakePng(width: number, height: number): Uint8Array {
@@ -112,4 +113,30 @@ export function format11Files(saved: Uint8Array): Record<string, Uint8Array> {
     JSON.stringify({ ...json, formatVersion: 11, mapFile, state: { ...state, prep: withoutPieces(state.prep), sent: withoutPieces(state.sent) } }),
   )
   return files
+}
+
+/** A spell's row on a sheet, of which it says no more than `says`. */
+export function sheetSpell(name: string, says: Partial<KnownSheetSpell> = {}): KnownSheetSpell {
+  return { name, key: name.toLowerCase(), group: 'known', level: null, time: null, range: null, save: null, duration: null, description: null, ...says }
+}
+
+/** An invented PC's sheet with only these spells. */
+export function sheetWithSpells(known: KnownSheetSpell[], canPrepare: SheetSpell[] = []): CharacterSheet {
+  return {
+    pdfPath: 'C:\\Players\\maelis.pdf',
+    importedAt: 1_700_000_000_000,
+    sheetVersion: '13.2.3',
+    unreadFields: [],
+    data: {
+      header: { name: 'Maelis Crane', classAndLevels: 'Warlock 5', level: 5, race: null, ac: null, hpMax: null, speed: null, initiative: null, proficiencyBonus: null, passivePerception: null },
+      abilities: [],
+      skills: [],
+      attacks: [],
+      classFeatures: null,
+      feats: [],
+      limitedFeatures: [],
+      actionLines: { actions: [], bonusActions: [], reactions: [] },
+      spells: { slots: [], known, canPrepare },
+    },
+  }
 }
