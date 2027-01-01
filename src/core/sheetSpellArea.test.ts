@@ -66,12 +66,24 @@ describe('the area in a sheet\u2019s words (#488)', () => {
     ['a diameter no marker can have', '5-ft dia sphere of fire'],
     ['a size in the range', 'See the range cell for the area'],
     ['minutes', 'Lasts 10 min; 5 cones of paper fold'],
+    ['what it can mend (Mending, 2024)', 'Mends 1 obj: a crack that fits in a 1-ft cube'],
+    ['the size of a target that fits in it', 'Hides 1 obj that fits inside a 10-ft cube'],
+    ['what it makes something else of (Stone Shape, 2024)', 'Shape 5-ft cube of clay into any form; no fine work'],
+    ['a place elsewhere (Demiplane, 2014)', 'Opens a way to a demiplane of 30-ft cube; it shuts when the spell ends'],
+    ['how far it knows of, in miles, and less far elsewhere (Commune with Nature, 2014)', 'Learn 3 things of the land in 3 miles rad (300 ft rad underground)'],
+    ['an object smaller than a square', '1-ft cube of sand takes a rough form'],
+    ['a box smaller than a square', 'Sends 3\u00D73\u00D73 ft box of goods to a named crea'],
   ])('is none for %s', (_, summary) => {
     expect(area(summary)).toBeNull()
   })
 
   it('goes on to the next one after one that is a light or a target\u2019s size', () => {
     expect(area('10-ft rad dim light; as an action 20-ft cube explodes')).toBe('cube 20')
+    expect(area('1 obj that fits in a 5-ft cube bursts; 20-ft rad 2d6 Fire dmg')).toBe('sphere 20')
+  })
+
+  it('is the first one in feet when one in miles comes after it', () => {
+    expect(area('1 a: 100-ft rad of thorns; 8 h: 1 mile dia of crops')).toBe('sphere 100')
   })
 
   it.each([null, '', '\u2014', 'Self', 'S:5-mile rad', '9999999999999999999999 ft cube'])('is none for a range and summary that give none: %s', (words) => {

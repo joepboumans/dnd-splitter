@@ -27,16 +27,21 @@ const AREAS: { pattern: string; area: (match: RegExpExecArray) => SpellArea }[] 
   { pattern: String.raw`${COUNT}${TIMES}${COUNT}(?:${TIMES}\d[\d.,]*${GAP}${UNIT}|${GAP}${UNIT}${GAP}line\b)`, area: ([, length, width, a, b]) => ({ shape: 'line', size: inFeet(length, a, b), width: inFeet(width, a, b) }) },
 ]
 
-/** What makes a size no area beside it: how far a light or a sound goes, or how large a target may be. */
-const NO_AREA = /\b(?:\w*lights?|bright|dim|audible)\b/i
-const A_TARGETS_SIZE = /\bup to\s+(?:an?\s+|\d+\s+)?$/i
+/** What makes a size no area beside it: how far a light or a sound goes, a place elsewhere, how large a target may be, or what is made into something else. */
+const NO_AREA = /\b(?:\w*lights?|bright|dim|audible|demiplane)\b/i
+const A_TARGETS_SIZE = /\b(?:up to|fits? (?:in(?:to|side)?|within))\s+(?:an?\s+|\d+\s+)?$/i
+const A_MATERIAL = /^\s*of\s+(?:\w+\s+){1,3}into\b/i
+/** An area in miles, too large to place. One after it is the same in another place, such as underground. */
+const IN_MILES = /\d[\s-]*(?:miles?|km)\b[\s-]*(?:rad|dia|cone|cube|sq)/i
+/** A square: anything smaller is the size of an object. */
+const SMALLEST = 5
 
 const isWhole = (size: number) => Number.isInteger(size) && size > 0
 
 /** The area the words give, or null. `range` is the base version's, in any wording. */
 export function areaInSheetWords(range: string | null | undefined, summary: string | null): SpellArea | null {
   const found = areaInRange(inAppWords({ range }).range ?? '') ?? areaInSummary(summary ?? '')
-  if (!found || !isWhole(found.size)) return null
+  if (!found || !isWhole(found.size) || found.size < SMALLEST) return null
   if (found.shape !== 'line') return found
   const width = found.width ?? widthIn(summary ?? '') ?? 5
   return isWhole(width) ? { ...found, width } : null
@@ -48,12 +53,13 @@ function areaInRange(range: string): SpellArea | null {
   return size ? { shape: shape === 'radius' ? 'sphere' : (shape as 'cone' | 'cube' | 'line'), size: Number(size.replace(/,/g, '')) } : null
 }
 
-function areaInSummary(summary: string): SpellArea | null {
+function areaInSummary(whole: string): SpellArea | null {
+  const [summary] = whole.split(IN_MILES)
   const named = AREAS.flatMap(({ pattern, area }) => [...summary.matchAll(new RegExp(pattern, 'gi'))].map((match) => ({ match, area }))).sort((a, b) => a.match.index - b.match.index)
   const first = named.find(({ match }) => {
     const before = summary.slice(0, match.index)
     const clause = before.split(/;|\.(?!\d)/).at(-1)! + summary.slice(match.index).split(/;|\.(?!\d)/)[0]
-    return !A_TARGETS_SIZE.test(before) && !NO_AREA.test(clause)
+    return !A_TARGETS_SIZE.test(before) && !A_MATERIAL.test(summary.slice(match.index + match[0].length)) && !NO_AREA.test(clause)
   })
   return first ? first.area(first.match) : null
 }
