@@ -47,6 +47,24 @@ describe('the Spell editor draft', () => {
     expect(spellFromDraft({ ...draft, texture: null })).toEqual({ ok: true, spell: { name: 'Mist', shape: 'sphere', size: 20 } })
   })
 
+  it('keeps the level, casting time, range and save, a cantrip’s 0 too (#488)', () => {
+    const spell = { name: 'Ember Darts', shape: 'cone' as const, size: 15, level: 0, castingTime: '1 bonus action', range: 'Self', save: 'Dex' }
+    const draft = draftFromSpell(spell)
+    expect(draft).toMatchObject({ level: '0', castingTime: '1 bonus action', range: 'Self', save: 'Dex' })
+    expect(spellFromDraft(draft)).toEqual({ ok: true, spell })
+    expect(spellFromDraft({ ...draft, level: ' ', castingTime: '', range: ' 60 ft ', save: '' })).toEqual({ ok: true, spell: { name: 'Ember Darts', shape: 'cone', size: 15, range: '60 ft' } })
+    expect(spellFromDraft({ ...draft, level: 'third' })).toEqual({ ok: false, error: '"level" must be a whole number from 0 (a cantrip) to 9' })
+  })
+
+  it('has no shape for a Spell without an area, and then no size or width either (#488)', () => {
+    const guidance = { name: 'Guidance', damageType: 'radiant' as const, duration: 'Up to 1 minute', concentration: true }
+    const draft = draftFromSpell(guidance)
+    expect(draft).toMatchObject({ shape: '', size: '', width: '' })
+    expect(spellFromDraft(draft)).toEqual({ ok: true, spell: guidance })
+    expect(spellFromDraft({ ...draft, size: '20', width: '5' })).toEqual({ ok: true, spell: guidance })
+    expect(spellFromDraft({ ...draft, shape: 'cube', size: '' })).toEqual({ ok: false, error: '"size" must be a whole number of feet above 0' })
+  })
+
   it('leaves blank optional fields out', () => {
     const draft = { ...blankSpellDraft(), name: '  Mist  ', size: ' 20 ' }
 

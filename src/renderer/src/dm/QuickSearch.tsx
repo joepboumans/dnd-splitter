@@ -4,8 +4,10 @@ import { spellTitle } from '../../../core/spells'
 import { api } from '../api'
 import { firstHits, headingsOf, hitKind, placeableOf, searchNotes, type PlaceableEntry, type SearchHit, type SearchableNote } from './noteMatch'
 import { useEscape } from './dialogs'
+import { spellSummary } from './spellSearch'
 import { LibraryRefsContext } from './placeEffect'
 import type { OpenHow } from './itemWindowList'
+import { entryTip } from './vaultSections'
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
@@ -142,11 +144,12 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
               role="option"
               aria-selected={i === picked}
               className={i === picked ? 'selected' : undefined}
+              title={'entry' in hit ? `${entryTip(title, hit.entry)}\nClick to open it, Ctrl+click to keep it open` : undefined}
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => pick(hit, e.shiftKey || e.ctrlKey || e.metaKey)}
             >
               <span className="note-search-name">{title}</span>
-              <span className="note-search-where muted">{'entry' in hit ? '' : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>
+              <span className="note-search-where muted">{'entry' in hit ? (hit.entry.kind === 'Spell' ? spellSummary(hit.entry.spell) : '') : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>
               <span className="note-search-kind muted">{hitKind(hit)}</span>
               {entry && (
                 <button

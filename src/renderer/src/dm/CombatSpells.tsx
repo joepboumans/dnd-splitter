@@ -1,14 +1,12 @@
-// The spells in one part of a PC's Combat options (#436): a line of small buttons for each level, and what the sheet says of
-// the one the DM opened under its line.
-import { useContext, useEffect, useId, useMemo, useRef, type ReactNode } from 'react'
-import { areaEffectOfSpell, spellCatalogue } from '../../../core/areaEffects'
-import type { SheetSpell } from '../../../core/characterSheet'
+// The spells in one part of a PC's Combat options (#436): a line of small buttons for each level, and the one the DM opened under
+// its line, as the PC casts it.
+import { useContext, useId, type ReactNode } from 'react'
+import { areaEffectOfSpell } from '../../../core/areaEffects'
 import type { CombatOptionsPart, SpellOption } from '../../../core/combatOptions'
-import { sheetConcentration } from '../../../core/sheetConcentration'
-import { matchingSpell } from '../../../core/sheetSpellMatch'
 import { OptionChargesList, type OnSpend } from './Charges'
-import { BLANK, levelLabel, levelTitle } from './characterSheetParts'
-import { LibrarySpellsContext, PlaceSheetSpellContext } from './placeEffect'
+import { levelLabel, levelTitle } from './characterSheetParts'
+import { PcSpellDetails } from './PcSpellDetails'
+import { PlaceSheetSpellContext } from './placeEffect'
 import { PlaceButton } from './StatBlockView'
 
 /**
@@ -16,8 +14,8 @@ import { PlaceButton } from './StatBlockView'
  * stays the same when a tick adds another spell before it.
  */
 export function placeOf(spells: SpellOption[], i: number): string {
-  const { level, key, name } = spells[i]
-  return JSON.stringify([level, key ?? name, spells.slice(0, i).filter((s) => (s.key ?? s.name) === (key ?? name)).length])
+  const { details, key, name } = spells[i]
+  return JSON.stringify([details.level, key ?? name, spells.slice(0, i).filter((s) => (s.key ?? s.name) === (key ?? name)).length])
 }
 
 /**
@@ -26,14 +24,10 @@ export function placeOf(spells: SpellOption[], i: number): string {
  */
 export function CombatSpells({ pcId, levels, open, onToggle, onSpend, concentrate }: { pcId: string; levels: CombatOptionsPart['spells']; open: string | null; onToggle: (place: string) => void; onSpend: OnSpend; concentrate?: (spell: SpellOption) => ReactNode }) {
   const detailsId = useId()
-  const librarySpells = useContext(LibrarySpellsContext)
-  const catalogue = useMemo(() => spellCatalogue(librarySpells), [librarySpells])
   const placeSpell = useContext(PlaceSheetSpellContext)?.place
-  /** The Place button of a spell that is a Spell, cast by this PC. */
-  const placeButton = (sheetSpell: SpellOption, text?: string) => {
-    const spell = placeSpell && matchingSpell(sheetSpell, catalogue)
-    return spell && <PlaceButton effect={areaEffectOfSpell(spell)} how="It follows the mouse; turn a cone or line once it is placed." onPlace={() => placeSpell(spell, pcId, sheetConcentration(sheetSpell.duration))} text={text} />
-  }
+  /** The Place button of a spell that is a Spell with an area, cast by this PC. */
+  const placeButton = ({ toPlace }: SpellOption, text?: string) =>
+    placeSpell && toPlace && <PlaceButton effect={areaEffectOfSpell(toPlace)} how="It follows the mouse; turn a cone or line once it is placed." onPlace={() => placeSpell(toPlace, pcId)} text={text} />
   return levels.map(({ level, spells }) => {
     const opened = spells.find((_, i) => open === placeOf(spells, i))
     return (
@@ -50,7 +44,7 @@ export function CombatSpells({ pcId, levels, open, onToggle, onSpend, concentrat
             </li>
           ))}
         </ul>
-        {opened && <SpellDetails spell={opened} id={detailsId} action={placeButton(opened, 'Place') ?? concentrate?.(opened)} />}
+        {opened && <PcSpellDetails spell={opened} id={detailsId} action={placeButton(opened, 'Place') ?? concentrate?.(opened)} onEsc={() => onToggle(open!)} />}
       </div>
     )
   })
@@ -59,36 +53,7 @@ export function CombatSpells({ pcId, levels, open, onToggle, onSpend, concentrat
 function SpellButton({ spell, open, detailsId, onToggle }: { spell: SpellOption; open: boolean; detailsId: string; onToggle: () => void }) {
   return (
     <button className={`small${open ? ' active' : ''}`} aria-expanded={open} aria-controls={open ? detailsId : undefined} onClick={onToggle}>
-      {spell.name}
+      {spell.listed}
     </button>
-  )
-}
-
-/** In the sheet's words, with `action` beside its name; scrolled into view when it opens at the lower edge. */
-function SpellDetails({ spell, id, action }: { spell: SheetSpell; id: string; action: ReactNode }) {
-  const details = useRef<HTMLDivElement>(null)
-  useEffect(() => details.current?.scrollIntoView({ block: 'nearest' }), [spell.name])
-  const lines: [string, string | null][] = [
-    ['Casting time', spell.time],
-    ['Range', spell.range],
-    ['Save', spell.save],
-    ['Duration', spell.duration],
-  ]
-  return (
-    <div ref={details} id={id} className="co-spell-details" role="group" aria-label={spell.name}>
-      <div className="co-spell-head">
-        <strong>{spell.name}</strong>
-        {action}
-      </div>
-      <dl>
-        {lines.map(([label, value]) => (
-          <div key={label} className="sb-line">
-            <dt>{label}</dt>
-            <dd>{value ?? BLANK}</dd>
-          </div>
-        ))}
-      </dl>
-      {spell.description && <p className="sb-notes">{spell.description}</p>}
-    </div>
   )
 }

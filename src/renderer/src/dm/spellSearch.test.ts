@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { areaEffectOfSpell, damageColour, spellCatalogue } from '../../../core/areaEffects'
+import { areaEffectOfSpell, damageColour, placeableSpells, type WithArea } from '../../../core/areaEffects'
 import type { CombatantView, CombatView } from '../../../core/types'
 import { emptySelection, selectMarker, selectPc, selectToken } from './selectTool'
 import type { Spell } from '../../../core/library'
 import { afterEscape } from './escape'
-import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, spellSummary, toolBeforePlacing } from './spellSearch'
+import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, spellInShort, spellLines, spellSummary, toolBeforePlacing } from './spellSearch'
 
 const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantView => ({
   id,
@@ -60,12 +60,12 @@ describe('the Spell search caster', () => {
 
 describe('placing a Spell from the Spell search', () => {
   it('remembers whichever tool was active when Place was pressed in the Vault', () => {
-    const fireball = spellCatalogue().find((s) => s.name === 'Fireball')!
+    const fireball = placeableSpells().find((s) => s.name === 'Fireball')!
     expect(pickSpell(fireball, null, 'select').returnTo).toBe('select')
     expect(afterEscape('area', pickSpell(fireball, 'token-mage', 'select'), selectToken('token-mage'))).toEqual({ tool: 'select', selection: selectToken('token-mage') })
   })
 
-  const burningHands = spellCatalogue().find((s) => s.name === 'Burning Hands')!
+  const burningHands = placeableSpells().find((s) => s.name === 'Burning Hands')!
 
   it('places the Spell as an area from the caster, remembering the Effect Marker tool it came from', () => {
     expect(pickSpell(burningHands, 'token-mage', 'cone')).toEqual({
@@ -86,7 +86,7 @@ describe('placing a Spell from the Spell search', () => {
 })
 
 describe('placing a spell from a Character Sheet', () => {
-  const burningHands = spellCatalogue().find((s) => s.name === 'Burning Hands')!
+  const burningHands = placeableSpells().find((s) => s.name === 'Burning Hands')!
   const placing = pickSheetSpell(burningHands, 'pc-mira', 'fogBrush')
 
   it('is cast by the PC, from no Token', () => {
@@ -101,12 +101,11 @@ describe('placing a spell from a Character Sheet', () => {
     expect(recentSpellCommand(placing)).toBeNull()
   })
 
-  it('needs concentration when the sheet says so and the Library’s Spell does not; else the Spell’s own counts', () => {
-    const web: Spell = { id: 'my-web', name: 'Web', shape: 'cube', size: 20 }
-    expect(pickSheetSpell(web, 'pc-mira', 'select', { rounds: 10 }).effect.concentration).toEqual({ rounds: 10 })
-    expect(pickSheetSpell(web, 'pc-mira', 'select', null).effect.concentration).toBeUndefined()
-    expect(pickSheetSpell({ ...web, concentration: true, duration: 'Up to 1 hour' }, 'pc-mira', 'select', { rounds: 10 }).effect.concentration).toEqual({})
-    expect(pickSheetSpell({ ...web, concentration: true }, 'pc-mira', 'select', null).effect.concentration).toEqual({})
+  it('needs concentration when the PC’s version of the Spell does, with the rounds of its duration', () => {
+    const web: WithArea<Spell> = { id: 'my-web', name: 'Web', shape: 'cube', size: 20 }
+    expect(pickSheetSpell(web, 'pc-mira', 'select').effect.concentration).toBeUndefined()
+    expect(pickSheetSpell({ ...web, concentration: true, duration: 'Up to 1 minute' }, 'pc-mira', 'select').effect.concentration).toEqual({ rounds: 10 })
+    expect(pickSheetSpell({ ...web, concentration: true, duration: 'Up to 1 hour' }, 'pc-mira', 'select').effect.concentration).toEqual({})
   })
 
   it('goes back to the tool before the first when another is picked while placing', () => {
@@ -142,5 +141,40 @@ describe('a Spell search result', () => {
   it("gives a line's length and width, 5 ft when left out", () => {
     expect(spellSummary(spell('line', 100))).toBe('Line · 100 × 5 ft')
     expect(spellSummary(spell('line', 60, 10))).toBe('Line · 60 × 10 ft')
+  })
+
+  it('says so when it has no area (#488)', () => {
+    expect(spellSummary({ id: 'guidance', name: 'Guidance', range: 'Touch' })).toBe('No area')
+    expect(spellSummary({ id: 'bolt', name: 'Spark Bolt', damageType: 'fire' })).toBe('No area · fire')
+  })
+
+  it('starts with its level, when that is known (#488)', () => {
+    expect(spellSummary({ ...spell('cone', 15), level: 3, damageType: 'fire' })).toBe('3rd level · Cone · 15 ft · fire')
+    expect(spellSummary({ id: 'guidance', name: 'Guidance', level: 0 })).toBe('Cantrip · No area')
+  })
+})
+
+describe('a Spell that a Character Sheet offers, in one line (#488)', () => {
+  it('says what there is, in the order of a card', () => {
+    expect(spellInShort({ name: 'Ashfall', level: 3, castingTime: '1 action', range: '150 ft', save: 'Dex', shape: 'cylinder', size: 20, damageType: 'fire', text: 'Ash rains down.' })).toBe('3rd level · 1 action · 150 ft · Cylinder · 20 ft radius · fire')
+  })
+
+  it('leaves out what is not known, also that it has no area', () => {
+    expect(spellInShort({ name: 'Far Ember', level: 0, range: 'Touch' })).toBe('Cantrip · Touch')
+    expect(spellInShort({ name: 'Hollow Bell', castingTime: '1 bonus action' })).toBe('1 bonus action')
+  })
+})
+
+describe('the details of a Spell, as its card lists them (#488)', () => {
+  const ward: Spell = { id: 'ward', name: 'Ward', level: 1, castingTime: '1 reaction', range: '60 ft', save: 'Dex', duration: 'Up to 1 minute', concentration: true }
+
+  it('are its casting time, range, save and duration, with concentration at the duration', () => {
+    expect(spellLines(ward)).toEqual([['Casting time', '1 reaction'], ['Range', '60 ft'], ['Save', 'Dex'], ['Duration', 'Up to 1 minute · Concentration']])
+  })
+
+  it('leave out what is not known, and keep concentration without a duration', () => {
+    expect(spellLines({ id: 'x', name: 'X', range: 'Self' })).toEqual([['Range', 'Self']])
+    expect(spellLines({ id: 'x', name: 'X', concentration: true })).toEqual([['Duration', 'Concentration']])
+    expect(spellLines({ id: 'x', name: 'X' })).toEqual([])
   })
 })

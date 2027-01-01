@@ -54,6 +54,15 @@ describe('the sections of the Vault', () => {
     expect(row('Condition', 'Marked').about).toBe('The hunter knows where it is.')
     expect(row('Condition', 'Hexed').about).toBe('Custom')
   })
+
+  it('has a Spell’s other details for the tooltip of its row, which has no room for them (#488)', () => {
+    const spells = [{ id: 'ward', name: 'Ward', level: 1, castingTime: '1 reaction', range: '60 ft', duration: '1 round' }, { id: 'hum', name: 'Hum' }]
+    const rows = vaultGroups(libraryEntries({ ...library, spells }), 'Spell')[0].rows
+    const of = (title: string) => rows.find((r) => r.title === title)!
+    expect(of('Ward')).toMatchObject({ about: '1st · No area', details: 'Casting time 1 reaction · Range 60 ft · Duration 1 round' })
+    expect(of('Hum').details).toBe('')
+    expect(row('Stat Block', 'goblin').details).toBe('')
+  })
 })
 
 describe('the search and filters of the Vault', () => {
@@ -140,6 +149,16 @@ describe('the search and filters of the Vault', () => {
     expect(topSpell(beasts, { ...FIND_ALL, query: 'fire cone' })?.name).toBe('Burning Hands')
     expect(topSpell(beasts, { ...FIND_ALL, recent: ['Web'] })?.name).toBe('Web')
     expect(topSpell(beasts, { ...FIND_ALL, query: 'xyzzy' })).toBeNull()
+  })
+
+  it('a Spell without an area is listed and found as any other, and is the top one where it matches best, not the one under it (#488)', () => {
+    const sparks = { id: 'sparks', name: 'Spark Bolt', level: 0, range: '120 ft', damageType: 'fire' as const }
+    const burst = { id: 'burst', name: 'Spark Bolt Burst', shape: 'sphere' as const, size: 10 }
+    const all = libraryEntries({ statBlocks: [], spells: [sparks, burst], lairActions: [], customConditions: [] })
+    const find = { ...FIND_ALL, query: 'spark bolt' }
+    expect(vaultGroups(all, 'Spell', find)[0].rows.map((r) => [r.title, r.about])).toEqual([['Spark Bolt', 'Cantrip · No area · fire'], ['Spark Bolt Burst', 'Sphere · 10 ft radius']])
+    expect(topSpell(all, find)?.name).toBe('Spark Bolt')
+    expect(topSpell(all, { ...find, query: 'burst' })?.name).toBe('Spark Bolt Burst')
   })
 })
 

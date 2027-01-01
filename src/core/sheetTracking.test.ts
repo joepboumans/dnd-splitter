@@ -219,14 +219,14 @@ describe('the Charges there are to spend', () => {
 })
 
 describe('the Combat options with Charges', () => {
-  const counts = ({ data }: CharacterSheet, tracking = {}) => combatOptions({ data }, tracking)!.parts.flatMap(({ rows }) => rows.map(({ name, charges }) => [name, ...charges.map((c) => c.count)]))
+  const counts = ({ data }: CharacterSheet, tracking = {}) => combatOptions({ data }, [], tracking)!.parts.flatMap(({ rows }) => rows.map(({ name, charges }) => [name, ...charges.map((c) => c.count)]))
 
   it('show how many are spent, and the same for every option of one feature', () => {
     const cleric = sheet([feature('Channel Divinity', '2')])
     cleric.data.actionLines!.actions = ['Channel Divinity: Turn Undead', 'Channel Divinity: Radiance'].map((text) => ({ text, sources: [] }))
     const tracking = { spentSlots: { 1: 3 }, spentCharges: { 'channel divinity': 1 } }
     expect(counts(cleric, tracking)).toEqual([['Channel Divinity: Turn Undead', { spent: 1, max: 2 }], ['Channel Divinity: Radiance', { spent: 1, max: 2 }]])
-    expect(combatOptions(cleric, tracking)!.slots.map(({ level, count }) => [level, count])).toEqual([[1, { spent: 3, max: 4 }], [2, { spent: 0, max: 3 }]])
+    expect(combatOptions(cleric, [], tracking)!.slots.map(({ level, count }) => [level, count])).toEqual([[1, { spent: 3, max: 4 }], [2, { spent: 0, max: 3 }]])
   })
 
   it('give two features with one name, brackets aside, one count: up to the most either has', () => {

@@ -26,7 +26,7 @@ test('the Open5e import lies over the whole DM View, and L, J, Enter and the Doc
         ipcMain.handle(download, async () => {
           await new Promise<void>((done) => app.once('test-downloaded' as never, done))
           const { library } = await (globalThis as unknown as { loadNow: () => Promise<{ library: unknown }> }).loadNow()
-          return { ok: true, library, report: { added: [{ index: 0, label: 'Aboleth', id: 'aboleth', name: 'Aboleth', notes: [] }], skipped: [] } }
+          return { ok: true, library, report: { added: [{ index: 0, label: 'Aboleth', id: 'aboleth', name: 'Aboleth', notes: [] }], filledIn: [], skipped: [] } }
         })
         const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (e: unknown) => Promise<{ library: unknown }>> })._invokeHandlers
         Object.assign(globalThis, { loadNow: () => handlers.get(load)!({}) })

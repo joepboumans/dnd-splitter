@@ -1,5 +1,5 @@
 // A PC's Combat options (#413) as the DM reads them: spell slots, then a part each for what its turn allows.
-import { useContext, useState, type ReactNode } from 'react'
+import { useContext, useMemo, useState, type ReactNode } from 'react'
 import { combatOptions, type CombatOptions, type SpellOption } from '../../../core/combatOptions'
 import type { CombatantView, PcView } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
@@ -7,8 +7,8 @@ import { ChargeCounter, OptionChargesList, type OnSpend } from './Charges'
 import { ordinal, ReimportNotice, Section, SpellSlots } from './characterSheetParts'
 import { CombatSpells, placeOf } from './CombatSpells'
 import { ConcentrateButton } from './ConcentrateButton'
-import { usePopoverEscape } from './dialogs'
-import { PlaceSheetSpellContext } from './placeEffect'
+import { LibrarySpellsContext } from './placeEffect'
+import { useKept } from './useKept'
 
 /**
  * Nothing when the PC has no Character Sheet, or one that gives it nothing to do in a fight. `label` names it to screen
@@ -16,7 +16,10 @@ import { PlaceSheetSpellContext } from './placeEffect'
  * own in the Combat, if it is in one: a concentration spell can then mark it.
  */
 export function CombatOptionsView({ pc, combatant, dispatch, label = `Combat options of ${pc.name}` }: { pc: PcView; combatant?: CombatantView | null; dispatch: Dispatch; label?: string }) {
-  const options = pc.sheet && combatOptions(pc.sheet, pc.tracking)
+  const librarySpells = useContext(LibrarySpellsContext)
+  // Kept while it stays the same: reading a long list of spells again at every change on the Map would slow that down.
+  const [sheet, tracking] = [useKept(pc.sheet), useKept(pc.tracking)]
+  const options = useMemo(() => sheet && combatOptions(sheet, librarySpells, tracking), [sheet, librarySpells, tracking])
   if (!options) return null
   // Keyed by the import, so another PC or a Re-import starts with no spell open.
   return (
@@ -35,11 +38,8 @@ function Options({ pcId, label, options, onSpend, concentrate }: { pcId: string;
   const { slots, parts, needsReimport, untimedSpells } = options
   // One at a time, by its part and its place there.
   const [open, setOpen] = useState<{ title: string; place: string } | null>(null)
-  // Gone from the options, as when its tick is taken away: closed, so that Esc is not spent on it.
+  // Gone from the options, as when its tick is taken away: closed, so that it is not open when it comes back.
   if (open && !parts.some(({ title, spells }) => title === open.title && spells.some((level) => level.spells.some((_, i) => placeOf(level.spells, i) === open.place)))) setOpen(null)
-  const placing = useContext(PlaceSheetSpellContext)?.placing ?? false
-  // While placing, Esc cancels that first and leaves the spell's details to read.
-  usePopoverEscape(() => setOpen(null), open !== null && !placing)
   return (
     <section className="stat-block combat-options" aria-label={label}>
       {needsReimport && <ReimportNotice />}
@@ -71,7 +71,7 @@ function Options({ pcId, label, options, onSpend, concentrate }: { pcId: string;
       ))}
       {untimedSpells > 0 && (
         <p className="muted small co-missing" role="status">
-          {untimedSpells === 1 ? '1 spell is missing here: the sheet gives no casting time for it.' : `${untimedSpells} spells are missing here: the sheet gives no casting time for them.`} See Spells in the Character Sheet.
+          {untimedSpells === 1 ? '1 spell is missing here: neither the sheet nor the Library gives a casting time for it.' : `${untimedSpells} spells are missing here: neither the sheet nor the Library gives a casting time for them.`} See Spells in the Character Sheet.
         </p>
       )}
     </section>

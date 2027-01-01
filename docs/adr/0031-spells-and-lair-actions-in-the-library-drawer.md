@@ -5,6 +5,9 @@ _Amended by v1.2 (#330, #337), and after it (#343, #394): the Library drawer is 
 _Amended by ADR-0038, from v1.5: the Library drawer's tabs become sections of the Vault, and its items open in Item
 windows._
 
+_Amended by ADR-0041: a Spell may have no area. The Spells filters are then also Area and Level; Enter in the Spell search opens the top result when
+that has no area, and the whole name typed comes first; such a Spell has no Place, and Ctrl+Enter does nothing on it._
+
 _Amends ADR-0022 (where Spells are searched) and ADR-0013 (where lair actions come from). Decided in
 [#181](https://github.com/joepboumans/dnd-splitter/issues/181), for [#175](https://github.com/joepboumans/dnd-splitter/issues/175)._
 

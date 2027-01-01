@@ -476,7 +476,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .lair-action-edit { display: flex; flex-direction: column; gap: 4px; }
 .lair-action-edit .row input { flex: 1; }
 .lair-action-heading { display: block; }
-.library-details .spell-text { white-space: pre-wrap; }
+.library-details .template-text { white-space: pre-wrap; }
 .library-transfer { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
 .library-format { flex: 1; }
 .library-report { display: flex; flex-direction: column; gap: 4px; }
@@ -566,18 +566,23 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .cs-slots li { display: flex; align-items: center; gap: 5px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel-2); font-weight: 700; }
 .cs-slots .muted { font-weight: 400; }
 .character-sheet h5 { margin: 6px 0 0; font-size: 13px; color: var(--heading); }
-.cs-spells { margin: 0; }
 .cs-can-prepare { margin-top: 8px; }
 .cs-can-prepare > summary { cursor: pointer; color: var(--accent); }
-/* Up to 60 spells or so: a tick and a name a row, in two columns where the width allows. */
-.cs-can-prepare > div { margin-top: 6px; }
-.cs-spell-group > div { margin-top: 6px; }
-.cs-spell-columns li { display: flex; }
+:is(.cs-can-prepare, .cs-spell-group) > div { margin-top: 6px; }
+/* Up to 60 spells or so, by name in as many columns as fit. Dense: the names after an open one still fill its row, above its details. */
+.cs-spell-columns { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); grid-auto-flow: dense; gap: 3px 10px; }
+.cs-spell-columns > li { display: flex; align-items: flex-start; }
 .cs-spell-columns .cs-mark { flex: none; }
-:is(.cs-can-prepare ul, .cs-spell-columns) { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 3px 10px; }
-.cs-can-prepare label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 6px; cursor: pointer; }
+/* A name to click, which reads as one in a list; the open one as in the Combat options. */
+.cs-spell-columns .name { flex: 0 1 auto; min-width: 0; padding: 0 4px; border: 0; text-align: left; font: inherit; overflow-wrap: anywhere; }
+.cs-spell-columns .name:not(.active) { background: none; color: inherit; }
+.cs-spell-columns .name:hover { text-decoration: underline; }
+.cs-spell-columns > .cs-open-spell { grid-column: 1 / -1; display: block; margin-bottom: 3px; }
+/* A tick before each name, and what the DM should know of it under it. */
+.cs-can-prepare .cs-spell-columns > li:not(.cs-open-spell) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; justify-items: start; column-gap: 2px; }
 .cs-can-prepare button.icon.small { padding: 2px; }
-.cs-can-prepare label > .muted { grid-column: 2; font-size: 12px; line-height: 1.2; }
+.cs-can-prepare li > .name:first-child { grid-column: 1 / -1; }
+.cs-can-prepare li > .muted { grid-column: 2; padding-left: 4px; font-size: 12px; line-height: 1.2; }
 .cs-unread { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; font-size: 12px; }
 .cs-unread li { padding: 0 6px; border-radius: var(--radius-chip); background: var(--chip); }
 
@@ -604,6 +609,9 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .co-spell-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .co-spell-details { grid-column: 1 / -1; padding: 6px 8px; font-size: 13px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-card); }
 .stat-block .co-spell-details dl { flex-flow: row wrap; gap: 0 12px; margin: 2px 0 4px; }
+.co-why { color: var(--muted); }
+/* The Library's text, under the sheet's own line. */
+.co-spell-details .sb-notes + .co-spell-text { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .co-missing { margin-top: 8px; }
 
 /* The combat tracker (ADR-0013). */
@@ -807,14 +815,6 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .lair-actions .lair-action-name { flex: 1; min-width: 0; }
 .lair-actions textarea { flex: 1 1 100%; }
 .lair-action-new { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
-.spell-search { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-.spell-results { max-height: 50vh; overflow-y: auto; }
-.spell-results li { padding: 0; }
-.spell-result { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; background: none; border: 1px solid transparent; padding: 3px 6px; }
-.spell-result:hover, .spell-result:focus-visible { border-color: var(--gold); }
-.spell-result .swatch { flex: none; margin-top: 2px; }
-.spell-name { flex: 1; min-width: 0; }
-.spell-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* "Add from Library…" in the Stat Block editor (ADR-0019) */
 .feature-picker { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
@@ -1166,6 +1166,19 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .handout-outline-actions { position: absolute; top: 4px; right: 4px; transform-origin: top right; pointer-events: auto; display: flex; gap: 4px; }
 .handout-outline-actions button { display: inline-flex; align-items: center; gap: 4px; }
 .handout-outline-resize { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; transform-origin: center; pointer-events: auto; background: var(--gold); border: 2px solid #2a2440; border-radius: var(--radius-chip); cursor: nwse-resize; touch-action: none; }
+/* A sheet's spells to add to the Library (#488): the list scrolls between what is asked and the buttons. */
+.modal.sheet-spells { width: 760px; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; }
+.modal.sheet-spells .modal-body { min-height: 0; align-items: stretch; }
+.sheet-spell-question { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.modal.sheet-spells :is(p, h3) { margin: 0; }
+.sheet-spell-list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.sheet-spell-list h3 { font-size: 15px; }
+.sheet-spell-list h3 .muted { font-family: var(--font-number); font-size: 12px; font-weight: 400; }
+.sheet-spell-list ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 16px; }
+.sheet-spell-list label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; cursor: pointer; overflow-wrap: anywhere; }
+.sheet-spell-list button.icon.small { padding: 3px; grid-row: span 2; align-self: start; margin-top: 1px; }
+.sheet-spell-list .about { font-size: 12px; line-height: 1.3; }
+.sheet-spell-buttons > .add-none { margin-left: auto; }
 /* Resolve duplicates (ADR-0036): each clash's Library and Project versions side by side, each scrolling on its own. */
 .modal.resolve-duplicates { width: 860px; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; }
 .modal.resolve-duplicates .modal-body { min-height: 0; align-items: stretch; }
@@ -1175,7 +1188,14 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .clash-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .clash-sides section { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-card); padding: 6px 10px; }
 .clash-sides h4 { margin: 0 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.resolve-buttons { justify-content: flex-end; }
+.clash-note { margin-bottom: -2px; }
+/* Of a spell its details fit, so that the next one is in sight too. */
+.sheet-spell-question .clash-sides section { max-height: 190px; }
+.sheet-spell-question .clash-sides h3 { font-size: 16px; }
+.sheet-spell-question .clash-sides hr { margin: 5px 0; }
+.resolve-buttons { justify-content: space-between; }
+.resolve-buttons > .primary { margin-left: auto; }
+.set-all { display: flex; align-items: center; gap: 8px; }
 
 /* Motion (#421). Only colours and opacity change, never a box, so what is measured, clicked or typed in while it opens is
    already in its place. What stands on the Map shows at once: the Note Pins, the Item windows and the boxes that come with a

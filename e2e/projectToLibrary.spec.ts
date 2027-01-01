@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { Session } from '../src/core'
+import { bottom, box, cutOff, inside, right } from './boxes'
 import { openVault, vaultRow } from './dmPanels'
-import { withApp } from './electronApp'
+import { resizeDm, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.RESOLVE_SCREENSHOTS
@@ -153,3 +154,58 @@ test('opening a Project adds its Stat Blocks to the Library, and a clash asks in
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+for (const [width, height] of [[1280, 800], [1920, 1080]] as const)
+  test(`“Keep both for all” adds every one of a Project’s as a copy at once, whatever was picked, at ${width}x${height} (ADR-0036)`, async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-keep-both-e2e-'))
+    const project = join(folder, 'crypt.dndsplit')
+    try {
+      await withApp(async (app, dm) => {
+        await resizeDm(app, dm, width, height)
+        await expect(dm.locator('.map-host canvas')).toBeVisible()
+        await dm.evaluate(async (bytes) => {
+          const api = window.dndSplitter
+          await api.dispatch({ type: 'importImageMap', bytes: new Uint8Array(bytes), name: 'Crypt' })
+          await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 70, offsetX: 0, offsetY: 0 } })
+          const rivals = [['goblin', 'Goblin', 'small', 'A goblin chief.'], ['orc', 'Orc', 'medium', 'An orc warlord.'], ['ogre', 'Ogre', 'large', 'An ogre king.']] as const
+          for (const [i, [id, name, size, text]] of rivals.entries()) await api.dispatch({ type: 'addToken', statBlock: { id, name, size, ac: 17, hp: 30, speed: '30 ft.', text }, at: { x: 105 + 140 * i, y: 105 } })
+        }, [...solidPng(700, 700, [40, 60, 40])])
+        await app.evaluate(({ dialog }, path) => {
+          dialog.showSaveDialog = (async () => ({ canceled: false, filePath: path })) as typeof dialog.showSaveDialog
+          dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
+        }, project)
+        const inLibrary = () => dm.evaluate(() => window.dndSplitter.loadLibrary().then((r) => (r.ok ? r.library.statBlocks.filter((s) => /^(Goblin|Orc|Ogre)\b/.test(s.name)).map((s) => `${s.name}: ${s.hp}`).sort() : [r.error])))
+        const before = await inLibrary()
+        expect(before).toHaveLength(3)
+        await dm.evaluate(() => window.dndSplitter.saveProjectAs())
+        await dm.evaluate(() => window.dndSplitter.openProject())
+        const resolve = dm.getByRole('dialog', { name: 'Resolve duplicates' })
+        await expect(resolve.getByText('Crypt has 3 items named like one in the Library but different.')).toBeVisible()
+
+        // Looks: a button at the left end of the line with Apply at its right end, both whole and in the window. The sheet's own control is not here.
+        const [keepAll, applyButton] = [resolve.getByRole('button', { name: 'Keep both for all', exact: true }), resolve.getByRole('button', { name: 'Apply', exact: true })]
+        await expect(keepAll).toHaveAttribute('title', 'Add every one as “Name (copy)”')
+        expect(await keepAll.getAttribute('aria-pressed')).toBeNull()
+        for (const other of ['Set all to', 'for all of them', 'Skip for all']) await expect(resolve.getByText(other)).toHaveCount(0)
+        const [at, keep, apply, list] = [await box(resolve), await box(keepAll), await box(applyButton), await box(resolve.getByRole('list'))]
+        for (const part of [keep, apply]) expect(inside(part, at)).toBe(true)
+        expect(right(keep)).toBeLessThan(apply.x)
+        expect(Math.abs(keep.x - list.x)).toBeLessThan(2)
+        expect(Math.abs(right(apply) - right(list))).toBeLessThan(2)
+        expect(Math.abs(keep.y - apply.y)).toBeLessThan(2)
+        expect(bottom(list)).toBeLessThanOrEqual(keep.y)
+        expect(await cutOff(resolve.locator('.resolve-buttons'))).toEqual([])
+        if (shots) await dm.screenshot({ path: `${shots}/resolve-keep-all-${width}.png`, animations: 'disabled' })
+
+        await resolve.getByRole('group', { name: 'What to do with Orc' }).getByRole('button', { name: 'Replace the Library’s' }).click()
+        await resolve.getByRole('group', { name: 'What to do with Ogre' }).getByRole('button', { name: 'Skip' }).click()
+        await keepAll.click()
+        // Nothing to ask, as nothing is replaced.
+        await expect(resolve).toHaveCount(0)
+        await expect(dm.getByRole('alertdialog')).toHaveCount(0)
+        await expect.poll(inLibrary).toEqual([...before, 'Goblin (copy): 30', 'Ogre (copy): 30', 'Orc (copy): 30'].sort())
+      })
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })

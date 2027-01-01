@@ -1,6 +1,8 @@
 # Opening a Project adds its Stat Blocks and Lair Actions to the Library
 
-_Builds on ADR-0020 (skip identical, add clashes as a copy) and ADR-0023 (Source groups in the filters)._
+_Builds on ADR-0020 (skip identical, add clashes as a copy) and ADR-0023 (Source groups in the filters). Since
+[#488](https://github.com/joepboumans/dnd-splitter/issues/488) the Resolve duplicates window asks about the spells of a Character Sheet too, where its
+choices, closing it and its control for all rows mean something else (ADR-0041)._
 
 A Token keeps its own copy of its Stat Block, so a monster can live on in a Project after it left the Library (renamed,
 deleted, or a Project made with another Library). Search all and Library references only look in the Library, so the DM

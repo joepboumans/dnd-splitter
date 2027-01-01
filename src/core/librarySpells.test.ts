@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fivetools } from './converters/fivetools'
 import { importOpen5eRecords } from './converters/open5e'
-import { addSpell, deleteSpell, importSpells, parseLibrary, updateSpell, validateSpell } from './library'
+import { addSpell, changeSpells, deleteSpell, importSpells, parseLibrary, updateSpell, validateSpell } from './library'
 
 const library = (extra: object) => JSON.stringify({ schemaVersion: 1, statBlocks: [], ...extra })
 
@@ -210,7 +210,7 @@ describe('importing Spells under the same-name rule (#124)', () => {
     expect(outcomes[0]!.kind).toBe('added')
   })
 
-  it('skips the SRD 5.1 Fireball and Moonbeam as 5etools and the Open5e v2 API give them', () => {
+  it('adds the SRD 5.1 Fireball and Moonbeam as 5etools and the Open5e v2 API give them, with their details and placed as the built-in ones (#488)', () => {
     // As in 5etools' data/spells/spells-phb.json (the SRD 5.1 spells are its PHB ones), trimmed.
     const fivetoolsFile = JSON.stringify({
       spell: [
@@ -307,12 +307,14 @@ describe('importing Spells under the same-name rule (#124)', () => {
     ])
 
     const spells = [...imported.entries, ...open5e].map((e) => e.spell)
-    const { outcomes } = importSpells(library({}), spells)
-    expect(outcomes).toEqual([
-      { kind: 'already', id: 'srd:fireball' },
-      { kind: 'already', id: 'srd:moonbeam' },
-      { kind: 'already', id: 'srd:fireball' },
-      { kind: 'already', id: 'srd:moonbeam' },
+    const { json } = importSpells(library({}), spells)
+    const fireball = { level: 3, castingTime: '1 action', range: '150 ft', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous' }
+    const moonbeam = { level: 2, castingTime: '1 action', range: '120 ft', shape: 'cylinder', size: 5, damageType: 'radiant', duration: 'Up to 1 minute', concentration: true }
+    expect(spellsOf(json)).toEqual([
+      { ...fireball, id: 'fireball', name: 'Fireball', save: 'Dex', text: expect.any(String), source: 'PHB · p. 241' },
+      { ...moonbeam, id: 'moonbeam', name: 'Moonbeam', save: 'Con', text: expect.any(String), source: 'PHB · p. 261' },
+      { ...fireball, id: 'fireball-2', name: 'Fireball', text: expect.any(String), source: 'SRD 5.1' },
+      { ...moonbeam, id: 'moonbeam-2', name: 'Moonbeam', text: expect.any(String), source: 'SRD 5.1' },
     ])
   })
 
@@ -343,7 +345,196 @@ describe('importing Spells under the same-name rule (#124)', () => {
     expect(outcomes).toEqual([{ kind: 'already', id: 'bolt' }])
   })
 
+  describe('with the details of a Spell (#488)', () => {
+    const touch = { name: 'Guiding Touch', level: 1, castingTime: '1 action', range: 'Touch', save: 'Wis', duration: 'Up to 1 minute', concentration: true, text: 'It finds its way.' }
+    const outcomeOf = (known: object, imported: object) => importSpells(library({ spells: [{ id: 'touch', ...known }] }), [imported]).outcomes[0]!.kind
+
+    it('skips one without an area that is identical to the one there', () => {
+      expect(outcomeOf(touch, touch)).toBe('already')
+    })
+
+    it('goes by what the details say, not by their wording', () => {
+      expect(outcomeOf(touch, { ...touch, castingTime: '1 a', range: 'touch', save: 'Wisdom', duration: 'Conc, 1 min' })).toBe('already')
+    })
+
+    it.each([{ level: 2 }, { castingTime: '1 bonus action' }, { range: '30 ft' }, { save: 'Dex' }, { duration: 'Up to 1 hour' }, { concentration: false }])('adds one that differs in a detail as its own entry: %j', (detail) => {
+      expect(outcomeOf(touch, { ...touch, ...detail })).toBe('added')
+    })
+
+    it.each(['level', 'castingTime', 'range', 'save', 'duration', 'text'])('has nothing to add when it lacks a detail the one there has: %s', (detail) => {
+      expect(outcomeOf(touch, { ...touch, [detail]: undefined })).toBe('already')
+    })
+
+    it('tells a Spell with an area from one without', () => {
+      expect(outcomeOf(touch, { ...touch, shape: 'sphere', size: 5 })).toBe('added')
+      // A file that says nothing of the area the DM gave it has nothing to add.
+      expect(outcomeOf({ ...touch, shape: 'sphere', size: 5, damageType: 'fire' }, touch)).toBe('already')
+    })
+  })
+
+  describe('filling in the details of a Library Spell (#488)', () => {
+    const details = { level: 3, castingTime: '1 action', range: '150 ft', save: 'Dex' }
+    const burst = { name: 'Ember Burst', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous', text: 'Embers fly.', source: 'HB · p. 4' }
+    const fill = (known: object[], imported: object) => {
+      const { json, outcomes } = importSpells(library({ spells: known }), [imported])
+      return { spells: spellsOf(json), outcome: outcomes[0]! }
+    }
+
+    it('fills in what the one of its name and source lacks, and keeps the rest of it as written', () => {
+      const mine = { id: 'mine', ...burst, name: 'EMBER BURST', range: '60 ft', texture: { default: true }, homebrew: { by: 'me' } }
+      expect(fill([mine], { ...burst, ...details, range: undefined })).toEqual({
+        spells: [{ ...mine, level: 3, castingTime: '1 action', save: 'Dex' }],
+        outcome: { kind: 'filledIn', id: 'mine', filled: ['level', 'castingTime', 'save'] },
+      })
+    })
+
+    it('has nothing to add the second time, also within one import', () => {
+      const { json, outcomes } = importSpells(library({ spells: [{ id: 'mine', ...burst }] }), [{ ...burst, ...details }, { ...burst, ...details }])
+      expect(outcomes.map((o) => o.kind)).toEqual(['filledIn', 'already'])
+      expect(spellsOf(json)).toEqual([{ id: 'mine', ...burst, ...details }])
+    })
+
+    it('fills in a text, a duration and a concentration too, but not that it is instantaneous, which a blank one means', () => {
+      const { text: _text, duration: _duration, ...bare } = burst
+      expect(fill([{ id: 'mine', ...bare }], { ...burst, duration: 'Up to 1 minute', concentration: true })).toEqual({
+        spells: [{ id: 'mine', ...bare, duration: 'Up to 1 minute', concentration: true, text: 'Embers fly.' }],
+        outcome: { kind: 'filledIn', id: 'mine', filled: ['duration', 'concentration', 'text'] },
+      })
+      expect(fill([{ id: 'mine', ...bare, text: 'Embers fly.' }], burst).outcome.kind).toBe('already')
+    })
+
+    it('adds one from another source, and one that says something else or has another text, as their own entries', () => {
+      const mine = { id: 'mine', ...burst }
+      for (const other of [{ source: 'XPHB' }, { duration: '1 hour' }, { damageType: 'cold' }, { size: 30 }, { text: 'Embers rain.' }])
+        expect(fill([mine], { ...burst, ...details, ...other })).toEqual({ spells: [mine, { id: 'ember-burst', ...burst, ...details, ...other }], outcome: { kind: 'added', id: 'ember-burst', name: 'Ember Burst' } })
+    })
+
+    it('fills in the first that says the same when the file names no source, as a 5etools export does not', () => {
+      const [other, mine] = [{ id: 'other', ...burst, size: 30, source: 'PHB' }, { id: 'mine', ...burst }]
+      const { source: _source, ...nameless } = burst
+      expect(fill([other, mine], { ...nameless, ...details })).toEqual({ spells: [other, { ...mine, ...details }], outcome: { kind: 'filledIn', id: 'mine', filled: ['level', 'castingTime', 'range', 'save'] } })
+    })
+  })
+
+  describe('a Spell named like a built-in one (#488)', () => {
+    const darkness = { name: 'Darkness', shape: 'sphere', size: 15, duration: 'Up to 10 minutes', concentration: true, text: 'Magical darkness spreads.', source: 'SRD 5.1' }
+    const details = { level: 2, castingTime: '1 action', range: '60 ft' }
+    const one = (imported: object) => {
+      const { json, outcomes } = importSpells(library({}), [imported])
+      return { spells: spellsOf(json), outcome: outcomes[0]!.kind }
+    }
+
+    it('is skipped while it brings no more than its text, and added with its details, looking as the built-in one does', () => {
+      expect(one(darkness)).toEqual({ spells: [], outcome: 'already' })
+      expect(one({ ...darkness, ...details })).toEqual({ spells: [{ id: 'darkness', ...darkness, ...details, texture: { builtIn: 'darkness' } }], outcome: 'added' })
+    })
+
+    it('has the built-in one’s area, damage type and duration where the file says none, so it can still be placed', () => {
+      expect(one({ name: 'Fireball', ...details })).toEqual({
+        spells: [{ id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous', ...details }],
+        outcome: 'added',
+      })
+    })
+
+    it('has that area also when it says something else, but then not the look', () => {
+      expect(one({ name: 'Darkness', ...details, duration: '1 hour' })).toEqual({ spells: [{ id: 'darkness', name: 'Darkness', shape: 'sphere', size: 15, ...details, duration: '1 hour' }], outcome: 'added' })
+      expect(one({ ...darkness, ...details, size: 30 })).toEqual({ spells: [{ id: 'darkness', ...darkness, ...details, size: 30 }], outcome: 'added' })
+    })
+
+    it('goes into the DM’s own of that name first', () => {
+      const mine = { id: 'mine', ...darkness, size: 30 }
+      const { json, outcomes } = importSpells(library({ spells: [mine] }), [{ ...darkness, ...details, size: 30 }])
+      expect(outcomes.map((o) => o.kind)).toEqual(['filledIn'])
+      expect(spellsOf(json)).toEqual([{ ...mine, ...details }])
+    })
+  })
+
   it('rejects an invalid Spell with the loading message', () => {
     expect(importSpells(library({}), [{ name: 'Bad', shape: 'blob', size: 5 }]).outcomes).toEqual([{ kind: 'rejected', message: expect.stringMatching(/shape/) }])
+  })
+})
+
+describe("a Spell's details and an area it may not have (#488)", () => {
+  const guidance = { id: 'guidance', name: 'Guidance', level: 0, castingTime: '1 action', range: 'Touch', duration: 'Up to 1 minute', concentration: true }
+  const darts = { id: 'darts', name: 'Ember Darts', shape: 'cone', size: 15, damageType: 'fire', level: 1, castingTime: '1 bonus action', range: 'Self', save: 'Dex' }
+
+  it('reads level, casting time, range and save, with or without an area', () => {
+    const parsed = parseLibrary(library({ spells: [guidance, darts, mist] }))
+    expect(parsed.ok && parsed.spells).toEqual([guidance, darts, mist])
+    expect(parsed.ok && parsed.spellErrors).toEqual([])
+  })
+
+  it('keeps a damage type without an area', () => {
+    const bolt = { id: 'bolt', name: 'Spark Bolt', damageType: 'fire' }
+    expect(validateSpell(bolt)).toEqual(bolt)
+  })
+
+  it('takes an area whole or not at all', () => {
+    expect(validateSpell({ ...guidance, shape: 'cone' })).toMatch(/"size"/)
+    expect(validateSpell({ ...guidance, size: 15 })).toMatch(/"shape"/)
+    expect(validateSpell({ ...guidance, width: 5 })).toMatch(/"shape"/)
+  })
+
+  it('still checks the damage type and duration of one without an area', () => {
+    expect(validateSpell({ ...guidance, damageType: 'cheese' })).toMatch(/"damageType"/)
+    expect(validateSpell({ ...guidance, duration: 10 })).toMatch(/"duration"/)
+  })
+
+  it.each([
+    ['level', -1],
+    ['level', 10],
+    ['level', 1.5],
+    ['level', '3'],
+    ['castingTime', 1],
+    ['range', 60],
+    ['save', true],
+  ])('refuses a %s of %j, naming the field', (field, value) => {
+    expect(validateSpell({ ...guidance, [field]: value })).toMatch(new RegExp(`"${field}"`))
+  })
+
+  describe('with a field of that name from before the app knew it, by hand', () => {
+    const old = { id: 'darts', name: 'Ember Darts', shape: 'cone', size: 15, level: '3rd', castingTime: 1, range: 60, save: true, page: 12 }
+    const usable = { id: 'darts', name: 'Ember Darts', shape: 'cone', size: 15 }
+
+    it('keeps the Spell, as app 1.5.0 did, without what it can\u2019t use', () => {
+      const parsed = parseLibrary(library({ spells: [old, { ...guidance, level: 12 }] }))
+      const { level: _level, ...rest } = guidance
+      expect(parsed).toMatchObject({ ok: true, spells: [usable, rest], spellErrors: [] })
+    })
+
+    it('leaves the field in the file, whatever is done with the Spell, until something says that detail', () => {
+      const json = library({ spells: [old] })
+      const inFile = (after: string) => JSON.parse(after).spells[0]
+      const { id: _id, ...fields } = usable
+      expect(inFile(updateSpell(json, 'darts', { ...fields, size: 30 }))).toEqual({ ...old, size: 30 })
+      expect(inFile(updateSpell(json, 'darts', { ...fields, level: 3, range: 'Self' }))).toEqual({ ...old, level: 3, range: 'Self' })
+      expect(inFile(addSpell(json, { name: 'Other', shape: 'cone', size: 5 }).json)).toEqual(old)
+
+      const told = { ...fields, range: '60 ft', text: 'Embers fly.' }
+      const imported = importSpells(json, [told])
+      expect(imported.outcomes).toEqual([{ kind: 'filledIn', id: 'darts', filled: ['range', 'text'] }])
+      expect(inFile(imported.json)).toEqual({ ...old, range: '60 ft', text: 'Embers fly.' })
+      for (const kind of ['fillIn', 'replace'] as const) expect(inFile(changeSpells(json, [{ kind, id: 'darts', told: { name: 'Ember Darts', range: '60 ft', text: 'Embers fly.' } }]).json)).toEqual({ ...old, range: '60 ft', text: 'Embers fly.' })
+    })
+
+    it('brings it in from a file without them too', () => {
+      const { json, outcomes } = importSpells(library({}), [old])
+      expect(outcomes).toMatchObject([{ kind: 'added', id: 'ember-darts' }])
+      expect(spellsOf(json)).toEqual([{ ...usable, id: 'ember-darts', page: 12 }])
+    })
+  })
+
+  it('reads a blank casting time, range or save as none', () => {
+    expect(validateSpell({ ...mist, castingTime: '', range: '  ', save: '' })).toEqual(mist)
+  })
+
+  it('adds, changes and deletes one without an area, and an edit that leaves a detail or the area out removes it', () => {
+    const { id: _id, ...fields } = guidance
+    const added = addSpell(library({ spells: [darts] }), fields)
+    expect(spellsOf(added.json)).toEqual([darts, { ...fields, id: 'guidance' }])
+
+    const edited = updateSpell(added.json, 'darts', { name: 'Ember Darts', damageType: 'fire', castingTime: '1 action' })
+    expect(spellsOf(edited)[0]).toEqual({ id: 'darts', name: 'Ember Darts', damageType: 'fire', castingTime: '1 action' })
+    expect(spellsOf(deleteSpell(edited, 'guidance')).map((s) => s.id)).toEqual(['darts'])
   })
 })

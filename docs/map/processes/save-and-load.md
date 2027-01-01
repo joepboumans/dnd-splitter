@@ -26,7 +26,7 @@ file, so nothing is lost. Opening another Project blacks out the Table View wind
 
 ## Steps
 
-1. `changed()` → `autosaver.schedule()`; `Autosaver` debounces by `AUTOSAVE_DELAY_MS` = 800 (`src/main/index.ts:53`, `:89`;
+1. `changed()` → `autosaver.schedule()`; `Autosaver` debounces by `AUTOSAVE_DELAY_MS` = 800 (`src/main/index.ts:55`, `:91`;
    `src/main/projectStore.ts:23`).
 2. `saveNow` → `writeFileAtomic(savePath(), session.save())`; `savePath` makes a recovery file when there is no path
    (`src/main/index.ts:75`, `:91`; `src/main/projectStore.ts:7`).
@@ -35,7 +35,7 @@ file, so nothing is lost. Opening another Project blacks out the Table View wind
 4. Open: dialog → `Session.load` → `blackOutTableViewWindow` → [Library intake](library-import.md) → `replaceSession`
    (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:487`, `:170`).
 5. `readProjectFile` refuses newer formats and runs `MIGRATIONS` (`src/core/projectFile.ts:316`, `:258`).
-6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:1109`); quit: `autosaver.flush()` (`:1154`).
+6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:1134`); quit: `autosaver.flush()` (`:1179`).
 
 ## If you change this
 

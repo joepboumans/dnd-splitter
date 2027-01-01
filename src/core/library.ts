@@ -3,11 +3,13 @@
  * Parsing is lenient per Stat Block: one bad entry is reported and skipped, never hiding the others.
  */
 
-import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect } from './areaEffects'
+import { AREA_SHAPES, hasArea, isDamageType, SRD_SPELLS, type FeatureEffect, type SpellArea } from './areaEffects'
 import { isHexColour } from './colour'
 import { templateProblem } from './templatePlaceholders'
 import { isPutBack, PUT_BACK, readMarkerTexture, type MarkerTexture } from './markerTexture'
 import { spellKey } from './spells'
+import { differences, inAppWords, SPELL_DETAILS, TEXT_DETAILS } from './spellWording'
+import { fillsIn, type Fillable } from './spellFill'
 import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
 import type { CustomCondition } from './conditions'
 
@@ -83,12 +85,21 @@ export interface StatBlock extends Partial<Record<FeatureSection, StatBlockFeatu
 }
 
 /**
- * One of the DM's own Spells (ADR-0022): a named area with the same fields as a feature's `effect`, and optional free
- * `text` shown with the search result. A Library Spell with the name of an SRD spell replaces it.
+ * One of the DM's own Spells (ADR-0022): a spell's details, free `text`, and the area it places, with the same fields as a
+ * feature's `effect`. It may have no area (ADR-0041): then it has neither `shape` nor `size`, and only what takes a
+ * `WithArea<Spell>` can't have it. A Library Spell with the name of an SRD spell replaces it.
  */
-export interface Spell extends FeatureEffect {
+export interface Spell extends Partial<FeatureEffect> {
   id: string
   name: string
+  /** 0 to 9; 0 is a cantrip. */
+  level?: number
+  /** As `src/core/spellWording.ts` words it, such as "1 action", "1 bonus action", "1 reaction" or "10 minutes". */
+  castingTime?: string
+  /** Likewise, such as "120 ft", "Self" or "Touch". */
+  range?: string
+  /** The ability it is a save of, likewise, such as "Dex". */
+  save?: string
   text?: string
   /** Where it came from, such as "XPHB · p. 274" or "SRD 5.2 · CC-BY-4.0, via Open5e"; unset for the DM's own (#124). */
   source?: string
@@ -152,7 +163,7 @@ export function parseLibrary(json: string): ParsedLibrary {
   const lenient = (entry: unknown, index: number) => readStatBlock(entry, (message) => notes.push({ index, label: entryLabel(entry, index), message }))
   const { entries: statBlocks, errors: skipped } = readEntries(root.statBlocks, lenient, 'Stat Block')
   const errors = [...skipped, ...notes.filter((n) => !skipped.some((e) => e.index === n.index))].sort((a, b) => a.index - b.index)
-  const { entries: spells, errors: spellErrors } = readEntries(root.spells ?? [], readSpell, 'Spell')
+  const { entries: spells, errors: spellErrors } = readEntries(root.spells ?? [], readWrittenSpell, 'Spell')
   return { ok: true, statBlocks, errors, spells, spellErrors }
 }
 
@@ -274,19 +285,43 @@ function readDetails(entry: Record<string, unknown>, leaveOut?: (message: string
 /** A feature's area effect, or what is wrong with it. */
 export function readEffect(value: unknown): FeatureEffect | string {
   if (!isRecord(value)) return 'must be an object with "shape" and "size"'
-  const { shape, size, width, damageType, duration } = value
+  const area = readArea(value)
+  if (typeof area === 'string') return area
+  const rest = readDamageAndDuration(value)
+  return typeof rest === 'string' ? rest : { ...area, ...rest }
+}
+
+function readArea({ shape, size, width }: Record<string, unknown>): SpellArea | string {
   if (!(AREA_SHAPES as readonly unknown[]).includes(shape)) return `"shape" must be one of ${AREA_SHAPES.join(', ')}`
   if (!isPositiveWhole(size)) return '"size" must be a whole number of feet above 0'
   if (width !== undefined && !isPositiveWhole(width)) return '"width" must be a whole number of feet above 0'
+  return { shape: shape as SpellArea['shape'], size, ...(width !== undefined ? { width } : {}) }
+}
+
+function readDamageAndDuration({ damageType, duration }: Record<string, unknown>): Pick<FeatureEffect, 'damageType' | 'duration'> | string {
   if (damageType !== undefined && !isDamageType(damageType)) return '"damageType" must be a 5e damage type, such as "fire"'
   if (duration !== undefined && typeof duration !== 'string') return '"duration" must be text, such as "Up to 1 minute"'
-  return {
-    shape: shape as FeatureEffect['shape'],
-    size,
-    ...(width !== undefined ? { width: width as number } : {}),
-    ...(damageType !== undefined ? { damageType } : {}),
-    ...(duration !== undefined ? { duration: duration as string } : {}),
-  }
+  return { ...(damageType !== undefined ? { damageType } : {}), ...(duration !== undefined ? { duration } : {}) }
+}
+
+/** The details a Spell got with ADR-0041; a file from before may have any field of such a name. */
+const SPELL_DETAIL_FIELDS = SPELL_DETAILS.filter((detail) => detail !== 'duration' && detail !== 'concentration')
+
+/** What is wrong with one of a Spell's details; null for a good or a blank one. */
+function detailProblem(field: (typeof SPELL_DETAIL_FIELDS)[number], value: unknown): string | null {
+  if (value === undefined) return null
+  if (field === 'level') return isWhole(value) && value >= 0 && value <= 9 ? null : '"level" must be a whole number from 0 (a cantrip) to 9'
+  return typeof value === 'string' ? null : `"${field}" must be text, such as "${TEXT_DETAILS.find(({ detail }) => detail === field)!.example}"`
+}
+
+/** The details of a Spell in the file that the app can't use. */
+const unusableDetails = (entry: Record<string, unknown>) => SPELL_DETAIL_FIELDS.filter((field) => detailProblem(field, entry[field]))
+
+/** A Spell's level, casting time, range and save, or what is wrong with one. A blank one is left out. */
+function readSpellDetails(entry: Record<string, unknown>): Pick<Spell, (typeof SPELL_DETAIL_FIELDS)[number]> | string {
+  const wrong = unusableDetails(entry).map((field) => detailProblem(field, entry[field]))
+  if (wrong[0]) return wrong[0]
+  return Object.fromEntries(SPELL_DETAIL_FIELDS.map((field) => [field, entry[field]]).filter(([, value]) => value !== undefined && String(value).trim()))
 }
 
 /** The Spell, or what is wrong with it. */
@@ -298,18 +333,33 @@ function readSpell(entry: unknown): Spell | string {
   if (text !== undefined && typeof text !== 'string') return '"text" must be text'
   if (source !== undefined && typeof source !== 'string') return '"source" must be text'
   if (concentration !== undefined && typeof concentration !== 'boolean') return '"concentration" must be true or false'
-  const effect = readEffect(entry)
+  // All of an area or none of it: half of one is a mistake in the file, not a Spell without an area.
+  const area = [entry.shape, entry.size, entry.width].some((part) => part !== undefined) ? readArea(entry) : {}
+  if (typeof area === 'string') return area
+  const effect = readDamageAndDuration(entry)
   if (typeof effect === 'string') return effect
+  const details = readSpellDetails(entry)
+  if (typeof details === 'string') return details
   const texture = readMarkerTexture(entry.texture)
   return {
     id,
     name,
+    ...area,
     ...effect,
+    ...details,
     ...(text !== undefined ? { text } : {}),
     ...(source !== undefined ? { source } : {}),
     ...(concentration !== undefined ? { concentration } : {}),
     ...(texture ? { texture } : {}),
   }
+}
+
+/**
+ * A Spell in a file, or what is wrong with it. A detail the app can't use is left out and the Spell kept, as an older app did with any field of
+ * that name. It stays in the file, so this says nothing of it.
+ */
+function readWrittenSpell(entry: unknown): Spell | string {
+  return readSpell(isRecord(entry) ? { ...entry, ...Object.fromEntries(unusableDetails(entry).map((field) => [field, undefined])) } : entry)
 }
 
 /**
@@ -717,9 +767,11 @@ export type ImportOutcome =
   | { kind: 'already'; id: string }
   /** Identical to the Stat Block with this id, so not added, but that Stat Block had no `source` and took this one's (ADR-0023). */
   | { kind: 'sourceAdded'; id: string }
+  /** The same as the Spell with this id, so not added, but that Spell lacked these and took this one's (ADR-0041). */
+  | { kind: 'filledIn'; id: string; filled: (keyof Fillable)[] }
   | { kind: 'rejected'; message: string }
 
-/** The skip reasons an import reports for an entry identical to a Stat Block already in the Library. */
+/** The skip reasons an import reports for an entry that is already in the Library and brings no details. */
 export const DUPLICATE_REASONS: Record<Extract<ImportOutcome['kind'], 'already' | 'sourceAdded'>, string> = {
   already: 'Already in the Library',
   sourceAdded: 'Already in the Library, source added',
@@ -974,7 +1026,7 @@ export function deleteStatBlock(json: string, id: string): string {
 // nothing is written. Two Library Spells share a name (ignoring case) only when their sources differ (#124), so the
 // Spell search can tell them apart by source.
 
-const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'text', 'source', 'concentration', 'texture']
+const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', ...SPELL_DETAIL_FIELDS, 'text', 'source', 'concentration', 'texture']
 
 /** Checks one Spell the way loading does: the Spell as the app reads it, or what is wrong with it. */
 export function validateSpell(entry: unknown): Spell | string {
@@ -986,10 +1038,15 @@ function spellList(root: LibraryRoot): unknown[] {
   return root.spells as unknown[]
 }
 
+/** What reading a Spell gave, or throws when it is invalid. */
+function soundSpell(checked: Spell | string): Spell {
+  if (typeof checked === 'string') throw new Error(checked)
+  return checked
+}
+
 /** The checked Spell, or throws when it is invalid or another Library Spell (not `exceptId`) has its name and source. */
 function checkedSpell(spells: unknown[], entry: Record<string, unknown>, exceptId?: string): Spell {
-  const checked = readSpell(entry)
-  if (typeof checked === 'string') throw new Error(checked)
+  const checked = soundSpell(readSpell(entry))
   const key = spellKey(checked.name)
   const clash = spells.find((e) => {
     const name = entryField(e, 'name')
@@ -1009,6 +1066,10 @@ function indexOfSpell(spells: unknown[], id: string): number {
 const unknownSpellFields = (entry: unknown) =>
   isRecord(entry) ? Object.fromEntries(Object.entries(entry).filter(([key]) => !SPELL_FIELDS.includes(key))) : {}
 
+/** The details of a Spell in the file that the app can't use and that `spell` doesn't say, as they are written. */
+const unusableLeft = (entry: unknown, spell: Spell) =>
+  isRecord(entry) ? Object.fromEntries(unusableDetails(entry).filter((field) => spell[field] === undefined).map((field) => [field, entry[field]])) : {}
+
 /**
  * Adds a Spell to the end of the Library's `spells` list, with an id made from its name (`mist`, `mist-2`…). Returns
  * the new file text and the id. Throws when the Spell is invalid or another Library Spell has its name.
@@ -1026,7 +1087,7 @@ export function addSpell(json: string, fields: unknown): { json: string; id: str
 
 /**
  * Replaces a Spell with what the editor holds. Its id stays, a schema field the edit leaves out is removed, and
- * fields outside the schema are kept. Only `PUT_BACK` takes its `texture` off, for good (#447): an edit that leaves it
+ * fields outside the schema are kept, as is a detail the app can't use, which the editor does not show. Only `PUT_BACK` takes its `texture` off, for good (#447): an edit that leaves it
  * out does not change it. Throws, writing nothing, when the edit is invalid or its name is taken.
  */
 export function updateSpell(json: string, id: string, edited: unknown): string {
@@ -1037,75 +1098,126 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
   const checked = checkedSpell(spells, { ...edited, id }, id)
   const { texture: old } = spells[index] as { texture?: unknown }
   const texture = isPutBack(edited.texture) ? PUT_BACK : edited.texture === undefined ? old : checked.texture
-  spells[index] = { ...checked, ...(texture ? { texture } : {}), ...unknownSpellFields(spells[index]) }
+  spells[index] = { ...checked, ...(texture ? { texture } : {}), ...unusableLeft(spells[index], checked), ...unknownSpellFields(spells[index]) }
   return serialise(root)
 }
 
 /**
- * A duration as the built-in SRD 5.1 table is compared with: lower case, single spaces, without a "Concentration, "
- * or "Up to " lead, which the concentration flag stands for. "Concentration, up to 10 Minutes" is "10 minutes".
+ * Whether an imported Spell says nothing else than `known`, a Library Spell of its name or the built-in one: in its area (a Line's
+ * missing width as 5), damage type, details (by what they say, ADR-0041) and text. What the import leaves blank is no difference, nor
+ * is a detail or text that `known` leaves blank; an area or damage type that only the import has is one, as it would be placed otherwise.
  */
-function srdDuration(duration: string): string {
-  return duration
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/^concentration,?\s*/, '')
-    .replace(/^up to\s+/, '')
+function saysTheSame(known: Spell, imported: Spell): boolean {
+  const widthOf = (s: Spell) => (s.shape === 'line' ? (s.width ?? 5) : undefined)
+  const [text, importedText] = [known.text?.trim(), imported.text?.trim()]
+  return (
+    (!hasArea(imported) || (known.shape === imported.shape && known.size === imported.size && widthOf(known) === widthOf(imported))) &&
+    (!imported.damageType || known.damageType === imported.damageType) &&
+    !differences(known, imported).length &&
+    (!text || !importedText || text === importedText)
+  )
+}
+
+/** An imported Spell that will replace the built-in one of its name: with that one's area when it has none, so it can still be placed, and with all of it, its look too, when they say the same (ADR-0041). */
+function overBuiltIn({ id: _id, kind: _kind, source: _source, ...builtIn }: (typeof SRD_SPELLS)[number], imported: Spell, same: boolean): Spell {
+  if (same) return { ...builtIn, ...imported }
+  const { shape, size, width, damageType } = builtIn
+  return hasArea(imported) ? imported : { shape, size, ...(width ? { width } : {}), ...(damageType ? { damageType } : {}), ...imported }
 }
 
 /**
- * The text two Spells share exactly when they are the same Spell under the same-name rule (ADR-0028): every field but
- * `id`, `source` and `texture` (which no imported file holds), the name ignoring case, with a Line's missing width as 5,
- * a missing duration as instantaneous and a missing concentration as false. `areaOnly` compares just what the built-in SRD 5.1 table holds, leaving out the
- * text and comparing the duration by `srdDuration`, as other books word it differently.
- */
-function comparableSpell(spell: Spell, areaOnly = false): string {
-  const { id: _id, source: _source, texture: _texture, text, ...fields } = spell
-  const duration = spell.duration ?? 'Instantaneous'
-  return canonicalJson({
-    ...fields,
-    name: spellKey(spell.name),
-    width: spell.shape === 'line' ? (spell.width ?? 5) : undefined,
-    duration: areaOnly ? srdDuration(duration) : duration,
-    concentration: spell.concentration === true,
-    text: areaOnly ? undefined : text?.trim() || undefined,
-  })
-}
-
-/** Whether two Spells are the same under the same-name rule (ADR-0028), `id` and `source` left out. */
-export function sameSpell(a: Spell, b: Spell): boolean {
-  return comparableSpell(a) === comparableSpell(b)
-}
-
-/**
- * Adds imported Spells to the Library under the same-name rule (ADR-0028): a Spell identical to one already there (or
- * added earlier in the same import), or placing the same area as the built-in SRD 5.1 spell of its name, is skipped as
- * `already`; one that differs is added as its own entry, keeping its name and source, with an id made from its name.
- * An invalid one is rejected with the loading message.
+ * Adds imported Spells to the Library under the same-name rule (ADR-0028, ADR-0041): a Spell that tells nothing a Library Spell of its
+ * name (or one added earlier in the same import) does not, or only a text the built-in SRD 5.1 one does not, is skipped as `already`.
+ * One that says the same as the Library's of its name and source fills in the details that one lacks; an import without a source,
+ * which not every format has, fills in the first that says the same. Any other is added as its own entry, keeping its name and
+ * source, with an id made from its name. An invalid one is rejected with the loading message.
  */
 export function importSpells(json: string, entries: unknown[]): { json: string; outcomes: ImportOutcome[] } {
   const root = editableRoot(json)
   const spells = spellList(root)
-  const known = spells.map((entry) => readSpell(entry)).filter((s): s is Spell => typeof s !== 'string')
+  const known = spells.flatMap((entry, at) => {
+    const spell = readWrittenSpell(entry)
+    return typeof spell === 'string' ? [] : [{ spell, at }]
+  })
+  const byName = groupBy(known, ({ spell }) => spellKey(spell.name))
   const ids = new Set(spells.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
-  const srd = new Map(SRD_SPELLS.map(({ kind: _kind, ...s }) => [spellKey(s.name), s]))
+  const srd = new Map(SRD_SPELLS.map((s) => [spellKey(s.name), s]))
   const outcomes = entries.map((entry): ImportOutcome => {
     if (!isRecord(entry)) return { kind: 'rejected', message: 'Must be an object' }
     const name = typeof entry.name === 'string' ? entry.name.trim() : entry.name
     const id = freeId(typeof name === 'string' ? idFromName(name) : 'spell', ids)
-    const checked = readSpell({ ...entry, id, name })
+    const checked = readWrittenSpell({ ...entry, id, name })
     if (typeof checked === 'string') return { kind: 'rejected', message: checked }
-    const same = known.find((s) => sameSpell(s, checked))
-    if (same) return { kind: 'already', id: same.id }
-    const builtIn = srd.get(spellKey(checked.name))
-    if (builtIn && comparableSpell(builtIn, true) === comparableSpell(checked, true)) return { kind: 'already', id: builtIn.id }
-    spells.push({ ...checked, ...unknownSpellFields(entry) })
-    known.push(checked)
+    const key = spellKey(checked.name)
+    const named = byName.get(key) ?? []
+    const same = named.filter(({ spell }) => saysTheSame(spell, checked)).map((one) => ({ one, filling: fillsIn(one.spell, checked) }))
+    const already = same.find(({ filling }) => !Object.keys(filling).length)
+    if (already) return { kind: 'already', id: already.one.spell.id }
+    const fill = same.find(({ one }) => checked.source === undefined || one.spell.source === checked.source)
+    if (fill) {
+      const { one, filling } = fill
+      spells[one.at] = { ...(spells[one.at] as object), ...filling }
+      one.spell = { ...one.spell, ...filling }
+      return { kind: 'filledIn', id: one.spell.id, filled: Object.keys(filling) as (keyof Fillable)[] }
+    }
+    const builtIn = srd.get(key)
+    const sameBuiltIn = !!builtIn && saysTheSame(builtIn, checked)
+    if (sameBuiltIn && !Object.keys(fillsIn(builtIn, checked)).some((filled) => filled !== 'text')) return { kind: 'already', id: builtIn.id }
+    const spell = builtIn ? overBuiltIn(builtIn, checked, sameBuiltIn) : checked
+    byName.set(key, [...named, { spell, at: spells.length }])
+    spells.push({ ...spell, ...unknownSpellFields(entry) })
     ids.add(id)
     return { kind: 'added', id, name: checked.name }
   })
   return { json: serialise(root), outcomes }
+}
+
+/**
+ * One of several changes at once to the Library's Spells (ADR-0041). `id` is a Library Spell's or a built-in one's, which then gets a
+ * Library Spell in its place, with its area and its look, and the Source of `told`. To fill in takes of `told` what the Spell leaves
+ * blank; to replace takes all its details, and the text only for a Spell without one.
+ */
+export type SpellChange = { kind: 'add'; spell: Omit<Spell, 'id'> } | { kind: 'fillIn' | 'replace'; id: string; told: Omit<Spell, 'id'> }
+
+/**
+ * Makes all changes, in order: the new text, or the same one when there are none, and the id of the Library Spell each change made or
+ * changed. Throws, writing nothing, when one can't be made, such as of a Spell that is gone.
+ */
+export function changeSpells(json: string, changes: SpellChange[]): { json: string; ids: string[] } {
+  if (!changes.length) return { json, ids: [] }
+  const root = editableRoot(json)
+  const spells = spellList(root)
+  const taken = new Set(spells.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
+  const add = (fields: Omit<Spell, 'id'>): string => {
+    const id = freeId(idFromName(fields.name), taken)
+    spells.push(checkedSpell(spells, { ...fields, id }))
+    taken.add(id)
+    return id
+  }
+  const inPlaceOf = ({ id: _id, kind: _kind, ...builtIn }: (typeof SRD_SPELLS)[number], source: string | undefined): string => {
+    const made = spells.map(readWrittenSpell).find((spell): spell is Spell => typeof spell !== 'string' && spellKey(spell.name) === spellKey(builtIn.name))
+    return made?.id ?? add({ ...builtIn, source })
+  }
+  const ids = changes.map((change) => {
+    if (change.kind === 'add') return add(change.spell)
+    const { kind, told } = change
+    const builtIn = SRD_SPELLS.find((spell) => spell.id === change.id)
+    const id = builtIn ? inPlaceOf(builtIn, told.source) : change.id
+    const index = indexOfSpell(spells, id)
+    // Its name and Source stay, so another Spell with both, which a file import can leave, is no reason to refuse.
+    const spell = soundSpell(readWrittenSpell(spells[index]))
+    const { concentration, ...details } = kind === 'replace' ? inAppWords(told) : {}
+    const { concentration: before, ...written } = spells[index] as Record<string, unknown>
+    spells[index] = {
+      ...written,
+      ...((concentration ?? before) ? { concentration: true } : {}),
+      ...details,
+      ...fillsIn({ ...spell, ...details, ...(concentration !== undefined && { concentration }) }, told),
+    }
+    soundSpell(readWrittenSpell(spells[index]))
+    return id
+  })
+  return { json: serialise(root), ids }
 }
 
 /** Removes a Spell from the Library. */

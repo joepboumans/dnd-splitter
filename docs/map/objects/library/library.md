@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-27 acf6860
+status: verified: 2027-01-01 cd6294ca
 title: Library
 entity: src/main/libraryStore.ts
 description: "The DM's app-wide store of Stat Blocks, Spells, Lair Actions and more (ADR-0011)."
@@ -19,7 +19,7 @@ Read and written by `LibraryStore` in main; the file's rules live in `src/core/l
 Its own versioned JSON format (ADR-0011), so outside formats come and go through converters without touching it.
 Parsing is lenient per entry: one bad Stat Block is reported and skipped, never hiding the others; a newer
 `schemaVersion` refuses the whole file. Every edit takes the file text and returns new text, keeping unknown fields,
-so a hand-edited file survives. Opening a Project adds what the Library lacks (ADR-0036).
+so a hand-edited file survives. Opening a Project adds what the Library lacks (ADR-0036); importing a Character Sheet asks about its spells (ADR-0041).
 
 ## Shape
 
@@ -27,7 +27,7 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
   `fiveEIcons`, `markerTextures` (full format: [`docs/library-schema.md`](../../../library-schema.md)).
 - `parseLibrary` → statBlocks, spells and per-entry errors, or one whole-file error.
 - `LibraryStore`: `load`, `apply(command)`, add / update / delete per kind, `importFiles`, `exportFile`,
-  `takeInProject` and `resolveClashes` (Project intake), images, Condition Icons and Marker Textures.
+  `takeInProject` and `resolveClashes` (Project intake), `sheetSpellQuestions` and `settleSheetSpells` (an imported sheet's spells, #488), images, Condition Icons and Marker Textures.
 - Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`. The DM
   picks it in the Vault window's Import and export (`LibraryFolder`, `src/renderer/src/dm/LibraryTransfer.tsx`) or on the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx:8`),
   which also opens it (`dm:open-folder`, `src/main/index.ts:856`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:441`), which first

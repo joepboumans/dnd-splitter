@@ -9,7 +9,7 @@ import { apart, bottom, box, cutOff, inside, right, themeColour, windowBox } fro
 import { combatColumnCard, dock, hotbar, openSheetSection, openVault, selectedDetails, selectedDetailsBox, sendBox, sheetSection, sheetSectionBar, undoButton, vaultWindow } from './dmPanels'
 import { withApp } from './electronApp'
 import { dispatch } from './pixels'
-import { pickFile, trackerRow as row, withSheets } from './sheets'
+import { leaveSpellsUndecided, pickFile, trackerRow as row, withSheets } from './sheets'
 
 const shots = process.env.E2E_SHOTS
 const shot = async (dm: Page, name: string) => void (shots && (await dm.screenshot({ path: `${shots}/${name}.png` })))
@@ -63,10 +63,10 @@ test('Open sheet opens the whole Character Sheet, unfolded and read-only, in a w
     // Its buttons stand at the right end of the title bar.
     expect(right(at) - right(await box(host.getByRole('button', { name: 'Close', exact: true })))).toBeLessThan(16)
 
-    // All of it in one read, with what the Details show in the Combat options instead, and nothing to open or click.
+    // All of it in one read, with what the Details show in the Combat options instead, and nothing to click but its spells.
     const parts = ['Abilities and saves', 'Attacks', 'Actions', 'Reactions', 'Limited use', 'Skills', 'Class features', 'Feats', 'Spells']
     expect(await sheet.getByRole('region').evaluateAll((all) => all.map((r) => r.getAttribute('aria-label')))).toEqual(parts)
-    await expect(sheet.locator('button, input, textarea, details, [aria-expanded]')).toHaveCount(0)
+    await expect(sheet.locator('button:not(.cs-spell-columns .name), input, textarea, details')).toHaveCount(0)
     const part = (name: string) => sheet.getByRole('region', { name, exact: true })
     await expect(sheet.locator('.cs-stats')).toContainText('AC18')
     await expect(part('Abilities and saves').getByRole('row')).toHaveCount(7)
@@ -118,7 +118,7 @@ test('the window follows its PC: a Re-import and the spells the DM ticks show in
     await expect(sheetIn(dm).getByRole('img', { name: 'prepared' })).toHaveCount(0)
     await openSheetSection(dm, 'Spells')
     await sheetSection(dm, 'Spells').locator('summary').click()
-    await sheetSection(dm, 'Spells').getByRole('button', { name: 'Spirit Guardians' }).click()
+    await sheetSection(dm, 'Spells').getByRole('button', { name: 'Spirit Guardians prepared' }).click()
     const guardians = sheetIn(dm).getByRole('listitem').filter({ hasText: 'Spirit Guardians' })
     const mark = guardians.getByRole('img', { name: 'prepared' })
     await expect(mark).toBeVisible()
@@ -132,6 +132,7 @@ test('the window follows its PC: a Re-import and the spells the DM ticks show in
     // The player levels up: the same window, where the DM left it.
     writeFileSync(pdf, await characterSheetPdf({ fields: { 'Class and Levels': 'Cleric (Light Domain) 7', 'Character Level': '7', AC: '20' } }))
     await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(sheetIn(dm)).toContainText('Level 7 Tiefling')
     await expect(sheetIn(dm).locator('.cs-stats')).toContainText('AC20')
     await expect(sheetIn(dm, 'Aria')).toContainText('Level 6 Tiefling')
@@ -233,6 +234,7 @@ test('on a sheet imported before the app read action lines, the window says that
 
     await pickFile(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(notice).toHaveCount(0)
     await expect(sheet.getByRole('region', { name: 'Reactions' })).toBeVisible()
   }))
@@ -289,6 +291,9 @@ test('a long spell list reads well at 440 px and wider: in columns by level, no 
           for (const other of boxes.slice(i + 1)) expect(apart(b, other), `${width} ${level}`).toBe(true)
         }
         expect(new Set(boxes.map((b) => Math.round(b.x))).size, `${width}`).toBeGreaterThanOrEqual(columns)
+        // The names of a column start at one place, a long one that wraps too.
+        const starts = await group.locator('.name').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().x - e.closest('li')!.getBoundingClientRect().x)))
+        expect(new Set(starts).size, `${width} ${level}`).toBe(1)
         above = Math.max(...boxes.map(bottom))
       }
       await shot(dm, `sheet-window-${width}-top`)

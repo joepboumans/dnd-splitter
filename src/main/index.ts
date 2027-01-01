@@ -28,6 +28,7 @@ import { converterById } from '../core/converters'
 import { pdfName, type SheetChange } from '../core/characterSheet'
 import { type ClashChoice, parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
+import type { SpellChoice } from '../core/spellAnswers'
 import type { WindowArrangement } from '../core/windowArrangement'
 import { build } from '../../package.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
@@ -42,6 +43,7 @@ import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMa
 import { NotesStore } from './notesStore'
 import { importNotionExport, NotPutBackError, type NotionImportStep } from './notionImport'
 import { loadPage, webPreferences } from './page'
+import { SheetSpellAsking } from './sheetSpellAsking'
 import { TableViewWindow } from './tableViewWindow'
 import { openTray } from './tray'
 import { Updates } from './updates'
@@ -124,6 +126,7 @@ function broadcast() {
   }
   sendPlayerModel()
   sendStatus()
+  sheetSpells.follow()
 }
 
 /** `dragging`: only what follows the DM's pointer changed. */
@@ -543,7 +546,9 @@ function registerIpc() {
     // Before the model, so nothing is ever drawn in another Theme's colours.
     sendTheme()
     broadcast()
-    if (event.sender === dmWindow?.webContents) sendLibraryIntake()
+    if (event.sender !== dmWindow?.webContents) return
+    sendLibraryIntake()
+    sheetSpells.tell()
   })
 
   ipcMain.on(IPC.mapDrawn, (event, at: number) => {
@@ -930,6 +935,15 @@ function registerLibraryIpc() {
 
 // ---------------------------------------------------------------- Character Sheets (#277)
 
+/** What the DM is asked about the spells of the sheets just imported (#488). Players get nothing of it. */
+const sheetSpells = new SheetSpellAsking({
+  session: () => session,
+  library: libraryStore,
+  show: (ask) => {
+    if (dmWindow && !dmWindow.isDestroyed()) dmWindow.webContents.send(IPC.sheetSpells, ask)
+  },
+})
+
 /** The PC a window names, or null when the open Project has no such PC. */
 const pcNamed = (pcId: unknown) => session.dmModel().pcs.find((p) => p.id === pcId) ?? null
 
@@ -939,15 +953,16 @@ async function pickSheet(title: string, defaultPath?: string): Promise<string | 
   return picked.canceled ? null : (picked.filePaths[0] ?? null)
 }
 
-/** Reads the sheet at `path` into a PC, or into a new one; a sheet that cannot be read leaves the Project as it was. */
+/** Reads the sheet at `path` into a PC, or into a new one, and asks about its spells; a sheet that cannot be read leaves the Project as it was. */
 async function importSheet(pcId: string | null, path: string | null): Promise<DispatchResponse> {
   if (path === null) return { ok: true, result: { canceled: true } }
   const project = session
-  const sheet = await importSheetFile(path)
+  const { sheet, spellTexts } = await importSheetFile(path)
   // PC ids repeat between Projects, so a sheet read while the DM opened another one must not land there.
   if (session !== project) throw new Error('Another Project was opened while the sheet was read; it was not imported')
   const result = session.dispatch({ type: 'importCharacterSheet', pcId, sheet })
   changed()
+  sheetSpells.imported(pcId ?? result.createdId!, spellTexts)
   return { ok: true, result }
 }
 
@@ -968,6 +983,16 @@ function registerCharacterSheetIpc() {
       if (!pc?.sheet) throw new Error('That PC has no Character Sheet to import again')
       const file = pdfName(pc.sheet)
       return importSheet(pc.id, (await storedPdfPath(pc.sheet)) ?? (await pickSheet(`Find the sheet of ${pc.name}${file && ` (was ${file})`}`, file)))
+    })(),
+  )
+
+  ipcMain.handle(IPC.answerSheetSpells, (_event, askId: number, choices: Record<string, SpellChoice>) =>
+    libraryCall(() => {
+      sheetSpells.answer(askId, choices)
+      // A built-in Spell that became the Library's own brings its Marker Texture.
+      useLibraryArt(session)
+      changed()
+      return { ok: true, library: libraryStore().load() }
     })(),
   )
 

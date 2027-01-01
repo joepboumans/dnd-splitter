@@ -125,4 +125,24 @@ describe('Library references in a Note (#327)', () => {
     expect(html).toContain('Hit Points 7')
     expect(html).not.toMatch(/leather|2d6|Scimitar|30 ft|Wail|Each creature/)
   })
+
+  describe('of a Spell (#488)', () => {
+    const spells = [{ id: 'ward', name: 'Ember Ward', level: 1, castingTime: '1 reaction', range: '60 ft', save: 'Dex', duration: 'Up to 1 minute', concentration: true, source: 'Homebrew', text: 'Embers & ash.' }, { id: 'hum', name: 'Hum' }]
+    const withSpells = libraryEntries({ statBlocks: [], spells, lairActions: [], customConditions: [] })
+
+    it('shows its details on the DM View, and no empty ones', () => {
+      const html = renderNote('![[@Ember Ward]]', 'Index.md', paths, { read: () => undefined, library: withSpells })
+      for (const part of ['Ember Ward', '1st level · No area', 'Homebrew', 'Embers &amp; ash.']) expect(html).toContain(part)
+      for (const [label, value] of [['Casting time', '1 reaction'], ['Range', '60 ft'], ['Save', 'Dex'], ['Duration', 'Up to 1 minute · Concentration']]) expect(html).toContain(`<dt>${label}</dt><dd>${value}</dd>`)
+      expect(renderNote('![[@Hum]]', 'Index.md', paths, { read: () => undefined, library: withSpells })).not.toMatch(/<d[lt]|Casting time/)
+    })
+
+    it('shows them in a Handout too, in what a Handout keeps: no list of terms', async () => {
+      const html = await renderNoteWithEmbeds('![[@Ember Ward]]\n\n![[@Hum]]', 'Index.md', paths, async () => null, { library: withSpells })
+      expect(html).toContain('<h4>Ember Ward</h4><p><em>1st level</em></p><p><strong>Casting time</strong> 1 reaction<br><strong>Range</strong> 60 ft<br><strong>Save</strong> Dex<br><strong>Duration</strong> Up to 1 minute · Concentration</p><p>Embers &amp; ash.</p>')
+      // That a Spell has nothing to place is the DM's to know.
+      expect(html).toContain('<h4>Hum</h4></div>')
+      expect(html).not.toMatch(/<d[ltd]\b|Homebrew/)
+    })
+  })
 })

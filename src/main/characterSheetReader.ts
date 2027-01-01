@@ -1,6 +1,6 @@
 // Reads a player's More Purple More Better (MPMB) sheet into a Character Sheet (#277). It reads what it can: a field
 // that is missing or holds something unexpected goes on the list of unread fields, and the rest is still read.
-import { ABILITY_KEYS, type AbilityKey, type CharacterSheetData, type CharacterSheetReading, type SheetAbility, type SheetAction, type SheetAttack, type SheetFeat, type SheetHeader, type SheetLimitedFeature, type SheetSkill, type SheetSpellSlots } from '../core/characterSheet'
+import { ABILITY_KEYS, type AbilityKey, type CharacterSheetData, type CharacterSheetReading, type SheetAbility, type SheetAction, type SheetAttack, type SheetFeat, type SheetHeader, type SheetLimitedFeature, type SheetSkill, type SheetSpellSlots, type SpellTexts } from '../core/characterSheet'
 import { readSpells } from './characterSheetSpells'
 import { FieldReader, readPdfForm, type PdfForm } from './pdfFields'
 
@@ -10,8 +10,8 @@ export class CharacterSheetError extends Error {
   override readonly name = 'CharacterSheetError'
 }
 
-/** Throws a `CharacterSheetError` when the bytes are no readable PDF, or a PDF that is no MPMB sheet. */
-export async function readCharacterSheet(bytes: Uint8Array): Promise<CharacterSheetReading> {
+/** The sheet, and beside it what the Project does not keep. Throws a `CharacterSheetError` when the bytes are no readable PDF, or a PDF that is no MPMB sheet. */
+export async function readCharacterSheet(bytes: Uint8Array): Promise<CharacterSheetReading & { spellTexts: SpellTexts }> {
   let form: PdfForm
   try {
     form = await readPdfForm(bytes)
@@ -21,6 +21,7 @@ export async function readCharacterSheet(bytes: Uint8Array): Promise<CharacterSh
   checkIsSheet(form)
   const reader = new FieldReader(form)
   const slots = readSlots(reader)
+  const { spellTexts, ...spells } = readSpells(reader, slots)
   const data: CharacterSheetData = {
     header: readHeader(reader),
     abilities: readAbilities(reader),
@@ -34,9 +35,9 @@ export async function readCharacterSheet(bytes: Uint8Array): Promise<CharacterSh
       bonusActions: readActions(reader, 'Bonus Action '),
       reactions: readActions(reader, 'Reaction '),
     },
-    spells: { slots, ...readSpells(reader, slots) },
+    spells: { slots, ...spells },
   }
-  return { data, sheetVersion: sheetVersion(form), unreadFields: [...reader.unread] }
+  return { data, sheetVersion: sheetVersion(form), unreadFields: [...reader.unread], spellTexts }
 }
 
 /** Fields other character sheets do not have; one or two missing does not matter. */

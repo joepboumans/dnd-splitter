@@ -6,6 +6,7 @@
  */
 import type { Spell, StatBlock } from '../library'
 import type { SpellFields } from '../spellDraft'
+import type { Fillable } from '../spellFill'
 
 /** What happened to one entry of an imported file: the Stat Block or Spell made from it, or why it was skipped. */
 export type ConvertedEntry = {
@@ -19,7 +20,7 @@ export type ConvertedEntry = {
   | { kind: 'statBlock'; statBlock: StatBlock; spell?: never; skipped?: never }
   /** A spell entry (ADR-0028). */
   | { kind: 'spell'; spell: SpellFields; statBlock?: never; skipped?: never }
-  /** Why the entry was skipped, such as `NO_AREA`; `kind` is the list it came from. */
+  /** Why the entry was skipped, such as having no name; `kind` is the list it came from. */
   | { kind: 'statBlock' | 'spell'; skipped: string; statBlock?: never; spell?: never }
 )
 
@@ -27,9 +28,6 @@ export type ConverterImport =
   | { ok: true; entries: ConvertedEntry[] }
   /** The whole file is unusable: not JSON, or not this format. */
   | { ok: false; error: string }
-
-/** Why a spell is skipped when neither its fields nor its text give it an area (ADR-0028). */
-export const NO_AREA = 'No area'
 
 export interface ConverterExport {
   /** The file's text, ready to write. */
@@ -54,10 +52,9 @@ export interface LibraryConverter {
 export interface ImportReport {
   /** Imported entries; `name` differs from `label` when the entry was added as a copy. `kind` is `spell` for a Spell. */
   added: { index: number; label: string; kind?: 'spell'; id: string; name: string; notes: string[] }[]
-  /**
-   * `duplicate` says the entry was identical to one in the Library (ADR-0020), and whether it filled in its source
-   * (ADR-0023). A spell skipped for having no area has the reason `NO_AREA` (ADR-0028).
-   */
+  /** Spells that gave the one of their name in the Library, `id`, the details it lacked (ADR-0041). */
+  filledIn: { index: number; label: string; id: string; filled: (keyof Fillable)[] }[]
+  /** `duplicate` says the entry was identical to one in the Library (ADR-0020), and whether it filled in its source (ADR-0023). */
   skipped: { index: number; label: string; kind?: 'spell'; reason: string; duplicate?: 'already' | 'sourceAdded' }[]
 }
 

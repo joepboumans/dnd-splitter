@@ -2,6 +2,7 @@
 import { characterName } from '../characterSheet'
 import { isHexColour } from '../colour'
 import { setTracking, trackingAfterImport, withChargesSpent, withPrepared, withRest } from '../sheetTracking'
+import { withSpellAnswers } from '../spellAnswers'
 import {
   activeCombatant,
   applyHpChange,
@@ -79,6 +80,7 @@ export type CombatCommand = Extract<
       | 'setFriendly'
       | 'setGroupFriendly'
       | 'importCharacterSheet'
+      | 'rememberSpellAnswers'
       | 'setSpellPrepared'
       | 'setChargesSpent'
       | 'restPc'
@@ -282,6 +284,11 @@ export function applyCombat(ctx: SessionContext, command: CombatCommand): Comman
       pc.sheet = structuredClone(command.sheet)
       if (pc.tracking) setTracking(pc, trackingAfterImport(pc.tracking, pc.sheet.data))
       return command.pcId === null ? { createdId: pc.id } : {}
+    }
+    case 'rememberSpellAnswers': {
+      const pc = pcWithSheet(ctx, command.pcId)
+      setTracking(pc, { ...pc.tracking, spellAnswers: withSpellAnswers(pc.sheet.data, pc.tracking?.spellAnswers, command.answers) })
+      return {}
     }
     case 'setSpellPrepared': {
       const pc = pcWithSheet(ctx, command.pcId)

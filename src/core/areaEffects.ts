@@ -44,6 +44,16 @@ export interface FeatureEffect {
   duration?: string
 }
 
+/** A Spell's area, which it has whole or not at all (ADR-0041). */
+export type SpellArea = Pick<FeatureEffect, 'shape' | 'size' | 'width'>
+/** A Spell that has an area: what everything that places one takes, so that one without can't get there. */
+export type WithArea<T extends Partial<SpellArea>> = T & SpellArea
+
+/** Whether a Spell has an area to place. */
+export function hasArea<T extends Partial<SpellArea>>(spell: T): spell is WithArea<T> {
+  return spell.shape !== undefined && spell.size !== undefined
+}
+
 /** An area the DM can place as an Effect Marker. */
 export interface AreaEffect {
   /** The Effect Marker's label: the action's name (without "(Recharge 5–6)" and the like) or the spell's. */
@@ -135,7 +145,9 @@ const ROUNDS_PER: Record<string, number> = { round: 1, minute: 10, hour: 600, da
 export function durationRounds(text: string): number | null | undefined {
   if (/instantaneous/i.test(text)) return null
   const m = /(\d+)\s*(round|minute|hour|day)s?/i.exec(text)
-  return m ? Number(m[1]) * ROUNDS_PER[m[2].toLowerCase()] : undefined
+  const rounds = m ? Number(m[1]) * ROUNDS_PER[m[2].toLowerCase()] : 0
+  // A Character Sheet may say anything: no end is better than one that cannot be counted to.
+  return rounds > 0 && Number.isSafeInteger(rounds) ? rounds : undefined
 }
 
 /**
@@ -194,7 +206,7 @@ export function defaultSpellTexture(spellId: string): BuiltInMarkerTexture | nul
   return builtIn ? { builtIn } : null
 }
 
-export const SRD_SPELLS: CatalogueSpell[] = (srdSpellAreas.spells as SrdSpell[]).map((s) => {
+export const SRD_SPELLS: WithArea<CatalogueSpell>[] = (srdSpellAreas.spells as SrdSpell[]).map((s) => {
   const id = `srd:${spellKey(s.name)}`
   const texture = defaultSpellTexture(id)
   return {
@@ -213,8 +225,8 @@ export const SRD_SPELLS: CatalogueSpell[] = (srdSpellAreas.spells as SrdSpell[])
 })
 
 /**
- * Every Spell with an area, sorted by name: the SRD 5.1 table plus the Library's Spells. A Library Spell with the name
- * of an SRD spell (ignoring case) replaces it (ADR-0022).
+ * Every Spell, sorted by name: the SRD 5.1 table plus the Library's Spells, which may have no area (ADR-0041). A Library
+ * Spell with the name of an SRD spell (ignoring case) replaces it (ADR-0022).
  */
 export function spellCatalogue(librarySpells: readonly Spell[] = []): CatalogueSpell[] {
   const own = new Set(librarySpells.map((s) => spellKey(s.name)))
@@ -224,19 +236,32 @@ export function spellCatalogue(librarySpells: readonly Spell[] = []): CatalogueS
   ].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** The area a Spell places, labelled with its name: its shape, size, damage-type colour and duration in Rounds. */
-export function areaEffectOfSpell(spell: Spell): AreaEffect {
-  const area = { ...fromShape(spell.name, spell), spellId: spell.id }
-  if (!spell.concentration) return area
-  const inRounds = /\b(?:round|minute)s?\b/i.test(spell.duration ?? '') && typeof area.durationRounds === 'number'
-  return { ...area, concentration: inRounds ? { rounds: area.durationRounds! } : {} }
+/** The Spells of the catalogue that have an area to place. One without hides a built-in one of its name here too. */
+export function placeableSpells(librarySpells: readonly Spell[] = []): WithArea<CatalogueSpell>[] {
+  return spellCatalogue(librarySpells).filter(hasArea)
 }
 
-/** Each Spell with a pattern for its name, longest names first, so "delayed blast fireball" is found before "fireball". */
+/** The area a Spell places, labelled with its name: its shape, size, damage-type colour and duration in Rounds. */
+export function areaEffectOfSpell(spell: WithArea<Spell>): AreaEffect {
+  const concentration = concentrationOfSpell(spell)
+  return { ...fromShape(spell.name, spell), spellId: spell.id, ...(concentration && { concentration }) }
+}
+
+/** The concentration a spell needs: for as many Rounds as its duration when that is in Rounds or minutes, else without an end of its own; null when it needs none. */
+export function concentrationOfSpell({ duration = '', concentration }: Pick<Spell, 'duration' | 'concentration'>): NonNullable<AreaEffect['concentration']> | null {
+  if (!concentration) return null
+  const rounds = /\b(?:round|minute)s?\b/i.test(duration) && durationRounds(duration)
+  return rounds ? { rounds } : {}
+}
+
+/**
+ * Each Spell with a pattern for its name, longest names first, so "delayed blast fireball" is found before "fireball"; of
+ * those that share a name, one with an area first.
+ */
 function namePatterns(spells: readonly Spell[]) {
   return spells
     .map((spell) => ({ spell, pattern: new RegExp(String.raw`\b${spell.name.trim().replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}\b`, 'i') }))
-    .sort((a, b) => b.spell.name.length - a.spell.name.length)
+    .sort((a, b) => b.spell.name.length - a.spell.name.length || Number(hasArea(b.spell)) - Number(hasArea(a.spell)))
 }
 
 const SRD_PATTERNS = namePatterns(SRD_SPELLS)
@@ -263,9 +288,10 @@ function spellsIn(text: string, librarySpells: readonly Spell[]): AreaEffect[] {
   for (const { spell, pattern } of patterns) {
     const m = pattern.exec(rest)
     if (!m) continue
-    // Blank it out so a shorter name inside it ("fireball" in "delayed blast fireball") is not found again.
+    // Blank it out so a shorter name inside it ("fireball" in "delayed blast fireball") is not found again, also for a
+    // Spell without an area, which has nothing to place.
     rest = rest.slice(0, m.index) + ' '.repeat(m[0].length) + rest.slice(m.index + m[0].length)
-    found.push({ index: m.index, effect: areaEffectOfSpell(spell) })
+    if (hasArea(spell)) found.push({ index: m.index, effect: areaEffectOfSpell(spell) })
   }
   return found.sort((a, b) => a.index - b.index).map((f) => f.effect)
 }

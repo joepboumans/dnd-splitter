@@ -25,7 +25,7 @@ see is decided in one place, `playerCondition`: 5e and Custom Conditions show on
 - Commands: `addCondition`, `removeCondition`, `setConditionDuration`; ended ones go to `endedConditions`.
 - Icons: see [Condition Icon](../library/condition-icon.md).
 
-Citations: `src/core/conditions.ts:7`, `:77`, `:83`, `:96`; `src/core/combat.ts:187`; `src/core/session/combat.ts:212`, `:621`.
+Citations: `src/core/conditions.ts:7`, `:77`, `:83`, `:96`; `src/core/combat.ts:187`; `src/core/session/combat.ts:214`, `:628`.
 
 ## Connected to
 

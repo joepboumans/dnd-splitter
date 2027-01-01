@@ -35,7 +35,7 @@ Citations: `src/core/session/index.ts:106`, `:127`, `:254`, `:403`, `:420`, `:48
 ## Connected to
 
 - **owns:** [Project](project.md) state, every [Map](map.md), [Unsent Changes](../screens/unsent-changes.md).
-- **owned-by:** `src/main/index.ts`, the only place that constructs one (`:55`) and dispatches to it (`:388`).
+- **owned-by:** `src/main/index.ts`, the only place that constructs one (`:57`) and dispatches to it (`:391`).
 - **joins:** [Project file](project-file.md) through `save()` / `load()`.
 - **looks-like-but-is-not:** a game session; `docs/map` sessions of agents.
 
