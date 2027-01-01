@@ -34,8 +34,8 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   - `source`: the sheet's key of what gives the spell ("cleric", "magic initiate"); a PC can have a spell from two, with other details.
   - `fullName`: when `name` and `key` do not give the full name; `fullSpellName` has it for every spell, also of an older sheet.
   - `base`: what the spell was before the PC's features changed its row, for the details (level, time, range, duration) of which the row
-    says something else. It is in the tooltip's longer words and may hold a wording the reader does not know, such as a metric
-    range: compare by meaning before calling a detail changed. Never the save, which no feature changes.
+    says something else, or nothing, in the tooltip's longer words. `sameDetail` (`src/core/spellWording.ts`) tells; a row in words it
+    can't read counts as something else. Never the save, which no feature changes.
   - `changedBy`: the features the sheet names, each with the details of `base` its words speak of. Some change a row without being named.
 - `readSpellTooltip` reads the tooltip of a spell's description, which the sheet builds from the unchanged spell; `changesTold`
   compares it with the row. Read from the sheet's source code and not yet checked against a filled-in PDF, so anything unexpected
@@ -94,7 +94,7 @@ Citations: `src/core/characterSheet.ts:89`, `:97`, `:104`, `:185`, `:198`, `:201
 `src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:163`;
 `src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:606`; `src/main/characterSheetFiles.ts:14`, `:20`, `:43`,
 `:50`, `:58`, `:63`; `src/main/characterSheetReader.ts:9`, `:14`, `:162`, `:170`; `src/main/characterSheetSpells.ts:59`, `:96`, `:134`, `:185`, `:204`, `:317`;
-`src/main/characterSheetTooltips.ts:25`, `:94`;
+`src/main/characterSheetTooltips.ts:26`, `:95`;
 `src/main/index.ts:402`, `:1038`; `src/renderer/src/dm/App.tsx:509`; `src/renderer/src/dm/Details.tsx:70`, `:240`;
 `src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;
 `src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:20`; `src/renderer/src/dm/RestButtons.tsx:12`.

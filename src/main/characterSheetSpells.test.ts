@@ -129,9 +129,19 @@ describe('readCharacterSheet: the spell before a feature changed its row (#488)'
     ['Act, Touch, Till dispelled', { time: 'Act', range: 'Touch', duration: 'Till dispelled' }, { time: 'Action', range: 'Touch', duration: 'Until dispelled' }],
     ['React, 1,000 ft, 7 day', { time: 'React', range: '1,000 ft', duration: '7 day' }, { time: 'Reaction', range: '1000 feet', duration: '7 days' }],
     ['10 min, 5 miles, Instant.', { time: '10 min', range: '5 miles', duration: 'Instant.' }, { time: '10 minutes or Ritual', range: '5 miles', duration: 'Instantaneous' }],
+    ['1 a, 36 m, Conc*, 1 h, on a metric sheet', { range: '36 m', duration: 'Conc*, 1 h' }, { duration: 'Concentration, up to 1 hour' }],
+    ['S:4.5m con, on a metric sheet', { range: 'S:4.5m\u2009con' }, { range: 'Self (15-ft cone)' }],
     ['Act/8h, Self, Conc, 1 h', { time: 'Act/8h', range: 'Self', duration: 'Conc, 1 h' }, { time: 'Action or 8 hours', range: 'Self', duration: 'Concentration, up to 1 hour' }],
   ])('has nothing when the row says the same in short: %s', async (_, short, told) => {
     expect(await read(short, told)).not.toHaveProperty('base')
+  })
+
+  it('has the duration of a spell that no longer takes concentration', async () => {
+    expect((await read({ duration: '1 min' }, { duration: 'Concentration, up to 1 minute' })).base).toEqual({ duration: 'Concentration, up to 1 minute' })
+  })
+
+  it('has a detail whose row says it in words the app does not know', async () => {
+    expect((await read({ duration: '\u00BD druid lvl h' }, { duration: '1 hour' })).base).toEqual({ duration: '1 hour' })
   })
 
   it.each([
@@ -293,6 +303,15 @@ describe('readCharacterSheet: odd and hostile tooltips on a spell\u2019s row (#4
   it('takes features with odd names as plain names, and leaves out those without one', async () => {
     const { spell } = await read(spellTooltip({ ...good, changes: [['__proto__', 'Its range grows.'], ['Moth Pact', 'It burns.'], ['', 'Its range shrinks.'], ['x'.repeat(300), 'Its range is gone.']] }))
     expect(spell.changedBy).toEqual([{ feature: '__proto__', details: ['range'] }, { feature: 'Moth Pact', details: [] }])
+  })
+
+  it('is done soon with a row made to take long beside its tooltip', async () => {
+    const long = ' '.repeat(60_000)
+    const bytes = await characterSheetPdf(onlySpells(['Cinder Lance', 'cinder lance##', { time: `1${long}a`, range: `S:${long}1`, duration: `1 min${long}(D`, tooltip: spellTooltip(good) }]))
+    const start = performance.now()
+    const { data } = await readCharacterSheet(bytes)
+    expect(performance.now() - start).toBeLessThan(3_000)
+    expect(data.spells.known[0].base).toEqual({ time: '1 action', range: '120 ft', duration: 'Instantaneous' })
   })
 
   it('is done soon with tooltips made to take long', async () => {

@@ -2,6 +2,7 @@
 // it, so it still has what a row lost when a feature changed it. Read tolerantly: a tooltip that is anything else gives
 // null, and a part that is missing or odd is left out.
 import { nameFromKey, type SheetSpell, type SheetSpellBase, type SheetSpellChange } from '../core/characterSheet'
+import { sameDetail, type SpellDetail } from '../core/spellWording'
 
 /** Far above the longest spell; anything longer is none, and would only take time to read. */
 const LONGEST_TOOLTIP = 20_000
@@ -96,41 +97,26 @@ export function changesTold(row: Pick<SheetSpell, keyof SheetSpellBase>, tooltip
     ...(tooltip.level !== undefined && tooltip.level !== row.level && { level: tooltip.level }),
     ...Object.fromEntries((['time', 'range', 'duration'] as const).flatMap((detail) => {
       const told = tooltip[detail]
-      return told === undefined || inShort(told) === inShort(row[detail] ?? '') ? [] : [[detail, told]]
+      return told === undefined || saysTheSame(detail, row[detail], told) ? [] : [[detail, told]]
     })),
   }
   const changed = Object.keys(base) as (keyof SheetSpellBase)[]
-  const speaksOf = (words: string, detail: keyof SheetSpellBase) => SPEAKS_OF[detail].test(words) || (detail === 'range' && inShort(row.range ?? '') === 's' && ON_SELF.test(words))
+  const speaksOf = (words: string, detail: keyof SheetSpellBase) => SPEAKS_OF[detail].test(words) || (detail === 'range' && row.range === 'Self' && ON_SELF.test(words))
   const changedBy = tooltip.changes.map(({ feature, words }): SheetSpellChange => ({ feature, details: changed.filter((detail) => speaksOf(words, detail)) }))
   return { ...(changed.length && { base }), ...(changedBy.length && { changedBy }) }
 }
 
-/** The words of a tooltip by how a row shortens them, of both editions; what a row leaves out is left out. */
-const SHORT_FORMS: [RegExp, string][] = [
-  // What a reaction is taken on, and whether the spell is a ritual too.
-  [/^((?:1 )?reaction),.*$/, '$1'],
-  [/ or ritual$/, ''],
-  [/\bbonus action\b/g, 'bns'],
-  [/\breact(?:ion)?\b/g, 'rea'],
-  [/\bact(?:ion)?\b/g, 'a'],
-  [/ or /g, '/'],
-  [/\bminutes?\b/g, 'min'],
-  [/\bhours?\b/g, 'h'],
-  [/\b(round|rnd|day|mile)s\b/g, '$1'],
-  [/\bround\b/g, 'rnd'],
-  [/\b(?:feet|foot)\b/g, 'ft'],
-  [/\b(?:radius|emanation)\b/g, 'rad'],
-  [/\b(?:hemi)?sphere\b/g, ''],
-  [/^self\b/, 's'],
-  [/\bconcentration, up to\b/g, 'conc'],
-  [/\binstant(?:aneous)?\b/g, 'instant'],
-  [/\buntil\b/g, 'till'],
-  [/\(d\)$/, ''],
-]
+/** What the app calls the details of a row. */
+const WRITTEN_AS = { time: 'castingTime', range: 'range', duration: 'duration' } as const
 
-/** To see whether a row says the same as its tooltip, in fewer words. Wordings not known here count as different. */
-function inShort(words: string): string {
-  return SHORT_FORMS.reduce((text, [long, short]) => text.replace(long, short), words.toLowerCase()).replace(/[^a-z0-9+/]/g, '')
+/**
+ * Whether the row's short words say the same as the tooltip's, `told`; not when the cell is blank. Words nobody can read only
+ * say the same as the same words.
+ */
+function saysTheSame(detail: 'time' | 'range' | 'duration', cell: string | null, told: string): boolean {
+  const row = oneLine(cell ?? '')
+  const same = (compared: SpellDetail) => sameDetail(compared, { [WRITTEN_AS[detail]]: row }, { [WRITTEN_AS[detail]]: told })
+  return same(WRITTEN_AS[detail]) === true && (detail !== 'duration' || same('concentration') !== false)
 }
 
 /** A name or other short text; null for none, for one of several lines and for one too long to be that. */

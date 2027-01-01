@@ -121,8 +121,8 @@ export interface SheetSpell {
   /**
    * What the spell is before the PC's features changed it, in the longer words of the sheet's tooltip ("1 action"): only the
    * details of which the row says something else, or nothing. So `{ ...spell, ...spell.base }` is the base version.
-   * Left out when there is none, also for a spell without such a tooltip. A detail whose row could not be read is here too,
-   * such as every range of a metric sheet ("18 m"): compare by meaning before calling it changed.
+   * Left out when there is none, also for a spell without such a tooltip. They are compared by meaning (`sameDetail`); a row in
+   * words that can't be read counts as something else.
    */
   base?: SheetSpellBase
   /**
