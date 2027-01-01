@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-27 19868fa
+status: verified: 2027-01-01 bed1ed26
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -29,7 +29,18 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   `unreadFields`, `pdfPath`, `importedAt`. `null` in it means blank or unread, but
   `data.actionLines` and a spell's `key` are null only on a sheet imported before the app read them (#435, #436).
 - `SheetSpell`: name, level, `key` (its stable name) and, in the sheet's words, casting time, range, save, duration and
-  description (`readDetails`). A spell that is only in the sheet's memory has a key and no details.
+  description (`readDetails`). A spell that is only in the sheet's memory has a key and no details. Its other parts (#488) are left out
+  when there is nothing to say:
+  - `source`: the sheet's key of what gives the spell ("cleric", "magic initiate"); a PC can have a spell from two, with other details.
+  - `fullName`: when `name` and `key` do not give the full name; `fullSpellName` has it for every spell, also of an older sheet.
+  - `base`: what the spell was before the PC's features changed its row, for the details (level, time, range, duration) of which the row
+    says something else, or nothing, in the tooltip's longer words. `sameDetail` (`src/core/spellWording.ts`) tells; a row in words it
+    can't read counts as something else. Never the save, which no feature changes.
+  - `changedBy`: the features the sheet names, each with the details of `base` its words speak of. Some change a row without being named.
+- `readSpellTooltip` reads the tooltip of a spell's description, which the sheet builds from the unchanged spell; `changesTold`
+  compares it with the row. Read from the sheet's source code and not yet checked against a filled-in PDF, so anything unexpected
+  counts as no tooltip. `SpellTexts`, the full rules texts in them, go beside the sheet (`ImportedSheet`) and never into the Project.
+- Of a 2024 sheet, the rows that explain the spell above them (`EXPLANATION_ROW`) are no spells, and the ◉ comes off a name.
 - `combatOptions`: the Combat options, worked out from the sheet each time and never stored: slots, then `parts`. A
   limited-use feature goes with the attacks and action lines of its name, else the action lines of the same `sources`,
   else with the spells shown of its name (`isNamedAfter`), else under Other features (`linesOf`). `featureCharges` gives a
@@ -79,10 +90,11 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`.
 
-Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:186`, `:191`, `:199`; `src/core/combatOptions.ts:56`, `:97`, `:116`, `:123`, `:128`, `:149`, `:163`, `:173`;
+Citations: `src/core/characterSheet.ts:89`, `:97`, `:104`, `:185`, `:198`, `:201`, `:207`, `:216`, `:242`, `:250`, `:255`, `:263`; `src/core/combatOptions.ts:56`, `:97`, `:116`, `:123`, `:128`, `:149`, `:163`, `:173`;
 `src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:163`;
-`src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:606`; `src/main/characterSheetFiles.ts:14`, `:36`,
-`:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;
+`src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:606`; `src/main/characterSheetFiles.ts:14`, `:20`, `:43`,
+`:50`, `:58`, `:63`; `src/main/characterSheetReader.ts:9`, `:14`, `:162`, `:170`; `src/main/characterSheetSpells.ts:59`, `:96`, `:134`, `:185`, `:204`, `:317`;
+`src/main/characterSheetTooltips.ts:26`, `:95`;
 `src/main/index.ts:402`, `:1038`; `src/renderer/src/dm/App.tsx:509`; `src/renderer/src/dm/Details.tsx:70`, `:240`;
 `src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;
 `src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:20`; `src/renderer/src/dm/RestButtons.tsx:12`.
@@ -99,7 +111,7 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
 
 - **Hits, what a sheet holds:** `storedCharacterSheet` (a new field must be read there or loading drops it),
   `FORMAT_VERSION` and `MIGRATIONS` in `src/core/projectFile.ts`, `src/main/characterSheetReader.ts`,
-  `characterSheetSpells.ts` and `pdfFields.ts`, `CharacterSheetView.tsx` and `styles.css` in
+  `characterSheetSpells.ts`, `characterSheetTooltips.ts` and `pdfFields.ts`, `CharacterSheetView.tsx` and `styles.css` in
   `src/renderer/src/dm/`.
 - **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
   (drawn first in `Details.tsx` and, on the PC's turn, in `TurnBox.tsx` with `pc` from `src/core/turnBox.ts`: they share
@@ -125,7 +137,8 @@ Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:18
   `CombatTracker.tsx`, `importSheet` and the help overlay's list in `App.tsx`, `README.md`.
 - **Hits, tests:** `src/main/characterSheetFixtures.ts`, `src/core/characterSheetSession.test.ts`,
   `src/core/combatOptions.test.ts`, `src/core/sheetSpellMatch.test.ts`, `spellSearch.test.ts`, `src/core/turnBox.test.ts`,
-  `src/main/characterSheetReader.test.ts`, `src/main/characterSheetFiles.test.ts`, `e2e/characterSheet.spec.ts`; a change
+  `src/main/characterSheetReader.test.ts`, `src/main/characterSheetSpells.test.ts` (what the tooltips say),
+  `src/main/characterSheetFiles.test.ts`, `e2e/characterSheet.spec.ts`; a change
   to `PcView.sheet` also hits `combatTrackerRules.test.ts` and `trackerGroups.test.ts`.
 - **Does not hit:** what players see (a PC on the Turn Order Strip is still a name and a colour), the turn order's rules, or
   the Library.

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { importSheetFile, sheetChanged, storedPdfPath } from './characterSheetFiles'
-import { characterSheetPdf } from './characterSheetFixtures'
+import { characterSheetPdf, WARLOCK_2014 } from './characterSheetFixtures'
 
 let folder: string
 beforeEach(() => {
@@ -21,10 +21,19 @@ describe('importSheetFile', () => {
   it('reads the sheet, and keeps where it came from and when', async () => {
     const path = await sheetFile()
     const before = Date.now()
-    const sheet = await importSheetFile(path)
+    const { sheet } = await importSheetFile(path)
     expect(sheet.data.header).toMatchObject({ name: 'Brannor Vale', ac: 18 })
     expect(sheet).toMatchObject({ pdfPath: path, sheetVersion: '13.2.3+241220', unreadFields: [] })
     expect(sheet.importedAt).toBeGreaterThanOrEqual(before)
+  })
+
+  it('hands over the full rules text of the spells beside the sheet, not in it', async () => {
+    const path = join(folder, 'maelis.pdf')
+    writeFileSync(path, await characterSheetPdf(WARLOCK_2014))
+    const { sheet, spellTexts } = await importSheetFile(path)
+    expect(spellTexts.get('cinder lance')).toContain('You hurl a lance of glowing cinders')
+    expect(Object.keys(sheet).sort()).toEqual(['data', 'importedAt', 'pdfPath', 'sheetVersion', 'unreadFields'])
+    expect(JSON.stringify(sheet)).not.toContain('You hurl a lance')
   })
 
   it('says which file is no sheet, and why', async () => {
@@ -44,7 +53,7 @@ describe('importSheetFile', () => {
 describe('sheetChanged', () => {
   it('tells a PDF modified after the import from one that was not', async () => {
     const path = await sheetFile()
-    const sheet = await importSheetFile(path)
+    const { sheet } = await importSheetFile(path)
     expect(await sheetChanged(sheet)).toBe('no-change-seen')
     const later = sheet.importedAt / 1000 + 60
     utimesSync(path, later, later)
@@ -55,12 +64,12 @@ describe('sheetChanged', () => {
     const path = await sheetFile()
     const ahead = Date.now() / 1000 + 3600
     utimesSync(path, ahead, ahead)
-    expect(await sheetChanged(await importSheetFile(path))).toBe('no-change-seen')
+    expect(await sheetChanged((await importSheetFile(path)).sheet)).toBe('no-change-seen')
   })
 
   it('says nothing of a PDF that is gone', async () => {
     const path = await sheetFile()
-    const sheet = await importSheetFile(path)
+    const { sheet } = await importSheetFile(path)
     rmSync(path)
     expect(await sheetChanged(sheet)).toBe('no-change-seen')
   })
