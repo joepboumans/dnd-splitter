@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Locator, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
 import { IPC, type AppStatus } from '../src/shared/api'
-import { currentElectronDisplaySetup, currentGpuSetup } from '../src/shared/electronDisplay.mjs'
+import { currentElectronDisplaySetup, currentGpuSetup } from '../scripts/electronDisplay.mjs'
 import { openAppearance, selectedDetails, setDetailsWidth, openTableViewSettings } from './dmPanels'
 
 /**
