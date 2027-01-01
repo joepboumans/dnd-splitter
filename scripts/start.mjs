@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { dirname, relative, resolve } from 'node:path'
 import { currentElectronDisplaySetup, currentGpuSetup } from './electronDisplay.mjs'
 
-/** Everything a build depends on, under the name the terminal gives it. */
+/** Everything a build depends on, under the name the terminal gives it. What a build starts to read from elsewhere goes in here too. */
 const BUILT_FROM = {
   "the app's source": ['src', 'resources'],
   'the app icon': ['build'],
