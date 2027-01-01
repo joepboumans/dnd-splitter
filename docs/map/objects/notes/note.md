@@ -19,7 +19,7 @@ Plain files, Obsidian's conventions: the DM can edit the same folder in Obsidian
 open Notes for changes on disk. Every path is relative to the folder and is refused if it resolves outside it,
 symlinks included, so a Note link can never reach other files. A link may open only documents and media in the
 default app (`OPENABLE`), never a program. Deleting moves to `.trash` (Obsidian's convention), so moving back undoes it.
-Moving a file rewrites the links to it in every Note; an imported Note the DM did not edit still counts as such
+Moving a file rewrites the links to it in every Note and `.canvas` file; an imported Note the DM did not edit still counts as such
 ([Notion import](notion-import.md)).
 
 ## Shape
@@ -65,7 +65,7 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   style sheet draws (`styles.css:953`): never in the Note, so never saved.
 - Tables: `src/core/noteTables.ts`.
 
-Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:292`;
+Citations: `src/main/notesStore.ts:20`, `:24`, `:31`, `:41`, `:92`, `:160`, `:188`, `:211`; `src/core/session/state.ts:292`;
 `src/core/session/index.ts:1096`; `src/main/index.ts:435`, `:730`, `:740`, `:787`, `:804`.
 
 ## Connected to
