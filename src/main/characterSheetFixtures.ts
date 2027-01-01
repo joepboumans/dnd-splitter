@@ -551,3 +551,11 @@ export async function characterSheetPdf({ fields = {}, omit = [], tooltips = {},
   }
   return pdf.save({ updateFieldAppearances: false })
 }
+
+/** How long this process worked on `body`, in milliseconds. Unlike a clock, it doesn't run on while a busy PC works on something else. */
+export async function workTime(body: () => Promise<unknown>): Promise<number> {
+  const before = process.cpuUsage()
+  await body()
+  const { user, system } = process.cpuUsage(before)
+  return (user + system) / 1_000
+}

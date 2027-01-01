@@ -20,11 +20,11 @@ describe('the Spell a sheet spell is', () => {
   })
 
   it('has its full name, as the Library got it from a sheet, when its key ends in a playtest version or has no accents (#488)', () => {
-    const library = [own('weapon', 'Arcane Weapon'), own('viper', 'Sylun\u00E9\u2019s Viper')]
-    expect(matched('Arcane Weapon', 'arcane weapon-uaa3', library)).toBe('weapon')
-    expect(matched('Arc. Weapon', 'arcane weapon-uaa3', library)).toBe('weapon')
-    expect(matched('Syl. Viper', "sylune's viper", library)).toBe('viper')
-    expect(matched('Syl. Viper', 'syl viper', library, { fullName: 'Sylun\u00E9\u2019s Viper' })).toBe('viper')
+    const library = [own('blade', 'Ashen Blade'), own('adder', 'Moran\u00E9\u2019s Adder')]
+    expect(matched('Ashen Blade', 'ashen blade-uaa3', library)).toBe('blade')
+    expect(matched('Ash. Blade', 'ashen blade-uaa3', library)).toBe('blade')
+    expect(matched('Mor. Adder', "morane's adder", library)).toBe('adder')
+    expect(matched('Mor. Adder', 'mor adder', library, { fullName: 'Moran\u00E9\u2019s Adder' })).toBe('adder')
   })
 
   it('goes by its key before its printed name', () => {

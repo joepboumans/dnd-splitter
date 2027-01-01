@@ -1,7 +1,8 @@
 # One source of truth for spells
 
 _Decided in [#488](https://github.com/joepboumans/dnd-splitter/issues/488); built in its tickets. Amends ADR-0022 (a Spell
-is an area to place) and ADR-0028 (no area, no Spell). Builds on ADR-0036 (the Resolve duplicates window)._
+is an area to place), ADR-0028 (no area, no Spell) and ADR-0031 (the Spells filters, and Enter places the top result). Builds on ADR-0036
+(the Resolve duplicates window)._
 
 A spell was in three places that knew nothing of each other. The Library held its area and text, but not its level,
 casting time, range or save, and had no spell without an area. Each Character Sheet held those as the player's sheet words them, with the

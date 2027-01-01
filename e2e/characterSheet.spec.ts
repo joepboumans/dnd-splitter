@@ -181,7 +181,8 @@ test('a sheet imported from a PC’s Details shows the whole Character Sheet the
     if (shots) {
       await sheet.screenshot({ path: `${shots}/character-sheet-narrow.png` })
       await setDetailsWidth(dm, 360)
-      await expect.poll(async () => (await box(selectedDetails(dm))).width).toBeGreaterThan(350)
+      // The box, as the Details in it are narrower by its scrollbar.
+      await expect.poll(async () => (await box(selectedDetailsBox(dm))).width).toBeGreaterThan(350)
       await sheet.screenshot({ path: `${shots}/character-sheet-wide.png` })
       await dm.screenshot({ path: `${shots}/character-sheet-window.png` })
     }

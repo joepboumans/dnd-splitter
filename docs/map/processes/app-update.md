@@ -31,7 +31,7 @@ refuses to overwrite assets of an already published release, and publishes a dra
 3. `update-downloaded` → `readyVersion` → `sendStatus` (`src/main/updates.ts:31`).
 4. DM: `dm:check-for-updates` → `check()`; `dm:restart-to-install` → `quitAndInstall`; `dm:set-check-for-updates`
    (`src/main/index.ts:591`, `:593`, `:585`).
-5. Release: tag `v*` → workflow builds a draft (`.github/workflows/release.yml:1`, `:8`, `:38`); feed: `package.json` `build.publish`.
+5. Release: tag `v*` → workflow builds a draft (`.github/workflows/release.yml:1`, `:8`, `:37`); feed: `package.json` `build.publish`.
 
 ## If you change this
 

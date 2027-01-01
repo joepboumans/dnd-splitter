@@ -1,6 +1,6 @@
 import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, type PDFObject } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { characterSheetPdf, FIGHTER_WARLOCK, spellRows, stringifiedSpells, WARLOCK, WARLOCK_OWN_TABLE, WARLOCK_SORCERER, type SheetPdfOptions } from './characterSheetFixtures'
+import { characterSheetPdf, FIGHTER_WARLOCK, spellRows, stringifiedSpells, WARLOCK, WARLOCK_OWN_TABLE, WARLOCK_SORCERER, workTime, type SheetPdfOptions } from './characterSheetFixtures'
 import { CharacterSheetError, readCharacterSheet } from './characterSheetReader'
 
 describe('readCharacterSheet: the header', () => {
@@ -685,10 +685,9 @@ describe('readCharacterSheet: a sheet that means harm', () => {
 
   it('is done soon with a spell name made to take long', async () => {
     const bytes = await characterSheetPdf({ fields: spellRows('P6.SSfront', [[`Light${' '.repeat(60_000)}(R`, 'light##atwill##tiefling']]) })
-    const start = performance.now()
-    const { data } = await readCharacterSheet(bytes)
-    expect(performance.now() - start).toBeLessThan(3_000)
-    expect(data.spells.known.at(0)!.name).toBe('Light (R')
+    let name: string | undefined
+    expect(await workTime(async () => (name = (await readCharacterSheet(bytes)).data.spells.known.at(0)?.name))).toBeLessThan(2_000)
+    expect(name).toBe('Light (R')
   })
 
   it('gives plain JSON, as the Project keeps it', async () => {

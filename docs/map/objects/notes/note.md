@@ -44,10 +44,10 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
   the tree, with the same actions, and New Note ends it. Their text is searched only by Search all.
 - A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
   (`src/renderer/src/dm/NotesSection.tsx:248`, `:262`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:142`). A window follows its Note, and the others
-  read theirs again, as main has rewritten the links in them (`noteMoved`, `:149`).
+  read theirs again, as main has rewritten the links in them (`noteMoved`, `:150`).
 - How its text looks (#406): `src/renderer/src/dm/livePreview.ts` marks the lines (headings, `:279`; the small gap under
   one, in a quote too, `isGap`, `:149`; list items set in by their marks' room, `listItemLook`, `:203`) and
-  `src/renderer/src/dm/styles.css` (`.note-live`, `:934`) draws them. Only the look: the file's text is never changed for it, so
+  `src/renderer/src/dm/styles.css` (`.note-live`, `:935`; its font, `:942`) draws them. Only the look: the file's text is never changed for it, so
   the gap is still a blank line and ↑/↓ stop at it (`ontoGap`, `livePreview.ts:163`). A window under 370 px has smaller text
   (`styles.css:943`), by the `note-window` container that each window showing a Note must be (`:941`).
 - Line ends (#490): the editor holds LF only, and what it saves gets the kind of the file's first line break on every line (`withLineEndingsOf`, `livePreview.ts:47`,

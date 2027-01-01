@@ -197,6 +197,7 @@ flowchart TB
   sheetFiles --> domain
   sheetReader --> domain
   mainIndex --> sheetSpellAsking
+  sheetSpellAsking --> domain
   sheetSpellAsking --> libraryStore
   sheetSpellAsking --> session
   sheetSpellAsking --> api
@@ -751,8 +752,8 @@ only stateful object.
   to `session/areas.ts`, and builds the Combat Tracker, Turn Order Strip and Token marks with
   `session/combatViews.ts`; `session/markerTextures.ts` keeps the Marker Textures the DM chose; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
-  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18), `windowArrangement.ts` (the DM View's windows as saved, #401). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
-  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `sheetSpellIntake`, `tableScale` and `characterSheet` directly; renderers
+  `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18), `windowArrangement.ts` (the DM View's windows as saved, #401). Main also imports `areaEffects` (a type), `characterSheet`, `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
+  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `sheetSpellIntake`, `spellAnswers`, `spellWording` and `tableScale` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 

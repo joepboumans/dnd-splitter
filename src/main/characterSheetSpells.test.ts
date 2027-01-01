@@ -1,7 +1,7 @@
-// What the tooltips of a sheet's spell rows say beside the rows (#488). All spells and features here are invented.
+// What the tooltips of a sheet's spell rows say beside the rows (#488). The features here are invented, and so are the spells but for those in the SRD.
 import { describe, expect, it } from 'vitest'
 import { fullSpellName } from '../core/characterSheet'
-import { characterSheetPdf, DRUID_2024, mathsLetters, spellRows, spellRowTooltips, spellTooltip, stringifiedSpells, type SheetPdfOptions, type SpellRowDetails, type SpellRowFixture, WARLOCK_2014 } from './characterSheetFixtures'
+import { characterSheetPdf, DRUID_2024, mathsLetters, spellRows, spellRowTooltips, spellTooltip, stringifiedSpells, type SheetPdfOptions, type SpellRowDetails, type SpellRowFixture, WARLOCK_2014, workTime } from './characterSheetFixtures'
 import { readCharacterSheet } from './characterSheetReader'
 
 /** A sheet with only these spell rows, and no memory of where they come from. */
@@ -21,24 +21,24 @@ describe('readCharacterSheet: a spell\u2019s full name (#488)', () => {
   const fullName = async (...row: SpellRowFixture) => fullSpellName((await readSpells(row))[0])
 
   it.each<[string, SpellRowFixture, string]>([
-    ['the name\u2019s tooltip, which has its accents', ['Syl. Viper', 'sylune\'s viper##', { fullName: 'Sylun\u00E9\u2019s Viper' }], 'Sylun\u00E9\u2019s Viper'],
+    ['the name\u2019s tooltip, which has its accents', ['Mor. Adder', 'morane\'s adder##', { fullName: 'Moran\u00E9\u2019s Adder' }], 'Moran\u00E9\u2019s Adder'],
     ['the name\u2019s tooltip, where the sheet prints another name', ['Arcane Claw', 'morvane\'s claw##', { fullName: 'Morvane\'s Claw' }], 'Morvane\'s Claw'],
     ['the description\u2019s tooltip', ['Mor. Claw', 'morvanes claw##', { tooltip: tooltip('Morvane\'s Claw') }], 'Morvane\'s Claw'],
     ['the description\u2019s tooltip, where the player typed a short name', ['Cin. Lance', 'cin lance##', { tooltip: tooltip('Cinder Lance') }], 'Cinder Lance'],
-    ['the description\u2019s tooltip, where only that has its accents', ['Sylunes Viper', 'sylunes viper##', { tooltip: tooltip('Sylun\u00E9\u2019s Viper') }], 'Sylun\u00E9\u2019s Viper'],
+    ['the description\u2019s tooltip, where only that has its accents', ['Moranes Adder', 'moranes adder##', { tooltip: tooltip('Moran\u00E9\u2019s Adder') }], 'Moran\u00E9\u2019s Adder'],
     ['the description\u2019s tooltip, where the short name is only its start', ['Call Ash Imp', 'call ash imp##', { tooltip: tooltip('Call Ash Imps') }], 'Call Ash Imps'],
     ['the printed name, when a tooltip only has more behind it', ['Cinder Lance', 'cinder lance##', { tooltip: tooltip('Cinder Lance (Invented Book 12)') }], 'Cinder Lance'],
     ['a tooltip in maths letters', ['Cin. Lance', 'cinder lance##', { fullName: mathsLetters('Cinder Lance') }], 'Cinder Lance'],
     ['a tooltip in italic maths letters', ['Ash. Whisper', 'ash whisper##', { tooltip: tooltip(mathsLetters('Ash Whisper', 'italic')) }], 'Ash Whisper'],
     ['the printed name, when the key says the same', ['Blink of an Eye (R)', 'blink of an eye##'], 'Blink of an Eye'],
     ['the key, when nothing else has it in full', ['Prot. from Evil/Good', 'protection from evil and good##'], 'Protection from Evil and Good'],
-    ['the key without the ending of a playtest version', ['Arc. Weapon', 'arcane weapon-uaa3##'], 'Arcane Weapon'],
+    ['the key without the ending of a playtest version', ['Ash. Blade', 'ashen blade-uaa3##'], 'Ashen Blade'],
     ['the key without its other endings', ['Moon. Ward', 'moonlit ward-ua_frnw##'], 'Moonlit Ward'],
-    ['a key whose hyphens are its own', ['A-D Horrid Wilting', 'abi-dalzim\'s horrid wilting##'], 'Abi-Dalzim\'s Horrid Wilting'],
+    ['a key whose hyphens are its own', ['U-V Bitter Drought', 'ul-varin\'s bitter drought##'], 'Ul-Varin\'s Bitter Drought'],
     ['the spell, for a row a feature renamed', ['Cinder Lance (7th level)', 'cinder lance##'], 'Cinder Lance'],
     ['what the player typed', ['zap', 'zap##'], 'zap'],
     ['the printed name, when a tooltip has it in capitals', ['Cinder Lance', 'cinder lance##', { tooltip: tooltip('CINDER LANCE') }], 'Cinder Lance'],
-    ['a tooltip in capitals, in title case', ['Syl. Viper', 'syl viper##', { tooltip: tooltip('SYLUN\u00C9\u2019S VIPER OF ASH') }], 'Sylun\u00E9\u2019s Viper of Ash'],
+    ['a tooltip in capitals, in title case', ['Mor. Adder', 'mor adder##', { tooltip: tooltip('MORAN\u00C9\u2019S ADDER OF ASH') }], 'Moran\u00E9\u2019s Adder of Ash'],
   ])('comes from %s', async (_, row, name) => {
     expect(await fullName(...row)).toBe(name)
   })
@@ -320,10 +320,9 @@ describe('readCharacterSheet: odd and hostile tooltips on a spell\u2019s row (#4
   it('is done soon with a row made to take long beside its tooltip', async () => {
     const long = ' '.repeat(60_000)
     const bytes = await characterSheetPdf(onlySpells(['Cinder Lance', 'cinder lance##', { time: `1${long}a`, range: `S:${long}1`, duration: `1 min${long}(D`, tooltip: spellTooltip(good) }]))
-    const start = performance.now()
-    const { data } = await readCharacterSheet(bytes)
-    expect(performance.now() - start).toBeLessThan(3_000)
-    expect(data.spells.known[0].base).toEqual({ time: '1 action', range: '120 ft', duration: 'Instantaneous' })
+    let base: object | undefined
+    expect(await workTime(async () => (base = (await readCharacterSheet(bytes)).data.spells.known[0].base))).toBeLessThan(2_000)
+    expect(base).toEqual({ time: '1 action', range: '120 ft', duration: 'Instantaneous' })
   })
 
   it('is done soon with tooltips made to take long', async () => {
@@ -332,8 +331,6 @@ describe('readCharacterSheet: odd and hostile tooltips on a spell\u2019s row (#4
       return ['Cinder Lance', 'cinder lance##', { tooltip: `Cinder Lance${long}\rCasting Time: 1 action${long}\rRange: 1 ft\rCHANGES BY FEATURES\rx`, fullName: long }]
     })
     const bytes = await characterSheetPdf(onlySpells(...rows))
-    const start = performance.now()
-    await readCharacterSheet(bytes)
-    expect(performance.now() - start).toBeLessThan(3_000)
+    expect(await workTime(() => readCharacterSheet(bytes))).toBeLessThan(2_000)
   })
 })
