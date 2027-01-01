@@ -1,11 +1,12 @@
 // What importing a Character Sheet asks the DM about its spells (ADR-0041): which to add to the Library, which of the Library's to fill in, and
-// which say something else. `sheetSpellQuestions` compares, `answerSheetSpells` does what the DM chose. Pure.
+// which say something else. `sheetSpellQuestions` compares, `answerSheetSpells` does what the DM chose, and `settleSheetSpells` does so only
+// where the Library still says what the DM saw. Pure.
 import { damageTypeIn, spellCatalogue, type CatalogueSpell } from './areaEffects'
 import { characterName, fullSpellName, lettersOf, type CharacterSheet, type KnownSheetSpell, type SheetSpell, type SpellTexts } from './characterSheet'
 import { changeSpells, parseLibrary, type ClashChoice, type Spell, type SpellChange } from './library'
 import { areaInSheetWords } from './sheetSpellArea'
 import { baseVersions, differences, spellMatcher } from './sheetSpellMatch'
-import { answerAbout, asked, sameAsked, type Asked, type SpellAnswer, type SpellChoice } from './spellAnswers'
+import { answerAbout, asked, sameAsked, withSpellAnswers, type Asked, type SpellAnswer, type SpellChoice } from './spellAnswers'
 import type { SpellFields } from './spellDraft'
 import { fillsIn, type Fillable } from './spellFill'
 import { inAppWords, type SpellDetail, type WrittenDetails } from './spellWording'
@@ -44,6 +45,13 @@ export interface SheetSpellQuestions {
   offers: SpellOffer[]
   /** By name. */
   clashes: SpellClash[]
+}
+
+/** A sheet just imported, with what the import has beside it and what the DM answered about that PC's spells until now. */
+export interface SheetToAsk {
+  sheet: CharacterSheet
+  texts: SpellTexts
+  answered?: readonly SpellAnswer[]
 }
 
 interface Row {
@@ -187,4 +195,25 @@ export function answerSheetSpells(json: string, { offers, clashes }: SheetSpellQ
       ]),
     ],
   }
+}
+
+/**
+ * {@link answerSheetSpells} for a Library that may have changed since the questions were put, by another import or by the DM. An answer counts only
+ * when its question would still be the same: any other writes and remembers nothing, and `again` is what there is to ask now about those spells.
+ */
+export function settleSheetSpells(json: string, { sheet, texts, answered = [] }: SheetToAsk, questions: SheetSpellQuestions, choices: Record<string, SpellChoice>): { json: string; answers: SpellAnswer[]; again: SheetSpellQuestions } {
+  const askedOf = (text: string, before: readonly SpellAnswer[]) => {
+    const parsed = parseLibrary(text)
+    if (!parsed.ok) throw new Error(parsed.error)
+    return sheetSpellQuestions(sheet, texts, parsed.spells, before)
+  }
+  const content = ({ id: _id, ...question }: Question) => JSON.stringify(question)
+  const now = askedOf(json, answered)
+  const same = new Set([...now.offers, ...now.clashes].map(content))
+  const stands = (question: Question) => same.has(content(question))
+  const { json: after, answers } = answerSheetSpells(json, { offers: questions.offers.filter(stands), clashes: questions.clashes.filter(stands) }, choices)
+  const missed = [...questions.offers, ...questions.clashes].filter((question) => !stands(question) && Object.hasOwn(choices, question.id)).flatMap(({ asks }) => asks)
+  const { offers, clashes } = missed.length ? askedOf(after, withSpellAnswers(sheet.data, answered, answers)) : { offers: [], clashes: [] }
+  const aboutMissed = ({ asks }: Question) => asks.some((ask) => missed.some((of) => sameAsked(of, ask)))
+  return { json: after, answers, again: { offers: offers.filter(aboutMissed), clashes: clashes.filter(aboutMissed) } }
 }

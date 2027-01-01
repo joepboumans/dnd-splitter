@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { KnownSheetSpell, SheetSpell } from './characterSheet'
 import { parseLibrary, type Spell } from './library'
 import { pcSpells } from './pcSpells'
-import { answerSheetSpells, sheetSpellQuestions } from './sheetSpellIntake'
+import { answerSheetSpells, settleSheetSpells, sheetSpellQuestions } from './sheetSpellIntake'
 import { withSpellAnswers, type SpellAnswer, type SpellChoice } from './spellAnswers'
 import { sheetSpell, sheetWithSpells } from './testing'
 
@@ -298,5 +298,61 @@ describe('answering what an import asks (#488)', () => {
     const { questions } = imported([ashfall({ range: '90 ft' }), darkness()], { library: [ashfallInLibrary()] })
     const wrong = { [questions.clashes[0].id]: 'yes', [questions.offers[0].id]: 'replace', constructor: 'yes' } as Record<string, SpellChoice>
     expect(answerSheetSpells(libraryJson([ashfallInLibrary()]), questions, wrong)).toEqual({ json: libraryJson([ashfallInLibrary()]), answers: [] })
+  })
+})
+
+describe('answers about a Library that changed since it was asked (#488)', () => {
+  /** A sheet with these spells, asked about beside `before`, and answered with one choice for all once the Library is `after`. */
+  function answeredLate(known: KnownSheetSpell[], { before, after, choose }: { before: object[]; after: object[]; choose: (name: string) => SpellChoice | undefined }) {
+    const of = { sheet: sheetWithSpells(known), texts: new Map<string, string>() }
+    const questions = sheetSpellQuestions(of.sheet, of.texts, spellsIn(libraryJson(before)))
+    const choices = Object.fromEntries([...questions.offers, ...questions.clashes].flatMap(({ id, library, ...q }) => {
+      const choice = choose(library?.name ?? (q as { spell: { name: string } }).spell.name)
+      return choice ? [[id, choice]] : []
+    }))
+    const json = libraryJson(after)
+    const { json: written, answers, again } = settleSheetSpells(json, of, questions, choices)
+    return { untouched: written === json, library: spellsIn(written), answered: answers.map(({ key, answer }) => `${key}: ${answer}`), again }
+  }
+
+  it('does what the DM chose, and asks nothing again, when nothing changed that it is about', () => {
+    const other = { id: 'bell', name: 'Hollow Bell', range: '5 ft' }
+    const { library, answered, again } = answeredLate([ashfall(), moonbeam({ duration: '1 h' })], { before: [], after: [other], choose: (name) => (name === 'Ashfall' ? 'yes' : 'replace') })
+    expect(library.map(({ name }) => name)).toEqual(['Hollow Bell', 'Ashfall', 'Moonbeam'])
+    expect(answered).toEqual(['ashfall: yes', 'moonbeam: replace'])
+    expect(again).toEqual(NOTHING)
+  })
+
+  it('leaves a Spell alone that the DM made meanwhile, and asks about that one', () => {
+    const made = ashfallInLibrary({ range: '30 ft' })
+    const { untouched, answered, again } = answeredLate([ashfall()], { before: [], after: [made], choose: () => 'yes' })
+    expect([untouched, answered]).toEqual([true, []])
+    expect(again).toMatchObject({ offers: [], clashes: [{ library: { range: '30 ft' }, differs: ['range'] }] })
+  })
+
+  it('never replaces or fills in what the DM edited meanwhile, but does the rest', () => {
+    const edited = ashfallInLibrary({ save: 'Wis' })
+    const { library, answered, again } = answeredLate([ashfall({ range: '90 ft' }), sheetSpell('Hollow Bell', { time: '1 bns' })], {
+      before: [ashfallInLibrary()], after: [edited], choose: (name) => (name === 'Ashfall' ? 'replace' : 'yes'),
+    })
+    expect(library).toMatchObject([edited, { name: 'Hollow Bell' }])
+    expect(answered).toEqual(['hollow bell: yes'])
+    expect(again).toMatchObject({ offers: [], clashes: [{ library: { save: 'Wis' }, differs: ['range', 'save'] }] })
+
+    const bare = { id: 'ashfall', name: 'Ashfall', range: '150 ft' }
+    const filledIn = answeredLate([ashfall()], { before: [bare], after: [{ ...bare, text: 'Mine.' }], choose: () => 'yes' })
+    expect(filledIn.untouched).toBe(true)
+    expect(filledIn.again).toMatchObject({ clashes: [], offers: [{ kind: 'fillIn', spell: { text: 'Mine.' } }] })
+  })
+
+  it('offers a Spell that was deleted meanwhile as a new one', () => {
+    const { untouched, again } = answeredLate([ashfall({ range: '90 ft' })], { before: [ashfallInLibrary()], after: [], choose: () => 'replace' })
+    expect(untouched).toBe(true)
+    expect(again).toMatchObject({ clashes: [], offers: [{ kind: 'new', spell: { range: '90 ft' } }] })
+  })
+
+  it('asks nothing again about one that now says the same, nor about one the DM gave no answer', () => {
+    expect(answeredLate([ashfall()], { before: [], after: [ashfallInLibrary()], choose: () => 'yes' })).toMatchObject({ untouched: true, answered: [], again: NOTHING })
+    expect(answeredLate([ashfall()], { before: [], after: [ashfallInLibrary({ range: '30 ft' })], choose: () => undefined })).toMatchObject({ untouched: true, answered: [], again: NOTHING })
   })
 })

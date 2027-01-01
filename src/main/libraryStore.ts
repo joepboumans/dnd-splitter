@@ -21,6 +21,7 @@ import {
   importSpells,
   importStatBlocks,
   isImageUrl,
+  isRecord,
   LIBRARY_FILE,
   LIBRARY_IMAGES_DIR,
   parseLibrary,
@@ -52,6 +53,8 @@ import type { DamageType } from '../core/areaEffects'
 import type { Session } from '../core/session'
 import { type ConvertedEntry, type FileImportReport, type ImportReport, type PickedFile, type LibraryConverter, type ConverterExport } from '../core/converters/converter'
 import { importOpen5eRecords } from '../core/converters/open5e'
+import { settleSheetSpells, sheetSpellQuestions, type SheetSpellQuestions, type SheetToAsk } from '../core/sheetSpellIntake'
+import type { SpellAnswer, SpellChoice } from '../core/spellAnswers'
 import { downloadOpen5e, type FetchImpl, listOpen5eDocuments, type Open5eContent, type Open5eDocument, type Open5eDownloadOptions } from '../core/open5eWeb'
 import type { LibraryIntakeClash, LibraryView } from '../shared/api'
 import { writeFileAtomic } from './projectStore'
@@ -441,6 +444,25 @@ export class LibraryStore {
     )
     this.writeJson(json)
     return added
+  }
+
+  /** What to ask the DM about the spells of a Character Sheet just imported (ADR-0041); throws when `library.json` is unusable. */
+  sheetSpellQuestions({ sheet, texts, answered }: SheetToAsk): SheetSpellQuestions {
+    const parsed = parseLibrary(this.readJson())
+    if (!parsed.ok) throw new Error(parsed.error)
+    return sheetSpellQuestions(sheet, texts, parsed.spells, answered)
+  }
+
+  /**
+   * Does what the DM chose about them, by question id, writing `library.json` once and only when something in it changes. Gives the answers to
+   * remember, and what to ask again: what the Library says otherwise than when it was asked is left alone.
+   */
+  settleSheetSpells(of: SheetToAsk, questions: SheetSpellQuestions, choices: Record<string, SpellChoice>): { answers: SpellAnswer[]; again: SheetSpellQuestions } {
+    if (!isRecord(choices)) throw new Error('No answers about a Character Sheet\u2019s spells')
+    const before = this.readJson()
+    const { json, ...settled } = settleSheetSpells(before, of, questions, choices)
+    if (json !== before) this.writeJson(json)
+    return settled
   }
 
   /** The bytes of a Library image file, or null when it is a web URL, missing or outside the folder. */
