@@ -31,8 +31,9 @@ export const differences = (a: WrittenDetails, b: WrittenDetails): SpellDetail[]
 /**
  * Finds the Spell a sheet spell is among `catalogue` (`spellCatalogue`, or `placeableSpells` for the one to place): with its key as
  * name, else its full name, else its printed one without "(R)"; case, accents and punctuation don't count. Null when there
- * is none, never guessed. Of several Spells of one name it is the first that says the same as the sheet spell's base version
- * (`says`), else the first.
+ * is none, never guessed. Of several Spells of one name it is the one that agrees most with the sheet spell's base version (`says`),
+ * so that an edit of that Spell shows at the PC instead of making another the best: with the most details the same, then with the
+ * fewest that say something else, then the first.
  */
 export function spellMatcher<T extends Spell>(catalogue: readonly T[]): (spell: SheetSpell, says?: WrittenDetails) => T | null {
   const byName = new Map<string, T[]>()
@@ -46,8 +47,17 @@ export function spellMatcher<T extends Spell>(catalogue: readonly T[]): (spell: 
     for (const name of [spell.key, fullSpellName(spell), withoutRitual(spell.name)]) {
       const letters = name && lettersOf(name)
       const named = letters && byName.get(letters)
-      if (named) return named.find((found) => !differences(found, says).length) ?? named[0]
+      if (named) return named.length === 1 ? named[0] : mostAgreeing(named, says)
     }
     return null
   }
+}
+
+/** The first of those that agree most with `says`. */
+function mostAgreeing<T extends Spell>(spells: readonly T[], says: WrittenDetails): T {
+  const scored = spells.map((spell) => {
+    const details = SPELL_DETAILS.map((detail) => sameDetail(detail, spell, says))
+    return { spell, same: details.filter((same) => same === true).length, other: details.filter((same) => same === false).length }
+  })
+  return scored.reduce((best, next) => (next.same > best.same || (next.same === best.same && next.other < best.other) ? next : best)).spell
 }

@@ -42,8 +42,10 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
   in the row, and no class feature or feat changes it, so it counts as the base's. A row from a magic item is a
   cut-down version, so its base comes from the tooltip, or from another row of the same spell.
 - A sheet spell without such a tooltip (typed by hand, or imported before this) has no known changes: its row counts as the base version.
-- **Several Library Spells of one name**: a sheet spell follows the first that says the same as its base version, else the first. The
-  2014 and 2024 rules differ in about one SRD spell in five. The same rule picks the Spell a sheet spell's Place button places.
+- **Several Library Spells of one name**: a sheet spell follows the one that agrees most with its base version: with the most details the
+  same, then with the fewest that say something else, then the first. The 2014 and 2024 rules differ in about one SRD spell in five. It was the first
+  that says the same in every detail, else the first: then one edit of the Spell a PC followed made the PC follow another instead of showing the
+  edit. Place follows the same rule among those with an area, so its button and the details go by one Spell unless that has no area.
 
 **Importing a sheet compares it with the Library**, each spell by its base version:
 
@@ -74,6 +76,13 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
 **At a PC the DM sees the PC's version**, in the Turn box, the Combat options and the Character Sheet. A changed detail says why
 beside it: the feature's name, such as "300 ft · Spell Sniper", or "this PC" when the sheet names none or the DM kept it. Its casting time decides
 whether a spell is under Actions, Bonus actions or Reactions. Players see none of this.
+
+- The sheet's own line on the spell stays, for it has this PC's numbers, with the features that changed only that line named after it. The Library's text is
+  under it, unless the two are the same but for numbers.
+- A spell from two sources is one button in the Combat options when the DM would read the same of both, else two.
+- The Character Sheet lists spells by name only. A click opens one there too, drawn as in the Combat options but only to read: placing and
+  concentrating stay with the Combat options.
+- What is placed, and the concentration it asks for, has the PC's version of the duration.
 
 **A bulk import** (5etools, Open5e, Improved Initiative)
 

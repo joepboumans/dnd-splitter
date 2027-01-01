@@ -60,7 +60,7 @@ describe('the Spell a sheet spell is', () => {
     const xphb = own('xphb', 'Cinder Lance', { source: 'XPHB', castingTime: '1 bonus action', range: '120 ft' })
     const followed = (says: Partial<SheetSpell>, library = [phb, xphb]) => matched('Cinder Lance', 'cinder lance', library, says)
 
-    it('is the first that says the same as the sheet, in any wording', () => {
+    it('is the one that says the same as the sheet, in any wording', () => {
       expect(followed({ time: 'Bns', range: '120 ft' })).toBe('xphb')
       expect(followed({ time: '1 a', range: '60 ft' })).toBe('phb')
       expect(followed({ range: '36 m' })).toBe('xphb')
@@ -70,15 +70,33 @@ describe('the Spell a sheet spell is', () => {
       expect(followed({ time: '1 bns', range: '60 ft', base: { range: '120 ft' } })).toBe('xphb')
     })
 
-    it('is the first when none says the same, or the sheet says nothing', () => {
-      expect(followed({ time: '1 h', range: '120 ft' })).toBe('phb')
-      expect(followed({})).toBe('phb')
-      expect(followed({ time: '1 h' }, [xphb, phb])).toBe('xphb')
+    it('is the one with the most details the same when none says the same in all', () => {
+      expect(followed({ time: '1 h', range: '120 ft' })).toBe('xphb')
+      expect(followed({ time: '1 h', range: '60 ft' }, [xphb, phb])).toBe('phb')
     })
 
-    it('may be one that leaves a detail blank, which is no difference', () => {
+    it('stays the one it was when the DM edits that in one detail, so that the edit shows at the PC', () => {
+      const edited = { ...xphb, range: '150 ft', duration: '1 minute' }
+      const says = { time: '1 bns', range: '120 ft', duration: '1 min' }
+      expect(followed(says, [phb, { ...xphb, duration: '1 minute' }])).toBe('xphb')
+      expect(followed(says, [phb, edited])).toBe('xphb')
+    })
+
+    it('is, of as many the same, the one with the fewest that say something else', () => {
+      const short = own('short', 'Cinder Lance', { source: 'DMG', range: '120 ft' })
+      expect(followed({ time: '1 h', range: '120 ft' }, [xphb, short])).toBe('short')
+    })
+
+    it('is the first when they agree with the sheet as much, or the sheet says nothing', () => {
+      expect(followed({ time: '1 h', range: '30 ft' })).toBe('phb')
+      expect(followed({ time: '1 h', range: '30 ft' }, [xphb, phb])).toBe('xphb')
+      expect(followed({})).toBe('phb')
+    })
+
+    it('is not one that leaves the details blank when another has them the same', () => {
       const plain = own('plain', 'Cinder Lance', { source: 'DMG' })
-      expect(followed({ time: '1 bns', range: '120 ft' }, [phb, plain, xphb])).toBe('plain')
+      expect(followed({ time: '1 bns', range: '120 ft' }, [plain, phb, xphb])).toBe('xphb')
+      expect(followed({ time: '1 h', range: '30 ft' }, [phb, plain])).toBe('plain')
     })
   })
 })
