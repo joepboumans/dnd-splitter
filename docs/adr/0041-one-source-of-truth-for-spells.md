@@ -76,8 +76,8 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
   or the import does.
 - **An answer counts only for what the DM saw.** When the Library says something else of a spell by the time the DM answers, that answer writes nothing and the
   question is put again as it is now.
-- Of a PC that has a spell from two sources, one of which says something else, **Replace the Library's** makes what the other source says that PC's own, as that
-  was the Library's until then.
+- Of a PC that has a spell from two sources, one of which says something else, **Replace the Library's** leaves the other source's version as the PC has it: what
+  the Library no longer says of it becomes that PC's own, and where it followed what the DM wrote in the Library it still does.
 - A sheet may list a spell twice under one source and key. Only when the two say different things are they two questions.
 - A yes or no is an answer too, so a Spell later deleted from the Library is not offered again until the sheet says something else.
   Undoing the import takes its answers back; what was written to the Library stays.

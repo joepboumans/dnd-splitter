@@ -1026,10 +1026,16 @@ function spellList(root: LibraryRoot): unknown[] {
   return root.spells as unknown[]
 }
 
-/** The checked Spell, or throws when it is invalid or another Library Spell (not `exceptId`) has its name and source. */
-function checkedSpell(spells: unknown[], entry: Record<string, unknown>, exceptId?: string): Spell {
+/** The Spell as the app reads it, or throws when it is invalid. */
+function soundSpell(entry: unknown): Spell {
   const checked = readSpell(entry)
   if (typeof checked === 'string') throw new Error(checked)
+  return checked
+}
+
+/** The checked Spell, or throws when it is invalid or another Library Spell (not `exceptId`) has its name and source. */
+function checkedSpell(spells: unknown[], entry: Record<string, unknown>, exceptId?: string): Spell {
+  const checked = soundSpell(entry)
   const key = spellKey(checked.name)
   const clash = spells.find((e) => {
     const name = entryField(e, 'name')
@@ -1183,7 +1189,8 @@ export function changeSpells(json: string, changes: SpellChange[]): { json: stri
     const builtIn = SRD_SPELLS.find((spell) => spell.id === change.id)
     const id = builtIn ? inPlaceOf(builtIn, told.source) : change.id
     const index = indexOfSpell(spells, id)
-    const spell = checkedSpell(spells, spells[index] as Record<string, unknown>, id)
+    // Its name and Source stay, so another Spell with both, which a file import can leave, is no reason to refuse.
+    const spell = soundSpell(spells[index])
     const { concentration, ...details } = kind === 'replace' ? inAppWords(told) : {}
     const { concentration: before, ...written } = spells[index] as Record<string, unknown>
     spells[index] = {
@@ -1192,7 +1199,7 @@ export function changeSpells(json: string, changes: SpellChange[]): { json: stri
       ...details,
       ...fillsIn({ ...spell, ...details, ...(concentration !== undefined && { concentration }) }, told),
     }
-    checkedSpell(spells, spells[index] as Record<string, unknown>, id)
+    soundSpell(spells[index])
     return id
   })
   return { json: serialise(root), ids }

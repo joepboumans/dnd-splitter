@@ -270,6 +270,41 @@ describe('answering what an import asks (#488)', () => {
     })
   })
 
+  it('fills in and replaces a Spell beside another of its name and Source, as a file import can leave them', () => {
+    const cloak = { name: 'Moth Cloak', range: 'Touch' }
+    const library: Spell[] = [{ ...cloak, id: 'dex', save: 'Dex' }, { ...cloak, id: 'con', save: 'Con' }]
+    const row = (says: Partial<KnownSheetSpell>) => sheetSpell('Moth Cloak', { time: '1 a', range: 'Touch', ...says })
+    expect(imported([row({ save: 'Con' })], { library }).answered(() => 'yes').library).toEqual([library[0], { ...library[1], castingTime: '1 action' }])
+    expect(imported([row({ save: 'Con', range: 'Self' })], { library }).answered(() => 'replace').library).toMatchObject([library[0], { id: 'con', range: 'Self' }])
+  })
+
+  it('Replace leaves another source\u2019s version as it was when that one now follows another Library Spell of the name', () => {
+    const cloak = { name: 'Moth Cloak', level: 2, castingTime: '1 action', range: 'Touch' }
+    const library: Spell[] = [{ ...cloak, id: 'dex', save: 'Dex', source: 'PHB' }, { ...cloak, id: 'con', save: 'Con', source: 'XPHB' }]
+    const row = (says: Partial<KnownSheetSpell>) => sheetSpell('Moth Cloak', { level: 2, time: '1 a', range: 'Touch', save: 'Dex', ...says })
+    const follows = row({ source: 'sorcerer' })
+    const { library: after, again, version } = imported([follows, row({ source: 'warlock', time: '1 rea', range: 'Self' })], { library }).answered(() => 'replace')
+    expect(after).toMatchObject([{ id: 'dex', castingTime: '1 reaction', range: 'Self' }, { id: 'con' }])
+    expect(version(follows)).toMatchObject({ spell: { id: 'con' }, details: { castingTime: '1 action', range: 'Touch', save: 'Dex' }, changed: { save: 'this PC' } })
+    expect(again).toEqual(NOTHING)
+  })
+
+  it('Replace leaves another source\u2019s version as it was when that one had details of its own, or followed an edit in the Library', () => {
+    const library: Spell[] = [{ id: 'cloak', name: 'Moth Cloak', castingTime: '1 action', range: 'Touch', save: 'Dex', text: 'Moths.' }]
+    const before = sheetSpell('Moth Cloak', { source: 'sorcerer', time: '1 a', range: '30 ft', save: 'Dex' })
+    const first = imported([before], { library }).answered(() => 'keepBoth')
+    const edited = libraryJson([{ ...library[0], save: 'Con' }])
+    const sheet = sheetWithSpells([before, sheetSpell('Moth Cloak', { source: 'warlock', time: '1 bns', range: 'Touch', save: 'Con' })])
+    expect(pcSpells(sheet, spellsIn(edited), { spellAnswers: first.answers })(before).details).toMatchObject({ castingTime: '1 action', range: '30 ft', save: 'Con' })
+
+    const questions = sheetSpellQuestions(sheet, new Map(), spellsIn(edited), first.answers)
+    const { json, answers } = answerSheetSpells(edited, questions, { [questions.clashes[0].id]: 'replace' })
+    const spellAnswers = withSpellAnswers(sheet.data, first.answers, answers)
+    expect(spellsIn(json)).toMatchObject([{ castingTime: '1 bonus action', range: 'Touch', save: 'Con' }])
+    expect(pcSpells(sheet, spellsIn(json), { spellAnswers })(before)).toMatchObject({ details: { castingTime: '1 action', range: '30 ft', save: 'Con' }, changed: { castingTime: 'this PC', range: 'this PC' } })
+    expect(sheetSpellQuestions(sheet, new Map(), spellsIn(json), spellAnswers)).toEqual(NOTHING)
+  })
+
   it('makes one Library Spell of a built-in one that it both fills in and replaces', () => {
     const rows = [darkness({ source: 'sorcerer' }), darkness({ source: 'warlock', duration: 'Conc, 1 h' })]
     const { library, again } = imported(rows).answered(({ kind }) => (kind === 'clash' ? 'replace' : 'yes'))

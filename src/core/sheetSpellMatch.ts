@@ -54,7 +54,7 @@ export function spellMatcher<T extends Spell>(catalogue: readonly T[]): (spell: 
 }
 
 /** The first of those that agree most with `says`. */
-function mostAgreeing<T extends Spell>(spells: readonly T[], says: WrittenDetails): T {
+export function mostAgreeing<T extends Spell>(spells: readonly T[], says: WrittenDetails): T {
   const scored = spells.map((spell) => {
     const details = SPELL_DETAILS.map((detail) => sameDetail(detail, spell, says))
     return { spell, same: details.filter((same) => same === true).length, other: details.filter((same) => same === false).length }
