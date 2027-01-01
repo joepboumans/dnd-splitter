@@ -18,6 +18,7 @@ import { drawGrid } from '../render/grid'
 import { InverseRegion } from '../render/inverseRegion'
 import { readMapPixels } from '../render/mapImage'
 import { mapDrawn } from '../render/mapDrawn'
+import { MapImages } from '../render/mapImages'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
@@ -118,7 +119,8 @@ interface Pan {
 export class MapView {
   private app = new Application()
   private world = new Container()
-  private pieces = new MapPieceLayer(() => this.provideMapPixels())
+  private images = new MapImages()
+  private pieces = new MapPieceLayer(this.images, () => this.provideMapPixels())
   private grid = new Graphics()
   private fog!: FogLayer
   /** The outlines of the Areas; see `drawAreaLines`. */
@@ -365,7 +367,7 @@ export class MapView {
     const needed = new Set(this.model?.mapPixelsNeeded ?? [])
     for (const id of this.pixelsAskedFor) if (!needed.has(id)) this.pixelsAskedFor.delete(id)
     for (const imageId of needed) {
-      if (this.pixelsAskedFor.has(imageId) || !this.pieces.image(imageId)) continue
+      if (this.pixelsAskedFor.has(imageId) || !this.images.texture(imageId)) continue
       this.pixelsAskedFor.add(imageId)
       // After the next frame, the first with the image in it, which would otherwise wait for this.
       requestAnimationFrame(() => setTimeout(() => void this.providePixelsOf(imageId)))
@@ -373,7 +375,7 @@ export class MapView {
   }
 
   private async providePixelsOf(imageId: string) {
-    const image = this.pieces.image(imageId)
+    const image: ImageBitmap | undefined = this.images.texture(imageId)?.source.resource
     // Freed meanwhile, as another Map was opened: asked for again once it is back.
     if (!image) return void this.pixelsAskedFor.delete(imageId)
     const pixels = await readMapPixels(image).catch(() => null)

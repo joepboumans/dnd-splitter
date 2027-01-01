@@ -15,6 +15,7 @@ import { drawGrid } from '../render/grid'
 import { setMapColours } from '../render/mapColours'
 import { StillLayer } from '../render/stillLayer'
 import { mapFontsReady } from '../render/mapFonts'
+import { MapImages } from '../render/mapImages'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
@@ -59,13 +60,13 @@ async function start() {
   setMapColours(mapColours(currentTheme(api.initialAppearance)))
   const stage = document.getElementById('stage')!
   const app = new Application()
-  const pieces = new MapPieceLayer()
+  const images = new MapImages()
 
   /** What main sent last, with its number. Until the scene is there only the Map's images are loaded for it (#513). */
   let latest: { model: TableViewWindowModel | null; number: number } | null = null
   let take = () => {
     // Players see black already: then a Map that is Sent is the open one, whose images `loadAhead` sees to.
-    if (!visible) load(imagesOf(latest!.model))
+    if (!visible) images.load(imagesOf(latest!.model))
   }
   let recolour = () => {}
   let sceneMade = () => {}
@@ -79,27 +80,20 @@ async function start() {
   /** Those of the Map the DM has open (#517). */
   let ahead: MapPieceImage[] = []
   let aheadTimer: ReturnType<typeof setTimeout> | undefined
-  /** What `pieces` was last asked to load. */
-  let asked: MapPieceImage[] | null = null
-
-  function load(images: MapPieceImage[]) {
-    asked = images
-    pieces.load(images)
-  }
 
   /** Loads the open Map's images in a moment, and frees what neither it nor the Map on the table uses. What players wait for goes first. */
   function loadAhead() {
-    const due = () => visible && !awaited.length && asked !== ahead
+    const due = () => visible && !awaited.length && !images.lastLoaded(ahead)
     if (aheadTimer || !due()) return
     aheadTimer = setTimeout(() => {
       aheadTimer = undefined
-      if (due()) load(ahead)
+      if (due()) images.load(ahead)
     }, LOAD_AHEAD_AFTER_MS)
   }
 
   /** Resolves once the images of the Map Sent last are here or can't be loaded, also when another one is Sent meanwhile. */
   async function imagesLoaded(): Promise<void> {
-    while (pieces.loading(imagesOf(latest!.model))) await pieces.loaded(imagesOf(latest!.model))
+    while (images.loading(imagesOf(latest!.model))) await images.loaded(imagesOf(latest!.model))
   }
 
   /** Has the window appear once the latest model is drawn whole. An invisible window gets a frame a second, so this waits for none. */
@@ -127,9 +121,9 @@ async function start() {
     take()
     void appear()
   })
-  api.onLoadAhead((images) => {
-    if (sameImages(images, ahead)) return
-    ahead = images
+  api.onLoadAhead((opened) => {
+    if (sameImages(opened, ahead)) return
+    ahead = opened
     clearTimeout(aheadTimer)
     aheadTimer = undefined
     loadAhead()
@@ -151,9 +145,10 @@ async function start() {
   })
   await fonts
   stage.appendChild(app.canvas)
-  pieces.uploadWith(app.renderer)
+  images.uploadWith(app.renderer)
 
   const world = new Container()
+  const pieces = new MapPieceLayer(images)
   const grid = new Graphics()
   const fog = new FogLayer(app.renderer, 'player')
   const markers = new Container()
@@ -360,10 +355,10 @@ async function start() {
     const missing = visible ? imagesOf(latest!.model).filter((i) => !shown.has(i.imageId)) : []
     if (!sameImages(missing, awaited)) {
       awaited = missing
-      load(missing)
-      void atMost(IMAGES_LIMIT_MS, pieces.loaded(missing)).then(() => missing === awaited && showSent())
+      images.load(missing)
+      void atMost(IMAGES_LIMIT_MS, images.loaded(missing)).then(() => missing === awaited && showSent())
     }
-    if (!pieces.loading(awaited)) showSent()
+    if (!images.loading(awaited)) showSent()
     else if (model) show(whileMapLoads(model, latest!.model!))
   }
 
