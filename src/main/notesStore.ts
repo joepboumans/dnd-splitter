@@ -3,6 +3,7 @@ import { open, readFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { linkSafeName } from '../core/linkSafeName'
 import { rewriteLinks } from '../core/noteLinks'
+import { rewriteBoardPaths } from '../core/storyBoard'
 import type { NoteEntry } from '../shared/api'
 import { relinked } from './notionImport/stamp'
 import { writeFileAtomic } from './projectStore'
@@ -155,7 +156,7 @@ export class NotesStore {
     mkdirSync(absolute, { recursive: true })
   }
 
-  /** Renames or moves a Note, file or folder, then rewrites the links to what moved in every Note. */
+  /** Renames or moves a Note, file or folder, then rewrites the links to what moved in every Note and `.canvas` file. */
   move(from: string, to: string) {
     const source = this.inside(from)
     const target = this.inside(to)
@@ -170,10 +171,12 @@ export class NotesStore {
     }
     mkdirSync(dirname(target), { recursive: true })
     renameSync(source, target)
-    for (const path of before.filter((p) => p.toLowerCase().endsWith('.md'))) {
+    for (const path of before) {
+      const rewrite = { '.md': rewriteLinks, '.canvas': rewriteBoardPaths }[extname(path).toLowerCase()]
+      if (!rewrite) continue
       const now = moves.get(path) ?? path
       const text = this.read(now)
-      const rewritten = rewriteLinks(text, path, before, moves)
+      const rewritten = rewrite(text, path, before, moves)
       if (rewritten !== text) this.write(now, relinked(Buffer.from(text), Buffer.from(rewritten)))
     }
   }
