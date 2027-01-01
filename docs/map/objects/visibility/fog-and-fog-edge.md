@@ -36,8 +36,8 @@ Each style keeps every number, so switching style and back restores the DM's set
   past the Map edge (`uPastEdge`) over each pixel with some of those on it, wherever the Map beside it is hidden.
 - The mist is worked out at a quarter of the window's resolution (`mistFilter.ts`), its edge at the full one.
 
-Citations: `src/core/types.ts:57`, `:60`; `src/core/fogEdge.ts:5`, `:8`, `:35`, `:55`; `src/core/session/areas.ts:82`;
-`src/core/session/index.ts:430`, `:598`; `src/renderer/src/render/fog.ts:45`, `:74`, `:469`, `:552`; `src/renderer/src/render/fogEdge.ts:41`;
+Citations: `src/core/types.ts:58`, `:61`; `src/core/fogEdge.ts:5`, `:8`, `:35`, `:55`; `src/core/session/areas.ts:82`;
+`src/core/session/index.ts:431`, `:599`; `src/renderer/src/render/fog.ts:45`, `:74`, `:469`, `:552`; `src/renderer/src/render/fogEdge.ts:41`;
 `src/renderer/src/render/mistFilter.ts:6`.
 
 ## Connected to

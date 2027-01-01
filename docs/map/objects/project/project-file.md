@@ -29,13 +29,13 @@ file from a newer app is refused instead of misread.
   (`src/core/projectFile.ts:253`, `src/core/windowArrangement.ts:17`, `src/core/session/state.ts:320`).
 - `writeProjectFile` / `readProjectFile`; Session's `save()` keeps only images still in use.
 
-Citations: `src/core/projectFile.ts:9`, `:21`, `:256`, `:262`, `:295`, `:316`, `:326`; `src/core/session/index.ts:522`, `:590`.
+Citations: `src/core/projectFile.ts:9`, `:21`, `:256`, `:262`, `:295`, `:316`, `:326`; `src/core/session/index.ts:523`, `:591`.
 
 ## Connected to
 
 - **owns:** nothing; it is the saved form of [Project](project.md).
 - **owned-by:** [Session](session.md) (`save` / `load`, the only importer of this file).
-- **joins:** `src/main/index.ts` reads and writes it (`:107`, `:496`, `:1130`); `src/main/projectStore.ts` autosaves.
+- **joins:** `src/main/index.ts` reads and writes it (`:107`, `:497`, `:1132`); `src/main/projectStore.ts` autosaves.
 - **looks-like-but-is-not:** the Library folder ([Library](../library/library.md)), which has its own schema.
 
 ## If you change this

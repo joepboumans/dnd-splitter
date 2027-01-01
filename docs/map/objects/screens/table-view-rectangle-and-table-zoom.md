@@ -28,7 +28,7 @@ down to ⅛×, and the corner may sit anywhere.
 - Looks (#428), on the DM View: a frame with heavy corners, a thicker edge for the top of the glass and its text in a tab;
   in another Theme colour (`map-table-view-zoomed`) when not at Table Scale (`drawOverlays`).
 
-Citations: `src/core/session/state.ts:91`, `:227`; `src/core/types.ts:322`–`:332`; `src/core/tableZoom.ts:5`, `:16`,
+Citations: `src/core/session/state.ts:91`, `:227`; `src/core/types.ts:323`–`:333`; `src/core/tableZoom.ts:5`, `:16`,
 `:21`, `:48`, `:73`; `src/core/tableScale.ts:25`, `:31`; `src/renderer/src/dm/MapView.ts:792`.
 
 ## Connected to

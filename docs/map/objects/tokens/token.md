@@ -44,8 +44,8 @@ the hidden part of the way (#245).
   dark edge (`strokeEdged`, #428). The Path, DM View only, is dashed with an arrowhead.
 
 Citations: `src/core/session/state.ts:51`, `:79`, `:341`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
-`:196`, `:208`; `src/core/tokens.ts:11`, `:19`, `:33`, `:57`, `:70`, `:85`; `src/core/movement.ts:1`; `src/core/session/index.ts:298`,
-`:1242`, `:1829`, `:1845`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:38`, `:55`, `:367`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:87`, `:774`.
+`:196`, `:208`; `src/core/tokens.ts:11`, `:19`, `:33`, `:57`, `:70`, `:85`; `src/core/movement.ts:1`; `src/core/session/index.ts:299`,
+`:1244`, `:1831`, `:1847`; `src/renderer/src/player/transition.ts:125`; `src/renderer/src/render/tokens.ts:38`, `:55`, `:367`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:87`, `:774`.
 
 ## Connected to
 

@@ -36,7 +36,7 @@ marks its caster, a Token or a PC, [Concentrating](../combat/concentration.md).
 - Recent Spells (at most `MAX_RECENT_SPELLS` = 10, per Project) live on Session and are saved.
 
 Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:58`, `:103`, `:130`, `:145`, `:207`, `:229`, `:238`, `:243`, `:263`, `:302`,
-`:351`; `src/core/session/index.ts:322`, `:545`, `:1134`; `src/core/spells.ts:13`; `src/renderer/src/dm/placeEffect.ts:43`.
+`:351`; `src/core/session/index.ts:323`, `:546`, `:1136`; `src/core/spells.ts:13`; `src/renderer/src/dm/placeEffect.ts:43`.
 
 ## Connected to
 

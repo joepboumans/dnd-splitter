@@ -35,7 +35,7 @@ An Inverse Area covers the Map outside its Shapes; where it reaches past the Map
   With very many ticks in sight they wait until 100 ms after the DM's last zoom step (`MAX_ZOOMING_TICKS`, #364).
 
 Citations: `src/core/session/state.ts:13`, `:20`, `:227`; `src/core/session/areas.ts:28`, `:39`, `:61`;
-`src/core/session/index.ts:159`, `:1161`, `:1829`, `:1845`; `src/core/tokens.ts:57`, `:70`; `src/renderer/src/dm/MapView.ts:701`; `src/renderer/src/render/geometry.ts:66`, `:97`.
+`src/core/session/index.ts:159`, `:1163`, `:1831`, `:1847`; `src/core/tokens.ts:57`, `:70`; `src/renderer/src/dm/MapView.ts:701`; `src/renderer/src/render/geometry.ts:66`, `:97`.
 
 ## Connected to
 

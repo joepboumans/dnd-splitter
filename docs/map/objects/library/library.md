@@ -39,7 +39,7 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
   through `vaultGroups` (`src/renderer/src/dm/vaultSections.ts`), by the Vault window (#397), which shows `LibraryFiltersPanel.tsx`; `App`
   holds the filters in memory.
 
-Citations: `src/core/library.ts:15`, `:16`, `:119`, `:140`, `:542`, `:588`, `:848`; `src/main/libraryStore.ts:84`, `:91`,
+Citations: `src/core/library.ts:16`, `:17`, `:120`, `:141`, `:543`, `:589`, `:849`; `src/main/libraryStore.ts:84`, `:91`,
 `:105`, `:216`, `:390`, `:428`, `:574`; `src/main/index.ts:656`, `:668`, `:688`, `:982`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
 
 ## Connected to

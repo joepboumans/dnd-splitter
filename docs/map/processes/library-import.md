@@ -27,11 +27,11 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 ## Steps
 
 1. Files: `LibraryStore.importFiles(converter, files)` → `importConverted` → `importStatBlocks` / `importSpells`
-   (`src/main/libraryStore.ts:574`, `:597`; `src/core/library.ts:772`, `:1113`; `src/core/spellFill.ts:21`).
+   (`src/main/libraryStore.ts:574`, `:597`; `src/core/library.ts:773`, `:1114`; `src/core/spellFill.ts:21`).
 2. Open5e: `listOpen5eDocuments`, `downloadOpen5eCreatures` / `Spells` with main's `net.fetch`, then as files
    (`src/core/open5eWeb.ts:150`, `:167`).
 3. Project intake: `takeInLibrary(opened)` → `Session.libraryItems()` → `LibraryStore.takeInProject` → `projectIntake`;
-   clashes wait for `resolveClashes` (`src/main/index.ts:688`; `src/main/libraryStore.ts:390`, `:428`; `src/core/library.ts:848`).
+   clashes wait for `resolveClashes` (`src/main/index.ts:688`; `src/main/libraryStore.ts:390`, `:428`; `src/core/library.ts:849`).
 4. The DM View gets `library:intake` and shows Resolve duplicates (`src/main/index.ts:700`).
 
 ## If you change this
