@@ -571,7 +571,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 :is(.cs-can-prepare, .cs-spell-group) > div { margin-top: 6px; }
 /* Up to 60 spells or so, by name in as many columns as fit. Dense: the names after an open one still fill its row, above its details. */
 .cs-spell-columns { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); grid-auto-flow: dense; gap: 3px 10px; }
-.cs-spell-columns > li { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; }
+.cs-spell-columns > li { display: flex; align-items: flex-start; }
 .cs-spell-columns .cs-mark { flex: none; }
 /* A name to click, which reads as one in a list; the open one as in the Combat options. */
 .cs-spell-columns .name { flex: 0 1 auto; min-width: 0; padding: 0 4px; border: 0; text-align: left; font: inherit; overflow-wrap: anywhere; }

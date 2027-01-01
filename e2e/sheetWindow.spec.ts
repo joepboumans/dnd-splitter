@@ -289,6 +289,9 @@ test('a long spell list reads well at 440 px and wider: in columns by level, no 
           for (const other of boxes.slice(i + 1)) expect(apart(b, other), `${width} ${level}`).toBe(true)
         }
         expect(new Set(boxes.map((b) => Math.round(b.x))).size, `${width}`).toBeGreaterThanOrEqual(columns)
+        // The names of a column start at one place, a long one that wraps too.
+        const starts = await group.locator('.name').evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().x - e.closest('li')!.getBoundingClientRect().x)))
+        expect(new Set(starts).size, `${width} ${level}`).toBe(1)
         above = Math.max(...boxes.map(bottom))
       }
       await shot(dm, `sheet-window-${width}-top`)
