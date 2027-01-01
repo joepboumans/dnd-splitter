@@ -5,7 +5,7 @@ import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS, pointClearOfFog } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
 import { bareOfFogPastMapEdge, circleClearOfFog, type ClearGround, type RevealedArea } from '../../../core/tokens'
-import type { MapPieceImage, PlayerTokenView, TableViewWindowModel, Point, Rect } from '../../../core/types'
+import type { PlayerTokenView, TableViewWindowModel, Point, Rect } from '../../../core/types'
 import { currentTheme, mapColours } from '../../../shared/theme'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
@@ -23,9 +23,10 @@ import { PingLayer, type DrawnPing } from '../render/ping'
 import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
 import { handoutLayer } from './handouts'
+import { Incoming } from './incoming'
 import { playerFit } from './layout'
 import { TurnOrderStrip, type Box } from './strip'
-import { MarkerFades, snapsOnReceive, TokenGlides, TableViewRectTransition, whileMapLoads } from './transition'
+import { MarkerFades, snapsOnReceive, TokenGlides, TableViewRectTransition } from './transition'
 
 declare global {
   interface Window {
@@ -40,94 +41,14 @@ declare global {
   }
 }
 
-/** How long players wait for a Map's images at most. After it the Map is shown without the ones that did not come, with the Backdrop there. */
-const IMAGES_LIMIT_MS = 5000
-/** How long this waits before it loads the images of a Map the DM opened. The DM View loads the same ones at that moment, and would show them later for it. */
-const LOAD_AHEAD_AFTER_MS = 300
-
-const imagesOf = (model: TableViewWindowModel | null): MapPieceImage[] => model?.map?.pieces ?? []
-const sameImages = (a: MapPieceImage[], b: MapPieceImage[]) => a.map((i) => i.imageId).join() === b.map((i) => i.imageId).join()
-
-/** Resolves with `done`, or after `ms` without it. */
-function atMost(ms: number, done: Promise<void>): Promise<void> {
-  return new Promise((resolve) => {
-    const limit = setTimeout(resolve, ms)
-    void done.then(() => (clearTimeout(limit), resolve()))
-  })
-}
-
 async function start() {
   setMapColours(mapColours(currentTheme(api.initialAppearance)))
   const stage = document.getElementById('stage')!
   const app = new Application()
   const images = new MapImages()
-
-  /** What main sent last, with its number. Until the scene is there only the Map's images are loaded for it (#513). */
-  let latest: { model: TableViewWindowModel | null; number: number } | null = null
-  let take = () => {
-    // Players see black already: then a Map that is Sent is the open one, whose images `loadAhead` sees to.
-    if (!visible) images.load(imagesOf(latest!.model))
-  }
+  const incoming = new Incoming(images)
   let recolour = () => {}
-  let sceneMade = () => {}
-  const scene = new Promise<void>((done) => (sceneMade = done))
   let animations = true
-  /** Whether players see the window. Until they do nothing moves or fades, so that they first see what was Sent last in its place (#514). */
-  let visible = false
-  let telling = false
-  /** The images players wait for before the Map Sent last replaces the one on the table (#516): those it has and that one has not. */
-  let awaited: MapPieceImage[] = []
-  /** Those of the Map the DM has open (#517). */
-  let ahead: MapPieceImage[] = []
-  let aheadTimer: ReturnType<typeof setTimeout> | undefined
-
-  /** Loads the open Map's images in a moment, and frees what neither it nor the Map on the table uses. What players wait for goes first. */
-  function loadAhead() {
-    const due = () => visible && !awaited.length && !images.lastLoaded(ahead)
-    if (aheadTimer || !due()) return
-    aheadTimer = setTimeout(() => {
-      aheadTimer = undefined
-      if (due()) images.load(ahead)
-    }, LOAD_AHEAD_AFTER_MS)
-  }
-
-  /** Resolves once the images of the Map Sent last are here or can't be loaded, also when another one is Sent meanwhile. */
-  async function imagesLoaded(): Promise<void> {
-    while (images.loading(imagesOf(latest!.model))) await images.loaded(imagesOf(latest!.model))
-  }
-
-  /** Has the window appear once the latest model is drawn whole. An invisible window gets a frame a second, so this waits for none. */
-  async function appear(): Promise<void> {
-    if (visible || telling) return
-    telling = true
-    // Black needs no drawing.
-    if (latest!.model) {
-      await scene
-      // Main has shown the window by itself when they take this long: then it tells here that players see it.
-      await atMost(IMAGES_LIMIT_MS, imagesLoaded())
-      // Draws at once all there is, at the window's own size.
-      app.resize()
-    }
-    const { number } = latest!
-    visible = await api.playerModelDrawn(number)
-    telling = false
-    loadAhead()
-    if (number !== latest!.number) return appear()
-  }
-
-  api.onPlayerModel((model, animate, number) => {
-    animations = animate
-    latest = { model, number }
-    take()
-    void appear()
-  })
-  api.onLoadAhead((opened) => {
-    if (sameImages(opened, ahead)) return
-    ahead = opened
-    clearTimeout(aheadTimer)
-    aheadTimer = undefined
-    loadAhead()
-  })
   // Only the colours change: what moves or fades goes on.
   api.onTheme((theme) => {
     if (setMapColours(mapColours(theme))) recolour()
@@ -252,7 +173,7 @@ async function start() {
 
   /** A new Table View window model arrived (a Send or an Effect Marker change): start the transitions, or snap (see snapsOnReceive). */
   function receive(next: TableViewWindowModel | null) {
-    const snap = !visible || snapsOnReceive(model, next)
+    const snap = !incoming.visible || snapsOnReceive(model, next)
     model = next
     if (!next) return
     const shapesOf = (areas: TableViewWindowModel['areas']) => areas.map((a) => ({ inverse: a.inverse, shapes: a.polygons.map((points) => ({ points })) }))
@@ -332,7 +253,7 @@ async function start() {
       extent = grownExtent(extent, map, anyRotation(model.tableViewRect.mapRect))
       fog.setExtent(extent)
       fog.setSquareSize(model.calibration.pixelsPerSquare)
-      fog.update(model.areas, { snap: !visible })
+      fog.update(model.areas, { snap: !incoming.visible })
       fog.setClearings(model.clearings)
       fog.setFogEdge(model.fogEdge)
       grid.visible = model.gridOverlay
@@ -349,32 +270,7 @@ async function start() {
     layout()
   }
 
-  // Players keep the picture they have until those are here, but for what goes on live (#516). Before they see the window there is none to keep.
-  take = () => {
-    const shown = new Set(imagesOf(model).map((i) => i.imageId))
-    const missing = visible ? imagesOf(latest!.model).filter((i) => !shown.has(i.imageId)) : []
-    if (!sameImages(missing, awaited)) {
-      awaited = missing
-      images.load(missing)
-      void atMost(IMAGES_LIMIT_MS, images.loaded(missing)).then(() => missing === awaited && showSent())
-    }
-    if (!images.loading(awaited)) showSent()
-    else if (model) show(whileMapLoads(model, latest!.model!))
-  }
-
-  /** Shows all of what was Sent last, in the next frame. */
-  function showSent() {
-    awaited = []
-    show(latest!.model)
-    loadAhead()
-  }
-
-  function show(next: TableViewWindowModel | null) {
-    receive(next)
-    render()
-  }
-
-  window.__playerSettled = () => !(awaited.length || tableViewRect.running || fades.running || glides.running || fog.fading)
+  window.__playerSettled = () => !(incoming.waiting || tableViewRect.running || fades.running || glides.running || fog.fading)
   recolour = () => {
     drawnStrip = drawnTokens = ''
     render()
@@ -412,8 +308,14 @@ async function start() {
     // What is revealed is drawn at the pixels of the window.
     fog.tick(0)
   })
-  if (latest) take()
-  sceneMade()
+  incoming.showOn({
+    show(next, animate) {
+      animations = animate
+      receive(next)
+      render()
+    },
+    drawNow: () => app.resize(),
+  })
 }
 
 start()
