@@ -17,6 +17,7 @@ import { MAP_FONT, mapFontsReady } from '../render/mapFonts'
 import { drawGrid } from '../render/grid'
 import { InverseRegion } from '../render/inverseRegion'
 import { readMapPixels } from '../render/mapImage'
+import { mapDrawn } from '../render/mapDrawn'
 import { fetchMapImage, MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
@@ -264,6 +265,7 @@ export class MapView {
     this.fog = new FogLayer(this.app.renderer, 'dm')
     this.app.renderer.on('resize', () => this.onResize())
     paceFrames(this.app, this.fog, this.under, this.frames)
+    void mapDrawn(this.app, this.pieces).then(api.mapDrawn)
     this.tableViewRectLabel.anchor.set(0, 1)
     // Drawing order (ADR-0010): Map (its Map Pieces, ADR-0017), Tokens, Fog, Effect Markers less the parts of Tokens
     // clear of Fog, so those Tokens show above the markers; then the Ruler, Pings, and the DM's outlines and previews on top.

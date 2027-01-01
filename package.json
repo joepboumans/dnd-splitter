@@ -18,6 +18,7 @@
     "test:e2e:hidden": "node scripts/e2e-hidden.mjs",
     "test:e2e:core": "node scripts/e2e-hidden.mjs --grep @core",
     "test:e2e:parallel": "node scripts/e2e-parallel.mjs",
+    "measure:start": "node scripts/measure-start.mjs",
     "icons": "electron scripts/make-icons.mjs",
     "arch:module": "node scripts/arch/module.mjs",
     "dist:linux": "electron-vite build && electron-builder --linux AppImage --publish never",

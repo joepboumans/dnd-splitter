@@ -280,6 +280,7 @@ flowchart LR
   receive --> ui
   receive --> playerUi
   invoke -->|"app:ready"| handlers
+  invoke -->|"app:map-drawn, from the DM View: its first frame with every<br/>Map Piece of the open Map (#510); only npm run measure:start uses it"| handlers
   handlers -->|"on ready: broadcast"| broadcast
 
   handlers -->|"map:image, token:image, condition:icon, marker:texture, handout:image"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>Session.markerTextureBytes()<br/>Session.handoutImageBytes()<br/>BytesResponse"]
@@ -466,6 +467,7 @@ sequenceDiagram
   DM->>Main: app:ready after the DM renderer starts
   Main-->>DM: broadcast(): model:dm and app:status
   Main-->>DM: library:intake when the open added items or found clashes
+  DM->>Main: app:map-drawn after the first frame with every Map Piece of the open Map
   Main-->>Player: model:player only when the window exists
 
   Note over Main,Player: Open another Project (ADR-0006)

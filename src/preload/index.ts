@@ -86,6 +86,8 @@ const api: DndSplitterApi = {
   onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
   onTheme: (listener) => subscribe(IPC.theme, listener),
   ready: () => ipcRenderer.send(IPC.ready),
+  // With the time here: main can be busy when it arrives.
+  mapDrawn: () => ipcRenderer.send(IPC.mapDrawn, Date.now()),
 }
 
 contextBridge.exposeInMainWorld('dndSplitter', api)

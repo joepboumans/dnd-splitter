@@ -198,6 +198,7 @@ npm run typecheck
 npm run lint         # ESLint (needs Node 20+)
 npm run test:e2e     # builds, then the whole Playwright Electron suite
 npm run test:e2e:core  # about a minute: the tests that show the app still works, on a hidden screen
+npm run measure:start  # how long the app takes to start, on a copy of your last Project (docs/research/load-times.md)
 npm run dist:linux   # AppImage in release/
 npm run dist:win     # NSIS installer in release/ (build on Windows)
 ```

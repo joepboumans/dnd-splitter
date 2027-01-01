@@ -399,6 +399,8 @@ export interface DndSplitterApi {
   markerTexture(imageId: string): Promise<BytesResponse>
   /** An image of a Handout players see (#319), by the id the Table View window model names. */
   handoutImage(imageId: string): Promise<BytesResponse>
+  /** The Map is drawn: this window just showed the first frame that has every Map Piece of its Map in it (#510). */
+  mapDrawn(): void
   // Table View window
   /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). */
   onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean) => void): () => void
@@ -485,4 +487,5 @@ export const IPC = {
   markerTexture: 'marker:texture',
   handoutImage: 'handout:image',
   ready: 'app:ready',
+  mapDrawn: 'app:map-drawn',
 } as const
