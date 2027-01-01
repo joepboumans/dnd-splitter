@@ -20,7 +20,7 @@ test('the help opens from the Dock and with ?, and ? closes it again', () =>
     await expect(help.getByRole('row', { name: /^Right-click \(Map Pieces\) Turn/ })).toBeVisible()
     await expect(help.getByRole('row', { name: /^(I|C|R \/ Shift\+R)\b/ })).toHaveCount(0)
     await expect(help.getByRole('row', { name: /^N Next turn/ })).toBeVisible()
-    await expect(help.getByRole('row', { name: /^Open sheet .*spells by name.*range, duration and description.*Combat options/ })).toBeVisible()
+    await expect(help.getByRole('row', { name: /^Open sheet .*Click a spell to read it, also one that the Combat options leave out/ })).toBeVisible()
     if (shots) await help.getByRole('row', { name: /^Open sheet / }).screenshot({ path: `${shots}/help-open-sheet.png` })
     await expect(help.getByRole('row', { name: /^T Open or close the Combat Tracker/ }).first()).toBeVisible()
     await dm.mouse.click(5, 300)

@@ -109,7 +109,8 @@ screenshot.
 Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
-images; `withNotes` in `e2e/notesFolder.ts` makes a Notes folder; `withSheets` in `e2e/sheets.ts` makes PCs with a Character Sheet.
+images; `withNotes` in `e2e/notesFolder.ts` makes a Notes folder; `withSheets` in `e2e/sheets.ts` makes PCs with a Character Sheet;
+`addSpells` in `e2e/newItems.ts` saves Spells in the Library.
 Importing a sheet asks about its spells, in a dialog over the DM View: a spec about something else calls `leaveSpellsUndecided`
 (`e2e/sheets.ts`) after each import, which waits for it and closes it (`withSheets` does so itself; a sheet without spells
 asks nothing). Reach the tools and their options, the Vault, its Notes,
