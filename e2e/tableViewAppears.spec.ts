@@ -40,7 +40,10 @@ async function sendAndHide(app: ElectronApplication, dm: Page) {
   await expect.poll(async () => (await tableViewBrowserWindow(app)).evaluate((w) => !!w)).toBe(false)
 }
 
-/** What a window was from the moment it was visible: a few pictures right after each other, as PNGs, and how long after its Show it was (ms). */
+/**
+ * What players saw from the moment a window was visible: a few pictures right after each other, as PNGs, and how long after its Show it was (ms).
+ * While they still have the window of before a switch, the pictures are of that one (#515).
+ */
 interface Seen {
   pictures: string[]
   tookMs: number
@@ -48,8 +51,8 @@ interface Seen {
 
 /**
  * From now on takes those pictures of every window that becomes visible. Returns a wait for the next window's, how many became
- * visible so far, and how often a Table View window went while players saw no other. At most `howMany`, in about half a second: without a
- * Map in the first ones, it comes in the next.
+ * visible so far, and how often a Table View window went while players saw no other. At most `howMany` of the window itself, in about half a
+ * second: without a Map in the first ones, it comes in the next.
  */
 async function watchWindows(app: ElectronApplication, howMany = 12) {
   await app.evaluate(({ app, BrowserWindow }, howMany) => {
@@ -59,13 +62,18 @@ async function watchWindows(app: ElectronApplication, howMany = 12) {
     const seen = Array.from({ length: 10 }, () => new Promise<Seen>((resolve) => tell.push(resolve)))
     const windows = { seen, count: 0, gaps: 0 }
     Object.assign(globalThis, { windows })
-    const all = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false)
-    const watchGoing = (win: BrowserWindow) => {
-      const visible = () => all().some((w) => w !== win && w.isVisible() && w.webContents.getURL().includes('player.html'))
-      // Of its page: main takes the listeners off the window itself when it closes one.
-      win.webContents.once('destroyed', () => void (visible() || windows.gaps++))
+    const tableViews = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && w.webContents.getURL().includes('player.html'))
+    /** Another one players see. */
+    const other = (win: BrowserWindow) => tableViews().find((w) => w !== win && w.isVisible())
+    // Of its page: main takes the listeners off the window itself when it closes one.
+    const watchGoing = (win: BrowserWindow) => win.webContents.once('destroyed', () => void (other(win) || windows.gaps++))
+    /** A picture of a window, or null when it goes meanwhile. */
+    const picture = async ({ webContents }: BrowserWindow) => {
+      const gone = new Promise<null>((resolve) => webContents.once('destroyed', () => resolve(null)))
+      const taken = await Promise.race([webContents.capturePage().catch(() => null), gone])
+      return taken?.isEmpty() ? null : taken
     }
-    all().filter((w) => w.webContents.getURL().includes('player.html')).forEach(watchGoing)
+    tableViews().forEach(watchGoing)
     app.on('browser-window-created', (_event, win) => {
       const made = Date.now()
       watchGoing(win)
@@ -74,8 +82,11 @@ async function watchWindows(app: ElectronApplication, howMany = 12) {
         const at = windows.count++
         const pictures = []
         // A slow computer takes three, however long that is.
-        for (let n = 0, end = Date.now() + 500; n < howMany && (n < 3 || Date.now() < end) && !win.isDestroyed(); n++) {
-          pictures.push(await win.webContents.capturePage())
+        for (let own = 0, end = Date.now() + 500; own < howMany && (own < 3 || Date.now() < end) && !win.isDestroyed(); ) {
+          const before = other(win)
+          const taken = await picture(before ?? win)
+          if (taken) pictures.push(taken)
+          if (!before) own++
           await new Promise((done) => setTimeout(done, 20))
         }
         // All but the first are only for their colours: a Fullscreen one at its own size takes a third of a second.
@@ -424,7 +435,6 @@ test('players keep the Map while the DM switches between Windowed, Fullscreen an
     for (const [how, change, to] of switches) {
       await change()
       const seen = await windows.next()
-      saveFirst(seen, how)
       await expectOnly(app, to === '' ? 'Windowed' : 'Fullscreen', how)
       await expect(tableDisplay, how).toHaveValue(String(to))
       const pictures = await places(app, dm, seen)
