@@ -93,6 +93,33 @@ goes, with one window drawing at a time; "apart" is 8 Squares or more from each 
   its drifting Fog, drawn with every frame, is nearly all of it. Without a ring it takes 12 to 15 ms longer than before, by those 20 draw calls.
 - Not measured: the laptop. #502 asks for a p95 of at least 55 fps there for both kinds of drag; F7 shows it.
 
+## Builds and `npm run dev` (#512)
+
+Measured on 2027-01-01 on a Windows PC (Ryzen 7 5800X), not on the laptop: `2a6561d4` against the same with #512. Before and after took
+turns, with no other build or test running; a round in which one did run was thrown away whole. Median, and the range:
+
+| | Rounds | Before | After |
+|---|---|---|---|
+| A whole build | 6 | 11.35 s (11.0 to 12.4) | 7.08 s (6.7 to 7.3) |
+| `npm run dev`, until the DM View shows | 6 | 4.97 s (4.9 to 5.0) | 4.65 s (4.6 to 4.7) |
+| The same with Vite's cache empty, as after an install | 5 | 5.67 s (5.65 to 5.7) | 5.68 s (5.6 to 5.7) |
+
+`npm run dev` was timed with an empty Project, npm's own start included.
+
+- **The unused icons are out of the build.** It read 7884 modules to show 103 icons. An import from the main file of an icon package reads
+  every icon in it, also when only its `IconContext` is used, and the unused ones are dropped at the very end. Without Phosphor's 3547 are
+  left, and 1348 without Lucide's as well. Phosphor's imports stay as they were: `onlyUsedIcons` in
+  `electron.vite.config.ts` points each to the icon's own file. The two Lucide icons are imported from theirs.
+- **The app is the same.** The built DM View has the same 101 Phosphor icons with the same drawings as before, and the same number of
+  lines. Only the order and the names the bundler makes up differ.
+- **`npm run dev` prepares the DM View's modules while Electron starts** (`prepareDmView`). Vite's own setting for it, `server.warmup`,
+  was as quick with a filled cache, but made a start with an empty one 0.3 s slower (5.63 → 5.96 s, each of 4 rounds). It begins while Vite
+  still searches the code for packages to bundle, and both need the same thread: that search took 2.5 s instead of 0.6. So now it waits
+  for the search to end. The cache is also empty after a start from another worktree with the same `node_modules`, as they share it.
+- **Hot reload is as quick as before**: a stylesheet shows after about 50 ms, a component after 140 to 230.
+- Tried and left out: preparing every file of the DM View by name, not just the first, which was slower than that in each of 6 rounds
+  (other work ran beside part of them).
+
 ## Summary
 
 The app itself starts in about 1.4 s, even with a 19 MB Map. The long waits come from **how it is started**: every way the

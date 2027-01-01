@@ -26,6 +26,22 @@ export const onlyUsedIcons = (): Plugin => ({
   },
 })
 
+/**
+ * Has `npm run dev` prepare the DM View's modules while Electron still starts. Vite's own `server.warmup` begins too soon: when its
+ * cache is empty it holds up Vite's search for the packages to bundle, and that start takes longer (docs/research/load-times.md).
+ */
+export const prepareDmView = (): Plugin => ({
+  name: 'prepare-dm-view',
+  apply: 'serve',
+  configureServer(server) {
+    server.httpServer?.once('listening', async () => {
+      // Finding a package waits for that search to end. With a filled cache there is none.
+      await server.pluginContainer.resolveId('react', resolve(server.config.root, 'src/dm/main.tsx'))
+      await server.warmupRequest('/src/dm/main.tsx')
+    })
+  },
+})
+
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
@@ -34,9 +50,7 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin()],
   },
   renderer: {
-    plugins: [react(), onlyUsedIcons()],
-    // `npm run dev` prepares the DM View's modules while Electron still starts.
-    server: { warmup: { clientFiles: ['./dm.html'] } },
+    plugins: [react(), onlyUsedIcons(), prepareDmView()],
     build: {
       rollupOptions: {
         input: {
