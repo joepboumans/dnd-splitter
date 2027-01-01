@@ -2,8 +2,8 @@
 # Library
 
 - [Condition Icon](condition-icon.md) - The picture drawn for a Condition; uploads kept with the Library (ADR-0032). (verified: 2026-12-21 fe485e2)
-- [Converter](converter.md) - Reads and writes 5etools, Open5e and Improved Initiative files for the Library (ADR-0020, 0021). (verified: 2026-12-21 fe485e2)
+- [Converter](converter.md) - Reads and writes 5etools, Open5e and Improved Initiative files for the Library (ADR-0020, 0021). (verified: 2027-01-01 5222f491)
 - [Feature Template](feature-template.md) - A reusable Feature whose numbers scale to the Stat Block (ADR-0019). (verified: 2026-12-21 fe485e2)
 - [Library](library.md) - The DM's app-wide store of Stat Blocks, Spells, Lair Actions and more (ADR-0011). (verified: 2026-12-27 acf6860)
-- [Spell](spell.md) - A Spell in the Library: its details and optional area, search, custom, import and export (ADR-0022, 0028, 0041). (verified: 2027-01-01 2aac59f2)
+- [Spell](spell.md) - A Spell in the Library: its details and optional area, search, custom, import and export (ADR-0022, 0028, 0041). (verified: 2027-01-01 0523a7a0)
 - [Stat Block](stat-block.md) - A creature's numbers and Features; Tokens are placed from one. (verified: 2026-12-23 bcde957)

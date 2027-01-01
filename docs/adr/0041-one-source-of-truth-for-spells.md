@@ -62,6 +62,12 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
 - **The answers are remembered per PC**, in the Project beside its sheet, by the spell's source on the sheet and its key, since a PC may
   have a spell twice with different details. Each holds what the sheet said then, so a spell is asked about again only when
   the sheet says something else. Closing a question decides nothing.
+- A sheet may list a spell twice under one source and key. Only when the two say different things are they two questions.
+- A yes or no is an answer too, so a Spell later deleted from the Library is not offered again until the sheet says something else.
+  Undoing the import takes its answers back; what was written to the Library stays.
+- **A Spell made from a sheet** has the spell's full name, its base details, its text, the Source "Character Sheet · <character>" and an
+  area when the sheet's words give one, the range first. Words that may be about a light or a distance give none: the DM can set it in
+  the Spell editor.
 
 **At a PC the DM sees the PC's version**, in the Turn box, the Combat options and the Character Sheet. A changed detail says why
 beside it: the feature's name, such as "300 ft · Spell Sniper", or "this PC" when the sheet names none or the DM kept it. Its casting time decides
