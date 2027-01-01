@@ -9,6 +9,7 @@ import { spellMatcher } from '../../../core/sheetSpellMatch'
 import { OptionChargesList, type OnSpend } from './Charges'
 import { BLANK, levelLabel, levelTitle } from './characterSheetParts'
 import { LibrarySpellsContext, PlaceSheetSpellContext } from './placeEffect'
+import { SpellLines } from './SpellCard'
 import { PlaceButton } from './StatBlockView'
 
 /**
@@ -68,26 +69,14 @@ function SpellButton({ spell, open, detailsId, onToggle }: { spell: SpellOption;
 function SpellDetails({ spell, id, action }: { spell: SheetSpell; id: string; action: ReactNode }) {
   const details = useRef<HTMLDivElement>(null)
   useEffect(() => details.current?.scrollIntoView({ block: 'nearest' }), [spell.name])
-  const lines: [string, string | null][] = [
-    ['Casting time', spell.time],
-    ['Range', spell.range],
-    ['Save', spell.save],
-    ['Duration', spell.duration],
-  ]
+  const lines = ([['Casting time', spell.time], ['Range', spell.range], ['Save', spell.save], ['Duration', spell.duration]] as const).map(([label, value]) => [label, value ?? BLANK] as const)
   return (
     <div ref={details} id={id} className="co-spell-details" role="group" aria-label={spell.name}>
       <div className="co-spell-head">
         <strong>{spell.name}</strong>
         {action}
       </div>
-      <dl>
-        {lines.map(([label, value]) => (
-          <div key={label} className="sb-line">
-            <dt>{label}</dt>
-            <dd>{value ?? BLANK}</dd>
-          </div>
-        ))}
-      </dl>
+      <SpellLines lines={lines} />
       {spell.description && <p className="sb-notes">{spell.description}</p>}
     </div>
   )

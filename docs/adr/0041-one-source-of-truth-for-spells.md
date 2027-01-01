@@ -14,7 +14,9 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
 
 - A Spell gains `level`, `castingTime`, `range` and `save`, all optional. Its area is optional too: a shape and a size, or neither.
 - **Only a Spell with an area can be placed.** The type says so (`WithArea<Spell>`), and everything that places one takes only that, so no
-  screen has to remember to check. The others are in the Vault's list without a Place button, and a filter shows only those with an area.
+  screen has to remember to check. The others are in the Vault's list without a Place button, and a filter shows only those with an area; one by level is beside it.
+- In the Spell search a Spell with an area comes before as good a match without one, and the whole name typed comes before both. So Enter
+  still places what it did; on one without an area it opens the Spell.
 - A Library Spell still replaces the built-in one of its name, also when it has no area. So whatever writes a Library Spell for a
   built-in one gives it that one's area. Of several Library Spells of one name, a Stat Block's Spellcasting places the first with an area.
 - `schemaVersion` stays 1. App 1.5.0 was tried on such a file: it leaves out a Spell without an area and says so in the
