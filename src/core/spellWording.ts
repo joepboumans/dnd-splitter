@@ -103,6 +103,9 @@ function readDistance(count: string, unit: string): { count: number; unit: 'ft' 
   return /^mi(?:les?)?$/i.test(unit) ? { count: number, unit: 'mile' } : null
 }
 
+/** A distance of a sheet in feet, read from feet or meters. */
+export const distanceInFeet = (count: string, unit: string): number => readDistance(count, unit)?.count ?? NaN
+
 function readRange(text: string): Reading {
   const word = RANGE_WORDS.find((w) => w.toLowerCase() === text.toLowerCase())
   if (word) return { value: word, key: word }
