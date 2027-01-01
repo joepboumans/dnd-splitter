@@ -348,7 +348,7 @@ test('the open Map is loaded ahead, which players see nothing of, so a Send show
     await expect.poll(kept).toEqual([])
   }))
 
-test('while the window is Hidden nothing is loaded ahead, and once it opens its own Map comes first and then the open one (#517)', () =>
+test('while the window is Hidden nothing is loaded ahead, and a window that opens, also by a switch, loads its own Map first and then the open one (#517)', () =>
   withApp(async (app, dm) => {
     await withDungeonSent(app, dm)
     await dm.evaluate(() => window.dndSplitter.hideTableViewWindow())
@@ -362,9 +362,20 @@ test('while the window is Hidden nothing is loaded ahead, and once it opens its 
     await showTableViewWindow(dm)
     const [dungeon, tower] = [DUNGEON, TOWER].map((map) => imageOf(map).imageId)
     await expect.poll(asked).toEqual([dungeon])
-    await dm.waitForTimeout(A_MOMENT)
+    await dm.waitForTimeout(2 * A_MOMENT)
     expect(await asked()).toEqual([dungeon])
     await letThrough(2)
     await windowFor(app, 'player.html')
     await expect.poll(asked).toEqual([dungeon, tower])
+
+    // So does the window after a switch.
+    const monitor = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().id)
+    await dm.evaluate((id) => window.dndSplitter.chooseTableDisplay(id), monitor)
+    await expect.poll(asked).toEqual([dungeon, tower, dungeon, tower])
+    await expect.poll(() => app.windows().filter((w) => w.url().includes('player.html')).length).toBe(1)
+    const watched = await watchTable(app, await windowFor(app, 'player.html'))
+    expect(watched.seen()).toEqual([SEEN.dungeon])
+    await dispatch(dm, { type: 'send' })
+    await watched.until(SEEN.tower)
+    expect(watched.seen()).toEqual([SEEN.dungeon, SEEN.tower])
   }))

@@ -419,6 +419,8 @@ test('players keep the Map while the DM switches between Windowed, Fullscreen an
     await showTableViewWindow(dm)
     await windowFor(app, 'player.html')
     await dispatch(dm, { type: 'send' })
+    // The DM has another Map open, whose image each window loads too (#517).
+    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Tower' }), [...solidPng(700, 700, TOWER)])
     const { ids: [monitor, other] } = await plugInMonitor(app)
     const windows = await watchWindows(app)
     const shown = await hearShown(dm)

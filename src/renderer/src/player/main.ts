@@ -41,6 +41,8 @@ declare global {
 
 /** How long players wait for a Map's images at most. After it the Map is shown without the ones that did not come, with the Backdrop there. */
 const IMAGES_LIMIT_MS = 5000
+/** How long this waits before it loads the images of a Map the DM opened. The DM View loads the same ones at that moment, and would show them later for it. */
+const LOAD_AHEAD_AFTER_MS = 300
 
 const imagesOf = (model: TableViewWindowModel | null): MapPieceImage[] => model?.map?.pieces ?? []
 const sameImages = (a: MapPieceImage[], b: MapPieceImage[]) => a.map((i) => i.imageId).join() === b.map((i) => i.imageId).join()
@@ -76,6 +78,7 @@ async function start() {
   let awaited: MapPieceImage[] = []
   /** Those of the Map the DM has open (#517). */
   let ahead: MapPieceImage[] = []
+  let aheadTimer: ReturnType<typeof setTimeout> | undefined
   /** What `pieces` was last asked to load. */
   let asked: MapPieceImage[] | null = null
 
@@ -84,9 +87,14 @@ async function start() {
     pieces.load(images)
   }
 
-  /** Loads the open Map's images and frees what neither it nor the Map on the table uses. What players wait for goes first. */
+  /** Loads the open Map's images in a moment, and frees what neither it nor the Map on the table uses. What players wait for goes first. */
   function loadAhead() {
-    if (visible && !awaited.length && asked !== ahead) load(ahead)
+    const due = () => visible && !awaited.length && asked !== ahead
+    if (aheadTimer || !due()) return
+    aheadTimer = setTimeout(() => {
+      aheadTimer = undefined
+      if (due()) load(ahead)
+    }, LOAD_AHEAD_AFTER_MS)
   }
 
   /** Resolves once the images of the Map Sent last are here or can't be loaded, also when another one is Sent meanwhile. */
@@ -122,6 +130,8 @@ async function start() {
   api.onLoadAhead((images) => {
     if (sameImages(images, ahead)) return
     ahead = images
+    clearTimeout(aheadTimer)
+    aheadTimer = undefined
     loadAhead()
   })
   // Only the colours change: what moves or fades goes on.
