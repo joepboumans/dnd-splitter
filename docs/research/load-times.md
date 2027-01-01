@@ -139,7 +139,7 @@ An empty Project gets its first model at 797 ms, so the Map image is about 560 m
 
 ## Causes
 
-1. **`npm start` always builds.** `electron-vite preview` builds first unless given `--skipBuild`.
+1. **`npm start` always builds** (until #511). `electron-vite preview` builds first unless given `--skipBuild`.
 2. **The AppImage reads everything through a compressed file system.** The same files unpacked start in 1.4 s.
 3. **The Map image waits for everything else, then loads twice.** `MapView.init` must finish before `api.ready()`
    (`App.tsx`), and only the model that follows asks for the image. `MapPieceLayer` fetches it to draw and
