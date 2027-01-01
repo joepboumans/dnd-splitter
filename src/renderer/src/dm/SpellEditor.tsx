@@ -5,6 +5,7 @@ import { defaultTexture, isBuiltIn, isUpload, uploadFromDraft, type BuiltInMarke
 import { blankSpellDraft, draftFromSpell, editedSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
 import { api } from '../api'
 import { BuiltInTextureFields } from './BuiltInTextureFields'
+import { levelName } from './characterSheetParts'
 import { MarkerTexturePreview, PickSheetButton, TextureSheetFields } from './TextureSheet'
 import { markerColour } from './mapColoursContext'
 import { useDirty } from './dialogs'
@@ -22,6 +23,17 @@ const SIZE_HINTS: Record<AreaShape, string> = {
 /** Where a Spell's Marker Texture comes from. */
 const TEXTURE_CHOICES = { damageType: 'From damage type', builtIn: 'Built-in', own: 'Own' } as const
 type TextureChoice = keyof typeof TEXTURE_CHOICES
+
+/** A cantrip is level 0. */
+const SPELL_LEVELS = Array.from({ length: 10 }, (_, level) => level)
+
+/** The details the DM types, as on the Spell's card (`spellLines`), each with an example. */
+const DETAILS = [
+  ['Casting time', 'castingTime', '1 action'],
+  ['Range', 'range', '120 ft'],
+  ['Save', 'save', 'Dex'],
+  ['Duration', 'duration', 'Up to 1 minute'],
+] as const
 
 export const NO_TEXTURES: ChosenMarkerTextures['spells'] = {}
 /** The Spells' own Marker Textures drawn now, for editing one that only the open Project has a texture for (#447). */
@@ -61,9 +73,11 @@ export function SpellEditor({
   const [builtInTexture, setBuiltInTexture] = useState<BuiltInMarkerTexture | null>(isBuiltIn(started.texture) ? started.texture : null)
   /** A colour being picked, which only the preview shows until the picker closes. */
   const [trying, setTrying] = useState<BuiltInMarkerTexture | null>(null)
-  const own = choice === 'own'
-  const chosen: SpellDraft = { ...draft, texture: own ? savedUpload : choice === 'builtIn' ? builtInTexture : null }
-  const dirty = JSON.stringify(chosen) !== JSON.stringify(started) || choice !== startedChoice || (own && sheet !== null)
+  /** Without an area there is no Effect Marker to have a texture: no choice shows, and it keeps what it had. */
+  const textured = draft.shape !== ''
+  const own = textured && choice === 'own'
+  const chosen: SpellDraft = { ...draft, texture: !textured ? started.texture : own ? savedUpload : choice === 'builtIn' ? builtInTexture : null }
+  const dirty = JSON.stringify(chosen) !== JSON.stringify(started) || (textured && choice !== startedChoice) || (own && sheet !== null)
   useDirty(dirty, onDirtyChange)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -99,6 +113,16 @@ export function SpellEditor({
       <EditorField label="Name">
         <input aria-label="Name" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
       </EditorField>
+      <EditorField label="Level">
+        <select aria-label="Level" value={draft.level} onChange={(e) => set({ level: e.target.value })}>
+          <option value="">Unknown</option>
+          {SPELL_LEVELS.map((level) => (
+            <option key={level} value={level}>
+              {levelName(level)}
+            </option>
+          ))}
+        </select>
+      </EditorField>
       <EditorField label="Shape">
         <select aria-label="Shape" value={draft.shape} onChange={(e) => set({ shape: e.target.value as SpellDraft['shape'] })}>
           <option value="">No area</option>
@@ -132,16 +156,18 @@ export function SpellEditor({
           ))}
         </select>
       </EditorField>
-      <EditorField label="Texture">
-        <div className="segmented texture-choice" role="group" aria-label="Texture">
-          {(Object.keys(TEXTURE_CHOICES) as TextureChoice[]).map((c) => (
-            <button key={c} type="button" aria-pressed={choice === c} className={choice === c ? 'active' : ''} onClick={() => choose(c)}>
-              {TEXTURE_CHOICES[c]}
-            </button>
-          ))}
-        </div>
-      </EditorField>
-      {choice === 'builtIn' && builtInTexture && (
+      {textured && (
+        <EditorField label="Texture">
+          <div className="segmented texture-choice" role="group" aria-label="Texture">
+            {(Object.keys(TEXTURE_CHOICES) as TextureChoice[]).map((c) => (
+              <button key={c} type="button" aria-pressed={choice === c} className={choice === c ? 'active' : ''} onClick={() => choose(c)}>
+                {TEXTURE_CHOICES[c]}
+              </button>
+            ))}
+          </div>
+        </EditorField>
+      )}
+      {textured && choice === 'builtIn' && builtInTexture && (
         <div className="texture-own">
           <MarkerTexturePreview label="Its own texture" source={trying ?? builtInTexture} />
           <BuiltInTextureFields
@@ -165,9 +191,11 @@ export function SpellEditor({
           {sheet ? <TextureSheetFields sheet={sheet} onChange={setSheet} /> : !savedUpload && <p className="muted small">Upload a PNG, or choose From damage type or Built-in.</p>}
         </div>
       )}
-      <EditorField label="Duration">
-        <input aria-label="Duration" value={draft.duration} placeholder="Up to 1 minute" onChange={(e) => set({ duration: e.target.value })} />
-      </EditorField>
+      {DETAILS.map(([label, key, example]) => (
+        <EditorField key={key} label={label}>
+          <input aria-label={label} value={draft[key]} placeholder={example} onChange={(e) => set({ [key]: e.target.value })} />
+        </EditorField>
+      ))}
       <div className="row">
         <button type="button" className="toggle concentration" aria-pressed={draft.concentration} onClick={() => set({ concentration: !draft.concentration })}>
           Concentration
@@ -180,7 +208,6 @@ export function SpellEditor({
         <span className="muted">Text</span>
         <textarea aria-label="Text" rows={3} value={draft.text} onChange={(e) => set({ text: e.target.value })} />
       </label>
-
     </EditorForm>
   )
 }

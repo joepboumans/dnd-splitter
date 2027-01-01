@@ -62,7 +62,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
       await search.press('Tab')
       await search.fill('Fireball')
       const spell = options.filter({ hasText: 'Spell' }).first()
-      await expect(spell.locator('span')).toHaveText(['Fireball', '', 'Spell'])
+      await expect(spell.locator('span')).toHaveText(['Fireball', 'Sphere · 20 ft radius · fire', 'Spell'])
       await expect(options.filter({ hasText: 'The wizard casts Fireball' })).toHaveCount(1)
       if (shots) await box.screenshot({ path: `${shots}/search-query.png` })
       await spell.click()

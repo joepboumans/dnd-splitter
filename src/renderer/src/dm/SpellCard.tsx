@@ -7,7 +7,7 @@ import { spellLines, spellSummary } from './spellSearch'
 export function SpellCard({ spell }: { spell: Spell }) {
   const lines = spellLines(spell)
   return (
-    <article className="stat-block spell-card" aria-label={`${spell.name} Spell`}>
+    <article className="stat-block" aria-label={`${spell.name} Spell`}>
       <header className="sb-header">
         <div>
           <h3>{spell.name}</h3>

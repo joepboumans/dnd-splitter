@@ -63,7 +63,8 @@ const addOwnItems = (dm: Page) =>
       await api.library({ type: 'addCustomCondition', entry: { name: 'Soaked', description: 'Vulnerable to lightning until it dries' } }),
       await api.library({ type: 'saveFeatureTemplate', id: null, entry: { name: 'Fire Breath', section: 'actions', template: '{name} exhales fire in a 15-foot cone. Each creature there makes a DC {dc:con} Dexterity saving throw.' } }),
       await api.library({ type: 'saveFeatureTemplate', id: null, entry: { name: 'Pack Tactics', section: 'traits', template: '{name} has advantage on an attack roll against a creature if an ally is within 5 feet of it.' } }),
-      await api.library({ type: 'createSpell', spell: { name: 'Frost Fan', shape: 'cone', size: 30, damageType: 'cold', source: 'Homebrew', text: 'A fan of needles of ice.' } }),
+      await api.library({ type: 'createSpell', spell: { name: 'Frost Fan', level: 2, castingTime: '1 action', range: 'Self', save: 'Dex', duration: 'Instantaneous', shape: 'cone', size: 30, damageType: 'cold', source: 'Homebrew', text: 'A fan of needles of ice.' } }),
+      await api.library({ type: 'createSpell', spell: { name: 'Guiding Touch', level: 0, castingTime: '1 action', range: 'Touch', duration: 'Up to 1 minute', concentration: true, source: 'Homebrew', text: 'One willing creature you touch finds its way, and feels where you are until the spell ends.\n\nIt ends early when either of you leaves the plane you are on.' } }),
       await api.library({ type: 'setMarkerTexture', damageType: 'fire', texture: { builtIn: 'fire', colour: '#3a86ff' } }),
     ]
     for (const r of all) if (!r.ok) throw new Error(r.error)
@@ -168,6 +169,9 @@ for (const size of SIZES) {
     const reading = await openItem(dm, 'Stat Blocks', 'Ogre')
     await save('reading-stat-block')
     await reading.getByRole('button', { name: 'Close' }).click()
+    const touch = await openItem(dm, 'Spells', 'Guiding Touch')
+    await save('reading-spell')
+    await touch.getByRole('button', { name: 'Close' }).click()
     const hall = await openNote(dm, 'The Ruined Hall')
     await expect(hall.getByText('The bell in the tower')).toBeVisible()
     await save('reading-note')
@@ -210,6 +214,9 @@ for (const size of SIZES) {
     const dragon = await editItem(dm, 'Stat Blocks', 'Ancient Red Dragon')
     await save('editor-edit-stat-block')
     await dragon.getByRole('button', { name: 'Cancel' }).click()
+    const touch = await editItem(dm, 'Spells', 'Guiding Touch')
+    await save('editor-edit-spell')
+    await touch.getByRole('button', { name: 'Cancel' }).click()
     const texture = await openItem(dm, 'Marker Textures', 'Fire')
     await save('editor-marker-texture')
     await texture.getByRole('button', { name: 'Close' }).click()
@@ -260,7 +267,7 @@ for (const size of SIZES) {
 }
 
 const WINDOWS = sheet('Item windows', [
-  ['folded', 'The Vault folded by its button'], ['reading-stat-block', 'A Stat Block in the Reading window'], ['reading-note', 'A Note in the Reading window'], ['three-windows', 'Three windows: a Note, a Stat Block and a Spell'],
+  ['folded', 'The Vault folded by its button'], ['reading-stat-block', 'A Stat Block in the Reading window'], ['reading-spell', 'A Spell without an area in the Reading window'], ['reading-note', 'A Note in the Reading window'], ['three-windows', 'Three windows: a Note, a Stat Block and a Spell'],
 ])
 WINDOWS.rows.push([
   ['The same, with the Vault unfolded, 1280x800', '1280x800/three-windows-vault-open.png'],
@@ -277,7 +284,7 @@ const SHEETS: Record<string, Sheet> = {
   '05-windows-in-combat': sheet('The Vault and Item windows in Combat', [['combat-vault', 'The Vault'], ['combat-reading', 'A Stat Block in the Reading window'], ['combat-three-windows', 'Three windows']]),
   '06-editors': sheet('Each editor', [
     ['editor-stat-block', 'A new Stat Block'], ['editor-stat-block-end', 'The same, scrolled to its end'], ['editor-edit-stat-block', 'Editing a Stat Block'], ['editor-spell', 'A new Spell'],
-    ['editor-spell-end', 'The same, scrolled to its end'], ['editor-lair-actions', 'New Lair Actions'],
+    ['editor-spell-end', 'The same, scrolled to its end'], ['editor-edit-spell', 'Editing a Spell without an area'], ['editor-lair-actions', 'New Lair Actions'],
     ['editor-custom-condition', 'A new Custom Condition'], ['editor-feature-template', 'A new Feature Template'], ['editor-marker-texture', 'A damage type’s Marker Texture'], ['editor-note', 'A Note being edited'],
   ]),
   '07-character-sheet': sheet('A Character Sheet in its window', [['character-sheet', 'As it opens, beside the Vault'], ['character-sheet-end', 'Scrolled to its end']]),
