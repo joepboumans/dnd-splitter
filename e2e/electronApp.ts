@@ -100,14 +100,15 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
  */
 export async function tellStatus(app: ElectronApplication, dm: Page, over: Partial<AppStatus>): Promise<void> {
   const page = await browserWindowShowing(app, 'dm.html')
-  await page.evaluate((w, [channel]) => {
+  await page.evaluate((w, [channel, withModel]) => {
     const contents = w!.webContents as Electron.WebContents & { over?: object }
     if (!contents.over) {
       const send = contents.send.bind(contents)
-      contents.send = (to, ...args) => send(to, ...(to === channel ? [{ ...args[0], ...contents.over }] : args))
+      // The status is the whole of its own message, and the last part of the model's.
+      contents.send = (to, ...args) => send(to, ...(to === channel || to === withModel ? [...args.slice(0, -1), { ...args.at(-1), ...contents.over }] : args))
     }
     contents.over = {}
-  }, [IPC.status] as const)
+  }, [IPC.status, IPC.dmModel] as const)
   const status = await dm.evaluate(() => new Promise<AppStatus>((done) => {
     const stop = window.dndSplitter.onStatus((s) => (stop(), done(s)))
     window.dndSplitter.ready()

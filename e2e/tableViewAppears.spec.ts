@@ -301,8 +301,15 @@ test('Show and Send opens the Table View window with the Map in its first pictur
     }
     /** Presses Show and Send: the window's first pictures have the Map, with the Crypt under Fog as in any other Send. */
     const showAndSend = async (mode: 'Windowed' | 'Fullscreen') => {
+      // All the Send box says, also what would stand there for one frame only.
+      const said = await sendBox(dm).evaluateHandle((box) => {
+        const said = [box.textContent]
+        new MutationObserver(() => said.push(document.querySelector('.send-box')?.textContent ?? '')).observe(box.parentElement!, { subtree: true, childList: true, characterData: true })
+        return said
+      })
       await button('Show and Send').click()
       const seen = await windows.next()
+      expect([...new Set(await said.jsonValue())].map((text) => /Show and Send|Show Table View|Send to table|Players see everything/.exec(text!)?.[0]), mode).toEqual(['Show and Send', 'Players see everything'])
       saveFirst(seen, `Show and Send, ${mode}`)
       expect(await places(app, dm, seen), mode).toEqual(['Map, Fog', 'Map, Fog', 'Map, Fog'])
       expect(await (await tableViewBrowserWindow(app)).evaluate((w) => w!.isFullScreen())).toBe(mode === 'Fullscreen')

@@ -284,7 +284,7 @@ flowchart LR
   changed --> autosaver --> files
   changed --> broadcast
   broadcast --> models
-  models -->|"model:dm (onDmModel)"| receive
+  models -->|"model:dm, with the status (onDmModel, onStatus)"| receive
   models -->|"model:player (onPlayerModel, null = black), with its number"| receive
   models -->|"map:load-ahead (onLoadAhead), Table View window only, before each model:player but those of a drag:<br/>which images the open Map has, and nothing else of it (#517)"| receive
   models -->|"app:status (onStatus)"| receive

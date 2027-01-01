@@ -406,6 +406,7 @@ export interface DndSplitterApi {
   onNotesListChanged(listener: () => void): () => void
   /** The mouse Back/Forward buttons as Windows sends them to the app window (`app-command`), not to the page. */
   onAppCommand(listener: (command: 'browser-backward' | 'browser-forward') => void): () => void
+  /** With each `onDmModel` too, in the same moment, so a page that takes both draws them at once. */
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
   /** A Map Piece image of the open Project, by the id a Map Piece in either screen's model names. */

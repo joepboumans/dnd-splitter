@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { IPC, type DndSplitterApi } from '../shared/api'
+import type { DmViewModel } from '../core/types'
+import { IPC, type AppStatus, type DndSplitterApi } from '../shared/api'
 
 function subscribe<T extends unknown[]>(channel: string, listener: (...values: T) => void): () => void {
   const handler = (_event: unknown, ...values: T) => listener(...values)
@@ -57,7 +58,7 @@ const api: DndSplitterApi = {
   characterSheetChanged: (pcId) => ipcRenderer.invoke(IPC.characterSheetChanged, pcId),
   onSheetSpells: (listener) => subscribe(IPC.sheetSpells, listener),
   answerSheetSpells: (askId, choices) => ipcRenderer.invoke(IPC.answerSheetSpells, askId, choices),
-  onDmModel: (listener) => subscribe(IPC.dmModel, listener),
+  onDmModel: (listener) => subscribe(IPC.dmModel, (model: DmViewModel, opened: number) => listener(model, opened)),
   arrangeWindows: (opened, arrangement) => ipcRenderer.invoke(IPC.arrangeWindows, opened, arrangement),
   chooseNotesFolder: () => ipcRenderer.invoke(IPC.chooseNotesFolder),
   listNotes: () => ipcRenderer.invoke(IPC.listNotes),
@@ -80,7 +81,11 @@ const api: DndSplitterApi = {
   onNoteChanged: (listener) => subscribe(IPC.noteChanged, listener),
   onNotesListChanged: (listener) => subscribe(IPC.notesListChanged, listener),
   onAppCommand: (listener) => subscribe(IPC.appCommand, listener),
-  onStatus: (listener) => subscribe(IPC.status, listener),
+  onStatus: (listener) => {
+    const alone = subscribe(IPC.status, listener)
+    const withModel = subscribe(IPC.dmModel, (_model: DmViewModel, _opened: number, status: AppStatus) => listener(status))
+    return () => (alone(), withModel())
+  },
   mapImage: (imageId) => ipcRenderer.invoke(IPC.mapImage, imageId),
   tokenImage: (imageId) => ipcRenderer.invoke(IPC.tokenImage, imageId),
   conditionIcon: (iconId) => ipcRenderer.invoke(IPC.conditionIcon, iconId),
