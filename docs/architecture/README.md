@@ -560,7 +560,7 @@ sequenceDiagram
   DM->>Main: invoke chooseTableDisplay(displayId or null)
   Main->>Main: save playerDisplayId in settings.json
   alt Table View window is shown
-    Main->>Windows: close the window, make a new one on that display or Windowed, as below
+    Main->>Windows: make a new one on that display or Windowed, as below, and keep the old one until it appears (#515)
   else Table View window is hidden
     Main->>Main: remember display choice, syncDisplayResolution()
   end
@@ -580,7 +580,7 @@ sequenceDiagram
   Player->>Player: load the Map's images, then draw everything at once in its place, without waiting for a frame:<br/>an invisible window gets one a second
   Player->>Main: model:player-drawn with the number (at once for black)
   alt it is the last one sent
-    Main->>Windows: have the page hand over what it drew, then the window appears (#514)
+    Main->>Windows: have the page hand over what it drew, then the window appears (#514),<br/>and the old one closes after a switch
     Main-->>Player: true: from now on changes ease, glide and fade
   else a newer one is on its way
     Main-->>Player: false: the page tells again once that one is drawn
@@ -589,13 +589,13 @@ sequenceDiagram
 
   Note over DM,Player: Hiding and fullscreen escape
   DM->>Main: invoke hideTableViewWindow()
-  Main->>Windows: destroy the Table View window, also one that is still invisible
+  Main->>Windows: destroy the Table View window, also one that is still invisible, and the old one after a switch
   Main->>Main: shown = false, needsDisplayPick = false
   Main-->>DM: broadcast(): app:status
 
   Note over Player: Escape on a Fullscreen Table View window
   Player->>Main: before-input-event Escape
-  Main->>Windows: reopen as Windowed on the current display
+  Main->>Windows: make a Windowed one, and keep this one until it appears
   Main-->>DM: broadcast(): app:status
 
   Note over Main,Display: Display hot-plug and resolution changes
@@ -619,6 +619,10 @@ they want the Table View window up, else Windowed. Resolution is the panel's rea
 The Table View window is **Hidden**, **shown but invisible** while its page loads and draws, or **visible**. `shown` in `tableViewWindow.ts` and the
 DM View's Show and Hide are about what the DM chose, so they don't wait for the window. What the DM does counts at once, also while it is invisible:
 Hide means it never appears, and what is Sent is in its first picture.
+
+Switching between Windowed, Fullscreen and Table Displays makes a new window, so for a moment there are two: the one players still see and the one that
+loads (#515). Both get what is Sent and what goes live. The old one closes once the new one has drawn on the screen, which is not Hidden. Of several switches
+the last one counts, and one back to where the old window is keeps that window. The X of the old one hides the Table View, and so does Hide: neither stays.
 
 ### Assets
 

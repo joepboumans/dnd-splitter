@@ -172,7 +172,7 @@ Ctrl+Z and Ctrl+Shift+Z undo and redo prep edits and Revert. Undo never takes ba
 The Table View window starts Hidden. Pick the Table Display in Settings, Table View. **Identify** flashes each
 monitor's number in its top-left corner to help you choose. The app remembers your choice. **Show Table View** opens the
 window Fullscreen on the Table Display, or Windowed next to the DM View. Picking another Table Display while the window
-is shown moves it there. Escape on a Fullscreen Table View window switches it to Windowed.
+is shown moves it there. Escape on a Fullscreen Table View window switches it to Windowed. Players keep the Map meanwhile.
 
 **Appearance** in Settings picks the Theme: Default, Dark, Light, Parchment or High contrast. It colours the DM
 View and, on both screens at once, what is drawn on the Map. A first

@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2027-01-01 4c21b298
+status: verified: 2027-01-01 84600299
 title: Table View window
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."
@@ -29,6 +29,11 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 - An invisible window gets its first few frames and then one a second, so **nothing before `visible` may wait for a frame**: the page draws by itself
   (`app.resize()`), and main has it hand that picture over (`handOver`). `mapDrawn` of the DM View, which waits for frames, would add a second.
   One `capturePage` of an invisible window still gives the picture of before, so `handOver` takes them until the page has begun its third frame.
+- **Players keep the window they have while the DM switches it (#515)**, between Windowed, Fullscreen and Table Displays. Main then has two: `opened`, the one
+  the DM chose last, and `leaving`, which players still see. `send` goes to both. `appear` shows the new one and closes the old one once the new one has
+  drawn on the screen, as it is black until then. The old one closing is not Hidden; its X is, and Hide closes both. Switching back to where the
+  old one is keeps it. An old one whose display is unplugged goes at once.
+- A Fullscreen window is made Fullscreen only when it appears: on Linux it would be on the screen from the start, black, also with `show: false`.
 - Until `visible` everything Sent is at once in its place: no easing, glides or Fog that fades.
 - `tokens` are the Tokens players see at rest. `passingTokens` end under Fog and are drawn only while `TokenGlides` has them on
   their Path (ADR-0026, #245); `tokens.concealed` leaves out a Token past the Map edge where no Fog covers it.
@@ -46,7 +51,7 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
   `src/renderer/src/player/`.
 - `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md), which comes by itself (`onTheme`).
 
-Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:56`, `:60`, `:105`, `:180`, `:217`, `:239`, `:246`, `:265`; `src/renderer/src/render/mapPieces.ts:59`; `src/main/tableViewWindow.ts:10`, `:38`, `:66`, `:162`, `:209`; `src/renderer/src/player/transition.ts:125`; `src/core/types.ts:912`;
+Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:56`, `:60`, `:105`, `:180`, `:217`, `:239`, `:246`, `:265`; `src/renderer/src/render/mapPieces.ts:59`; `src/main/tableViewWindow.ts:10`, `:46`, `:77`, `:139`, `:183`, `:266`; `src/renderer/src/player/transition.ts:125`; `src/core/types.ts:912`;
 `src/core/session/index.ts:1268`; `src/core/session/state.ts:240`.
 
 ## Connected to
@@ -59,7 +64,7 @@ Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stil
 ## If you change this
 
 - **Hits:** `TableViewWindowModel` and `playerModel()`, `src/renderer/src/render/` (shared drawing), e2e pixel checks
-  (`e2e/pixels.ts`), how often it draws (`e2e/frameLimit.spec.ts`), and what its first picture has (`e2e/tableViewAppears.spec.ts`).
+  (`e2e/pixels.ts`), how often it draws (`e2e/frameLimit.spec.ts`), and what its first picture has, also after a switch (`e2e/tableViewAppears.spec.ts`).
   A new kind of image players see comes in after the window appears, as Token Images do, unless `appear()` waits for it.
 - **Does not hit:** [Unsent Changes](unsent-changes.md) counting, unless what players see changes.
 
