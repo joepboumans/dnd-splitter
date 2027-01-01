@@ -1,5 +1,6 @@
 // Stands in for the app in startTimes.test.ts: reports as the app does, or does what its plan says for this start instead.
-// node stand-in-app.mjs <folder> <plan>...: each start takes the next step of the plan: a time in ms, `crash` or `hang`.
+// node stand-in-app.mjs <folder> <plan>...: each start takes the next step of the plan: `crash`, `hang`, or when its Map was drawn (ms),
+// with `+` and how long Show took after it.
 import { spawn } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,7 +26,14 @@ if (plan[0] === 'through-npm') {
     console.error('Something broke')
     process.exit(3)
   }
-  if (step !== 'hang') report('map-drawn', Number(step))
+  if (step !== 'hang') {
+    const [drawn, show] = step.split('+').map(Number)
+    report('map-drawn', drawn)
+    if (show) {
+      report('show', drawn + 1000)
+      report('table-view-visible', drawn + 1000 + show)
+    }
+  }
   // Until it is closed.
   setInterval(() => {}, 1000)
 }

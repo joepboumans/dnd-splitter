@@ -1,4 +1,5 @@
-// Times how long the app takes from the start command until its Map is drawn, for `npm run measure:start` (measure-start.mjs).
+// Times how long the app takes from the start command until its Map is drawn, and from Show until players see the Table View window, for
+// `npm run measure:start` (measure-start.mjs).
 import { execFile, spawn } from 'node:child_process'
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -41,13 +42,15 @@ function appImage(path, platform, folder) {
 }
 
 /** See startTimes.d.mts. */
-export async function measureStarts({ ways, starts, userData, print, limitMs = 60_000, now = Date.now, signal }) {
+export async function measureStarts({ ways, starts, userData, print, limitMs = 60_000, showLimitMs = 10_000, now = Date.now, signal }) {
   const project = await lastProject(userData)
   print(`Project: ${basename(project.path)} (${megabytes(project.bytes.length)}). Its open Map: ${project.map}.`)
+  if (!project.sent) print('Nothing of it was Sent yet, so Show is not timed.')
+  const limits = { limitMs, showLimitMs: project.sent ? showLimitMs : 0 }
   const temp = mkdtempSync(join(tmpdir(), 'dnd-splitter-start-'))
   try {
     const copy = copyProject(project, temp)
-    const results = ways.map((way, i) => ({ way, name: way.name, times: [], failed: 0, userData: copyUserData(project, copy, join(temp, String(i))) }))
+    const results = ways.map((way, i) => ({ way, name: way.name, times: [], shows: [], failed: 0, userData: copyUserData(project, copy, join(temp, String(i))) }))
     // Those whose next start is not like the ones after it: there is something to build, or to read for the first time.
     const cold = new Set(results)
     for (let n = 1; n <= starts; n++) {
@@ -55,25 +58,27 @@ export async function measureStarts({ ways, starts, userData, print, limitMs = 6
         const { way, name } = result
         let start = null
         if (cold.has(result)) {
-          start = await timeStart(result, { now, limitMs, signal })
+          start = await timeStart(result, { ...limits, now, signal })
           if (!start.failure) {
             cold.delete(result)
             print(`${name}: a first start, not counted (${seconds(start.ms)})`)
           }
         }
-        if (!start?.failure) start = await timeStart(result, { now, limitMs, signal })
+        if (!start?.failure) start = await timeStart(result, { ...limits, now, signal })
         if (start.failure) {
           result.failed++
           print([`${name}: start ${n} of ${starts} failed, it ${start.failure}`, ...start.said].join('\n    '))
         } else {
           result.times.push(start.ms)
-          print(`${name}: start ${n} of ${starts} took ${seconds(start.ms)}`)
+          if (start.showMs !== null) result.shows.push(start.showMs)
+          print(`${name}: start ${n} of ${starts} took ${seconds(start.ms)}${start.showMs === null ? '' : `, and Show ${seconds(start.showMs)}`}`)
         }
         if (way.replacesBuild) for (const other of results) if (other.way.usesBuild) cold.add(other)
       }
     }
-    for (const line of table(results, starts)) print(line)
-    return results.map(({ name, times, failed }) => ({ name, times, failed }))
+    for (const line of table('From Enter until the Map shows', results, 'times', starts)) print(line)
+    if (project.sent) for (const line of table('From Show until the Table View window is visible', results, 'shows', starts)) print(line)
+    return results.map(({ name, times, shows, failed }) => ({ name, times, shows, failed }))
   } finally {
     // Windows can hold on to a file for a moment after the app has closed.
     rmSync(temp, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })
@@ -96,7 +101,7 @@ async function lastProject(userData) {
   if (!map?.pieces.length) throw new Error(`The last Project, ${basename(path)}, has no Map, so there is nothing to wait for. Open one with a Map in the app first.`)
   const images = [...new Set(map.pieces.map((piece) => piece.imageId))].map((id) => session.mapImageBytes(id)?.length ?? 0)
   const size = `${Math.round(map.width)}×${Math.round(map.height)} pixels, ${megabytes(images.reduce((sum, length) => sum + length, 0))}`
-  return { userData, settings, path, bytes, map: images.length > 1 ? `${size} in ${images.length} images` : size }
+  return { userData, settings, path, bytes, sent: !!session.playerModel()?.map, map: images.length > 1 ? `${size} in ${images.length} images` : size }
 }
 
 /** The Project's bytes with a copy of its Notes folder in `to`: a Note that comes back open could be written in. */
@@ -130,14 +135,18 @@ function copyFolder(from, to) {
   cpSync(top, to, { recursive: true, dereference: true, filter: wanted })
 }
 
-/** Starts the app once and closes it again. Resolves to how many `ms` after the start command its Map was drawn, or to its `failure` and what was `said`. */
-async function timeStart({ way, userData }, { now, limitMs, signal }) {
+/**
+ * Starts the app once and closes it again. Resolves to how many `ms` after the start command its Map was drawn, and how long Show took, which
+ * the app does by itself some time after that (`showMs`, null when the window did not appear); or to its `failure` and what was `said`.
+ */
+async function timeStart({ way, userData }, { now, limitMs, showLimitMs, signal }) {
   const report = join(userData, 'times')
   rmSync(report, { force: true })
   // Without what npm sets for the measuring command itself.
   const own = Object.entries(process.env).filter(([name]) => !/^(npm_.*|INIT_CWD)$/i.test(name))
   const env = { ...Object.fromEntries(own), DND_SPLITTER_USER_DATA: userData, DND_SPLITTER_TIMES: report }
-  const limit = performance.now() + limitMs
+  let limit = performance.now() + limitMs
+  let ms = null
   let ended = null
   let said = ''
 
@@ -155,10 +164,17 @@ async function timeStart({ way, userData }, { now, limitMs, signal }) {
       // Before the report is read, so that what came in just before the end counts.
       const over = ended
       const events = reported(report)
-      const drawn = events.find(({ event }) => event === 'map-drawn')
-      if (drawn) return { ms: drawn.at - from }
-      if (over) return failed(over)
-      if (performance.now() > limit) {
+      const at = (name) => events.find(({ event }) => event === name)?.at
+      if (ms === null && at('map-drawn') !== undefined) {
+        ms = at('map-drawn') - from
+        limit = performance.now() + showLimitMs
+      }
+      if (ms !== null) {
+        const visible = at('table-view-visible')
+        if (visible !== undefined) return { ms, showMs: visible - at('show') }
+        if (over || performance.now() > limit) return { ms, showMs: null }
+      } else if (over) return failed(over)
+      else if (performance.now() > limit) {
         const silent = events.length ? '' : '. It never said that it started: versions up to 1.5.0 can’t be measured'
         return failed(`did not draw its Map within ${limitMs / 1000} s${silent}`)
       }
@@ -218,12 +234,12 @@ function signalled(pid, signal) {
   }
 }
 
-function table(results, starts) {
-  const rows = results.map(({ name, times }) => {
+function table(title, results, column, starts) {
+  const rows = results.map(({ name, [column]: times }) => {
     const spread = times.length ? [seconds(median(times)), `${(Math.min(...times) / 1000).toFixed(2)} to ${seconds(Math.max(...times))}`] : ['none', '']
     return [name, ...spread, `${times.length} of ${starts}`]
   })
-  const all = [['From Enter until the Map shows', 'Median', 'Fastest to slowest', 'Starts'], ...rows]
+  const all = [[title, 'Median', 'Fastest to slowest', 'Starts'], ...rows]
   const widths = all[0].map((_, column) => Math.max(...all.map((row) => row[column].length)))
   return ['', ...all.map((row) => row.map((cell, column) => cell.padEnd(widths[column])).join('   ').trimEnd())]
 }

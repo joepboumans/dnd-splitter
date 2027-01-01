@@ -1,4 +1,4 @@
-// Starts the app several times and prints how long it took until the Map showed (docs/research/load-times.md):
+// Starts the app several times and prints how long it took until the Map showed, and the Table View window after Show (docs/research/load-times.md):
 //   npm run measure:start -- [start] [dev] [<path of an AppImage>]... [--starts <n>] [--hidden]
 import { homedir } from 'node:os'
 import { join } from 'node:path'

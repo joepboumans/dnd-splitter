@@ -1,7 +1,15 @@
-import { app, BrowserWindow, screen, type Display } from 'electron'
+import { setTimeout as wait } from 'node:timers/promises'
+import { app, BrowserWindow, screen, type Display, type WebContents } from 'electron'
+import type { TableViewWindowModel } from '../core/types'
+import { IPC } from '../shared/api'
 import { windowIcon } from './appIcon'
 import { decideTableDisplay } from './displays'
 import { loadPage, webPreferences } from './page'
+
+/** The window appears within 5 seconds, also when its Map can't be drawn: then what follows after this gets the rest. */
+const LIMIT_MS = 4500
+/** How long the page gets to hand over the frame it has drawn. Some 10 ms is enough; on Wayland an invisible window never does. */
+const HAND_OVER_MS = 300
 
 /** What the Table View window asks of the rest of main. */
 interface Main {
@@ -9,14 +17,27 @@ interface Main {
   pickedDisplayId: () => number | null
   /** Told after it was shown, hidden or moved, by the DM or by itself. */
   changed: () => void
+  /** Told once players see it, each time it is opened. */
+  appeared: () => void
+}
+
+/** A window of its page. It is made invisible, and `visible` once players see it. */
+interface Opened {
+  win: BrowserWindow
+  display: Display | null
+  visible: boolean
+  limit: NodeJS.Timeout
 }
 
 /**
  * The life of the Table View window: whether the DM has it shown, on which display, and the opening and closing of it. Main says what
- * the DM wants and hands it what players see; what is in that is not its business.
+ * the DM wants and hands it what players see; what is in that is not its business. Shown is what the DM chose: the window itself
+ * appears only once its page has drawn the Map, or has nothing to draw (#514).
  */
 export class TableViewWindow {
-  private win: BrowserWindow | null = null
+  private opened: Opened | null = null
+  /** Counts the models sent to the page, but for those of a drag. */
+  private models = 0
   private quitting = false
   /** False while it is Hidden: at startup, so prep happens out of the players' sight, and after the DM hides it. */
   shown = false
@@ -31,7 +52,25 @@ export class TableViewWindow {
 
   /** Sends its page a message, if there is a page. */
   send(channel: string, ...values: unknown[]) {
-    if (this.win && !this.win.isDestroyed()) this.win.webContents.send(channel, ...values)
+    if (this.opened && !this.opened.win.isDestroyed()) this.opened.win.webContents.send(channel, ...values)
+  }
+
+  /** Sends its page what players see now. The window waits with appearing until the last one is drawn, but not for each step of a drag: `dragging`. */
+  sendModel(model: TableViewWindowModel | null, animations: boolean, { dragging = false } = {}) {
+    if (!dragging) this.models++
+    this.send(IPC.playerModel, model, animations, this.models)
+  }
+
+  /** Its page has drawn the model with this number (see `playerModelDrawn` in shared/api.ts). */
+  async drawn(page: WebContents, model: number): Promise<boolean> {
+    const { opened } = this
+    // A page that is going: nothing more to tell.
+    if (opened?.win.webContents !== page) return true
+    if (!opened.visible && model === this.models) await handOver(opened.win)
+    // Sent meanwhile, it is not in that picture.
+    if (!opened.visible && model !== this.models) return false
+    this.appear(opened)
+    return true
   }
 
   /** Opens it on the display the DM picked (see `moveTo`). */
@@ -67,7 +106,7 @@ export class TableViewWindow {
     } else {
       this.needsDisplayPick = false
       const target = decision.kind === 'use' ? decision.display : null
-      const alreadyThere = this.win && !this.win.isDestroyed() && this.displayId === (target?.id ?? null)
+      const alreadyThere = this.opened && !this.opened.win.isDestroyed() && this.displayId === (target?.id ?? null)
       if (this.shown && !alreadyThere) this.open(target)
       else if (!this.shown) this.displayId = target?.id ?? null
     }
@@ -99,43 +138,44 @@ export class TableViewWindow {
       show: false,
       webPreferences: webPreferences(),
     })
-    // Wayland never paints a window that is not on screen, so there `ready-to-show` never fires (#27); the page
-    // having loaded is the fallback. The black background covers the moment before the first frame.
-    let shown = false
-    const showOnce = () => {
-      if (shown || win.isDestroyed()) return
-      shown = true
-      // Fullscreen appears without taking the keyboard from the DM View; the DM clicks it to press Escape on it.
-      if (display) win.showInactive()
-      else win.show()
-    }
-    win.once('ready-to-show', showOnce)
-    win.webContents.once('did-finish-load', showOnce)
+    const opened: Opened = { win, display, visible: false, limit: setTimeout(() => void handOver(win).then(() => this.appear(opened)), LIMIT_MS) }
     if (display) {
       // Fullscreen on the Table Display, players never close it; the DM hides it from the DM View.
       win.on('close', (event) => {
         if (!this.quitting) event.preventDefault()
       })
-      this.dropToWindowedOnEscape(win)
+      this.dropToWindowedOnEscape(opened)
     }
     // A Windowed Table View window is a normal window: its X hides the Table View window.
     win.on('closed', () => {
-      if (this.win !== win) return
-      this.win = null
+      clearTimeout(opened.limit)
+      if (this.opened !== opened) return
+      this.opened = null
       if (!this.quitting) this.markHidden()
     })
-    this.win = win
+    this.opened = opened
     loadPage(win, 'player')
   }
 
+  /** Lets players see the window, unless the DM hid or moved it meanwhile. */
+  private appear(opened: Opened) {
+    if (this.opened !== opened || opened.visible) return
+    opened.visible = true
+    clearTimeout(opened.limit)
+    // Fullscreen appears without taking the keyboard from the DM View; the DM clicks it to press Escape on it.
+    if (opened.display) opened.win.showInactive()
+    else opened.win.show()
+    this.main.appeared()
+  }
+
   /** Escape on a Fullscreen Table View window drops it to Windowed; the Table Display dropdown puts it back. */
-  private dropToWindowedOnEscape(win: BrowserWindow) {
-    win.webContents.on('before-input-event', (event, input) => {
+  private dropToWindowedOnEscape(opened: Opened) {
+    opened.win.webContents.on('before-input-event', (event, input) => {
       if (input.type !== 'keyDown' || input.key !== 'Escape') return
       event.preventDefault()
       // Reopening destroys this window, so wait until its input event has finished.
       setImmediate(() => {
-        if (this.win === win) this.open(null)
+        if (this.opened === opened) this.open(null)
         this.main.changed()
       })
     })
@@ -143,13 +183,14 @@ export class TableViewWindow {
 
   /** Closes the window without treating it as the DM hiding it. */
   private destroy() {
-    const { win } = this
-    this.win = null
-    if (win && !win.isDestroyed()) {
-      win.removeAllListeners('close')
-      win.removeAllListeners('closed')
-      win.destroy()
-    }
+    const { opened } = this
+    this.opened = null
+    if (!opened) return
+    clearTimeout(opened.limit)
+    if (opened.win.isDestroyed()) return
+    opened.win.removeAllListeners('close')
+    opened.win.removeAllListeners('closed')
+    opened.win.destroy()
   }
 
   private markHidden() {
@@ -157,4 +198,13 @@ export class TableViewWindow {
     this.needsDisplayPick = false
     this.main.changed()
   }
+}
+
+/**
+ * Has the page of an invisible window hand over what it has drawn, as that is what the window appears with. By itself it does so once a
+ * second, after its first few frames; taking a picture, of one pixel, has it done at once.
+ */
+async function handOver(win: BrowserWindow) {
+  const picture = win.isDestroyed() ? null : win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 }).catch(() => {})
+  await Promise.race([picture, wait(HAND_OVER_MS)])
 }

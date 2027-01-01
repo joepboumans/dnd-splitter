@@ -280,8 +280,8 @@ export class FogLayer {
     drawGrid(this.backdropGrid, grid.calibration, extent, grid.colour, grid.alpha, { texture: reached, textureSpace: 'global', matrix })
   }
 
-  /** Applies a new set of Areas. Newly revealed Areas fade open; hidden ones close at once. */
-  update(areas: AreaFog[]) {
+  /** Applies a new set of Areas. Newly revealed Areas fade open, or are at once with `snap`; hidden ones close at once. */
+  update(areas: AreaFog[], { snap = false } = {}) {
     // A hidden Area's Shapes show nothing, but a hidden Inverse Area puts Fog past the Map edge.
     const key = JSON.stringify(areas.map((a) => [a.id, a.fogged, a.inverse, a.fogged && !a.inverse ? null : a.polygons]))
     if (key === this.areasKey) return
@@ -303,7 +303,7 @@ export class FogLayer {
       if (open > hole.target && hole.opening === 0) hole.reveal = reveal
       hole.target = open
       if (area.fogged) hole.opening = 0
-      else if (this.fadeMs === 0) hole.opening = 1
+      else if (snap || this.fadeMs === 0) hole.opening = 1
     }
     for (const [id, hole] of this.holes) {
       if (!seen.has(id)) {

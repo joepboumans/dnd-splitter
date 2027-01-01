@@ -52,7 +52,7 @@ if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_
 if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(build.appId)
 
 /** Adds to the file `npm run measure:start` names when the app got somewhere (#510). Without that variable the app says nothing of it. */
-function reportTime(event: 'started' | 'map-drawn', at = Date.now()) {
+function reportTime(event: 'started' | 'map-drawn' | 'show' | 'table-view-visible', at = Date.now()) {
   if (process.env.DND_SPLITTER_TIMES) appendFileSync(process.env.DND_SPLITTER_TIMES, `${JSON.stringify({ event, at, pid: process.pid })}\n`)
 }
 reportTime('started')
@@ -60,6 +60,8 @@ reportTime('started')
 if (process.env.DND_SPLITTER_TIMES) app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 
 const AUTOSAVE_DELAY_MS = 800
+/** How long after the Map is drawn an app that is measured shows the Table View window, as a DM does: once the start is over. */
+const MEASURED_SHOW_DELAY_MS = 1000
 /** How long after the DM View's page is there the check for updates starts: loading the updater holds main up while the Map loads (#513). */
 const UPDATE_CHECK_DELAY_MS = 3000
 
@@ -73,7 +75,11 @@ let lastError: string | null = null
 let settings: Settings
 let dmWindow: BrowserWindow | null = null
 let quitting = false
-const tableViewWindow = new TableViewWindow({ pickedDisplayId: () => settings.playerDisplayId, changed: tableDisplayChanged })
+const tableViewWindow = new TableViewWindow({
+  pickedDisplayId: () => settings.playerDisplayId,
+  changed: tableDisplayChanged,
+  appeared: () => reportTime('table-view-visible'),
+})
 
 const userDataFile = (name: string) => join(app.getPath('userData'), name)
 const unsavedDir = () => userDataFile('unsaved')
@@ -120,8 +126,9 @@ function broadcast() {
   sendStatus()
 }
 
-function sendPlayerModel() {
-  if (tableViewWindow.shown) tableViewWindow.send(IPC.playerModel, session.playerModel(), settings.animations)
+/** `dragging`: only what follows the DM's pointer changed. */
+function sendPlayerModel({ dragging = false } = {}) {
+  if (tableViewWindow.shown) tableViewWindow.sendModel(session.playerModel(), settings.animations, { dragging })
 }
 
 /** The Table View window's own channel for the Theme (#422): never part of the Project or of what is Sent. */
@@ -256,6 +263,12 @@ function syncDisplayResolution() {
   }
 }
 
+/** Shows the Table View window for `npm run measure:start`, where nobody does it (#514). */
+function measureShow() {
+  reportTime('show')
+  tableViewWindow.show()
+}
+
 /** What depends on the Table Display or the Table View window may have changed. */
 function tableDisplayChanged() {
   syncDisplayResolution()
@@ -282,7 +295,7 @@ function registerIpc() {
       const result = session.dispatch(command)
       // An in-progress Effect Marker or Ruler drag only changes what players see: nothing to save, and the DM View draws its
       // own, so at pointer rate only the Table View window is updated.
-      if (command.type === 'showInProgressEffectMarker' || (command.type === 'setRuler' && command.dragging)) sendPlayerModel()
+      if (command.type === 'showInProgressEffectMarker' || (command.type === 'setRuler' && command.dragging)) sendPlayerModel({ dragging: true })
       else if (UNSAVED_COMMANDS.has(command.type)) broadcast()
       else changed()
       return { ok: true, result }
@@ -507,6 +520,7 @@ function registerIpc() {
 
   ipcMain.handle(IPC.showTableViewWindow, () => tableViewWindow.show())
   ipcMain.handle(IPC.hideTableViewWindow, () => tableViewWindow.hide())
+  ipcMain.handle(IPC.playerModelDrawn, (event, number: number) => tableViewWindow.drawn(event.sender, number))
 
   ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 
@@ -518,7 +532,9 @@ function registerIpc() {
   })
 
   ipcMain.on(IPC.mapDrawn, (event, at: number) => {
-    if (event.sender === dmWindow?.webContents) reportTime('map-drawn', at)
+    if (event.sender !== dmWindow?.webContents) return
+    reportTime('map-drawn', at)
+    if (process.env.DND_SPLITTER_TIMES && session.playerModel()?.map) setTimeout(measureShow, MEASURED_SHOW_DELAY_MS)
   })
 }
 

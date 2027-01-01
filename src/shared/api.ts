@@ -402,8 +402,13 @@ export interface DndSplitterApi {
   /** The Map is drawn: this window just showed the first frame that has every Map Piece of its Map in it (#510). */
   mapDrawn(): void
   // Table View window
-  /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). */
-  onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean) => void): () => void
+  /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). `number` is for `playerModelDrawn`. */
+  onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean, number: number) => void): () => void
+  /**
+   * The model with this number is drawn with all its Map's images, or is black (#514). The window stays invisible until then. Resolves to
+   * whether players see it now; false when a newer model is on its way, which then has to be told of too.
+   */
+  playerModelDrawn(number: number): Promise<boolean>
   /** The Theme in use (#422): once the window is ready, before its first model, and at every change; apart from Send. */
   onTheme(listener: (theme: Theme) => void): () => void
   /** Asks the main process to send the current models again. */
@@ -479,6 +484,7 @@ export const IPC = {
   arrangeWindows: 'dm:arrange-windows',
   dmModel: 'model:dm',
   playerModel: 'model:player',
+  playerModelDrawn: 'model:player-drawn',
   theme: 'app:theme',
   status: 'app:status',
   mapImage: 'map:image',

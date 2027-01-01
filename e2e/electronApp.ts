@@ -63,7 +63,7 @@ function displayForTests(): { env: Record<string, string>; args: string[] } {
 
 /**
  * Waits for the window showing `page` (e.g. `player.html`) and returns it once it is up: the DM View with its Map's
- * canvas, the Table View window with its first model (null while nothing was Sent). On a busy computer the graphics can
+ * canvas, the Table View window visible with its first model (null while nothing was Sent). On a busy computer the graphics can
  * take longer to start than an assertion waits.
  */
 export async function windowFor(app: ElectronApplication, page: string): Promise<Page> {
@@ -71,7 +71,10 @@ export async function windowFor(app: ElectronApplication, page: string): Promise
   await expect.poll(() => !!find(), { timeout: 20_000 }).toBe(true)
   const found = find()!
   if (page === 'dm.html') await found.locator('.map-host canvas').waitFor({ timeout: 20_000 })
-  if (page === 'player.html') await found.waitForFunction(() => window.__playerModel !== undefined, undefined, { timeout: 20_000 })
+  if (page === 'player.html') {
+    await found.waitForFunction(() => window.__playerModel !== undefined, undefined, { timeout: 20_000 })
+    await expect.poll(async () => (await browserWindowShowing(app, page)).evaluate((w) => !!w?.isVisible()), { timeout: 20_000, intervals: [20, 50, 100] }).toBe(true)
+  }
   return found
 }
 
