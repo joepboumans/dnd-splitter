@@ -25,6 +25,8 @@ export class MapPieceLayer {
   private last: { map: MapInfo | null; backdrop: string | null } = { map: null, backdrop: null }
   /** What was last drawn, so a model that changes nothing here (an Effect Marker dragged) does not rebuild it. */
   private drawnKey = ''
+  /** Who waits for `loaded`. */
+  private waiting: (() => void)[] = []
 
   /** `onImage` is told after an image came in and the layer has drawn itself with it. */
   constructor(private readonly onImage: () => void = () => {}) {
@@ -44,12 +46,25 @@ export class MapPieceLayer {
       if (texture) this.sprites.addChild(pieceSprite(piece, texture))
     }
     this.freeUnused(new Set((map?.pieces ?? []).map((p) => p.imageId)))
+    this.tellWaiting()
   }
 
   /** Whether there is a Map and each of its Map Pieces has its image, so the next frame has the whole Map. */
   get complete(): boolean {
     const pieces = this.last.map?.pieces.length ?? 0
     return pieces > 0 && this.sprites.children.length === pieces
+  }
+
+  /** Resolves once no image of the Map last drawn is still on its way: each Map Piece is drawn with its own, or can't be. At once without a Map. */
+  loaded(): Promise<void> {
+    return new Promise((resolve) => {
+      this.waiting.push(resolve)
+      this.tellWaiting()
+    })
+  }
+
+  private tellWaiting() {
+    if ([...this.textures.values()].every(({ texture, failed }) => texture || failed)) for (const resolve of this.waiting.splice(0)) resolve()
   }
 
   /** The decoded image a Map Piece is drawn with, or null while it loads or when no Map Piece shows it. */
@@ -83,6 +98,7 @@ export class MapPieceLayer {
         },
         () => {
           entry.failed = true
+          this.tellWaiting()
         },
       )
     return null

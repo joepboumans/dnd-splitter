@@ -84,6 +84,7 @@ const api: DndSplitterApi = {
   markerTexture: (imageId) => ipcRenderer.invoke(IPC.markerTexture, imageId),
   handoutImage: (imageId) => ipcRenderer.invoke(IPC.handoutImage, imageId),
   onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
+  playerModelDrawn: (number) => ipcRenderer.invoke(IPC.playerModelDrawn, number),
   onTheme: (listener) => subscribe(IPC.theme, listener),
   ready: () => ipcRenderer.send(IPC.ready),
   // With the time here: main can be busy when it arrives.

@@ -43,6 +43,48 @@ async function start() {
   setMapColours(mapColours(currentTheme(api.initialAppearance)))
   const stage = document.getElementById('stage')!
   const app = new Application()
+  const pieces = new MapPieceLayer()
+
+  /** What main sent last, with its number. Until the scene is there only the Map's images are loaded for it (#513). */
+  let latest: { model: TableViewWindowModel | null; number: number } | null = null
+  let take = () => pieces.draw(latest!.model?.map ?? null, latest!.model?.backdropColour ?? null)
+  let recolour = () => {}
+  let sceneMade = () => {}
+  const scene = new Promise<void>((done) => (sceneMade = done))
+  let animations = true
+  /** Whether players see the window. Until they do nothing moves or fades, so that they first see what was Sent last in its place (#514). */
+  let visible = false
+  let telling = false
+
+  /** Has the window appear once the latest model is drawn whole. An invisible window gets a frame a second, so this waits for none. */
+  async function appear(): Promise<void> {
+    if (visible || telling) return
+    telling = true
+    // Black needs no drawing.
+    if (latest!.model) {
+      await scene
+      await pieces.loaded()
+      // Draws at once all there is, at the window's own size.
+      app.resize()
+    }
+    const { number } = latest!
+    visible = await api.playerModelDrawn(number)
+    telling = false
+    if (number !== latest!.number) return appear()
+  }
+
+  api.onPlayerModel((model, animate, number) => {
+    animations = animate
+    latest = { model, number }
+    take()
+    void appear()
+  })
+  // Only the colours change: what moves or fades goes on.
+  api.onTheme((theme) => {
+    if (setMapColours(mapColours(theme))) recolour()
+  })
+  api.ready()
+
   const fonts = mapFontsReady()
   await app.init({
     resizeTo: stage,
@@ -56,7 +98,6 @@ async function start() {
   stage.appendChild(app.canvas)
 
   const world = new Container()
-  const pieces = new MapPieceLayer()
   const grid = new Graphics()
   const fog = new FogLayer(app.renderer, 'player')
   const markers = new Container()
@@ -80,7 +121,6 @@ async function start() {
   /** What the model's Fog leaves clear, and its Inverse Areas, revealed or hidden. */
   let ground: ClearGround = { revealedAreas: [], clearings: [] }
   let inverseAreas: RevealedArea[] = []
-  let animations = true
   /** What `drawMarkers` last returned: an Effect Marker is growing in, or its upload being read (#285, #286). */
   let markersUnsettled = false
   // After a Send the Table View rectangle eases to its new place (ADR 0006); Effect Markers fade as they come and go,
@@ -161,7 +201,7 @@ async function start() {
 
   /** A new Table View window model arrived (a Send or an Effect Marker change): start the transitions, or snap (see snapsOnReceive). */
   function receive(next: TableViewWindowModel | null) {
-    const snap = snapsOnReceive(model, next)
+    const snap = !visible || snapsOnReceive(model, next)
     model = next
     if (!next) return
     const shapesOf = (areas: TableViewWindowModel['areas']) => areas.map((a) => ({ inverse: a.inverse, shapes: a.polygons.map((points) => ({ points })) }))
@@ -238,7 +278,7 @@ async function start() {
       extent = grownExtent(extent, map, anyRotation(model.tableViewRect.mapRect))
       fog.setExtent(extent)
       fog.setSquareSize(model.calibration.pixelsPerSquare)
-      fog.update(model.areas)
+      fog.update(model.areas, { snap: !visible })
       fog.setClearings(model.clearings)
       fog.setFogEdge(model.fogEdge)
       grid.visible = model.gridOverlay
@@ -256,17 +296,14 @@ async function start() {
   }
 
   window.__playerSettled = () => !(tableViewRect.running || fades.running || glides.running || fog.fading)
-  api.onPlayerModel((next, animate) => {
-    animations = animate
-    receive(next)
+  take = () => {
+    receive(latest!.model)
     render()
-  })
-  // Only the colours change: what moves or fades goes on.
-  api.onTheme((theme) => {
-    if (!setMapColours(mapColours(theme))) return
+  }
+  recolour = () => {
     drawnStrip = drawnTokens = ''
     render()
-  })
+  }
   app.ticker.add((ticker) => {
     tokens.turnRings(ticker.deltaMS)
     tokens.sharpenAtRest(ticker.deltaMS)
@@ -300,7 +337,8 @@ async function start() {
     // What is revealed is drawn at the pixels of the window.
     fog.tick(0)
   })
-  api.ready()
+  if (latest) take()
+  sceneMade()
 }
 
 start()

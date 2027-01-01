@@ -17,8 +17,8 @@ interface Start {
   notesFolder: string
 }
 
-/** The folders of a DM of the test's own, whose last Project has a Map of 300×200, and the measuring of it. */
-function aDm({ onTestFinished }: { onTestFinished: (cleanup: () => void) => void }, map = true) {
+/** The folders of a DM of the test's own, whose last Project has a Map of 300×200, Sent or not, and the measuring of it. */
+function aDm({ onTestFinished }: { onTestFinished: (cleanup: () => void) => void }, { map = true, sent = false } = {}) {
   const dm = mkdtempSync(join(tmpdir(), 'dnd splitter dm '))
   onTestFinished(() => rmSync(dm, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }))
   const [notes, userData, project] = [join(dm, 'Notes'), join(dm, 'user data'), join(dm, 'Projects', 'The lost mine.dndsplit')]
@@ -28,6 +28,7 @@ function aDm({ onTestFinished }: { onTestFinished: (cleanup: () => void) => void
   writeFileSync(join(userData, 'library', 'images', 'goblin.webp'), 'goblin')
   const session = new Session()
   if (map) session.dispatch({ type: 'importImageMap', bytes: new Uint8Array(solidPng(300, 200, [60, 90, 60])), name: 'Mine' })
+  if (sent) session.dispatch({ type: 'send' })
   session.dispatch({ type: 'setNotesFolder', path: notes })
   writeFileSync(project, session.save())
   writeFileSync(join(userData, 'settings.json'), JSON.stringify({ lastProjectPath: project, libraryFolder: join(userData, 'library'), lastNotesFolder: notes, tourSeen: true }))
@@ -42,7 +43,7 @@ function aDm({ onTestFinished }: { onTestFinished: (cleanup: () => void) => void
     /** With the clock at 0 at every start, so that a stand-in's times are what its plan says. */
     measure: (ways: Way[], starts: number, more = {}) => measureStarts({ ways, starts, userData, print: (line) => printed.push(line), now: () => 0, ...more }),
     /** A way of starting whose starts go by `plan` (see stand-in-app.mjs), which counts only its own. */
-    standIn(name: string, plan: (number | 'crash' | 'hang' | 'through-npm')[], way: Partial<Way> = {}): Way {
+    standIn(name: string, plan: (number | `${number}+${number}` | 'crash' | 'hang' | 'through-npm')[], way: Partial<Way> = {}): Way {
       mkdirSync(join(dm, name))
       return { name, command: process.execPath, args: [fileURLToPath(new URL('stand-in-app.mjs', import.meta.url)), join(dm, name), ...plan.map(String)], ...way }
     },
@@ -78,6 +79,26 @@ describe.concurrent('measuring how long the app takes to start', { timeout: 30_0
     expect(text()).toMatch(/The AppImage +2\.10 s +2\.00 to 2\.20 s/)
   })
 
+  it('also prints how long Show took until the Table View window was visible (#514)', async (test) => {
+    const { measure, standIn, text } = aDm(test, { sent: true })
+    const [start, image] = await measure([standIn('npm start', ['9000+900', '1900+700', '1300+500', '1500+600']), standIn('The AppImage', ['8000+900', '2100+400', '2200+460', 2000])], 3, { showLimitMs: 1000 })
+    expect([start.times, start.shows]).toEqual([[1900, 1300, 1500], [700, 500, 600]])
+    // One that never appeared counts as a start, and not as a Show.
+    expect([image.times, image.shows]).toEqual([[2100, 2200, 2000], [400, 460]])
+    expect(text()).toMatch(/npm start: start 2 of 3 took 1\.30 s, and Show 0\.50 s/)
+    const [starts, shows] = text().split('From Show until the Table View window is visible')
+    expect(starts).toMatch(/npm start +1\.50 s +1\.30 to 1\.90 s +3 of 3/)
+    expect(shows).toMatch(/npm start +0\.60 s +0\.50 to 0\.70 s +3 of 3/)
+    expect(shows).toMatch(/The AppImage +0\.43 s +0\.40 to 0\.46 s +2 of 3/)
+  })
+
+  it('says that Show is not timed when nothing of the Project was Sent, as there is no Map to wait for (#514)', async (test) => {
+    const { measure, standIn, text } = aDm(test)
+    await measure([standIn('npm start', [9000, 1000])], 1)
+    expect(text()).toMatch(/Nothing of it was Sent yet, so Show is not timed/)
+    expect(text()).not.toMatch(/From Show/)
+  })
+
   it("leaves the DM's own Project, Library, settings and Notes folder byte for byte as they were", async (test) => {
     const { dm, measure, ownFiles, standIn, startsOf } = aDm(test)
     const before = ownFiles()
@@ -100,7 +121,7 @@ describe.concurrent('measuring how long the app takes to start', { timeout: 30_0
   it('reports a start that crashed with what the app said, and does not count it', async (test) => {
     const { measure, standIn, text } = aDm(test)
     const [result] = await measure([standIn('npm start', [9000, 1000, 'crash', 1200])], 3)
-    expect(result).toEqual({ name: 'npm start', times: [1000, 1200], failed: 1 })
+    expect(result).toEqual({ name: 'npm start', times: [1000, 1200], shows: [], failed: 1 })
     expect(text()).toMatch(/npm start.*stopped before its Map was drawn \(exit code 3\)\n +Something broke/)
     expect(text()).toMatch(/npm start +1\.10 s +1\.00 to 1\.20 s +2 of 3/)
   })
@@ -108,7 +129,7 @@ describe.concurrent('measuring how long the app takes to start', { timeout: 30_0
   it('reports a start that takes too long, and does not count it', async (test) => {
     const { measure, standIn, text } = aDm(test)
     const [result] = await measure([standIn('npm start', [9000, 'hang', 1200])], 2, { limitMs: 3000 })
-    expect(result).toEqual({ name: 'npm start', times: [1200], failed: 1 })
+    expect(result).toEqual({ name: 'npm start', times: [1200], shows: [], failed: 1 })
     expect(text()).toMatch(/npm start.*did not draw its Map within 3 s/)
   })
 
@@ -133,7 +154,7 @@ describe.concurrent('measuring how long the app takes to start', { timeout: 30_0
 
   it('prints no median for a way of which no start worked', async (test) => {
     const { measure, standIn, text } = aDm(test)
-    expect(await measure([standIn('npm start', ['crash', 'crash'])], 1)).toEqual([{ name: 'npm start', times: [], failed: 1 }])
+    expect(await measure([standIn('npm start', ['crash', 'crash'])], 1)).toEqual([{ name: 'npm start', times: [], shows: [], failed: 1 }])
     expect(text()).toMatch(/npm start +none +0 of 1/)
   })
 
@@ -146,7 +167,7 @@ describe.concurrent('measuring how long the app takes to start', { timeout: 30_0
   })
 
   it('starts nothing without a last Project that has a Map, and says why', async (test) => {
-    const { measure, project, standIn, startsOf, userData } = aDm(test, false)
+    const { measure, project, standIn, startsOf, userData } = aDm(test, { map: false })
     const way = standIn('npm start', [])
     await expect(measure([way], 1)).rejects.toThrow(/The lost mine.* has no Map/)
     rmSync(project)

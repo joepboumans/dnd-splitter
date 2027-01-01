@@ -1,28 +1,12 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type ElectronApplication } from '@playwright/test'
-import { IPC } from '../src/shared/api'
-import { withApp } from './electronApp'
+import { expect, test } from '@playwright/test'
+import { Session } from '../src/core'
+import { tableViewBrowserWindow, withApp } from './electronApp'
+import { holdMapImages } from './heldImages'
 import { onScreen, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
-
-/** Has each Map Piece's image wait, in the order they are asked for, until the returned function lets that many through. */
-async function holdMapImages(app: ElectronApplication): Promise<(letThrough: number) => Promise<void>> {
-  await app.evaluate(({ ipcMain }, channel) => {
-    const answer = (ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> })._invokeHandlers.get(channel)!
-    const asked: string[] = []
-    const held = { letThrough: 0 }
-    Object.assign(globalThis, { heldMapImages: held })
-    ipcMain.removeHandler(channel)
-    ipcMain.handle(channel, async (event, imageId: string) => {
-      if (!asked.includes(imageId)) asked.push(imageId)
-      while (asked.indexOf(imageId) >= held.letThrough) await new Promise((resolve) => setTimeout(resolve, 10))
-      return answer(event, imageId)
-    })
-  }, IPC.mapImage)
-  return (letThrough) => app.evaluate((_electron, letThrough) => void Object.assign((globalThis as unknown as { heldMapImages: object }).heldMapImages, { letThrough }), letThrough)
-}
 
 test('the app reports that its Map is drawn only once every Map Piece is on the DM View (#510)', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-times-'))
@@ -60,6 +44,28 @@ test('the app reports that its Map is drawn only once every Map Piece is on the 
     }, undefined, { env: { DND_SPLITTER_TIMES: file } })
   } finally {
     rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('an app that is measured shows the Table View window by itself, and reports when it did and when players saw it (#514)', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dnd-splitter-times-'))
+  const [file, lastProjectPath] = [join(folder, 'times'), join(folder, 'hall.dndsplit')]
+  const project = new Session()
+  project.dispatch({ type: 'importImageMap', bytes: new Uint8Array(solidPng(400, 400, [200, 40, 40])), name: 'Hall' })
+  project.dispatch({ type: 'send' })
+  writeFileSync(lastProjectPath, project.save())
+  writeFileSync(join(folder, 'settings.json'), JSON.stringify({ tourSeen: true, lastProjectPath }))
+  const reported = () => readFileSync(file, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { event: string; at: number })
+  try {
+    await withApp(async (app) => {
+      await expect.poll(() => reported().map((r) => r.event)).toEqual(['started', 'map-drawn', 'show', 'table-view-visible'])
+      expect(await (await tableViewBrowserWindow(app)).evaluate((w) => w!.isVisible())).toBe(true)
+      const [, drawn, show, visible] = reported()
+      expect(show.at).toBeGreaterThan(drawn.at)
+      expect(visible.at).toBeGreaterThan(show.at)
+    }, folder, { env: { DND_SPLITTER_TIMES: file } })
+  } finally {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
   }
 })
 

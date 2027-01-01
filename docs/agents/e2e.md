@@ -124,8 +124,8 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
 - **A window of another size**: `resizeDm` also waits until the DM View's panels are in place. Its page has the new width a moment before
   the frame that moves them, and a box measured in between is of a page nobody sees.
-- **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window with
-  its first model.
+- **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window once players
+  see it, with what was Sent (#514).
 - **An animation**: move the clock it follows instead of waiting it out, with `growthClock`, `textureClock`, `mistClock` and
   `ringClock` (Concentration rings) in `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real
   wait where a test is about nothing happening.
@@ -145,6 +145,8 @@ Any other failure is real.
   beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
 - `frameLimit.spec.ts`: "the first picture of the Table View window at a new size is right…, at 175%", on Windows 7 of 16 runs with
   v1.5.0 and 6 of 16 after #502: always 52 pixels at 1300×700 that change after the first picture, cause unknown
+- `turnOrderStrip.spec.ts`: "the cards lie on the pixels of the screen…, at 150%", on Windows with 4 apps at once 16 of 36 runs before #514
+  and 21 of 36 after: always at its first step, "5 cards on the left edge". It may look before the Strip has moved to that edge; not checked
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and

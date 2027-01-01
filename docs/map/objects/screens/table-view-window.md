@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-31 f416078
+status: verified: 2027-01-01 4c21b298
 title: Table View window
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."
@@ -11,7 +11,8 @@ description: "The display-only window the players see."
 # Table View window
 
 The display-only window the players see: the Shown Map as last Sent, under Fog, plus live Effect Markers, Pings, the Ruler,
-Handouts and the Turn Order Strip (`src/renderer/src/player/main.ts`, loaded from `player.html`).
+Handouts and the Turn Order Strip (`src/renderer/src/player/main.ts`, loaded from `player.html`). Its life (shown or Hidden, on which
+display, when it appears) is main's: `TableViewWindow` in `src/main/tableViewWindow.ts`.
 
 ## Why this shape
 
@@ -22,6 +23,13 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 ## Shape
 
 - `render()` draws the model; nothing Sent yet means `world.visible = false` (black).
+- **The window appears with its Map (#514).** It is made invisible. `appear()` in the page waits for the Map's images (`pieces.loaded()`), draws and tells main
+  the number of the model it drew (`playerModelDrawn`); main then shows the window, unless it sent a newer model meanwhile or the DM hid it.
+  Black appears at once. After 4.5 s (`LIMIT_MS`) it appears with what there is: the Backdrop where an image did not come.
+- An invisible window gets its first few frames and then one a second, so **nothing before `visible` may wait for a frame**: the page draws by itself
+  (`app.resize()`), and main has it hand that picture over (`handOver`). `mapDrawn` of the DM View, which waits for frames, would add a second.
+  One `capturePage` of an invisible window still gives the picture of before, so `handOver` takes them until the page has begun its third frame.
+- Until `visible` everything Sent is at once in its place: no easing, glides or Fog that fades.
 - `tokens` are the Tokens players see at rest. `passingTokens` end under Fog and are drawn only while `TokenGlides` has them on
   their Path (ADR-0026, #245); `tokens.concealed` leaves out a Token past the Map edge where no Fog covers it.
 - The Strip and the Tokens are drawn only when their key (`drawnStrip`, `drawnTokens`) changes (#461): anything new they depend on goes in that key.
@@ -38,7 +46,7 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
   `src/renderer/src/player/`.
 - `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md), which comes by itself (`onTheme`).
 
-Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:64`, `:140`, `:177`, `:199`, `:206`, `:225`; `src/renderer/src/player/transition.ts:125`; `src/core/types.ts:912`;
+Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:56`, `:60`, `:105`, `:180`, `:217`, `:239`, `:246`, `:265`; `src/renderer/src/render/mapPieces.ts:59`; `src/main/tableViewWindow.ts:10`, `:38`, `:66`, `:162`, `:209`; `src/renderer/src/player/transition.ts:125`; `src/core/types.ts:912`;
 `src/core/session/index.ts:1268`; `src/core/session/state.ts:240`.
 
 ## Connected to
@@ -51,7 +59,8 @@ Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stil
 ## If you change this
 
 - **Hits:** `TableViewWindowModel` and `playerModel()`, `src/renderer/src/render/` (shared drawing), e2e pixel checks
-  (`e2e/pixels.ts`), and how often it draws (`e2e/frameLimit.spec.ts`).
+  (`e2e/pixels.ts`), how often it draws (`e2e/frameLimit.spec.ts`), and what its first picture has (`e2e/tableViewAppears.spec.ts`).
+  A new kind of image players see comes in after the window appears, as Token Images do, unless `appear()` waits for it.
 - **Does not hit:** [Unsent Changes](unsent-changes.md) counting, unless what players see changes.
 
 ## Surfaces
@@ -63,5 +72,5 @@ Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stil
 
 ## See
 
-- Source: [`src/renderer/src/player/main.ts`](../../../../src/renderer/src/player/main.ts)
+- Source: [`src/renderer/src/player/main.ts`](../../../../src/renderer/src/player/main.ts), [`src/main/tableViewWindow.ts`](../../../../src/main/tableViewWindow.ts)
 - As built: [ADR-0006](../../../adr/0006-player-screen-changes-only-on-send.md), [ADR-0040](../../../adr/0040-the-map-is-drawn-only-when-something-changed.md)

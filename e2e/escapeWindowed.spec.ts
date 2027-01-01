@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import { openTableViewSettings } from './dmPanels'
-import { browserWindowShowing, tableViewBrowserWindow, showTableViewWindow, withApp } from './electronApp'
+import { browserWindowShowing, tableViewBrowserWindow, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** The Table View Mode as the window manager sees it, or null while it is Hidden. */
@@ -29,6 +29,8 @@ test('Escape on a Fullscreen Table View window drops it to Windowed, and the Tab
     const firstMonitor = (await options.allTextContents()).find((o) => o !== 'Windowed')!
     await showTableViewWindow(dm, firstMonitor)
     await expect.poll(() => tableViewMode(app), { timeout: 20_000 }).toBe('Fullscreen')
+    // Once players see it: it is made some time before (#514).
+    await windowFor(app, 'player.html')
     // WSLg's compositor focuses a window going fullscreen whatever the app asks; WSL is a testing setup only (ADR 0007).
     if (!process.env.WSL_DISTRO_NAME) expect(await focusedPage(app)).toContain('dm.html')
 

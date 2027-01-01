@@ -121,6 +121,23 @@ turns, with no other build or test running; a round in which one did run was thr
 - Tried and left out: preparing every file of the DM View by name, not just the first, which was slower than that in each of 6 rounds
   (an earlier run, in which other work may have run beside it).
 
+## Show until the Table View window is visible (#514)
+
+Measured on 2027-01-01 on the same Windows PC, `5c0a0e2b` against the same with #514: a Sent Map of 5504×3072 (17 MB), old and new in turn, 4 starts of
+each with 3 Shows Windowed (1280×720) and 3 Fullscreen (2560×1440). Median, and the range, in ms:
+
+| | | Before | After |
+|---|---|---|---|
+| Windowed | the window is visible | 125 (120 to 135), black | 493 (443 to 590), with its Map |
+| | its Map is on it | 430 (400 to 474) | the same moment |
+| Fullscreen | the window is visible | 129 (114 to 166), black | 561 (469 to 584), with its Map |
+| | its Map is on it | 450 (413 to 538) | the same moment |
+
+- So players see the Map 60 to 110 ms later than before, and nothing before it. About 40 to 50 ms of that is the picture being handed over.
+- **An invisible window gets one frame a second**, after its first few. Waiting for two of them took 1.1 to 1.9 s, and `backgroundThrottling: false` did not
+  help. Taking a picture (`capturePage`) has the page begin a frame at once, but that picture is the one of before, 8 of 8 times on Windows and Linux. So main
+  takes them until the page begins its third frame: 20 to 49 ms, and the new picture 9 of 9 times (`handOver` in `src/main/tableViewWindow.ts`).
+
 ## Summary
 
 The app itself starts in about 1.4 s, even with a 19 MB Map. The long waits come from **how it is started**: every way the
@@ -150,7 +167,8 @@ npm run measure:start -- start --starts 15                   # only npm start, 1
 ```
 
 It starts the app in each way in turn and prints the median and the spread of the time from the start command, `npm` included, until the DM
-View has drawn the first frame with every Map Piece of the open Map in it. Close the app and heavy programs first, and leave the computer alone:
+View has drawn the first frame with every Map Piece of the open Map in it. A second later the app shows the Table View window by itself, and a second table
+has the time from that Show until the window is visible, which is when it has its Map (#514). If nothing was Sent yet, Show is not timed. Close the app and heavy programs first, and leave the computer alone:
 the app's windows come and go. `--hidden` starts it on a screen nobody sees, as the e2e tests do.
 
 - **It uses a copy of your last Project**, Library, settings and Notes folder, in a temporary folder that is gone afterwards. Your own files are

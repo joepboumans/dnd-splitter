@@ -15,6 +15,8 @@ export interface StartTimes {
   name: string
   /** From the start command until the Map was drawn, in ms, in the order measured. */
   times: number[]
+  /** From Show until players saw the Table View window, in ms, in the order measured; none when nothing of the Project was Sent. */
+  shows: number[]
   /** How many starts crashed or took too long. */
   failed: number
 }
@@ -35,6 +37,8 @@ export function measureStarts(options: {
   print: (line: string) => void
   /** How long a start gets until its Map is drawn. */
   limitMs?: number
+  /** How long the Table View window then gets to appear. */
+  showLimitMs?: number
   /** The clock that the app's times are of. */
   now?: () => number
   /** Stops the measuring: closes the app and removes the copies. */
