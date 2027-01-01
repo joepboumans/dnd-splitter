@@ -27,21 +27,27 @@ export class Updates {
     private readonly packaged = true,
   ) {}
 
-  /** The updater, loaded and set up by the first call. */
+  /** The updater, loaded and set up by the first call, or by the next one when that failed. */
   private loaded(): Promise<Updater> {
-    return (this.updater ??= this.load().then((updater) => {
-      // Never restarts by itself: the update waits for the DM to quit or pick Restart now.
-      updater.autoDownload = true
-      updater.autoInstallOnAppQuit = true
-      updater.allowPrerelease = false
-      updater.on('update-downloaded', ({ version }) => {
-        this.readyVersion = version
-        this.onChange()
-      })
-      // Offline or any other failure shows nothing; the next start tries again.
-      updater.on('error', (error) => this.log('Update check failed', error))
-      return updater
+    return (this.updater ??= this.loadAndSetUp().catch((error) => {
+      this.updater = null
+      throw error
     }))
+  }
+
+  private async loadAndSetUp(): Promise<Updater> {
+    const updater = await this.load()
+    // Never restarts by itself: the update waits for the DM to quit or pick Restart now.
+    updater.autoDownload = true
+    updater.autoInstallOnAppQuit = true
+    updater.allowPrerelease = false
+    updater.on('update-downloaded', ({ version }) => {
+      this.readyVersion = version
+      this.onChange()
+    })
+    // Offline or any other failure shows nothing; the next start tries again.
+    updater.on('error', (error) => this.log('Update check failed', error))
+    return updater
   }
 
   /** Checks once at start, unless the DM turned Check for updates off. */

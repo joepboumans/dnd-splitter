@@ -60,6 +60,16 @@ describe('updates', () => {
     expect(log).toHaveBeenCalled()
   })
 
+  it('loads the updater again at the next check when it could not be loaded', async () => {
+    const { updater, load } = fakeUpdater()
+    load.mockRejectedValueOnce(new Error('EMFILE: too many open files'))
+    const updates = new Updates(load, () => {}, () => {}, '1.2.0')
+
+    expect(await updates.check()).toEqual({ found: 'failed' })
+    expect(await updates.check()).toEqual({ found: 'none', version: '1.2.0' })
+    expect(updater.checkForUpdates).toHaveBeenCalledOnce()
+  })
+
   it('shows no notice when the check fails, such as offline, and only logs it', async () => {
     const { updater, events, load } = fakeUpdater()
     updater.checkForUpdates.mockRejectedValue(new Error('net::ERR_INTERNET_DISCONNECTED'))
