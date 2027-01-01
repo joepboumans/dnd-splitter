@@ -63,7 +63,7 @@ export const onScreen = (page: Page, points: { x: number; y: number }[]) =>
 
 /** A screenshot of `page` that has every change made so far: its Map is drawn less often than the page (#455). */
 async function drawnScreenshot(page: Page, options?: Parameters<Page['screenshot']>[0]): Promise<Buffer> {
-  await page.evaluate(() => window.__mapDrawn?.())
+  await page.evaluate(() => window.__changesDrawn?.())
   return page.screenshot(options)
 }
 

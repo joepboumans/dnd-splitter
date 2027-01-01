@@ -17,7 +17,7 @@ interface Clip { x: number; y: number; width: number; height: number }
 async function painted(app: ElectronApplication, page: 'dm.html' | 'player.html'): Promise<string> {
   // Drawn, and that frame handed over to be painted: the second frame after it starts once it was.
   await app.windows().find((w) => w.url().includes(page))!.evaluate(async () => {
-    await window.__mapDrawn!()
+    await window.__changesDrawn!()
     for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done))
   })
   return app.evaluate(async ({ BrowserWindow }, page) => {

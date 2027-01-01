@@ -318,7 +318,7 @@ export class MapView {
     if (this.zoomTimer !== null) clearTimeout(this.zoomTimer)
     this.noSecondClick()
     delete window.__dmMapSettled
-    delete window.__mapDrawn
+    delete window.__changesDrawn
     this.readout.remove()
     this.rulerRemove.remove()
     this.tool.cancel()

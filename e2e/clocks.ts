@@ -62,8 +62,8 @@ export const ringClock = (windows: Page[], at: number | 'now' | null) =>
           layer.turnRings = () => {}
         }
         // A frame may be on its way to the screen.
-        await window.__mapDrawn!()
-        await window.__mapDrawn!()
+        await window.__changesDrawn!()
+        await window.__changesDrawn!()
       }, at),
     ),
   )
@@ -89,6 +89,6 @@ export const mistClock = (page: Page, at: number | null) =>
         mist.draw = (renderer) => (draw.call(mist, renderer, at), drawn())
       })
       // The frame the mist was drawn for.
-      await window.__mapDrawn!()
+      await window.__changesDrawn!()
     }
   }, at)
