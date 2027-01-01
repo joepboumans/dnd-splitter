@@ -101,7 +101,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'General',
     rows: [
-      { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing mid-drag, between calibration clicks, in a field or with a dialog, Settings or File open (with the Fog Edge and Backdrop menu open it Sends)' },
+      { keys: 'Enter', action: 'Send, like "Send to table" in the Send box at the bottom right of the Map (point at its count to read what is unsent). While drawing a Polygon with 3+ corners it finishes the Polygon instead, and while drawing a Path it moves the Token along it; does nothing while the Table View window is hidden, mid-drag, between calibration clicks, in a field or with a dialog, Settings or File open (with the Fog Edge and Backdrop menu open it Sends)' },
       { keys: 'Ctrl+Z', action: 'Undo, like the first button in the Hotbar at the bottom of the Map (prep edits, combat tracker changes and Revert; never a reveal). While drawing a Path it takes back the last waypoint. In a text field it first undoes your typing in that field, back to what it held when you clicked in' },
       { keys: 'Ctrl+Shift+Z / Ctrl+Y', action: 'Redo, like the button beside it (in a text field, its typing first)' },
       { keys: 'Esc', action: 'Close an open menu or pop-over (such as a Map tab’s menu, the Effect Markers menu, a Turn box line’s full text or a spell in a PC’s Combat options) and nothing else. Otherwise cancel the current draft, leave an Effect Marker tool, the Ping or Ruler tool, Place Token, Place Area, Map Pieces or Calibrate for Select (Place Area for a Spell placed from the Vault, Search all or a PC’s Combat options goes back to the tool used before, leaving an open spell there open) or Pin on Map, clear calibration clicks and the selection (the Turn box takes the place of the Details again during Combat). With Settings, File or the Fog Edge and Backdrop menu open it closes only that. Mid-drag on an Effect Marker or the Ruler it puts it back in the Table View window. With the Ruler selected it removes the Ruler; with nothing else to do it closes the Reading window (never one that is kept open), then the Vault, then On this Map, then removes an unselected Ruler. Unsaved edits are asked about first' },
@@ -335,6 +335,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [],
     notes: [
       'Players never interact with it; everything is done on the DM View.',
+      'While nothing was Sent yet, Show and Send in the Send box opens it with the Map you have open. After that, Show Table View there opens it with the last Send. Show Table View in Settings never Sends, so before the first Send it opens a black window.',
       'Apart from what is live (Effect Markers, Pings, the Ruler and Combat), it only changes on Send. Revert puts the DM View back to what players see.',
       'Esc on a Fullscreen Table View window drops it to Windowed; pick the Table Display again in Settings, Table View, to put it back.',
     ],
@@ -1213,6 +1214,7 @@ export function App() {
                     onSend={send}
                     onRevert={() => void revertToPlayers()}
                     onShowTableViewWindow={() => void api.showTableViewWindow()}
+                    onShowAndSend={() => void api.showAndSend().then(report)}
                     onZoom={(zoom) => dispatch({ type: 'zoomTableViewRect', zoom })}
                   />
                 </div>}

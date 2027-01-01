@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { openTableViewSettings } from './dmPanels'
+import { openTableViewSettings, sendBox } from './dmPanels'
 import { showTableViewWindow, tableViewBrowserWindow, unsent, windowFor, withApp } from './electronApp'
 import { failMapImages, holdMapImages } from './heldImages'
 import { dispatch, hex, is, onScreen } from './pixels'
@@ -47,10 +47,10 @@ interface Seen {
 
 /**
  * From now on takes those pictures of every window that becomes visible. Returns a wait for the next window's, and how many became
- * visible so far.
+ * visible so far. Twelve pictures take about half a second: without a Map in the first ones, it comes in the next.
  */
-async function watchWindows(app: ElectronApplication) {
-  await app.evaluate(({ app }) => {
+async function watchWindows(app: ElectronApplication, howMany = 12) {
+  await app.evaluate(({ app }, howMany) => {
     // A test waits for a window before there is one, and main keeps what it waits for: polling between the pictures, which are large,
     // now and then lost its answer.
     const tell: ((seen: Seen) => void)[] = []
@@ -63,15 +63,14 @@ async function watchWindows(app: ElectronApplication) {
         const tookMs = Date.now() - made
         const at = windows.count++
         const pictures = []
-        // About half a second: without a Map in the first ones, it comes in the next.
-        for (let n = 0; n < 12 && !win.isDestroyed(); n++) {
+        for (let n = 0; n < howMany && !win.isDestroyed(); n++) {
           pictures.push(await win.webContents.capturePage())
           await new Promise((done) => setTimeout(done, 20))
         }
         tell[at]({ pictures: pictures.map((picture) => picture.toPNG().toString('base64')), tookMs })
       })
     })
-  })
+  }, howMany)
   type Watched = { windows: { seen: Promise<Seen>[]; count: number } }
   let taken = 0
   return {
@@ -240,7 +239,8 @@ test('with nothing Sent yet Show Table View opens it black, and so does another 
     }
     await showTableViewWindow(dm)
     await black()
-    // The DM can Send now, and hides it again.
+    // Settings Sent nothing (#518). The DM can Send now, and hides it again.
+    await expect(unsent(dm)).toHaveText('3 Unsent Changes')
     await dispatch(dm, { type: 'send' })
     await dm.evaluate(() => window.dndSplitter.hideTableViewWindow())
 
@@ -250,4 +250,76 @@ test('with nothing Sent yet Show Table View opens it black, and so does another 
     expect(await windows.count()).toBe(1)
     await dm.evaluate(() => window.dndSplitter.newProject())
     await black()
+  }))
+
+/** Has every Send fail from now on, as when the computer runs out of memory for what players get; the returned function ends that. */
+async function failSends(app: ElectronApplication) {
+  await app.evaluate(() => {
+    const copy = globalThis.structuredClone
+    const fails = () => {
+      throw new Error('Out of memory')
+    }
+    Object.assign(globalThis, { structuredClone: fails, sendsWork: () => void (globalThis.structuredClone = copy) })
+  })
+  return () => app.evaluate(() => (globalThis as unknown as { sendsWork: () => void }).sendsWork())
+}
+
+test('Show and Send opens the Table View window with the Map in its first picture, where Show Table View would, until something was Sent (#518)', () =>
+  withApp(async (app, dm) => {
+    await dungeon(dm)
+    const windows = await watchWindows(app, 3)
+    const button = (name: string) => sendBox(dm).getByRole('button', { name, exact: true })
+    const pickDisplay = async (mode: 'Windowed' | 'Fullscreen') => {
+      const tableDisplay = (await openTableViewSettings(dm)).getByLabel('Table Display')
+      const monitor = (await tableDisplay.locator('option').allTextContents()).find((o) => o !== 'Windowed')!
+      await tableDisplay.selectOption({ label: mode === 'Windowed' ? mode : monitor })
+      await dm.keyboard.press('Escape')
+    }
+    /** Presses Show and Send: the window's first pictures have the Map, with the Crypt under Fog as in any other Send. */
+    const showAndSend = async (mode: 'Windowed' | 'Fullscreen') => {
+      await button('Show and Send').click()
+      const seen = await windows.next()
+      saveFirst(seen, `Show and Send, ${mode}`)
+      expect(await places(app, dm, seen), mode).toEqual(['Map, Fog', 'Map, Fog', 'Map, Fog'])
+      expect(await (await tableViewBrowserWindow(app)).evaluate((w) => w!.isFullScreen())).toBe(mode === 'Fullscreen')
+      await expect(unsent(dm)).toHaveText('Players see everything')
+    }
+
+    await pickDisplay('Windowed')
+    // Enter does nothing, also with the button focused. A Send that fails opens no window, and says why.
+    await button('Show and Send').focus()
+    await dm.keyboard.press('Enter')
+    const sendsWork = await failSends(app)
+    await button('Show and Send').click()
+    await expect(dm.getByRole('alert')).toHaveText('Out of memory')
+    await sendsWork()
+    await expect(button('Show and Send')).toBeVisible()
+    await expect(unsent(dm)).toHaveText('3 Unsent Changes')
+    expect(await (await tableViewBrowserWindow(app)).evaluate((w) => !!w)).toBe(false)
+    await showAndSend('Windowed')
+
+    // Now there is a last Send to show, also with a Map open that was never Sent.
+    await dm.evaluate(() => window.dndSplitter.hideTableViewWindow())
+    await expect(button('Show Table View')).toBeVisible()
+    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Tower' }), [...solidPng(700, 700, TOWER)])
+    await expect(unsent(dm)).toHaveText('1 Unsent Change')
+    await expect(button('Show Table View')).toBeVisible()
+    await dm.getByRole('tab', { name: 'Dungeon', exact: true }).click()
+
+    // Another Project, opened with the window hidden: players have seen nothing of it, whatever it was saved with.
+    await app.evaluate(({ app, dialog }) => {
+      const path = `${app.getPath('userData')}/Dungeon.dndsplit`
+      Object.assign(dialog, { showSaveDialog: async () => ({ canceled: false, filePath: path }), showOpenDialog: async () => ({ canceled: false, filePaths: [path] }) })
+    })
+    await dm.evaluate(async () => {
+      await window.dndSplitter.saveProjectAs()
+      await window.dndSplitter.newProject()
+    })
+    await expect(sendBox(dm)).toHaveText('Nothing to Send yet')
+    await dm.evaluate(() => window.dndSplitter.openProject())
+    await expect(button('Show and Send')).toBeVisible()
+
+    await pickDisplay('Fullscreen')
+    await showAndSend('Fullscreen')
+    expect(await windows.count()).toBe(2)
   }))
