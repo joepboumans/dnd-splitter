@@ -29,8 +29,8 @@ kept out of `PrepState` (image bytes, Reveal State, the last Send) is never undo
 - Out: `dmModel()` and `playerModel()` (null while the Table View window is black); `save()` and `Session.load()`.
 - `SessionContext` is what the area files may use of Session.
 
-Citations: `src/core/session/index.ts:105`, `:126`, `:253`, `:402`, `:419`, `:479`, `:522`, `:590`, `:855`, `:1268`,
-`:1356`; `src/core/session/state.ts:203`, `:334`; `src/core/types.ts:184` (`Command`), `:912`, `:992` (the models).
+Citations: `src/core/session/index.ts:106`, `:127`, `:254`, `:403`, `:420`, `:480`, `:523`, `:591`, `:861`, `:1274`,
+`:1362`; `src/core/session/state.ts:203`, `:334`; `src/core/types.ts:184` (`Command`), `:915`, `:995` (the models).
 
 ## Connected to
 
@@ -41,7 +41,7 @@ Citations: `src/core/session/index.ts:105`, `:126`, `:253`, `:402`, `:419`, `:47
 
 ## If you change this
 
-- **Hits:** `src/core/types.ts` (`Command`, both models), `COMMAND_TRAITS`, the IPC handler in `src/main/index.ts:384`,
+- **Hits:** `src/core/types.ts` (`Command`, both models), `COMMAND_TRAITS`, the IPC handler in `src/main/index.ts:387`,
   `src/core/session.test.ts` and the `*Session.test.ts` files, [Project file](project-file.md) when state that is
   saved changes shape.
 - **Does not hit:** the renderers' drawing code, unless a model changes shape; `src/main/projectStore.ts` (it saves

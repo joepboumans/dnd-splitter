@@ -30,10 +30,10 @@ file, so nothing is lost. Opening another Project blacks out the Table View wind
    `src/main/projectStore.ts:23`).
 2. `saveNow` → `writeFileAtomic(savePath(), session.save())`; `savePath` makes a recovery file when there is no path
    (`src/main/index.ts:75`, `:91`; `src/main/projectStore.ts:7`).
-   A change of the DM View's windows (`dm:arrange-windows`, #401) schedules a save without a broadcast (`src/main/index.ts:401`, `:405`).
-3. `Session.save` keeps only images still in use → `writeProjectFile` (`src/core/session/index.ts:522`).
+   A change of the DM View's windows (`dm:arrange-windows`, #401) schedules a save without a broadcast (`src/main/index.ts:404`, `:408`).
+3. `Session.save` keeps only images still in use → `writeProjectFile` (`src/core/session/index.ts:523`).
 4. Open: dialog → `Session.load` → `blackOutTableViewWindow` → [Library intake](library-import.md) → `replaceSession`
-   (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:484`, `:167`).
+   (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:487`, `:170`).
 5. `readProjectFile` refuses newer formats and runs `MIGRATIONS` (`src/core/projectFile.ts:316`, `:258`).
 6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:1109`); quit: `autosaver.flush()` (`:1154`).
 

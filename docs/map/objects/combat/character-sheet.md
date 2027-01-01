@@ -81,9 +81,9 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 
 Citations: `src/core/characterSheet.ts:88`, `:157`, `:160`, `:166`, `:175`, `:186`, `:191`, `:199`; `src/core/combatOptions.ts:56`, `:97`, `:116`, `:123`, `:128`, `:149`, `:163`, `:173`;
 `src/core/sheetTracking.ts:7`, `:49`, `:59`, `:80`, `:96`, `:104`, `:111`, `:128`, `:141`; `src/core/types.ts:163`;
-`src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:606`; `src/main/characterSheetFiles.ts:14`, `:36`,
+`src/core/session/combat.ts:280`, `:286`, `:291`, `:296`, `:301`, `:758`; `src/core/session/index.ts:607`; `src/main/characterSheetFiles.ts:14`, `:36`,
 `:43`, `:51`, `:56`; `src/main/characterSheetReader.ts:9`, `:14`, `:161`, `:169`; `src/main/characterSheetSpells.ts:52`, `:85`, `:166`, `:287`;
-`src/main/index.ts:386`, `:1022`; `src/renderer/src/dm/App.tsx:509`; `src/renderer/src/dm/Details.tsx:70`, `:240`;
+`src/main/index.ts:389`, `:1025`; `src/renderer/src/dm/App.tsx:509`; `src/renderer/src/dm/Details.tsx:70`, `:240`;
 `src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;
 `src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:20`; `src/renderer/src/dm/RestButtons.tsx:12`.
 

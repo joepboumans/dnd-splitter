@@ -149,6 +149,8 @@ Any other failure is real.
   and 21 of 36 after: always at its first step, "5 cards on the left edge". It may look before the Strip has moved to that edge; not checked
 - `tableViewAppears.spec.ts`: "the Table View window appears Fullscreen with its Map and Fog on it…", once on Windows with 4 apps at once (#518): the app
   hung until the test's 60 seconds were over. 42 other runs of it passed, and 34 of 34 before #518; cause unknown
+- `tableViewAppears.spec.ts`: "while the next window loads players keep the one they have…", once on Windows with 4 apps at once (#517), 8 of 8 after
+  it: "Resulting promise was garbage collected". While main takes large pictures of a window, it now and then loses its answer to a test
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and

@@ -27,7 +27,7 @@ normal window. Table Scale needs the panel's real pixels, so Electron's scaled s
 - Identify: `identifyDisplays` (`src/main/identify.ts`) numbers each screen.
 - Choice saved in settings as `playerDisplayId` (a stored key, so it keeps its old name), never in a Project.
 
-Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:435`, `:1057`; `src/main/tableViewWindow.ts:55`, `:57`, `:113`.
+Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:438`, `:1060`; `src/main/tableViewWindow.ts:55`, `:57`, `:113`.
 
 ## Connected to
 
@@ -40,7 +40,7 @@ Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `
 
 - **Hits:** `src/main/displays.test.ts`, the display picker in the DM View, `e2e/tableView.spec.ts`.
 - **Does not hit:** core rules. It does reach the saved Project: a new resolution dispatches `setDisplay`, and
-  `SavedState.display` is saved (`src/main/index.ts:256`).
+  `SavedState.display` is saved (`src/main/index.ts:259`).
 
 ## Surfaces
 

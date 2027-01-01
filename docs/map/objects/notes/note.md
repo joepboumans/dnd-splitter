@@ -66,7 +66,7 @@ Moving a file rewrites the links to it in every Note; an imported Note the DM di
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:19`, `:23`, `:30`, `:40`, `:91`, `:159`, `:185`, `:208`; `src/core/session/state.ts:292`;
-`src/core/session/index.ts:1094`; `src/main/index.ts:432`, `:725`, `:735`, `:782`, `:799`.
+`src/core/session/index.ts:1100`; `src/main/index.ts:435`, `:728`, `:738`, `:785`, `:802`.
 
 ## Connected to
 

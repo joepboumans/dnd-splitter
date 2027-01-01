@@ -13,7 +13,7 @@ import type { EditedSpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
 import type { WindowArrangement } from '../core/windowArrangement'
-import type { Command, CommandResult, DmViewModel, TableViewWindowModel } from '../core/types'
+import type { Command, CommandResult, DmViewModel, MapPieceImage, TableViewWindowModel } from '../core/types'
 
 /** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
 export interface NoteEntry {
@@ -411,6 +411,8 @@ export interface DndSplitterApi {
    * whether players see it now; false when a newer model is on its way, which then has to be told of too.
    */
   playerModelDrawn(number: number): Promise<boolean>
+  /** The images of the open Map, to load ahead so that a Send shows it at once (#517). All the window is told of a Map before its Send. */
+  onLoadAhead(listener: (images: MapPieceImage[]) => void): () => void
   /** The Theme in use (#422): once the window is ready, before its first model, and at every change; apart from Send. */
   onTheme(listener: (theme: Theme) => void): () => void
   /** Asks the main process to send the current models again. */
@@ -488,6 +490,7 @@ export const IPC = {
   dmModel: 'model:dm',
   playerModel: 'model:player',
   playerModelDrawn: 'model:player-drawn',
+  loadAhead: 'map:load-ahead',
   theme: 'app:theme',
   status: 'app:status',
   mapImage: 'map:image',

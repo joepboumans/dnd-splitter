@@ -128,7 +128,10 @@ function broadcast() {
 
 /** `dragging`: only what follows the DM's pointer changed. */
 function sendPlayerModel({ dragging = false } = {}) {
-  if (tableViewWindow.shown) tableViewWindow.sendModel(session.playerModel(), settings.animations, { dragging })
+  if (!tableViewWindow.shown) return
+  // Before the model, so that an image both name is not freed in between.
+  if (!dragging) tableViewWindow.send(IPC.loadAhead, session.openMapImages())
+  tableViewWindow.sendModel(session.playerModel(), settings.animations, { dragging })
 }
 
 /** The Table View window's own channel for the Theme (#422): never part of the Project or of what is Sent. */
