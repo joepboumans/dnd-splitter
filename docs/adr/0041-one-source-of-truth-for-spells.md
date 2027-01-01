@@ -26,6 +26,11 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
 
 - "1 a", "Act" and "1 action" are the same casting time; "Conc, 1 min" is "Up to 1 minute" with concentration. One module
   (`src/core/spellWording.ts`) reads the words of the sheets of both editions, 5etools, Open5e and the app, and gives the app's own.
+- What a sheet adds to a wording is no difference: that a spell can be dismissed ("8 h (D)", "8 hours (dismiss as 1 action)"), what a bonus
+  action or reaction is taken on, or that it lasts longer from a higher slot ("1 h + 1 h/SL"). On a metric sheet 1.5 km is 1 mile.
+- **Concentration that is not ticked in the Library is not said**, for a Spell made by hand may lack it. So beside a sheet that says "Conc" it is no
+  difference, filling in ticks it, and the PC's version takes concentration when either says so. In a bulk import it is a
+  difference, as before.
 - Words it cannot read stay as written and equal only themselves. It does not guess: a save "C/D" may be Con or Cha, so it stays "C/D".
 - The text never makes a difference between a sheet and the Library: one has a line and the other the full rules, so they nearly
   always differ.

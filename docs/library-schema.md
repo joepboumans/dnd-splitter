@@ -120,7 +120,7 @@ show the Source "SRD 5.1 (built-in)". Editing a built-in Spell there adds a Libr
 | `damageType` | no | A 5e damage type such as `"fire"`, which picks the marker colour. |
 | `duration` | no | Written like a spell's, such as `"Up to 1 minute"`; instantaneous when left out. |
 | `text` | no | Free text shown with the search result. |
-| `concentration` | no | `true` when the Spell needs Concentration; left out means no. |
+| `concentration` | no | `true` when the Spell needs Concentration. Left out or `false` means no, but for a PC whose Character Sheet says it does (ADR-0041). |
 | `texture` | no | The Spell's own [Marker Texture](#marker-textures), built-in or an upload, or `{ "default": true }` once the DM put it back to From damage type; left out when it never had one. Both draw its damage type's. |
 | `source` | no | Where it came from, book first, such as `"XPHB · p. 274"` or `"SRD 5.2 · CC-BY-4.0, via Open5e"` (ADR-0028); left out for the DM's own. The Spell search matches it too. |
 

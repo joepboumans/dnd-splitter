@@ -5,7 +5,7 @@ import { damageTypeIn, spellCatalogue, type CatalogueSpell } from './areaEffects
 import { characterName, fullSpellName, lettersOf, type CharacterSheet, type KnownSheetSpell, type SheetSpell, type SpellTexts } from './characterSheet'
 import { changeSpells, parseLibrary, type ClashChoice, type Spell, type SpellChange } from './library'
 import { areaInSheetWords } from './sheetSpellArea'
-import { baseVersions, differences, mostAgreeing, spellMatcher } from './sheetSpellMatch'
+import { baseVersions, differsInLibrary, mostAgreeing, spellMatcher } from './sheetSpellMatch'
 import { answerAbout, asked, sameAsked, withSpellAnswers, type Asked, type SpellAnswer, type SpellChoice } from './spellAnswers'
 import type { SpellFields } from './spellDraft'
 import { fillsIn, type Fillable } from './spellFill'
@@ -98,7 +98,7 @@ export function sheetSpellQuestions(sheet: CharacterSheet, texts: SpellTexts, li
       if (spell) offers.push({ id, kind: 'new', library, spell, filled: [], asks: group.map(({ asks }) => asks) })
       continue
     }
-    const same = group.filter(({ base }) => !differences(library, base).length)
+    const same = group.filter(({ base }) => !differsInLibrary(library, base).length)
     const filling = fillingOf(library, same, textOf(same))
     const filled = Object.keys(filling) as (keyof Fillable)[]
     if (filled.length) offers.push({ id, kind: 'fillIn', library, spell: { ...fieldsOf(library, source), ...filling }, filled, asks: same.map(({ asks }) => asks) })
@@ -111,11 +111,11 @@ export function sheetSpellQuestions(sheet: CharacterSheet, texts: SpellTexts, li
           id: `${id}:${clashes.length}`,
           library,
           sheet: { name: library.name, ...inAppWords(base), ...(text && { text }), source },
-          differs: differences(library, base),
+          differs: differsInLibrary(library, base),
           asks: [asks],
           others: all.filter((row) => row.library === library).flatMap((row) => {
             const before = answerOf(row)
-            const follows = before ? before.answer !== 'skip' : !differences(library, row.base).length
+            const follows = before ? before.answer !== 'skip' : !differsInLibrary(library, row.base).length
             return follows ? [{ ...row.asks, ...(before?.own && { own: before.own }) }] : []
           }),
         })
@@ -130,7 +130,7 @@ export function sheetSpellQuestions(sheet: CharacterSheet, texts: SpellTexts, li
 function fillingOf(spell: WrittenDetails & Pick<Spell, 'text'>, rows: Row[], text: string | undefined): Fillable {
   return rows.reduce<Fillable>((filling, { base }) => {
     const filled = { ...spell, ...filling }
-    return differences(filled, base).length ? filling : { ...filling, ...fillsIn(filled, { ...base, text }) }
+    return differsInLibrary(filled, base).length ? filling : { ...filling, ...fillsIn(filled, { ...base, text }) }
   }, {})
 }
 
@@ -184,7 +184,7 @@ export function answerSheetSpells(json: string, { offers, clashes }: SheetSpellQ
   /** Of which details the Library, as it is now, says something else: the Spell of that name that `said` agrees with most, as `spellMatcher` has it. */
   const differsNow = (said: WrittenDetails, of: string) => {
     const spell = catalogue.find(({ id }) => id === (now.get(of) ?? of))
-    return spell ? differences(said, mostAgreeing(catalogue.filter(({ name }) => lettersOf(name) === lettersOf(spell.name)), said)) : []
+    return spell ? differsInLibrary(mostAgreeing(catalogue.filter(({ name }) => lettersOf(name) === lettersOf(spell.name)), said), said) : []
   }
   /** Those are the PC's own. After a no there are some when another source's version replaced the Library's. */
   const answer = (asks: Asked[], choice: SpellChoice, of: string): SpellAnswer[] =>
@@ -195,7 +195,7 @@ export function answerSheetSpells(json: string, { offers, clashes }: SheetSpellQ
   /** What a Replace takes away from the PC's other rows becomes their own; where the PC followed what the DM wrote in the Library, it still does. */
   const leftAsIs = ({ library, others }: SpellClash): SpellAnswer[] =>
     others.filter((about) => !answeredHere(about)).flatMap(({ own: before = [], ...about }) => {
-      const followed = differences(about.said, library).filter((detail) => !before.includes(detail))
+      const followed = differsInLibrary(library, about.said).filter((detail) => !before.includes(detail))
       const own = differsNow(about.said, library.id).filter((detail) => !followed.includes(detail))
       return own.length ? [{ ...about, answer: 'keepBoth', own }] : []
     })

@@ -4,7 +4,7 @@ import { hasArea, spellCatalogue, type CatalogueSpell, type WithArea } from './a
 import { fullSpellName, withoutRitual, type CharacterSheetData, type SheetSpell, type SheetSpellBase } from './characterSheet'
 import type { Spell } from './library'
 import type { SheetTracking } from './sheetTracking'
-import { baseVersions, differences, rowDetails, spellMatcher } from './sheetSpellMatch'
+import { baseVersions, differences, differsInLibrary, rowDetails, spellMatcher } from './sheetSpellMatch'
 import { answerAbout } from './spellAnswers'
 import { inAppWords, SPELL_DETAILS, type SpellDetail, type SpellDetails } from './spellWording'
 
@@ -55,7 +55,7 @@ export function pcSpells({ data }: { data: Pick<CharacterSheetData, 'spells'> },
     const spell = match(row, base)
     const ofPc = inAppWords(rowDetails(row))
     // What the DM kept is no longer the PC's own once the Library says the same.
-    const kept = spell && differences(rowDetails(row), spell).filter((detail) => answerAbout(row, base, tracking?.spellAnswers)?.own?.includes(detail))
+    const kept = spell && differsInLibrary(spell, rowDetails(row)).filter((detail) => answerAbout(row, base, tracking?.spellAnswers)?.own?.includes(detail))
     const own = wholeCells([...differences(rowDetails(row), base), ...(kept ?? [])])
     const features = row.changedBy ?? []
     const named = (detail: SpellDetail) => features.filter(({ details }) => details.some((cell) => cell === CELL[detail])).map(({ feature }) => feature)
@@ -78,10 +78,10 @@ export function pcSpells({ data }: { data: Pick<CharacterSheetData, 'spells'> },
 
 const only = (details: SpellDetails, wanted: readonly SpellDetail[]): SpellDetails => Object.fromEntries(Object.entries(details).filter(([detail]) => wanted.includes(detail as SpellDetail)))
 
-/** What the Library's Spell says, in the words it has there. */
+/** What the Library's Spell says, in the words it has there. Its concentration only when it takes any: not ticked is not said. */
 function libraryDetails(spell: Spell): SpellDetails {
-  const read = inAppWords(spell)
-  return Object.fromEntries(Object.entries(read).map(([detail, value]) => [detail, detail === 'concentration' ? value : spell[detail as SpellDetail]]))
+  const { concentration, ...read } = inAppWords(spell)
+  return { ...Object.fromEntries(Object.keys(read).map((detail) => [detail, spell[detail as SpellDetail]])), ...(concentration && { concentration }) }
 }
 
 /** Whether two texts differ at most in numbers, dice and what is added to them: "1d10 Fire dmg" and "2d10+3 Fire dmg". */

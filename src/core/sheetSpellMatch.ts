@@ -2,7 +2,7 @@
 // with, and that Place places. Pure.
 import { fullSpellName, lettersOf, withoutRitual, type KnownSheetSpell, type SheetSpell, type SheetSpells } from './characterSheet'
 import type { Spell } from './library'
-import { sameDetail, SPELL_DETAILS, type SpellDetail, type WrittenDetails } from './spellWording'
+import { inAppWords, sameDetail, SPELL_DETAILS, type SpellDetail, type WrittenDetails } from './spellWording'
 
 /** What a sheet spell's row says of it, in the sheet's words. */
 export const rowDetails = ({ level, time, range, save, duration }: SheetSpell): WrittenDetails => ({ level, castingTime: time, range, save, duration })
@@ -27,6 +27,15 @@ export function baseVersions({ known, canPrepare }: SheetSpells): (spell: SheetS
 
 /** The details of which two say something else, each in any words; one that either leaves blank is no difference. */
 export const differences = (a: WrittenDetails, b: WrittenDetails): SpellDetail[] => SPELL_DETAILS.filter((detail) => sameDetail(detail, a, b) === false)
+
+/**
+ * Whether a Library Spell says the same of `detail` as a sheet does; null when one of them leaves it blank. Concentration that is not ticked
+ * is not said, for the DM may have left it so: then the sheet's counts (ADR-0041).
+ */
+const sameInLibrary = (detail: SpellDetail, spell: WrittenDetails, says: WrittenDetails) => (detail === 'concentration' && !inAppWords(spell).concentration ? null : sameDetail(detail, spell, says))
+
+/** The details of which a Library Spell says something else than a sheet does. */
+export const differsInLibrary = (spell: WrittenDetails, says: WrittenDetails): SpellDetail[] => SPELL_DETAILS.filter((detail) => sameInLibrary(detail, spell, says) === false)
 
 /**
  * Finds the Spell a sheet spell is among `catalogue` (`spellCatalogue`, or `placeableSpells` for the one to place): with its key as
@@ -56,7 +65,7 @@ export function spellMatcher<T extends Spell>(catalogue: readonly T[]): (spell: 
 /** The first of those that agree most with `says`. */
 export function mostAgreeing<T extends Spell>(spells: readonly T[], says: WrittenDetails): T {
   const scored = spells.map((spell) => {
-    const details = SPELL_DETAILS.map((detail) => sameDetail(detail, spell, says))
+    const details = SPELL_DETAILS.map((detail) => sameInLibrary(detail, spell, says))
     return { spell, same: details.filter((same) => same === true).length, other: details.filter((same) => same === false).length }
   })
   return scored.reduce((best, next) => (next.same > best.same || (next.same === best.same && next.other < best.other) ? next : best)).spell

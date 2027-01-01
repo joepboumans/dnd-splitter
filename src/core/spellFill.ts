@@ -16,11 +16,12 @@ export function sameWhereBothSay(a: WrittenDetails, b: WrittenDetails): boolean 
 
 /**
  * What `from`, in anyone's words, has that `spell` leaves blank, in the app's words: put over the Spell as it is written, it fills
- * it in. Empty when that is nothing. A blank duration means instantaneous and a blank concentration none, so that much is nothing new.
+ * it in. Empty when that is nothing. Concentration that is not ticked is blank. A blank duration means instantaneous and a blank concentration
+ * none, so that much is nothing new.
  */
 export function fillsIn(spell: WrittenDetails & Pick<Spell, 'text'>, from: WrittenDetails & Pick<Spell, 'text'>): Fillable {
   const [has, told] = [inAppWords(spell), inAppWords(from)]
-  const nothingNew = (detail: keyof SpellDetails) => has[detail] !== undefined || told[detail] === undefined || told[detail] === false || (detail === 'duration' && told.duration === 'Instantaneous')
+  const nothingNew = (detail: keyof SpellDetails) => (has[detail] !== undefined && has[detail] !== false) || told[detail] === undefined || told[detail] === false || (detail === 'duration' && told.duration === 'Instantaneous')
   const text = from.text?.trim()
   return {
     ...Object.fromEntries(SPELL_DETAILS.filter((detail) => !nothingNew(detail)).map((detail) => [detail, told[detail]])),

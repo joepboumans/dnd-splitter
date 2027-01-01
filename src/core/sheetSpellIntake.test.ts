@@ -88,6 +88,20 @@ describe('what importing a sheet asks about its spells (#488)', () => {
     })
   })
 
+  it('offers to tick the concentration of a Library Spell that has it unticked: that says nothing, so it is no difference', () => {
+    const row = ashfall()
+    for (const concentration of [undefined, false]) {
+      const { questions, answered } = imported([row], { library: [ashfallInLibrary({ duration: '1 minute', concentration })] })
+      expect(questions).toMatchObject({ clashes: [], offers: [{ kind: 'fillIn', filled: ['concentration'] }] })
+      expect(answered(() => 'yes')).toMatchObject({ library: [{ duration: '1 minute', concentration: true }], again: NOTHING })
+      const no = answered(() => 'no')
+      expect(no.library).toEqual([ashfallInLibrary({ duration: '1 minute', concentration })])
+      expect(no.again).toEqual(NOTHING)
+      expect(no.version(row)).toMatchObject({ details: { duration: '1 minute', concentration: true }, changed: {} })
+    }
+    expect(imported([ashfall({ duration: '1 min' })], { library: [ashfallInLibrary()] }).questions).toMatchObject({ offers: [], clashes: [{ differs: ['concentration'] }] })
+  })
+
   it('asks the DM to resolve one that says something else, and nothing more about it', () => {
     const { questions } = imported([ashfall({ range: '90 ft' })], { library: [ashfallInLibrary({ castingTime: undefined, save: 'Con' })], texts: { ashfall: 'Ash falls.' } })
     expect(questions).toMatchObject({ offers: [], clashes: [{ library: { id: 'ashfall', range: '150 ft' }, differs: ['range', 'save'] }] })

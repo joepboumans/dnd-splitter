@@ -142,6 +142,17 @@ describe('a PC\u2019s version of a spell (#488)', () => {
       expect(placed(lance({ duration: '2 min', base: { duration: 'Concentration, up to 1 minute' } }), [ring])).toMatchObject({ durationRounds: 20 })
     })
 
+    it('takes concentration when the Library\u2019s Spell or the sheet says so, as one that is not ticked says nothing (#442)', () => {
+      const unticked = { ...ring, duration: '1 minute', concentration: undefined }
+      const row = lance({ duration: 'Conc, 1 min' })
+      for (const library of [unticked, { ...unticked, concentration: false }, { ...unticked, duration: 'Up to 1 minute', concentration: false }]) {
+        expect(placed(row, [library])).toMatchObject({ durationRounds: 10, concentration: { rounds: 10 } })
+        expect(versionOf(row, [library])).toMatchObject({ details: { duration: library.duration, concentration: true }, changed: {} })
+      }
+      expect(placed(lance({ duration: '1 min' }), [ring])).toMatchObject({ concentration: { rounds: 10 } })
+      expect(placed(lance({ duration: '1 min' }), [unticked])).not.toHaveProperty('concentration')
+    })
+
     it('takes no concentration when a feature of the PC\u2019s does away with it', () => {
       expect(placed(lance({ duration: '1 min', base: { duration: 'Concentration, up to 1 minute' } }), [ring])).not.toHaveProperty('concentration')
     })
