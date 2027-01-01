@@ -1,4 +1,4 @@
-// What the Character Sheet (CharacterSheetView.tsx) and the Combat options (CombatOptionsView.tsx) are both drawn with.
+// What the Character Sheet (CharacterSheetView.tsx) and the Combat options (CombatOptionsView.tsx) are both drawn with, and how a spell level is written.
 import type { ReactNode } from 'react'
 import type { SheetSpellSlots } from '../../../core/characterSheet'
 
@@ -7,6 +7,9 @@ export const BLANK = '–'
 
 /** A spell level: "1st", "2nd", "3rd", "4th". */
 export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`
+
+/** One spell's level in full. */
+export const levelName = (level: number) => (level === 0 ? 'Cantrip' : `${ordinal(level)} level`)
 
 /** What a line of spells starts with. */
 export const levelLabel = (level: number | null) => (level === null ? 'Level ?' : level === 0 ? 'Cantrip' : ordinal(level))

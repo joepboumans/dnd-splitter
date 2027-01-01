@@ -4,6 +4,7 @@ import { spellTitle } from '../../../core/spells'
 import { api } from '../api'
 import { firstHits, headingsOf, hitKind, placeableOf, searchNotes, type PlaceableEntry, type SearchHit, type SearchableNote } from './noteMatch'
 import { useEscape } from './dialogs'
+import { spellSummary } from './spellSearch'
 import { LibraryRefsContext } from './placeEffect'
 import type { OpenHow } from './itemWindowList'
 
@@ -146,7 +147,7 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
               onClick={(e) => pick(hit, e.shiftKey || e.ctrlKey || e.metaKey)}
             >
               <span className="note-search-name">{title}</span>
-              <span className="note-search-where muted">{'entry' in hit ? '' : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>
+              <span className="note-search-where muted">{'entry' in hit ? (hit.entry.kind === 'Spell' ? spellSummary(hit.entry.spell) : '') : hit.line !== undefined ? `:${hit.line} ${hit.text}` : hit.heading !== undefined ? `› ${hit.heading}` : folderOf(hit.path)}</span>
               <span className="note-search-kind muted">{hitKind(hit)}</span>
               {entry && (
                 <button
