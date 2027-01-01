@@ -42,7 +42,7 @@ The Library holds the base version of a spell; the PC's version is worked out fr
   (`withRecentSpell`, `MAX_RECENT_SPELLS`). The Vault window's Spells section uses them (`vaultGroups`,
   `topSpell` in `src/renderer/src/dm/vaultSections.ts`): Enter places the top one, or opens it when it has no area.
 - Shown: `spellSummary` (level, area, damage type) and `spellLines` (the other details) in `src/renderer/src/dm/spellSearch.ts` (with `spellInShort`, for one a sheet offers) say it, for its row, Search all,
-  the tooltip of both (`rowTip` in `vaultSections.ts`), a Handout (`spellSummaryForPlayers`: without "No area") and the card, `SpellCard` (`src/renderer/src/dm/SpellCard.tsx`). That only reads, so it stands anywhere: the Item window adds its buttons (`SpellDetails.tsx`), a Note's Embed
+  the tooltip of both (`rowTip` in `vaultSections.ts`), a Handout (`spellSummaryForPlayers`: without "No area") and the card, `SpellCard` (`src/renderer/src/dm/SpellCard.tsx`). That only reads, so it stands anywhere: the Item window adds its buttons (`SpellItem.tsx`), a Note's Embed
   and hover card have it as it is (`libraryCard.ts`). Its `SpellLines` takes any words, and draws a PC's version of a spell too (`PcSpellDetails.tsx`).
 - Built-ins: `SRD_SPELLS`, `spellCatalogue` (all, to list) and `placeableSpells` (those with an area, to place) in `src/core/areaEffects.ts`.
 

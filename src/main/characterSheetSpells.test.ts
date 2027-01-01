@@ -65,9 +65,9 @@ describe('readCharacterSheet: the spell rows of a 2024 sheet (#488)', () => {
       ['1: Wanders', 'muddled mind-1-d10 roll##', { range: 'Each 10 ft' }],
       ['2-6: Nothing', 'muddled mind-2-6##'],
       ['Claw', 'morvane\'s claw-2-grasping claw##'],
-      ['Abi\'s Wilting', 'abi-dalzim\'s wilting##'],
+      ['Orm\'s Wilting', 'orm-velzar\'s wilting##'],
     )
-    expect(spells.map((spell) => spell.name)).toEqual(['Muddled Mind', 'Abi\'s Wilting'])
+    expect(spells.map((spell) => spell.name)).toEqual(['Muddled Mind', 'Orm\'s Wilting'])
   })
 
   it('leaves the ending of a playtest version out of the name of a spell that is only in its memory', async () => {

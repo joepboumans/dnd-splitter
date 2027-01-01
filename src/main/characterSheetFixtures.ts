@@ -113,7 +113,7 @@ export function spellTooltip(
     `  Duration:  ${duration}`,
     '',
     text.replace(/\r(?=\S)/g, '\r   '),
-    ...(changes.length ? ['', '> > CHANGES BY FEATURES < <', 'The above original has been changed as follows:'] : []),
+    ...(changes.length ? ['', '> > CHANGES BY FEATURES < <'] : []),
     ...changes.flatMap(([feature, words]) => ['', letters(REMARKS.includes(feature) ? feature : `Changes by ${feature}`, 'bold italic'), ` \u2022 ${words}`]),
   ].join('\r')
 }
