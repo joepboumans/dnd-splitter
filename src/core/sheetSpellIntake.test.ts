@@ -13,6 +13,7 @@ const ashfall = (changes: Partial<KnownSheetSpell> = {}) =>
 const ashfallInLibrary = (changes: Partial<Spell> = {}): Spell => ({
   id: 'ashfall', name: 'Ashfall', shape: 'cylinder', size: 20, level: 3, castingTime: '1 action', range: '150 ft', save: 'Dex', duration: 'Up to 1 minute', concentration: true, text: 'Ash rains down.', ...changes,
 })
+const moonbeam = (says: Partial<KnownSheetSpell> = {}) => sheetSpell('Moonbeam', { level: 2, time: '1 a', range: '120 ft', duration: 'Conc, 1 min', description: '5-ft rad of pale light', ...says })
 const darkness = (changes: Partial<KnownSheetSpell> = {}) =>
   sheetSpell('Darkness', { source: 'warlock', level: 2, time: '1 a', range: '60 ft', duration: 'Conc, 10 min', description: '15-ft rad of darkness', ...changes })
 
@@ -158,6 +159,7 @@ describe('answering what an import asks (#488)', () => {
   it.each([
     ['Darkness', darkness(), { shape: 'sphere', size: 15, duration: 'Up to 10 minutes', concentration: true, texture: { builtIn: 'darkness' }, range: '60 ft' }],
     ['Fog Cloud', sheetSpell('Fog Cloud', { level: 1, time: '1 a', range: '120 ft', duration: 'Conc, 1 h', description: '20-ft+20-ft/SL rad of fog' }), { shape: 'sphere', size: 20, texture: { builtIn: 'smoke' }, range: '120 ft' }],
+    ['Moonbeam', moonbeam(), { shape: 'cylinder', size: 5, damageType: 'radiant', duration: 'Up to 1 minute', concentration: true, range: '120 ft' }],
   ])('fills in the built-in %s as a Library Spell that keeps its area and its look', (name, row, kept) => {
     const { library, again, version } = imported([row]).answered(() => 'yes')
     expect(library).toMatchObject([{ id: name.toLowerCase().replace(' ', '-'), name, castingTime: '1 action', ...kept }])
@@ -203,6 +205,7 @@ describe('answering what an import asks (#488)', () => {
     const { library, again } = imported([darkness({ duration: 'Conc, 1 h' })]).answered(() => 'replace')
     expect(library).toMatchObject([{ id: 'darkness', name: 'Darkness', shape: 'sphere', size: 15, duration: 'Up to 1 hour', texture: { builtIn: 'darkness' }, range: '60 ft', text: '15-ft rad of darkness' }])
     expect(again).toEqual(NOTHING)
+    expect(imported([moonbeam({ duration: 'Conc, 10 min' })]).answered(() => 'replace').library).toMatchObject([{ shape: 'cylinder', size: 5, damageType: 'radiant', duration: 'Up to 10 minutes' }])
   })
 
   it('has one answer for a spell from two sources that say different things: the Library gets the first, the other is that PC\u2019s own', () => {

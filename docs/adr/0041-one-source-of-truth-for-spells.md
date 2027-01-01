@@ -59,6 +59,8 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
 - What differs goes to the Resolve duplicates window: **Keep both** (the default) keeps the Library's Spell and makes those details
   this PC's own, without a second Library Spell; **Skip** uses the Library's version for this PC too; **Replace the Library's** takes the
   sheet's base details, and leaves its id, name, area, Marker Texture and text.
+- So a built-in Spell that a sheet fills in or replaces always keeps its area, damage type and Marker Texture, for the DM said it is that Spell. A file's Spell that
+  differs from the built-in one may be another spell of that name: it takes at most that one's area and damage type.
 - **The answers are remembered per PC**, in the Project beside its sheet, by the spell's source on the sheet and its key, since a PC may
   have a spell twice with different details. Each holds what the sheet said then, so a spell is asked about again only when
   the sheet says something else. Closing a question decides nothing.
