@@ -79,25 +79,31 @@ export async function windowFor(app: ElectronApplication, page: string): Promise
 }
 
 /**
+ * Asks main something, and once more when main lost its answer ("Resulting promise was garbage collected"). It does when it clears its memory
+ * in the middle of a long stretch of work, as with large pictures. Only for what may be asked twice.
+ */
+export const ask = <T>(question: () => Promise<T>): Promise<T> =>
+  question().catch((error: Error) => {
+    if (error.message.includes('garbage collected')) return question()
+    throw error
+  })
+
+/**
  * The main-process window showing `page`, or a handle to null while there is none. Looked up in the main process,
  * so a window being destroyed (the Table View window switching Mode) never leaves a stale handle. Its page goes a
  * moment before the window itself does, and asking that page for its URL throws, so it counts as gone. While the Table View
  * window switches there are two (#515): this is the one players see.
  */
 export function browserWindowShowing(app: ElectronApplication, page: string): Promise<JSHandle<BrowserWindow | null>> {
-  const find = () =>
+  return ask(() =>
     app.evaluateHandle(
       ({ BrowserWindow }, page) => {
         const showing = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && w.webContents.getURL().includes(page))
         return showing.find((w) => w.isVisible()) ?? showing[0] ?? null
       },
       page,
-    )
-  // While main takes large pictures of a window it now and then loses its answer to a test. This only looks, so it can ask again.
-  return find().catch((error: Error) => {
-    if (error.message.includes('garbage collected')) return find()
-    throw error
-  })
+    ),
+  )
 }
 
 /**

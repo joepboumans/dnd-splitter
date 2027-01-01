@@ -58,6 +58,7 @@ import { isWebp, readImageInfo } from '../imageInfo'
 import { parseDd2vtt } from '../dd2vtt'
 import { PingList, pointClearOfFog } from '../ping'
 import { rulerView } from '../ruler'
+import { sameJson } from '../sameJson'
 import { pixelsPerInch } from '../tableScale'
 import { storedCharacterSheet } from '../characterSheet'
 import { setTracking, storedSheetTracking, trackingAfterImport } from '../sheetTracking'
@@ -1862,11 +1863,6 @@ function sentPath(t: Token, before: SentState | null, sent: SentState): TokenPat
 function quarterTurn(rotation: Rotation): Rotation {
   if (![0, 90, 180, 270].includes(rotation)) throw new Error('A Map Piece turns in steps of 90°')
   return rotation
-}
-
-/** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
-function sameJson(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 /** Display pixels per inch, which is one Square at Table Scale. */

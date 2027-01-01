@@ -8,7 +8,7 @@ import type { StatBlock } from '../src/core/library'
 import { IPC } from '../src/shared/api'
 import { followSends, showTableViewWindow, tableViewBrowserWindow, windowFor, withApp } from './electronApp'
 import { failMapImages, holdMapImages, imagesKept, tableViewAsks } from './heldImages'
-import { dispatch, hex, is, onScreen } from './pixels'
+import { dispatch, hex, onScreen, word } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -82,16 +82,7 @@ async function withDungeonSent(app: ElectronApplication, dm: Page) {
   return { dungeon: { ...dungeon, mapId }, player, sent }
 }
 
-/** Brighter than any Fog, mist wisps included, and far darker than the colours of the Maps, the Token and the Backdrop here. */
-const FOG_AT_MOST = 80
-
-/** A short word for a colour, so that a failure reads as what players saw. */
-function word(rgb: number[]) {
-  for (const { name, rgb: own } of [DUNGEON, TOWER, CAVE]) if (is(rgb, hex(own), 14)) return name
-  if (is(rgb, BACKDROP, 14)) return 'Backdrop'
-  if (is(rgb, TOKEN, 14)) return 'Token'
-  return Math.max(...rgb) < 3 ? 'black' : Math.max(...rgb) <= FOG_AT_MOST ? 'Fog' : hex(rgb)
-}
+const COLOURS = { ...Object.fromEntries([DUNGEON, TOWER, CAVE].map(({ name, rgb }) => [name, hex(rgb)])), Backdrop: BACKDROP, Token: TOKEN }
 
 /** Long enough for an image that is there to be drawn. */
 const A_MOMENT = 400
@@ -129,7 +120,7 @@ async function watchTable(app: ElectronApplication, player: Page, places = PLACE
   await expect.poll(() => all().length).toBeGreaterThan(0)
   /** What players saw so far at the first `count` places: each picture that differs from the one before it once, and when it came. */
   const pictures = (count = places.length) => {
-    const seen = all().map(({ at, colours }) => ({ at, seen: colours.slice(0, count).map(word).join(', ') }))
+    const seen = all().map(({ at, colours }) => ({ at, seen: colours.slice(0, count).map((colour) => word(colour, COLOURS)).join(', ') }))
     return seen.filter((picture, i) => picture.seen !== seen[i - 1]?.seen)
   }
   return {
@@ -143,7 +134,7 @@ async function watchTable(app: ElectronApplication, player: Page, places = PLACE
     /** The time a picture of this moment gets. The time of day can jump, this can't. */
     clock: () => app.evaluate(() => performance.now()),
     /** What players see now at the place with this index. */
-    now: (place: number) => word(all().at(-1)!.colours[place]),
+    now: (place: number) => word(all().at(-1)!.colours[place], COLOURS),
   }
 }
 

@@ -134,6 +134,9 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
   `ringClock` (Concentration rings) in `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real
   wait where a test is about nothing happening.
 - **Text and Wounds on Tokens** are drawn for their size a moment after the last zoom or move: `tokensSharp` in `e2e/electronApp.ts`.
+- **An answer from main that got lost**: "Resulting promise was garbage collected" comes when main clears its memory in the middle of a long stretch of
+  work, as with large pictures of a window (90 answers lost in 91 such stretches). Have main do such work in short parts, with `setImmediate` between them,
+  and ask what may be asked twice through `ask` (`e2e/electronApp.ts`).
 - **Pixels on both screens**: assert both on one reading. A reading is the slowest step, the more so the further apart
   its points are, as `pixelsAt` takes a picture of only the part they are in (#470).
 
@@ -155,9 +158,6 @@ Any other failure is real.
   and 21 of 36 after: always at its first step, "5 cards on the left edge". It may look before the Strip has moved to that edge; not checked
 - `tableViewAppears.spec.ts`: "the Table View window appears Fullscreen with its Map and Fog on it…", once on Windows with 4 apps at once (#518): the app
   hung until the test's 60 seconds were over. 42 other runs of it passed, and 34 of 34 before #518; cause unknown
-- `tableViewAppears.spec.ts`: "while the next window loads players keep the one they have…", 4 times in some 30 runs on Windows with 2 to 4 apps at once:
-  "Resulting promise was garbage collected". While main takes large pictures of a window or closes one, it now and then loses its answer to a test. Since
-  then `browserWindowShowing` asks again, and the test closes the window after its answer
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and

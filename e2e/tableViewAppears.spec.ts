@@ -6,9 +6,9 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import type { BrowserWindow } from 'electron'
 import { IPC } from '../src/shared/api'
 import { openTableViewSettings, sendBox } from './dmPanels'
-import { showTableViewWindow, tableViewBrowserWindow, unsent, windowFor, withApp } from './electronApp'
+import { ask, showTableViewWindow, tableViewBrowserWindow, unsent, windowFor, withApp } from './electronApp'
 import { failMapImages, holdMapImages } from './heldImages'
-import { dispatch, hex, is, onScreen } from './pixels'
+import { dispatch, hex, onScreen, word } from './pixels'
 import { solidPng } from './pngFixture'
 
 const shots = process.env.E2E_SHOTS
@@ -29,8 +29,9 @@ async function dungeon(dm: Page) {
   return { hall, crypt }
 }
 const BACKDROP = '#a03070'
-/** The colour of another Map. */
+/** Another Map, which opens when it is added. */
 const TOWER: Rgb = [200, 190, 40]
+const addTower = (dm: Page) => dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Tower' }), [...solidPng(700, 700, TOWER)])
 
 /** The DM Sends once and hides the Table View window again. */
 async function sendAndHide(app: ElectronApplication, dm: Page) {
@@ -94,24 +95,25 @@ async function watchWindows(app: ElectronApplication, howMany = 12) {
         // It went before there was one.
         if (!pictures.length) return
         // They are only for their colours, but for the first when the DM wants to see it: a Fullscreen one at its own size takes a third of a
-        // second, and with many of those main loses its answers to the test.
-        const png = (picture: Electron.NativeImage) => picture.toPNG().toString('base64')
-        const small = (pictures: Electron.NativeImage[]) => pictures.map((picture) => png(picture.resize({ width: 640 })))
-        tell[at]({ pictures: whole ? [png(pictures[0]), ...small(pictures.slice(1))] : small(pictures), had: small(had), hadOnTop, tookMs })
+        // second. One at a time, or main loses its answers to the test (see `ask`).
+        const png = async (picture: Electron.NativeImage, width = 640) => {
+          await new Promise((done) => setImmediate(done))
+          return (width < picture.getSize().width ? picture.resize({ width }) : picture).toPNG().toString('base64')
+        }
+        const all: [string[], string[]] = [[], []]
+        for (const [i, taken] of [pictures, had].entries()) for (const picture of taken) all[i].push(await png(picture, whole && picture === pictures[0] ? Infinity : 640))
+        tell[at]({ pictures: all[0], had: all[1], hadOnTop, tookMs })
       })
     })
   }, { howMany, whole: !!shots })
   type Watched = { windows: { seen: Promise<Seen>[]; count: number; gaps: number } }
   let taken = 0
   return {
-    count: () => app.evaluate(() => (globalThis as unknown as Watched).windows.count),
-    gaps: () => app.evaluate(() => (globalThis as unknown as Watched).windows.gaps),
-    next: async () => {
+    count: () => ask(() => app.evaluate(() => (globalThis as unknown as Watched).windows.count)),
+    gaps: () => ask(() => app.evaluate(() => (globalThis as unknown as Watched).windows.gaps)),
+    next: () => {
       const at = taken++
-      const seen = await app.evaluate((_electron, at) => (globalThis as unknown as Watched).windows.seen[at], at)
-      // Main needs them no more.
-      await app.evaluate((_electron, at) => void delete (globalThis as unknown as Watched).windows.seen[at], at)
-      return seen
+      return ask(() => app.evaluate((_electron, at) => (globalThis as unknown as Watched).windows.seen[at], at))
     },
   }
 }
@@ -124,11 +126,11 @@ function saveFirst({ pictures }: Seen, name: string) {
 }
 
 /** The colours of pictures of the Table View window at points of the Map, where the window has them once it is up. Decoded in the DM View. */
-async function coloursAt(app: ElectronApplication, dm: Page, { pictures }: Pick<Seen, 'pictures'>, points: { x: number; y: number }[]): Promise<string[][]> {
+async function coloursAt(app: ElectronApplication, dm: Page, { pictures }: Pick<Seen, 'pictures'>, points: { x: number; y: number }[]): Promise<number[][][]> {
   const player = await windowFor(app, 'player.html')
   const width = await player.evaluate(() => innerWidth)
   const at = await onScreen(player, points)
-  const colours = await dm.evaluate(
+  return dm.evaluate(
     async ({ pictures, at, width }) => {
       const all: number[][][] = []
       for (const picture of pictures) {
@@ -144,20 +146,12 @@ async function coloursAt(app: ElectronApplication, dm: Page, { pictures }: Pick<
     },
     { pictures, at, width },
   )
-  return colours.map((picture) => picture.map(hex))
 }
 
-/** A short word for a colour, so that a failure reads as what players saw. */
-const word = (colour: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16))
-  if (is([r, g, b], hex(MAP), 12)) return 'Map'
-  if (is([r, g, b], hex(TOWER), 12)) return 'Tower'
-  if (is([r, g, b], BACKDROP, 12)) return 'Backdrop'
-  return Math.max(r, g, b) < 60 ? (Math.max(r, g, b) < 3 ? 'black' : 'Fog') : colour
-}
+const COLOURS = { Map: hex(MAP), Tower: hex(TOWER), Backdrop: BACKDROP }
 
 /** What players saw at the Hall and the Crypt, or at other points of the Map, in each picture of the window. */
-const places = async (app: ElectronApplication, dm: Page, seen: Pick<Seen, 'pictures'>, points = [HALL, CRYPT]) => (await coloursAt(app, dm, seen, points)).map((picture) => picture.map(word).join(', '))
+const places = async (app: ElectronApplication, dm: Page, seen: Pick<Seen, 'pictures'>, points = [HALL, CRYPT]) => (await coloursAt(app, dm, seen, points)).map((picture) => picture.map((colour) => word(colour, COLOURS)).join(', '))
 
 /** The page of the Table View window once it has drawn what it can, while the window itself still waits for the Map. */
 async function loadingPage(app: ElectronApplication): Promise<Page> {
@@ -205,7 +199,7 @@ test('what the DM Sends while the window loads is in its first picture, in its p
 
     // Another Map: the one that was there first is not enough any more.
     await dm.evaluate(() => window.dndSplitter.hideTableViewWindow())
-    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Tower' }), [...solidPng(700, 700, TOWER)])
+    await addTower(dm)
     const top = await dispatch(dm, { type: 'addArea', name: 'Top', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
     await dispatch(dm, { type: 'setRevealed', areaIds: [top], revealed: true })
     await letThrough(0)
@@ -238,7 +232,7 @@ test('a window the DM hides while it loads never appears, and Show works again a
     expect(await windows.count()).toBe(0)
 
     await dm.keyboard.press('Escape')
-    await dm.getByRole('region', { name: 'Send box' }).getByRole('button', { name: 'Show Table View' }).click()
+    await sendBox(dm).getByRole('button', { name: 'Show Table View' }).click()
     const pictures = await places(app, dm, await windows.next())
     expect(pictures).toEqual(pictures.map(() => 'Map, Fog'))
     expect(await windows.count()).toBe(1)
@@ -345,7 +339,7 @@ test('Show and Send opens the Table View window with the Map in its first pictur
     // Now there is a last Send to show, also with a Map open that was never Sent.
     await dm.evaluate(() => window.dndSplitter.hideTableViewWindow())
     await expect(button('Show Table View')).toBeVisible()
-    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Tower' }), [...solidPng(700, 700, TOWER)])
+    await addTower(dm)
     await expect(unsent(dm)).toHaveText('1 Unsent Change')
     await expect(button('Show Table View')).toBeVisible()
     await dm.getByRole('tab', { name: 'Dungeon', exact: true }).click()
@@ -398,11 +392,13 @@ const standing = async (app: ElectronApplication) => (await tableViews(app)).map
 const windowIds = async (app: ElectronApplication) => (await tableViews(app)).map((w) => w.id)
 /** Every window but the DM View: one that was just made has no page yet to know it by. */
 const tableViews = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()
-      .filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && !w.webContents.getURL().includes('dm.html'))
-      .sort((a, b) => a.id - b.id)
-      .map((w) => ({ id: w.id, mode: w.isVisible() ? (w.isFullScreen() ? 'Fullscreen' : 'Windowed') : w.isFullScreen() ? 'Fullscreen too soon' : 'invisible' })),
+  ask(() =>
+    app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && !w.webContents.getURL().includes('dm.html'))
+        .sort((a, b) => a.id - b.id)
+        .map((w) => ({ id: w.id, mode: w.isVisible() ? (w.isFullScreen() ? 'Fullscreen' : 'Windowed') : w.isFullScreen() ? 'Fullscreen too soon' : 'invisible' })),
+    ),
   )
 
 /** Waits until the switch is over: one Table View window, its page the only one. */
@@ -413,7 +409,7 @@ async function expectOnly(app: ElectronApplication, mode: 'Windowed' | 'Fullscre
 
 /** One picture of the Table View window players see now. */
 const look = async (app: ElectronApplication) => ({
-  pictures: [await (await tableViewBrowserWindow(app)).evaluate(async (w) => (await w!.webContents.capturePage()).toPNG().toString('base64'))],
+  pictures: [await ask(async () => (await tableViewBrowserWindow(app)).evaluate(async (w) => (await w!.webContents.capturePage()).toPNG().toString('base64')))],
 })
 
 /** Presses Escape on the Table View window players see, as the window in focus gets it. */
@@ -440,7 +436,7 @@ test('players keep the Map while the DM switches between Windowed, Fullscreen an
     await windowFor(app, 'player.html')
     await dispatch(dm, { type: 'send' })
     // The DM has another Map open, whose image each window loads too (#517).
-    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Tower' }), [...solidPng(700, 700, TOWER)])
+    await addTower(dm)
     const { ids: [monitor, other] } = await plugInMonitor(app)
     const windows = await watchWindows(app)
     const shown = await hearShown(dm)
@@ -547,7 +543,7 @@ test('while the next window loads players keep the one they have, and the last t
     await lands('unplugged', 'Windowed', 'Map, Map')
 
     // Another Map Sent meanwhile: the old window keeps its Map until the Tower is there, and the next one has it from the start.
-    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Tower' }), [...solidPng(700, 700, TOWER)])
+    await addTower(dm)
     const top = await dispatch(dm, { type: 'addArea', name: 'Top', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
     await dispatch(dm, { type: 'setRevealed', areaIds: [top], revealed: true })
     await tableDisplay.selectOption(String(monitor))
@@ -598,7 +594,7 @@ test('while the next window loads players keep the one they have, and the last t
       const choose = (ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> })._invokeHandlers.get(channel)!
       app.once('browser-window-created', (_event, win) =>
         win.once('show', () => {
-          ;(globalThis as unknown as { heldMapImages: { letThrough: number } }).heldMapImages.letThrough = 0
+          ;(globalThis as unknown as { mapImageAnswers: { letThrough: number } }).mapImageAnswers.letThrough = 0
           choose({}, display)
         }),
       )

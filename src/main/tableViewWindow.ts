@@ -1,5 +1,5 @@
 import { setTimeout as wait } from 'node:timers/promises'
-import { app, BrowserWindow, screen, type Display, type WebContents } from 'electron'
+import { BrowserWindow, screen, type Display, type WebContents } from 'electron'
 import type { TableViewWindowModel } from '../core/types'
 import { IPC } from '../shared/api'
 import { windowIcon } from './appIcon'
@@ -19,6 +19,8 @@ const ON_SCREEN_MORE_MS = 100
 
 /** What the Table View window asks of the rest of main, and tells it. */
 interface TableViewWindowHost {
+  /** The app is closing, so its windows may go. */
+  quitting: () => boolean
   /** The Table Display the DM picked last, as saved. */
   pickedDisplayId: () => number | null
   /** Told after it was shown, hidden or moved, by the DM or by itself. */
@@ -47,7 +49,6 @@ export class TableViewWindow {
   private leaving: Opened | null = null
   /** Counts the models sent to the page, but for those of a drag. */
   private models = 0
-  private quitting = false
   /** False while it is Hidden: at startup, so prep happens out of the players' sight, and after the DM hides it. */
   shown = false
   /** The display it is Fullscreen on, or will be once shown; null for Windowed. */
@@ -55,9 +56,7 @@ export class TableViewWindow {
   /** The DM has to pick a Table Display first. */
   needsDisplayPick = false
 
-  constructor(private readonly host: TableViewWindowHost) {
-    app.on('before-quit', () => (this.quitting = true))
-  }
+  constructor(private readonly host: TableViewWindowHost) {}
 
   /** Sends its page a message, if there is a page. */
   send(channel: string, ...values: unknown[]) {
@@ -71,13 +70,13 @@ export class TableViewWindow {
   }
 
   /** Its page has drawn the model with this number (see `playerModelDrawn` in shared/api.ts). */
-  async drawn(page: WebContents, model: number): Promise<boolean> {
+  async drawn(page: WebContents, modelNumber: number): Promise<boolean> {
     const { opened } = this
     // A page that is going: nothing more to tell.
     if (opened?.win.webContents !== page) return true
-    if (!opened.visible && model === this.models) await handOver(opened.win, this.leaving ? SWITCH_HAND_OVER_MS : HAND_OVER_MS)
+    if (!opened.visible && modelNumber === this.models) await handOver(opened.win, this.leaving ? SWITCH_HAND_OVER_MS : HAND_OVER_MS)
     // Sent meanwhile, it is not in that picture.
-    if (!opened.visible && model !== this.models) return false
+    if (!opened.visible && modelNumber !== this.models) return false
     void this.appear(opened)
     return true
   }
@@ -164,14 +163,14 @@ export class TableViewWindow {
     if (display) {
       // Fullscreen on the Table Display, players never close it; the DM hides it from the DM View.
       win.on('close', (event) => {
-        if (!this.quitting) event.preventDefault()
+        if (!this.host.quitting()) event.preventDefault()
       })
       this.dropToWindowedOnEscape(opened)
     }
     // A Windowed Table View window is a normal window: its X hides the Table View window.
     win.on('closed', () => {
       this.closeAll()
-      if (!this.quitting) this.markHidden()
+      if (!this.host.quitting()) this.markHidden()
     })
     this.opened = opened
     loadPage(win, 'player')
