@@ -27,7 +27,7 @@ import { MarkerTexturePreview } from './TextureSheet'
 import { useKept } from './useKept'
 import type { LibraryShelf } from './useLibrary'
 import { NoMatch, ShowMore } from './VaultFound'
-import { filtersOn, foundNotes, foundTemplates, lairsOnStatBlocks, SECTION_NAMES, shownRows, topSpell, VAULT_BAR, VAULT_LEAST, VAULT_SECTIONS, VAULT_SUPPORT, vaultGroups, type LairOnStatBlock, type VaultFilters, type VaultFind, type VaultGroup, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
+import { filtersOn, foundNotes, foundTemplates, lairsOnStatBlocks, rowTip, SECTION_NAMES, shownRows, topSpell, VAULT_BAR, VAULT_LEAST, VAULT_SECTIONS, VAULT_SUPPORT, vaultGroups, type LairOnStatBlock, type VaultFilters, type VaultFind, type VaultGroup, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
 
 const ICONS: Record<VaultSection, Icon> = {
   All: StackIcon,
@@ -421,9 +421,9 @@ function TextureRows({ textures, onOpen }: { textures: LibraryShelf['damageTypeT
 }
 
 /** The part of a row that opens its item. */
-function RowButton({ title, about, details = '', more = '', recent = false, builtIn = false, onOpen }: { title: string; about: string; details?: string; more?: string; recent?: boolean; builtIn?: boolean; onOpen: (how: { keep: boolean }) => void }) {
+function RowButton({ title, about, details, more = '', recent = false, builtIn = false, onOpen }: { title: string; about: string; details?: string; more?: string; recent?: boolean; builtIn?: boolean; onOpen: (how: { keep: boolean }) => void }) {
   return (
-    <button className="vault-row" aria-label={`Open ${title}`} title={`${title}\n${about}${details && `\n${details}`}\nClick to open it, double-click or Ctrl+click to keep it open${more}`} onClick={(e) => openOnClick(e, onOpen)}>
+    <button className="vault-row" aria-label={`Open ${title}`} title={`${rowTip(title, about, details)}\nClick to open it, double-click or Ctrl+click to keep it open${more}`} onClick={(e) => openOnClick(e, onOpen)}>
       <span className="name">{title}</span>
       {recent && <span className="recent muted small">recent</span>}
       {builtIn && <span className="built-in">Built-in</span>}

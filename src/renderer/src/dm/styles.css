@@ -1195,6 +1195,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .sheet-spell-question .clash-sides hr { margin: 5px 0; }
 .resolve-buttons { justify-content: space-between; }
 .resolve-buttons > .primary { margin-left: auto; }
+.set-all { display: flex; align-items: center; gap: 8px; }
 
 /* Motion (#421). Only colours and opacity change, never a box, so what is measured, clicked or typed in while it opens is
    already in its place. What stands on the Map shows at once: the Note Pins, the Item windows and the boxes that come with a

@@ -12,7 +12,6 @@ const CHOICES: [choice: ClashChoice, label: string][] = [
   ['skip', 'Skip'],
   ['replace', 'Replace the Library’s'],
 ]
-const FOR_ALL = CHOICES.filter(([choice]) => choice !== 'replace')
 
 const OF_A_PROJECT: Record<ClashChoice, string> = {
   keepBoth: 'Add the Project’s as “Name (copy)”, next to the Library’s',
@@ -91,8 +90,8 @@ export function useAskOnce(): (...question: Parameters<Ask>) => Promise<boolean>
   )
 }
 
-/** The inside of the window: a row for each clash with its choice, and below them a choice for all at once and Apply. `children` go between. */
-export function Clashes({ rows, other, titles, choices, onChoose, onApply, busy = false, children }: {
+/** The inside of the window: a row for each clash with its choice, and below them Apply, beside what the window has for all rows at once. `children` go between. */
+export function Clashes({ rows, other, titles, choices, onChoose, forAll, onApply, busy = false, children }: {
   rows: readonly ClashRow[]
   /** Where the version beside the Library's is from, such as "In Crypt". */
   other: string
@@ -100,6 +99,7 @@ export function Clashes({ rows, other, titles, choices, onChoose, onApply, busy 
   titles: Record<ClashChoice, string>
   choices: ClashChoices
   onChoose: (choices: ClashChoices) => void
+  forAll: ReactNode
   onApply: () => void
   busy?: boolean
   children?: ReactNode
@@ -132,21 +132,7 @@ export function Clashes({ rows, other, titles, choices, onChoose, onApply, busy 
       </ul>
       {children}
       <div className="row resolve-buttons">
-        {rows.length > 1 && (
-          <div className="segmented" role="group" aria-label="What to do with all of them">
-            {FOR_ALL.map(([choice, label]) => (
-              <button
-                key={choice}
-                className="toggle"
-                aria-pressed={rows.every(({ id }) => choices[id] === choice)}
-                title={`${titles[choice]}, for each of them`}
-                onClick={() => onChoose(Object.fromEntries(rows.map(({ id }) => [id, choice])))}
-              >
-                {label} for all
-              </button>
-            ))}
-          </div>
-        )}
+        {forAll}
         <button className="primary" disabled={busy} onClick={onApply}>
           Apply
         </button>
@@ -155,7 +141,32 @@ export function Clashes({ rows, other, titles, choices, onChoose, onApply, busy 
   )
 }
 
-/** For a Project just opened. Its choices go back by clash id: Apply, and closing, apply the picks made, Keep both where none was. Replacing asks first. */
+/** Sets every row of a long list to one choice, which the DM can then change for a few; Apply carries it out. Not to Replace, which is for each to decide. */
+export function SetAll({ rows, titles, choices, onChoose }: Pick<Parameters<typeof Clashes>[0], 'rows' | 'titles' | 'choices' | 'onChoose'>) {
+  return (
+    <div className="set-all" role="group" aria-label="Set all to">
+      <span className="muted">Set all to:</span>
+      <div className="segmented">
+        {CHOICES.filter(([choice]) => choice !== 'replace').map(([choice, label]) => (
+          <button
+            key={choice}
+            className="toggle"
+            aria-pressed={rows.every(({ id }) => choices[id] === choice)}
+            title={`${titles[choice]}, for each of them`}
+            onClick={() => onChoose(Object.fromEntries(rows.map(({ id }) => [id, choice])))}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * For a Project just opened. Its choices go back by clash id: Keep both for all applies the default to every row at once; Apply, and closing, apply
+ * the picks made, Keep both where none was. Replacing asks first.
+ */
 export function ResolveDuplicatesDialog({ intake, onDone }: { intake: LibraryIntake; onDone: (choices: ClashChoices) => void }) {
   const ask = useAskOnce()
   const [choices, setChoices] = useState(() => keepBothForAll(intake.clashes))
@@ -175,6 +186,11 @@ export function ResolveDuplicatesDialog({ intake, onDone }: { intake: LibraryInt
         titles={OF_A_PROJECT}
         choices={choices}
         onChoose={setChoices}
+        forAll={
+          <button onClick={() => onDone(keepBothForAll(intake.clashes))} title="Add every one as “Name (copy)”">
+            Keep both for all
+          </button>
+        }
         onApply={() => void apply()}
       />
     </Dialog>

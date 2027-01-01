@@ -118,10 +118,11 @@ for (const [width, height] of SIZES)
       await expect(about).toHaveCSS('color', await themeColour(dm, 'muted'))
       expect(await about.evaluate((el) => el.scrollWidth <= el.clientWidth), 'whole').toBe(true)
       expect(apart(await box(about), await box(row.locator('.name')))).toBe(true)
-      expect(await openRow(dm, 'Ember Ward').getAttribute('title')).toContain(`\n1st 路 No area 路 fire\n${LINES.map((l) => l.join(' ')).join(' 路 ')}\n`)
+      const tip = `Ember Ward\n1st 路 No area 路 fire\n${LINES.map((l) => l.join(' ')).join(' 路 ')}\n`
+      expect(await openRow(dm, 'Ember Ward').getAttribute('title')).toContain(tip)
       await shot(dm, `row-${width}`)
 
-      // Search all says what it is between its name and its kind.
+      // Search all says what it is between its name and its kind, and the rest in the same tooltip.
       await dm.keyboard.press('Control+Space')
       const search = dm.getByRole('dialog', { name: 'Search all', exact: true })
       await search.getByRole('combobox').fill('ember ward')
@@ -133,6 +134,7 @@ for (const [width, height] of SIZES)
       expect(right(name)).toBeLessThanOrEqual(what.x)
       expect(right(what)).toBeLessThanOrEqual(kind.x)
       expect(await parts.nth(1).evaluate((el) => el.scrollWidth <= el.clientWidth), 'whole').toBe(true)
+      expect(await hit.getAttribute('title')).toBe(`${tip}Click to open it, Ctrl+click to keep it open`)
       await shot(dm, `search-all-${width}`)
     }))
 
@@ -251,6 +253,9 @@ test('a Library reference in a Note, its hover card and a Handout show a Spell鈥
       await dm.getByRole('button', { name: /^Send/ }).click()
       await arrived()
       const card = player.locator('#handouts .handout-card .note-embed')
+      // What it is, but not that it has nothing to place, which is the DM's to know.
+      await expect(card.locator('em')).toHaveText('1st level 路 fire')
+      await expect(card).not.toContainText('No area')
       for (const [label, value] of LINES) await expect(card).toContainText(`${label} ${value}`)
       const names = card.locator('strong')
       await expect(names).toHaveText(LINES.map(([label]) => label))

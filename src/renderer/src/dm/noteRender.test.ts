@@ -139,8 +139,9 @@ describe('Library references in a Note (#327)', () => {
 
     it('shows them in a Handout too, in what a Handout keeps: no list of terms', async () => {
       const html = await renderNoteWithEmbeds('![[@Ember Ward]]\n\n![[@Hum]]', 'Index.md', paths, async () => null, { library: withSpells })
-      expect(html).toContain('<h4>Ember Ward</h4><p><em>1st level · No area</em></p><p><strong>Casting time</strong> 1 reaction<br><strong>Range</strong> 60 ft<br><strong>Save</strong> Dex<br><strong>Duration</strong> Up to 1 minute · Concentration</p><p>Embers &amp; ash.</p>')
-      expect(html).toContain('<h4>Hum</h4><p><em>No area</em></p></div>')
+      expect(html).toContain('<h4>Ember Ward</h4><p><em>1st level</em></p><p><strong>Casting time</strong> 1 reaction<br><strong>Range</strong> 60 ft<br><strong>Save</strong> Dex<br><strong>Duration</strong> Up to 1 minute · Concentration</p><p>Embers &amp; ash.</p>')
+      // That a Spell has nothing to place is the DM's to know.
+      expect(html).toContain('<h4>Hum</h4></div>')
       expect(html).not.toMatch(/<d[ltd]\b|Homebrew/)
     })
   })

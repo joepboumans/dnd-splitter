@@ -45,7 +45,7 @@ function imported(known: KnownSheetSpell[], { library = [], texts = {}, canPrepa
     },
   }
 }
-const NOTHING = { offers: [], clashes: [] }
+const NOTHING = { offers: [], clashes: [], nameOnly: [] }
 
 describe('what importing a sheet asks about its spells (#488)', () => {
   it('offers a spell that neither the Library nor the built-in table has, as its base version', () => {
@@ -143,8 +143,11 @@ describe('what importing a sheet asks about its spells (#488)', () => {
     expect(spellOf({ range: 'Self' })).toEqual({ name: 'Moth Cloak', range: 'Touch', source: 'Character Sheet \u00B7 Maelis Crane' })
   })
 
-  it('leaves out a spell of which the sheet has only the name and level', () => {
-    expect(imported([sheetSpell('Hollow Bell', { level: 1 })]).questions).toEqual(NOTHING)
+  it('leaves out a new spell of which the sheet has only the name and level, and says so', () => {
+    const sheet = [sheetSpell('Hollow Bell', { level: 1 }), sheetSpell('Hollow Bell', { level: 1, source: 'bard' }), sheetSpell('Far Ember'), sheetSpell('Darkness'), ashfall()]
+    const { questions, answered } = imported(sheet)
+    expect(questions).toMatchObject({ offers: [{ spell: { name: 'Ashfall' } }], clashes: [], nameOnly: ['Far Ember', 'Hollow Bell'] })
+    expect(answered(() => 'yes').again).toEqual({ ...NOTHING, nameOnly: ['Far Ember', 'Hollow Bell'] })
   })
 })
 

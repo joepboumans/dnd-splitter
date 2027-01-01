@@ -113,6 +113,12 @@ function aboutOf(entry: LibraryEntry): string {
 
 const detailsOf = (entry: LibraryEntry) => (entry.kind === 'Spell' ? spellLines(entry.spell).map((line) => line.join(' ')).join(' · ') : '')
 
+/** What a row's tooltip starts with, a line each: what it is called, what it is, and what the row has no room for. */
+export const rowTip = (title: string, about: string, details = ''): string => [title, about, details].filter(Boolean).join('\n')
+
+/** That of a Library item's row outside the Vault, in Search all. */
+export const entryTip = (title: string, entry: LibraryEntry): string => rowTip(title, aboutOf(entry), detailsOf(entry))
+
 /** The Conditions with every word of `query` in their name or description, ignoring case, the best name first. */
 function searchConditions(conditions: Extract<LibraryEntry, { kind: 'Condition' }>[], query: string) {
   const matches = wordMatcher(query)

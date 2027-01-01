@@ -8,7 +8,7 @@ import type { SheetSpellAsk } from '../../../shared/api'
 import { Dialog } from './dialogs'
 import { IconTick } from './IconTick'
 import { plural } from './importReport'
-import { Clashes, keepBothForAll, useAskOnce, type ClashRow } from './ResolveDuplicates'
+import { Clashes, keepBothForAll, SetAll, useAskOnce, type ClashRow } from './ResolveDuplicates'
 import { SpellCard } from './SpellCard'
 import { spellInShort } from './spellSearch'
 
@@ -19,7 +19,7 @@ const inWords = (details: readonly (keyof Fillable)[]) => list.format(details.ma
 
 /** One of the two after the other: closing either decides nothing about what it asks. `onAnswer` sends the choices of both; it gives what went wrong, and then the last stays open. */
 export function SheetSpellQuestions({ ask, onAnswer }: { ask: SheetSpellAsk; onAnswer: (choices: Choices) => Promise<string | null> }) {
-  const { pcName, offers, clashes } = ask
+  const { pcName, offers, clashes, nameOnly } = ask
   const askOnce = useAskOnce()
   const [resolving, setResolving] = useState(offers.length === 0)
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set())
@@ -62,6 +62,22 @@ export function SheetSpellQuestions({ ask, onAnswer }: { ask: SheetSpellAsk; onA
     void send({ ...offered, ...resolved })
   }
 
+  const clashing = {
+    rows: clashes.map((clash) => clashRow(clash, clashes)),
+    titles: {
+      keepBoth: `Leave the Library as it is; ${pcName} keeps what the sheet says`,
+      skip: `Leave the Library as it is; ${pcName} gets its version`,
+      replace: 'Put the sheet’s details in the Library’s Spell, which keeps its area, Marker Texture and text',
+    },
+    choices: resolved,
+    onChoose: setResolved,
+  }
+  /** Said once, in the window that opens first. */
+  const leftOut = nameOnly.length > 0 && (
+    <p className="muted small" title={nameOnly.join(', ')}>
+      {nameOnly.length === 1 ? '1 more spell has' : `${nameOnly.length} more spells have`} no details on the sheet, so there is nothing to add.
+    </p>
+  )
   const again = ask.again && <p className="muted">The Library changed while this was open, so these are asked again.</p>
   const failed = error && (
     <p className="error" role="alert">
@@ -80,19 +96,8 @@ export function SheetSpellQuestions({ ask, onAnswer }: { ask: SheetSpellAsk; onA
             <p className="muted small">
               Keep both: {pcName} keeps what the sheet says. Skip: {pcName} gets the Library’s version. Either way the Library stays as it is. Close this to decide later: the next import of this sheet asks again.
             </p>
-            <Clashes
-              rows={clashes.map((clash) => clashRow(clash, clashes))}
-              other={`On ${pcName}’s sheet`}
-              titles={{
-                keepBoth: `Leave the Library as it is; ${pcName} keeps what the sheet says`,
-                skip: `Leave the Library as it is; ${pcName} gets its version`,
-                replace: 'Put the sheet’s details in the Library’s Spell, which keeps its area, Marker Texture and text',
-              }}
-              choices={resolved}
-              onChoose={setResolved}
-              onApply={() => void apply()}
-              busy={busy}
-            >
+            {offers.length === 0 && leftOut}
+            <Clashes {...clashing} other={`On ${pcName}’s sheet`} forAll={clashes.length > 1 && <SetAll {...clashing} />} onApply={() => void apply()} busy={busy}>
               {failed}
             </Clashes>
           </>
@@ -104,6 +109,7 @@ export function SheetSpellQuestions({ ask, onAnswer }: { ask: SheetSpellAsk; onA
               {clashes.length > 0 && `${clashes.length} more ${clashes.length === 1 ? 'differs' : 'differ'} from the Library’s: ${clashes.length === 1 ? 'that one comes' : 'those come'} next. `}
               Close this to decide later: the next import of this sheet asks again.
             </p>
+            {leftOut}
             <div className="sheet-spell-list">
               <Offers kind="new" {...{ offers, unticked, setUnticked }} />
               <Offers kind="fillIn" {...{ offers, unticked, setUnticked }} />

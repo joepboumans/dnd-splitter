@@ -363,17 +363,23 @@ for (const [width, height] of SIZES)
       expect((await box(rows.first())).height).toBeLessThan((await box(second.getByRole('list'))).height * 0.6)
       await shot(dm, `resolver-30-${width}`)
 
-      // For all of them at once, and then another for one.
-      const [keepAll, skipAll] = [second.getByRole('button', { name: 'Keep both for all' }), second.getByRole('button', { name: 'Skip for all' })]
+      // For all of them at once, and then another for one: the rows are set, and Apply carries it out.
+      const all = second.getByRole('group', { name: 'Set all to', exact: true })
+      await expect(all.getByText('Set all to:', { exact: true })).toBeVisible()
+      await expect(all.getByRole('button')).toHaveText(['Keep both', 'Skip'])
+      const [keepAll, skipAll] = [all.getByRole('button', { name: 'Keep both' }), all.getByRole('button', { name: 'Skip' })]
       await expect(keepAll).toHaveAttribute('aria-pressed', 'true')
       const pressed = (name: string) => second.getByRole('listitem').getByRole('button', { name, exact: true, pressed: true })
       await skipAll.click()
       await expect(pressed('Skip')).toHaveCount(30)
       await expect(skipAll).toHaveAttribute('aria-pressed', 'true')
       await expect(keepAll).toHaveAttribute('aria-pressed', 'false')
-      const [keep, skip, applyBox] = [await box(keepAll), await box(skipAll), await box(second.getByRole('button', { name: 'Apply', exact: true }))]
+      const [words, keep, skip, applyBox] = [await box(all.getByText('Set all to:')), await box(keepAll), await box(skipAll), await box(second.getByRole('button', { name: 'Apply', exact: true }))]
+      expect(right(words)).toBeLessThanOrEqual(keep.x)
       expect(apart(keep, skip) && apart(skip, applyBox)).toBe(true)
-      expect(Math.abs(keep.y - applyBox.y)).toBeLessThan(2)
+      for (const each of [words, keep]) expect(Math.abs(each.y + each.height / 2 - applyBox.y - applyBox.height / 2)).toBeLessThan(2)
+      await expect(all.getByText('Set all to:')).toHaveCSS('color', await themeColour(dm, 'muted'))
+      await expect(skipAll).toHaveCSS('background-color', await themeColour(dm, 'accent'))
       await choice(second, 'Rival Verse 30', 'Keep both').click()
       await expect(skipAll).toHaveAttribute('aria-pressed', 'false')
       await shot(dm, `resolver-30-end-${width}`)
@@ -384,6 +390,42 @@ for (const [width, height] of SIZES)
       expect([said.filter((a) => a.endsWith(': no')).length, said.filter((a) => a.endsWith(': skip')).length]).toEqual([59, 29])
       expect(said).toContain('rival verse 30: keepBoth (range)')
       expect(said).toContain('invented prayer 60: yes')
+    }))
+
+for (const [width, height] of SIZES)
+  test(`the window says how many new spells have no details on the sheet, and does not open for those alone, at ${width}x${height} (#488)`, () =>
+    withApp(async (app, dm) => {
+      await resizeDm(app, dm, width, height)
+      await addSpells(dm, THEIRS.slice(0, 1))
+      const bare: [string, object][] = [['Far Ember', {}], ['Old Verse', {}]]
+      /** In words of its own above what is asked, muted and whole, with the names in its tooltip. */
+      const expectSaid = async (dialog: Locator, words: string, below: Locator) => {
+        const said = dialog.getByText(words, { exact: true })
+        await expect(said).toBeVisible()
+        await expect(said).toHaveAttribute('title', 'Far Ember, Old Verse')
+        await expect(said).toHaveCSS('color', await themeColour(dm, 'muted'))
+        expect(inside(await box(said), await box(dialog))).toBe(true)
+        expect(bottom(await box(said))).toBeLessThanOrEqual((await box(below)).y)
+        expect(await cutOff(dialog)).toEqual([])
+      }
+      await pcFromSheet(app, dm, sheetOfSpells({ 1: [...bare, SPELLS[1][0], RIVALS[1][0]] }))
+      const words = '2 more spells have no details on the sheet, so there is nothing to add.'
+      await expectSaid(offers(dm), words, offers(dm).getByRole('region', { name: 'New Spells' }))
+      await shot(dm, `name-only-${width}`)
+      await offers(dm).getByRole('button', { name: 'Add', exact: true }).click()
+      // Said once, in the first of the two windows.
+      await expect(resolver(dm)).toBeVisible()
+      await expect(resolver(dm)).not.toContainText('no details')
+      await dm.keyboard.press('Escape')
+      await expect(resolver(dm)).toHaveCount(0)
+
+      await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
+      await expectSaid(resolver(dm), words, resolver(dm).getByRole('list'))
+      await shot(dm, `name-only-resolver-${width}`)
+      await resolver(dm).getByRole('button', { name: 'Apply', exact: true }).click()
+      await expect(resolver(dm)).toHaveCount(0)
+      expect(await reimport(dm)).toEqual([])
+      await expect(dm.getByRole('dialog')).toHaveCount(0)
     }))
 
 test('a PC from a sheet joins the fight with the cursor in its initiative box once the DM answered, and players see none of the question (#488, #271)', () =>

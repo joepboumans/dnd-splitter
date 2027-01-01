@@ -45,6 +45,8 @@ export interface SheetSpellQuestions {
   offers: SpellOffer[]
   /** By name. */
   clashes: SpellClash[]
+  /** The names of the spells new to the Library that the sheet only names, so that there is nothing to offer; in order. Nothing is asked about these. */
+  nameOnly: string[]
 }
 
 /** A sheet just imported, with what the import has beside it and what the DM answered about that PC's spells until now. */
@@ -91,11 +93,13 @@ export function sheetSpellQuestions(sheet: CharacterSheet, texts: SpellTexts, li
   }
   const offers: SpellOffer[] = []
   const clashes: SpellClash[] = []
+  const nameOnly: string[] = []
   for (const [id, group] of groups) {
     const { library } = group[0]
     if (!library) {
       const spell = newSpell(group, textOf(group), source)
       if (spell) offers.push({ id, kind: 'new', library, spell, filled: [], asks: group.map(({ asks }) => asks) })
+      else nameOnly.push(fullSpellName(group[0].spell))
       continue
     }
     const same = group.filter(({ base }) => !differsInLibrary(library, base).length)
@@ -122,8 +126,8 @@ export function sheetSpellQuestions(sheet: CharacterSheet, texts: SpellTexts, li
       }
     }
   }
-  const byName = (a: { spell: { name: string } }, b: { spell: { name: string } }) => a.spell.name.localeCompare(b.spell.name)
-  return { offers: offers.sort(byName), clashes: clashes.sort((a, b) => a.library.name.localeCompare(b.library.name)) }
+  const byName = (a: string, b: string) => a.localeCompare(b)
+  return { offers: offers.sort((a, b) => byName(a.spell.name, b.spell.name)), clashes: clashes.sort((a, b) => byName(a.library.name, b.library.name)), nameOnly: nameOnly.sort(byName) }
 }
 
 /** What rows that say the same as `spell` have that it leaves blank; of rows that differ among themselves, the first counts. */
@@ -225,9 +229,10 @@ export function settleSheetSpells(json: string, { sheet, texts, answered = [] }:
   const now = askedOf(json, answered)
   const same = new Set([...now.offers, ...now.clashes].map(content))
   const stands = (question: Question) => same.has(content(question))
-  const { json: after, answers } = answerSheetSpells(json, { offers: questions.offers.filter(stands), clashes: questions.clashes.filter(stands) }, choices)
+  const { json: after, answers } = answerSheetSpells(json, { ...questions, offers: questions.offers.filter(stands), clashes: questions.clashes.filter(stands) }, choices)
   const missed = [...questions.offers, ...questions.clashes].filter((question) => !stands(question) && Object.hasOwn(choices, question.id)).flatMap(({ asks }) => asks)
   const { offers, clashes } = missed.length ? askedOf(after, withSpellAnswers(sheet.data, answered, answers)) : { offers: [], clashes: [] }
   const aboutMissed = ({ asks }: Question) => asks.some((ask) => missed.some((of) => sameAsked(of, ask)))
-  return { json: after, answers, again: { offers: offers.filter(aboutMissed), clashes: clashes.filter(aboutMissed) } }
+  // What the sheet only names was said the first time.
+  return { json: after, answers, again: { offers: offers.filter(aboutMissed), clashes: clashes.filter(aboutMissed), nameOnly: [] } }
 }

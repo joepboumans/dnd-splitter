@@ -70,6 +70,9 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
 - What differs goes to the Resolve duplicates window: **Keep both** (the default) keeps the Library's Spell and makes those details
   this PC's own, without a second Library Spell; **Skip** uses the Library's version for this PC too; **Replace the Library's** takes the
   sheet's base details, and leaves its id, name, area, Marker Texture and text.
+- **Set all to** Keep both or Skip sets every row of a sheet's spells, and Apply carries it out, so that with thirty rows the DM can skip all but two. A
+  Project's window has Keep both for all instead, which applies at once (ADR-0036).
+- A spell that is new and that the sheet only names has nothing to offer. The first window to open for others says how many of these there are; none opens for these alone.
 - So a built-in Spell that a sheet fills in or replaces always keeps its area, damage type and Marker Texture, for the DM said it is that Spell. A file's Spell that
   differs from the built-in one may be another spell of that name: it takes at most that one's area and damage type.
 - **The answers are remembered per PC**, in the Project beside its sheet, by the spell's source on the sheet and its key, since a PC may
@@ -89,12 +92,13 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
 - A yes or no is an answer too, so a Spell later deleted from the Library is not offered again until the sheet says something else.
   Undoing the import takes its answers back; what was written to the Library stays.
 - **A Spell made from a sheet** has the spell's full name, its base details, its text, the Source "Character Sheet · <character>" and an
-  area when the sheet's words give one, the range first. Words that may be about a light or a distance give none: the DM can set it in
-  the Spell editor.
+  area when the sheet's words give one, the range first. Words that may be about a light, a distance, an object's size or a place elsewhere give none, nor
+  does anything smaller than a square: the DM can set it in the Spell editor.
 
 **At a PC the DM sees the PC's version**, in the Turn box, the Combat options and the Character Sheet. A changed detail says why
 beside it: the feature's name, such as "300 ft · Spell Sniper", or "this PC" when the sheet names none or the DM kept it. Its casting time decides
-whether a spell is under Actions, Bonus actions or Reactions. Players see none of this.
+whether a spell is under Actions, Bonus actions or Reactions. Players see none of this. Of a Library Spell the DM embeds in a Handout they get the details as they got its text
+(#327), but not that it has no area.
 
 - The sheet's own line on the spell stays, for it has this PC's numbers, with the features that changed only that line named after it. The Library's text is
   under it, unless the two are the same but for numbers.

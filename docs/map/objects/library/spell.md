@@ -27,7 +27,8 @@ The Library holds the base version of a spell; the PC's version is worked out fr
 
 - `Spell` (extends a partial `FeatureEffect`): `id`, `name`, `level`, `castingTime`, `range`, `save`, `text`, `source`, `concentration`, `texture` (its own [Marker Texture](../effects/marker-texture.md); the
   built-in Darkness and Fog Cloud have one too: `SPELL_DEFAULTS`, `src/core/areaEffects.ts:198`, through `defaultSpellTexture`, `:204`).
-  In the file it may also be a default put back, which `Spell` leaves out; `updateSpell` writes that only when the edit says so.
+  In the file it may also be a default put back, which `Spell` leaves out; `updateSpell` writes that only when the edit says so. A level, casting time, range or
+  save the app can't use is left out too and stays in the file, where an older app let any field of that name be.
 - Library: `validateSpell`, `addSpell`, `updateSpell`, `importSpells`, `deleteSpell`.
 - Filling in: `src/core/spellFill.ts`. `fillsIn(spell, from)` gives the details and text that `from` has and `spell` leaves blank (empty: nothing new), to put over
   the Spell as written; `sameWhereBothSay` tells whether no detail that both have differs; `FILLABLE_NAMES` names them for the DM.
@@ -40,7 +41,7 @@ The Library holds the base version of a spell; the PC's version is worked out fr
   (`withRecentSpell`, `MAX_RECENT_SPELLS`). The Vault window's Spells section uses them (`vaultGroups`,
   `topSpell` in `src/renderer/src/dm/vaultSections.ts`): Enter places the top one, or opens it when it has no area.
 - Shown: `spellSummary` (level, area, damage type) and `spellLines` (the other details) in `src/renderer/src/dm/spellSearch.ts` (with `spellInShort`, for one a sheet offers) say it, for its row, Search all,
-  a Handout and the card, `SpellCard` (`src/renderer/src/dm/SpellCard.tsx`). That only reads, so it stands anywhere: the Item window adds its buttons (`SpellDetails.tsx`), a Note's Embed
+  the tooltip of both (`rowTip` in `vaultSections.ts`), a Handout (`spellSummaryForPlayers`: without "No area") and the card, `SpellCard` (`src/renderer/src/dm/SpellCard.tsx`). That only reads, so it stands anywhere: the Item window adds its buttons (`SpellDetails.tsx`), a Note's Embed
   and hover card have it as it is (`libraryCard.ts`). Its `SpellLines` takes any words, and draws a PC's version of a spell too (`PcSpellDetails.tsx`).
 - Built-ins: `SRD_SPELLS`, `spellCatalogue` (all, to list) and `placeableSpells` (those with an area, to place) in `src/core/areaEffects.ts`.
 

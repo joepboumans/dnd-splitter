@@ -141,6 +141,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
       fill in with details they lack, such as a range; all are ticked. **Add** adds the ticked ones, **Add none** adds nothing, and about neither
       it asks again. Then **Resolve duplicates** shows the spells that the sheet and the Library give otherwise, such as another range, side by side: **Keep both**
       leaves the Library as it is and lets this PC keep the sheet's, **Skip** gives the PC the Library's, and **Replace the Library's** changes the Library.
+      **Set all to** gives every one of them the first or the second, before you change a few and press Apply.
       Nothing is added or changed before you say so. Close a window to decide later: the next import of that sheet asks again.
     - **Charges.** The Combat options are the PC's spell slots, actions, bonus actions, reactions and other limited-use
       features, each with its Charges and when they come back. Up to 6 Charges are round pips: click one to spend, click the

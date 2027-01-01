@@ -57,8 +57,13 @@ function areaSummary({ shape, size, width }: WithArea<SpellFields>): string {
  * What a Spell is in short, as its card and Search all show it: its level, area and damage type, such as
  * "3rd level · Sphere · 20 ft radius · fire" or "Cantrip · No area". `level` words the level: its row in the Vault has less room.
  */
-export const spellSummary = (spell: Spell, level: (level: number) => string = levelName): string =>
-  [spell.level === undefined ? '' : level(spell.level), hasArea(spell) ? areaSummary(spell) : 'No area', spell.damageType].filter(Boolean).join(' · ')
+export const spellSummary = (spell: Spell, level?: (level: number) => string): string => summaryWith('No area', spell, level)
+
+/** The same for players, in a Handout. That a Spell has no area says only that the DM can't place it, so it is left out; empty when nothing else is known. */
+export const spellSummaryForPlayers = (spell: Spell): string => summaryWith('', spell)
+
+const summaryWith = (noArea: string, spell: Spell, level: (level: number) => string = levelName): string =>
+  [spell.level === undefined ? '' : level(spell.level), hasArea(spell) ? areaSummary(spell) : noArea, spell.damageType].filter(Boolean).join(' · ')
 
 /** What a Spell is before it is in the Library: its level, casting time, range and area, such as "3rd level · 1 action · 150 ft · Sphere · 20 ft radius · fire". */
 export const spellInShort = (spell: SpellFields): string =>

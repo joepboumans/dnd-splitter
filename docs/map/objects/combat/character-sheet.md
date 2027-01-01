@@ -54,7 +54,7 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 - What an import asks the DM: `sheetSpellQuestions(sheet, texts, librarySpells, answers)` (`src/core/sheetSpellIntake.ts`) compares each base version with the
   Library and gives `offers` (new ones and fill-ins, for yes or no) and `clashes` (for Resolve duplicates). `answerSheetSpells` turns the choices into one
   new Library text and the `SpellAnswer`s to keep. A new Spell's area is what `areaInSheetWords` reads in the sheet's words, the range cell first. A
-  spell of which the sheet has only the name and level is not offered.
+  new spell of which the sheet has only the name and level is in `nameOnly`: there is nothing to ask about it, and the window says how many there are.
 - Asking it: `SheetSpellAsking` (`src/main/sheetSpellAsking.ts`) holds the questions of one import at a time and the imports that wait; `imported` adds one, `follow`
   drops a question whose PC or sheet is gone (after every `broadcast`), `answer` goes through `settleSheetSpells`, which leaves out what the Library says otherwise
   since it was asked. `SheetSpellQuestions` in the DM View shows the offers with a tick each, then the clashes in Resolve duplicates, and sends the choices of both at once.

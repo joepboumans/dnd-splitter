@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { LibraryEntry } from '../../../core/libraryRefs'
 import { SpellCard } from './SpellCard'
-import { spellLines, spellSummary } from './spellSearch'
+import { spellLines, spellSummaryForPlayers } from './spellSearch'
 import { StatBlockView } from './StatBlockView'
 
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -31,7 +31,8 @@ export function libraryCardHtml(entry: LibraryEntry, cardFor: CardFor): string {
       if (cardFor === 'full') return renderToStaticMarkup(createElement(SpellCard, { spell: s }))
       // Only the elements a Handout keeps (handoutHtml.ts).
       const lines = spellLines(s).map(([label, value]) => `<strong>${label}</strong> ${escape(value)}`)
-      return `${title}<p><em>${escape(spellSummary(s))}</em></p>${lines.length ? `<p>${lines.join('<br>')}</p>` : ''}${s.text ? `<p>${escape(s.text)}</p>` : ''}`
+      const summary = spellSummaryForPlayers(s)
+      return `${title}${summary ? `<p><em>${escape(summary)}</em></p>` : ''}${lines.length ? `<p>${lines.join('<br>')}</p>` : ''}${s.text ? `<p>${escape(s.text)}</p>` : ''}`
     }
     case 'Condition':
       return title + (entry.description ? `<p>${escape(entry.description)}</p>` : '')

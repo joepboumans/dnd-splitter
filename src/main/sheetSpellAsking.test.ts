@@ -73,6 +73,16 @@ describe('asking about the spells of a sheet just imported (#488)', () => {
     expect(shown).toEqual([])
   })
 
+  it('does not open for spells of which the sheet has only the name, but says which when it opens for others', () => {
+    const [ember, verse] = [sheetSpell('Far Ember', { level: 1 }), sheetSpell('Old Verse')]
+    const pcId = imported([ember, verse])
+    expect(shown).toEqual([])
+    imported([ember, bell, verse], { pcId })
+    expect(now()).toMatchObject({ offers: [{ spell: { name: 'Hollow Bell' } }], nameOnly: ['Far Ember', 'Old Verse'] })
+    answer('yes')
+    expect(now()).toBeNull()
+  })
+
   it('does not touch the Library file for a no, and closing without an answer decides nothing', () => {
     utimesSync(file(), 1000, 1000)
     const pcId = imported([bell])
