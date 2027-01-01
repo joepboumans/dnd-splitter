@@ -97,10 +97,12 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    15 ft; every second diagonal Square counts 10 ft, and a started Square counts whole. Hold Shift to measure Off-Grid,
    in a straight line to 0.1 ft. Then you are back in Select: drag an end or the line to change the Ruler, and
    press Delete, Esc or its ✕ to remove it. There is one at a time, and it is never saved.
-8. In Settings, Table View, pick the Table Display or Windowed and press **Show Table View**. Then press **Send to
+8. In Settings, Table View, pick the Table Display or Windowed. Then press **Show and Send** in the Send box: the Table View
+   window opens with the Map you have open, under Fog wherever you revealed nothing. From then on press **Send to
    table** whenever players should see your changes. Apart from Effect Markers, the Ruler, Pings, Combat and
-   the Theme, the Table View window changes only on Send. It stays black until the first Send, and goes black again when you open a Project or import a
-   Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes; point at the
+   the Theme, the Table View window changes only on Send. After you hide it, **Show Table View** is in Send's place and opens it with the last Send.
+   **Show Table View** in Settings never Sends: before the first Send it opens a black window, to put it on the right monitor. The window goes black again when
+   you open a Project or import a Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes; point at the
    count to read what they are. Above it stands in amber when Send switches players to another Map, or when players are
    still off Table Scale. The Areas list tags Areas that players can't see yet as *unsent*. **Revert** puts your
    screen back to what players see and leaves Effect Markers as they are.
@@ -162,16 +164,16 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
       and Re-import asks for the file. A sheet imported before the app read all of this says that a Re-import fills in the
       rest.
 
-**Enter** Sends, the same as the **Send to table** button, unless you are typing in a field or a dialog is open. While
-you draw a Polygon, Enter finishes it instead if it has at least 3 corners, and does nothing otherwise. Enter also
+**Enter** Sends, the same as the **Send to table** button, unless you are typing in a field, a dialog is open or the Table
+View window is hidden. While you draw a Polygon, Enter finishes it instead if it has at least 3 corners, and does nothing otherwise. Enter also
 does nothing mid-drag or between Grid calibration clicks. So after drawing, the first Enter finishes the Polygon and
 the second one Sends.
 
 Ctrl+Z and Ctrl+Shift+Z undo and redo prep edits and Revert. Undo never takes back a reveal.
 
 The Table View window starts Hidden. Pick the Table Display in Settings, Table View. **Identify** flashes each
-monitor's number in its top-left corner to help you choose. The app remembers your choice. **Show Table View** opens the
-window Fullscreen on the Table Display, or Windowed next to the DM View. Picking another Table Display while the window
+monitor's number in its top-left corner to help you choose. The app remembers your choice. **Show Table View** and
+**Show and Send** open the window Fullscreen on the Table Display, or Windowed next to the DM View. Picking another Table Display while the window
 is shown moves it there. Escape on a Fullscreen Table View window switches it to Windowed.
 
 **Appearance** in Settings picks the Theme: Default, Dark, Light, Parchment or High contrast. It colours the DM
