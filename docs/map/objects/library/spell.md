@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2027-01-01 ab5a0ff8
+status: verified: 2027-01-01 cd6294ca
 title: Spell
 entity: src/core/spells.ts
 description: "A Spell in the Library: its details and optional area, search, custom, import and export (ADR-0022, 0028, 0041)."
@@ -26,7 +26,7 @@ The Library holds the base version of a spell; the PC's version is worked out fr
 ## Shape
 
 - `Spell` (extends a partial `FeatureEffect`): `id`, `name`, `level`, `castingTime`, `range`, `save`, `text`, `source`, `concentration`, `texture` (its own [Marker Texture](../effects/marker-texture.md); the
-  built-in Darkness and Fog Cloud have one too: `SPELL_DEFAULTS`, `src/core/areaEffects.ts:198`, through `defaultSpellTexture`, `:202`).
+  built-in Darkness and Fog Cloud have one too: `SPELL_DEFAULTS`, `src/core/areaEffects.ts:198`, through `defaultSpellTexture`, `:204`).
   In the file it may also be a default put back, which `Spell` leaves out; `updateSpell` writes that only when the edit says so.
 - Library: `validateSpell`, `addSpell`, `updateSpell`, `importSpells`, `deleteSpell`.
 - Filling in: `src/core/spellFill.ts`. `fillsIn(spell, from)` gives the details and text that `from` has and `spell` leaves blank (empty: nothing new), to put over
@@ -44,7 +44,7 @@ The Library holds the base version of a spell; the PC's version is worked out fr
   and hover card have it as it is (`libraryCard.ts`). Its `SpellLines` takes any words, and draws a PC's version of a spell too (`PcSpellDetails.tsx`).
 - Built-ins: `SRD_SPELLS`, `spellCatalogue` (all, to list) and `placeableSpells` (those with an area, to place) in `src/core/areaEffects.ts`.
 
-Citations: `src/core/library.ts:92`, `:1020`, `:1056`, `:1072`, `:1114`, `:1159`, `:1165`, `:1202`; `src/core/spellFill.ts:10`, `:13`, `:21`; `src/core/spellImport.ts:65`; `src/core/spells.ts:8`, `:13`, `:19`, `:79`, `:99`;
+Citations: `src/core/library.ts:92`, `:1020`, `:1062`, `:1078`, `:1120`, `:1165`, `:1171`, `:1209`; `src/core/spellFill.ts:10`, `:13`, `:21`; `src/core/spellImport.ts:65`; `src/core/spells.ts:8`, `:13`, `:19`, `:79`, `:99`;
 `src/core/areaEffects.ts:50`, `:53`, `:209`, `:231`, `:240`; `src/core/spellWording.ts:193`, `:202`, `:212`; `src/core/sheetSpellMatch.ts:38`.
 
 ## Connected to

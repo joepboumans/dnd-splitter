@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2027-01-01 ab5a0ff8
+status: verified: 2027-01-01 cd6294ca
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -114,9 +114,9 @@ Citations: `src/core/characterSheet.ts:89`, `:97`, `:104`, `:185`, `:198`, `:201
 `src/core/session/combat.ts:282`, `:288`, `:293`, `:298`, `:303`, `:308`, `:765`; `src/core/session/index.ts:607`; `src/main/characterSheetFiles.ts:14`, `:20`, `:43`,
 `:50`, `:58`, `:63`; `src/main/characterSheetReader.ts:9`, `:14`, `:162`, `:170`; `src/main/characterSheetSpells.ts:59`, `:96`, `:134`, `:185`, `:204`, `:317`;
 `src/main/characterSheetTooltips.ts:26`, `:95`;
-`src/main/index.ts:386`, `:1022`; `src/renderer/src/dm/App.tsx:510`; `src/renderer/src/dm/Details.tsx:71`, `:241`;
+`src/main/index.ts:389`, `:1036`; `src/renderer/src/dm/App.tsx:517`, `:1089`; `src/renderer/src/dm/Details.tsx:71`, `:241`;
 `src/core/sheetSpellMatch.ts:19`, `:29`, `:38`, `:57`; `src/core/pcSpells.ts:12`, `:49`; `src/core/spellAnswers.ts:16`, `:44`, `:50`;
-`src/core/sheetSpellIntake.ts:60`, `:148`, `:204`; `src/main/sheetSpellAsking.ts:27`; `src/renderer/src/dm/SheetSpellQuestions.tsx:21`; `src/renderer/src/dm/ResolveDuplicates.tsx:95`; `src/core/sheetSpellArea.ts:37`; `src/renderer/src/dm/spellSearch.ts:31`;
+`src/core/sheetSpellIntake.ts:68`, `:161`, `:218`; `src/main/sheetSpellAsking.ts:27`; `src/renderer/src/dm/SheetSpellQuestions.tsx:21`; `src/renderer/src/dm/ResolveDuplicates.tsx:95`; `src/core/sheetSpellArea.ts:37`; `src/renderer/src/dm/spellSearch.ts:32`;
 `src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:21`; `src/renderer/src/dm/PcSpellDetails.tsx:18`; `src/renderer/src/dm/SpellNames.tsx:38`; `src/renderer/src/dm/useOpenSpell.ts:6`; `src/renderer/src/dm/RestButtons.tsx:12`.
 
 ## Connected to

@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-27 acf6860
+status: verified: 2027-01-01 cd6294ca
 title: Library
 entity: src/main/libraryStore.ts
 description: "The DM's app-wide store of Stat Blocks, Spells, Lair Actions and more (ADR-0011)."
@@ -30,7 +30,7 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
   `takeInProject` and `resolveClashes` (Project intake), `sheetSpellQuestions` and `settleSheetSpells` (an imported sheet's spells, #488), images, Condition Icons and Marker Textures.
 - Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`. The DM
   picks it in the Vault window's Import and export (`LibraryFolder`, `src/renderer/src/dm/LibraryTransfer.tsx`) or on the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx:8`),
-  which also opens it (`dm:open-folder`, `src/main/index.ts:853`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:442`), which first
+  which also opens it (`dm:open-folder`, `src/main/index.ts:858`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:444`), which first
   asks about unsaved edits in the Item windows with a Library item, a new one too.
 - In the DM View: `useLibrary` (`src/renderer/src/dm/useLibrary.ts`) holds it once for the Vault window and the Item windows, and
   `LibraryWindowBox` (`src/renderer/src/dm/LibraryWindow.tsx`) shows the card or the editor of an item of each kind (#398).
@@ -39,8 +39,8 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
   through `vaultGroups` (`src/renderer/src/dm/vaultSections.ts`), by the Vault window (#397), which shows `LibraryFiltersPanel.tsx`; `App`
   holds the filters in memory.
 
-Citations: `src/core/library.ts:16`, `:17`, `:120`, `:141`, `:543`, `:589`, `:849`; `src/main/libraryStore.ts:84`, `:91`,
-`:105`, `:216`, `:390`, `:428`, `:574`; `src/main/index.ts:640`, `:652`, `:672`, `:966`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
+Citations: `src/core/library.ts:16`, `:17`, `:120`, `:141`, `:543`, `:589`, `:849`; `src/main/libraryStore.ts:87`, `:94`,
+`:108`, `:219`, `:393`, `:431`, `:596`; `src/main/index.ts:645`, `:657`, `:677`, `:971`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
 
 ## Connected to
 
@@ -58,7 +58,7 @@ Citations: `src/core/library.ts:16`, `:17`, `:120`, `:141`, `:543`, `:589`, `:84
   `src/core/library.test.ts`,
   `src/main/libraryStore.test.ts`.
 - **Does not hit:** placed Tokens, which keep their own Stat Block copies. It does reach open Projects through
-  Condition Icons and Marker Textures: the Library's win over the Project's (`useLibraryArt`, `src/main/index.ts:691`).
+  Condition Icons and Marker Textures: the Library's win over the Project's (`useLibraryArt`, `src/main/index.ts:696`).
 
 ## Surfaces
 

@@ -808,8 +808,8 @@ editors are a file per kind: `StatBlockDetails.tsx` and `StatBlockEditor.tsx`, `
 colours, with `BuiltInTextureFields.tsx` as in the Spell editor; uploads in both with `TextureSheet.tsx`). What they only read is drawn by a part of its own, which the
 Notes use too: `StatBlockView.tsx`, and `SpellCard.tsx`, whose `SpellLines` also draw a PC's version of a spell: `PcSpellDetails.tsx`, in the Combat options
 (`CombatSpells.tsx`) and in both faces of the Character Sheet (`SpellNames.tsx`, with the open one in `useOpenSpell.ts`).
-`ResolveDuplicates.tsx` asks about the
-clashes of a Project just opened (ADR-0036) and has the parts for it that `SheetSpellQuestions.tsx` uses for an imported sheet's spells (ADR-0041).
+`ResolveDuplicates.tsx` asks about the clashes of a Project just opened (ADR-0036) and has the parts for it that `SheetSpellQuestions.tsx`
+uses for an imported sheet's spells (ADR-0041).
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),

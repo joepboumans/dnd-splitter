@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2027-01-01 5222f491
+status: verified: 2027-01-01 cd6294ca
 title: Library import
 description: "Stat Blocks and Spells into the Library: from files, from Open5e, from an opened Project, and from a Character Sheet."
 consumes: [../objects/library/converter.md, ../objects/project/project.md, ../objects/combat/character-sheet.md]
@@ -28,15 +28,15 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 ## Steps
 
 1. Files: `LibraryStore.importFiles(converter, files)` → `importConverted` → `importStatBlocks` / `importSpells`
-   (`src/main/libraryStore.ts:574`, `:597`; `src/core/library.ts:773`, `:1114`; `src/core/spellFill.ts:21`).
+   (`src/main/libraryStore.ts:596`, `:619`; `src/core/library.ts:773`, `:1120`; `src/core/spellFill.ts:21`).
 2. Open5e: `listOpen5eDocuments`, `downloadOpen5eCreatures` / `Spells` with main's `net.fetch`, then as files
    (`src/core/open5eWeb.ts:150`, `:167`).
 3. Project intake: `takeInLibrary(opened)` → `Session.libraryItems()` → `LibraryStore.takeInProject` → `projectIntake`;
-   clashes wait for `resolveClashes` (`src/main/index.ts:672`; `src/main/libraryStore.ts:390`, `:428`; `src/core/library.ts:849`).
-4. The DM View gets `library:intake` and shows Resolve duplicates (`src/main/index.ts:684`).
+   clashes wait for `resolveClashes` (`src/main/index.ts:677`; `src/main/libraryStore.ts:393`, `:431`; `src/core/library.ts:849`).
+4. The DM View gets `library:intake` and shows Resolve duplicates (`src/main/index.ts:689`).
 5. A Character Sheet's spells: `importSheet` → `SheetSpellAsking.imported` → `LibraryStore.sheetSpellQuestions` → `sheet:spells`; the DM's choices come back by
    `sheet:answer-spells` → `SheetSpellAsking.answer` → `LibraryStore.settleSheetSpells`, one write, and `rememberSpellAnswers` keeps them with the PC
-   (`src/main/index.ts:1036`, `:1068`; `src/main/sheetSpellAsking.ts:36`, `:58`; `src/main/libraryStore.ts:450`, `:460`; `src/core/sheetSpellIntake.ts:68`, `:204`).
+   (`src/main/index.ts:1036`, `:1070`; `src/main/sheetSpellAsking.ts:36`, `:58`; `src/main/libraryStore.ts:450`, `:460`; `src/core/sheetSpellIntake.ts:68`, `:218`).
 
 ## If you change this
 
