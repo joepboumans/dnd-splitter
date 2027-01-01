@@ -24,30 +24,33 @@ export interface SpellAnswer {
   own?: SpellDetail[]
 }
 
-/** What tells a sheet spell's answer from another's; `base` is what its base version says ({@link baseVersions}). */
-export function asked({ source, key, name }: SheetSpell, base: WrittenDetails): Pick<SpellAnswer, 'source' | 'key' | 'said'> {
+/** A sheet spell as the DM is asked about it: what tells its answer from another's. */
+export type Asked = Pick<SpellAnswer, 'source' | 'key' | 'said'>
+
+/** `base` is what the spell's base version says ({@link baseVersions}). */
+export function asked({ source, key, name }: SheetSpell, base: WrittenDetails): Asked {
   return { ...(source !== undefined && { source }), key: key ?? name.toLowerCase(), said: inAppWords(base) }
 }
 
-const ofOneSpell = (a: Pick<SpellAnswer, 'source' | 'key'>, b: Pick<SpellAnswer, 'source' | 'key'>) => a.source === b.source && a.key === b.key
+const ofOneSpell = (a: Asked, b: Asked) => a.source === b.source && a.key === b.key
 
 /** Whether a sheet says nothing else than it did; a detail it did not have before is something else. */
 const saysTheSame = (a: SpellDetails, b: SpellDetails) => SPELL_DETAILS.every((detail) => sameDetail(detail, a, b) ?? a[detail] === b[detail])
 
+/** Whether two are the same question. */
+export const sameAsked = (a: Asked, b: Asked) => ofOneSpell(a, b) && saysTheSame(a.said, b.said)
+
 /** The answer the DM gave about a sheet spell; undefined when it was not asked, or the sheet says something else since. */
 export function answerAbout(spell: SheetSpell, base: WrittenDetails, answers: readonly SpellAnswer[] = []): SpellAnswer | undefined {
   const now = asked(spell, base)
-  return answers.find((answer) => ofOneSpell(answer, now) && saysTheSame(answer.said, now.said))
+  return answers.find((answer) => sameAsked(answer, now))
 }
 
 /** `before` with new answers, without the older ones about the same and those about what the sheet says no longer of these spells. */
 export function withSpellAnswers({ spells }: CharacterSheetData, before: readonly SpellAnswer[] = [], answers: readonly SpellAnswer[]): SpellAnswer[] {
   const baseOf = baseVersions(spells)
   const now = [...spells.known, ...spells.canPrepare].map((spell) => asked(spell, baseOf(spell)))
-  const outdated = (old: SpellAnswer) => {
-    const same = (other: Pick<SpellAnswer, 'source' | 'key' | 'said'>) => ofOneSpell(old, other) && saysTheSame(old.said, other.said)
-    return answers.some(same) || (answers.some((answer) => ofOneSpell(old, answer)) && !now.some(same))
-  }
+  const outdated = (old: SpellAnswer) => answers.some((answer) => sameAsked(old, answer)) || (answers.some((answer) => ofOneSpell(old, answer)) && !now.some((spell) => sameAsked(old, spell)))
   return [...before.filter((old) => !outdated(old)), ...structuredClone(answers)]
 }
 

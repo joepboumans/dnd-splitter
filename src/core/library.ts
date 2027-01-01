@@ -8,6 +8,7 @@ import { isHexColour } from './colour'
 import { templateProblem } from './templatePlaceholders'
 import { isPutBack, PUT_BACK, readMarkerTexture, type MarkerTexture } from './markerTexture'
 import { spellKey } from './spells'
+import { inAppWords } from './spellWording'
 import { fillsIn, sameWhereBothSay, type Fillable } from './spellFill'
 import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
 import type { CustomCondition } from './conditions'
@@ -1148,6 +1149,53 @@ export function importSpells(json: string, entries: unknown[]): { json: string; 
     return { kind: 'added', id, name: checked.name }
   })
   return { json: serialise(root), outcomes }
+}
+
+/**
+ * One of several changes at once to the Library's Spells (ADR-0041). `id` is a Library Spell's or a built-in one's, which then gets a
+ * Library Spell in its place, with its area and its look, and the Source of `told`. To fill in takes of `told` what the Spell leaves
+ * blank; to replace takes all its details, and the text only for a Spell without one.
+ */
+export type SpellChange = { kind: 'add'; spell: Omit<Spell, 'id'> } | { kind: 'fillIn' | 'replace'; id: string; told: Omit<Spell, 'id'> }
+
+/**
+ * Makes all changes, in order: the new text, or the same one when there are none, and the id of the Library Spell each change made or
+ * changed. Throws, writing nothing, when one can't be made, such as of a Spell that is gone.
+ */
+export function changeSpells(json: string, changes: SpellChange[]): { json: string; ids: string[] } {
+  if (!changes.length) return { json, ids: [] }
+  const root = editableRoot(json)
+  const spells = spellList(root)
+  const taken = new Set(spells.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
+  const add = (fields: Omit<Spell, 'id'>): string => {
+    const id = freeId(idFromName(fields.name), taken)
+    spells.push(checkedSpell(spells, { ...fields, id }))
+    taken.add(id)
+    return id
+  }
+  const inPlaceOf = ({ id: _id, kind: _kind, ...builtIn }: (typeof SRD_SPELLS)[number], source: string | undefined): string => {
+    const made = spells.map(readSpell).find((spell): spell is Spell => typeof spell !== 'string' && spellKey(spell.name) === spellKey(builtIn.name))
+    return made?.id ?? add({ ...builtIn, source })
+  }
+  const ids = changes.map((change) => {
+    if (change.kind === 'add') return add(change.spell)
+    const { kind, told } = change
+    const builtIn = SRD_SPELLS.find((spell) => spell.id === change.id)
+    const id = builtIn ? inPlaceOf(builtIn, told.source) : change.id
+    const index = indexOfSpell(spells, id)
+    const spell = checkedSpell(spells, spells[index] as Record<string, unknown>, id)
+    const { concentration, ...details } = kind === 'replace' ? inAppWords(told) : {}
+    const { concentration: before, ...written } = spells[index] as Record<string, unknown>
+    spells[index] = {
+      ...written,
+      ...((concentration ?? before) ? { concentration: true } : {}),
+      ...details,
+      ...fillsIn({ ...spell, ...details, ...(concentration !== undefined && { concentration }) }, told),
+    }
+    checkedSpell(spells, spells[index] as Record<string, unknown>, id)
+    return id
+  })
+  return { json: serialise(root), ids }
 }
 
 /** Removes a Spell from the Library. */
