@@ -17,9 +17,10 @@ import {
   XP_BY_CR,
   type Spell,
 } from '../library'
-import type { AreaShape } from '../areaEffects'
-import { lineWidthNote, spellAreaFromText, spellAreaWords, spellDuration, spellFromFacts } from '../spellImport'
-import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
+import { hasArea, type AreaShape } from '../areaEffects'
+import { areaFromWords, misread, NO_AREA_WORDS, saveAbilities, spellAreaWords, spellFromFacts, spellLevel, takenOn, widthInText } from '../spellImport'
+import { inAppWords, type SpellDetails } from '../spellWording'
+import type { ConvertedEntry, ConverterExport, ConverterImport, LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
 
@@ -513,6 +514,39 @@ function rangeArea(range: unknown): { shape: AreaShape; size: number } | undefin
   return shape && per && typeof amount === 'number' && amount > 0 ? { shape, size: amount * per } : undefined
 }
 
+/** 5etools ranges that are no distance, in the app's words. */
+const RANGE_WORDS: ReadonlyMap<string, string> = new Map([
+  ['self', 'Self'],
+  ['touch', 'Touch'],
+  ['sight', 'Sight'],
+  ['unlimited', 'Unlimited'],
+  ['plane', 'Unlimited on the same plane'],
+])
+
+/**
+ * A 5etools `range` in words, such as "150 feet" or "Self (15-foot cone)"; undefined when it says none. A special one may have
+ * its words as its distance, as the export writes it.
+ */
+function rangeOf(range: unknown): string | undefined {
+  if (!isRecord(range) || typeof range.type !== 'string') return undefined
+  const { type, amount } = isRecord(range.distance) ? range.distance : {}
+  if (range.type === 'special') return typeof type === 'string' ? type : 'Special'
+  if (typeof type !== 'string') return undefined
+  if (typeof amount !== 'number') return RANGE_WORDS.get(type)
+  const shape = RANGE_SHAPES[range.type]
+  return shape ? `Self (${amount} ${type} ${shape === 'sphere' || shape === 'cylinder' ? 'radius' : shape})` : `${amount} ${type}`
+}
+
+/** A 5etools `time` list as one line, such as "1 bonus action" or "1 action or 8 hours"; undefined when it says none. */
+function timeOf(list: unknown): string | undefined {
+  const times = (Array.isArray(list) ? list : []).filter(isRecord).filter((time) => typeof time.unit === 'string')
+  const condition = (time: Json) => (typeof time.condition === 'string' ? untag(time.condition) : '')
+  const words = times.map((time) => (time.unit === 'special' ? condition(time) || 'Special' : `${typeof time.number === 'number' ? time.number : 1} ${time.unit === 'bonus' ? 'bonus action' : time.unit}`))
+  // What a reaction is taken on, which a choice has no place for.
+  const on = times.length === 1 && times[0]!.unit === 'reaction' ? condition(times[0]!) : ''
+  return [words.join(' or '), on].filter(Boolean).join(', ') || undefined
+}
+
 /** 5etools duration units as a spell's duration names them. */
 const DURATION_UNITS = ['round', 'minute', 'hour', 'day', 'week', 'year', 'turn']
 
@@ -527,23 +561,10 @@ function durationOf(list: unknown): { duration?: string; concentration: boolean 
     const { type, amount } = first.duration
     if (typeof type === 'string' && DURATION_UNITS.includes(type) && typeof amount === 'number') {
       const span = `${amount} ${type}${amount === 1 ? '' : 's'}`
-      return { duration: concentration || first.duration.upTo === true ? `Up to ${span}` : spellDuration(span, false), concentration }
+      return { duration: first.duration.upTo === true ? `Up to ${span}` : span, concentration }
     }
   }
-  return { duration: 'Special', concentration }
-}
-
-/** Shapes centred on a point the caster chooses, which a 5etools `range` cannot hold with their size. */
-const POINT_SHAPES = new Set<AreaShape>(['sphere', 'cube', 'cylinder'])
-
-/**
- * The area of a point-centred Spell as the export writes it first in `entries`, such as "20-foot-radius sphere", or
- * undefined for any other entry. Taken off the text on import, so an exported Spell comes back the same.
- */
-function writtenArea(entry: unknown): { shape: AreaShape; size: number } | undefined {
-  if (typeof entry !== 'string') return undefined
-  const area = spellAreaFromText(entry)
-  return area && POINT_SHAPES.has(area.shape) && spellAreaWords(area) === entry.trim() ? area : undefined
+  return { duration: typeof first.condition === 'string' ? untag(first.condition) : 'Special', concentration }
 }
 
 function importSpell(spell: unknown, index: number): ConvertedEntry {
@@ -553,8 +574,11 @@ function importSpell(spell: unknown, index: number): ConvertedEntry {
   const name = typeof spell.name === 'string' ? spell.name.trim() : ''
   if (!name) return skip('Has no name')
   if (isRecord(spell._copy)) return skip(`Copies "${typeof spell._copy.name === 'string' ? spell._copy.name : '?'}" (a 5etools _copy entry), which the import cannot follow`)
-  const written = Array.isArray(spell.entries) ? writtenArea(spell.entries[0]) : undefined
-  const entries = written ? (spell.entries as unknown[]).slice(1) : spell.entries
+  // The area an export wrote as the first entry, as its range does not hold it, is taken off the text again, so an exported Spell comes back the same.
+  const inRange = rangeArea(spell.range)
+  const first = Array.isArray(spell.entries) ? spell.entries[0] : undefined
+  const written = inRange || typeof first !== 'string' ? undefined : first === NO_AREA_WORDS ? null : areaFromWords(first)
+  const entries = written !== undefined ? (spell.entries as unknown[]).slice(1) : spell.entries
   const higher = spell.entriesHigherLevel !== undefined ? renderEntries(spell.entriesHigherLevel) : ''
   const text = [entries !== undefined ? renderEntries(entries) : '', higher].filter(Boolean).join('\n')
   const tags = Array.isArray(spell.areaTags) ? spell.areaTags.map((t) => AREA_TAGS[String(t)]).filter(Boolean) : []
@@ -562,12 +586,18 @@ function importSpell(spell: unknown, index: number): ConvertedEntry {
     name,
     text,
     source: sourceOf(spell),
-    area: rangeArea(spell.range) ?? written,
+    area: inRange ?? written,
     shapeHint: tags.length === 1 ? tags[0] : undefined,
-    damageTypes: Array.isArray(spell.damageInflict) ? spell.damageInflict : undefined,
+    // An empty list says that it has none, as the export writes it.
+    damageTypes: !Array.isArray(spell.damageInflict) ? undefined : spell.damageInflict.length ? spell.damageInflict : null,
+    level: spellLevel(spell.level),
+    castingTime: timeOf(spell.time),
+    // A range is a must in 5etools, so the export writes a blank one as special, with no words.
+    range: spell.source === EXPORT_SOURCE && isRecord(spell.range) && spell.range.type === 'special' && !spell.range.distance ? undefined : rangeOf(spell.range),
+    save: Array.isArray(spell.savingThrow) ? spell.savingThrow.filter((s) => typeof s === 'string').join('/') : undefined,
     ...durationOf(spell.duration),
   })
-  return converted ? { index, label, kind: 'spell', spell: converted, notes: [] } : skip(NO_AREA)
+  return { index, label, kind: 'spell', spell: converted, notes: [] }
 }
 
 function importFile(text: string): ConverterImport {
@@ -689,41 +719,70 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
   return monster
 }
 
-const SHAPE_TAGS: Record<Spell['shape'], string> = { sphere: 'S', cone: 'N', line: 'L', cube: 'C', cylinder: 'Y' }
+const SHAPE_TAGS: Record<AreaShape, string> = { sphere: 'S', cone: 'N', line: 'L', cube: 'C', cylinder: 'Y' }
 
-/** A Spell's duration as a 5etools `duration` list; one that is no span of time 5etools knows is "special". */
-function exportDuration(spell: Spell): Json[] {
-  const text = (spell.duration ?? 'Instantaneous').trim()
-  const concentration = spell.concentration === true ? { concentration: true } : {}
-  if (/^instantaneous$/i.test(text)) return [{ type: 'instant', ...concentration }]
-  if (/^until dispelled$/i.test(text)) return [{ type: 'permanent', ends: ['dispel'], ...concentration }]
-  const m = /^(up to )?(\d+) (round|minute|hour|day|week|year|turn)s?$/i.exec(text)
-  if (!m) return [{ type: 'special', ...concentration }]
-  const upTo = m[1] && !spell.concentration ? { upTo: true } : {}
+/** A Spell's duration as a 5etools `duration` list; one that is no span of time 5etools knows is "special", with its words as the condition. */
+function exportDuration({ duration = 'Instantaneous', concentration: needed }: SpellDetails): Json[] {
+  const concentration = needed ? { concentration: true } : {}
+  if (/^instantaneous$/i.test(duration)) return [{ type: 'instant', ...concentration }]
+  if (/^until dispelled$/i.test(duration)) return [{ type: 'permanent', ends: ['dispel'], ...concentration }]
+  const m = /^(up to )?(\d+) (round|minute|hour|day|week|year|turn)s?$/i.exec(duration)
+  if (!m) return [{ type: 'special', ...(/^special$/i.test(duration) ? {} : { condition: duration }), ...concentration }]
+  const upTo = m[1] && !needed ? { upTo: true } : {}
   return [{ type: 'timed', duration: { type: m[3]!.toLowerCase(), amount: Number(m[2]), ...upTo }, ...concentration }]
 }
 
+const TIME_UNITS: Record<string, string> = { action: 'action', 'bonus action': 'bonus', reaction: 'reaction', round: 'round', minute: 'minute', hour: 'hour' }
+
+/** A casting time in the app's words as a 5etools `time` list; one 5etools has no unit for is "special", with its words as the condition. */
+function exportTime(castingTime: string): Json[] {
+  const { time, on } = takenOn(castingTime)
+  const times = time.split(' or ').map((choice) => {
+    const [, number, words] = /^(\d+) (.+?)s?$/.exec(choice) ?? []
+    const unit = words && TIME_UNITS[words]
+    return unit && { number: Number(number), unit, ...(on ? { condition: on } : {}) }
+  })
+  return times.every((t) => !!t) ? (times as Json[]) : [{ number: 1, unit: 'special', condition: castingTime }]
+}
+
 /**
- * A Spell as a 5etools spell (ADR-0028): its shape in `areaTags`; a cone's or line's size in a self-centred `range`,
- * while a sphere, cube or cylinder, centred on a point, gets a special range and its area words ("20-foot-radius
- * sphere") as the first entry; its damage type in `damageInflict`; its text as `entries`. A Line's width has no field.
+ * A Spell's range as a 5etools `range`, and whether it holds its area too, as "Self (15-ft cone)" does.
+ * 5etools must have one: a blank one is special, and so are words it has no field for, with those as the distance.
+ */
+function exportRange(spell: Spell, { range }: SpellDetails): { range: Json; holdsArea?: true } {
+  if (!range) return { range: { type: 'special' } }
+  const around = hasArea(spell) && widthInText(spell) && { type: spell.shape, distance: { type: 'feet', amount: spell.size } }
+  if (around && inAppWords({ range: rangeOf(around) }).range === range) return { range: around, holdsArea: true }
+  const word = [...RANGE_WORDS].find(([, words]) => words === range)?.[0]
+  const [, amount, unit] = /^([\d,]+) (ft|miles?)$/.exec(range) ?? []
+  if (amount) return { range: { type: 'point', distance: { type: unit === 'ft' ? 'feet' : 'miles', amount: Number(amount.replace(/,/g, '')) } } }
+  return { range: word ? { type: 'point', distance: { type: word } } : { type: 'special', distance: { type: range } } }
+}
+
+/**
+ * A Spell as a 5etools spell (ADR-0028), with the details it has (ADR-0041): its area's shape in `areaTags` and the whole area in
+ * its `range` when the Spell's says it ("Self (15-ft cone)"), else in words ("20-foot-radius sphere") as the first entry; its damage type in
+ * `damageInflict`; its text as `entries`. What its text has and the Spell does not is said to be none.
  */
 function exportSpell(spell: Spell, notes: ConverterExport['notes']): Json {
-  const point = POINT_SHAPES.has(spell.shape)
-  const out: Json = {
+  const details = inAppWords(spell)
+  const { range, holdsArea } = exportRange(spell, details)
+  const savingThrow = saveAbilities(details.save)?.map((ability) => ABILITY_NAMES[ability].toLowerCase())
+  const none = misread(spell)
+  const area = hasArea(spell) ? (holdsArea ? [] : [spellAreaWords(spell)]) : none.area ? [NO_AREA_WORDS] : []
+  if (details.save && !savingThrow) notes.push({ label: spell.name, message: `5etools has no field for its save "${details.save}", which is left out` })
+  return {
     name: spell.name,
     source: EXPORT_SOURCE,
-    range: point ? { type: 'special' } : { type: spell.shape, distance: { type: 'feet', amount: spell.size } },
-    areaTags: [SHAPE_TAGS[spell.shape]],
+    ...(details.level !== undefined ? { level: details.level } : {}),
+    ...(details.castingTime ? { time: exportTime(details.castingTime) } : {}),
+    range,
+    ...(hasArea(spell) ? { areaTags: [SHAPE_TAGS[spell.shape]] } : {}),
+    ...(spell.damageType ? { damageInflict: [spell.damageType] } : none.damageType ? { damageInflict: [] } : {}),
+    ...(savingThrow ? { savingThrow } : {}),
+    duration: exportDuration(details),
+    entries: [...area, ...(spell.text ? spell.text.split('\n') : [])],
   }
-  if (spell.damageType) out.damageInflict = [spell.damageType]
-  out.duration = exportDuration(spell)
-  if (exportDuration(spell)[0]!.type === 'special' && spell.duration && !/^special$/i.test(spell.duration))
-    notes.push({ label: spell.name, message: `5etools cannot hold its duration "${spell.duration}", so it is written as special` })
-  out.entries = [...(point ? [spellAreaWords(spell)] : []), ...(spell.text ? spell.text.split('\n') : [])]
-  const widthNote = lineWidthNote(spell, '5etools')
-  if (widthNote) notes.push({ label: spell.name, message: widthNote })
-  return out
 }
 
 function exportFile(statBlocks: StatBlock[], spells: Spell[] = []): ConverterExport {

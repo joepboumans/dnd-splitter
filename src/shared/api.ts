@@ -8,6 +8,8 @@ import type { DamageType } from '../core/areaEffects'
 import type { MarkerTextureUpload, NewMarkerTexture, PutBackToDefault, UploadedMarkerTexture } from '../core/markerTexture'
 import type { ConditionIconTarget, CustomCondition, FiveECondition } from '../core/conditions'
 import type { LairActions } from '../core/libraryLairActions'
+import type { SheetSpellQuestions } from '../core/sheetSpellIntake'
+import type { SpellChoice } from '../core/spellAnswers'
 import type { StatBlockFields } from '../core/statBlockDraft'
 import type { EditedSpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
@@ -164,6 +166,14 @@ export interface LibraryIntake {
 }
 /** A clash for Resolve duplicates, with the id its choice is sent back under and both Stat Blocks' images. */
 export type LibraryIntakeClash = LibraryClash & { id: string; libraryImage?: Uint8Array; projectImage?: Uint8Array }
+/** What importing a PC's Character Sheet asks about its spells (#488): what to add, what to fill in, and what differs. */
+export interface SheetSpellAsk extends SheetSpellQuestions {
+  /** What its answer is sent back under. */
+  id: number
+  pcName: string
+  /** Asked before, but the Library changed until the DM answered. */
+  again: boolean
+}
 export type LibraryResponse = { ok: true; library: LibraryView } | { ok: false; error: string }
 /** A Library change: the Library after it, and the id of the Stat Block or Spell made or changed. */
 export type LibraryEditResponse = { ok: true; library: LibraryView; id: string } | { ok: false; error: string }
@@ -330,6 +340,13 @@ export interface DndSplitterApi {
   importCharacterSheet(pcId: string | null): Promise<DispatchResponse>
   /** Reads a PC's sheet again from the PDF it came from, or, when that has moved, from the one the DM then picks. */
   reimportCharacterSheet(pcId: string): Promise<DispatchResponse>
+  /** What to ask about the spells of a sheet just imported, for one import at a time (#488); null when that is over, also because the PC or its sheet is gone. */
+  onSheetSpells(listener: (ask: SheetSpellAsk | null) => void): () => void
+  /**
+   * The DM's choices by question id, for the `onSheetSpells` with this id; one left out decides nothing. Answers with the Library after, and what there
+   * is to ask next comes by `onSheetSpells`. A failed one changes nothing and stays open.
+   */
+  answerSheetSpells(askId: number, choices: Record<string, SpellChoice>): Promise<LibraryResponse>
   /** Whether the PDF of a PC's sheet was modified after the import, or that main does not follow its path. */
   characterSheetChanged(pcId: string): Promise<SheetChange>
   /** `opened` counts the Projects opened, so another number is another Project, also when it is the same file again. */
@@ -453,6 +470,8 @@ export const IPC = {
   importCharacterSheet: 'sheet:import',
   reimportCharacterSheet: 'sheet:reimport',
   characterSheetChanged: 'sheet:changed',
+  sheetSpells: 'sheet:spells',
+  answerSheetSpells: 'sheet:answer-spells',
   chooseNotesFolder: 'notes:choose-folder',
   listNotes: 'notes:list',
   readNote: 'notes:read',

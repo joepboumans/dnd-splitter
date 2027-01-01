@@ -1,7 +1,9 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import type { SpellFields } from '../src/core/spellDraft'
 import type { NewItemName, VaultSectionName } from './dmPanels'
 
-// What the DM fills in for a new item of each kind (#398): for the specs of their editors, and for the pictures of them.
+// New items for the Library: what the DM fills in for one of each kind (#398), for the specs of their editors and for the pictures of them,
+// and Spells saved without an editor.
 
 export const EDITORS: { make: NewItemName; section: VaultSectionName; called: string; fill: (form: Locator) => Promise<void> }[] = [
   {
@@ -63,3 +65,12 @@ export const EDITORS: { make: NewItemName; section: VaultSectionName; called: st
     },
   },
 ]
+
+/** Saves Spells in the Library; the DM View shows them once it reads the Library again. */
+export const addSpells = (dm: Page, spells: readonly SpellFields[]): Promise<void> =>
+  dm.evaluate(async (spells) => {
+    for (const spell of spells) {
+      const r = await window.dndSplitter.library({ type: 'createSpell', spell })
+      if (!r.ok) throw new Error(r.error)
+    }
+  }, spells)

@@ -27,7 +27,7 @@ import { MarkerTexturePreview } from './TextureSheet'
 import { useKept } from './useKept'
 import type { LibraryShelf } from './useLibrary'
 import { NoMatch, ShowMore } from './VaultFound'
-import { filtersOn, foundNotes, foundTemplates, lairsOnStatBlocks, SECTION_NAMES, shownRows, topSpell, VAULT_BAR, VAULT_LEAST, VAULT_SECTIONS, VAULT_SUPPORT, vaultGroups, type LairOnStatBlock, type VaultFilters, type VaultFind, type VaultGroup, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
+import { filtersOn, foundNotes, foundTemplates, lairsOnStatBlocks, rowTip, SECTION_NAMES, shownRows, topSpell, VAULT_BAR, VAULT_LEAST, VAULT_SECTIONS, VAULT_SUPPORT, vaultGroups, type LairOnStatBlock, type VaultFilters, type VaultFind, type VaultGroup, type VaultRow, type VaultSection, withoutFilters } from './vaultSections'
 
 const ICONS: Record<VaultSection, Icon> = {
   All: StackIcon,
@@ -240,7 +240,9 @@ export function Vault({ vault, entries, shelf, notes, filters, onFiltersChange, 
               if (e.key !== 'Enter' || section !== 'Spell') return
               e.preventDefault()
               const top = topSpell(entries, find)
-              if (top) onPlace(top)
+              if (!top) return
+              if (isPlaceable(top)) onPlace(top)
+              else onOpen(top, { keep: false })
             }}
           />
           {makes && (
@@ -419,9 +421,9 @@ function TextureRows({ textures, onOpen }: { textures: LibraryShelf['damageTypeT
 }
 
 /** The part of a row that opens its item. */
-function RowButton({ title, about, more = '', recent = false, builtIn = false, onOpen }: { title: string; about: string; more?: string; recent?: boolean; builtIn?: boolean; onOpen: (how: { keep: boolean }) => void }) {
+function RowButton({ title, about, details, more = '', recent = false, builtIn = false, onOpen }: { title: string; about: string; details?: string; more?: string; recent?: boolean; builtIn?: boolean; onOpen: (how: { keep: boolean }) => void }) {
   return (
-    <button className="vault-row" aria-label={`Open ${title}`} title={`${title}\n${about}\nClick to open it, double-click or Ctrl+click to keep it open${more}`} onClick={(e) => openOnClick(e, onOpen)}>
+    <button className="vault-row" aria-label={`Open ${title}`} title={`${rowTip(title, about, details)}\nClick to open it, double-click or Ctrl+click to keep it open${more}`} onClick={(e) => openOnClick(e, onOpen)}>
       <span className="name">{title}</span>
       {recent && <span className="recent muted small">recent</span>}
       {builtIn && <span className="built-in">Built-in</span>}
@@ -447,7 +449,7 @@ function RowMark({ entry, alone, icon }: { entry: LibraryEntry; alone: boolean; 
   return <Icon size={14} className="muted" aria-hidden />
 }
 
-const Row = memo(function Row({ row: { entry, title, about, builtIn, recent }, alone, lair, icon, warning, placing, ticked, onOpen, onPlace, onDrag, onAddToLair, onTick }: {
+const Row = memo(function Row({ row: { entry, title, about, details, builtIn, recent }, alone, lair, icon, warning, placing, ticked, onOpen, onPlace, onDrag, onAddToLair, onTick }: {
   row: VaultRow
   /** It stands among its own kind only. */
   alone: boolean
@@ -471,7 +473,7 @@ const Row = memo(function Row({ row: { entry, title, about, builtIn, recent }, a
         </button>
       )}
       <RowMark entry={entry} alone={alone} icon={icon} />
-      <RowButton title={title} about={about} recent={recent} builtIn={builtIn} more={drags ? '. Drag it onto the Map to place one Token' : ''} onOpen={(how) => onOpen(entry, how)} />
+      <RowButton title={title} about={about} details={details} recent={recent} builtIn={builtIn} more={drags ? '. Drag it onto the Map to place one Token' : ''} onOpen={(how) => onOpen(entry, how)} />
       {warning && (
         <span className="error vault-warning" role="img" title={warning} aria-label={warning}>
           <WarningIcon size={14} />

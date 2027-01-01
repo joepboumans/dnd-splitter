@@ -33,6 +33,9 @@ describe('durationRounds', () => {
     ['Up to 1 hour', 600],
     ['Until dispelled', undefined],
     ['Special', undefined],
+    // Nothing a Round could be counted to, as a Character Sheet's PDF may say.
+    ['0 minutes', undefined],
+    ['99999999999999999999 minutes', undefined],
   ])('%s', (text, rounds) => {
     expect(durationRounds(text)).toBe(rounds)
   })

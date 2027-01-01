@@ -25,14 +25,14 @@ to a path that no longer exists.
 
 ## Steps
 
-1. `watchNotes(paths)` → `NotesStore.watch` (poll 300 ms) → `IPC.noteChanged` (`src/main/index.ts:732`; `src/main/notesStore.ts:208`).
-2. Calls that add, move or delete files send `IPC.notesListChanged` (`src/main/index.ts:782`).
+1. `watchNotes(paths)` → `NotesStore.watch` (poll 300 ms) → `IPC.noteChanged` (`src/main/index.ts:737`; `src/main/notesStore.ts:208`).
+2. Calls that add, move or delete files send `IPC.notesListChanged` (`src/main/index.ts:787`).
 3. `NotesStore.move` renames and `rewriteLinks` in every `.md` (`src/main/notesStore.ts:159`; `src/core/noteLinks.ts:132`).
 4. DM View dispatches `moveNotePins`; Session moves pins in every Map, undo step and Sent Handout
-   (`src/renderer/src/dm/App.tsx:774`; `src/core/session/index.ts:891`).
+   (`src/renderer/src/dm/App.tsx:787`; `src/core/session/index.ts:892`).
 5. The Item windows follow: the moved Note's keeps its place, and the others read theirs again for the rewritten links
-   (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:149`).
-6. Switching Projects stops all watches (`src/main/index.ts:173`).
+   (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:150`).
+6. Switching Projects stops all watches (`src/main/index.ts:176`).
 
 ## If you change this
 

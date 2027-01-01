@@ -1,17 +1,17 @@
 // A PC Concentrating on a Spell placed from its Character Sheet (#442): the mark, and its Effect Markers offered for removal.
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { areaEffectOfSpell, markerFromAreaEffect } from './areaEffects'
+import { areaEffectOfSpell, markerFromAreaEffect, type WithArea } from './areaEffects'
 import type { Spell, StatBlock } from './library'
 import { Session } from './session'
 import { fakePng } from './testing'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 30, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
 
-const web: Spell = { id: 'web', name: 'Web', shape: 'cube', size: 20, duration: 'Up to 1 hour', concentration: true }
-const fogCloud: Spell = { id: 'fog', name: 'Fog Cloud', shape: 'sphere', size: 20, duration: 'Up to 1 minute', concentration: true }
-const briefMist: Spell = { id: 'mist', name: 'Brief Mist', shape: 'sphere', size: 15, duration: 'Up to 2 rounds', concentration: true }
-const lasting: Spell = { id: 'cloud', name: 'Lasting Cloud', shape: 'sphere', size: 15, duration: '1 minute' }
+const web: WithArea<Spell> = { id: 'web', name: 'Web', shape: 'cube', size: 20, duration: 'Up to 1 hour', concentration: true }
+const fogCloud: WithArea<Spell> = { id: 'fog', name: 'Fog Cloud', shape: 'sphere', size: 20, duration: 'Up to 1 minute', concentration: true }
+const briefMist: WithArea<Spell> = { id: 'mist', name: 'Brief Mist', shape: 'sphere', size: 15, duration: 'Up to 2 rounds', concentration: true }
+const lasting: WithArea<Spell> = { id: 'cloud', name: 'Lasting Cloud', shape: 'sphere', size: 15, duration: '1 minute' }
 
 /** Goblin 1 (15), then the PCs Bran (12) and Aria (8), in Combat on Goblin 1's turn unless `combat` is false. */
 function fight(combat = true) {
@@ -26,7 +26,7 @@ function fight(combat = true) {
 }
 
 /** Places a Spell cast by a PC, as Place in its Combat options and a click on the Map do. */
-const place = (session: Session, spell: Spell, pcId: string) =>
+const place = (session: Session, spell: WithArea<Spell>, pcId: string) =>
   session.dispatch({ type: 'addEffectMarker', marker: markerFromAreaEffect(areaEffectOfSpell(spell), { origin: { x: 600, y: 600 }, rotation: 0, offGrid: false }, { pcId }) }).createdId!
 
 const combatant = (session: Session, name: string) => session.dmModel().combat!.combatants.find((c) => c.name === name)!

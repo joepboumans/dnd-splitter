@@ -1,8 +1,11 @@
 // The Spell search in the Vault's Spells section (ADR-0022, ADR-0031): who casts the Spell picked and what placing
 // it does. Pure; the section itself is in Vault.tsx.
-import { type AreaEffect, areaEffectOfSpell } from '../../../core/areaEffects'
+import { areaEffectOfSpell, hasArea, type WithArea } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
+import type { SpellFields } from '../../../core/spellDraft'
+import { TEXT_DETAILS, type SpellDetails, type TextDetail } from '../../../core/spellWording'
 import type { Command, CombatView } from '../../../core/types'
+import { levelName } from './characterSheetParts'
 import type { PlacingEffect } from './placeEffect'
 import type { Selection } from './selectTool'
 import type { Tool } from './tools/rail'
@@ -18,18 +21,16 @@ export function spellCaster(selection: Selection, combat: CombatView | null): st
 }
 
 /** What the Place Area tool places for a Spell picked in the Spell search while the tool `from` is active. */
-export function pickSpell(spell: Spell, casterTokenId: string | null, from: Tool): PlacingEffect {
+export function pickSpell(spell: WithArea<Spell>, casterTokenId: string | null, from: Tool): PlacingEffect {
   return { effect: areaEffectOfSpell(spell), casterTokenId, returnTo: from, recentSpell: spell.name }
 }
 
 /**
- * What the Place Area tool places for a spell on the Character Sheet of the PC `casterPcId` (#441). Never from a Token,
- * whichever is selected or has its turn, and never one of the Recent Spells, which are the Spell search's. It needs concentration when the Spell or the sheet (`onSheet`) says so: a Library Spell may not have
- * it ticked.
+ * What the Place Area tool places for a spell on the Character Sheet of the PC `casterPcId` (#441), as that PC casts it. Never from a Token,
+ * whichever is selected or has its turn, and never one of the Recent Spells, which are the Spell search's.
  */
-export function pickSheetSpell(spell: Spell, casterPcId: string, from: Tool, onSheet: AreaEffect['concentration'] | null = null): PlacingEffect {
-  const effect = areaEffectOfSpell(spell)
-  return { effect: effect.concentration || !onSheet ? effect : { ...effect, concentration: onSheet }, casterTokenId: null, casterPcId, returnTo: from }
+export function pickSheetSpell(spell: WithArea<Spell>, casterPcId: string, from: Tool): PlacingEffect {
+  return { effect: areaEffectOfSpell(spell), casterTokenId: null, casterPcId, returnTo: from }
 }
 
 /**
@@ -46,13 +47,36 @@ export function recentSpellCommand(placing: PlacingEffect): Command | null {
   return placing.recentSpell ? { type: 'addRecentSpell', name: placing.recentSpell } : null
 }
 
+/** A Spell's shape and size, such as "Cone · 15 ft", "Sphere · 20 ft radius" or "Line · 100 × 5 ft". */
+function areaSummary({ shape, size, width }: WithArea<SpellFields>): string {
+  const radius = shape === 'sphere' || shape === 'cylinder' ? ' radius' : ''
+  return `${capitalise(shape)} · ${shape === 'line' ? `${size} × ${width ?? 5} ft` : `${size} ft${radius}`}`
+}
+
 /**
- * A Spell's shape, size and damage type, as its row in the Vault and its card show it: such as "Cone · 15 ft · fire",
- * "Sphere · 20 ft radius" or "Line · 100 × 5 ft".
+ * What a Spell is in short, as its card and Search all show it: its level, area and damage type, such as
+ * "3rd level · Sphere · 20 ft radius · fire" or "Cantrip · No area". `level` words the level: its row in the Vault has less room.
  */
-export function spellSummary(spell: Spell): string {
-  const shape = capitalise(spell.shape)
-  const radius = spell.shape === 'sphere' || spell.shape === 'cylinder' ? ' radius' : ''
-  const size = spell.shape === 'line' ? `${spell.size} × ${spell.width ?? 5} ft` : `${spell.size} ft${radius}`
-  return [shape, size, spell.damageType].filter(Boolean).join(' · ')
+export const spellSummary = (spell: Spell, level?: (level: number) => string): string => summaryWith('No area', spell, level)
+
+/** The same for players, in a Handout. That a Spell has no area says only that the DM can't place it, so it is left out; empty when nothing else is known. */
+export const spellSummaryForPlayers = (spell: Spell): string => summaryWith('', spell)
+
+const summaryWith = (noArea: string, spell: Spell, level: (level: number) => string = levelName): string =>
+  [spell.level === undefined ? '' : level(spell.level), hasArea(spell) ? areaSummary(spell) : noArea, spell.damageType].filter(Boolean).join(' · ')
+
+/** What a Spell is before it is in the Library: its level, casting time, range and area, such as "3rd level · 1 action · 150 ft · Sphere · 20 ft radius · fire". */
+export const spellInShort = (spell: SpellFields): string =>
+  [spell.level === undefined ? '' : levelName(spell.level), spell.castingTime, spell.range, hasArea(spell) && areaSummary(spell), spell.damageType].filter(Boolean).join(' · ')
+
+/** What the line of one of a spell's details says, the duration with its concentration; nothing for what is not known. */
+export const spellLine = (details: SpellDetails, detail: TextDetail): string | undefined =>
+  detail === 'duration' ? [details.duration, details.concentration && 'Concentration'].filter(Boolean).join(' · ') : details[detail]
+
+/** The lines of a Spell; those not known are left out. */
+export function spellLines(spell: Spell): [label: string, value: string][] {
+  return TEXT_DETAILS.flatMap(({ detail, name }) => {
+    const value = spellLine(spell, detail)
+    return value ? [[name, value]] : []
+  })
 }

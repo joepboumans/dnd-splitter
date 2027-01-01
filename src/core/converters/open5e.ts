@@ -21,9 +21,10 @@ import {
   XP_BY_CR,
   type Spell,
 } from '../library'
-import { AREA_SHAPES, type AreaShape } from '../areaEffects'
-import { lineWidthNote, spellDuration, spellFromFacts } from '../spellImport'
-import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
+import { AREA_SHAPES, hasArea, type AreaShape } from '../areaEffects'
+import { lineWidthNote, misread, printedRange, saveAbilities, spellFromFacts, spellLevel, takenOn } from '../spellImport'
+import { inAppWords } from '../spellWording'
+import type { ConvertedEntry, ConverterExport, ConverterImport, LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
 
@@ -362,35 +363,58 @@ const isSpellRecord = (record: unknown): record is Json => isRecord(record) && '
 
 const FEET_PER: Record<string, number> = { feet: 1, foot: 1, ft: 1, miles: 5280, mile: 5280 }
 
-/** v2's `shape_type`, `shape_size` and `shape_size_unit`, when it gives all three. */
-function v2Area(spell: Json): { shape: AreaShape; size: number } | undefined {
+/** v2's `shape_type`, `shape_size` and `shape_size_unit`, when it gives all three; null for a size of 0, as the export says that it has none. */
+function v2Area(spell: Json): { shape: AreaShape; size: number } | null | undefined {
+  if (spell.shape_size === 0) return null
   const shape = AREA_SHAPES.find((s) => s === textOf(spell.shape_type)?.toLowerCase())
   const per = FEET_PER[textOf(spell.shape_size_unit)?.toLowerCase() ?? 'feet']
   const size = spell.shape_size
   return shape && per && typeof size === 'number' && size > 0 ? { shape, size: size * per } : undefined
 }
 
+/** What the export has in `damage_types` to say that a Spell has none; an empty list says nothing in Open5e. */
+const NO_DAMAGE = 'none'
+
 /** v2's `concentration: true`, or v1's `concentration: "yes"` and `requires_concentration: true`. */
 const needsConcentration = (spell: Json) => [spell.concentration, spell.requires_concentration].some((c) => c === true || (typeof c === 'string' && /^yes$/i.test(c.trim())))
+
+/** A spell's level: v2's `level` and v1's `level_int` are numbers, v1's `level` is "2nd-level" or "Cantrip". */
+function levelOf(spell: Json): number | undefined {
+  const words = textOf(spell.level)
+  return spellLevel(spell.level) ?? spellLevel(spell.level_int) ?? (words && /^cantrip$/i.test(words) ? 0 : spellLevel(Number(/^(\d)(?:st|nd|rd|th)\b/i.exec(words ?? '')?.[1])))
+}
+
+/** v2's "reaction" has what it is taken on apart; v1 has both in one, as the app does. */
+function castingTimeOf(spell: Json): string | undefined {
+  const [time, on] = [textOf(spell.casting_time), textOf(spell.reaction_condition)]
+  return time && on && /^(?:1 )?reaction$/i.test(time) ? `${time}, ${on}` : time
+}
+
+/** v2's `range_text`, v1's `range` in words, or v2's `range` as a number, which is 0 for Self, Touch and the like. */
+function rangeOf(spell: Json): string | undefined {
+  return textOf(spell.range_text) ?? textOf(spell.range) ?? (typeof spell.range === 'number' && spell.range > 0 ? `${spell.range} ${textOf(spell.range_unit) ?? 'feet'}` : undefined)
+}
 
 function importSpell(spell: Json, index: number): ConvertedEntry {
   const label = textOf(spell.name) ?? `Entry ${index + 1}`
   const skip = (skipped: string): ConvertedEntry => ({ index, label, kind: 'spell', skipped, notes: [] })
   const name = textOf(spell.name)
   if (!name) return skip('Has no name')
-  const concentration = needsConcentration(spell)
-  const duration = textOf(spell.duration)
   const damageTypes = Array.isArray(spell.damage_types) ? spell.damage_types.map((t) => (isRecord(t) ? (t.key ?? t.name) : t)) : undefined
   const converted = spellFromFacts({
     name,
     text: [textOf(spell.desc), textOf(spell.higher_level)].filter(Boolean).join('\n'),
     source: isRecord(spell.document) ? open5eDocumentName(spell.document) : v1DocumentName(spell),
     area: v2Area(spell),
-    damageTypes,
-    duration: duration && spellDuration(duration, concentration),
-    concentration,
+    damageTypes: damageTypes?.[0] === NO_DAMAGE ? null : damageTypes,
+    level: levelOf(spell),
+    castingTime: castingTimeOf(spell),
+    range: rangeOf(spell),
+    save: textOf(spell.saving_throw_ability),
+    duration: textOf(spell.duration),
+    concentration: needsConcentration(spell),
   })
-  return converted ? { index, label, kind: 'spell', spell: converted, notes: [] } : skip(NO_AREA)
+  return { index, label, kind: 'spell', spell: converted, notes: [] }
 }
 
 /** Open5e records already read, v1 or v2, monsters and spells, such as the pages the web import downloads: one report entry each. */
@@ -478,27 +502,39 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
   return monster
 }
 
+/** A casting time in the app's words as v2's `casting_time` ("action", "bonus-action", "10minutes") and `reaction_condition`; other words stay as they are. */
+function exportCastingTime(castingTime = ''): Json {
+  const { time, on } = takenOn(castingTime)
+  const turnPart = /^1 (action|bonus action|reaction)$/.exec(time)?.[1]
+  return { casting_time: turnPart?.replace(' ', '-') ?? time.replace(/^(\d+) (minute|hour)(s?)$/, '$1$2$3'), reaction_condition: on ?? null }
+}
+
 /**
- * A Spell in the shape of an Open5e v2 spell (ADR-0028): its area in `shape_type`, `shape_size` and
- * `shape_size_unit`, its damage type in `damage_types`, and its duration as v2 writes it, without the "Up to" that
- * `concentration` stands for. Open5e has no field for a Line's width.
+ * A Spell in the shape of an Open5e v2 spell (ADR-0028), with the details it has (ADR-0041): its area in `shape_type`,
+ * `shape_size` and `shape_size_unit`, its damage type in `damage_types`, its range and save spelt out, and its duration as v2
+ * writes it, without the "Up to" that `concentration` stands for. Open5e has no field for a Line's width.
+ * What its text has and the Spell does not is said to be none.
  */
 function exportSpell(spell: Spell, notes: ConverterExport['notes']): Json {
   const widthNote = lineWidthNote(spell, 'Open5e')
   if (widthNote) notes.push({ label: spell.name, message: widthNote })
-  const duration = (spell.duration ?? 'Instantaneous').trim()
+  const { level, castingTime, range = '', save = '', duration = 'Instantaneous', concentration = false } = inAppWords(spell)
+  const none = misread(spell)
   return {
     key: spell.id,
     name: spell.name,
     desc: spell.text ?? '',
+    level: level ?? null,
     higher_level: '',
-    casting_time: '',
-    duration: (spell.concentration ? duration.replace(/^up to\s+/i, '') : duration).toLowerCase(),
-    concentration: spell.concentration === true,
-    shape_type: spell.shape,
-    shape_size: spell.size,
-    shape_size_unit: 'feet',
-    damage_types: spell.damageType ? [spell.damageType] : [],
+    range_text: printedRange(range),
+    ...exportCastingTime(castingTime),
+    saving_throw_ability: saveAbilities(save)?.map((ability) => ABILITY_FIELDS[ability]).join('/') ?? save,
+    duration: (concentration ? duration.replace(/^up to\s+/i, '') : duration).toLowerCase(),
+    concentration,
+    shape_type: spell.shape ?? null,
+    shape_size: spell.size ?? (none.area ? 0 : null),
+    shape_size_unit: hasArea(spell) ? 'feet' : null,
+    damage_types: spell.damageType ? [spell.damageType] : none.damageType ? [NO_DAMAGE] : [],
     document: { name: spell.source ?? '' },
   }
 }

@@ -110,7 +110,11 @@ screenshot.
 Prior art: `noteViewPolish.spec.ts` (a hover card's width, colour and place),
 `searchAll.spec.ts` (layout order, rows that don't overlap), `panelResize.spec.ts`, `appearance.spec.ts`. Helpers:
 `withApp` in `e2e/electronApp.ts` starts the app with its own user data; `solidPng` in `e2e/pngFixture.ts` makes
-images; `withNotes` in `e2e/notesFolder.ts` makes a Notes folder. Reach the tools and their options, the Vault, its Notes,
+images; `withNotes` in `e2e/notesFolder.ts` makes a Notes folder; `withSheets` in `e2e/sheets.ts` makes PCs with a Character Sheet;
+`addSpells` in `e2e/newItems.ts` saves Spells in the Library.
+Importing a sheet asks about its spells, in a dialog over the DM View: a spec about something else calls `leaveSpellsUndecided`
+(`e2e/sheets.ts`) after each import, which waits for it and closes it (`withSheets` does so itself; a sheet without spells
+asks nothing). Reach the tools and their options, the Vault, its Notes,
 File, the pages of Settings, the Areas and Effect Markers lists and the Details of a selected Token through
 `e2e/dmPanels.ts`, never by naming the Hotbar, the Dock, what is under it or the Combat column: when one of those moves,
 only that file changes. A spec about one of them itself may name it.
@@ -145,6 +149,8 @@ Any other failure is real.
   beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
 - `frameLimit.spec.ts`: "the first picture of the Table View window at a new size is right…, at 175%", on Windows 7 of 16 runs with
   v1.5.0 and 6 of 16 after #502: always 52 pixels at 1300×700 that change after the first picture, cause unknown
+- `frameLimit.spec.ts`: "the first picture of the DM View at a new size is right…, at 100%", once in the PR pipeline (#507): the page was still
+  520 px off the window's width 5 seconds after the window was unmaximized; cause unknown
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and

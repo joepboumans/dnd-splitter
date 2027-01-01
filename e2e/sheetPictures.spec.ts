@@ -7,6 +7,7 @@ import { openSheetSection, selectedDetails, setDetailsWidth, sheetSection, turnB
 import { mapFollowed, openNarrowCombatTracker, resizeDm, settled, startCombat, withApp } from './electronApp'
 import { drawArt, drawSheets, px, sheet, type Sheet, SIZES, SQUARE } from './pictures'
 import { dispatch } from './pixels'
+import { leaveSpellsUndecided } from './sheets'
 
 /**
  * Not a test of behaviour: pictures of a PC's Character Sheet in the Details (#393) and in its window (#402), for the DM to judge by eye: a PC with a
@@ -60,6 +61,7 @@ for (const size of SIZES) {
           }, pdf)
           await row(dm, name).click()
           await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+          await leaveSpellsUndecided(dm)
           await expect(sheetOf(dm)).toBeVisible()
         }
         // The player levels up after the import.

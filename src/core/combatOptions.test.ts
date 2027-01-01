@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { CharacterSheetData, KnownSheetSpell, SheetAction, SheetLimitedFeature } from './characterSheet'
-import { chargesLine, combatOptions, featureCharges, takesLong } from './combatOptions'
+import { chargesLine, combatOptions as withLibrary, featureCharges, takesLong } from './combatOptions'
+import type { Spell } from './library'
+import type { SheetTracking } from './sheetTracking'
+import type { SpellDetail } from './spellWording'
+
+/** With a Library without Spells of its own, unless a test gives some. */
+const combatOptions = (sheet: { data: CharacterSheetData }, tracking?: SheetTracking, librarySpells: Spell[] = []) => withLibrary(sheet, librarySpells, tracking)
 
 /** An invented PC's sheet with nothing on it but what a test gives. */
 const sheet = (data: Partial<CharacterSheetData> = {}): { data: CharacterSheetData } => ({
@@ -165,6 +171,10 @@ describe('the spells among the Combat options', () => {
     ['1a/bns', ['Actions', 'Bonus actions']],
     ['1 a / 1 bns', ['Actions', 'Bonus actions']],
     ['1 a/8h', ['Actions']],
+    // As a 2024 sheet has them (#488).
+    ['Act', ['Actions']],
+    ['Bns', ['Bonus actions']],
+    ['React', ['Reactions']],
   ])('sit under their casting time: %s', (time, titles) => {
     const options = combatOptions(sheet(spells([spell('Spark', { time })])))!
     expect(options.parts.map((part) => part.title)).toEqual(titles)
@@ -200,9 +210,55 @@ describe('the spells among the Combat options', () => {
     expect(spellParts(spells(known))).toEqual([['Actions', [[1, 'Spark', 'Bolt', 'Bolt']]]])
   })
 
-  it('keep the key and the details', () => {
-    const spark = spell('Spark (R)', { key: 'spark-ua', save: 'Dex', description: 'It sparks' })
-    expect(combatOptions(sheet(spells([spark])))!.parts[0].spells[0].spells).toEqual([{ ...spark, charges: [] }])
+  it('keep the key, and the details in the app\u2019s words', () => {
+    const spark = spell('Spark (R)', { key: 'spark-ua', save: 'DEX', description: 'It sparks' })
+    expect(combatOptions(sheet(spells([spark])))!.parts[0].spells[0].spells).toMatchObject([
+      { key: 'spark-ua', name: 'Spark', listed: 'Spark (R)', details: { castingTime: '1 action', range: '60 ft', save: 'Dex', duration: 'Instantaneous' }, changed: {}, summary: 'It sparks', charges: [] },
+    ])
+  })
+
+  describe('as the PC casts them (#488)', () => {
+    const inLibrary = (changes: Partial<Spell> = {}): Spell => ({ id: 'spark', name: 'Spark', ...changes })
+    /** Each part with the range of its spells, for the PC with `known` and a Library with `spark`. */
+    const ranges = (known: KnownSheetSpell[], spark: Partial<Spell>, tracking?: SheetTracking) =>
+      combatOptions(sheet(spells(known)), tracking, [inLibrary(spark)])?.parts.map((part) => [part.title, ...part.spells.flatMap(({ spells }) => spells.map((s) => s.details.range))])
+
+    it('have the Library\u2019s details, its casting time and level too', () => {
+      const known = [spell('Spark')]
+      expect(ranges(known, { range: '90 ft' })).toEqual([['Actions', '90 ft']])
+      expect(ranges(known, { castingTime: '1 reaction, which you take when a creature hits you' })).toEqual([['Reactions', '60 ft']])
+      expect(ranges(known, { castingTime: '10 minutes' })).toBeUndefined()
+      expect(combatOptions(sheet(spells(known)), undefined, [inLibrary({ level: 3 })])!.parts[0].spells.map(({ level }) => level)).toEqual([3])
+    })
+
+    it('go by the casting time a feature gave them, over the Library\u2019s', () => {
+      expect(ranges([spell('Spark', { time: '1 bns', base: { time: '1 action' } })], { castingTime: '1 action' })).toEqual([['Bonus actions', '60 ft']])
+      expect(ranges([spell('Spark', { time: '1 a', base: { time: '1 minute' } })], { castingTime: '1 minute' })).toEqual([['Actions', '60 ft']])
+    })
+
+    it('are not missing when the Library has the casting time the sheet leaves out', () => {
+      const known = [spell('Spark', { time: null })]
+      expect(combatOptions(sheet(spells(known)), undefined, [inLibrary({ castingTime: '1 bonus action' })])).toMatchObject({ untimedSpells: 0, parts: [{ title: 'Bonus actions' }] })
+      expect(combatOptions(sheet(spells(known)), undefined, [inLibrary()])).toMatchObject({ untimedSpells: 1, parts: [] })
+    })
+
+    it('stay two when one source\u2019s is not as the other\u2019s for this PC, though the sheet says the same of both', () => {
+      const known = [spell('Spark', { source: 'cleric' }), spell('Spark', { source: 'magic initiate' })]
+      const said = { level: 1, castingTime: '1 action', range: '60 ft', duration: 'Instantaneous', concentration: false }
+      const keptFor = (...sources: string[]) => ({ spellAnswers: sources.map((source) => ({ source, key: 'spark', said, answer: 'keepBoth' as const, own: ['range' as SpellDetail] })) })
+      expect(ranges(known, { range: '90 ft' })).toEqual([['Actions', '90 ft']])
+      expect(ranges(known, { range: '90 ft' }, keptFor('magic initiate'))).toEqual([['Actions', '90 ft', '60 ft']])
+      expect(ranges(known, { range: '90 ft' }, keptFor('cleric', 'magic initiate'))).toEqual([['Actions', '60 ft']])
+    })
+
+    it('show once when two sources say the same in other words', () => {
+      expect(ranges([spell('Spark'), spell('Spark', { source: 'feat', time: 'Act', range: '60 feet', duration: 'Inst.' })], {})).toEqual([['Actions', '60 ft']])
+    })
+
+    it('stay two when only the features that changed them differ', () => {
+      const far = { range: '120 ft', base: { range: '60 ft' } }
+      expect(ranges([spell('Spark', far), spell('Spark', { ...far, source: 'feat', changedBy: [{ feature: 'Far Reach', details: ['range'] }] })], {})).toEqual([['Actions', '120 ft', '120 ft']])
+    })
   })
 
   it('ask for a Re-import when the sheet was imported before their details were read, known or to prepare', () => {
@@ -245,12 +301,12 @@ describe('the spells among the Combat options', () => {
 
   describe('and a limited-use feature', () => {
     it.each([
-      ['Burning Hands (4d6)', spell('Burning Hands')],
-      ['burning hands', spell('Burning Hands (R)')],
-      ['Protection from Evil and Good', spell('Prot. from Evil/Good', { key: 'protection from evil and good' })],
-      ['Arcane Weapon', spell('Arcane Weapon', { key: 'arcane weapon-uaa3' })],
-    ])('goes with the spell of its name, in short or in full: %s', (name, known) => {
-      expect(spellParts({ ...spells([known]), limitedFeatures: [feature(name)] })).toEqual([['Actions', [[1, `${known.name} + ${name}`]]]])
+      ['Burning Hands (4d6)', spell('Burning Hands'), 'Burning Hands'],
+      ['burning hands', spell('Burning Hands (R)'), 'Burning Hands'],
+      ['Protection from Evil and Good', spell('Prot. from Evil/Good', { key: 'protection from evil and good' }), 'Protection from Evil and Good'],
+      ['Arcane Weapon', spell('Arcane Weapon', { key: 'arcane weapon-uaa3' }), 'Arcane Weapon'],
+    ])('goes with the spell of its name, in short or in full: %s', (name, known, inFull) => {
+      expect(spellParts({ ...spells([known]), limitedFeatures: [feature(name)] })).toEqual([['Actions', [[1, `${inFull} + ${name}`]]]])
     })
 
     it('goes with the race\'s, feat\'s or item\'s spell when the class gives it too', () => {
@@ -284,8 +340,8 @@ describe('the spells among the Combat options', () => {
 })
 
 describe('a spell that takes long', () => {
-  it.each([['10 min', true], ['1 h', true], ['1 a', false], ['1 a/8h', false], [null, false], ['see book', false]])('is one of a minute or more and nothing shorter: %j is %j', (time, long) => {
-    expect(takesLong({ time })).toBe(long)
+  it.each([['10 min', true], ['1 hour', true], ['1 a', false], ['1 action or 8 hours', false], [undefined, false], ['see book', false]])('is one of a minute or more and nothing shorter: %j is %j', (castingTime, long) => {
+    expect(takesLong({ details: { castingTime } })).toBe(long)
   })
 })
 

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { flushSync } from 'react-dom'
+import type { WithArea } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
 import type { Command, DmViewModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
 import { isImagePath } from '../../../core/noteLinks'
-import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView } from '../../../shared/api'
+import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, SheetSpellAsk } from '../../../shared/api'
 import { api } from '../api'
 import { MapView } from './MapView'
 import { Dock, DOCK_WIDTH, isDockPopup, type DockPlace } from './Dock'
@@ -83,6 +84,7 @@ import { Vault } from './Vault'
 import { NO_VAULT_FILTERS, type VaultFilters } from './vaultSections'
 import { SendBox } from './SendBox'
 import { intakeMessage, ResolveDuplicatesDialog } from './ResolveDuplicates'
+import { SheetSpellQuestions } from './SheetSpellQuestions'
 import { hotbarPlace, MARGIN } from './hotbarPlace'
 import { sendBoxState } from './sendBoxRules'
 
@@ -111,8 +113,8 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'J', action: 'Open the Vault at your Notes, or go there from another section; close it when they show, or unfold it when it is folded. The Notes are the tree of your Notes folder, each folder with how many Notes and files are in it and its subfolders; New Note, New folder and Choose Notes folder stay above it as it scrolls' },
       { keys: 'Fold button (Vault)', action: 'Fold the Vault to its title bar, or unfold it, where it is; L and J unfold it too. In a window under 1600 px wide it folds by itself when you open an item from it, and the item opens right under its bar where it fits. Unfolding it moves no window' },
       { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, and any other file opens in its default app; the row clicked there keeps the focus, so F2, Del and Ctrl+Z are for the tree, unless the Vault folds: then the Note has it' },
-      { keys: 'Search and Filters (Vault)', action: 'Search the section that shows, or everything in All: Notes and files by name or folder, Stat Blocks by name or type, Spells by name, shape, damage type or source, Lair Actions by name or what happens, Conditions by name or description. The best match of the name comes first. In All each kind shows its first few; Show more lists the rest. Stat Blocks and Spells have Filters, for their own section only; they last until the app restarts, also while the Vault is closed. Esc in the search clears it first' },
-      { keys: 'Enter (Vault, Spell search)', action: 'In the Spells section, place the top result, as its Place does. With the search empty this Project’s recent Spells come first' },
+      { keys: 'Search and Filters (Vault)', action: 'Search the section that shows, or everything in All: Notes and files by name or folder, Stat Blocks by name or type, Spells by name, shape, damage type or source, Lair Actions by name or what happens, Conditions by name or description. The best match of the name comes first. In All each kind shows its first few; Show more lists the rest. Stat Blocks and Spells have Filters, for their own section only, for the Spells also by level and by whether they have an area; they last until the app restarts, also while the Vault is closed. Esc in the search clears it first' },
+      { keys: 'Enter (Vault, Spell search)', action: 'In the Spells section, place the top result, as its Place does, or open it when it has no area. Of equal matches those with an area come first. With the search empty this Project’s recent Spells come first' },
       { keys: '+ beside the search (Vault)', action: 'Make a new Stat Block, Spell, Lair Actions, Custom Condition or Feature Template, by the section that shows: its editor opens in the Reading window, and never makes way for another item once you typed something. After Save it shows its card there, and its row in the section' },
       { keys: 'Reload beside the search (Vault)', action: 'Read library.json again after editing it, and try the Token Images that failed once more. Also at Import and export' },
       { keys: 'Add to Lair on a row (Vault, Lair Actions)', action: 'Copy those lair actions into this Project’s Lair. The Stat Blocks that have some are listed there too' },
@@ -121,9 +123,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Pin on Map on a Note or image (Vault)', action: 'Pin it where you click the Map next, as a Note Pin, which only you see; Esc cancels, as does opening another Project or Notes folder. There once a Map is open. Meanwhile the Vault and the Item windows fade, and clicks go through them to the Map' },
       { keys: 'Drag a Stat Block’s row onto the Map (Vault)', action: 'Place one Token where you drop it; a circle shows where it lands. Hold Shift as you drop it: Off-Grid. The tool in hand stays' },
       { keys: 'Esc (Vault)', action: 'Close the Reading window, then the Vault; windows kept open stay. While you place something, Esc ends only that' },
-      { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in the Reading window, Shift+Enter in one that is kept open, Ctrl+Enter or Place places a Stat Block or Spell, Esc or a click outside closes. Works while editing a Note too' },
+      { keys: 'Ctrl+Space', action: 'Search all: a box in the middle of the screen over Note names and headings (or their text too, with All text; Tab or the Headings | All text switch at the end of the box changes it), Images and the Library’s Stat Blocks, Spells, Lair Actions and Conditions by name, each row saying which; ↑/↓ pick, Enter opens in the Reading window, Shift+Enter in one that is kept open, Ctrl+Enter or Place places a Stat Block or a Spell with an area, Esc or a click outside closes. Works while editing a Note too' },
       { keys: 'Enter / Shift+Enter (search)', action: 'Open the picked Note or Library item in the Reading window / in a window that is kept open, a Note at its heading, or at the line for a text hit; one already open comes to the front. A click on a row does as Enter, Shift+click or Ctrl+click as Shift+Enter' },
-      { keys: 'Ctrl+Enter or Place (search)', action: 'Close the search and place the picked Stat Block or Spell, as Place in the Vault does: then click the Map, Esc cancels. On anything else Ctrl+Enter does nothing' },
+      { keys: 'Ctrl+Enter or Place (search)', action: 'Close the search and place the picked Stat Block or Spell with an area, as Place in the Vault does: then click the Map, Esc cancels. On anything else Ctrl+Enter does nothing' },
       { keys: 'Tab (search)', action: 'Switch the search between Headings and All text (text covers Notes only); the choice is kept for next time' },
       { keys: 'Ctrl+S', action: 'Save the Note you last worked in from anywhere on the DM View except an open dialog' },
       { keys: 'Type [[ or ![[ (Note)', action: 'Pick a Note to link (or an image or Note to embed) from a list showing the exact link; Enter inserts it. Type # after a name, or right after a link, to pick one of its headings' },
@@ -238,7 +240,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Alt while placing an Effect Marker', action: 'Keep the tool: held as you let go, the Effect Marker tool stays active to place another' },
       {
         keys: 'Spell search (Vault, Spells section)',
-        action: 'Type in the search over the Spells to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. Search all (Ctrl+Space) places a Spell by its name too. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then closes the Vault (after the Reading window)',
+        action: 'Type in the search over the Spells to find a Spell by name, shape or damage type ("fire cone"); Enter or Place places the top or picked one, then Esc goes back to the tool used before. A Spell without an area has no Place, and Enter opens it. Search all (Ctrl+Space) places a Spell by its name too. Empty, it lists this Project\'s recent Spells first. Esc in the search clears it, then closes the Vault (after the Reading window)',
         detail: 'Searches the SRD 5.1 spells with an area plus your Library\'s Spells. Cones and lines start at the selected Token, or in Combat at the Token whose turn it is; otherwise everything follows the mouse.',
       },
       {
@@ -290,8 +292,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Enter (Add PC, in Combat)', action: 'In the PC name: move to its initiative box. In the initiative box: add the PC (blank joins last, marked missing)' },
       { keys: 'Add to combat (a PC)', action: 'Put the PC in the turn order and the cursor in its initiative box' },
-      { keys: 'PC from sheet… (Add PC)', action: 'Make a PC from a More Purple More Better character sheet (PDF), named after its character; its Details show its Combat options (spell slots, actions, bonus actions and reactions with the spells for each, and limited-use features, with their Charges) above the Character Sheet. Tick a spell under Can prepare in its Spells to add it to the Combat options. Import sheet… there gives one to a PC you have, and Re-import reads the PDF again after a level up. Players never see it' },
-      { keys: 'Click a spell (Combat options)', action: 'Show its casting time, range, save, duration and description under its line, in the Details or the Turn box; click it again, or press Esc, to close it. A turn change closes it in the Turn box' },
+      { keys: 'PC from sheet… (Add PC)', action: 'Make a PC from a More Purple More Better character sheet (PDF), named after its character; its Details show its Combat options (spell slots, actions, bonus actions and reactions with the spells for each, and limited-use features, with their Charges) above the Character Sheet. Tick the box before a spell under Can prepare in its Spells to add it to the Combat options. Import sheet… there gives one to a PC you have, and Re-import reads the PDF again after a level up. Players never see it' },
+      { keys: 'Add spells to the Library (after a sheet import)', action: 'Tick which of the sheet\'s spells to add to the Library, and which of the Library\'s to fill in with details they lack. Add adds the ticked ones and Add none adds nothing; the app does not ask about them again until the sheet says something else. Then Resolve duplicates shows the spells that differ side by side: Keep both leaves the Library as it is and the PC keeps what the sheet says, Skip gives the PC the Library\'s version, and Replace the Library\'s changes the Library. Set all to sets every row to one of the first two; Apply does it. Spells of which the sheet has only the name are counted, not added. Esc closes either window and decides nothing about what it asks: the next import of that sheet asks again' },
+      { keys: 'Click a spell (Combat options, Character Sheet)', action: 'Show its casting time, range, save, duration and text as that PC casts it: as your Library has the spell, with what the PC\'s features changed and the feature\'s name beside it, or "this PC". Under the spell in the Combat options, in the Details or the Turn box, and in the Character Sheet, in the Details or its window; click it again, or press Esc, to close it. A turn change closes it in the Turn box' },
       { keys: 'Place on a spell (Combat options)', action: 'Put that spell’s area on the Map: it follows the mouse until you click, whichever Token is selected, and Esc goes back to the tool used before. Turn a cone or line afterwards by the handle at its end. Only on spells that are built in or in your Library; it spends no spell slot' },
       { keys: 'Concentrate on a spell (Combat options)', action: 'During Combat, mark the PC as Concentrating on that spell, for its duration when that is in rounds or minutes. It is in the details of a concentration spell without Place; placing a concentration Spell does the same. It replaces the mark before, and on the same spell starts its duration again; end it on the Combat Tracker row, which also offers to remove the Effect Markers placed for it' },
       { keys: 'Click a Charge (Combat options)', action: 'Spend spell slots or a feature\'s Charges up to that pip; click the last filled pip to restore it. More than 6 are a number of what is left: − spends one, + restores one, or type it and press Enter' },
@@ -308,7 +311,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click a tab under the Combat Tracker (in Combat)', action: 'Show the turn, on the tab of the Combatant whose turn it is, or the Details, on that of the one selected; its ✕ deselects. The tabs are there while something is selected; with the Combat Tracker closed there are only the Details' },
       { keys: 'Click Name, colour, hide, delete (Details, in Combat)', action: 'Open or fold those controls and Move to Map…, or a PC\'s name, colour and Remove PC. Folded at first; it stays as you leave it. Outside Combat they are always open' },
       { keys: 'Click a bar in a PC\'s Character Sheet (Details)', action: 'Open or fold that section; the number is how many there are in it. Abilities and saves and Attacks are open at first, Skills, Class features, Feats, Spells and Not read are folded. It stays as you leave it, for every PC, in and out of Combat, while the app runs' },
-      { keys: 'Open sheet (Details of a PC)', action: 'Show the PC\'s whole Character Sheet in an Item window, to read: every section open, with its actions, limited-use features and spell slots, the Charges left and the spells you ticked as prepared. It lists spells by name only: for the range, duration and description, click a spell in the Combat options, which leave out those not ticked as prepared and those that take a minute or longer. The window is kept open: Esc inside it or its X closes it. A Re-import shows in it at once; it closes when you remove the PC' },
+      { keys: 'Open sheet (Details of a PC)', action: 'Show the PC\'s whole Character Sheet in an Item window, to read: every section open, with its actions, limited-use features and spell slots, the Charges left and the spells you ticked as prepared. Click a spell to read it, also one that the Combat options leave out. The window is kept open: Esc inside it closes the open spell, then the window, as its X does. A Re-import shows in it at once; it closes when you remove the PC' },
       { keys: 'Click a PC\'s mark (on its row or in its Details)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row. In Combat the one in the Details is under Name, colour, remove' },
       { keys: '+ on a Combat Tracker row, or + Condition… in the Details', action: 'Open the Conditions box for that Combatant: type to filter Concentrating, the 5e conditions, your Custom Conditions and its Tags; typed text that matches none is offered as a Tag (DM only) first, then as a new Custom Condition' },
       { keys: '↑/↓ and Enter (Conditions box)', action: 'Highlight an entry and choose it, then pick how long and press Enter to put it on. Choosing one already on (ticked) takes it off, and Ctrl+Z puts it back; choosing Concentrating while it is on asks for the spell and how long again and replaces the mark' },
@@ -502,16 +505,26 @@ export function App() {
     if (!response.ok) setError(response.error)
     return response
   }, [])
+  const [importingSheets, setImportingSheets] = useState(0)
+  // What main asks about the spells of a sheet just imported (#488), and which of those the DM sees.
+  const [spellAsk, setSpellAsk] = useState<SheetSpellAsk | null>(null)
+  const [shownSpellAsk, setShownSpellAsk] = useState<number | null>(null)
+  useEffect(() => api.onSheetSpells(setSpellAsk), [])
   /**
    * Runs a Character Sheet import (#277); a PC made from the sheet is selected, so its Details show it. During
    * Combat that PC joins, and its initiative box takes the cursor (#271).
    */
   const importSheet = useCallback(
     async (run: () => Promise<DispatchResponse>) => {
-      const r = report(await run())
-      if (!r.ok || !r.result.createdId) return
-      if (modelRef.current?.combat) focusInitiativeOf.current = r.result.createdId
-      setSelection(selectPc(r.result.createdId))
+      setImportingSheets((n) => n + 1)
+      try {
+        const r = report(await run())
+        if (!r.ok || !r.result.createdId) return
+        if (modelRef.current?.combat) focusInitiativeOf.current = r.result.createdId
+        setSelection(selectPc(r.result.createdId))
+      } finally {
+        setImportingSheets((n) => n - 1)
+      }
     },
     [report, setSelection],
   )
@@ -664,7 +677,7 @@ export function App() {
     setTool('area')
   }, [])
   /** A Spell placed from the Spell search or Search all: placed from `spellCaster`, Esc going back to the tool used before. */
-  const placeSpell = useCallback((spell: Spell) => {
+  const placeSpell = useCallback((spell: WithArea<Spell>) => {
     const from = toolBeforePlacing(toolRef.current, placingEffectRef.current)
     setPlacingEffect(pickSpell(spell, spellCaster(selectionRef.current, modelRef.current?.combat ?? null), from))
     setTool('area')
@@ -673,8 +686,8 @@ export function App() {
   /** A spell placed from a PC's Character Sheet (#441), Esc also going back to the tool used before. */
   const placeSheetSpell = useMemo<PlaceSheetSpell>(
     () => ({
-      place: (spell, pcId, onSheet) => {
-        setPlacingEffect(pickSheetSpell(spell, pcId, toolBeforePlacing(toolRef.current, placingEffectRef.current), onSheet))
+      place: (spell, pcId) => {
+        setPlacingEffect(pickSheetSpell(spell, pcId, toolBeforePlacing(toolRef.current, placingEffectRef.current)))
         setTool('area')
       },
       placing: placingArea,
@@ -1064,13 +1077,19 @@ export function App() {
   const needsDisplayPick = status?.needsDisplayPick ?? false
   const [displayPickWaits, setDisplayPickWaits] = useState(false)
   useEffect(() => setDisplayPickWaits(needsDisplayPick), [needsDisplayPick])
-  const overSettings = !!asking || touring || noteSearch > 0 || notionImportOpen || !!intake
+  const overSettings = !!asking || touring || noteSearch > 0 || notionImportOpen || !!intake || !!spellAsk
   useEffect(() => {
     if (!displayPickWaits || overSettings) return
     setDisplayPickWaits(false)
     setSettingsPage('tableView')
     setOpenDialog('settings')
   }, [displayPickWaits, overSettings])
+  // A sheet's spells are asked about once the import is done, so that a new PC's initiative box has the cursor to get back (#271),
+  // and nothing else lies over the DM View. From then on it stays, also under a question of its own.
+  const spellsWait = importingSheets > 0 || openDialog !== null || !!asking || touring || noteSearch > 0 || notionImportOpen || !!intake
+  useEffect(() => {
+    if (spellAsk && !spellsWait) setShownSpellAsk(spellAsk.id)
+  }, [spellAsk, spellsWait])
 
   const inDock: Record<DockPlace, boolean> = {
     onThisMap: under === 'onThisMap',
@@ -1093,7 +1112,7 @@ export function App() {
   }
 
   const whoseTurn = useMemo(() => model && turnBox(model), [model])
-  const [folds, foldSection] = useTurnFolds(whoseTurn)
+  const [folds, foldSection] = useTurnFolds(whoseTurn, librarySpells)
   // With the Combat Tracker closed the Turn bar has the turn, so then there are only the Details.
   const lower = lowerPart(combatTabs, { turn: panels.tracker.open && !!whoseTurn, details: !!detail })
   /** What the Details fold during Combat, open or not: as the DM left it, while the app runs. */
@@ -1330,6 +1349,18 @@ export function App() {
           onDone={(choices) => {
             setIntake(null)
             void api.resolveLibraryClashes(choices).then((r) => (r.ok ? setLibrary(r.library) : setError(r.error)))
+          }}
+        />
+      )}
+      {spellAsk && spellAsk.id === shownSpellAsk && (
+        <SheetSpellQuestions
+          key={spellAsk.id}
+          ask={spellAsk}
+          onAnswer={async (choices) => {
+            const r = await api.answerSheetSpells(spellAsk.id, choices)
+            if (!r.ok) return r.error
+            setLibrary(r.library)
+            return null
           }}
         />
       )}

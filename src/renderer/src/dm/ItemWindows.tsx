@@ -32,6 +32,7 @@ import { useLastNoteEditor } from './lastNoteEditor'
 import { dirOf, nameOf } from './noteFiles'
 import type { LibraryShelf } from './useLibrary'
 import { useNoteFile } from './useNoteFile'
+import { useOpenSpell } from './useOpenSpell'
 import type { NotesList } from './useNotesList'
 import { VAULT_FOLDS_UNDER, firstVaultBox, toggledSection, type VaultSection, type VaultWindow } from './vaultSections'
 
@@ -349,9 +350,10 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
   )
 }
 
-/** An Item window showing a PC's whole Character Sheet (#402), to read: it changes nothing in the Project. */
+/** An Item window showing a PC's whole Character Sheet (#402), to read: it changes nothing in the Project. Esc closes its open spell first. */
 function SheetWindowBox({ win, pc, state }: { win: ItemWindow; pc: PcView | undefined; state: ItemWindowsState }) {
   const box = useRef<HTMLElement>(null)
+  const openSpell = useOpenSpell(pc)
   if (!pc?.sheet) return null
   return (
     <WindowFrame
@@ -361,7 +363,10 @@ function SheetWindowBox({ win, pc, state }: { win: ItemWindow; pc: PcView | unde
       title={`${pc.name} (Character Sheet)`}
       dirty={false}
       box={box}
-      onEsc={() => false}
+      onEsc={() => {
+        openSpell.close()
+        return openSpell.place !== null
+      }}
       actions={
         <>
           <span className="muted small">Character Sheet</span>
@@ -370,7 +375,7 @@ function SheetWindowBox({ win, pc, state }: { win: ItemWindow; pc: PcView | unde
       }
     >
       <div className="item-window-body">
-        <CharacterSheetView pcName={pc.name} sheet={pc.sheet} tracking={pc.tracking} />
+        <CharacterSheetView pcName={pc.name} sheet={pc.sheet} tracking={pc.tracking} openSpell={openSpell} />
       </div>
     </WindowFrame>
   )

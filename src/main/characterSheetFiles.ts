@@ -2,7 +2,7 @@
 // import is kept in the Project, which may be someone else's, so it is checked before anything touches it.
 import { readFile, stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute } from 'node:path'
-import type { CharacterSheet, SheetChange } from '../core/characterSheet'
+import type { CharacterSheet, SheetChange, SpellTexts } from '../core/characterSheet'
 import { CharacterSheetError, readCharacterSheet } from './characterSheetReader'
 
 /** Far above any real sheet (about 20 MB); a larger file would only freeze the app. */
@@ -10,8 +10,14 @@ const MAX_PDF_BYTES = 200 * 1024 * 1024
 
 type Look = (path: string) => Promise<{ isFile(): boolean; mtimeMs: number }>
 
+/** A sheet for the Project to keep, and beside it what it does not keep. */
+export interface ImportedSheet {
+  sheet: CharacterSheet
+  spellTexts: SpellTexts
+}
+
 /** Reads the sheet in the PDF at `path`, one the DM picked or `storedPdfPath` allowed; throws with a message for the DM. */
-export async function importSheetFile(path: string): Promise<CharacterSheet> {
+export async function importSheetFile(path: string): Promise<ImportedSheet> {
   const failed = (why: string, cause: unknown) => new Error(`Could not import ${basename(path)}. ${why}`, { cause })
   let bytes: Uint8Array
   let importedAt: number
@@ -26,7 +32,8 @@ export async function importSheetFile(path: string): Promise<CharacterSheet> {
     throw failed('The file could not be opened.', cause)
   }
   try {
-    return { ...(await readCharacterSheet(bytes)), pdfPath: path, importedAt }
+    const { spellTexts, ...reading } = await readCharacterSheet(bytes)
+    return { sheet: { ...reading, pdfPath: path, importedAt }, spellTexts }
   } catch (cause) {
     throw failed(cause instanceof CharacterSheetError ? cause.message : 'The sheet could not be read.', cause)
   }

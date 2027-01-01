@@ -335,16 +335,26 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
   })
 })
 
-part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder, stop, step, dialog, detail, row, tracker }) => {
+part('G', 'the Character Sheet and the Notion import', async ({ app, dm, folder, stop, step, button, dialog, detail, row, tracker }) => {
   // ---- Character Sheet
   await stop('details-pc', detail.getByRole('button', { name: 'Import sheet…' }), () => row('Aria').click(), stay)
   const sheet = detail.getByRole('article', { name: 'Character Sheet of Aria' })
-  await stop('combat-options', detail.getByRole('region', { name: 'Combat options of Aria' }), async () => {
+  // Its spells: the new ones and those to fill in, then the two that the Library has otherwise.
+  await stop('sheet-spells-add', dialog('Add spells to the Library'), async () => {
+    await dm.evaluate(async () => {
+      for (const spell of [
+        { name: 'Guidance', level: 0, castingTime: '1 action', range: '30 ft', duration: 'Up to 1 minute', concentration: true, text: 'A homebrew guidance that reaches further.', source: 'Homebrew' },
+        { name: 'Shield of Faith', level: 1, castingTime: '1 bonus action', range: '60 ft', duration: '1 hour', text: 'A homebrew shield that lasts longer.', source: 'Homebrew' },
+      ])
+        await window.dndSplitter.library({ type: 'createSpell', spell })
+    })
     const pdf = join(folder, 'aria.pdf')
     writeFileSync(pdf, await characterSheetPdf())
     await pickFile(app, pdf)
     await detail.getByRole('button', { name: 'Import sheet…' }).click()
-  }, stay)
+  }, () => button('Add').click())
+  await stop('sheet-spells-resolve-duplicates', dialog('Resolve duplicates'), () => Promise.resolve(), () => button('Apply').click())
+  await stop('combat-options', detail.getByRole('region', { name: 'Combat options of Aria' }), () => Promise.resolve(), stay)
   await sheet.getByRole('button', { name: /^Spells/ }).click()
   for (const [name, part] of [
     ['character-sheet', sheet.getByRole('heading', { name: 'Brannor Vale' })],

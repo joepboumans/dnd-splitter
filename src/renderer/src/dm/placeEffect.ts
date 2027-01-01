@@ -1,7 +1,7 @@
 // Placing an Effect Marker straight from a Stat Block (ADR-0013). The DM View provides what a "place" button does,
 // so every Stat Block view of a Token (the Token panel, the turn order) offers it without passing it down by hand.
 import { createContext } from 'react'
-import type { AreaEffect } from '../../../core/areaEffects'
+import type { AreaEffect, WithArea } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
 import type { LibraryEntry } from '../../../core/libraryRefs'
 import type { LibraryView } from '../../../shared/api'
@@ -18,15 +18,15 @@ export const PlaceEffectContext = createContext<PlaceEffect | null>(null)
 
 /** What a Place button on a spell of a PC's Character Sheet does (#441). */
 export interface PlaceSheetSpell {
-  /** Starts placing `spell`, cast by the PC `pcId`: everything follows the mouse, as a PC has no Token. `onSheet` is the concentration the sheet gives it. */
-  place: (spell: Spell, pcId: string, onSheet: AreaEffect['concentration'] | null) => void
+  /** Starts placing `spell`, with the details the PC `pcId` casts it with: everything follows the mouse, as a PC has no Token. */
+  place: (spell: WithArea<Spell>, pcId: string) => void
   /** Whether an area is being placed: Esc then cancels that before it closes a spell's details. */
   placing: boolean
 }
 
 export const PlaceSheetSpellContext = createContext<PlaceSheetSpell | null>(null)
 
-/** The Library's own Spells (ADR-0022), so a Spellcasting feature or a Character Sheet naming one gets a "place" button for it. */
+/** The Library's own Spells (ADR-0022): a Spellcasting feature naming one gets a "place" button for it, and a PC's spells are made from them (ADR-0041). */
 export const LibrarySpellsContext = createContext<readonly Spell[]>([])
 
 /** What Library references in Notes (#327) name, and opening one in an Item window (#337): from a Note in one that is kept open, from Search all with Enter in the Reading window. */

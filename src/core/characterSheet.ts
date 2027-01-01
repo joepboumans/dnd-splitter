@@ -1,6 +1,7 @@
 // The Character Sheet: what a player's More Purple More Better (MPMB) sheet holds, copied for the DM to read (#277).
 // Plain JSON only, since the Project keeps it. `null` means the sheet leaves that field blank or it could not be read.
 import { isRecord } from './library'
+import type { SpellDetail } from './spellWording'
 
 /** In the order the sheet and the DM's view have them. */
 export const ABILITY_KEYS = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha'] as const
@@ -85,6 +86,25 @@ export interface SheetSpellSlots {
 /** Why a spell is among the known ones. Race, feat and item win over the others. */
 export type SheetSpellGroup = 'cantrip' | 'always-prepared' | 'race' | 'feat' | 'item' | 'known'
 
+/** The details the sheet also has of the spell before any feature changed it. Not the save, which no feature changes. */
+export interface SheetSpellBase {
+  level?: number
+  time?: string
+  range?: string
+  duration?: string
+}
+
+/** The cell of a spell's row that says each detail of the spell; its concentration stands with the duration. */
+export const CELL_OF = { level: 'level', castingTime: 'time', range: 'range', save: 'save', duration: 'duration', concentration: 'duration' } as const satisfies Record<SpellDetail, keyof SheetSpell>
+
+/** A feature that changed a spell's row. */
+export interface SheetSpellChange {
+  /** In the sheet's words: "Warlock: Agonizing Blast". */
+  feature: string
+  /** The details in `base` that its own words speak of. None for one that changed only the description, or whose words do not say. */
+  details: (keyof SheetSpellBase)[]
+}
+
 export interface SheetSpell {
   /** As the sheet prints it: long names are abbreviated, and a ritual ends in "(R)". */
   name: string
@@ -95,6 +115,25 @@ export interface SheetSpell {
    * Null only on a sheet imported before the app read these details (#436).
    */
   key: string | null
+  /** Its name in full, left out when `name` or `key` gives that already: {@link fullSpellName} has it for every spell. */
+  fullName?: string
+  /**
+   * What gives the PC the spell, by the sheet's own key for it: "cleric", "magic initiate". A PC can have a spell from two
+   * of them, with different details. Left out when the sheet does not say.
+   */
+  source?: string
+  /**
+   * What the spell is before the PC's features changed it, in the longer words of the sheet's tooltip ("1 action"): only the
+   * details of which the row says something else, or nothing. So `{ ...spell, ...spell.base }` is the base version.
+   * Left out when there is none, also for a spell without such a tooltip. They are compared by meaning (`sameDetail`); a row in
+   * words that can't be read counts as something else.
+   */
+  base?: SheetSpellBase
+  /**
+   * The features the sheet names as having changed the row, its description included. Some change a row without being named,
+   * so `base` can have a detail that none of these has. Left out when it names none.
+   */
+  changedBy?: SheetSpellChange[]
   /** The casting time as the sheet writes it: "1 a", "1 bns", "1 rea", "1a/bns", "10 min". */
   time: string | null
   range: string | null
@@ -143,6 +182,12 @@ export interface CharacterSheetReading {
   unreadFields: string[]
 }
 
+/**
+ * The full rules text of a sheet's spells, by `key`, without what the PC's features change. Only the import has it: it is too
+ * long to keep in the Project.
+ */
+export type SpellTexts = ReadonlyMap<string, string>
+
 /** What a PC keeps: a reading, and where and when it was imported. */
 export interface CharacterSheet extends CharacterSheetReading {
   pdfPath: string
@@ -162,10 +207,11 @@ export function attackLine({ toHit, damage, damageType, range }: SheetAttack): s
   return [hit, [damage, damageType].filter(Boolean).join(' '), range].filter(Boolean).join(' · ')
 }
 
-/** Spells by level, cantrips first and an unknown level last. */
-export function byLevel<T extends Pick<SheetSpell, 'level'>>(spells: T[]): { level: number | null; spells: T[] }[] {
-  const levels = [...new Set(spells.map((s) => s.level))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity))
-  return levels.map((level) => ({ level, spells: spells.filter((s) => s.level === level) }))
+/** Spells by the level the PC has them at, cantrips first and an unknown level last. */
+export function byLevel<T extends { details: { level?: number } }>(spells: T[]): { level: number | null; spells: T[] }[] {
+  const levelOf = ({ details }: T) => details.level ?? null
+  const levels = [...new Set(spells.map(levelOf))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity))
+  return levels.map((level) => ({ level, spells: spells.filter((s) => levelOf(s) === level) }))
 }
 
 /** At the end of a name, with at most one pair inside: "(1d10+2)", "[max (3)]". */
@@ -179,8 +225,31 @@ export function bareName(name: string): string {
   return bare || all
 }
 
-/** A spell's name without "(R)", the sheet's mark for a ritual. */
-export const withoutRitual = (name: string) => name.replace(/\s*\(R\)\s*$/i, '')
+/** A spell's name without "(R)", the sheet's mark for a ritual, and without the ◉ that names of a 2024 sheet had before #488. */
+export const withoutRitual = (name: string) => name.replace(/\s*\(R\)\s*$/i, '').replace(/\s?\u25C9$/, '')
+
+/** What the key of a playtest version ends in, such as "-uaa3": no part of the name. Other hyphens are. */
+const PLAYTEST_ENDING = /-ua[a-z0-9_]*$/i
+
+/** A spell's name from its key, in title case: "Protection from Evil and Good". The key has no accents. */
+export function nameFromKey(key: string): string {
+  return key
+    .replace(PLAYTEST_ENDING, '')
+    .replace(/[^\s/-]+/g, (word, at: number) => (at > 0 && /^(of|the|from|and|or|to|with|in|into|without)$/.test(word) ? word : word[0].toUpperCase() + word.slice(1)))
+}
+
+/** The letters and digits of a name, to compare with: case, accents and punctuation do not count. */
+export function lettersOf(name: string): string {
+  return name.normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
+}
+
+/** A sheet spell's name in full, without the sheet's marks and abbreviations. */
+export function fullSpellName({ name, key, fullName }: Pick<SheetSpell, 'name' | 'key' | 'fullName'>): string {
+  if (fullName) return fullName
+  const printed = withoutRitual(name)
+  const keyed = key && nameFromKey(key)
+  return !keyed || lettersOf(printed) === lettersOf(keyed) ? printed : keyed
+}
 
 /** What a PC made from a sheet is called: the sheet's character, or the PDF's file name when the sheet has no name. */
 export function characterName(sheet: CharacterSheet): string {
@@ -265,7 +334,15 @@ const spell = (name: string, row: Stored): SheetSpell => ({
   save: text(row.save),
   duration: text(row.duration),
   description: text(row.description),
+  ...sound({ fullName: text(row.fullName), source: text(row.source), base: isRecord(row.base) ? baseDetails(row.base) : null, changedBy: changes(row.changedBy) }),
 })
+const baseDetails = ({ level, time, range, duration }: Stored): SheetSpellBase => sound({ level: number(level), time: text(time), range: text(range), duration: text(duration) })
+const BASE_DETAILS: readonly unknown[] = ['level', 'time', 'range', 'duration'] satisfies (keyof SheetSpellBase)[]
+const changes = (list: unknown): SheetSpellChange[] =>
+  rows(list, ({ feature, details }) => typeof feature === 'string' && { feature, details: texts(details).filter((d): d is keyof SheetSpellBase => BASE_DETAILS.includes(d)) })
+/** Without the parts that hold nothing, as a sheet leaves them out. */
+const sound = <T extends object>(parts: T): { [K in keyof T]?: NonNullable<T[K]> } =>
+  Object.fromEntries(Object.entries(parts).filter(([, part]) => part !== null && !(typeof part === 'object' && Object.keys(part).length === 0))) as { [K in keyof T]?: NonNullable<T[K]> }
 
 const actionRows = (list: unknown): SheetAction[] => rows(list, (a) => typeof a.text === 'string' && { text: a.text, sources: texts(a.sources) })
 

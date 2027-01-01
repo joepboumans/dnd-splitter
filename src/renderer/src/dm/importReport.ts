@@ -1,11 +1,8 @@
-// What the Vault says after an import (ADR-0020, ADR-0028): one summary line over every file, and the
-// spells skipped for having no area, listed apart so a bulk import's hundreds of them do not bury the rest. Pure.
-import { NO_AREA, type FileImportReport, type ImportReport } from '../../../core/converters/converter'
+// What the Vault says after an import (ADR-0020, ADR-0028, ADR-0041): one summary line over every file, and a line for each entry. Pure.
+import type { FileImportReport, ImportReport } from '../../../core/converters/converter'
+import { FILLABLE_NAMES } from '../../../core/spellFill'
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-
-/** A spell skipped because neither its fields nor its text give it an area. */
-export const isNoArea = (skip: ImportReport['skipped'][number]) => skip.kind === 'spell' && skip.reason === NO_AREA
 
 /** What came in, such as "3 Stat Blocks and 2 Spells", "2 Spells" or "0 Stat Blocks". */
 export function addedLine(added: ImportReport['added']): string {
@@ -15,23 +12,38 @@ export function addedLine(added: ImportReport['added']): string {
   return statBlocks ? `${plural(statBlocks, 'Stat Block')} and ${plural(spells, 'Spell')}` : plural(spells, 'Spell')
 }
 
-/** The summary line of an import, and the names of the spells skipped for having no area, A-Z. */
-export function importSummary(files: FileImportReport[]): { line: string; noArea: string[] } {
+/** What one file did, such as "2 Spells added, 1 Spell filled in". */
+export function fileLine({ added, filledIn }: ImportReport): string {
+  const filled = filledIn.length ? `${plural(filledIn.length, 'Spell')} filled in` : ''
+  return [filled && !added.length ? '' : `${addedLine(added)} added`, filled].filter(Boolean).join(', ')
+}
+
+/** The summary line of an import: what was added, filled in, left out and already there. */
+export function importSummary(files: FileImportReport[]): string {
   const reports = files.flatMap((f) => (f.ok ? [f.report] : []))
-  const skipped = reports.flatMap((r) => r.skipped)
+  const [added, filledIn, skipped] = [reports.flatMap((r) => r.added), reports.flatMap((r) => r.filledIn), reports.flatMap((r) => r.skipped)]
+  const filled = plural(filledIn.length, 'Spell')
+  /** Files that only fill in did that, rather than import nothing. */
+  const onlyFilled = filledIn.length > 0 && !added.length
   const already = skipped.filter((s) => s.duplicate).length
   const sourcesAdded = skipped.filter((s) => s.duplicate === 'sourceAdded').length
-  const noArea = skipped.filter(isNoArea).map((s) => s.label)
-  const otherSkips = skipped.length - already - noArea.length
+  const otherSkips = skipped.length - already
   const failed = files.length - reports.length
-  const line = [
-    `Imported ${addedLine(reports.flatMap((r) => r.added))}${files.length > 1 ? ` from ${plural(files.length, 'file')}` : ''}`,
+  return [
+    `${onlyFilled ? `Filled in ${filled}` : `Imported ${addedLine(added)}`}${files.length > 1 ? ` from ${plural(files.length, 'file')}` : ''}`,
     failed ? `${plural(failed, 'file')} not imported` : '',
+    filledIn.length && !onlyFilled ? `${filled} filled in` : '',
     otherSkips ? `skipped ${otherSkips}` : '',
     already ? `${already} already in the Library${sourcesAdded ? ` (${plural(sourcesAdded, 'source')} added)` : ''}` : '',
-    noArea.length ? `${noArea.length} skipped: no area` : '',
   ]
     .filter(Boolean)
     .join(', ')
-  return { line, noArea: noArea.sort((a, b) => a.localeCompare(b)) }
+}
+
+/** The entries of a file that were not added, in its order, each with what became of it; `wrong` when it did not come in at all. */
+export function notAdded({ filledIn, skipped }: ImportReport): { index: number; label: string; says: string; wrong: boolean }[] {
+  return [
+    ...filledIn.map(({ index, label, filled }) => ({ index, label, says: `Filled in: ${filled.map((part) => FILLABLE_NAMES[part]).join(', ')}`, wrong: false })),
+    ...skipped.map(({ index, label, reason, duplicate }) => ({ index, label, says: duplicate ? reason : `Skipped: ${reason}`, wrong: !duplicate })),
+  ].sort((a, b) => a.index - b.index)
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CharacterSheet } from './characterSheet'
 import type { StatBlock } from './library'
 import { Session } from './session'
-import { fakePng } from './testing'
+import { fakePng, sheetSpell, sheetWithSpells } from './testing'
 import { turnBox } from './turnBox'
 import { foldedAtFirst, isOpen, toggleFold, turnFolds, type TurnFolds } from './turnFolds'
 
@@ -35,7 +35,7 @@ function atTheTable() {
   }
   session.dispatch({ type: 'startCombat' })
   let folds: TurnFolds = foldedAtFirst
-  const follow = () => (folds = turnFolds(folds, turnBox(session.dmModel())))
+  const follow = () => (folds = turnFolds(folds, turnBox(session.dmModel()), []))
   const step = (type: 'nextTurn' | 'previousTurn') => (session.dispatch({ type }), follow())
   follow()
   return {
@@ -112,6 +112,15 @@ describe('which sections of the Turn box are open (#390)', () => {
     table.session.dispatch({ type: 'undo' })
     table.follow()
     expect(table.open()).toEqual(['Actions', 'Traits', 'Legendary'])
+  })
+
+  it('opens Legendary for a PC whose only spell the Library says takes too long for a turn (#488)', () => {
+    const session = new Session({ rollD20: () => 10 })
+    session.dispatch({ type: 'importCharacterSheet', pcId: null, sheet: sheetWithSpells([sheetSpell('Moth Cloak', { time: '1 a' })]) })
+    session.dispatch({ type: 'startCombat' })
+    const openWith = (castingTime: string) => isOpen(turnFolds(foldedAtFirst, turnBox(session.dmModel()), [{ id: 'moth', name: 'Moth Cloak', castingTime }]), 'Legendary')
+    expect(openWith('1 action')).toBe(false)
+    expect(openWith('10 minutes')).toBe(true)
   })
 
   it('gives back the same folds while the turn is the same', () => {

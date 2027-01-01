@@ -2,6 +2,7 @@
 // sheet and keep this.
 import { bareName, type CharacterSheetData } from './characterSheet'
 import { isRecord } from './library'
+import { storedSpellAnswers, type SpellAnswer } from './spellAnswers'
 
 /** What the DM tracks on a PC's Character Sheet; each part is left out when there is nothing in it. */
 export interface SheetTracking {
@@ -11,6 +12,8 @@ export interface SheetTracking {
   spentCharges?: Record<string, number>
   /** The keys of the spells under "Can prepare" that the DM ticked as prepared (#440), in the order ticked. */
   prepared?: string[]
+  /** What the DM answered about its spells on an import (#488); also of spells that are not on the sheet now, which may come back. */
+  spellAnswers?: SpellAnswer[]
 }
 
 /** Which Charges: the spell slots of a level, or those of a limited-use feature, by its name on the sheet. */
@@ -126,11 +129,12 @@ export function trackingAfterImport(tracking: SheetTracking, data: CharacterShee
 
 /** As a Project file holds it: a hand-edited or damaged one may hold anything here, and what is unsound is left out. */
 export function storedSheetTracking(stored: unknown): SheetTracking {
-  const { spentSlots, spentCharges, prepared } = isRecord(stored) ? stored : {}
+  const { spentSlots, spentCharges, prepared, spellAnswers } = isRecord(stored) ? stored : {}
   return {
     spentSlots: storedCounts(spentSlots),
     spentCharges: storedCounts(spentCharges),
     prepared: Array.isArray(prepared) ? [...new Set(prepared.filter((key) => typeof key === 'string'))] : [],
+    spellAnswers: storedSpellAnswers(spellAnswers),
   }
 }
 
