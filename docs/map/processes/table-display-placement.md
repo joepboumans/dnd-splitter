@@ -25,10 +25,10 @@ display, or the choice is asked again. The DM is asked to pick only once they wa
 
 ## Steps
 
-1. `placeTableViewWindow` → `decideTableDisplay` (`src/main/index.ts:335`; `src/main/displays.ts:16`).
-2. `syncDisplayResolution` → `tableScaleResolution` → `setDisplay`, autosave (`src/main/index.ts:324`; `src/main/displays.ts:35`).
-3. Show / hide: `showTableViewWindow`, `hideTableViewWindow` (`src/main/index.ts:354`, `:362`).
-4. `display-added` / `-removed` / `-metrics-changed` re-run placement or resync (`src/main/index.ts:1163`).
+1. `placeTableViewWindow` → `decideTableDisplay` (`src/main/index.ts:336`; `src/main/displays.ts:16`).
+2. `syncDisplayResolution` → `tableScaleResolution` → `setDisplay`, autosave (`src/main/index.ts:325`; `src/main/displays.ts:35`).
+3. Show / hide: `showTableViewWindow`, `hideTableViewWindow` (`src/main/index.ts:355`, `:363`).
+4. `display-added` / `-removed` / `-metrics-changed` re-run placement or resync (`src/main/index.ts:1183`).
 
 ## If you change this
 

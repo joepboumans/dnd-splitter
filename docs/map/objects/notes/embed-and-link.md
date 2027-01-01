@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2027-01-01 822204fb
+status: verified: 2027-01-01 4ab95a82
 title: Embed and Link
 entity: src/core/noteLinks.ts
 description: "Wikilinks, Markdown links, embeds, Link previews and Library references in a Note."
@@ -17,21 +17,21 @@ matter (`src/core/noteEmbeds.ts`, #312), and Library references (`src/core/libra
 
 Obsidian's syntax, so the same folder works in both apps. Links resolve against every path in the Notes folder;
 moving a file rewrites links to it (`rewriteLinks`), and in `.canvas` files also the cards and group backgrounds that
-point at it (`rewriteBoardPaths`, `src/core/storyBoard.ts:17`; the links in a text card follow the same rules as a Note's).
+point at it (`rewriteBoardPaths`, `src/core/storyBoard.ts:136`; the links in a text card follow the same rules as a Note's).
 Embeds nest at most `EMBED_DEPTH` (3) deep and stop on a loop.
 A link to a Library name (Stat Block, Spell, Lair Actions, Condition) opens that entry.
 In a table a link's `|` is written `\|`; its cell shows the link until the DM edits it (`src/renderer/src/dm/noteTables.ts`).
 
 ## Shape
 
-- `NoteLink`, `WIKILINK`, `parseLinks`, `resolveLink`, `rewriteLinks`, `isImagePath`.
-- `noteSection`, `EMBED_DEPTH`, `embedStatus` (`show` / `loop` / `too deep`), `parseFrontMatter`.
+- `NoteLink`, `WIKILINK`, `parseLinks`, `resolveLink`, `rewriteLinks`, `isImagePath`, `fileKind` (what a file opens as: every way to open one asks it).
+- `noteSection`, `noteFrom` (from a heading to the Note's end, for a card of a [Story Board](story-board.md)), `EMBED_DEPTH`, `embedStatus` (`show` / `loop` / `too deep`), `parseFrontMatter`.
 - `LIBRARY_KINDS`, `libraryEntries`, `resolveLibraryRef`, `libraryRefName`.
 - Safe names for links: `src/core/linkSafeName.ts`.
 - An Embed and a Link preview keep their own text size, whatever the Note's is (#406): `.note-embed` and `.note-preview`
   in `src/renderer/src/dm/styles.css:1002`, `:1015`.
 
-Citations: `src/core/noteLinks.ts:7`, `:28`, `:50`, `:103`, `:132`; `src/core/noteEmbeds.ts:13`, `:24`, `:30`, `:59`;
+Citations: `src/core/noteLinks.ts:7`, `:28`, `:65`, `:118`, `:147`; `src/core/noteEmbeds.ts:13`, `:34`, `:40`, `:69`;
 `src/core/libraryRefs.ts:10`, `:21`, `:34`.
 
 ## Connected to
