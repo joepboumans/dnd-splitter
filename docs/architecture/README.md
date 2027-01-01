@@ -268,6 +268,7 @@ flowchart LR
   ui --> dmApi --> invoke --> handlers
   playerUi -->|mapImage, tokenImage, conditionIcon, markerTexture, handoutImage, ready| invoke
   handlers -->|"dm:dispatch<br/>(send refused while the Table View window is Hidden,<br/>MAIN_ONLY_COMMANDS always)"| dispatcher
+  handlers -->|"dm:show-and-send (#518)<br/>send, then show the Table View window;<br/>a send that fails shows none"| dispatcher
   dispatcher --> prep
   dispatcher -->|send| sent
   dispatcher -->|"every other command"| changed
@@ -382,7 +383,16 @@ sequenceDiagram
   Main->>Main: changed(): autosave.schedule() and broadcast()
   Main-->>Player: model:player (the new Sent state, with the Path of each Token<br/>clear of Fog somewhere along it)
   Main-->>DM: model:dm (Unsent Changes cleared) and app:status
-  Note over Player: The first Send ends the black screen.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it,<br/>under any Fog on the way (ADR-0026), other Tokens<br/>jump. Another Map switches.
+  Note over Player: The first Send ends the black screen of a window shown from Settings.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it,<br/>under any Fog on the way (ADR-0026), other Tokens<br/>jump. Another Map switches.
+
+  Note over DM,Player: Show and Send (#518): in the Send box while nothing was Sent and the Table View window is Hidden
+  DM->>Preload: showAndSend()
+  Preload->>Main: IPC dm:show-and-send
+  Main->>Session: dispatch(send)
+  Main->>Main: autosave.schedule(), then TableViewWindow.show() (see Displays), which broadcasts once for both
+  Main-->>DM: model:dm (Unsent Changes cleared) and app:status (shown)
+  Note over Player: Its page asks for the model once it is ready,<br/>so the window appears with this Map and never black.
+  Note over DM,Main: A send that fails opens no window, and the DM View shows the error.
 
   Note over DM,Player: Live Effect Marker drag and commit (ADR-0008)
   DM->>Preload: dispatch({ type: 'showInProgressEffectMarker', ... })
@@ -433,7 +443,8 @@ sequenceDiagram
 ```
 
 - `TableViewWindowModel` is built from the `sent` snapshot, not from the live DM state. Before the first Send it is
-  `null`, and the Table View window stays black. Opening another Project blackens it again until the next Send.
+  `null`, and a Table View window shown from Settings stays black; Show and Send opens it with the Map. Opening another Project blackens it
+  again until the next Send.
 - `playerModel()` overlays the shown Map's current Effect Markers and the current Combat on its Sent Map, Areas,
   Tokens and Table View rectangle. Combat reaches players only for Tokens they see, so a Condition never gives away a
   hidden Token. Effect Markers on other Maps never reach players. Deleting the shown Map leaves it up, with the Effect
@@ -566,7 +577,7 @@ sequenceDiagram
   end
   Main-->>DM: broadcast(): app:status and model:dm
 
-  DM->>Main: invoke showTableViewWindow()
+  DM->>Main: invoke showTableViewWindow(), or showAndSend(), which first Sends (#518)
   Main->>Main: TableViewWindow.show(): shown = true
   Main->>Display: choose the picked display, else Windowed
   Main->>Windows: make it, still invisible: fullscreen on Table Display, or a normal window

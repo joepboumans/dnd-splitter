@@ -6,11 +6,11 @@ import { switchTo } from './mapTabRules'
 
 /**
  * What the Send box (GLOSSARY) shows: ready to Send the Unsent Changes, why they can't be Sent (the Table View window is
- * hidden), or a pill when players see everything, or while there is no Map to Send. `warnings` are always in sight, the `detail`
- * only on pointing at the count.
+ * hidden), Show and Send in place of that while nothing was Sent yet (#518), or a pill when players see everything, or while there
+ * is no Map to Send. `warnings` are always in sight, the `detail` only on pointing at the count.
  */
 export type SendBoxState =
-  | { kind: 'ready' | 'hidden'; heading: string; detail: string; warnings: string[]; canRevert: boolean }
+  | { kind: 'ready' | 'hidden' | 'showAndSend'; heading: string; detail: string; warnings: string[]; canRevert: boolean }
   | { kind: 'pill'; heading: string }
   | { kind: 'empty'; heading: string }
 
@@ -23,6 +23,9 @@ export function sendBoxState(
   const heading = count === 0 ? 'No Unsent Changes' : `${count} Unsent Change${count === 1 ? '' : 's'}`
   const canRevert = !nothingSent && count > 0
   const warnings = sendWarnings(model)
+  // Not `nothingSent`, which is about the open Map: with another one Sent there is a last Send to show.
+  if (!status?.tableViewWindowShown && model.shownMapId === null)
+    return { kind: 'showAndSend', heading, detail: 'Nothing was Sent yet. Show and Send opens the Table View window, and players will see what is on the DM View now.', warnings, canRevert }
   if (!status?.tableViewWindowShown) return { kind: 'hidden', heading, detail: 'The Table View window is hidden, so nothing can be Sent.', warnings, canRevert }
   if (count === 0) return { kind: 'pill', heading: 'Players see everything' }
   return { kind: 'ready', heading, detail: describeUnsent(model.unsent, switchTo(model)), warnings, canRevert }

@@ -252,6 +252,8 @@ export interface DndSplitterApi {
   chooseTableDisplay(displayId: number | null): Promise<void>
   /** Opens the Table View window if it is not up yet. */
   showTableViewWindow(): Promise<void>
+  /** Show and Send (#518): Sends the open Map and opens the Table View window with it. A Send that fails opens no window. */
+  showAndSend(): Promise<DispatchResponse>
   /** Closes the Table View window (Hidden) if it is up. */
   hideTableViewWindow(): Promise<void>
   /** Briefly shows each monitor's number on that monitor. */
@@ -426,6 +428,7 @@ export const IPC = {
   saveProjectAs: 'dm:save-project-as',
   chooseTableDisplay: 'dm:choose-table-display',
   showTableViewWindow: 'dm:show-table-view-window',
+  showAndSend: 'dm:show-and-send',
   hideTableViewWindow: 'dm:hide-table-view-window',
   identifyDisplays: 'dm:identify-displays',
   setResolutionOverride: 'dm:set-resolution-override',

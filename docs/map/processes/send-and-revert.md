@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-25 a206df1
+status: verified: 2027-01-01 fcad0598
 title: Send and Revert
 description: "The DM pushes the Open Map to players, or throws away what was not sent."
 consumes: [../objects/screens/unsent-changes.md, ../objects/project/map.md]
@@ -32,19 +32,24 @@ outside the snapshot, so Revert keeps it. Each Map keeps its own last Send, so s
    Fog Edge, Backdrop and pins from `SentState`, and records the discarded live state in the undo step
    (`src/core/session/index.ts:479`).
 4. Black out: `blackOutTableViewWindow` clears every Map's Send (on opening another Project) (`:1157`).
+5. Which button the Send box has: `sendBoxState` (`src/renderer/src/dm/sendBoxRules.ts:17`). With the Table View window Hidden nothing can be Sent
+   (`dm:dispatch` refuses it, `src/main/index.ts:294`, and Enter does nothing), so Show Table View is in Send's place. While no Map of the Project was Sent
+   (`shownMapId` is null, not `nothingSent`, which is about the Open Map) it is **Show and Send** (#518).
+6. Show and Send: one call, `dm:show-and-send` (`src/main/index.ts:523`). It Sends in the Session and then shows the window, where Show Table View would,
+   so its first picture is that Map. A Send that fails opens no window. Show Table View in Settings never Sends.
 
 ## If you change this
 
 - **Hits:** `SentState`, `unsentChanges()`, `snapshotForSend()`, Revert's rebuild, `src/core/session.test.ts`,
-  `src/renderer/src/dm/SendBox.tsx`.
+  `src/renderer/src/dm/SendBox.tsx`, `src/renderer/src/dm/sendBoxRules.ts`, `e2e/sendBox.spec.ts`, and for Show and Send `e2e/tableViewAppears.spec.ts`.
 - **Does not hit:** live state or the Library.
 
 ## Surfaces
 
 | Surface | Role |
 |---|---|
-| DM View | Send button and box, Revert |
-| Table View window | changes on Send |
+| DM View | Send button and box, Show and Send, Revert |
+| Table View window | changes on Send; Show and Send opens it |
 
 ## See
 
