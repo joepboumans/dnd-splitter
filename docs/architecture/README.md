@@ -94,7 +94,7 @@ flowchart TB
     notionImport["notionImport/<br/>Notion import: read the export's zip,<br/>plan the Notes and files, match them to the DM's,<br/>convert each page, compare, write"]
     displayParts["displays.ts, identify.ts<br/>Table Display choice, physical resolution"]
     trayParts["tray.ts, appIcon.ts<br/>Tray icon and its menu,<br/>the logo on windows and tray"]
-    updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
+    updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>loaded for the check after the start, Restart now"]
   end
 
   subgraph preload["Preload (sandboxed, contextIsolation)"]
@@ -332,8 +332,8 @@ Session the HTML and image bytes, never paths (`setHandoutContent`); a change si
 Send copies it into the Map's last Send, saved with the Project; the Table View window cuts the HTML down again.
 
 `provideMapPixels`, `ping`, `setRuler`, `clearRuler` and `setHandoutContent` broadcast models without scheduling an autosave, because none is Project data. With
-`provideMapPixels` the DM View hands the Session a small decoded copy of a Map Piece image so it can sample the
-Backdrop colour.
+`provideMapPixels` the DM View hands the Session a small copy of a Map Piece image, shrunk from the one the Map is drawn with, so it
+can sample the Backdrop colour.
 
 The three pushes:
 
@@ -464,11 +464,12 @@ sequenceDiagram
   Main->>Library: takeInProject(session.libraryItems()) when a file was reopened (ADR-0025, ADR-0036): adds the Custom Conditions, Stat Blocks and lair actions the Library lacks in one write, holds clashes
   Main->>Main: register IPC, create DM window, openTray(), placeTableViewWindow()
   Note over Player: The Table View window starts Hidden.<br/>Nothing is shown until the DM opens it.
-  DM->>Main: app:ready after the DM renderer starts
+  DM->>Main: app:ready as soon as the page is there, while Pixi still starts, so the Map's images load meanwhile (#513)
   Main-->>DM: broadcast(): model:dm and app:status
   Main-->>DM: library:intake when the open added items or found clashes
   DM->>Main: app:map-drawn after the first frame with every Map Piece of the open Map
   Main-->>Player: model:player only when the window exists
+  Main->>Main: 3 s after the DM View's page is there: updates.start(), which loads electron-updater in a packaged app, unless updates are Manual
 
   Note over Main,Player: Open another Project (ADR-0006)
   DM->>Main: invoke openProject()
@@ -533,7 +534,7 @@ On Linux a packaged build starts through `scripts/linux-launcher.sh`, which has 
 `dnd-splitter.bin` beside it (`scripts/after-pack.mjs`). On a native Wayland desktop the launcher adds the switch for XWayland
 (ADR-0007), and then becomes Electron, in the same process. The app can't make that choice itself and start again:
 `app.relaunch` starts a helper from inside the AppImage's mount, which goes away when the app closes, so the app never comes back (#501).
-`npm run dev` and `npm start` (`scripts/run-electron-vite.mjs`) and the e2e tests make that choice with `scripts/electronDisplay.mjs`,
+`npm start` (`scripts/start.mjs`), `npm run dev` (`scripts/run-electron-vite.mjs`) and the e2e tests make that choice with `scripts/electronDisplay.mjs`,
 whose rule for the switches the launcher repeats in shell.
 
 ### Displays
@@ -629,7 +630,7 @@ sequenceDiagram
 
   Note over DM,Session: Backdrop colour from Map Piece pixels
   Main-->>DM: model:dm.mapPixelsNeeded
-  DM->>DM: decode a small copy of each Map Piece image
+  DM->>DM: shrink the decoded image the Map Piece is drawn with, after the first frame that has it
   DM->>Preload: dispatch({ type: 'provideMapPixels', imageId, pixels })
   Preload->>Main: IPC dm:dispatch
   Main->>Session: store pixels, resample and fill missing Backdrops
@@ -750,13 +751,13 @@ place that constructs a `Session`. It marshals between core and the renderers th
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions, Marker Textures),
   `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts` (an imported Note keeps counting as unedited, through `notionImport/stamp.ts`), delete into the folder's `.trash`, watching a Note),
   `characterSheetFiles.ts` (a Character Sheet's PDF on disk: importing it, whether it changed since, and which stored
-  paths main follows),
+  paths main follows; it loads the reader at the first import, so a start does without pdf-lib),
   `characterSheetReader.ts` (`readCharacterSheet`: a More Purple More Better sheet's PDF bytes to a Character Sheet reading;
   `characterSheetSpells.ts` for its spells, `pdfFields.ts` for the form fields through pdf-lib; the PDF is untrusted, so
   the sheet's JavaScript is only parsed, with JSON5),
   `notionImport/` (Notion import, one step per file: `readExport.ts` the zip into entries, a piece at a time through `zipFile.ts`, with attachments kept in temporary files, `planNotes.ts` page id to Note path and where files go, `importFolder.ts` which folder an earlier import is in, `matchNotes.ts` and `matchFiles.ts` each page and file to the DM's own and its final path, `linkTargets.ts` what a link to each is written as, `convertNotes.ts` what each Note says, from `convertPage.ts` a page's text and `readDatabase.ts` a database's rows and their properties out of its table (`readCsv.ts`) and row pages, `pageSource.ts` what it says in Notion whatever the DM moved, `stamp.ts` its front matter, `compareNotes.ts` which side changed, `keepLinks.ts` older links stay on the Note they opened, `writeNotes.ts` all or nothing: Notes and files through `NotesStore`, its backup and putting back directly on disk, `takeTurns.ts` keeps the app responsive and lets it stop the import; `index.ts` runs them),
   `displays.ts`, `identify.ts`, `tray.ts` (the tray icon: Show DM View, Quit), `appIcon.ts` (the logo for windows and tray)
-  and `updates.ts` (electron-updater behind a small seam).
+  and `updates.ts` (electron-updater behind a small seam, loaded at the first check).
 - **Imports:** core, shared. **Imported by:** nothing.
 
 ### preload (`src/preload`)

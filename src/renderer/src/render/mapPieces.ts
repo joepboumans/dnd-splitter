@@ -5,7 +5,7 @@ import { api } from '../api'
 import { loadMapTexture } from './mapImage'
 
 /** A Map Piece image of the open Project, fetched from the main process (see `Session.mapImageBytes`). */
-export async function fetchMapImage(imageId: string, mime: string): Promise<MapImage> {
+async function fetchMapImage(imageId: string, mime: string): Promise<MapImage> {
   const response = await api.mapImage(imageId)
   if (!response.ok) throw new Error(response.error)
   return { imageId, mime, bytes: response.bytes }
@@ -14,7 +14,8 @@ export async function fetchMapImage(imageId: string, mime: string): Promise<MapI
 /**
  * Draws the Map (ADR-0017): the Backdrop colour over the Map edge, for gaps no Map Piece covers, then each Map Piece
  * in order, the front one last, scaled and turned onto the Grid. Images load from the Project as they are needed and
- * the layer redraws itself once one arrives; an image no Map Piece shows any more is freed.
+ * the layer redraws itself once one arrives; an image no Map Piece shows any more is freed. It can draw before Pixi has
+ * started, so that the images load meanwhile (#513).
  */
 export class MapPieceLayer {
   readonly view = new Container()
@@ -25,7 +26,8 @@ export class MapPieceLayer {
   /** What was last drawn, so a model that changes nothing here (an Effect Marker dragged) does not rebuild it. */
   private drawnKey = ''
 
-  constructor() {
+  /** `onImage` is told after an image came in and the layer has drawn itself with it. */
+  constructor(private readonly onImage: () => void = () => {}) {
     this.view.addChild(this.gaps, this.sprites)
   }
 
@@ -50,6 +52,11 @@ export class MapPieceLayer {
     return pieces > 0 && this.sprites.children.length === pieces
   }
 
+  /** The decoded image a Map Piece is drawn with, or null while it loads or when no Map Piece shows it. */
+  image(imageId: string): ImageBitmap | null {
+    return this.textures.get(imageId)?.texture?.source.resource ?? null
+  }
+
   destroy() {
     this.freeUnused(new Set())
     this.view.destroy({ children: true })
@@ -72,6 +79,7 @@ export class MapPieceLayer {
           if (this.textures.get(piece.imageId) !== entry) return texture.destroy(true)
           entry.texture = texture
           this.draw(this.last.map, this.last.backdrop, true)
+          this.onImage()
         },
         () => {
           entry.failed = true

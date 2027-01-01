@@ -22,7 +22,8 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 
 ## Shape
 
-- `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
+- `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`. It asks for the first one (`api.ready`) before
+  `MapView` has started, so the Map's images load meanwhile and the panels can be there before the canvas (#513).
 - What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
   opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Details are
   there while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`), during Combat in a tab

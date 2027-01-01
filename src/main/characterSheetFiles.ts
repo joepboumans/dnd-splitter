@@ -3,7 +3,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute } from 'node:path'
 import type { CharacterSheet, SheetChange } from '../core/characterSheet'
-import { CharacterSheetError, readCharacterSheet } from './characterSheetReader'
 
 /** Far above any real sheet (about 20 MB); a larger file would only freeze the app. */
 const MAX_PDF_BYTES = 200 * 1024 * 1024
@@ -25,6 +24,8 @@ export async function importSheetFile(path: string): Promise<CharacterSheet> {
   } catch (cause) {
     throw failed('The file could not be opened.', cause)
   }
+  // Loaded at the first import: with its PDF reader it would hold up every start of the app (#513).
+  const { CharacterSheetError, readCharacterSheet } = await import('./characterSheetReader')
   try {
     return { ...(await readCharacterSheet(bytes)), pdfPath: path, importedAt }
   } catch (cause) {

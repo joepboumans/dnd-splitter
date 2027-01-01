@@ -192,6 +192,7 @@ Needs Node 18+.
 
 ```sh
 npm install
+npm start            # run the app; builds it first when something changed
 npm run dev          # run with hot reload
 npm test             # unit tests (Vitest)
 npm run typecheck
@@ -202,6 +203,12 @@ npm run measure:start  # how long the app takes to start, on a copy of your last
 npm run dist:linux   # AppImage in release/
 npm run dist:win     # NSIS installer in release/ (build on Windows)
 ```
+
+**On game night**, use `npm start` or the released app. `npm start` opens the app right away when nothing changed since the
+last build. After a pull, an edit or an install it builds first, and says so and why in the terminal. When the build fails it
+stops there, so you never play with an older version without knowing. `npm run dev` is for working on the code.
+
+To give the app arguments, put them behind `--`: `npm start -- --ozone-platform=wayland`.
 
 `dist:*` never publishes. On Windows, `dist:win` needs Developer Mode or an admin shell, because electron-builder
 extracts an archive that holds symlinks. The logo as supplied is `build/logo.png`; after changing it, run
@@ -235,8 +242,8 @@ Code layout:
 ### Display backend on Linux
 
 Electron picks Wayland or X11 before any app code runs, so whatever starts Electron has to make the choice. The rule
-is in `scripts/electronDisplay.mjs`, for `scripts/run-electron-vite.mjs`, which runs `npm run dev` and `npm start`,
-and for the e2e tests. The AppImage starts through `scripts/linux-launcher.sh`, which holds the rule for the switches
+is in `scripts/electronDisplay.mjs`, for `npm start` (`scripts/start.mjs`), `npm run dev` (`scripts/run-electron-vite.mjs`)
+and the e2e tests. The AppImage starts through `scripts/linux-launcher.sh`, which holds the rule for the switches
 once more in shell; a test compares the switches of the two. `scripts/after-pack.mjs` puts it in front of Electron when
 electron-builder packs the app.
 
@@ -248,9 +255,8 @@ electron-builder packs the app.
 
 ### Running on WSL
 
-Electron's X11 GPU path crashes on WSL with "X connection error received". `npm run dev` and `npm start` go through
-`scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL. The e2e tests do the same. To run
-Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
+Electron's X11 GPU path crashes on WSL with "X connection error received". `npm start`, `npm run dev` and the e2e
+tests switch Electron to Wayland on WSL. To run Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
 
 By default, Electron on WSL also can't find the GPU, because there is no `/dev/dri`, and falls back to software
 rendering at a few frames per second. So on WSL, `npm run dev`, `npm start` and the e2e tests also set
