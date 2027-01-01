@@ -4,7 +4,7 @@ import { CONVERTERS } from '../../../core/converters'
 import type { FileImportReport, ImportReport } from '../../../core/converters/converter'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { addedLine, importSummary, isNoArea, plural } from './importReport'
+import { fileLine, importSummary, plural } from './importReport'
 import { Open5eImportDialog } from './Open5eImportDialog'
 
 type Outcome =
@@ -169,31 +169,17 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
       </div>
     )
   const { files } = outcome
-  const summary = importSummary(files)
   // Files that failed come first and start open; with a single file its list shows straight away (ADR-0020).
   const ordered = [...files.filter((f) => !f.ok), ...files.filter((f) => f.ok)]
   return (
     <div className="library-report">
       <div className="row">
-        <span>{summary.line}</span>
+        <span>{importSummary(files)}</span>
         {dismiss}
       </div>
-      {summary.noArea.length > 0 && (
-        // Spells without an area are listed apart, closed, so a bulk import's many do not bury the rest (ADR-0028).
-        <details className="library-report-file">
-          <summary>{`${summary.noArea.length} skipped: no area`}</summary>
-          <ul className="list compact" aria-label="Spells skipped for having no area">
-            {summary.noArea.map((name, i) => (
-              <li key={i}>
-                <span>{name}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
       {ordered.map((f, i) => (
         <details key={`${i} ${f.name}`} className="library-report-file" open={!f.ok || files.length === 1}>
-          <summary className={f.ok ? undefined : 'error'}>{f.ok ? `${f.name}: ${addedLine(f.report.added)} added` : `${f.name}: not imported`}</summary>
+          <summary className={f.ok ? undefined : 'error'}>{f.ok ? `${f.name}: ${fileLine(f.report)}` : `${f.name}: not imported`}</summary>
           {f.ok ? <EntryList report={f.report} /> : <span className="error">{f.error}</span>}
         </details>
       ))}
@@ -201,7 +187,7 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
   )
 }
 
-/** One file's per-entry list: what was added, and why the rest was skipped. */
+/** One file's per-entry list: what was added, and what was filled in, already there or skipped. */
 function EntryList({ report: { added, skipped } }: { report: ImportReport }) {
   return (
     <ul className="list compact">
@@ -211,14 +197,12 @@ function EntryList({ report: { added, skipped } }: { report: ImportReport }) {
           <span className="muted">{[a.name !== a.label ? `Added as a copy of ${a.label}` : '', ...a.notes].filter(Boolean).join('. ')}</span>
         </li>
       ))}
-      {skipped
-        .filter((s) => !isNoArea(s))
-        .map((s) => (
-          <li key={`s${s.index}`}>
-            <span className={s.duplicate ? undefined : 'error'}>{s.label}</span>
-            <span className="muted">{s.duplicate ? s.reason : `Skipped: ${s.reason}`}</span>
-          </li>
-        ))}
+      {skipped.map((s) => (
+        <li key={`s${s.index}`}>
+          <span className={s.duplicate ? undefined : 'error'}>{s.label}</span>
+          <span className="muted">{s.duplicate ? s.reason : `Skipped: ${s.reason}`}</span>
+        </li>
+      ))}
     </ul>
   )
 }

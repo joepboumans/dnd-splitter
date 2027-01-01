@@ -423,7 +423,7 @@ test('the DM imports several 5etools files at once, with a bad one reported and 
     await expect(heading(dm, 'Stat Blocks')).toHaveText('Stat Blocks 14')
   }))
 
-test('the DM imports Spells from a 5etools file, skipping one without an area, and places the imported Fireball (ADR-0028)', () =>
+test('the DM imports Spells from a 5etools file, one without an area too, and places the imported Fireball (ADR-0028)', () =>
   withApp(async (app, dm) => {
     const dmWindow = await browserWindowShowing(app, 'dm.html')
     await expect.poll(() => dmWindow.evaluate((w) => w?.isMaximized() ?? false)).toBe(true)
@@ -449,11 +449,10 @@ test('the DM imports Spells from a 5etools file, skipping one without an area, a
     await transfer.locator('.library-transfer .row', { hasText: '5etools' }).getByRole('button', { name: 'Import…' }).click()
 
     const report = transfer.locator('.library-report')
-    await expect(report).toContainText('Imported 2 Spells, 1 skipped: no area')
-    await report.getByText('1 skipped: no area', { exact: true }).click()
-    await expect(report.getByRole('list', { name: 'Spells skipped for having no area' })).toHaveText('Shield')
+    await expect(report).toContainText('Imported 3 Spells')
     await openVault(dm, 'Spells')
     await expect(vaultRow(dm, 'Acid Wave')).toHaveCount(1)
+    await expect(vaultRow(dm, 'Shield')).toHaveCount(1)
 
     // Place it from the Spell search on a Map: the imported 30 ft Fireball, not the SRD's 20 ft one.
     await expect(dm.locator('.map-host canvas')).toBeVisible()

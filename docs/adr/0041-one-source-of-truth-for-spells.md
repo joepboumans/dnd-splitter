@@ -72,6 +72,11 @@ whether a spell is under Actions, Bonus actions or Reactions. Players see none o
   Library", and one that differs is added as its own entry, as before.
 - A Spell that only matches the built-in one of its name is added when it brings details the built-in table lacks. It then replaces that one
   and keeps its Marker Texture. ADR-0028 skipped these so that long texts would not hide the table; now the details are what the table lacks.
+- What one of the two leaves blank is no difference, as with a sheet. But an area or damage type that only the file has is one, since the Spell would be
+  placed otherwise, and so is another text when both have one: unlike a sheet's line, both are the rules text.
+- A file that names no source, as our own 5etools export, fills in the first Spell of its name that says the same.
+- **An export loses no details.** What a format has no field for is written in words that its import reads back, and a Spell whose text
+  names an area it does not have (a lantern's light) says so. `docs/library-schema.md` lists what each format still can't hold.
 
 ## Consequences
 

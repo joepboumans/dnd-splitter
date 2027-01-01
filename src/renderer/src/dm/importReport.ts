@@ -1,11 +1,7 @@
-// What the Vault says after an import (ADR-0020, ADR-0028): one summary line over every file, and the
-// spells skipped for having no area, listed apart so a bulk import's hundreds of them do not bury the rest. Pure.
-import { NO_AREA, type FileImportReport, type ImportReport } from '../../../core/converters/converter'
+// What the Vault says after an import (ADR-0020, ADR-0028, ADR-0041): one summary line over every file. Pure.
+import type { FileImportReport, ImportReport } from '../../../core/converters/converter'
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-
-/** A spell skipped because neither its fields nor its text give it an area. */
-export const isNoArea = (skip: ImportReport['skipped'][number]) => skip.kind === 'spell' && skip.reason === NO_AREA
 
 /** What came in, such as "3 Stat Blocks and 2 Spells", "2 Spells" or "0 Stat Blocks". */
 export function addedLine(added: ImportReport['added']): string {
@@ -15,23 +11,29 @@ export function addedLine(added: ImportReport['added']): string {
   return statBlocks ? `${plural(statBlocks, 'Stat Block')} and ${plural(spells, 'Spell')}` : plural(spells, 'Spell')
 }
 
-/** The summary line of an import, and the names of the spells skipped for having no area, A-Z. */
-export function importSummary(files: FileImportReport[]): { line: string; noArea: string[] } {
+const filledInLine = (report: Pick<ImportReport, 'skipped'>) => {
+  const count = report.skipped.filter((s) => s.duplicate === 'filledIn').length
+  return count ? `${plural(count, 'Spell')} filled in` : ''
+}
+
+/** What one file did, such as "2 Spells added, 1 Spell filled in". */
+export const fileLine = (report: ImportReport): string => [`${addedLine(report.added)} added`, filledInLine(report)].filter(Boolean).join(', ')
+
+/** The summary line of an import: what was added, filled in, left out and already there. */
+export function importSummary(files: FileImportReport[]): string {
   const reports = files.flatMap((f) => (f.ok ? [f.report] : []))
   const skipped = reports.flatMap((r) => r.skipped)
-  const already = skipped.filter((s) => s.duplicate).length
+  const already = skipped.filter((s) => s.duplicate && s.duplicate !== 'filledIn').length
   const sourcesAdded = skipped.filter((s) => s.duplicate === 'sourceAdded').length
-  const noArea = skipped.filter(isNoArea).map((s) => s.label)
-  const otherSkips = skipped.length - already - noArea.length
+  const otherSkips = skipped.filter((s) => !s.duplicate).length
   const failed = files.length - reports.length
-  const line = [
+  return [
     `Imported ${addedLine(reports.flatMap((r) => r.added))}${files.length > 1 ? ` from ${plural(files.length, 'file')}` : ''}`,
     failed ? `${plural(failed, 'file')} not imported` : '',
+    filledInLine({ skipped }),
     otherSkips ? `skipped ${otherSkips}` : '',
     already ? `${already} already in the Library${sourcesAdded ? ` (${plural(sourcesAdded, 'source')} added)` : ''}` : '',
-    noArea.length ? `${noArea.length} skipped: no area` : '',
   ]
     .filter(Boolean)
     .join(', ')
-  return { line, noArea: noArea.sort((a, b) => a.localeCompare(b)) }
 }

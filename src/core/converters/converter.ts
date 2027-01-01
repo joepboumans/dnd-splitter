@@ -19,7 +19,7 @@ export type ConvertedEntry = {
   | { kind: 'statBlock'; statBlock: StatBlock; spell?: never; skipped?: never }
   /** A spell entry (ADR-0028). */
   | { kind: 'spell'; spell: SpellFields; statBlock?: never; skipped?: never }
-  /** Why the entry was skipped, such as `NO_AREA`; `kind` is the list it came from. */
+  /** Why the entry was skipped, such as having no name; `kind` is the list it came from. */
   | { kind: 'statBlock' | 'spell'; skipped: string; statBlock?: never; spell?: never }
 )
 
@@ -27,9 +27,6 @@ export type ConverterImport =
   | { ok: true; entries: ConvertedEntry[] }
   /** The whole file is unusable: not JSON, or not this format. */
   | { ok: false; error: string }
-
-/** Why a spell is skipped when neither its fields nor its text give it an area (ADR-0028). */
-export const NO_AREA = 'No area'
 
 export interface ConverterExport {
   /** The file's text, ready to write. */

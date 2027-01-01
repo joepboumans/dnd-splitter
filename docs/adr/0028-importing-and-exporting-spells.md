@@ -1,6 +1,6 @@
 # Importing and exporting Spells
 
-_Amended by ADR-0041: a spell without an area is imported too ("No area, no Spell" below), with its level, casting time, range and save. "Same name" now compares details by what they say, not by their wording; an import can fill in a Library Spell's missing details, and is added next to the built-in table when it brings details that one lacks._
+_Amended by ADR-0041: a spell without an area is imported too ("No area, no Spell" below), with its level, casting time, range and save. "Same name" now compares details by what they say, not by their wording; an import can fill in a Library Spell's missing details, and is added next to the built-in table when it brings details that one lacks. Under "Routes out", a cone or line goes into a self-centred 5etools `range` only when the Spell's own range says so; any other area is the first entry, in words, with a Line's width._
 
 _Builds on ADR-0020 (import several files, skip identical), ADR-0021 (Open5e on the web) and ADR-0022 (Spells in the
 Library). Decided in #153 from the research in #152; built in #124._
