@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2027-01-01 0523a7a0
+status: verified: 2027-01-01 ab5a0ff8
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -47,19 +47,21 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   feature's Charges and `chargesLine` words them. `needsReimport` asks the DM for a Re-import.
 - The PC's version of a spell (#488): `pcSpells(sheet, librarySpells, tracking)` (`src/core/pcSpells.ts`) gives for each row the
   [Spell](../library/spell.md) it follows, the details to show, which of them a feature changed (its name, or "this PC") and the texts. Worked
-  out each time, never stored.
+  out each time, never stored. Its `listed` is the name with the sheet's "(R)", for lists and buttons; `toPlace` is the Spell with an area to place, for the PC's duration and concentration.
   - `baseVersions` is what a row was before the PC's features: the row with its `base` over it. A magic item's row without a tooltip goes by another row of its key.
-  - `spellMatcher` finds its Spell: by key, then full name, then printed name, without case, accents and punctuation. Of several of one name it is the first
-    that says the same as the base version, else the first.
+  - `spellMatcher` finds its Spell: by key, then full name, then printed name, without case, accents and punctuation. Of several of one name it is the one
+    that agrees most with the base version: most details the same, then fewest that differ, then the first (`mostAgreeing`).
 - What an import asks the DM: `sheetSpellQuestions(sheet, texts, librarySpells, answers)` (`src/core/sheetSpellIntake.ts`) compares each base version with the
   Library and gives `offers` (new ones and fill-ins, for yes or no) and `clashes` (for Resolve duplicates). `answerSheetSpells` turns the choices into one
   new Library text and the `SpellAnswer`s to keep. A new Spell's area is what `areaInSheetWords` reads in the sheet's words, the range cell first. A
   spell of which the sheet has only the name and level is not offered.
-- Of a PC's version, only `spellMatcher` has a screen so far (Place): the Combat options still show a spell in the sheet's words (ticket 5).
 - Asking it: `SheetSpellAsking` (`src/main/sheetSpellAsking.ts`) holds the questions of one import at a time and the imports that wait; `imported` adds one, `follow`
   drops a question whose PC or sheet is gone (after every `broadcast`), `answer` goes through `settleSheetSpells`, which leaves out what the Library says otherwise
   since it was asked. `SheetSpellQuestions` in the DM View shows the offers with a tick each, then the clashes in Resolve duplicates, and sends the choices of both at once.
   App waits with it until the import is done and nothing else lies over the DM View, so that the initiative box gets the cursor back after it.
+- The PC's version is what the DM reads, in the Combat options and in the Character Sheet: `PcSpellDetails` draws an open spell in all of them, with the
+  feature's name or "this PC" beside a detail (`co-why`). Both get the Library's Spells from `LibrarySpellsContext` and keep what they worked out while
+  nothing of it changes (`useKept`), since every change on the Map gives them a new sheet.
 - `SheetTracking` (`Pc.tracking`): what the DM tracks on the sheet, beside it and not in it, so that a Re-import can replace the
   sheet and keep this. `trackingAfterImport` drops what the sheet no longer has, after an import and on loading a Project.
   - `spentSlots` by level and `spentCharges` by `bareName`, the feature's name in lower case without brackets at the end.
@@ -77,13 +79,12 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   Charges at least as many are left as the features that come back then have. Slots come back on a long rest, and on a short
   one when `spells.slotsBackOnShortRest` is set: at import, warlock was the only class with a `factor` in the sheet's memory
   (`slotsGiven`; `spellsTable: false` there only means it has no slot table of its own).
-- The spells in `parts`: those in `known`, by level, under each casting time (`castingTimes`); one of a minute or longer is
-  left out, one without a known casting time is counted in `untimedSpells`, never guessed.
-- Place on a spell in the Combat options (#441): `spellMatcher` finds the [Spell](../library/spell.md) it is among those with an area; `pickSheetSpell` places it from no Token, with the PC as `casterPcId`.
-- Concentrating (#442): in Combat, placing a concentration Spell marks the PC, one that only the
-  sheet's duration calls so too, and `ConcentrateButton`, in the details of a
-  concentration spell without Place, sends `setConcentration` with the end `sheetConcentration` reads; see
-  [Concentration](concentration.md).
+- The spells in `parts`: those in `known`, by level, under each part of a turn the PC's version takes (`turnPartsOf` its casting time); one of a minute or longer is
+  left out, one without a known casting time is counted in `untimedSpells`, never guessed. `distinct` makes two rows one when the DM would read the same of both.
+- Place on a spell in the Combat options (#441): `pickSheetSpell` places `toPlace` from no Token, with the PC as `casterPcId`.
+- Concentrating (#442): in Combat, placing a Spell that the PC's version says takes concentration marks the PC, and
+  `ConcentrateButton`, in the details of a concentration spell without Place, sends `setConcentration` with the end that
+  `concentrationOfSpell` gives; see [Concentration](concentration.md).
 - `readActions`, `readSources`: the action lines, and what a tooltip says a row "was gained from".
 - Command `importCharacterSheet` (`pcId`, or null for a new PC named by `characterName`): replaces the sheet, one undo step.
   A PC made this way joins a running [Combat](combat-and-combatant.md), as Add PC does (`addPc`), and App puts the cursor
@@ -96,33 +97,34 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   are open is in `useSheetFolds`, held by `App`: one state for every PC, in and out of Combat, not saved. Who the PC is and the
   numbers under it (AC to passive Perception) never fold.
 - Open sheet in the Details shows all of it in an [Item window](../screens/dm-view.md) that is kept open (#402): `CharacterSheetView` without
-  `details`, so unfolded, with nothing to click and with what the Details leave to the Combat options (`TurnParts`, the slots in `AllSpells`).
-  Spells are there by name only, so that a long list reads well: range, duration and description are in the Combat options, for the
-  spells in `parts`; the app shows them nowhere for one not ticked as prepared or that takes a minute or longer.
+  `details`, so unfolded, with nothing to click but its spells and with what the Details leave to the Combat options (`TurnParts`, the slots in `Spells`).
   Without `actionLines` it asks for a Re-import, as the Combat options do (`ReimportNotice`).
   The window (`SheetItem` in `itemWindowList.ts`, `SheetWindowBox` in `ItemWindows.tsx`) holds only the PC's id and draws the PC there is
   now; `closeGoneSheets` closes it once the PC or its sheet is gone.
   It is saved with the Project by that id and comes back with the other windows (#401; `src/core/windowArrangement.ts:21`,
   `src/renderer/src/dm/savedWindows.ts:46`, `:77`).
+- Spells are in both by name only, in columns, so that a long list reads well (`SpellNames`). A click on a name opens the spell under the row it is in, one at a time,
+  only to read; the names after it still fill that row (`grid-auto-flow: dense`). `useOpenSpell` holds which, for each place that shows the sheet. Esc closes it: in the Details by
+  `usePopoverEscape`, in the window by its `onEsc`, before the window. In `CanPrepare` the tick is a button of its own before the name.
 - `readCharacterSheet` throws `CharacterSheetError` with a message for the DM.
 - IPC: `sheet:import`, `sheet:reimport`, `sheet:changed`; `sheet:spells` (main to the DM View) and `sheet:answer-spells`.
 
-Citations: `src/core/characterSheet.ts:89`, `:97`, `:104`, `:185`, `:198`, `:201`, `:207`, `:216`, `:242`, `:250`, `:255`, `:263`; `src/core/combatOptions.ts:56`, `:97`, `:116`, `:123`, `:128`, `:149`, `:163`, `:173`;
+Citations: `src/core/characterSheet.ts:89`, `:97`, `:104`, `:185`, `:198`, `:201`, `:207`, `:217`, `:243`, `:251`, `:256`, `:264`; `src/core/combatOptions.ts:61`, `:103`, `:108`, `:122`, `:131`, `:145`, `:159`, `:169`;
 `src/core/sheetTracking.ts:8`, `:52`, `:62`, `:83`, `:99`, `:107`, `:114`, `:131`, `:145`; `src/core/types.ts:164`;
 `src/core/session/combat.ts:282`, `:288`, `:293`, `:298`, `:303`, `:308`, `:765`; `src/core/session/index.ts:607`; `src/main/characterSheetFiles.ts:14`, `:20`, `:43`,
 `:50`, `:58`, `:63`; `src/main/characterSheetReader.ts:9`, `:14`, `:162`, `:170`; `src/main/characterSheetSpells.ts:59`, `:96`, `:134`, `:185`, `:204`, `:317`;
 `src/main/characterSheetTooltips.ts:26`, `:95`;
-`src/main/index.ts:389`, `:1036`; `src/renderer/src/dm/App.tsx:517`, `:1091`; `src/renderer/src/dm/Details.tsx:70`, `:240`;
-`src/core/sheetSpellMatch.ts:19`, `:29`, `:37`; `src/core/pcSpells.ts:12`, `:42`; `src/core/spellAnswers.ts:16`, `:44`, `:50`;
-`src/core/sheetSpellIntake.ts:68`, `:157`, `:204`; `src/main/sheetSpellAsking.ts:27`; `src/renderer/src/dm/SheetSpellQuestions.tsx:22`; `src/renderer/src/dm/ResolveDuplicates.tsx:88`; `src/core/sheetSpellArea.ts:37`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:32`;
-`src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:20`; `src/renderer/src/dm/RestButtons.tsx:12`.
+`src/main/index.ts:386`, `:1022`; `src/renderer/src/dm/App.tsx:510`; `src/renderer/src/dm/Details.tsx:71`, `:241`;
+`src/core/sheetSpellMatch.ts:19`, `:29`, `:38`, `:57`; `src/core/pcSpells.ts:12`, `:49`; `src/core/spellAnswers.ts:16`, `:44`, `:50`;
+`src/core/sheetSpellIntake.ts:60`, `:148`, `:204`; `src/main/sheetSpellAsking.ts:27`; `src/renderer/src/dm/SheetSpellQuestions.tsx:21`; `src/renderer/src/dm/ResolveDuplicates.tsx:95`; `src/core/sheetSpellArea.ts:37`; `src/renderer/src/dm/spellSearch.ts:31`;
+`src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:21`; `src/renderer/src/dm/PcSpellDetails.tsx:18`; `src/renderer/src/dm/SpellNames.tsx:38`; `src/renderer/src/dm/useOpenSpell.ts:6`; `src/renderer/src/dm/RestButtons.tsx:12`.
 
 ## Connected to
 
 - **owns:** nothing.
 - **owned-by:** a PC (`PrepState.pcs`) of the [Project](../project/project.md); no card of its own.
-- **joins:** [Spell](../library/spell.md), by key or name (`spellMatcher`) each time its Combat options are drawn, never stored: its spells and attacks are
-  text.
+- **joins:** [Spell](../library/spell.md), by key or name (`spellMatcher`) each time its spells are drawn, never stored: its spells and attacks are
+  text. So an edit in the Library shows at once.
 - **looks-like-but-is-not:** a [Stat Block](../library/stat-block.md), which is a monster's and has HP and actions to use.
 
 ## If you change this
@@ -133,10 +135,12 @@ Citations: `src/core/characterSheet.ts:89`, `:97`, `:104`, `:185`, `:198`, `:201
   `src/renderer/src/dm/`.
 - **Hits, what the Combat options show:** `src/core/combatOptions.ts`, `CombatOptionsView.tsx` in `src/renderer/src/dm/`
   (drawn first in `Details.tsx` and, on the PC's turn, in `TurnBox.tsx` with `pc` from `src/core/turnBox.ts`: they share
-  one place, so only one shows at a time, and both must fit 280 px), `CombatSpells.tsx` (a spell's button, its
-  details and its Place buttons), `ConcentrateButton.tsx`, `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
+  one place, so only one shows at a time, and both must fit 280 px), `CombatSpells.tsx` (a spell's button and its
+  Place buttons), `ConcentrateButton.tsx`, `styles.css`, `README.md` and the help overlay's list in `App.tsx`.
 - **Hits, what Place does:** `src/core/sheetSpellMatch.ts`, `spellSearch.ts`, `placeEffect.ts` and `escape.ts` in
   `src/renderer/src/dm/`, `placeSheetSpell` in `App.tsx`; see [Spell area](../effects/spell-area.md).
+- **Hits, what the DM reads of a spell:** `src/core/pcSpells.ts`, and in `src/renderer/src/dm/` `PcSpellDetails.tsx`, `SpellNames.tsx`, `useOpenSpell.ts` and
+  `SPELL_LINES` in `spellSearch.ts`; `e2e/pcSpells.spec.ts` (Combat options, Turn box, and both faces of the sheet at 280 px and up).
 - **Hits, a PC's version and what an import asks:** `src/core/sheetSpellMatch.ts`, `pcSpells.ts`, `sheetSpellIntake.ts`, `sheetSpellArea.ts`, `spellAnswers.ts`, `spellWording.ts`
   and `changeSpells` in `library.ts`, with their `*.test.ts` and `spellAnswersSession.test.ts`.
 - **Hits, how an import asks it:** `src/main/sheetSpellAsking.ts` with its test, `sheetSpellQuestions` and `settleSheetSpells` in `src/main/libraryStore.ts`, `SheetSpellAsk` in
@@ -161,7 +165,7 @@ Citations: `src/core/characterSheet.ts:89`, `:97`, `:104`, `:185`, `:198`, `:201
 - **Hits, tests:** `src/main/characterSheetFixtures.ts`, `src/core/characterSheetSession.test.ts`,
   `src/core/combatOptions.test.ts`, `src/core/sheetSpellMatch.test.ts`, `spellSearch.test.ts`, `src/core/turnBox.test.ts`,
   `src/main/characterSheetReader.test.ts`, `src/main/characterSheetSpells.test.ts` (what the tooltips say),
-  `src/main/characterSheetFiles.test.ts`, `e2e/characterSheet.spec.ts`; a change
+  `src/main/characterSheetFiles.test.ts`, `e2e/characterSheet.spec.ts`, `e2e/pcSpells.spec.ts`; a change
   to `PcView.sheet` also hits `combatTrackerRules.test.ts` and `trackerGroups.test.ts`.
 - **Does not hit:** what players see (a PC on the Turn Order Strip is still a name and a colour), the turn order's rules, or
   the Library, but for the Spells the DM says yes to after an import.

@@ -1,7 +1,10 @@
-// A PC's Combat options (#413): what it can do in a fight, worked out from its Character Sheet. Pure: the DM View
-// draws it.
+// A PC's Combat options (#413): what it can do in a fight, worked out from its Character Sheet, its spells as the PC casts
+// them (ADR-0041). Pure: the DM View draws it.
 import { attackLine, bareName, byLevel, type CharacterSheet, type CharacterSheetData, type KnownSheetSpell, type SheetAction, type SheetLimitedFeature, type SheetSpell, type SheetSpellSlots } from './characterSheet'
+import type { Spell } from './library'
+import { pcSpells, type PcSpell } from './pcSpells'
 import { chargesOf, isCounted, type ChargeCount, type SheetTracking } from './sheetTracking'
+import { SPELL_DETAILS, turnPartsOf, type TurnPart } from './spellWording'
 
 /** The Charges of a limited-use feature, as shown with an option. */
 export interface OptionCharges {
@@ -26,8 +29,10 @@ export interface CombatOption {
   charges: OptionCharges[]
 }
 
-/** A spell the PC can cast in a fight, with the sheet's details of it. */
-export interface SpellOption extends KnownSheetSpell {
+/** A spell the PC can cast in a fight, as it casts it. */
+export interface SpellOption extends PcSpell {
+  /** As on the sheet. */
+  key: string | null
   /** Those of each limited-use feature with its name, unless that belongs to an action. */
   charges: OptionCharges[]
 }
@@ -45,15 +50,15 @@ export interface CombatOptions {
   parts: CombatOptionsPart[]
   /** The sheet was imported before the app read its action lines or spell details: a Re-import fills in the rest. */
   needsReimport: boolean
-  /** How many of the PC's spells are in no part because the sheet gives no casting time for them, or one not known here. */
+  /** How many of the PC's spells are in no part because neither the sheet nor the Library gives a casting time for them, or one not known here. */
   untimedSpells: number
 }
 
 /**
  * What the sheet gives its PC to do in a fight, with the spells the DM ticked as prepared and the Charges spent in `tracking`, or
- * null when that is nothing.
+ * null when that is nothing. The spells are the Library's, as far as it has them, with what this PC changes.
  */
-export function combatOptions({ data }: Pick<CharacterSheet, 'data'>, tracking?: SheetTracking): CombatOptions | null {
+export function combatOptions({ data }: Pick<CharacterSheet, 'data'>, librarySpells: readonly Spell[], tracking?: SheetTracking): CombatOptions | null {
   const { attacks, limitedFeatures, spells } = data
   const { actions, bonusActions, reactions } = data.actionLines ?? { actions: [], bonusActions: [], reactions: [] }
   const optionCharges = (feature: SheetLimitedFeature, sameName: boolean) => featureCharges(data, tracking, feature, sameName)
@@ -61,10 +66,11 @@ export function combatOptions({ data }: Pick<CharacterSheet, 'data'>, tracking?:
   const attackLines = attacks.map(({ name }): SheetAction => ({ text: name, sources: [] }))
   // In the group of a class's spells, which are cast with spell slots.
   const ticked = spells.canPrepare.filter(({ key }) => key !== null && tracking?.prepared?.includes(key)).map((spell): KnownSheetSpell => ({ ...spell, group: 'known' }))
-  const { timed, untimed } = timedSpells([...spells.known, ...ticked])
+  const versionOf = pcSpells({ data }, librarySpells, tracking)
+  const { timed, untimed } = timedSpells([...spells.known, ...ticked].map((row) => ({ row, version: versionOf(row) })))
   const placed = limitedFeatures.map((feature) => {
     const place = linesOf(feature, [...attackLines, ...actions, ...bonusActions, ...reactions])
-    return { feature, ...place, spells: place.lines.length ? [] : ownFirst(timed.filter(({ spell, times }) => times.length && isNamedAfter(spell, feature)).map(({ spell }) => spell)) }
+    return { feature, ...place, spells: place.lines.length ? [] : ownFirst(timed.filter(({ row, times }) => times.length && isNamedAfter(row, feature))) }
   })
   const options = (lines: SheetAction[]): CombatOption[] =>
     lines.map((line) => ({
@@ -72,11 +78,11 @@ export function combatOptions({ data }: Pick<CharacterSheet, 'data'>, tracking?:
       detail: null,
       charges: placed.filter(({ lines }) => lines.includes(line)).map(({ feature, sameName }) => optionCharges(feature, sameName)),
     }))
-  const spellsAt = (time: CastingTime) =>
+  const spellsAt = (time: TurnPart) =>
     byLevel(
       timed
         .filter(({ times }) => times.includes(time))
-        .map(({ spell }): SpellOption => ({ ...spell, charges: placed.filter(({ spells }) => spells.includes(spell)).map(({ feature }) => optionCharges(feature, true)) })),
+        .map((spell): SpellOption => ({ ...spell.version, key: spell.row.key, charges: placed.filter(({ spells }) => spells.includes(spell)).map(({ feature }) => optionCharges(feature, true)) })),
     )
   const all: CombatOptionsPart[] = [
     { title: 'Actions', rows: [...options(attackLines).map((option, i) => ({ ...option, detail: attackLine(attacks[i]) || null })), ...options(actions)], spells: spellsAt('action') },
@@ -98,50 +104,40 @@ export function featureCharges(data: CharacterSheetData, tracking: SheetTracking
   return { feature: name, sameName, count: isCounted(uses) ? chargesOf(data, tracking, { feature: name }) : null, max: uses, recovery }
 }
 
-type CastingTime = 'action' | 'bonus action' | 'reaction'
-
-/** In the sheet's short form, without spaces. */
-const CASTING_TIMES = new Map<string, CastingTime>([
-  ['1a', 'action'],
-  ['1bns', 'bonus action'],
-  ['bns', 'bonus action'],
-  ['1rea', 'reaction'],
-  ['rea', 'reaction'],
-])
-
-/**
- * What a turn needs for a casting time: "1a/bns" is an action or a bonus action. Nothing for one of a minute or longer,
- * unless there is a shorter one too ("1 a/8h"); null when it is not there or not known, which is not guessed at.
- */
-function castingTimes(time: string | null): CastingTime[] | null {
-  const written = (time ?? '').toLowerCase().replace(/\s+/g, '').split('/')
-  const found = written.flatMap((part) => CASTING_TIMES.get(part) ?? [])
-  return found.length || written.every((part) => /^\d+(min|h)$/.test(part)) ? found : null
-}
-
 /** Whether a spell takes a minute or longer, so the Combat options leave it out. */
-export function takesLong({ time }: Pick<SheetSpell, 'time'>): boolean {
-  return castingTimes(time)?.length === 0
+export function takesLong({ details }: Pick<PcSpell, 'details'>): boolean {
+  return turnPartsOf(details.castingTime)?.length === 0
 }
 
-/** The PC's spells it can cast in a fight, and how many others the sheet gives no known casting time for. */
-function timedSpells(known: KnownSheetSpell[]): { timed: { spell: KnownSheetSpell; times: CastingTime[] }[]; untimed: number } {
-  const read = distinct(known).map((spell) => ({ spell, times: castingTimes(spell.time) }))
-  const timed = read.flatMap(({ spell, times }) => (times ? [{ spell, times }] : []))
+/** A spell's row on the sheet, and the spell as the PC casts it. */
+interface KnownSpell {
+  row: KnownSheetSpell
+  version: PcSpell
+}
+interface TimedSpell extends KnownSpell {
+  times: TurnPart[]
+}
+
+/** The PC's spells it can cast in a fight, and how many others nothing gives a known casting time for. */
+function timedSpells(known: KnownSpell[]): { timed: TimedSpell[]; untimed: number } {
+  const read = distinct(known).map((spell) => ({ ...spell, times: turnPartsOf(spell.version.details.castingTime) }))
+  const timed = read.flatMap(({ times, ...spell }) => (times ? [{ ...spell, times }] : []))
   // Without a key the sheet is an old one, which asks for a Re-import instead. A spell that another source gives with a casting time is not missing.
-  const missing = read.filter(({ spell, times }) => !times && spell.key !== null && !timed.some((other) => other.spell.key === spell.key))
+  const missing = read.filter(({ row, times }) => !times && row.key !== null && !timed.some((other) => other.row.key === row.key))
   return { timed, untimed: missing.length }
 }
 
-/** Without a spell that another source gives too, when the sheet says the very same of it. */
-function distinct(spells: KnownSheetSpell[]): KnownSheetSpell[] {
-  const said = (s: SheetSpell) => JSON.stringify([s.key ?? s.name, s.level, s.time, s.range, s.save, s.duration, s.description])
-  return spells.filter((spell, i) => spells.findIndex((other) => said(other) === said(spell)) === i)
+/** Without a spell that another source gives too, when the DM would read the very same of it. */
+function distinct(spells: KnownSpell[]): KnownSpell[] {
+  const said = ({ row, version: { listed, spell, toPlace, details, changed, summary, summaryChangedBy } }: KnownSpell) =>
+    JSON.stringify([row.key ?? row.name, listed, spell?.id, toPlace?.id, SPELL_DETAILS.map((detail) => [details[detail], changed[detail]]), summary, summaryChangedBy])
+  const all = spells.map(said)
+  return spells.filter((_, i) => all.indexOf(all[i]) === i)
 }
 
 /** Of spells with one name, those a race, feat or item gives, if any: those are cast with its Charges, a class's with spell slots. */
-function ownFirst(spells: KnownSheetSpell[]): KnownSheetSpell[] {
-  const own = spells.filter(({ group }) => group === 'race' || group === 'feat' || group === 'item')
+function ownFirst(spells: TimedSpell[]): TimedSpell[] {
+  const own = spells.filter(({ row: { group } }) => group === 'race' || group === 'feat' || group === 'item')
   return own.length ? own : spells
 }
 

@@ -1,6 +1,7 @@
 // A PC's version of a spell (ADR-0041): the Library's Spell with what that PC's features changed. All spells are invented, but
 // for the names of the built-in ones.
 import { describe, expect, it } from 'vitest'
+import { areaEffectOfSpell, concentrationOfSpell } from './areaEffects'
 import type { KnownSheetSpell } from './characterSheet'
 import type { Spell } from './library'
 import { pcSpells } from './pcSpells'
@@ -19,7 +20,9 @@ describe('a PC\u2019s version of a spell (#488)', () => {
   it('is the Library\u2019s Spell, in the Library\u2019s words, for a PC that changes nothing', () => {
     expect(versionOf(lance({ name: 'Cin. Lance' }), [inLibrary({ castingTime: '1 Action' })])).toEqual({
       name: 'Cinder Lance',
+      listed: 'Cinder Lance',
       spell: expect.objectContaining({ id: 'cinder-lance', kind: 'library' }),
+      toPlace: null,
       details: { level: 0, castingTime: '1 Action', range: '120 ft', duration: 'Instantaneous', concentration: false },
       changed: {},
       summary: 'Spell attack for 1d10 Fire dmg',
@@ -120,5 +123,74 @@ describe('a PC\u2019s version of a spell (#488)', () => {
   it('has the feature beside a detail that is the PC\u2019s own by both', () => {
     const row = lance({ source: 'warlock', range: '240 ft', base: { range: '120 ft' }, changedBy: [{ feature: 'Spell Sniper', details: ['range'] }] })
     expect(keptOwn(row, [inLibrary({ range: '60 ft' })], ['range'])).toMatchObject({ details: { range: '240 ft' }, changed: { range: 'Spell Sniper' } })
+  })
+
+  it('keeps the sheet\u2019s mark of a ritual behind its name in a list', () => {
+    expect(versionOf(lance({ name: 'Cin. Lance (R)' }))).toMatchObject({ name: 'Cinder Lance', listed: 'Cinder Lance (R)' })
+    expect(versionOf(lance({ name: 'Cin. Lance (R)' }), [])).toMatchObject({ name: 'Cinder Lance', listed: 'Cinder Lance (R)' })
+  })
+
+  describe('to place', () => {
+    const ring = inLibrary({ shape: 'sphere', size: 20, duration: 'Up to 1 minute', concentration: true })
+    const placed = (row: KnownSheetSpell, library: Spell[], others: KnownSheetSpell[] = []) => {
+      const { toPlace } = versionOf(row, library, others)
+      return toPlace && areaEffectOfSpell(toPlace)
+    }
+
+    it('is the area of the Library\u2019s Spell, for the duration the PC has it', () => {
+      expect(placed(lance({ duration: 'Conc, 1 min' }), [ring])).toMatchObject({ label: 'Cinder Lance', kind: 'sphere', sizeFt: 20, spellId: 'cinder-lance', durationRounds: 10, concentration: { rounds: 10 } })
+      expect(placed(lance({ duration: '2 min', base: { duration: 'Concentration, up to 1 minute' } }), [ring])).toMatchObject({ durationRounds: 20 })
+    })
+
+    it('takes no concentration when a feature of the PC\u2019s does away with it', () => {
+      expect(placed(lance({ duration: '1 min', base: { duration: 'Concentration, up to 1 minute' } }), [ring])).not.toHaveProperty('concentration')
+    })
+
+    it('has the sheet\u2019s duration where the Library\u2019s Spell has none', () => {
+      const plain: Spell = { id: 'moth', name: 'Moth Ring', shape: 'cube', size: 5 }
+      expect(placed(sheetSpell('Moth Ring', { duration: 'Conc, 1 min' }), [plain])).toMatchObject({ durationRounds: 10, concentration: { rounds: 10 } })
+      expect(placed(sheetSpell('Moth Ring'), [plain])).toMatchObject({ durationRounds: null })
+    })
+
+    it('is nothing for one without an area, unless another Library Spell of its name has one', () => {
+      expect(placed(lance(), [inLibrary()])).toBeNull()
+      expect(placed(lance(), [])).toBeNull()
+      expect(placed(lance(), [inLibrary(), { id: 'old', name: 'Cinder Lance', source: 'PHB', shape: 'line', size: 60 }])).toMatchObject({ kind: 'line', spellId: 'old' })
+    })
+
+    it('is that of the Library Spell it follows, by its base version', () => {
+      const old: Spell = { id: 'old', name: 'Cinder Lance', range: '60 ft', shape: 'line', size: 30 }
+      const row = lance({ range: '60 ft', base: { range: '120 ft' } })
+      expect(placed(row, [old, { ...ring, range: '120 ft' }])).toMatchObject({ spellId: 'cinder-lance' })
+      // A magic item's row goes by the PC's other row of the spell, for its area too.
+      expect(placed(lance({ group: 'item', range: '60 ft' }), [old, { ...ring, range: '120 ft' }], [lance({ source: 'warlock' })])).toMatchObject({ spellId: 'cinder-lance' })
+    })
+  })
+
+  describe('needs the concentration its duration says (#442)', () => {
+    const needed = (duration: string | null) => concentrationOfSpell(versionOf(lance({ duration }), []).details)
+
+    it.each([
+      ['Conc, 1 rnd', 1],
+      ['Conc, 1 min', 10],
+      ['Conc, 10 min', 100],
+      ['conc., 1 minute', 10],
+      ['Conc, up to 1 min', 10],
+      ['Concentration, up to 1 minute', 10],
+      ['Concentration, up to 3 rounds', 3],
+    ])('%s ends by itself after %i Rounds', (duration, rounds) => {
+      expect(needed(duration)).toEqual({ rounds })
+    })
+
+    it.each(['Conc, 1 h', 'Conc, 8 h', 'Concentration, up to 1 hour', 'Conc, 1 day', 'Conc', 'Concentration', 'Conc, special', 'Conc, 0 min', 'Conc, 1 min/SL', 'Conc, 1-10 min', 'Conc, 99999999999999999999 min'])(
+      '%s has no end of its own',
+      (duration) => {
+        expect(needed(duration)).toEqual({})
+      },
+    )
+
+    it.each([null, '', 'Instantaneous', '1 min', 'Up to 1 minute', '8 h', 'Concealed, 1 min'])('%s is no concentration', (duration) => {
+      expect(needed(duration)).toBeNull()
+    })
   })
 })

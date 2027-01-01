@@ -101,12 +101,11 @@ describe('placing a spell from a Character Sheet', () => {
     expect(recentSpellCommand(placing)).toBeNull()
   })
 
-  it('needs concentration when the sheet says so and the Library’s Spell does not; else the Spell’s own counts', () => {
+  it('needs concentration when the PC’s version of the Spell does, with the rounds of its duration', () => {
     const web: WithArea<Spell> = { id: 'my-web', name: 'Web', shape: 'cube', size: 20 }
-    expect(pickSheetSpell(web, 'pc-mira', 'select', { rounds: 10 }).effect.concentration).toEqual({ rounds: 10 })
-    expect(pickSheetSpell(web, 'pc-mira', 'select', null).effect.concentration).toBeUndefined()
-    expect(pickSheetSpell({ ...web, concentration: true, duration: 'Up to 1 hour' }, 'pc-mira', 'select', { rounds: 10 }).effect.concentration).toEqual({})
-    expect(pickSheetSpell({ ...web, concentration: true }, 'pc-mira', 'select', null).effect.concentration).toEqual({})
+    expect(pickSheetSpell(web, 'pc-mira', 'select').effect.concentration).toBeUndefined()
+    expect(pickSheetSpell({ ...web, concentration: true, duration: 'Up to 1 minute' }, 'pc-mira', 'select').effect.concentration).toEqual({ rounds: 10 })
+    expect(pickSheetSpell({ ...web, concentration: true, duration: 'Up to 1 hour' }, 'pc-mira', 'select').effect.concentration).toEqual({})
   })
 
   it('goes back to the tool before the first when another is picked while placing', () => {

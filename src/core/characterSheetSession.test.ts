@@ -1,8 +1,11 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
+import { areaEffectOfSpell, markerFromAreaEffect, type WithArea } from './areaEffects'
 import { fullSpellName, type CharacterSheet } from './characterSheet'
+import type { Spell } from './library'
+import { pcSpells } from './pcSpells'
 import { Session } from './session'
-import { fakePng } from './testing'
+import { fakePng, sheetSpell, sheetWithSpells } from './testing'
 
 /** An invented cleric's sheet; each text in it is found nowhere else, so a leak shows. */
 const sheet = (changes: Partial<CharacterSheet> = {}): CharacterSheet => ({
@@ -246,5 +249,31 @@ describe('what players get of a Character Sheet', () => {
     session.dispatch({ type: 'send' })
     expect(session.playerModel()).toEqual(before)
     expect(JSON.stringify(session.playerModel())).not.toMatch(/sheet|pdf|brannor|Channel Divinity|Turn Undead|Warding Flare|Guidance|Tiefling/i)
+  })
+
+  it('is nothing of a PC’s version of a spell either (#488): once placed, its area is that of the Library’s Spell', () => {
+    const ashfall: WithArea<Spell> = { id: 'ashfall', name: 'Ashfall', level: 3, shape: 'sphere', size: 20, castingTime: '1 action', range: '150 ft', save: 'Dex', duration: 'Up to 1 minute', concentration: true, text: 'Hot ash rains down.', source: 'Homebrew' }
+    const row = sheetSpell('Ashfall', { level: 3, time: '1 bns', range: '300 ft', save: 'Dex', duration: 'Conc, 1 min', description: '20-ft rad; 3d6+4 Fire dmg', source: 'warlock', base: { range: '150 feet' }, changedBy: [{ feature: 'Warlock: Long Embers', details: ['range'] }] })
+    const placed = (spellOf: (session: Session, pcId: string) => WithArea<Spell>) => {
+      const session = new Session()
+      session.dispatch({ type: 'importImageMap', bytes: fakePng(700, 700), name: 'Arena' })
+      const pcId = session.dispatch({ type: 'addPc', name: 'Bran' }).createdId!
+      session.dispatch({ type: 'importCharacterSheet', pcId, sheet: sheetWithSpells([row]) })
+      session.dispatch({ type: 'rememberSpellAnswers', pcId, answers: [{ source: 'warlock', key: 'ashfall', said: { level: 3, castingTime: '1 bonus action', range: '150 ft', save: 'Dex', duration: 'Up to 1 minute', concentration: true }, answer: 'keepBoth', own: ['castingTime'] }] })
+      session.dispatch({ type: 'startCombat', tokenIds: [], pcIds: [pcId] })
+      session.dispatch({ type: 'addEffectMarker', marker: markerFromAreaEffect(areaEffectOfSpell(spellOf(session, pcId)), { origin: { x: 350, y: 350 }, rotation: 0, offGrid: false }, { pcId }) })
+      session.dispatch({ type: 'send' })
+      const model = session.playerModel()!
+      return { ...model, effectMarkers: model.effectMarkers.map(({ id: _id, placedAt: _at, ...marker }) => marker) }
+    }
+    const ofPc = placed((session, pcId) => {
+      const { sheet, tracking } = session.dmModel().pcs.find((p) => p.id === pcId)!
+      const version = pcSpells(sheet!, [ashfall], tracking)(row)
+      expect(version.changed).toEqual({ castingTime: 'this PC', range: 'Warlock: Long Embers' })
+      return version.toPlace!
+    })
+    expect(ofPc.effectMarkers).toEqual([expect.objectContaining({ label: 'Ashfall', kind: 'sphere', sizeFt: 20 })])
+    expect(ofPc.effectMarkers).toEqual(placed(() => ashfall).effectMarkers)
+    expect(JSON.stringify(ofPc)).not.toMatch(/castingTime|bonus action|range|\d+ ft|Long Embers|this PC|Hot ash|3d6|Homebrew|warlock|Dex/i)
   })
 })

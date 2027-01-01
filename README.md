@@ -135,7 +135,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
     PC joins it, with the cursor in its initiative box. Players never see any of it. The Details then show the PC's
     Combat options first, in and out of Combat, and the rest of the Character Sheet below them: its saves and attacks open,
     and Skills, Class features, Feats and Spells each a bar that opens on a click. **Open sheet** shows the whole Character
-    Sheet in a window over the Map, every part open and only to read, until you close it. On the PC's turn
+    Sheet in a window over the Map, every part open and only to read, until you close it; click a spell in either to open it. On the PC's turn
     the Turn box under the Combat Tracker shows the same Combat options, above any Legendary and Lair actions.
     - **Its spells and the Library.** After an import the app asks which of the sheet's spells to add to the Library, and which of the Library's to
       fill in with details they lack, such as a range; all are ticked. **Add** adds the ticked ones, **Add none** adds nothing, and about neither
@@ -152,10 +152,12 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
       at dawn, you restore by hand, and prepared spells stay ticked. Outside Combat, the tent in the Combat Tracker's header
       rests all PCs at once, as one Undo step.
     - **Spells.** The PC's spells are small buttons by level under their casting time; click one for its range, save, duration
-      and description, and again (or press Esc) to close it. Spells that take a minute or longer are not among them, nor are
-      those the PC only could prepare until you tick them: open **Spells**, then **Can prepare**, and tick what the player prepared
-      today. The Project keeps the ticks between Combats, and a Re-import keeps those of spells still on the list. When the
-      sheet gives no casting time for a spell, the Combat options say one is missing.
+      and text, and again (or press Esc) to close it. You read each as that PC casts it: as your Library has the spell, so an edit
+      there shows at once, with what the PC's own features changed and why beside it, such as "300 ft · Spell Sniper". Where the
+      sheet names no feature it says "this PC". Spells that take a minute or longer are not among the buttons, nor are those the PC
+      only could prepare until you tick them: open **Spells**, then **Can prepare**, and tick the box before what the player
+      prepared today. The Project keeps the ticks between Combats, and a Re-import keeps those of spells still on the list. When
+      neither the sheet nor the Library gives a casting time for a spell, the Combat options say one is missing.
     - **Place.** A spell that is built in or in your Library also has a crosshair, **Place**: its area follows the mouse until
       you click, whichever Token is selected, and Esc goes back to the tool you had. Turn a cone or line afterwards by the
       handle at its end. Placing spends no spell slot.

@@ -566,18 +566,23 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .cs-slots li { display: flex; align-items: center; gap: 5px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel-2); font-weight: 700; }
 .cs-slots .muted { font-weight: 400; }
 .character-sheet h5 { margin: 6px 0 0; font-size: 13px; color: var(--heading); }
-.cs-spells { margin: 0; }
 .cs-can-prepare { margin-top: 8px; }
 .cs-can-prepare > summary { cursor: pointer; color: var(--accent); }
-/* Up to 60 spells or so: a tick and a name a row, in two columns where the width allows. */
-.cs-can-prepare > div { margin-top: 6px; }
-.cs-spell-group > div { margin-top: 6px; }
-.cs-spell-columns li { display: flex; }
+:is(.cs-can-prepare, .cs-spell-group) > div { margin-top: 6px; }
+/* Up to 60 spells or so, by name in as many columns as fit. Dense: the names after an open one still fill its row, above its details. */
+.cs-spell-columns { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); grid-auto-flow: dense; gap: 3px 10px; }
+.cs-spell-columns > li { display: flex; align-items: flex-start; }
 .cs-spell-columns .cs-mark { flex: none; }
-:is(.cs-can-prepare ul, .cs-spell-columns) { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 3px 10px; }
-.cs-can-prepare label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 6px; cursor: pointer; }
+/* A name to click, which reads as one in a list; the open one as in the Combat options. */
+.cs-spell-columns .name { flex: 0 1 auto; min-width: 0; padding: 0 4px; border: 0; text-align: left; font: inherit; overflow-wrap: anywhere; }
+.cs-spell-columns .name:not(.active) { background: none; color: inherit; }
+.cs-spell-columns .name:hover { text-decoration: underline; }
+.cs-spell-columns > .cs-open-spell { grid-column: 1 / -1; display: block; margin-bottom: 3px; }
+/* A tick before each name, and what the DM should know of it under it. */
+.cs-can-prepare .cs-spell-columns > li:not(.cs-open-spell) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: start; justify-items: start; column-gap: 2px; }
 .cs-can-prepare button.icon.small { padding: 2px; }
-.cs-can-prepare label > .muted { grid-column: 2; font-size: 12px; line-height: 1.2; }
+.cs-can-prepare li > .name:first-child { grid-column: 1 / -1; }
+.cs-can-prepare li > .muted { grid-column: 2; padding-left: 4px; font-size: 12px; line-height: 1.2; }
 .cs-unread { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; font-size: 12px; }
 .cs-unread li { padding: 0 6px; border-radius: var(--radius-chip); background: var(--chip); }
 
@@ -604,6 +609,9 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .co-spell-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .co-spell-details { grid-column: 1 / -1; padding: 6px 8px; font-size: 13px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-card); }
 .stat-block .co-spell-details dl { flex-flow: row wrap; gap: 0 12px; margin: 2px 0 4px; }
+.co-why { color: var(--muted); }
+/* The Library's text, under the sheet's own line. */
+.co-spell-details .sb-notes + .co-spell-text { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .co-missing { margin-top: 8px; }
 
 /* The combat tracker (ADR-0013). */

@@ -1,8 +1,9 @@
 // The Spell search in the Vault's Spells section (ADR-0022, ADR-0031): who casts the Spell picked and what placing
 // it does. Pure; the section itself is in Vault.tsx.
-import { type AreaEffect, areaEffectOfSpell, hasArea, type WithArea } from '../../../core/areaEffects'
+import { areaEffectOfSpell, hasArea, type WithArea } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import type { SpellFields } from '../../../core/spellDraft'
+import type { SpellDetails } from '../../../core/spellWording'
 import type { Command, CombatView } from '../../../core/types'
 import { levelName } from './characterSheetParts'
 import type { PlacingEffect } from './placeEffect'
@@ -25,13 +26,11 @@ export function pickSpell(spell: WithArea<Spell>, casterTokenId: string | null, 
 }
 
 /**
- * What the Place Area tool places for a spell on the Character Sheet of the PC `casterPcId` (#441). Never from a Token,
- * whichever is selected or has its turn, and never one of the Recent Spells, which are the Spell search's. It needs concentration when the Spell or the sheet (`onSheet`) says so: a Library Spell may not have
- * it ticked.
+ * What the Place Area tool places for a spell on the Character Sheet of the PC `casterPcId` (#441), as that PC casts it. Never from a Token,
+ * whichever is selected or has its turn, and never one of the Recent Spells, which are the Spell search's.
  */
-export function pickSheetSpell(spell: WithArea<Spell>, casterPcId: string, from: Tool, onSheet: AreaEffect['concentration'] | null = null): PlacingEffect {
-  const effect = areaEffectOfSpell(spell)
-  return { effect: effect.concentration || !onSheet ? effect : { ...effect, concentration: onSheet }, casterTokenId: null, casterPcId, returnTo: from }
+export function pickSheetSpell(spell: WithArea<Spell>, casterPcId: string, from: Tool): PlacingEffect {
+  return { effect: areaEffectOfSpell(spell), casterTokenId: null, casterPcId, returnTo: from }
 }
 
 /**
@@ -65,8 +64,17 @@ export const spellSummary = (spell: Spell, level: (level: number) => string = le
 export const spellInShort = (spell: SpellFields): string =>
   [spell.level === undefined ? '' : levelName(spell.level), spell.castingTime, spell.range, hasArea(spell) && areaSummary(spell), spell.damageType].filter(Boolean).join(' · ')
 
-/** The other details of a Spell, each with what it is called; those not known are left out. */
-export function spellLines({ castingTime, range, save, duration, concentration }: Spell): [label: string, value: string][] {
-  const lasting = [duration, concentration && 'Concentration'].filter(Boolean).join(' · ')
-  return ([['Casting time', castingTime], ['Range', range], ['Save', save], ['Duration', lasting]] as const).flatMap(([label, value]) => (value ? [[label, value]] : []))
+/** The details of a spell that have a line each, in order, with what it is called. */
+export const SPELL_LINES = [['Casting time', 'castingTime'], ['Range', 'range'], ['Save', 'save'], ['Duration', 'duration']] as const
+
+/** What one of those lines says, the duration with its concentration; nothing for what is not known. */
+export const spellLine = (details: SpellDetails, detail: (typeof SPELL_LINES)[number][1]): string | undefined =>
+  detail === 'duration' ? [details.duration, details.concentration && 'Concentration'].filter(Boolean).join(' · ') : details[detail]
+
+/** The lines of a Spell; those not known are left out. */
+export function spellLines(spell: Spell): [label: string, value: string][] {
+  return SPELL_LINES.flatMap(([label, detail]) => {
+    const value = spellLine(spell, detail)
+    return value ? [[label, value]] : []
+  })
 }

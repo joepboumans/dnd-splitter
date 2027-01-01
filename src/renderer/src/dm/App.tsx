@@ -292,9 +292,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Ctrl/Shift-click names, G (Start combat)', action: 'Pick monsters and Group them: one roll for the Group, renamable, Ungroup splits it' },
       { keys: 'Enter (Add PC, in Combat)', action: 'In the PC name: move to its initiative box. In the initiative box: add the PC (blank joins last, marked missing)' },
       { keys: 'Add to combat (a PC)', action: 'Put the PC in the turn order and the cursor in its initiative box' },
-      { keys: 'PC from sheet… (Add PC)', action: 'Make a PC from a More Purple More Better character sheet (PDF), named after its character; its Details show its Combat options (spell slots, actions, bonus actions and reactions with the spells for each, and limited-use features, with their Charges) above the Character Sheet. Tick a spell under Can prepare in its Spells to add it to the Combat options. Import sheet… there gives one to a PC you have, and Re-import reads the PDF again after a level up. Players never see it' },
+      { keys: 'PC from sheet… (Add PC)', action: 'Make a PC from a More Purple More Better character sheet (PDF), named after its character; its Details show its Combat options (spell slots, actions, bonus actions and reactions with the spells for each, and limited-use features, with their Charges) above the Character Sheet. Tick the box before a spell under Can prepare in its Spells to add it to the Combat options. Import sheet… there gives one to a PC you have, and Re-import reads the PDF again after a level up. Players never see it' },
       { keys: 'Add spells to the Library (after a sheet import)', action: 'Tick which of the sheet\'s spells to add to the Library, and which of the Library\'s to fill in with details they lack. Add adds the ticked ones and Add none adds nothing; the app does not ask about them again until the sheet says something else. Then Resolve duplicates shows the spells that differ side by side: Keep both leaves the Library as it is and the PC keeps what the sheet says, Skip gives the PC the Library\'s version, and Replace the Library\'s changes the Library. Keep both for all and Skip for all set every row; Apply does it. Esc closes either window and decides nothing about what it asks: the next import of that sheet asks again' },
-      { keys: 'Click a spell (Combat options)', action: 'Show its casting time, range, save, duration and description under its line, in the Details or the Turn box; click it again, or press Esc, to close it. A turn change closes it in the Turn box' },
+      { keys: 'Click a spell (Combat options, Character Sheet)', action: 'Show its casting time, range, save, duration and text as that PC casts it: as your Library has the spell, with what the PC\'s features changed and the feature\'s name beside it, or "this PC". Under the spell in the Combat options, in the Details or the Turn box, and in the Character Sheet, in the Details or its window; click it again, or press Esc, to close it. A turn change closes it in the Turn box' },
       { keys: 'Place on a spell (Combat options)', action: 'Put that spell’s area on the Map: it follows the mouse until you click, whichever Token is selected, and Esc goes back to the tool used before. Turn a cone or line afterwards by the handle at its end. Only on spells that are built in or in your Library; it spends no spell slot' },
       { keys: 'Concentrate on a spell (Combat options)', action: 'During Combat, mark the PC as Concentrating on that spell, for its duration when that is in rounds or minutes. It is in the details of a concentration spell without Place; placing a concentration Spell does the same. It replaces the mark before, and on the same spell starts its duration again; end it on the Combat Tracker row, which also offers to remove the Effect Markers placed for it' },
       { keys: 'Click a Charge (Combat options)', action: 'Spend spell slots or a feature\'s Charges up to that pip; click the last filled pip to restore it. More than 6 are a number of what is left: − spends one, + restores one, or type it and press Enter' },
@@ -311,7 +311,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click a tab under the Combat Tracker (in Combat)', action: 'Show the turn, on the tab of the Combatant whose turn it is, or the Details, on that of the one selected; its ✕ deselects. The tabs are there while something is selected; with the Combat Tracker closed there are only the Details' },
       { keys: 'Click Name, colour, hide, delete (Details, in Combat)', action: 'Open or fold those controls and Move to Map…, or a PC\'s name, colour and Remove PC. Folded at first; it stays as you leave it. Outside Combat they are always open' },
       { keys: 'Click a bar in a PC\'s Character Sheet (Details)', action: 'Open or fold that section; the number is how many there are in it. Abilities and saves and Attacks are open at first, Skills, Class features, Feats, Spells and Not read are folded. It stays as you leave it, for every PC, in and out of Combat, while the app runs' },
-      { keys: 'Open sheet (Details of a PC)', action: 'Show the PC\'s whole Character Sheet in an Item window, to read: every section open, with its actions, limited-use features and spell slots, the Charges left and the spells you ticked as prepared. It lists spells by name only: for the range, duration and description, click a spell in the Combat options, which leave out those not ticked as prepared and those that take a minute or longer. The window is kept open: Esc inside it or its X closes it. A Re-import shows in it at once; it closes when you remove the PC' },
+      { keys: 'Open sheet (Details of a PC)', action: 'Show the PC\'s whole Character Sheet in an Item window, to read: every section open, with its actions, limited-use features and spell slots, the Charges left and the spells you ticked as prepared. Click a spell to read it, also one that the Combat options leave out. The window is kept open: Esc inside it closes the open spell, then the window, as its X does. A Re-import shows in it at once; it closes when you remove the PC' },
       { keys: 'Click a PC\'s mark (on its row or in its Details)', action: 'Pick the PC\'s colour on the Turn Order Strip; the click does not select the row. In Combat the one in the Details is under Name, colour, remove' },
       { keys: '+ on a Combat Tracker row, or + Condition… in the Details', action: 'Open the Conditions box for that Combatant: type to filter Concentrating, the 5e conditions, your Custom Conditions and its Tags; typed text that matches none is offered as a Tag (DM only) first, then as a new Custom Condition' },
       { keys: '↑/↓ and Enter (Conditions box)', action: 'Highlight an entry and choose it, then pick how long and press Enter to put it on. Choosing one already on (ticked) takes it off, and Ctrl+Z puts it back; choosing Concentrating while it is on asks for the spell and how long again and replaces the mark' },
@@ -686,8 +686,8 @@ export function App() {
   /** A spell placed from a PC's Character Sheet (#441), Esc also going back to the tool used before. */
   const placeSheetSpell = useMemo<PlaceSheetSpell>(
     () => ({
-      place: (spell, pcId, onSheet) => {
-        setPlacingEffect(pickSheetSpell(spell, pcId, toolBeforePlacing(toolRef.current, placingEffectRef.current), onSheet))
+      place: (spell, pcId) => {
+        setPlacingEffect(pickSheetSpell(spell, pcId, toolBeforePlacing(toolRef.current, placingEffectRef.current)))
         setTool('area')
       },
       placing: placingArea,
@@ -1112,7 +1112,7 @@ export function App() {
   }
 
   const whoseTurn = useMemo(() => model && turnBox(model), [model])
-  const [folds, foldSection] = useTurnFolds(whoseTurn)
+  const [folds, foldSection] = useTurnFolds(whoseTurn, librarySpells)
   // With the Combat Tracker closed the Turn bar has the turn, so then there are only the Details.
   const lower = lowerPart(combatTabs, { turn: panels.tracker.open && !!whoseTurn, details: !!detail })
   /** What the Details fold during Combat, open or not: as the DM left it, while the app runs. */

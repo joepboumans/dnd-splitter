@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-24 46850c7
+status: verified: 2027-01-01 ab5a0ff8
 title: Concentration
 entity: src/core/concentration.ts
 description: "A Combatant holding a concentration spell: save DCs and the markers it cast."
@@ -26,13 +26,13 @@ no save notice.
 - `Concentration`: `id`, `combatantId`, `spell?`, `ends?`.
 - `ConcentrationNotice`: `save` (`dc`) or `markers` (`markerIds`).
 - `concentrationSaveDc`: half the damage, at least 10. At 0 HP the mark ends.
-- `sheetConcentration`: the concentration in the duration a Character Sheet writes ("Conc, 1 min" is 10 Rounds). Only
-  rounds and minutes give the mark an end, as for a Spell (`areaEffectOfSpell`).
+- `concentrationOfSpell`: the concentration a Spell or a PC's version of one takes, with the Rounds of its duration ("Up to 1 minute" is 10),
+  or null. Only rounds and minutes give the mark an end.
 - Session: `afterHpChange`, `markConcentrating`, `concentrateOn`, `endConcentration`, `offerCastMarkers`; Commands
   `setConcentration`, `loseConcentration`, `clearConcentration`, `setConcentrationDuration`,
   `dismissConcentrationNotice`.
 
-Citations: `src/core/concentration.ts:8`, `:20`, `:25`; `src/core/sheetConcentration.ts:10`;
+Citations: `src/core/concentration.ts:8`, `:20`, `:25`; `src/core/areaEffects.ts:251`;
 `src/core/session/combat.ts:228`, `:679`, `:691`, `:704`, `:717`, `:726`.
 
 ## Connected to
@@ -46,7 +46,7 @@ Citations: `src/core/concentration.ts:8`, `:20`, `:25`; `src/core/sheetConcentra
 ## If you change this
 
 - **Hits:** `src/core/session/combat.ts`, the tracker's notices, `src/renderer/src/render/concentrationRing.ts`, `src/renderer/src/dm/ConcentrateButton.tsx`,
-  `src/core/concentrationSession.test.ts`, `concentrationSpellSession.test.ts`, `pcConcentrationSession.test.ts`, `sheetConcentration.test.ts`,
+  `src/core/concentrationSession.test.ts`, `concentrationSpellSession.test.ts`, `pcConcentrationSession.test.ts`, `areaEffects.test.ts`, `pcSpells.test.ts`,
   `e2e/concentrationRing.spec.ts`, `e2e/characterSheet.spec.ts`.
 - **Does not hit:** Effect Markers' own lifetime.
 

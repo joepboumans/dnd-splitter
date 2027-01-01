@@ -1,7 +1,7 @@
 // A PC's version of its Character Sheet's spells (ADR-0041): the Library's Spell, with what that PC's features changed. Worked out
 // each time it is shown and never stored, so an edit in the Library shows at every PC. Pure.
-import { spellCatalogue, type CatalogueSpell } from './areaEffects'
-import { fullSpellName, type CharacterSheet, type SheetSpell, type SheetSpellBase } from './characterSheet'
+import { hasArea, spellCatalogue, type CatalogueSpell, type WithArea } from './areaEffects'
+import { fullSpellName, withoutRitual, type CharacterSheetData, type SheetSpell, type SheetSpellBase } from './characterSheet'
 import type { Spell } from './library'
 import type { SheetTracking } from './sheetTracking'
 import { baseVersions, differences, rowDetails, spellMatcher } from './sheetSpellMatch'
@@ -12,8 +12,15 @@ import { inAppWords, SPELL_DETAILS, type SpellDetail, type SpellDetails } from '
 export interface PcSpell {
   /** In full. */
   name: string
+  /** Its name where spells are listed: with the sheet's mark of a ritual, "(R)", behind it. */
+  listed: string
   /** The Library's Spell or the built-in one it is; null when there is none, and the sheet's words are all there is. */
   spell: CatalogueSpell | null
+  /**
+   * What Place puts on the Map: that Spell, or when it has no area the one of its name that does, with the PC's duration and
+   * concentration. Null when none has an area.
+   */
+  toPlace: WithArea<Spell> | null
   /** What holds for this PC, left out where nothing says it. A detail nobody changed is in the Library's own words. */
   details: SpellDetails
   /** Why a detail is this PC's: the features that changed it, or "this PC". The duration and its concentration go together. */
@@ -39,8 +46,9 @@ const wholeCells = (details: readonly SpellDetail[]) => SPELL_DETAILS.filter((de
  * Gives the PC's version of each spell on its Character Sheet. One of its details is the sheet's when a feature changed it or the
  * DM kept it as the PC's own (`tracking`), else the Library's, and the sheet's again where the Library's Spell leaves it blank.
  */
-export function pcSpells({ data }: Pick<CharacterSheet, 'data'>, librarySpells: readonly Spell[], tracking?: Pick<SheetTracking, 'spellAnswers'>): (spell: SheetSpell) => PcSpell {
-  const match = spellMatcher(spellCatalogue(librarySpells))
+export function pcSpells({ data }: { data: Pick<CharacterSheetData, 'spells'> }, librarySpells: readonly Spell[], tracking?: Pick<SheetTracking, 'spellAnswers'>): (spell: SheetSpell) => PcSpell {
+  const catalogue = spellCatalogue(librarySpells)
+  const [match, matchToPlace] = [spellMatcher(catalogue), spellMatcher(catalogue.filter(hasArea))]
   const baseOf = baseVersions(data.spells)
   return (row) => {
     const base = baseOf(row)
@@ -51,10 +59,15 @@ export function pcSpells({ data }: Pick<CharacterSheet, 'data'>, librarySpells: 
     const own = wholeCells([...differences(rowDetails(row), base), ...(kept ?? [])])
     const features = row.changedBy ?? []
     const named = (detail: SpellDetail) => features.filter(({ details }) => details.some((cell) => cell === CELL[detail])).map(({ feature }) => feature)
+    const name = spell?.name ?? fullSpellName(row)
+    const details: SpellDetails = { ...ofPc, ...inAppWords(base), ...(spell && libraryDetails(spell)), ...only(ofPc, own) }
+    const toPlace = matchToPlace(row, base)
     return {
-      name: spell?.name ?? fullSpellName(row),
+      name,
+      listed: withoutRitual(row.name) === row.name ? name : `${name} (R)`,
       spell,
-      details: { ...ofPc, ...inAppWords(base), ...(spell && libraryDetails(spell)), ...only(ofPc, own) },
+      toPlace: toPlace && { ...toPlace, duration: details.duration, concentration: details.concentration },
+      details,
       changed: Object.fromEntries(own.map((detail) => [detail, named(detail).join(', ') || THIS_PC])),
       summary: row.description,
       summaryChangedBy: features.filter(({ feature }) => !own.some((detail) => named(detail).includes(feature))).map(({ feature }) => feature),

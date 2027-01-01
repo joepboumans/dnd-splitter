@@ -145,7 +145,9 @@ const ROUNDS_PER: Record<string, number> = { round: 1, minute: 10, hour: 600, da
 export function durationRounds(text: string): number | null | undefined {
   if (/instantaneous/i.test(text)) return null
   const m = /(\d+)\s*(round|minute|hour|day)s?/i.exec(text)
-  return m ? Number(m[1]) * ROUNDS_PER[m[2].toLowerCase()] : undefined
+  const rounds = m ? Number(m[1]) * ROUNDS_PER[m[2].toLowerCase()] : 0
+  // A Character Sheet may say anything: no end is better than one that cannot be counted to.
+  return rounds > 0 && Number.isSafeInteger(rounds) ? rounds : undefined
 }
 
 /**
@@ -241,10 +243,15 @@ export function placeableSpells(librarySpells: readonly Spell[] = []): WithArea<
 
 /** The area a Spell places, labelled with its name: its shape, size, damage-type colour and duration in Rounds. */
 export function areaEffectOfSpell(spell: WithArea<Spell>): AreaEffect {
-  const area = { ...fromShape(spell.name, spell), spellId: spell.id }
-  if (!spell.concentration) return area
-  const inRounds = /\b(?:round|minute)s?\b/i.test(spell.duration ?? '') && typeof area.durationRounds === 'number'
-  return { ...area, concentration: inRounds ? { rounds: area.durationRounds! } : {} }
+  const concentration = concentrationOfSpell(spell)
+  return { ...fromShape(spell.name, spell), spellId: spell.id, ...(concentration && { concentration }) }
+}
+
+/** The concentration a spell needs: for as many Rounds as its duration when that is in Rounds or minutes, else without an end of its own; null when it needs none. */
+export function concentrationOfSpell({ duration = '', concentration }: Pick<Spell, 'duration' | 'concentration'>): NonNullable<AreaEffect['concentration']> | null {
+  if (!concentration) return null
+  const rounds = /\b(?:round|minute)s?\b/i.test(duration) && durationRounds(duration)
+  return rounds ? { rounds } : {}
 }
 
 /**

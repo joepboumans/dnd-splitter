@@ -1,23 +1,24 @@
 // What a prepared caster picks from, folded at the end of its Character Sheet: the DM ticks what is prepared today, which
 // puts it among the Combat options (#440).
-import { byLevel, type SheetSpell } from '../../../core/characterSheet'
 import { takesLong } from '../../../core/combatOptions'
-import { levelLabel, levelTitle } from './characterSheetParts'
 import { IconTick } from './IconTick'
+import { SpellNames, type ListedSpell, type OpenSpell } from './SpellNames'
 
 export interface CanPrepareProps {
-  spells: SheetSpell[]
+  spells: ListedSpell[]
   /** The keys of those ticked. */
   prepared: string[]
   onPrepare: (key: string, prepared: boolean) => void
+  openSpell: OpenSpell
+  /** Whether the list is. */
   open: boolean
   onFold: () => void
 }
 
 /** Without keys the sheet is an old one: nothing can be ticked, and the Combat options ask for a Re-import. */
-export const canPrepareTitle = (spells: SheetSpell[], prepared: string[]) => `Can prepare (${spells.length})${spells.some(({ key }) => key !== null) ? ` · ${prepared.length} ticked` : ''}`
+export const canPrepareTitle = (spells: Pick<ListedSpell, 'key'>[], prepared: string[]) => `Can prepare (${spells.length})${spells.some(({ key }) => key !== null) ? ` · ${prepared.length} ticked` : ''}`
 
-export function CanPrepare({ spells, prepared, onPrepare, open, onFold }: CanPrepareProps) {
+export function CanPrepare({ spells, prepared, onPrepare, openSpell, open, onFold }: CanPrepareProps) {
   return (
     <details className="cs-can-prepare" open={open}>
       <summary
@@ -29,33 +30,26 @@ export function CanPrepare({ spells, prepared, onPrepare, open, onFold }: CanPre
       >
         {canPrepareTitle(spells, prepared)}
       </summary>
-      {byLevel(spells).map(({ level, spells }) => (
-        <div key={level} role="group" aria-label={levelTitle(level)}>
-          <span className="muted">{levelLabel(level)}</span>
-          <ul>
-            {spells.map((spell, i) => (
-              <li key={i}>
-                <Row spell={spell} ticked={spell.key !== null && prepared.includes(spell.key)} onPrepare={onPrepare} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      {/* Away while folded, so that an open spell in it takes no Esc. */}
+      {open && (
+        <SpellNames
+          spells={spells}
+          levels
+          open={openSpell}
+          before={(spell) => <Tick spell={spell} prepared={prepared} onPrepare={onPrepare} />}
+          note={(spell) => spell.key !== null && takesLong(spell) && <span className="muted">{spell.details.castingTime}: not in the Combat options</span>}
+        />
+      )}
     </details>
   )
 }
 
-/** One spell; a click on its name ticks it too. */
-function Row({ spell, ticked, onPrepare }: { spell: SheetSpell; ticked: boolean; onPrepare: CanPrepareProps['onPrepare'] }) {
-  const { name, key, time } = spell
-  if (key === null) return <span className="name">{name}</span>
+function Tick({ spell: { name, key }, prepared, onPrepare }: { spell: ListedSpell } & Pick<CanPrepareProps, 'prepared' | 'onPrepare'>) {
+  if (key === null) return null
+  const ticked = prepared.includes(key)
   return (
-    <label title={ticked ? 'Prepared' : 'Tick when it is prepared today'}>
-      <button className="toggle icon small" aria-label={name} aria-pressed={ticked} onClick={() => onPrepare(key, !ticked)}>
-        <IconTick ticked={ticked} />
-      </button>
-      <span className="name">{name}</span>
-      {takesLong(spell) && <span className="muted">{time}: not in the Combat options</span>}
-    </label>
+    <button className="toggle icon small" aria-label={`${name} prepared`} aria-pressed={ticked} title={ticked ? 'Prepared' : 'Tick when it is prepared today'} onClick={() => onPrepare(key, !ticked)}>
+      <IconTick ticked={ticked} />
+    </button>
   )
 }

@@ -136,7 +136,7 @@ flowchart TB
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas,<br/>handouts handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmViewModel,<br/>TableViewWindowModel"]
-    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, ruler, tableScale, tokens, turnBox, turnFolds, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs,<br/>characterSheet, combatOptions, sheetSpellMatch, sheetSpellArea, sheetSpellIntake,<br/>sheetConcentration, sheetTracking, pcSpells, spellAnswers,<br/>spells, spellWording, spellFill, spellImport"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, ruler, tableScale, tokens, turnBox, turnFolds, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs,<br/>characterSheet, combatOptions, sheetSpellMatch, sheetSpellArea, sheetSpellIntake,<br/>sheetTracking, pcSpells, spellAnswers,<br/>spells, spellWording, spellFill, spellImport"]
   end
 
   dmMain --> dmMap
@@ -806,7 +806,9 @@ once for all of them (`LibraryShelf`): it reads it when the Vault opens or on Re
 editors are a file per kind: `StatBlockDetails.tsx` and `StatBlockEditor.tsx`, `SpellDetails.tsx` and `SpellEditor.tsx`, `LairActionsCard.tsx`,
 `ConditionCard.tsx` (Condition Icon uploads too), `FeatureTemplateCard.tsx` and `MarkerTextureCard.tsx` (built-in Marker Textures and their
 colours, with `BuiltInTextureFields.tsx` as in the Spell editor; uploads in both with `TextureSheet.tsx`). What they only read is drawn by a part of its own, which the
-Notes use too: `StatBlockView.tsx`, and `SpellCard.tsx`, whose `SpellLines` also draw a spell of the Combat options. `ResolveDuplicates.tsx` asks about the
+Notes use too: `StatBlockView.tsx`, and `SpellCard.tsx`, whose `SpellLines` also draw a PC's version of a spell: `PcSpellDetails.tsx`, in the Combat options
+(`CombatSpells.tsx`) and in both faces of the Character Sheet (`SpellNames.tsx`, with the open one in `useOpenSpell.ts`).
+`ResolveDuplicates.tsx` asks about the
 clashes of a Project just opened (ADR-0036) and has the parts for it that `SheetSpellQuestions.tsx` uses for an imported sheet's spells (ADR-0041).
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
