@@ -4,8 +4,11 @@ import type { MapImage } from '../../../shared/api'
 import { api } from '../api'
 import { loadMapTexture } from './mapImage'
 
+/** What it takes to load a Map Piece's image: any `MapPieceView` has it. */
+export type MapPieceImage = Pick<MapPieceView, 'imageId' | 'mime'>
+
 /** A Map Piece image of the open Project, fetched from the main process (see `Session.mapImageBytes`). */
-async function fetchMapImage(imageId: string, mime: string): Promise<MapImage> {
+async function fetchMapImage({ imageId, mime }: MapPieceImage): Promise<MapImage> {
   const response = await api.mapImage(imageId)
   if (!response.ok) throw new Error(response.error)
   return { imageId, mime, bytes: response.bytes }
@@ -14,19 +17,22 @@ async function fetchMapImage(imageId: string, mime: string): Promise<MapImage> {
 /**
  * Draws the Map (ADR-0017): the Backdrop colour over the Map edge, for gaps no Map Piece covers, then each Map Piece
  * in order, the front one last, scaled and turned onto the Grid. Images load from the Project as they are needed and
- * the layer redraws itself once one arrives; an image no Map Piece shows any more is freed. It can draw before Pixi has
- * started, so that the images load meanwhile (#513).
+ * the layer redraws itself once one arrives; an image no Map Piece shows any more is freed. `load` has images loaded without
+ * drawing them, so that a later `draw` has the whole Map at once. Both can be called before Pixi has started, so that the images load
+ * meanwhile (#513).
  */
 export class MapPieceLayer {
   readonly view = new Container()
   private readonly gaps = new Graphics()
   private readonly sprites = new Container()
   private readonly textures = new Map<string, TextureEntry>()
+  /** What `load` was last asked for. */
+  private keptIds = new Set<string>()
   private last: { map: MapInfo | null; backdrop: string | null } = { map: null, backdrop: null }
   /** What was last drawn, so a model that changes nothing here (an Effect Marker dragged) does not rebuild it. */
   private drawnKey = ''
   /** Who waits for `loaded`. */
-  private waiting: (() => void)[] = []
+  private waiting: { images: MapPieceImage[]; resolve: () => void }[] = []
 
   /** `onImage` is told after an image came in and the layer has drawn itself with it. */
   constructor(private readonly onImage: () => void = () => {}) {
@@ -45,8 +51,33 @@ export class MapPieceLayer {
       const texture = this.texture(piece)
       if (texture) this.sprites.addChild(pieceSprite(piece, texture))
     }
-    this.freeUnused(new Set((map?.pieces ?? []).map((p) => p.imageId)))
-    this.tellWaiting()
+    this.freeUnused()
+  }
+
+  /**
+   * Loads images without drawing them, and keeps them next to those of the Map drawn until the next call: all others are freed. One
+   * that is here already is not asked for again, and one that could not be loaded is.
+   */
+  load(images: MapPieceImage[]) {
+    this.keptIds = new Set(images.map((i) => i.imageId))
+    for (const image of images) this.texture(image)
+    this.freeUnused()
+  }
+
+  /** Whether any of these images is still on its way: not one that is here, can't be loaded, or was freed or never asked for. */
+  loading(images: MapPieceImage[]): boolean {
+    return images.some(({ imageId }) => {
+      const entry = this.textures.get(imageId)
+      return !!entry && !entry.texture && !entry.failed
+    })
+  }
+
+  /** Resolves once none of these images is `loading`. */
+  loaded(images: MapPieceImage[]): Promise<void> {
+    return new Promise((resolve) => {
+      this.waiting.push({ images, resolve })
+      this.tellWaiting()
+    })
   }
 
   /** Whether there is a Map and each of its Map Pieces has its image, so the next frame has the whole Map. */
@@ -55,46 +86,45 @@ export class MapPieceLayer {
     return pieces > 0 && this.sprites.children.length === pieces
   }
 
-  /** Resolves once no image of the Map last drawn is still on its way: each Map Piece is drawn with its own, or can't be. At once without a Map. */
-  loaded(): Promise<void> {
-    return new Promise((resolve) => {
-      this.waiting.push(resolve)
-      this.tellWaiting()
-    })
-  }
-
   private tellWaiting() {
-    if ([...this.textures.values()].every(({ texture, failed }) => texture || failed)) for (const resolve of this.waiting.splice(0)) resolve()
+    const done = this.waiting.filter(({ images }) => !this.loading(images))
+    this.waiting = this.waiting.filter((w) => !done.includes(w))
+    for (const { resolve } of done) resolve()
   }
 
-  /** The decoded image a Map Piece is drawn with, or null while it loads or when no Map Piece shows it. */
+  /** The decoded image a Map Piece is drawn with, or null while it loads or when it was not asked for. */
   image(imageId: string): ImageBitmap | null {
     return this.textures.get(imageId)?.texture?.source.resource ?? null
   }
 
   destroy() {
-    this.freeUnused(new Set())
+    this.last = { map: null, backdrop: null }
+    this.load([])
     this.view.destroy({ children: true })
   }
 
   /**
-   * The piece's texture, or null while it loads. Each request is its own entry: a fetch that returns after its entry
+   * The image's texture, or null while it loads. Each request is its own entry: a fetch that returns after its entry
    * was freed or replaced destroys what it loaded, so an image freed while loading and wanted again loads only once
-   * into the layer. An image that failed to load is tried again the next time it is drawn.
+   * into the layer. An image that failed to load is tried again the next time it is drawn or asked for.
    */
-  private texture(piece: MapPieceView): Texture | null {
-    const known = this.textures.get(piece.imageId)
+  private texture(image: MapPieceImage): Texture | null {
+    const { imageId } = image
+    const known = this.textures.get(imageId)
     if (known && !known.failed) return known.texture
     const entry: TextureEntry = { texture: null, failed: false }
-    this.textures.set(piece.imageId, entry)
-    fetchMapImage(piece.imageId, piece.mime)
+    this.textures.set(imageId, entry)
+    fetchMapImage(image)
       .then(loadMapTexture)
       .then(
         (texture) => {
-          if (this.textures.get(piece.imageId) !== entry) return texture.destroy(true)
+          if (this.textures.get(imageId) !== entry) return texture.destroy(true)
           entry.texture = texture
-          this.draw(this.last.map, this.last.backdrop, true)
-          this.onImage()
+          if (this.drawnIds().has(imageId)) {
+            this.draw(this.last.map, this.last.backdrop, true)
+            this.onImage()
+          }
+          this.tellWaiting()
         },
         () => {
           entry.failed = true
@@ -104,12 +134,19 @@ export class MapPieceLayer {
     return null
   }
 
-  private freeUnused(used: Set<string>) {
+  private drawnIds(): Set<string> {
+    return new Set(this.last.map?.pieces.map((p) => p.imageId))
+  }
+
+  /** Frees the images that are neither drawn nor asked for with `load`. */
+  private freeUnused() {
+    const drawn = this.drawnIds()
     for (const [imageId, entry] of this.textures) {
-      if (used.has(imageId)) continue
+      if (drawn.has(imageId) || this.keptIds.has(imageId)) continue
       entry.texture?.destroy(true)
       this.textures.delete(imageId)
     }
+    this.tellWaiting()
   }
 }
 

@@ -138,6 +138,19 @@ each with 3 Shows Windowed (1280×720) and 3 Fullscreen (2560×1440). Median, an
   help. Taking a picture (`capturePage`) has the page begin a frame at once, but that picture is the one of before, 8 of 8 times on Windows and Linux. So main
   takes them until the page begins its third frame: 20 to 49 ms, and the new picture 9 of 9 times (`handOver` in `src/main/tableViewWindow.ts`).
 
+## A Sent Map replaces another (#516)
+
+Measured on 2027-01-01 on the same Windows PC, `7012e4ee` against the same with #516: a Map of 5504×3072 (17 MB) Sent while a small one is on the table,
+old and new in turn, 3 starts of each with 4 Sends. From the Send until players see it: median, and the range, in ms:
+
+| | Before | After |
+|---|---|---|
+| the old Map goes | 35 (32 to 37) | 267 (256 to 311) |
+| the new Map is there | 266 (256 to 294) | the same moment |
+| no Map in between, only the Backdrop with the new Fog and Tokens | 233 (221 to 258) | 0 |
+
+So the new Map comes just as soon, and players keep the old one until then.
+
 ## Summary
 
 The app itself starts in about 1.4 s, even with a 19 MB Map. The long waits come from **how it is started**: every way the

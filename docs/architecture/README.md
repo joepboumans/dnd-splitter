@@ -383,7 +383,7 @@ sequenceDiagram
   Main->>Main: changed(): autosave.schedule() and broadcast()
   Main-->>Player: model:player (the new Sent state, with the Path of each Token<br/>clear of Fog somewhere along it)
   Main-->>DM: model:dm (Unsent Changes cleared) and app:status
-  Note over Player: The first Send ends the black screen of a window shown from Settings.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it,<br/>under any Fog on the way (ADR-0026), other Tokens<br/>jump. Another Map switches.
+  Note over Player: The first Send ends the black screen of a window shown from Settings.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it,<br/>under any Fog on the way (ADR-0026), other Tokens<br/>jump. Another Map, or a new Map Piece, waits until its images<br/>are loaded (5 s at most); then all of the Send shows in one frame.<br/>Until then the old picture stays, and Combat on it goes on live (#516).
 
   Note over DM,Player: Show and Send (#518): in the Send box while nothing was Sent and the Table View window is Hidden
   DM->>Preload: showAndSend()
