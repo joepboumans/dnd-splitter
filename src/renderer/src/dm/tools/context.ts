@@ -60,7 +60,7 @@ export interface ToolContext {
   screenPx(): number
   /** What the Place Token tool places, or null when no Stat Block is picked. */
   placing(): Placing | null
-  /** The Note or image, by its path, that Pin on Map pins, or null when none is picked. */
+  /** The Note, image or Story Board, by its path, that Pin on Map pins, or null when none is picked. */
   pinning(): string | null
   /** What the Place Area tool places, or null when nothing is picked. */
   placingEffect(): PlacingEffect | null
