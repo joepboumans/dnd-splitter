@@ -11,6 +11,14 @@ const LIMIT_MS = 4500
 const LIMIT_HAND_OVER_MS = 400
 /** How long the page gets to hand over what it has drawn. Some 50 ms is enough with a graphics card; on Wayland an invisible window may never do so. */
 const HAND_OVER_MS = 1500
+/** The same while players still have the window of before a switch: no hurry. Without a graphics card it can take 2 seconds. */
+const SWITCH_HAND_OVER_MS = 3000
+/**
+ * After a switch the new window is black until its first frame is on the screen. So the old one stays until the new one's page has drawn a few,
+ * or this long at most, and then a moment more, for them to get there.
+ */
+const LEAVE_MS = 3000
+const LEAVE_MORE_MS = 100
 
 /** What the Table View window asks of the rest of main. */
 interface Main {
@@ -33,10 +41,13 @@ interface Opened {
 /**
  * The life of the Table View window: whether the DM has it shown, on which display, and the opening and closing of it. Main says what
  * the DM wants and hands it what players see; what is in that is not its business. Shown is what the DM chose: the window itself
- * appears only once its page has drawn the Map, or has nothing to draw (#514).
+ * appears only once its page has drawn the Map, or has nothing to draw (#514). Until then players keep the window they had (#515).
  */
 export class TableViewWindow {
+  /** The window as the DM chose it last. */
   private opened: Opened | null = null
+  /** The one players still see while `opened` loads, after the DM switched between Windowed, Fullscreen or Table Displays. */
+  private leaving: Opened | null = null
   /** Counts the models sent to the page, but for those of a drag. */
   private models = 0
   private quitting = false
@@ -53,7 +64,7 @@ export class TableViewWindow {
 
   /** Sends its page a message, if there is a page. */
   send(channel: string, ...values: unknown[]) {
-    if (this.opened && !this.opened.win.isDestroyed()) this.opened.win.webContents.send(channel, ...values)
+    for (const opened of [this.leaving, this.opened]) if (opened && !opened.win.isDestroyed()) opened.win.webContents.send(channel, ...values)
   }
 
   /** Sends its page what players see now. The window waits with appearing until the last one is drawn, but not for each step of a drag: `dragging`. */
@@ -67,10 +78,10 @@ export class TableViewWindow {
     const { opened } = this
     // A page that is going: nothing more to tell.
     if (opened?.win.webContents !== page) return true
-    if (!opened.visible && model === this.models) await handOver(opened.win, HAND_OVER_MS)
+    if (!opened.visible && model === this.models) await handOver(opened.win, this.leaving ? SWITCH_HAND_OVER_MS : HAND_OVER_MS)
     // Sent meanwhile, it is not in that picture.
     if (!opened.visible && model !== this.models) return false
-    this.appear(opened)
+    void this.appear(opened)
     return true
   }
 
@@ -85,7 +96,7 @@ export class TableViewWindow {
   /** Closes it; showing it again opens it on the Table Display picked in Settings, Table View. */
   hide() {
     if (!this.shown) return
-    this.destroy()
+    this.closeAll()
     this.markHidden()
   }
 
@@ -116,6 +127,7 @@ export class TableViewWindow {
 
   /** A display came, went or changed. */
   displaysChanged() {
+    this.closeUnplugged()
     const stillThere = screen.getAllDisplays().some((d) => d.id === this.displayId)
     // A Windowed Table View window stays where the DM put it; only the DM makes it Fullscreen.
     const windowed = this.shown && this.displayId === null
@@ -125,8 +137,20 @@ export class TableViewWindow {
 
   /** Opens it Fullscreen on `display`, or as a normal window when there is none. */
   private open(display: Display | null) {
-    this.destroy()
     this.displayId = display?.id ?? null
+    // Switched back before the next one was there: the one players still have is the one.
+    if (this.leaving && (this.leaving.display?.id ?? null) === this.displayId) {
+      this.close(this.opened)
+      this.opened = this.leaving
+      this.leaving = null
+      return
+    }
+    // One that players don't see yet goes at once, and so does one whose display is gone: the system has put that one elsewhere.
+    if (this.opened?.visible) {
+      this.closeLeaving()
+      this.leaving = this.opened
+    } else this.close(this.opened)
+    this.closeUnplugged()
     const bounds = display?.bounds ?? { width: 1280, height: 720 }
     const win = new BrowserWindow({
       ...bounds,
@@ -134,7 +158,6 @@ export class TableViewWindow {
       icon: windowIcon,
       backgroundColor: '#000000',
       frame: !display,
-      fullscreen: !!display,
       autoHideMenuBar: true,
       show: false,
       webPreferences: webPreferences(),
@@ -149,43 +172,71 @@ export class TableViewWindow {
     }
     // A Windowed Table View window is a normal window: its X hides the Table View window.
     win.on('closed', () => {
-      clearTimeout(opened.limit)
-      if (this.opened !== opened) return
-      this.opened = null
+      this.closeAll()
       if (!this.quitting) this.markHidden()
     })
     this.opened = opened
     loadPage(win, 'player')
   }
 
-  /** Lets players see the window, unless the DM hid or moved it meanwhile. */
-  private appear(opened: Opened) {
+  /** Lets players see the window, unless the DM hid or moved it meanwhile, and then closes the one they had. */
+  private async appear(opened: Opened) {
     if (this.opened !== opened || opened.visible) return
     opened.visible = true
     clearTimeout(opened.limit)
     // Fullscreen appears without taking the keyboard from the DM View; the DM clicks it to press Escape on it.
-    if (opened.display) opened.win.showInactive()
-    else opened.win.show()
+    if (opened.display) {
+      // Not when it is made: on Linux a Fullscreen window is on the screen at once, black, also with `show: false` (#515).
+      opened.win.setFullScreen(true)
+      opened.win.showInactive()
+    } else opened.win.show()
     this.main.appeared()
+    if (!this.leaving) return
+    // Black for a frame or two, it must not cover the Map that players still have.
+    if (opened.display && !this.leaving.display) this.leaving.win.moveTop()
+    await thirdFrame(opened.win, LEAVE_MS)
+    await wait(LEAVE_MORE_MS)
+    // Switched again meanwhile, `open` has seen to it.
+    if (this.opened === opened) this.closeLeaving()
   }
 
-  /** Escape on a Fullscreen Table View window drops it to Windowed; the Table Display dropdown puts it back. */
+  /**
+   * Escape on a Fullscreen Table View window drops it to Windowed; the Table Display dropdown puts it back. Players keep the window until
+   * the Windowed one appears, and with it the key: while that one loads Escape changes nothing more, also when it is held down.
+   */
   private dropToWindowedOnEscape(opened: Opened) {
     opened.win.webContents.on('before-input-event', (event, input) => {
       if (input.type !== 'keyDown' || input.key !== 'Escape') return
       event.preventDefault()
-      // Reopening destroys this window, so wait until its input event has finished.
+      // Reopening can close this window, so wait until its input event has finished.
       setImmediate(() => {
-        if (this.opened === opened) this.open(null)
+        const still = opened === this.opened || opened === this.leaving
+        if (!still || this.displayId === null) return
+        this.open(null)
         this.main.changed()
       })
     })
   }
 
-  /** Closes the window without treating it as the DM hiding it. */
-  private destroy() {
-    const { opened } = this
+  /** Players lose the window they still have when its display is gone. */
+  private closeUnplugged() {
+    const display = this.leaving?.display
+    if (display && !screen.getAllDisplays().some((d) => d.id === display.id)) this.closeLeaving()
+  }
+
+  private closeLeaving() {
+    this.close(this.leaving)
+    this.leaving = null
+  }
+
+  private closeAll() {
+    this.closeLeaving()
+    this.close(this.opened)
     this.opened = null
+  }
+
+  /** Closes a window without treating it as the DM hiding the Table View. */
+  private close(opened: Opened | null) {
     if (!opened) return
     clearTimeout(opened.limit)
     if (opened.win.isDestroyed()) return
@@ -201,18 +252,22 @@ export class TableViewWindow {
   }
 }
 
+/** Waits until the page of a window begins its third frame from now: by then the first is handed over. `limitMs` is how long at most. */
+function thirdFrame(win: BrowserWindow, limitMs: number): Promise<unknown> {
+  const third = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done()))))'
+  return Promise.race([wait(limitMs), win.webContents.executeJavaScript(third).catch(() => undefined)])
+}
+
 /**
  * Has the page of an invisible window hand over what it has drawn, as that is what the window appears with. By itself it begins a frame once
  * a second, after its first few. Taking a picture, of one pixel, has it begin one at once, but is still of the one before. So this takes
- * pictures until the page begins its third frame: by then the first is handed over, and the last picture was of it.
+ * pictures until the page begins its third frame: the last picture was of the first.
  */
 async function handOver(win: BrowserWindow, limitMs: number) {
-  const third = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done()))))'
   if (win.isDestroyed()) return
   let over = false
   const end = () => void (over = true)
-  const limit = wait(limitMs).then(end)
-  win.webContents.executeJavaScript(third).then(end, end)
+  const handedOver = thirdFrame(win, limitMs).then(end)
   // The DM can hide it meanwhile.
-  while (!over && !win.isDestroyed()) await Promise.race([limit, win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 }).catch(end)])
+  while (!over && !win.isDestroyed()) await Promise.race([handedOver, win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 }).catch(end)])
 }
