@@ -40,10 +40,10 @@ test('Token marks: the DM sees the turn ring, both screens show Wounds live, pla
     await goblin1.getByRole('textbox', { name: 'Damage or heal Goblin 1' }).press('Enter')
     await expect.poll(marks).toEqual({ active: true, health: 'Bloodied' })
     // Both screens draw its Wounds and no Bloodied or Looking Rough badge: no other mark is drawn.
-    // The two unnamed Graphics are the disc and its band.
+    // Only the DM View has the HP ring.
     const labels = (page: typeof dm) => page.evaluate(() => window.__tokenLayer!.inspect().labels.sort())
-    await expect.poll(() => labels(dm)).toEqual(['Graphics', 'Graphics', 'hpRing', 'label', 'marks', 'turn', 'turnPoints', 'wounds'])
-    await expect.poll(() => labels(player)).toEqual(['Graphics', 'Graphics', 'label', 'marks', 'turn', 'turnPoints', 'wounds'])
+    await expect.poll(() => labels(dm)).toEqual(['disc', 'label', 'marks', 'rings:hp,turn', 'wounds'])
+    await expect.poll(() => labels(player)).toEqual(['disc', 'label', 'marks', 'rings:turn', 'wounds'])
     const tokenId = await player.evaluate(() => window.__playerModel!.tokens[0].id)
     await expect.poll(() => wounds(player)).toEqual({ [tokenId]: 'Bloodied' })
     await expect.poll(() => wounds(dm)).toEqual({ [tokenId]: 'Bloodied' })
@@ -74,8 +74,8 @@ test('Token marks: the DM sees the turn ring, both screens show Wounds live, pla
     // End combat keeps the Wounds and the DM's HP ring, without the turn ring (#269).
     await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'endCombat' }))
     await expect.poll(marks).toEqual({ active: false, health: 'Bloodied' })
-    await expect.poll(() => labels(dm)).toEqual(['Graphics', 'Graphics', 'hpRing', 'label', 'marks', 'wounds'])
-    await expect.poll(() => labels(player)).toEqual(['Graphics', 'Graphics', 'label', 'marks', 'wounds'])
+    await expect.poll(() => labels(dm)).toEqual(['disc', 'label', 'marks', 'rings:hp', 'wounds'])
+    await expect.poll(() => labels(player)).toEqual(['disc', 'label', 'marks', 'rings:', 'wounds'])
 
     // Outside Combat a kill reaches players on Send; the Health toggle is in the Token's Details.
     await tracker.getByRole('listitem', { name: 'Goblin 1', exact: true }).getByText('Goblin 1').click()

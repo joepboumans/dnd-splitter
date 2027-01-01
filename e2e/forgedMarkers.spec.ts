@@ -2,8 +2,8 @@
 // Texture, and an edge line in the selection colour with a dark edge once selected. On a light Map, where lines are hard to see.
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { EffectMarkerInput, Point } from '../src/core/types'
-import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
-import { markersFullSize } from './clocks'
+import { followSends, mapFollowed, openNarrowCombatTracker, pickTheme, resizeDm, showTableViewWindow, tokensSharp, windowFor, withApp } from './electronApp'
+import { markersFullSize, ringClock } from './clocks'
 import { combatantsOf, dark, dispatch, is, onScreen, pictureRound, pixelsAt, rgb } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -208,7 +208,7 @@ test('the HP ring of a Token in an Effect Marker looks just as it does without o
 
 /** Large Tokens in Combat, each Concentrating and with four Conditions; it is the first one's turn. Their Concentration rings stand still, to compare. */
 async function fight(dm: Page, player: Page, sentArrived: () => Promise<void>, tokens: { at: Point; hidden?: boolean }[]) {
-  for (const page of [dm, player]) await page.evaluate(() => void (window.__tokenLayer!.tick = () => {}))
+  await ringClock([dm, player], 'now')
   const ids: string[] = []
   for (const { at, hidden } of tokens) {
     const tokenId = await dispatch(dm, { type: 'addToken', statBlock: ogre, at, offGrid: true })
@@ -218,7 +218,7 @@ async function fight(dm: Page, player: Page, sentArrived: () => Promise<void>, t
   await dispatch(dm, { type: 'startCombat', tokenIds: ids, initiatives: Object.fromEntries(ids.map((id, i) => [id, 20 - i])) })
   for (const combatantId of await combatantsOf(dm, ids)) {
     await dispatch(dm, { type: 'setConcentration', combatantId })
-    for (const condition of ['restrained', 'prone', 'poisoned'] as const) await dispatch(dm, { type: 'addCondition', combatantId, condition, ends: { combatantId, at: 'end', rounds: 8 } })
+    for (const condition of ['restrained', 'prone', 'poisoned'] as const) await dispatch(dm, { type: 'addCondition', combatantId, condition, ends: { combatantId, at: 'end', rounds: 1 } })
     await dispatch(dm, { type: 'addCondition', combatantId, custom: { name: 'Hexed' } })
   }
   await dm.getByRole('button', { name: /^Send/ }).click()
@@ -230,6 +230,7 @@ async function fight(dm: Page, player: Page, sentArrived: () => Promise<void>, t
   const shown = tokens.filter((t) => !t.hidden && t.at.x < 750).length
   await expect.poll(() => marked(player)).toEqual([shown, shown])
   await sentArrived()
+  await tokensSharp(dm, player)
 }
 
 /** A screen's pixels within `reach` Map pixels of a point, read by Map pixels from it. */
@@ -272,7 +273,8 @@ test('the turn ring, Concentration ring and Condition Icons of a Token in an Eff
       bare.set(page, seen)
       const all = inMarks(seen[0]).map(seen[0].at)
       // The turn ring, the Concentration ring, an icon's border and ground, a Custom Condition's ground and a badge.
-      for (const colour of ['#f9e2af', '#24489a', '#ffffff', '#1e1e2e', '#574a78', '#f4f1ea']) expect(all.filter((p) => is(p, colour, 3)).length, `${colour} on the ${screen}`).toBeGreaterThan(8)
+      // A badge is 8 px across on the table: even with a narrow 1 on it, few of its pixels are well inside.
+      for (const colour of ['#f9e2af', '#24489a', '#ffffff', '#1e1e2e', '#574a78', '#f4f1ea']) expect(all.filter((p) => is(p, colour, 3)).length, `${colour} on the ${screen}`).toBeGreaterThan(colour === '#f4f1ea' ? 4 : 8)
     }
     await place({ kind: 'sphere', origin: tokens[0], sizeFt: 20, colour: BLUE, label: '' })
     for (const [screen, page] of screens) {
@@ -330,27 +332,27 @@ test('an Effect Marker gives away no marks of a Token that is hidden or under Fo
     expect(inMarks(bareHidden).filter((p) => apart(bareHidden.at(p), overHidden.at(p)) > 6).length, 'tinted marks of the hidden Token on the DM View').toBe(0)
   }))
 
-test('the rings round a Token are whole: nothing under them shows where a circle starts and ends (#377)', () =>
+test('the rings round a Token are whole: nothing under them shows, whichever way they are turned (#377)', () =>
   withApp(async (app, dm) => {
     const { player, sentArrived } = await arena(app, dm)
     const tokens = [160, 420, 680].flatMap((x) => [{ x: x + 0.3, y: 160.6 }, { x, y: 460 }])
     await fight(dm, player, sentArrived, tokens.map((at) => ({ at })))
     // Out from the middle of a Large Token on the DM View, well inside each ring's own colour (see `markRings`).
     const rings = [
-      { label: 'hpRing', from: 77, to: 80, colour: '#3ccf5a', of: tokens },
+      { label: 'hp', from: 77, to: 80, colour: '#3ccf5a', of: tokens },
       { label: 'concentrating', from: 88, to: 101, colour: '#24489a', of: tokens },
       { label: 'turn', from: 112, to: 116, colour: '#f9e2af', of: tokens.slice(0, 1) },
     ]
-    // Each ring by itself, as graphics cards then show a gap most often, and turned, which brings its start to other pixels.
-    for (const { label, from, to, colour, of } of rings)
-      for (const turn of [0, 0.225, 0.236, 0.247, 0.258, 0.269]) {
-        await dm.evaluate(([label, turn]) => {
-          for (const token of window.__tokenLayer!.view.children)
-            for (const part of token.children) {
-              part.visible = part.label === label
-              if (part.visible) part.rotation = turn as number
-            }
-        }, [label, turn])
+    // By themselves, and turned, which brings where two of the triangles that cover them meet to other pixels.
+    for (const turn of [0, 0.225, 0.236, 0.247, 0.258, 0.269]) {
+      await dm.evaluate((turn) => {
+        for (const token of window.__tokenLayer!.view.children)
+          for (const part of token.children) {
+            part.visible = part.label.startsWith('rings:')
+            if (part.visible) part.rotation = turn
+          }
+      }, turn)
+      for (const { label, from, to, colour, of } of rings)
         for (const [i, token] of of.entries()) {
           const seen = await near(dm, dm, token, 125)
           const start = seen.points.filter((p) => {
@@ -361,5 +363,5 @@ test('the rings round a Token are whole: nothing under them shows where a circle
           expect(start.length, `${label} of Token ${i + 1}`).toBeGreaterThan(20)
           expect.soft(start.map(seen.at).filter((p) => !is(p, colour, 6)), `${label} of Token ${i + 1} turned ${turn}`).toEqual([])
         }
-      }
+    }
   }))

@@ -146,10 +146,20 @@ async function filmed(player: Page, colours: string[]) {
       const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height })
       const context = copy.getContext('2d', { willReadFrequently: true })!
       const wanted = colours.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)))
+      // Every draw of the canvas clears it first.
+      let drew = false
+      const { clear } = WebGL2RenderingContext.prototype
+      WebGL2RenderingContext.prototype.clear = function (mask) {
+        drew = true
+        return clear.call(this, mask)
+      }
       const record = async () => {
         while (!film.stop) {
+          drew = false
           // Just after the Map was drawn, so its canvas still holds that frame.
           await window.__mapDrawn!()
+          // With only the mist moving not every tick draws one, and then the canvas is empty.
+          if (!drew) continue
           context.drawImage(canvas, 0, 0)
           const { data } = context.getImageData(0, 0, copy.width, copy.height)
           const perPixel = canvas.getBoundingClientRect().width / canvas.width

@@ -1,7 +1,8 @@
 # Load times and drawing: measurements
 
 Measured on 2026-12-29 at `b157198a` (v1.4.0), on the owner's laptop. The drawing half is built (#495, ADR-0040). What to do about
-loading, with the open questions, is in #500; dragging a Token and a turning Concentration ring are in #502.
+loading, with the open questions, is in #500. Dragging a Token and a turning Concentration ring (#502) were measured on another
+computer: see [their own part](#a-moving-token-and-a-turning-concentration-ring-502).
 
 ## The slow laptop: drawing without need (fixed in #495)
 
@@ -29,7 +30,7 @@ JavaScript took a few percent of the time; the graphics chip was the limit. What
 7. **The Table View window has no letterbox mask** when there is nothing to letterbox (`player/main.ts`).
 8. **What stands still under the Effect Markers is one picture** (`stillLayer.ts`): on the DM View the Map, Grid,
    Tokens and Fog, on the Table View window all but the drifting Fog. Dragging a marker on the big Map with both windows open went from
-   36–42 to 58–59 fps. It does not help panning, dragging a Token, or while a Concentration ring turns: those change the picture.
+   36–42 to 58–59 fps. It does not help panning, which changes the whole picture.
 
 F7 on the DM View shows its frame rate over the last 30 seconds. The table is from before the last fixes (the graph's place, no Grid
 or Fog Edge drawn again when it stays the same, and `main` merged in). With those the owner measured the laptop again on
@@ -37,8 +38,60 @@ or Fog Edge drawn again when it stays the same, and `main` merged in). With thos
 least 35 fps while panning and 55 fps while dragging an Effect Marker).
 
 What is left of the time: edge smoothing (4× MSAA) is almost half. Without it the big Map also panned at 60 fps with both windows
-open, but with jagged lines and Token edges, so it stays on (ADR-0040). Next is the noise of a Tendrils Fog Edge, about 3.5 of the
+open, but with jagged lines, so it stays on (ADR-0040; the edges of Tokens were jagged too, but smooth themselves since #502). Next is the noise of a Tendrils Fog Edge, about 3.5 of the
 15 ms of a frame of the Table View window; drawing it at half the resolution gained nothing.
+
+## A moving Token and a turning Concentration ring (#502)
+
+Measured on 2026-12-31 on a Windows PC with an RTX 3070, not on the laptop: both windows at 2560×1440, a 5504×3072 Map, a Tendrils
+Fog Edge and 20 Tokens in Combat, `9046bbc` (v1.5.0) → `f416078` (with #502). Both ran at the monitor's rate before and after, so
+the frame rate shows nothing here. How many times each frame can draw over all pixels of the window:
+
+| | DM View | Table View window |
+|---|---|---|
+| A ring turns, nothing else moves | 94 → 6 | 70 → 21 |
+| An Effect Marker dragged while a ring turns | 94 → 6 | 70 → 22 |
+| A Token dragged while a ring turns | 96 → 8 | 70 → 21 |
+| An Effect Marker dragged while three rings turn | 96 → 6 | 75 → 25 |
+| A Token on its Path, no ring | | 68 → 18 |
+| For comparison: an Effect Marker dragged, no ring | 5 | 6 → 19 |
+
+**This overstates the gain.** It counts for every draw call all pixels that call may reach: the whole window, or the part it is cut off to.
+A letter counts as much as the Map, so before #502 it is little more than the number of draw calls. It overstates a loss as well: since the
+edges of Tokens are smooth, the outline of each that Effect Markers leave out is a draw call of its own, 20 more in each frame
+of the Table View window, for a few small discs. The time on the graphics card says more. In ms a frame, the quickest of three
+goes, with one window drawing at a time; "apart" is 8 Squares or more from each other, "close" is 2 Squares:
+
+| | 2560×1440 | Four times the pixels | Draw calls at 2560×1440 |
+|---|---|---|---|
+| DM View, 1 ring | 0.29 → 0.26 | 1.05 → 0.41 | 96 → 83 |
+| DM View, 3 rings close | 0.31 → 0.28 | 1.14 → 0.43 | 98 → 83 |
+| DM View, 6 rings close | 0.35 → 0.16 | 1.04 → 0.46 | 101 → 84 |
+| DM View, 3 rings apart | 0.32 → 0.88 | 1.05 → 0.93 | 98 → 235 |
+| DM View, 6 rings apart | 0.37 → 1.25 | 1.05 → 1.54 | 101 → 315 |
+| Table View window, 1 ring | 0.68 → 0.75 | 1.66 → 1.75 | 75 → 99 |
+| Table View window, 3 rings close | 0.54 → 0.59 | 1.69 → 1.80 | 81 → 99 |
+| Table View window, 6 rings close | 0.57 → 0.60 | 1.70 → 2.07 | 89 → 100 |
+| Table View window, 3 rings apart | 0.54 → 0.99 | 1.67 → 1.89 | 81 → 237 |
+| Table View window, 6 rings apart | 0.59 → 0.95 | 1.66 → 1.88 | 89 → 240 |
+| Table View window, a Token on its Path | 0.56 → 0.52 | 1.86 → 1.74 | 72 → 30 |
+| Table View window, 4 Tokens on their Paths | 0.50 → 0.60 | 1.67 → 1.74 | 72 → 168 |
+
+- **Rings far apart cost this card more than before**, as each part drawn again goes through the whole scene once: it has pixels to spare,
+  and pays for draw calls. Parts are drawn as one where that takes at most 100,000 pixels more (`stillLayer.ts`), which is what
+  makes rings close together cheap. With 250,000, three rings apart would take the DM View 0.21 ms here; that was not chosen, as the laptop
+  is short of pixels. What a pixel and a draw call cost the laptop is an estimate from the numbers above, not measured.
+- JavaScript takes 0.2 to 0.3 ms a frame with one ring, as before, and 0.5 to 0.7 ms with three or six apart, where it was 0.2 to 0.3.
+- **A dragged Token stands still on the DM View** until the DM lets go; only its landing place moves. So without a ring, dragging one was
+  already as light as dragging a marker. The ring was the cost: it had both windows drawn whole with every frame.
+- **The frame in which a Token is dropped**, or anything else draws all Tokens again, takes less JavaScript: with 20 Tokens 6.7 → 1.8 ms on the
+  DM View and 4.5 → 1.4 ms on the Table View window. The card takes 1.18 → 0.91 ms and 1.24 → 1.70 ms, with two to four times the draw calls.
+  With 60 Tokens JavaScript takes 16.8 → 2.1 and 10.3 → 2.0 ms, the card 3.89 → 1.07 and 2.33 → 0.77 ms: with that many the whole
+  window is drawn, not parts of it.
+- **Without a graphics card**, at 1280×720, where every pixel costs time, a frame of the DM View with one ring turning takes 24 ms, from 60
+  while a marker was dragged and 67 while a Token was. That is as long as without a ring. A frame of the Table View window takes 210 to 235 ms, from 195 to 253:
+  its drifting Fog, drawn with every frame, is nearly all of it. Without a ring it takes 12 to 15 ms longer than before, by those 20 draw calls.
+- Not measured: the laptop. #502 asks for a p95 of at least 55 fps there for both kinds of drag; F7 shows it.
 
 ## Summary
 
