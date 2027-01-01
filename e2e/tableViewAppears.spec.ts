@@ -1,8 +1,9 @@
-// The Table View window appears with its Map on it (#514). What players see is read from pictures of the window, one after the
-// other from the moment it is visible.
+// The Table View window appears with its Map on it (#514), and players keep the Map while the DM switches the window (#515). What
+// they see is read from pictures of the window, one after the other from the moment it is visible.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import type { BrowserWindow } from 'electron'
 import { openTableViewSettings, sendBox } from './dmPanels'
 import { showTableViewWindow, tableViewBrowserWindow, unsent, windowFor, withApp } from './electronApp'
 import { failMapImages, holdMapImages } from './heldImages'
@@ -42,39 +43,62 @@ async function sendAndHide(app: ElectronApplication, dm: Page) {
 /** What a window was from the moment it was visible: a few pictures right after each other, as PNGs, and how long after its Show it was (ms). */
 interface Seen {
   pictures: string[]
+  /** Those taken first, of the window of before a switch: until that one goes the new one doesn't count yet (#515). */
+  had: string[]
   tookMs: number
 }
 
 /**
- * From now on takes those pictures of every window that becomes visible. Returns a wait for the next window's, and how many became
- * visible so far. Twelve pictures take about half a second: without a Map in the first ones, it comes in the next.
+ * From now on takes those pictures of every window that becomes visible. Returns a wait for the next window's, how many became
+ * visible so far, and how often a Table View window went while players saw no other. At most `howMany` of the window itself, in about half a
+ * second: without a Map in the first ones, it comes in the next.
  */
 async function watchWindows(app: ElectronApplication, howMany = 12) {
-  await app.evaluate(({ app }, howMany) => {
+  await app.evaluate(({ app, BrowserWindow }, howMany) => {
     // A test waits for a window before there is one, and main keeps what it waits for: polling between the pictures, which are large,
     // now and then lost its answer.
     const tell: ((seen: Seen) => void)[] = []
-    const seen = Array.from({ length: 5 }, () => new Promise<Seen>((resolve) => tell.push(resolve)))
-    const windows = { seen, count: 0 }
+    const seen = Array.from({ length: 12 }, () => new Promise<Seen>((resolve) => tell.push(resolve)))
+    const windows = { seen, count: 0, gaps: 0 }
     Object.assign(globalThis, { windows })
+    const tableViews = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && w.webContents.getURL().includes('player.html'))
+    /** Another one players see. */
+    const other = (win: BrowserWindow) => tableViews().find((w) => w !== win && w.isVisible())
+    // Of its page: main takes the listeners off the window itself when it closes one.
+    const watchGoing = (win: BrowserWindow) => win.webContents.once('destroyed', () => void (other(win) || windows.gaps++))
+    /** A picture of a window, or null when it goes meanwhile. */
+    const picture = async ({ webContents }: BrowserWindow) => {
+      const gone = new Promise<null>((resolve) => webContents.once('destroyed', () => resolve(null)))
+      const taken = await Promise.race([webContents.capturePage().catch(() => null), gone])
+      return taken?.isEmpty() ? null : taken
+    }
+    tableViews().forEach(watchGoing)
     app.on('browser-window-created', (_event, win) => {
       const made = Date.now()
+      watchGoing(win)
       win.once('show', async () => {
         const tookMs = Date.now() - made
         const at = windows.count++
-        const pictures = []
-        for (let n = 0; n < howMany && !win.isDestroyed(); n++) {
-          pictures.push(await win.webContents.capturePage())
+        const [pictures, had]: Electron.NativeImage[][] = [[], []]
+        // A slow computer takes three, however long that is.
+        for (const end = Date.now() + 500; pictures.length < howMany && (pictures.length < 3 || Date.now() < end) && !win.isDestroyed(); ) {
+          const before = other(win)
+          const taken = await picture(before ?? win)
+          if (taken) (before ? had : pictures).push(taken)
           await new Promise((done) => setTimeout(done, 20))
         }
-        tell[at]({ pictures: pictures.map((picture) => picture.toPNG().toString('base64')), tookMs })
+        // All but the first are only for their colours: a Fullscreen one at its own size takes a third of a second.
+        const png = (picture: Electron.NativeImage) => picture.toPNG().toString('base64')
+        const small = (pictures: Electron.NativeImage[]) => pictures.map((picture) => png(picture.resize({ width: 640 })))
+        tell[at]({ pictures: [png(pictures[0]), ...small(pictures.slice(1))], had: small(had), tookMs })
       })
     })
   }, howMany)
-  type Watched = { windows: { seen: Promise<Seen>[]; count: number } }
+  type Watched = { windows: { seen: Promise<Seen>[]; count: number; gaps: number } }
   let taken = 0
   return {
     count: () => app.evaluate(() => (globalThis as unknown as Watched).windows.count),
+    gaps: () => app.evaluate(() => (globalThis as unknown as Watched).windows.gaps),
     next: () => app.evaluate((_electron, at) => (globalThis as unknown as Watched).windows.seen[at], taken++),
   }
 }
@@ -87,7 +111,7 @@ function saveFirst({ pictures }: Seen, name: string) {
 }
 
 /** The colours of pictures of the Table View window at points of the Map, where the window has them once it is up. Decoded in the DM View. */
-async function coloursAt(app: ElectronApplication, dm: Page, { pictures }: Seen, points: { x: number; y: number }[]): Promise<string[][]> {
+async function coloursAt(app: ElectronApplication, dm: Page, { pictures }: Pick<Seen, 'pictures'>, points: { x: number; y: number }[]): Promise<string[][]> {
   const player = await windowFor(app, 'player.html')
   const width = await player.evaluate(() => innerWidth)
   const at = await onScreen(player, points)
@@ -120,7 +144,7 @@ const word = (colour: string) => {
 }
 
 /** What players saw at the Hall and the Crypt, or at other points of the Map, in each picture of the window. */
-const places = async (app: ElectronApplication, dm: Page, seen: Seen, points = [HALL, CRYPT]) => (await coloursAt(app, dm, seen, points)).map((picture) => picture.map(word).join(', '))
+const places = async (app: ElectronApplication, dm: Page, seen: Pick<Seen, 'pictures'>, points = [HALL, CRYPT]) => (await coloursAt(app, dm, seen, points)).map((picture) => picture.map(word).join(', '))
 
 /** The page of the Table View window once it has drawn what it can, while the window itself still waits for the Map. */
 async function loadingPage(app: ElectronApplication): Promise<Page> {
@@ -322,4 +346,220 @@ test('Show and Send opens the Table View window with the Map in its first pictur
     await pickDisplay('Fullscreen')
     await showAndSend('Fullscreen')
     expect(await windows.count()).toBe(2)
+  }))
+
+/**
+ * Plugs a second monitor in, as far as the app knows: the hidden screen has one, so the second lies over it. Returns the ids of both
+ * and how to unplug it.
+ */
+async function plugInMonitor(app: ElectronApplication) {
+  const ids = await app.evaluate(({ screen }) => {
+    const real = screen.getPrimaryDisplay()
+    const second = { ...real, id: real.id + 1 }
+    screen.getAllDisplays = () => [real, second]
+    screen.emit('display-added')
+    return [real.id, second.id]
+  })
+  const unplug = () =>
+    app.evaluate(({ screen }) => {
+      const real = screen.getPrimaryDisplay()
+      screen.getAllDisplays = () => [real]
+      screen.emit('display-removed')
+    })
+  return { ids, unplug }
+}
+
+/**
+ * The Table View windows there are, oldest first, as the window manager has them: "Windowed" or "Fullscreen", and "invisible" while one loads.
+ * That one may not be Fullscreen yet: on Linux it would be on the screen, black, though Electron calls it invisible.
+ */
+const standing = async (app: ElectronApplication) => (await tableViews(app)).map((w) => w.mode)
+/** Which ones they are. */
+const windowIds = async (app: ElectronApplication) => (await tableViews(app)).map((w) => w.id)
+/** Every window but the DM View: one that was just made has no page yet to know it by. */
+const tableViews = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && !w.webContents.getURL().includes('dm.html'))
+      .sort((a, b) => a.id - b.id)
+      .map((w) => ({ id: w.id, mode: w.isVisible() ? (w.isFullScreen() ? 'Fullscreen' : 'Windowed') : w.isFullScreen() ? 'Fullscreen too soon' : 'invisible' })),
+  )
+
+/** Waits until the switch is over: one Table View window, its page the only one. */
+async function expectOnly(app: ElectronApplication, mode: 'Windowed' | 'Fullscreen', why: string) {
+  await expect.poll(() => standing(app), { message: why }).toEqual([mode])
+  await expect.poll(() => app.windows().filter((w) => !w.isClosed() && w.url().includes('player.html')).length, { message: why }).toBe(1)
+}
+
+/** One picture of the Table View window players see now. */
+const look = async (app: ElectronApplication) => ({
+  pictures: [await (await tableViewBrowserWindow(app)).evaluate(async (w) => (await w!.webContents.capturePage()).toPNG().toString('base64'))],
+})
+
+/** Presses Escape on the Table View window players see, as the window in focus gets it. */
+const pressEscape = async (app: ElectronApplication) =>
+  (await tableViewBrowserWindow(app)).evaluate((w) => {
+    w!.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+    w!.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
+  })
+
+/** Returns whether the DM View has said since now that the Table View window is shown, and that it is Hidden. */
+async function hearShown(dm: Page) {
+  const heard = await dm.evaluateHandle(() => {
+    const heard = new Set<boolean>()
+    window.dndSplitter.onStatus((s) => heard.add(s.tableViewWindowShown))
+    return heard
+  })
+  return () => heard.evaluate((heard) => [...heard])
+}
+
+test('players keep the Map while the DM switches between Windowed, Fullscreen and another Table Display, and presses Esc (#515)', () =>
+  withApp(async (app, dm) => {
+    await dungeon(dm)
+    await showTableViewWindow(dm)
+    await windowFor(app, 'player.html')
+    await dispatch(dm, { type: 'send' })
+    const { ids: [monitor, other] } = await plugInMonitor(app)
+    const windows = await watchWindows(app)
+    const shown = await hearShown(dm)
+    const tableDisplay = (await openTableViewSettings(dm)).getByLabel('Table Display')
+    const pick = (display: number | '') => () => tableDisplay.selectOption(String(display))
+    const switches: [string, () => Promise<unknown>, number | ''][] = [
+      ['Windowed to Fullscreen', pick(monitor), monitor],
+      ['another Table Display', pick(other), other],
+      ['Esc', () => pressEscape(app), ''],
+      ['to the other Table Display', pick(other), other],
+      ['Fullscreen to Windowed', pick(''), ''],
+    ]
+    for (const [how, change, to] of switches) {
+      await change()
+      const seen = await windows.next()
+      await expectOnly(app, to === '' ? 'Windowed' : 'Fullscreen', how)
+      await expect(tableDisplay, how).toHaveValue(String(to))
+      const pictures = await places(app, dm, { pictures: [...seen.had, ...seen.pictures] })
+      expect(pictures, how).toEqual(pictures.map(() => 'Map, Fog'))
+      expect(await windows.gaps(), `${how}: times without a window`).toBe(0)
+    }
+    expect(await shown(), 'the DM View never said it was Hidden').toEqual([true])
+  }))
+
+test('while the next window loads players keep the one they have, and the last thing the DM chose counts (#515)', () =>
+  withApp(async (app, dm) => {
+    const { crypt } = await dungeon(dm)
+    await showTableViewWindow(dm)
+    await windowFor(app, 'player.html')
+    await dispatch(dm, { type: 'send' })
+    const now = async () => places(app, dm, await look(app))
+    await expect.poll(now).toEqual(['Map, Fog'])
+    const { ids: [monitor, other], unplug } = await plugInMonitor(app)
+    const windows = await watchWindows(app)
+    const letThrough = await holdMapImages(app)
+    const settings = await openTableViewSettings(dm)
+    const tableDisplay = settings.getByLabel('Table Display')
+    /** The one window there is once the next Map's image comes, and nothing else has appeared since. */
+    const lands = async (why: string, mode: 'Windowed' | 'Fullscreen', sees: string, images = 1) => {
+      const [before, gaps] = [await windows.count(), await windows.gaps()]
+      await letThrough(images)
+      const seen = await windows.next()
+      await expectOnly(app, mode, why)
+      const pictures = await places(app, dm, seen)
+      expect(pictures, why).toEqual(pictures.map(() => sees))
+      // The old window changes as at any Send: Fog opens slowly there, and another Map comes in one go (#516).
+      const had = await places(app, dm, { pictures: seen.had })
+      expect(had.filter((picture) => !/^Map|^Tower, Tower/.test(picture)), `${why}: without a Map before that`).toEqual([])
+      expect(await windows.count(), why).toBe(before + 1)
+      expect(await windows.gaps(), `${why}: times without a window`).toBe(gaps)
+      await letThrough(0)
+    }
+
+    // Switched back before the next one was there: the one players have is the one the DM wants.
+    const [first] = await windowIds(app)
+    await tableDisplay.selectOption(String(monitor))
+    await expect.poll(() => standing(app)).toEqual(['Windowed', 'invisible'])
+    await tableDisplay.selectOption('')
+    await expect(tableDisplay).toHaveValue('')
+    await expect.poll(() => windowIds(app), { message: 'switched back' }).toEqual([first])
+    expect(await now()).toEqual(['Map, Fog'])
+
+    // What is Sent meanwhile is on both, as is what goes live.
+    const still = await windowFor(app, 'player.html')
+    await tableDisplay.selectOption(String(monitor))
+    await expect.poll(() => standing(app)).toEqual(['Windowed', 'invisible'])
+    await dispatch(dm, { type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 350, y: 640 }, sizeFt: 5 } })
+    await dispatch(dm, { type: 'setRevealed', areaIds: [crypt], revealed: true })
+    await dispatch(dm, { type: 'send' })
+    await expect.poll(() => still.evaluate(() => [window.__playerModel!.effectMarkers.length, window.__playerModel!.areas.filter((a) => a.fogged).length]), { message: 'on the window players still have' }).toEqual([1, 0])
+    await lands('Sent meanwhile', 'Fullscreen', 'Map, Map')
+
+    // Esc held down, and then another Table Display after all.
+    for (let n = 0; n < 3; n++) await pressEscape(app)
+    await expect(tableDisplay).toHaveValue('')
+    await expect.poll(() => standing(app)).toEqual(['Fullscreen', 'invisible'])
+    const loading = await windowIds(app)
+    await pressEscape(app)
+    await dm.waitForTimeout(200)
+    expect(await windowIds(app), 'Esc again does not start over').toEqual(loading)
+    await tableDisplay.selectOption(String(other))
+    await lands('another Table Display after Esc', 'Fullscreen', 'Map, Map')
+    await tableDisplay.selectOption(String(monitor))
+    await expect(tableDisplay).toHaveValue(String(monitor))
+    await pressEscape(app)
+    await expect(tableDisplay, 'Esc on the window players still have').toHaveValue('')
+    await lands('Esc after another Table Display', 'Windowed', 'Map, Map')
+
+    // The monitor players see it on is unplugged: that window goes at once, whether the next one loads already or not.
+    await tableDisplay.selectOption(String(other))
+    await lands('on the monitor to unplug', 'Fullscreen', 'Map, Map')
+    await tableDisplay.selectOption(String(monitor))
+    await expect.poll(() => standing(app)).toEqual(['Fullscreen', 'invisible'])
+    await unplug()
+    await expect.poll(() => standing(app)).toEqual(['invisible'])
+    await lands('unplugged while the next one loads', 'Fullscreen', 'Map, Map')
+    await plugInMonitor(app)
+    await tableDisplay.selectOption(String(other))
+    await lands('on it again', 'Fullscreen', 'Map, Map')
+    await unplug()
+    await expect.poll(() => standing(app)).toEqual(['invisible'])
+    await lands('unplugged', 'Windowed', 'Map, Map')
+
+    // Another Map Sent meanwhile: the old window keeps its Map until the Tower is there, and the next one has it from the start.
+    await dm.evaluate((bytes) => window.dndSplitter.dispatch({ type: 'addMap', bytes: new Uint8Array(bytes), name: 'Tower' }), [...solidPng(700, 700, TOWER)])
+    const top = await dispatch(dm, { type: 'addArea', name: 'Top', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] })
+    await dispatch(dm, { type: 'setRevealed', areaIds: [top], revealed: true })
+    await tableDisplay.selectOption(String(monitor))
+    await expect.poll(() => standing(app)).toEqual(['Windowed', 'invisible'])
+    await dispatch(dm, { type: 'send' })
+    await letThrough(1)
+    expect(await now(), 'until the Tower is there').toEqual(['Map, Map'])
+    await lands('another Map Sent meanwhile', 'Fullscreen', 'Tower, Tower', 2)
+    await tableDisplay.selectOption('')
+    await expect.poll(() => standing(app)).toEqual(['Fullscreen', 'invisible'])
+    await lands('back to Windowed', 'Windowed', 'Tower, Tower', 2)
+
+    // Hide, and the X of the window that players still have: neither stays, and nothing appears after all.
+    const appeared = await windows.count()
+    const nothingLeft = async (why: string) => {
+      await expect.poll(() => standing(app), { message: why }).toEqual([])
+      await expect(settings.getByRole('button', { name: 'Show Table View' }), why).toBeVisible()
+      await letThrough(2)
+      await dm.waitForTimeout(500)
+      expect(await standing(app), why).toEqual([])
+      await letThrough(0)
+    }
+    await tableDisplay.selectOption(String(monitor))
+    await expect.poll(() => standing(app)).toEqual(['Windowed', 'invisible'])
+    await settings.getByRole('button', { name: 'Hide Table View' }).click()
+    await nothingLeft('Hide')
+    expect(await windows.count()).toBe(appeared)
+
+    await letThrough(2)
+    await showTableViewWindow(dm)
+    await windows.next()
+    await letThrough(0)
+    await openTableViewSettings(dm)
+    await tableDisplay.selectOption(String(monitor))
+    await expect.poll(() => standing(app)).toEqual(['Windowed', 'invisible'])
+    await (await tableViewBrowserWindow(app)).evaluate((w) => w!.close())
+    await nothingLeft('the X')
+    expect(await windows.count()).toBe(appeared + 1)
   }))
