@@ -34,7 +34,7 @@ export interface SpellClash extends Question {
   /** The sheet's, for the window to show; without an area, as the Library's stays. */
   sheet: SpellFields
   differs: SpellDetail[]
-  /** The PC's other rows of the spell that say the same as the Library's: Replace makes what they say the PC's own. */
+  /** The PC's other rows of the spell that say the same as the Library's, also those answered before: Replace makes what they say the PC's own. */
   others: Asked[]
 }
 
@@ -64,14 +64,15 @@ export function sheetSpellQuestions(sheet: CharacterSheet, texts: SpellTexts, li
   const source = `Character Sheet \u00B7 ${characterName(sheet)}`
   // A magic item cuts a spell down, so the others tell first.
   const fromItem = (spell: SheetSpell) => Number((spell as Partial<KnownSheetSpell>).group === 'item')
-  const rows = [...known, ...canPrepare]
+  const all = [...known, ...canPrepare]
     .sort((a, b) => fromItem(a) - fromItem(b))
     .map((spell): Row => {
       const base = baseOf(spell)
       return { spell, base, asks: asked(spell, base), library: match(spell, base) }
     })
-    .filter(({ spell, base }) => !answerAbout(spell, base, answered))
     .filter(({ asks }, i, all) => all.findIndex((row) => sameAsked(row.asks, asks)) === i)
+  const answerOf = ({ spell, base }: Row) => answerAbout(spell, base, answered)
+  const rows = all.filter((row) => !answerOf(row))
   /** The full rules text where the import has it, else the sheet's line, which has the PC's own numbers. */
   const textOf = (of: Row[]) => of.map(({ spell }) => texts.get(spell.key ?? '')).find(Boolean) ?? of.map(({ spell }) => spell.description?.trim()).find(Boolean)
 
@@ -104,7 +105,7 @@ export function sheetSpellQuestions(sheet: CharacterSheet, texts: SpellTexts, li
           sheet: { name: library.name, ...inAppWords(base), ...(text && { text }), source },
           differs: differences(library, base),
           asks: [asks],
-          others: filled.length ? [] : same.map((row) => row.asks),
+          others: all.filter((row) => row.library === library && !differences(library, row.base).length && answerOf(row)?.answer !== 'skip').map((row) => row.asks),
         })
       }
     }
@@ -167,21 +168,22 @@ export function answerSheetSpells(json: string, { offers, clashes }: SheetSpellQ
   const catalogue = spellCatalogue(parsed.spells)
   /** By a question's Library Spell, or by its id for a new one: the Library Spell it is now, also one in a built-in's place. */
   const now = new Map(changes.map(({ of }, i) => [of, ids[i]]))
-  /** The PC's own details are those of which the Library, as it is now, says something else. */
+  /** The PC's own details are those of which the Library, as it is now, says something else. After a no it does when another source's version replaced it. */
   const answer = (asks: Asked[], choice: SpellChoice, of: string): SpellAnswer[] => {
-    const spell = choice !== 'no' && choice !== 'skip' && catalogue.find(({ id }) => id === (now.get(of) ?? of))
+    const spell = choice !== 'skip' && catalogue.find(({ id }) => id === (now.get(of) ?? of))
     return asks.map((about) => {
       const own = spell ? differences(about.said, spell) : []
       return { ...about, answer: choice, ...(own.length && { own }) }
     })
   }
+  const answeredHere = (about: Asked) => offered.some(({ question }) => question.asks.some((asks) => sameAsked(asks, about)))
   return {
     json: after,
     answers: [
       ...offered.flatMap(({ question, choice }) => answer(question.asks, choice, question.library?.id ?? question.id)),
       ...resolved.flatMap(({ question, choice }) => [
         ...answer(question.asks, choice, question.library.id),
-        ...(choice === 'replace' ? answer(question.others, 'keepBoth', question.library.id).filter(({ own }) => own) : []),
+        ...(choice === 'replace' ? answer(question.others.filter((about) => !answeredHere(about)), 'keepBoth', question.library.id).filter(({ own }) => own) : []),
       ]),
     ],
   }

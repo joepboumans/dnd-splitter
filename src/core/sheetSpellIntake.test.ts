@@ -246,6 +246,30 @@ describe('answering what an import asks (#488)', () => {
     expect(again).toEqual(NOTHING)
   })
 
+  describe('of a spell from two sources, one that could fill in the Library\u2019s and one that replaces it', () => {
+    const library: Spell[] = [{ id: 'cloak', name: 'Moth Cloak', range: 'Touch' }]
+    const fills = sheetSpell('Moth Cloak', { source: 'sorcerer', time: '1 a', range: 'Touch' })
+    const differs = sheetSpell('Moth Cloak', { source: 'warlock', time: '1 bns', range: 'Self' })
+
+    it.each([['no', 'no'], ['no answer', undefined]] as const)('keeps what the first says as the PC\u2019s own after %s to filling in', (_, choice) => {
+      const { library: after, again, version } = imported([fills, differs], { library }).answered(({ kind }) => (kind === 'clash' ? 'replace' : choice))
+      expect(after).toEqual([{ id: 'cloak', name: 'Moth Cloak', castingTime: '1 bonus action', range: 'Self' }])
+      expect(version(fills)).toMatchObject({ details: { castingTime: '1 action', range: 'Touch' }, changed: { castingTime: 'this PC', range: 'this PC' } })
+      expect(version(differs)).toMatchObject({ details: { castingTime: '1 bonus action', range: 'Self' }, changed: {} })
+      expect(again).toEqual(NOTHING)
+    })
+
+    it('keeps it also when the first was answered at an earlier import', () => {
+      const first = imported([fills], { library }).answered(() => 'yes')
+      const sheet = sheetWithSpells([fills, differs])
+      const questions = sheetSpellQuestions(sheet, new Map(), first.library, first.answers)
+      const { json, answers } = answerSheetSpells(first.json, questions, { [questions.clashes[0].id]: 'replace' })
+      const spellAnswers = withSpellAnswers(sheet.data, first.answers, answers)
+      expect(pcSpells(sheet, spellsIn(json), { spellAnswers })(fills)).toMatchObject({ details: { range: 'Touch' }, changed: { range: 'this PC' } })
+      expect(sheetSpellQuestions(sheet, new Map(), spellsIn(json), spellAnswers)).toEqual(NOTHING)
+    })
+  })
+
   it('makes one Library Spell of a built-in one that it both fills in and replaces', () => {
     const rows = [darkness({ source: 'sorcerer' }), darkness({ source: 'warlock', duration: 'Conc, 1 h' })]
     const { library, again } = imported(rows).answered(({ kind }) => (kind === 'clash' ? 'replace' : 'yes'))
