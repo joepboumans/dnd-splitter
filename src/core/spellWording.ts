@@ -27,8 +27,11 @@ function written(text: string | null | undefined): string | null {
   return trimmed && !/^[-\u2013\u2014]+$/.test(trimmed) ? trimmed : null
 }
 
-/** What could not be read, which only says the same as the same words. */
-const unread = (text: string): Reading => ({ value: text, key: text.toLowerCase().replace(/\s+/g, ' ') })
+/** What could not be read, which only says the same as the same words; a span of time among them may be written short or in full. */
+const unread = (text: string): Reading => ({
+  value: text,
+  key: text.toLowerCase().replace(/\s+/g, ' ').replace(/\d+ ?[a-z]+/g, (span) => readSpan(span)?.key ?? span),
+})
 
 /** Spans of time in Rounds, to compare; each unit by the ways it is written. */
 const SPAN_UNITS: [RegExp, unit: string, rounds: number][] = [
@@ -64,14 +67,16 @@ interface CastingTime extends Reading {
 }
 
 function readCastingTime(text: string): CastingTime {
-  // After a reaction may come what it is taken on, which the app keeps and does not compare.
-  const [, when, trigger] = /^((?:1\s*)?rea(?:ct(?:ion)?)?)\s*,\s*(.+)$/is.exec(text) ?? [null, text.replace(/\s+or\s+ritual$/i, ''), '']
+  // Behind a reaction, and a 2024 bonus action, may come what it is taken on, which the app keeps and does not compare.
+  const [, when, trigger] = /^((?:1\s*)?(?:a|act|action|bns|bonus[ -]?action|rea|react|reaction))\s*,\s*(?=[^\s\d])(?!or\b)(.+)$/is.exec(text) ?? [null, text.replace(/\s+or\s+ritual$/i, ''), '']
   const choice = (part: string): (Reading & { turn: TurnPart[] }) | null => {
-    const word = part.trim().toLowerCase().replace(/^1\s*(?=[a-z])/, '')
+    // The same goes for what one of two is for: "Action (Overgrowth) or 8 hours (Enrichment)".
+    const note = part.trimEnd().endsWith(')') ? part.slice(part.indexOf('(')).trim() : ''
+    const bare = note ? part.slice(0, part.indexOf('(')) : part
+    const word = bare.trim().toLowerCase().replace(/^1\s*(?=[a-z])/, '')
     const turn = TURN_PARTS.find(([pattern]) => pattern.test(word))?.[1]
-    if (turn) return { value: `1 ${turn}`, key: turn, turn: [turn] }
-    const span = readSpan(part)
-    return span && { ...span, turn: [] }
+    const read = turn ? { value: `1 ${turn}`, key: turn } : readSpan(bare)
+    return read && { ...read, value: [read.value, note].filter(Boolean).join(' '), turn: turn ? [turn] : [] }
   }
   // "1a/bns" and "1 action or 8 hours" are a choice. One side of a "/" may be read without the other.
   const choices = when.split('/').flatMap((side) => {
@@ -95,9 +100,16 @@ const SELF_SHAPES: [RegExp, string][] = [
   [/^line$/i, 'line'],
 ]
 
-/** A distance in feet or miles, read from meters too (5 ft is 1.5 m, and a comma may be the decimal point); null for another unit. */
+/**
+ * A distance in feet or miles, also from a metric sheet, where 5 ft is 1.5 m, a mile 1.5 km (1.6, rounded to the half) and a comma
+ * may be the decimal point. Null for another unit, and for one too short to tell.
+ */
 function readDistance(count: string, unit: string): { count: number; unit: 'ft' | 'mile' } | null {
-  if (/^m$/i.test(unit)) return { count: Math.round(Number(count.replace(',', '.')) / 0.3), unit: 'ft' }
+  if (/^k?m$/i.test(unit)) {
+    const metric = Number(count.replace(',', '.'))
+    const read = /^m$/i.test(unit) ? ({ count: Math.round(metric / 0.3), unit: 'ft' } as const) : ({ count: Math.round(metric / 1.6), unit: 'mile' } as const)
+    return read.count > 0 ? read : null
+  }
   const number = Number(count.replace(/,/g, ''))
   if (/^(?:ft|feet|foot)$/i.test(unit)) return { count: number, unit: 'ft' }
   return /^mi(?:les?)?$/i.test(unit) ? { count: number, unit: 'mile' } : null
@@ -149,6 +161,9 @@ function readLasting(text: string): Reading {
   if (/^dispel\/trigger$/i.test(text)) return readLasting('until dispelled or triggered')
   const until = /^(?:un)?till?\s+(.+)$/is.exec(text)?.[1]
   if (until) return { ...unread(`until ${until}`), value: `until ${until}` }
+  // "1 h + 1 h/SL" grows with the spell slot, which a book says in its text.
+  const [first, perSlot] = (/^([^+]+)\+([^+]+)\/SL$/i.exec(text)?.slice(1) ?? []).map(readSpan)
+  if (first && perSlot) return { value: text, key: first.key, also: perSlot.key }
   const choices = text.split(/\s+or\s+/i).map((c) => (/^inst(?:ant(?:aneous)?)?\.?$/i.test(c) ? { value: 'instantaneous', key: 'instantaneous' } : readSpan(c)))
   return choices.every((c) => c !== null) ? eitherOf(choices) : unread(text)
 }
@@ -167,7 +182,8 @@ function readDuration(details: WrittenDetails): { duration: Reading | null; conc
   if (/\bconc/i.test(rest) || (lead && /\||\/(?!\s*SL\b)/i.test(rest))) return { duration: unread(text), concentration: said }
   const upTo = /^up to\s+/i.exec(rest)?.[0] ?? ''
   const concentration = lead ? true : (said ?? (upTo ? null : false))
-  const lasting = rest && readLasting(rest.slice(upTo.length).replace(/\s*\(D\)$/, ''))
+  // That it can be dismissed, "(D)" in a row and "(dismiss as 1 action)" in its tooltip, is no difference in how long it lasts.
+  const lasting = rest && readLasting(rest.slice(upTo.length).replace(/\s*\((?:D|dismiss[^()]*)\)$/i, ''))
   if (!lasting) return { duration: null, concentration }
   const value = `${upTo || (concentration && /^\d/.test(lasting.value)) ? 'up to ' : ''}${lasting.value}`
   return { duration: { ...lasting, value: value[0].toUpperCase() + value.slice(1) }, concentration }

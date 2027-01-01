@@ -205,8 +205,8 @@ function fuller(nameTooltip: string, tooltip: SpellTooltip | null, spell: Pick<S
   const described = tooltip?.name
   const known = fullSpellName(spell)
   const same = [oneLine(nameTooltip), described].find((name) => name && lettersOf(name) === lettersOf(known))
-  // A name the player typed may be short in the key too. One with more behind it, such as a book, is no fuller name.
-  const told = same ?? (described && !lettersOf(described).startsWith(lettersOf(known)) ? described : null)
+  // A name the player typed may be short in the key too. One with more behind it in brackets, such as a book, is no fuller name.
+  const told = same ?? (described && lettersOf(described.replace(/\s\([^()]*\)$/, '')) !== lettersOf(known) ? described : null)
   return told && told.toLowerCase() !== known.toLowerCase() ? { fullName: told } : {}
 }
 

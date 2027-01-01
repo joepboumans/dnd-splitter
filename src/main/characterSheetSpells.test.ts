@@ -17,7 +17,7 @@ const readSpells = async (...rows: SpellRowFixture[]) => {
 }
 
 describe('readCharacterSheet: a spell\u2019s full name (#488)', () => {
-  const tooltip = (name: string) => spellTooltip({ name, level: 'Evocation cantrip', time: '1 action', range: '120 ft', duration: 'Instantaneous', text: 'A lance of cinders.' })
+  const tooltip = (name: string) => spellTooltip({ name, level: 'Evocation cantrip (0-level)', time: '1 action', range: '120 ft', duration: 'Instantaneous', text: 'A lance of cinders.' })
   const fullName = async (...row: SpellRowFixture) => fullSpellName((await readSpells(row))[0])
 
   it.each<[string, SpellRowFixture, string]>([
@@ -25,6 +25,8 @@ describe('readCharacterSheet: a spell\u2019s full name (#488)', () => {
     ['the name\u2019s tooltip, where the sheet prints another name', ['Arcane Claw', 'morvane\'s claw##', { fullName: 'Morvane\'s Claw' }], 'Morvane\'s Claw'],
     ['the description\u2019s tooltip', ['Mor. Claw', 'morvanes claw##', { tooltip: tooltip('Morvane\'s Claw') }], 'Morvane\'s Claw'],
     ['the description\u2019s tooltip, where the player typed a short name', ['Cin. Lance', 'cin lance##', { tooltip: tooltip('Cinder Lance') }], 'Cinder Lance'],
+    ['the description\u2019s tooltip, where only that has its accents', ['Sylunes Viper', 'sylunes viper##', { tooltip: tooltip('Sylun\u00E9\u2019s Viper') }], 'Sylun\u00E9\u2019s Viper'],
+    ['the description\u2019s tooltip, where the short name is only its start', ['Call Ash Imp', 'call ash imp##', { tooltip: tooltip('Call Ash Imps') }], 'Call Ash Imps'],
     ['the printed name, when a tooltip only has more behind it', ['Cinder Lance', 'cinder lance##', { tooltip: tooltip('Cinder Lance (Invented Book 12)') }], 'Cinder Lance'],
     ['a tooltip in maths letters', ['Cin. Lance', 'cinder lance##', { fullName: mathsLetters('Cinder Lance') }], 'Cinder Lance'],
     ['a tooltip in italic maths letters', ['Ash. Whisper', 'ash whisper##', { tooltip: tooltip(mathsLetters('Ash Whisper', 'italic')) }], 'Ash Whisper'],
@@ -108,7 +110,7 @@ describe('readCharacterSheet: where a spell row comes from (#488)', () => {
 })
 
 describe('readCharacterSheet: the spell before a feature changed its row (#488)', () => {
-  const book = { name: 'Cinder Lance', level: 'Evocation cantrip', time: '1 action', range: '120 ft', duration: 'Instantaneous', text: 'You throw a lance of cinders.' }
+  const book = { name: 'Cinder Lance', level: 'Evocation cantrip (0-level)', time: '1 action', range: '120 ft', duration: 'Instantaneous', text: 'You throw a lance of cinders.' }
   const row = { time: '1 a', range: '120 ft', duration: 'Instantaneous', description: '1 crea takes 1d10 Fire dmg' }
   const read = async (changed: SpellRowDetails, told: Partial<typeof book> = {}) => (await readSpells(['Cinder Lance', 'cinder lance##', { ...row, tooltip: spellTooltip({ ...book, ...told }), ...changed }]))[0]
 
@@ -125,13 +127,16 @@ describe('readCharacterSheet: the spell before a feature changed its row (#488)'
   it.each<[string, SpellRowDetails, Partial<typeof book>]>([
     ['1 a, 120 ft', {}, {}],
     ['1 bns, S:15-ft cone, Conc, 1 min', { time: '1 bns', range: 'S:15-ft cone', duration: 'Conc, 1 min' }, { time: '1 bonus action', range: 'Self (15-ft cone)', duration: 'Concentration, up to 1 minute' }],
-    ['1 rea, S:10-ft rad, 8 h (D)', { time: '1 rea', range: 'S:10-ft rad', duration: '8 h (D)' }, { time: '1 reaction, which you take when you are hit, or fall', range: 'Self (10-ft-radius sphere)', duration: '8 hours' }],
+    ['1 rea, S:10-ft rad, 8 h (D)', { time: '1 rea', range: 'S:10-ft rad', duration: '8 h (D)' }, { time: '1 reaction, which you take when you are hit, or fall', range: 'Self (10-ft radius)', duration: '8 hours (dismiss as 1 action)' }],
+    ['Conc, 1 min (D)', { duration: 'Conc, 1 min (D)' }, { duration: 'Concentration, up to 1 minute (dismiss as 1 action)' }],
+    ['Bns', { time: 'Bns' }, { time: 'Bonus Action, which you take immediately after hitting a creature' }],
     ['Act, Touch, Till dispelled', { time: 'Act', range: 'Touch', duration: 'Till dispelled' }, { time: 'Action', range: 'Touch', duration: 'Until dispelled' }],
-    ['React, 1,000 ft, 7 day', { time: 'React', range: '1,000 ft', duration: '7 day' }, { time: 'Reaction', range: '1000 feet', duration: '7 days' }],
+    ['React, 1,000 ft, 7 day', { time: 'React', range: '1,000 ft', duration: '7 day' }, { time: 'Reaction', range: '1,000 ft', duration: '7 day' }],
     ['10 min, 5 miles, Instant.', { time: '10 min', range: '5 miles', duration: 'Instant.' }, { time: '10 minutes or Ritual', range: '5 miles', duration: 'Instantaneous' }],
     ['1 a, 36 m, Conc*, 1 h, on a metric sheet', { range: '36 m', duration: 'Conc*, 1 h' }, { duration: 'Concentration, up to 1 hour' }],
+    ['1.5 km, on a metric sheet', { range: '1.5 km' }, { range: '1 mile' }],
     ['S:4.5m con, on a metric sheet', { range: 'S:4.5m\u2009con' }, { range: 'Self (15-ft cone)' }],
-    ['Act/8h, Self, Conc, 1 h', { time: 'Act/8h', range: 'Self', duration: 'Conc, 1 h' }, { time: 'Action or 8 hours', range: 'Self', duration: 'Concentration, up to 1 hour' }],
+    ['Act/8h, Self, Conc, 1 h', { time: 'Act/8h', range: 'Self', duration: 'Conc, 1 h' }, { time: 'Action (Bloom) or 8 hour (Harvest)', range: 'Self', duration: 'Concentration, up to 1 hour' }],
   ])('has nothing when the row says the same in short: %s', async (_, short, told) => {
     expect(await read(short, told)).not.toHaveProperty('base')
   })
@@ -145,10 +150,12 @@ describe('readCharacterSheet: the spell before a feature changed its row (#488)'
   })
 
   it.each([
-    ['Evocation cantrip', 0],
+    ['Evocation cantrip (0-level)', 0],
+    ['Cantrip (0-level)', 0],
     ['1st-level evocation', 1],
     ['3rd-level divination (ritual)', 3],
-    ['Level 9 Evocation (Warlock, Wizard)', 9],
+    ['evocation Cantrip (0-level)', 0],
+    ['Level 9 evocation', 9],
   ])('tells the level of a row that stands under none: %s', async (level, number) => {
     const spell = await read({}, { level })
     expect(spell.level).toBe(number)
@@ -163,7 +170,7 @@ describe('readCharacterSheet: the spell before a feature changed its row (#488)'
 
 describe('readCharacterSheet: the features that changed a spell\u2019s row (#488)', () => {
   const read = async (changes: [feature: string, words: string][], row: SpellRowDetails = {}, heading?: (text: string) => string) => {
-    const tooltip = spellTooltip({ name: 'Cinder Lance', level: 'Evocation cantrip', time: '1 action', range: '120 ft', duration: 'Instantaneous', text: 'You throw a lance.\r\rChanges by the DM are fine.', changes }, heading)
+    const tooltip = spellTooltip({ name: 'Cinder Lance', level: 'Evocation cantrip (0-level)', time: '1 action', range: '120 ft', duration: 'Instantaneous', text: 'You throw a lance.\rChanges by the DM are fine.', changes }, heading)
     return (await readSpells(['Cinder Lance', 'cinder lance##', { time: '1 a', range: '300 ft', duration: 'Instantaneous', tooltip, ...row }]))[0].changedBy
   }
 
@@ -190,6 +197,11 @@ describe('readCharacterSheet: the features that changed a spell\u2019s row (#488
     expect(await read([['Moth Pact', 'Its range grows.'], ['Moth Pact', 'It burns.']], {}, mathsLetters)).toEqual([{ feature: 'Moth Pact', details: ['range'] }])
   })
 
+  it('are not what the sheet remarks by itself, and its words are no feature\u2019s', async () => {
+    const changes: [string, string][] = [['Magic Item', 'It needs no components.'], ['Moth Pact', 'It burns.'], ['Innate Spellcasting', 'Its range and casting time stay as they are.']]
+    expect(await read(changes, { time: '1 bns' })).toEqual([{ feature: 'Moth Pact', details: [] }])
+  })
+
   it('are none on a spell nothing changed', async () => {
     expect(await read([])).toBeUndefined()
   })
@@ -201,9 +213,9 @@ describe('readCharacterSheet: the full rules text of a spell (#488)', () => {
   const read = async (options: SheetPdfOptions) => (await readCharacterSheet(await characterSheetPdf(options))).spellTexts
 
   it('comes beside the sheet, by the spell\u2019s key, without what features changed', async () => {
-    const text = 'You throw a lance of cinders.\r\rAt Higher Levels. \u00BD more for each slot level.'
+    const text = 'You throw a lance of cinders.\rAt Higher Levels. \u00BD more for each slot level.'
     const texts = await read(onlySpells(['Cinder Lance', 'cinder lance##', { tooltip: described(text, [['Moth Pact', 'Its range grows.']]) }], ['Far Ember', 'far ember##']))
-    expect([...texts]).toEqual([['cinder lance', 'You throw a lance of cinders.\n\nAt Higher Levels. \u00BD more for each slot level.']])
+    expect([...texts]).toEqual([['cinder lance', 'You throw a lance of cinders.\nAt Higher Levels. \u00BD more for each slot level.']])
   })
 
   it('is no part of the sheet itself, which the Project keeps', async () => {
@@ -265,7 +277,7 @@ describe('readCharacterSheet: whole sheets with tooltips on their spells (#488)'
 })
 
 describe('readCharacterSheet: odd and hostile tooltips on a spell\u2019s row (#488)', () => {
-  const good = { name: 'Cinder Lance', level: 'Evocation cantrip', time: '1 action', range: '120 ft', duration: 'Instantaneous', text: 'You throw a lance.' }
+  const good = { name: 'Cinder Lance', level: 'Evocation cantrip (0-level)', time: '1 action', range: '120 ft', duration: 'Instantaneous', text: 'You throw a lance.' }
   const read = async (tooltip: string, fullName?: string) => {
     const { data, spellTexts } = await readCharacterSheet(await characterSheetPdf(onlySpells(['Cinder Lance', 'cinder lance##', { time: '1 a', range: '300 ft', duration: 'Instantaneous', tooltip, fullName }])))
     return { spell: data.spells.known[0], spellTexts }

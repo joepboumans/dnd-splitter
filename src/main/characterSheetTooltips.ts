@@ -27,13 +27,15 @@ export function readSpellTooltip(tooltip: string): SpellTooltip | null {
   const text = plainText(tooltip)
   const found = findHeadings(text)
   if (found[0]?.heading !== 'time' || found.length < 2) return null
-  const above = text.slice(0, found[0].start).split('\n')
-  const level = levelIn(above.slice(1).join('\n')) ?? levelIn(above[0])
+  // "Mage Armor — 1st-level abjuration" is one line.
+  const above = text.slice(0, found[0].start)
+  const [, title, school] = /^(.*) [\u2014\u2013] (.*)$/m.exec(above) ?? [null, above.split('\n')[0], above]
+  const level = levelIn(school)
   // The line of the last heading, the rules text, and then the block of changes.
   const below = text.slice(found.at(-1)!.end)
   const block = CHANGES.exec(below)
   const rules = below.slice(0, block?.index).replace(/^.*/, '').replace(/\n{3,}/g, '\n\n').trim()
-  const name = oneLine(above[0])
+  const name = oneLine(title)
   const read: SpellTooltip = {
     name: name && name === name.toUpperCase() ? nameFromKey(name.toLowerCase()) : name,
     ...(level !== null && { level }),
@@ -63,19 +65,23 @@ function findHeadings(text: string): { heading: Heading; start: number; end: num
 const CHANGES = /\n[^\w\n]{0,9}changes by features\b.*/i
 const CHANGE = /^[^\w\n]{0,9}changes by(?: (.*))?$/i
 
-/** From the block at the end, a heading for each feature with its words below it: "Changes by Warlock: Agonizing Blast". */
+/**
+ * From the block at the end, a heading for each feature with its words below it: "Changes by Warlock: Agonizing Blast". A blank line
+ * ends them, as what comes next may be a remark of the sheet's own, such as "Magic Item".
+ */
 function readChanges(block: string): SpellTooltip['changes'] {
   const changes = new Map<string, string>()
   let feature: string | null = null
   for (const line of block.split('\n')) {
     const heading = CHANGE.exec(line)
+    if (!line) feature = null
     if (heading) feature = oneLine(heading[1] ?? '')?.replace(/[ :.]+$/, '') || null
     if (feature) changes.set(feature, `${changes.get(feature) ?? ''}${heading ? '' : line}\n`)
   }
   return [...changes].map(([feature, words]) => ({ feature, words }))
 }
 
-/** From "Evocation cantrip", "1st-level evocation" or "Level 1 Evocation". */
+/** From "Evocation cantrip (0-level)", "1st-level evocation" or "Level 1 evocation". */
 function levelIn(text: string): number | null {
   const match = /\bcantrip\b|\b(\d)(?:st|nd|rd|th)\W?level\b|\blevel (\d)\b/i.exec(text)
   return match && Number(match[1] ?? match[2] ?? 0)

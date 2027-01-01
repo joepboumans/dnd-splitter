@@ -71,38 +71,51 @@ export function spellRowTooltips(page: string, rows: SpellRowFixture[]): Record<
   )
 }
 
-/** Letters and digits as the sheet's setting for it writes names and headings: in the bold or italic of Unicode's maths letters. */
-export function mathsLetters(text: string, style: 'bold' | 'italic' = 'bold'): string {
-  const [upper, lower] = style === 'bold' ? [0x1d400, 0x1d41a] : [0x1d434, 0x1d44e]
-  // Unicode has the italic h elsewhere, and no italic digits.
+/** The letters of Unicode's maths letters that the sheet writes in: where its capitals start, and its small letters. */
+const MATHS_LETTERS = { bold: [0x1d400, 0x1d41a], italic: [0x1d434, 0x1d44e], 'bold italic': [0x1d468, 0x1d482] } as const
+
+/** Letters as the sheet's setting for it writes names and headings: in the bold, italic or both of Unicode's maths letters. */
+export function mathsLetters(text: string, style: keyof typeof MATHS_LETTERS = 'bold'): string {
+  const [upper, lower] = MATHS_LETTERS[style]
+  // Unicode has the italic h elsewhere.
   return text.replace(/[A-Za-z]/g, (l) => (style === 'italic' && l === 'h' ? '\u210E' : String.fromCodePoint(l <= 'Z' ? upper + l.charCodeAt(0) - 65 : lower + l.charCodeAt(0) - 97)))
 }
 
+/** What the sheet remarks among the changes by itself, without naming a feature. */
+const REMARKS = ['Magic Item', 'Innate Spellcasting']
+
 /**
- * The tooltip of a spell's description: the spell before any feature changed it, and then the features that did. The order
- * and the headings are the sheet's; its line breaks and the words under a feature's heading are made up, as no filled-in sheet was looked at.
+ * The tooltip of a spell's description: the spell before any feature changed it, and then the features that did. Laid out as
+ * the sheet of both editions does it, by its public source: the name and its level on one line, a detail on each line after it, the
+ * paragraphs of the text indented, and the words under a feature's heading behind a dot.
  */
 export function spellTooltip(
   { name, level, time, range, duration, text, changes = [] }: {
     name: string
-    /** The line with its level and school: "1st-level evocation", "Level 1 Evocation (Warlock)". */
+    /** Its level and school: "1st-level evocation (ritual)" and "Evocation cantrip (0-level)" in 2014, "Level 1 evocation" and "evocation Cantrip (0-level)" in 2024. */
     level: string
+    /** "1 action" and "1 bonus action" in 2014, "Action" and "Bonus Action" in 2024, where "or Ritual" may follow. */
     time: string
     range: string
+    /** In full, and "(dismiss as 1 action)" for a row's "(D)". */
     duration: string
-    /** The full rules text. */
+    /** The full rules text, its paragraphs on lines of their own. */
     text: string
     changes?: [feature: string, words: string][]
   },
-  heading: (text: string) => string = (text) => text,
+  letters: (text: string, style: 'bold' | 'bold italic') => string = (text) => text,
 ): string {
-  const block = changes.map(([feature, words]) => `${heading(`Changes by ${feature}`)}\r${words}`)
   return [
-    `${heading(name)}\r${level}`,
-    `${heading('Casting Time')}: ${time}\r${heading('Range')}: ${range}\r${heading('Components')}: V, S\r${heading('Duration')}: ${duration}`,
-    text,
-    ...(block.length ? [`${heading('CHANGES BY FEATURES')}\r${block.join('\r\r')}`] : []),
-  ].join('\r\r')
+    `${letters(name, 'bold')} \u2014 ${level}`,
+    `  Casting Time:  ${time}`,
+    `  Range:  ${range}`,
+    '  Components:  V,S',
+    `  Duration:  ${duration}`,
+    '',
+    text.replace(/\r(?=\S)/g, '\r   '),
+    ...(changes.length ? ['', '> > CHANGES BY FEATURES < <', 'The above original has been changed as follows:'] : []),
+    ...changes.flatMap(([feature, words]) => ['', letters(REMARKS.includes(feature) ? feature : `Changes by ${feature}`, 'bold italic'), ` \u2022 ${words}`]),
+  ].join('\r')
 }
 
 /** Brannor Vale, an invented level 6 cleric on a 2014 printer-friendly sheet. */
@@ -408,15 +421,15 @@ export const WARLOCK_SORCERER = casterOf('Warlock 3, Sorcerer 1', 4, [caster('Wa
 export const WARLOCK_OWN_TABLE = casterOf('Warlock 3, Runecaller 1', 4, [caster('Warlock', 3, '[1, "warlock"]'), caster('Runecaller', 1, '[1, "runecaller"]', '[[0], [2]]')])
 
 const CINDER_LANCE = { name: 'Cinder Lance', time: '1 action', range: '120 ft', duration: 'Instantaneous', text: 'You hurl a lance of glowing cinders at a creature you can see. It takes 1d10 fire damage.' }
-const MOTH_CLOAK = { name: 'Moth Cloak', time: '1 action', range: 'Touch', duration: '8 hours', text: 'Pale moths settle on a willing creature. Its AC becomes 13 + its Dexterity modifier.' }
-const ASHFALL = { name: 'Ashfall', time: '1 action', range: '150 ft', duration: 'Concentration, up to 1 minute', text: 'Hot ash rains down in a 20-foot-radius cylinder. Each creature in it makes a Dexterity saving throw.\r\rAt Higher Levels. The damage increases by 1d6 for each slot level above 3rd.' }
+const MOTH_CLOAK = { name: 'Moth Cloak', time: '1 action', range: 'Touch', duration: '8 hours (dismiss as 1 action)', text: 'Pale moths settle on a willing creature. Its AC becomes 13 + its Dexterity modifier.' }
+const ASHFALL = { name: 'Ashfall', time: '1 action', range: '150 ft', duration: 'Concentration, up to 1 minute', text: 'Hot ash rains down in a 20-foot-radius cylinder. Each creature in it makes a Dexterity saving throw.\rAt Higher Levels. The damage increases by 1d6 for each slot level above 3rd.' }
 
 const WARLOCK_2014_ROWS: SpellRowFixture[] = [
   ['', 'setheader##warlock##0'],
   ['', 'setdivider##0##0'],
   ['SPELL', 'setcaptions##kn'],
   // Long Lance makes its range 300 ft, and the tooltip does not name it.
-  ['Cinder Lance', 'cinder lance####warlock', { time: '1 a', save: '\u2014', range: '300 ft', duration: 'Instantaneous', description: 'Spell attack for 2 lance(s), each 1d10+3 Fire dmg', tooltip: spellTooltip({ ...CINDER_LANCE, level: 'Evocation cantrip', changes: [['Warlock: Searing Lance', 'I add my Charisma modifier to the damage of every lance.']] }) }],
+  ['Cinder Lance', 'cinder lance####warlock', { time: '1 a', save: '\u2014', range: '300 ft', duration: 'Instantaneous', description: 'Spell attack for 2 lance(s), each 1d10+3 Fire dmg', tooltip: spellTooltip({ ...CINDER_LANCE, level: 'Evocation cantrip (0-level)', changes: [['Warlock: Searing Lance', 'I add my Charisma modifier to the damage of every lance.']] }) }],
   ['', 'setdivider##1##1'],
   ['SPELL', 'setcaptions##kn'],
   ['Moth Cloak', 'moth cloak##atwill##warlock', { time: '1 a', save: '\u2014', range: 'Self', duration: '8 h (D)', description: 'My AC becomes 13+Dex modifier', tooltip: spellTooltip({ ...MOTH_CLOAK, level: '1st-level abjuration', changes: [['Warlock: Cloak of Moths', 'I can cast it on myself without a spell slot.']] }) }],
@@ -434,7 +447,7 @@ const WARLOCK_2014_ROWS: SpellRowFixture[] = [
   ['', 'setheader##ember wand##1'],
   ['', 'setdivider##3##4'],
   ['SPELL', 'setcaptions##kn'],
-  ['Ashfall', 'ashfall##oncelr##ember wand', { time: '1 bns', save: 'Dex', range: '150 ft', duration: 'Conc, 1 min', description: '20-ft rad 40-ft high; 3d6 Fire dmg; save halves', tooltip: spellTooltip({ ...ASHFALL, level: '3rd-level evocation', changes: [['Ember Wand', 'The wand casts it as a bonus action.']] }) }],
+  ['Ashfall', 'ashfall##oncelr##ember wand', { time: '1 bns', save: 'Dex', range: '150 ft', duration: 'Conc, 1 min', description: '20-ft rad 40-ft high; 3d6 Fire dmg; save halves', tooltip: spellTooltip({ ...ASHFALL, level: '3rd-level evocation', changes: [['Ember Wand', 'The wand casts it as a bonus action.'], ['Innate Spellcasting', 'A spell of a magic item is cast at its own level only.']] }) }],
 ]
 
 /**
@@ -462,20 +475,20 @@ const DRUID_2024_ROWS: SpellRowFixture[] = [
   ['', 'setheader##druid##0'],
   ['', 'setdivider##0##0'],
   ['CANTRIP', 'setcaptions##kn'],
-  ['Cinder Lance \u25C9', 'cinder lance##atwill##druid', { time: 'Act', save: '\u2014', range: '300 ft', duration: 'Instantaneous', description: '2 lance(s), each spell atk for 1d10 Fire dmg', tooltip: spellTooltip({ ...CINDER_LANCE, level: 'Evocation Cantrip (Druid, Warlock)', time: 'Action', changes: [['Druid: Far-Flung Cantrips', 'My druid cantrips with a range of 10 ft or more have a range of 300 ft.']] }, mathsLetters) }],
+  ['Cinder Lance \u25C9', 'cinder lance##atwill##druid', { time: 'Act', save: '\u2014', range: '300 ft', duration: 'Instantaneous', description: '2 lance(s), each spell atk for 1d10 Fire dmg', tooltip: spellTooltip({ ...CINDER_LANCE, level: 'evocation Cantrip (0-level)', time: 'Action', changes: [['Druid: Far-Flung Cantrips', 'My druid cantrips with a range of 10 ft or more have a range of 300 ft.']] }, mathsLetters) }],
   ['', 'setdivider##1##1'],
   ['SPELL', 'setcaptions##pr'],
-  ['Call Hedge Sprite \u00AE', 'call hedge sprite##checkbox##druid', { time: 'Act', save: '\u2014', range: '10 ft', duration: 'Instant., till LR', description: 'A sprite serves me', tooltip: spellTooltip({ name: 'Call Hedge Sprite', level: 'Level 1 Conjuration (Druid)', time: '1 hour or Ritual', range: '10 ft', duration: 'Instantaneous', text: 'A sprite of twigs comes to your call.', changes: [['Druid: Hedge Friend', 'I can cast it as a Magic action, and it lasts until I finish a long rest: its duration changes.']] }, mathsLetters) }],
-  ['Thorn Parry', 'thorn parry##checkbox##druid', { time: 'React', save: 'Con', range: '60 ft', duration: '1 rnd', description: '1 crea that hits me save or 2d6 Piercing dmg', tooltip: spellTooltip({ name: 'Thorn Parry', level: 'Level 1 Abjuration (Druid)', time: 'Reaction, which you take when a creature hits you', range: '60 ft', duration: '1 round', text: 'Thorns lash out at whoever hits you.' }, mathsLetters) }],
+  ['Call Hedge Sprite \u00AE', 'call hedge sprite##checkbox##druid', { time: 'Act', save: '\u2014', range: '10 ft', duration: 'Instant., till LR', description: 'A sprite serves me', tooltip: spellTooltip({ name: 'Call Hedge Sprite', level: 'Level 1 conjuration', time: '1 hour or Ritual', range: '10 ft', duration: 'Instantaneous', text: 'A sprite of twigs comes to your call.', changes: [['Druid: Hedge Friend', 'I can cast it as a Magic action, and it lasts until I finish a long rest: its duration changes.']] }, mathsLetters) }],
+  ['Thorn Parry', 'thorn parry##checkbox##druid', { time: 'React', save: 'Con', range: '60 ft', duration: '1 rnd', description: '1 crea that hits me save or 2d6 Piercing dmg', tooltip: spellTooltip({ name: 'Thorn Parry', level: 'Level 1 abjuration', time: 'Reaction, which you take when a creature hits you', range: '60 ft', duration: '1 round', text: 'Thorns lash out at whoever hits you.' }, mathsLetters) }],
   ['', 'setdivider##3##2'],
   ['SPELL', 'setcaptions##pr'],
   // The sheet explains it in two rows of its own, which are no spells.
-  ['Muddled Mind', 'muddled mind##markedbox##druid', { time: 'Bns', save: 'W/I', range: '90 ft', duration: 'Conc, 1 min', description: '10-ft rad; save or roll 1d10 each turn', tooltip: spellTooltip({ name: 'Muddled Mind', level: 'Level 3 Enchantment (Druid)', time: 'Bonus Action', range: '90 ft', duration: 'Concentration, up to 1 minute', text: 'Each creature in the area loses its way.' }, mathsLetters) }],
+  ['Muddled Mind', 'muddled mind##markedbox##druid', { time: 'Bns', save: 'W/I', range: '90 ft', duration: 'Conc, 1 min', description: '10-ft rad; save or roll 1d10 each turn', tooltip: spellTooltip({ name: 'Muddled Mind', level: 'Level 3 enchantment', time: 'Bonus Action', range: '90 ft', duration: 'Concentration, up to 1 minute', text: 'Each creature in the area loses its way.' }, mathsLetters) }],
   ['   1: wanders off', 'muddled mind-1-d10 roll####druid', { time: 'Move', range: 'Each 10 ft', duration: 'Till escapes', description: 'Moves in a random direction' }],
   ['   2-6: stands still', 'muddled mind-2-d10 roll####druid', { time: 'SoT', description: 'Does nothing' }],
 ]
 
-/** What changes Brannor into Orrin Tallow, an invented druid 5 on a 2024 sheet: its wordings, its marks, its headings in bold and the rows that explain a spell. */
+/** What changes Brannor into Orrin Tallow, an invented druid 5 on a 2024 sheet: its wordings, its marks, its names and headings in maths letters and the rows that explain a spell. */
 export const DRUID_2024: SheetPdfOptions = {
   omit: [/^P\d+\.SS/, /^SpellSlots/],
   info: { ...SHEET_INFO, SheetVersion: '24.0.1', SheetVersionType: 'beta2', SheetVersionBuild: '250101' },

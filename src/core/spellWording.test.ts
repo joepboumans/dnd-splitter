@@ -28,12 +28,14 @@ describe('a casting time in the app’s words', () => {
     ['1 action or 8 hours', '1 action or 8 hours'],
     ['1 reaction, which you take when a creature hits you', '1 reaction, which you take when a creature hits you'],
     ['Reaction, which you take when you fall or jump', '1 reaction, which you take when you fall or jump'],
+    ['Bonus Action, which you take immediately after hitting a creature', '1 bonus action, which you take immediately after hitting a creature'],
+    ['Action (Bloom) or 8 hour (Harvest)', '1 action (Bloom) or 8 hours (Harvest)'],
   ])('%s is %s', (written, app) => {
     expect(words('castingTime', written)).toBe(app)
     expect(words('castingTime', app)).toBe(app)
   })
 
-  it.each(['1 action or more', 'see book', '2 a'])('stays as written when it can’t be read: %s', (written) => {
+  it.each(['1 action or more', 'see book', '2 a', '1 action, 1 bonus action'])('stays as written when it can’t be read: %s', (written) => {
     expect(words('castingTime', ` ${written} `)).toBe(written)
   })
 })
@@ -45,6 +47,8 @@ describe('what of a turn a casting time takes', () => {
     ['Act', ['action']],
     ['React', ['reaction']],
     ['1 reaction, which you take when you fall', ['reaction']],
+    ['Bonus Action, which you take immediately after hitting a creature', ['bonus action']],
+    ['Action (Bloom) or 8 hour (Harvest)', ['action']],
     ['1 action or 1 bonus action', ['action', 'bonus action']],
     ['Act/bns', ['action', 'bonus action']],
     ['1 a/8h', ['action']],
@@ -68,6 +72,8 @@ describe('two casting times', () => {
     ['60 min', '1 hour'],
     ['1a/bns', '1 bonus action or 1 action'],
     ['1 rea', '1 reaction, which you take when a creature hits you'],
+    ['Bns', 'Bonus Action, which you take immediately after hitting a creature'],
+    ['Act/8h', 'Action (Bloom) or 8 hour (Harvest)'],
     ['SEE  book', 'see book'],
   ])('say the same: %s and %s', (a, b) => {
     expect(same('castingTime', { castingTime: a }, { castingTime: b })).toEqual([true, true])
@@ -121,12 +127,17 @@ describe('a range in the app’s words', () => {
     ['1,5 m', '5 ft'],
     ['S:4.5m con', 'Self (15-ft cone)'],
     ['S:4,5m\u2009cub', 'Self (15-ft cube)'],
+    // A mile is 1.6 km there, rounded to the half.
+    ['1.5 km', '1 mile'],
+    ['1,5 km', '1 mile'],
+    ['800 km', '500 miles'],
+    ['S:8-km rad', 'Self (5-mile radius)'],
   ])('%s is %s', (written, app) => {
     expect(words('range', written)).toBe(app)
     expect(words('range', app)).toBe(app)
   })
 
-  it.each(['30 ft spd', 'in cube', 'Self/20 ft', 'Each 10 ft', '60 ft or Touch'])('stays as written when it can’t be read: %s', (written) => {
+  it.each(['30 ft spd', 'in cube', 'Self/20 ft', 'Each 10 ft', '60 ft or Touch', '0.2 km'])('stays as written when it can’t be read: %s', (written) => {
     expect(words('range', written)).toBe(written)
   })
 })
@@ -221,6 +232,8 @@ describe('a duration in the app’s words', () => {
     ['1 min (D)', '1 minute'],
     ['Till dispelled', 'Until dispelled'],
     ['Until dispelled (D)', 'Until dispelled'],
+    ['8 hours (dismiss as 1 action)', '8 hours'],
+    ['Special (dismiss as 1 action)', 'Special'],
     ['Till triggered', 'Until triggered'],
     ['Dispel/trigger', 'Until dispelled or triggered'],
     ['until the next dawn', 'Until the next dawn'],
@@ -246,6 +259,7 @@ describe('a duration in the app’s words', () => {
     ['Conc,24h', 'Up to 24 hours'],
     ['Concentration, up to 10 minutes', 'Up to 10 minutes'],
     ['Conc, till dispelled', 'Until dispelled'],
+    ['Concentration, up to 1 minute (dismiss as 1 action)', 'Up to 1 minute'],
   ])('%s is %s with concentration', (duration, app) => {
     expect(inAppWords({ duration })).toEqual({ duration: app, concentration: true })
     expect(inAppWords({ duration: app, concentration: true })).toEqual({ duration: app, concentration: true })
@@ -280,6 +294,13 @@ describe('two durations', () => {
     ['Up to 8 h', '8 hours'],
     ['Dispel/trigger', 'Until dispelled or triggered'],
     ['1 h or Instant.', 'Instantaneous or 1 hour'],
+    ['8 h (D)', '8 hours (dismiss as 1 action)'],
+    // Words that are not taken apart, in short and in full.
+    ['Instant, 1 min', 'Instant, 1 minute'],
+    ['8 h, till trigger', '8 hours, till trigger'],
+    // How it grows with the slot, which a book says in its text.
+    ['1 h + 1 h/SL', '1 hour + 1 hours/SL'],
+    ['1 h + 1 h/SL', '1 hour'],
   ])('say the same: %s and %s', (a, b) => {
     expect(same('duration', { duration: a }, { duration: b })).toEqual([true, true])
   })
@@ -288,7 +309,9 @@ describe('two durations', () => {
     ['1 min', '10 min'],
     ['Till dispelled', 'Dispel/trigger'],
     ['Instantaneous', 'Special'],
-    ['1 h', '1 h + 1 h/SL'],
+    ['8 h, till trigger', '1 h, till trigger'],
+    ['10 min', '1 h + 1 h/SL'],
+    ['1 h + 1 h/SL', '1 h + 2 h/SL'],
   ])('differ: %s and %s', (a, b) => {
     expect(same('duration', { duration: a }, { duration: b })).toEqual([false, false])
   })
