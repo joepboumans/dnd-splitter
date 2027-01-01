@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2027-01-01 cb0f4d79
+status: verified: 2027-01-01 2aac59f2
 title: Spell
 entity: src/core/spells.ts
 description: "A Spell in the Library: its details and optional area, search, custom, import and export (ADR-0022, 0028, 0041)."
@@ -30,12 +30,15 @@ The Library holds the base version of a spell; the PC's version is worked out fr
 - Library: `validateSpell`, `addSpell`, `updateSpell`, `importSpells`, `sameSpell`, `deleteSpell`.
 - Wording: `src/core/spellWording.ts` reads a casting time, range, save and duration in anyone's words (a sheet's "1 a", 5etools', Open5e's):
   `inAppWords` puts them in the app's, `sameDetail` tells whether two say the same (null: one is blank), `turnPartsOf` what of a turn it takes.
-- Search: `searchSpells` (fuzzy, Recent Spells first), `SpellFilters`, `spellTitle`; `spellKey`; Recent Spells
+- Search: `searchSpells` (fuzzy, Recent Spells first; of equal matches those with an area), `SpellFilters`, `spellTitle`; `spellKey`; Recent Spells
   (`withRecentSpell`, `MAX_RECENT_SPELLS`). The Vault window's Spells section uses them (`vaultGroups`,
-  `topSpell` in `src/renderer/src/dm/vaultSections.ts`).
+  `topSpell` in `src/renderer/src/dm/vaultSections.ts`): Enter places the top one, or opens it when it has no area.
+- Shown: `spellSummary` (level, area, damage type) and `spellLines` (the other details) in `src/renderer/src/dm/spellSearch.ts` say it, for its row, Search all,
+  a Handout and the card, `SpellCard` (`src/renderer/src/dm/SpellCard.tsx`). That only reads, so it stands anywhere: the Item window adds its buttons (`SpellDetails.tsx`), a Note's Embed
+  and hover card have it as it is (`libraryCard.ts`). Its `SpellLines` takes any words, and draws a sheet spell's in the Combat options too.
 - Built-ins: `SRD_SPELLS`, `spellCatalogue` (all, to list) and `placeableSpells` (those with an area, to place) in `src/core/areaEffects.ts`.
 
-Citations: `src/core/library.ts:91`, `:1017`, `:1053`, `:1069`, `:1099`, `:1109`; `src/core/spells.ts:8`, `:13`, `:19`, `:74`, `:93`;
+Citations: `src/core/library.ts:91`, `:1017`, `:1053`, `:1069`, `:1099`, `:1109`; `src/core/spells.ts:8`, `:13`, `:19`, `:79`, `:99`;
 `src/core/areaEffects.ts:50`, `:53`, `:207`, `:229`, `:238`; `src/core/spellWording.ts:190`, `:199`, `:209`; `src/core/converters/converter.ts:32`; `src/core/sheetSpellMatch.ts:11`.
 
 ## Connected to
@@ -48,16 +51,17 @@ Citations: `src/core/library.ts:91`, `:1017`, `:1053`, `:1069`, `:1099`, `:1109`
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/SpellDetails.tsx`, `vaultSections.ts`, `LibraryFiltersPanel.tsx`, `SpellEditor.tsx`, `QuickSearch.tsx`, every converter's spell import and export,
+- **Hits:** `src/renderer/src/dm/SpellCard.tsx`, `SpellDetails.tsx`, `libraryCard.ts`, `vaultSections.ts`, `LibraryFiltersPanel.tsx`, `SpellEditor.tsx`, `QuickSearch.tsx`, every converter's spell import and export,
   `noteMatch.ts`, `spellSearch.ts`, `CombatSpells.tsx`, `src/core/spellDraft.ts`, `src/core/spellImport.ts`, `src/core/spells.test.ts`,
-  `src/core/librarySpells.test.ts`, `src/core/spellWording.test.ts`, `e2e/spellsWithoutArea.spec.ts`.
+  `src/core/librarySpells.test.ts`, `src/core/spellWording.test.ts`, `e2e/spellsWithoutArea.spec.ts`, `e2e/spellDetails.spec.ts`.
 - **Does not hit:** Effect Markers already placed, except that they follow its `texture`; deleting it leaves them theirs.
 
 ## Surfaces
 
 | Surface | Role |
 |---|---|
-| DM View | Spell search (Vault window), card and Spell editor (Item window), Search all (finds, opens and places it) |
+| DM View | Spell search (Vault window), card and Spell editor (Item window), Search all (finds, opens and places it), Embed and hover card (Note) |
+| Table View window | In full in a Handout whose Note embeds it, when the DM shows that |
 
 ## See
 

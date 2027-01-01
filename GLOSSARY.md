@@ -242,7 +242,7 @@ One of the 14 5e creature types, read from a Stat Block's type line, or "Other" 
 _Avoid_: Monster type, category, kind
 
 **Library filters**:
-The Filters panel under the search over the Stat Blocks, in the Vault window: Creature Type, CR range, size and Source. Picks within one filter are OR, filters together are AND. They last until the app restarts (ADR-0023). The Vault's section All does not follow them. The Spells have the like, by Shape, damage type, Source and Concentration: the Spells filters.
+The Filters panel under the search over the Stat Blocks, in the Vault window: Creature Type, CR range, size and Source. Picks within one filter are OR, filters together are AND. They last until the app restarts (ADR-0023). The Vault's section All does not follow them. The Spells have the like, by whether they have an area, level, Shape, damage type, Source and Concentration: the Spells filters.
 _Avoid_: Facets, tags
 
 **Identical Stat Block**:
@@ -286,7 +286,7 @@ The point an Effect Marker is measured from: the centre of a sphere, the tip of 
 _Avoid_: Anchor, pivot
 
 **Spell search**:
-The fuzzy search in the Vault window's Spells section, over every Spell, built-in and the Library's own, with the Spells filters. Enter places the top one, if it has an area. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031). Search all (Ctrl+Space) finds Spells by name only, and places them the same way.
+The fuzzy search in the Vault window's Spells section, over every Spell, built-in and the Library's own, with the Spells filters. Of equal matches those with an area come first. Enter places the top one, or opens it when it has no area. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031). Search all (Ctrl+Space) finds Spells by name only, and places them the same way.
 _Avoid_: Spell picker, spell browser, quick find
 
 **Recent Spells**:

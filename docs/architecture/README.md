@@ -118,7 +118,7 @@ flowchart TB
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
     dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note, a Library item or a Character Sheet;<br/>one Reading window, and those kept open (#394)<br/>WindowFrame: the frame of each, with its title bar and Esc<br/>LibraryWindow: a Library item's card, or its editor in EditorForm (#398)<br/>useLibrary: the Library as last read, for the Vault and those windows<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>NotesSection, useNotesUndo, noteFiles: its tree of the Notes folder, with counts (#407) and Undo (#399)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>savedWindows, useSavedWindows: saved in the Project and back when it opens (#401)<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
     dmPanels["On this Map, selected Areas, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
-    dmNotes["Parts of a Note's window: NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView)"]
+    dmNotes["Parts of a Note's window: NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView and SpellCard)"]
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
@@ -782,7 +782,8 @@ new item), the Conditions box (saving a new Custom Condition) and choosing a Lib
 once for all of them (`LibraryShelf`): it reads it when the Vault opens or on Reload, and prepares the Token Images. The cards and
 editors are a file per kind: `StatBlockDetails.tsx` and `StatBlockEditor.tsx`, `SpellDetails.tsx` and `SpellEditor.tsx`, `LairActionsCard.tsx`,
 `ConditionCard.tsx` (Condition Icon uploads too), `FeatureTemplateCard.tsx` and `MarkerTextureCard.tsx` (built-in Marker Textures and their
-colours, with `BuiltInTextureFields.tsx` as in the Spell editor; uploads in both with `TextureSheet.tsx`).
+colours, with `BuiltInTextureFields.tsx` as in the Spell editor; uploads in both with `TextureSheet.tsx`). What they only read is drawn by a part of its own, which the
+Notes use too: `StatBlockView.tsx`, and `SpellCard.tsx`, whose `SpellLines` also draw a spell of the Combat options.
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
