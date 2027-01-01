@@ -81,11 +81,15 @@ export async function windowFor(app: ElectronApplication, page: string): Promise
 /**
  * The main-process window showing `page`, or a handle to null while there is none. Looked up in the main process,
  * so a window being destroyed (the Table View window switching Mode) never leaves a stale handle. Its page goes a
- * moment before the window itself does, and asking that page for its URL throws, so it counts as gone.
+ * moment before the window itself does, and asking that page for its URL throws, so it counts as gone. While the Table View
+ * window switches there are two (#515): this is the one players see.
  */
 export function browserWindowShowing(app: ElectronApplication, page: string): Promise<JSHandle<BrowserWindow | null>> {
   return app.evaluateHandle(
-    ({ BrowserWindow }, page) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && !w.webContents.isDestroyed() && w.webContents.getURL().includes(page)) ?? null,
+    ({ BrowserWindow }, page) => {
+      const showing = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && w.webContents.getURL().includes(page))
+      return showing.find((w) => w.isVisible()) ?? showing[0] ?? null
+    },
     page,
   )
 }

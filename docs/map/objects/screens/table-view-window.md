@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2027-01-01 f32176bd
+status: verified: 2027-01-01 84600299
 title: Table View window
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."
@@ -29,6 +29,11 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 - An invisible window gets its first few frames and then one a second, so **nothing before `visible` may wait for a frame**: the page draws by itself
   (`app.resize()`), and main has it hand that picture over (`handOver`). `mapDrawn` of the DM View, which waits for frames, would add a second.
   One `capturePage` of an invisible window still gives the picture of before, so `handOver` takes them until the page has begun its third frame.
+- **Players keep the window they have while the DM switches it (#515)**, between Windowed, Fullscreen and Table Displays. Main then has two: `opened`, the one
+  the DM chose last, and `leaving`, which players still see. `send` goes to both. `appear` shows the new one and closes the old one once the new one has
+  drawn on the screen, as it is black until then. The old one closing is not Hidden; its X is, and Hide closes both. Switching back to where the
+  old one is keeps it. An old one whose display is unplugged goes at once.
+- A Fullscreen window is made Fullscreen only when it appears: on Linux it would be on the screen from the start, black, also with `show: false`.
 - Until `visible` everything Sent is at once in its place: no easing, glides or Fog that fades.
 - **A Sent Map replaces the old one in one go (#516).** `take()` gets every model. When its Map has images the one on the table has not, it has them
   loaded (`pieces.load`, which draws nothing) and shows the model once they are there, or after 5 seconds. Until then it draws `whileMapLoads`: what
@@ -50,7 +55,7 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
   `src/renderer/src/player/`.
 - `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md), which comes by itself (`onTheme`).
 
-Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:70`, `:78`, `:124`, `:199`, `:236`, `:258`, `:265`, `:287`, `:324`; `src/renderer/src/render/mapPieces.ts:61`, `:76`; `src/main/tableViewWindow.ts:10`, `:38`, `:66`, `:162`, `:209`; `src/renderer/src/player/transition.ts:125`, `:209`; `src/core/types.ts:912`;
+Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:70`, `:78`, `:124`, `:199`, `:236`, `:258`, `:265`, `:287`, `:324`; `src/renderer/src/render/mapPieces.ts:61`, `:76`; `src/main/tableViewWindow.ts:10`, `:46`, `:77`, `:139`, `:183`, `:266`; `src/renderer/src/player/transition.ts:125`, `:209`; `src/core/types.ts:912`;
 `src/core/session/index.ts:1268`; `src/core/session/state.ts:240`.
 
 ## Connected to
@@ -63,7 +68,7 @@ Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stil
 ## If you change this
 
 - **Hits:** `TableViewWindowModel` and `playerModel()`, `src/renderer/src/render/` (shared drawing), e2e pixel checks
-  (`e2e/pixels.ts`), how often it draws (`e2e/frameLimit.spec.ts`), what its first picture has (`e2e/tableViewAppears.spec.ts`) and every
+  (`e2e/pixels.ts`), how often it draws (`e2e/frameLimit.spec.ts`), what its first picture has, also after a switch (`e2e/tableViewAppears.spec.ts`) and every
   picture while another Map takes over (`e2e/sentMapReplaces.spec.ts`).
   A new kind of image players see comes in after the window appears or the Map changes, as Token Images do, unless `appear()` and `take()` wait for it.
   A new part of `TableViewWindowModel` that is live goes in `whileMapLoads`, or it stands still while a Sent Map loads.
