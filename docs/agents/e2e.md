@@ -145,6 +145,8 @@ Any other failure is real.
   beside other worktrees' runs. None failed in 28 to 52 repeats of each since, with 4 and 8 apps at once: cause unknown
 - `frameLimit.spec.ts`: "the first picture of the Table View window at a new size is right…, at 175%", on Windows 7 of 16 runs with
   v1.5.0 and 6 of 16 after #502: always 52 pixels at 1300×700 that change after the first picture, cause unknown
+- `turnOrderStrip.spec.ts`: "the cards lie on the pixels of the screen…, at 150%", on Windows with 4 apps at once 16 of 36 runs before #514
+  and 21 of 36 after: always at its first step, "5 cards on the left edge". It may look before the Strip has moved to that edge; not checked
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and
