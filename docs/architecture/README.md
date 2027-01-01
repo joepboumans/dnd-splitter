@@ -531,7 +531,7 @@ On Linux a packaged build starts through `scripts/linux-launcher.sh`, which has 
 `dnd-splitter.bin` beside it (`scripts/after-pack.mjs`). On a native Wayland desktop the launcher adds the switch for XWayland
 (ADR-0007), and then becomes Electron, in the same process. The app can't make that choice itself and start again:
 `app.relaunch` starts a helper from inside the AppImage's mount, which goes away when the app closes, so the app never comes back (#501).
-`npm run dev` and `npm start` (`scripts/run-electron-vite.mjs`) and the e2e tests make that choice with `scripts/electronDisplay.mjs`,
+`npm start` (`scripts/start.mjs`), `npm run dev` (`scripts/run-electron-vite.mjs`) and the e2e tests make that choice with `scripts/electronDisplay.mjs`,
 whose rule for the switches the launcher repeats in shell.
 
 ### Displays
