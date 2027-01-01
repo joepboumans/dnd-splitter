@@ -1,10 +1,10 @@
-import { rewriteLinks } from './noteLinks'
+import { parseLinks, rewriteLinks } from './noteLinks'
 import type { Point } from './types'
 
 /** The text of a Story Board: a `.canvas` file in the Notes folder, in the JSON Canvas 1.0 format (ADR-0042). */
 
-const SIDES = ['top', 'right', 'bottom', 'left'] as const
-export type BoardSide = (typeof SIDES)[number]
+export const BOARD_SIDES = ['top', 'right', 'bottom', 'left'] as const
+export type BoardSide = (typeof BOARD_SIDES)[number]
 
 /** Where a card or Frame lies on its board, in the board's own units: pixels at 100%. */
 export interface BoardBox {
@@ -76,8 +76,22 @@ export function readBoard(text: string): StoryBoard | null {
   return { cards, frames, lines }
 }
 
+/** What a text card is called where there is no room for its text: its first line, or how that starts, without the Markdown. */
+export function textCardName(text: string): string {
+  const line = text.split('\n').find((l) => l.trim()) ?? ''
+  const plain = parseLinks(line)
+    .reduce((left, link) => left.replace(link.text, () => link.alias || link.target), line)
+    .replace(/^[\s>]*(#+|[-*+]|\d+[.)])?\s+(\[.\]\s)?/, '')
+    .replace(/[*~`=]+/g, '')
+    .trim()
+  if (plain.length <= LONGEST_NAME) return plain
+  const word = plain.lastIndexOf(' ', LONGEST_NAME)
+  return `${plain.slice(0, word > 0 ? word : LONGEST_NAME)}…`
+}
+const LONGEST_NAME = 60
+
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
-const sideOf = (side: unknown) => (SIDES.includes(side as BoardSide) ? { side: side as BoardSide } : {})
+const sideOf = (side: unknown) => (BOARD_SIDES.includes(side as BoardSide) ? { side: side as BoardSide } : {})
 const colourOf = (colour: unknown) => (typeof colour === 'string' && /^([1-6]|#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8}))$/i.test(colour) ? { colour } : {})
 
 /** The heading in a `subpath`: the last of `#Heading` or `#Heading#Heading under it`. Obsidian also points at a block, `#^id`. */
@@ -99,7 +113,7 @@ export const sideMiddle = ({ x, y, width, height }: BoardBox, side: BoardSide): 
 
 /** The sides a line is drawn between, at `from` and at `to`: those in the file, and for an end without one the nearest. */
 export function lineSides(line: BoardLine, from: BoardBox, to: BoardBox): [BoardSide, BoardSide] {
-  const pairs = (line.from.side ? [line.from.side] : SIDES).flatMap((a) => (line.to.side ? [line.to.side] : SIDES).map((b): [BoardSide, BoardSide] => [a, b]))
+  const pairs = (line.from.side ? [line.from.side] : BOARD_SIDES).flatMap((a) => (line.to.side ? [line.to.side] : BOARD_SIDES).map((b): [BoardSide, BoardSide] => [a, b]))
   const length = ([a, b]: [BoardSide, BoardSide]) => {
     const [start, end] = [sideMiddle(from, a), sideMiddle(to, b)]
     return Math.hypot(end.x - start.x, end.y - start.y)

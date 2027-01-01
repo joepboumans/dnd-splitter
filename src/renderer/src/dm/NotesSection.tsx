@@ -1,8 +1,8 @@
-import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MapPinIcon } from '@phosphor-icons/react'
+import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, GraphIcon, ImageIcon, MapPinIcon } from '@phosphor-icons/react'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import { linkSafeName } from '../../../core/linkSafeName'
-import { isImagePath, isNoteOrImage } from '../../../core/noteLinks'
+import { fileKind, isNoteOrImage } from '../../../core/noteLinks'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
@@ -316,8 +316,9 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
       setFocusOn({ path })
       undos.remember({ label: `Created folder ${name}`, created: path, folder: true })
     } else if (n.kind === 'rename') {
-      const keepMd = !isFolder(n.path) && /\.md$/i.test(n.path) && !/\.md$/i.test(name)
-      const to = joinPath(dirOf(n.path), keepMd ? `${name}.md` : name)
+      // The name field leaves a Note's and a Story Board's ending out, so it stays as it was.
+      const ending = (isFolder(n.path) ? null : /\.(md|canvas)$/i.exec(n.path))?.[0] ?? ''
+      const to = joinPath(dirOf(n.path), name.toLowerCase().endsWith(ending.toLowerCase()) ? name : name + ending)
       await move(n.path, to, `Renamed ${shownName(n.path)} to ${shownName(to)}`)
     }
   }
@@ -411,9 +412,13 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
       continue
     }
     const into = dropFolder(e)
-    /** It opens in an Item window and can be pinned; any other file opens in its own app. */
-    const opens = !e.folder && isNoteOrImage(e.path)
-    const name = /\.md$/i.test(e.path) && !e.folder ? shownName(e.path) : nameOf(e.path)
+    /** Null for a folder. */
+    const kind = e.folder ? null : fileKind(e.path)
+    /** It opens in an Item window; any other file opens in its own app. */
+    const opens = kind !== null && kind !== 'File'
+    const pins = !e.folder && isNoteOrImage(e.path)
+    const name = e.folder ? nameOf(e.path) : shownName(e.path)
+    const hint = pins ? 'Click to open it, double-click or Ctrl+click to keep it open. Drag it onto the Map to pin it' : `Click to open it${opens ? '' : ' in its own app'}`
     const count = e.folder ? (counts.get(e.path) ?? 0) : 0
     const counted = `${count} ${count === 1 ? 'Note or file' : 'Notes and files'}`
     rows.push(
@@ -427,7 +432,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
           ev.dataTransfer.setData('text/plain', e.path)
           ev.dataTransfer.effectAllowed = 'move'
           // Not at once, as for a Stat Block's row (Vault.tsx).
-          if (opens) setTimeout(() => dragged.current === e.path && onDrag(e.path))
+          if (pins) setTimeout(() => dragged.current === e.path && onDrag(e.path))
         }}
         onDragEnd={() => {
           dragged.current = null
@@ -446,9 +451,9 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
         <button
           className="notes-entry"
           data-path={e.path}
-          title={e.folder ? `${e.path}\n${counted}` : `${e.path}\n${opens ? 'Click to open it, double-click or Ctrl+click to keep it open. Drag it onto the Map to pin it' : 'Click to open it in its own app'}`}
+          title={`${e.path}\n${e.folder ? counted : hint}`}
           aria-current={e.path === current ? 'page' : undefined}
-          aria-description={e.folder ? counted : undefined}
+          aria-description={e.folder ? counted : kind === 'Story Board' ? kind : undefined}
           aria-expanded={e.folder ? !collapsed.has(e.path) : undefined}
           onKeyDown={(ev) => {
             if (ev.key !== 'F2' && ev.key !== 'Delete') return
@@ -468,7 +473,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
             setCollapsed(next)
           }}
         >
-          {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
+          {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : kind === 'Image' ? <ImageIcon size={14} className="muted" /> : kind === 'Story Board' ? <GraphIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
           <span className="cut-short">{name}</span>
           {e.folder && (
             <span className="count" aria-hidden>
@@ -477,7 +482,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
           )}
           {search && <span className="about muted small">{dirOf(e.path)}</span>}
         </button>
-        {opens && (
+        {pins && (
           <button className="icon small" aria-label={`Pin ${name} on Map`} disabled={!onPin} title={`Pin on Map\n${onPin ? `Then click the Map where ${name} goes. Only you see the pin. Esc cancels.` : 'Import a Map first'}`} onClick={() => onPin?.(e.path)}>
             <MapPinIcon size={14} />
           </button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineSides, readBoard, type BoardBox } from './storyBoard'
+import { lineSides, readBoard, textCardName, type BoardBox } from './storyBoard'
 
 /** A board as Obsidian writes it: tabs, a node or edge on each line, no newline at the end. */
 const canvas = (nodes: string[], edges: string[] = [], more = '') =>
@@ -103,5 +103,19 @@ describe('the sides a line is drawn between', () => {
     expect(between(box(500, 0), 'left', 'bottom')).toEqual(['left', 'bottom'])
     expect(between(box(0, 400), 'left')).toEqual(['left', 'top'])
     expect(between(box(500, 0), undefined, 'bottom')).toEqual(['right', 'bottom'])
+  })
+})
+
+describe('what a text card is called from afar', () => {
+  it('is its first line without the Markdown', () => {
+    expect(textCardName('Ilse now owes the party **a favour**')).toBe('Ilse now owes the party a favour')
+    expect(textCardName('\r\n## Chapter *one*\r\nMore')).toBe('Chapter one')
+    expect(textCardName('- [ ] Ask [[NPCs/Bob#Stats|the barman]] about ![[@Goblin]] and [tides](Tides.md)')).toBe('Ask the barman about Goblin and tides')
+    expect(textCardName('1. A snake_case word')).toBe('A snake_case word')
+    expect(textCardName('')).toBe('')
+  })
+
+  it('stops after a few words where the line is long', () => {
+    expect(textCardName(`${'Spring tide '.repeat(20)}`)).toBe('Spring tide Spring tide Spring tide Spring tide Spring tide…')
   })
 })
