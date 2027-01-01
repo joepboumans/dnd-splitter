@@ -11,7 +11,7 @@ import { EDITORS } from './newItems'
 import { setFolder, withNotes, type NotesFiles } from './notesFolder'
 import { drawArt, drawSheets, onNoSheet, px, sheet, type Sheet, SIZES, slug, SQUARE, startAtSize } from './pictures'
 import { dispatch } from './pixels'
-import { pickFile, trackerRow } from './sheets'
+import { leaveSpellsUndecided, pickFile, trackerRow } from './sheets'
 
 /**
  * Not a test of behaviour: pictures of the Vault and its Item windows (#403, spec #379), for the DM to judge by eye: each
@@ -231,6 +231,7 @@ for (const size of SIZES) {
     const pdf = join(folder, 'aria.pdf')
     writeFileSync(pdf, await characterSheetPdf())
     await pickFile(app, pdf)
+    await leaveSpellsUndecided(dm)
     await trackerRow(dm, 'Aria').click()
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
     await selectedDetails(dm).getByRole('button', { name: 'Open sheet' }).click()

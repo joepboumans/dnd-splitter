@@ -9,6 +9,7 @@ import { closeVault, combatColumnCard, effectMarkersButton, effectMarkersMenu, o
 import { clickMap, openConditionsBox, openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { pickFile, themeColour } from './notionExport'
 import { solidPng } from './pngFixture'
+import { leaveSpellsUndecided } from './sheets'
 
 const shots = process.env.E2E_SHOTS
 
@@ -212,6 +213,7 @@ test('the skill bonuses of a Character Sheet line up digit by digit (#418)', asy
       await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addPc', name: 'Bran' }))
       await tracker.getByRole('listitem', { name: 'Bran', exact: true }).click()
       await pickFile(app, pdf)
+      await leaveSpellsUndecided(dm)
       const detail = selectedDetails(dm)
       await detail.getByRole('button', { name: 'Import sheet…' }).click()
       await openSheetSection(dm, 'Skills')

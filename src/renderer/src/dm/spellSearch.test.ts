@@ -4,7 +4,7 @@ import type { CombatantView, CombatView } from '../../../core/types'
 import { emptySelection, selectMarker, selectPc, selectToken } from './selectTool'
 import type { Spell } from '../../../core/library'
 import { afterEscape } from './escape'
-import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, spellLines, spellSummary, toolBeforePlacing } from './spellSearch'
+import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, spellInShort, spellLines, spellSummary, toolBeforePlacing } from './spellSearch'
 
 const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantView => ({
   id,
@@ -152,6 +152,17 @@ describe('a Spell search result', () => {
   it('starts with its level, when that is known (#488)', () => {
     expect(spellSummary({ ...spell('cone', 15), level: 3, damageType: 'fire' })).toBe('3rd level · Cone · 15 ft · fire')
     expect(spellSummary({ id: 'guidance', name: 'Guidance', level: 0 })).toBe('Cantrip · No area')
+  })
+})
+
+describe('a Spell that a Character Sheet offers, in one line (#488)', () => {
+  it('says what there is, in the order of a card', () => {
+    expect(spellInShort({ name: 'Ashfall', level: 3, castingTime: '1 action', range: '150 ft', save: 'Dex', shape: 'cylinder', size: 20, damageType: 'fire', text: 'Ash rains down.' })).toBe('3rd level · 1 action · 150 ft · Cylinder · 20 ft radius · fire')
+  })
+
+  it('leaves out what is not known, also that it has no area', () => {
+    expect(spellInShort({ name: 'Far Ember', level: 0, range: 'Touch' })).toBe('Cantrip · Touch')
+    expect(spellInShort({ name: 'Hollow Bell', castingTime: '1 bonus action' })).toBe('1 bonus action')
   })
 })
 

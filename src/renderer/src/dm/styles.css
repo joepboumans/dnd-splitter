@@ -1170,7 +1170,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .sheet-spell-list label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; cursor: pointer; overflow-wrap: anywhere; }
 .sheet-spell-list button.icon.small { padding: 3px; grid-row: span 2; align-self: start; margin-top: 1px; }
 .sheet-spell-list .about { font-size: 12px; line-height: 1.3; }
-.sheet-spell-buttons > .tick-all { margin-right: auto; }
+.sheet-spell-buttons > .add-none { margin-left: auto; }
 /* Resolve duplicates (ADR-0036): each clash's Library and Project versions side by side, each scrolling on its own. */
 .modal.resolve-duplicates { width: 860px; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; }
 .modal.resolve-duplicates .modal-body { min-height: 0; align-items: stretch; }
@@ -1183,6 +1183,8 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .clash-note { margin-bottom: -2px; }
 /* Of a spell its details fit, so that the next one is in sight too. */
 .sheet-spell-question .clash-sides section { max-height: 190px; }
+.sheet-spell-question .clash-sides h3 { font-size: 16px; }
+.sheet-spell-question .clash-sides hr { margin: 5px 0; }
 .resolve-buttons { justify-content: space-between; }
 .resolve-buttons > .primary { margin-left: auto; }
 

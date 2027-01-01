@@ -3,10 +3,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { SRD_SPELLS } from '../src/core/areaEffects'
 import type { Spell } from '../src/core/library'
 import { characterSheetPdf, type SheetPdfOptions } from '../src/main/characterSheetFixtures'
 import { apart, bottom, box, cutOff, inside, right, themeColour, windowBox } from './boxes'
-import { selectedDetails } from './dmPanels'
+import { openVault, selectedDetails, vaultRow } from './dmPanels'
 import { openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 import { pickFile, sheetOfSpells } from './sheets'
@@ -270,9 +271,12 @@ for (const [width, height] of SIZES)
 test('closing the resolver decides nothing about what differs, but what was ticked before is added (#488)', () =>
   withApp(async (app, dm) => {
     await addSpells(dm, THEIRS)
+    // The Vault is open beside it: Esc is the question's, and the new Spell is in the list at once.
+    await openVault(dm, 'Spells')
     await pcFromSheet(app, dm, sheetOfSpells(RIVALS))
     await offers(dm).getByRole('button', { name: 'Add', exact: true }).click()
     const dialog = resolver(dm)
+    await expect(vaultRow(dm, 'Ashfall')).toHaveCount(0)
     await choice(dialog, 'Salt Mirror', 'Skip').click()
     await dm.keyboard.press('Escape')
     const question = dm.getByRole('alertdialog')
@@ -283,11 +287,42 @@ test('closing the resolver decides nothing about what differs, but what was tick
     await choice(dialog, 'Salt Mirror', 'Keep both').click()
     await dm.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
+    await expect(vaultRow(dm, 'Ashfall')).toBeVisible()
     expect(Object.keys(await inLibrary(dm)).sort()).toEqual(['Ashfall', 'Glass Step', 'Salt Mirror', 'Thorn Lantern'])
     expect(await answers(dm)).toEqual(['ashfall: yes'])
     // Only those that differ are left to ask, at once in the resolver.
     await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
     await expect(dialog.getByRole('listitem')).toHaveCount(3)
+  }))
+
+test('a spell from two sources is a row for each, and a built-in one that is replaced keeps its area and texture (#488)', () =>
+  withApp(async (app, dm) => {
+    await addSpells(dm, THEIRS.slice(0, 1))
+    await pcFromSheet(app, dm, sheetOfSpells({
+      1: [['Glass Step', { time: '1 bns', range: '60 ft' }], ['Glass Step', { time: '1 bns', range: '90 ft' }, 'magic initiate']],
+      2: [['Darkness', { time: '1 a', range: '60 ft', duration: 'Conc, 1 hr' }]],
+    }))
+    // Nothing to add, so this comes at once.
+    const dialog = resolver(dm)
+    await expect(dialog.locator('.clash-note')).toHaveText(['Differs in duration', 'Differs in range (cleric)', 'Differs in range (magic initiate)'])
+    await expect(dialog.getByRole('listitem').first().getByRole('region', { name: 'Built in' })).toContainText('Up to 10 minutes')
+    await expect(dialog.getByRole('listitem').first().getByRole('region', { name: 'On Brannor Vale’s sheet' })).toContainText('Sphere · 15 ft radius')
+    expect(await cutOff(dialog)).toEqual([])
+    await shot(dm, 'two-sources')
+    await choice(dialog, 'Darkness', 'Replace the Library’s').click()
+    await choice(dialog, 'Glass Step (magic initiate)', 'Replace the Library’s').click()
+    await dialog.getByRole('button', { name: 'Apply', exact: true }).click()
+    const question = dm.getByRole('alertdialog')
+    await expect(question).toContainText('Replace 2 Library Spells? This can’t be undone.')
+    await question.getByRole('button', { name: 'Replace', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    const library = await inLibrary(dm)
+    const builtIn = SRD_SPELLS.find(({ name }) => name === 'Darkness')!
+    expect(builtIn.texture).toBeDefined()
+    expect(library.Darkness).toMatchObject({ duration: 'Up to 1 hour', range: '60 ft', shape: 'sphere', size: 15, texture: builtIn.texture })
+    expect(library['Glass Step'].range).toBe('90 ft')
+    expect(await answers(dm)).toEqual(['darkness: replace', 'glass step: keepBoth (range)', 'glass step: replace'])
+    expect(await reimport(dm)).toEqual([])
   }))
 
 const many = <T>(count: number, one: (n: string) => T): T[] => Array.from({ length: count }, (_, i) => one(String(i + 1).padStart(2, '0')))

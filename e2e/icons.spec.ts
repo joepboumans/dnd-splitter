@@ -8,6 +8,7 @@ import { openConditionsBox, panClear, putCondition, settled, showTableViewWindow
 import { drawingIn, iconFaults, phosphor } from './icons'
 import { pickFile } from './notionExport'
 import { solidPng } from './pngFixture'
+import { leaveSpellsUndecided } from './sheets'
 
 const shots = process.env.E2E_SHOTS
 
@@ -137,6 +138,7 @@ test('panels, menus, windows and dialogs show Phosphor icons at full size and ce
       // A PC's Character Sheet, and the menu that rests every PC.
       await tracker.getByRole('listitem', { name: 'Aria', exact: true }).locator('.row-name').click()
       await pickFile(app, pdf)
+      await leaveSpellsUndecided(dm)
       await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
       await expect(selectedDetails(dm).getByRole('article', { name: 'Character Sheet of Aria' })).toBeVisible()
       await clean('character-sheet')

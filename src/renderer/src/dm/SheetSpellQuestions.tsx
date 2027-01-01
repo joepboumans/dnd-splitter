@@ -113,10 +113,10 @@ export function SheetSpellQuestions({ ask, onAnswer }: { ask: SheetSpellAsk; onA
               <span className="muted">
                 {offers.length - unticked.size} of {offers.length} ticked
               </span>
-              <button className="tick-all" onClick={() => setUnticked(new Set(unticked.size ? [] : offers.map(({ id }) => id)))}>
-                {unticked.size ? 'Tick all' : 'Untick all'}
-              </button>
-              <button disabled={busy} title="Add nothing, and do not ask about these again" onClick={() => offersDone(Object.fromEntries(offers.map(({ id }) => [id, 'no'])))}>
+              {offers.length > 1 && (
+                <button onClick={() => setUnticked(new Set(unticked.size ? [] : offers.map(({ id }) => id)))}>{unticked.size ? 'Tick all' : 'Untick all'}</button>
+              )}
+              <button className="add-none" disabled={busy} title="Add nothing, and do not ask about these again" onClick={() => offersDone(Object.fromEntries(offers.map(({ id }) => [id, 'no'])))}>
                 Add none
               </button>
               <button
@@ -185,6 +185,7 @@ function Offers({ kind, offers, unticked, setUnticked }: { kind: SpellOffer['kin
 /** The sheet's version has the Library's area and damage type: a sheet is not compared on those, and Replace leaves them. */
 function clashRow({ id, library, sheet, differs, asks }: SpellClash, all: readonly SpellClash[]): ClashRow {
   const { shape, size, width, damageType } = library
+  const { source: _, ...told } = sheet
   const sources = all.filter((clash) => clash.library.id === library.id).length > 1 ? ` (${asks.flatMap(({ source }) => source ?? []).join(', ')})` : ''
   return {
     id,
@@ -192,6 +193,6 @@ function clashRow({ id, library, sheet, differs, asks }: SpellClash, all: readon
     note: `Differs in ${inWords(differs)}${sources}`,
     library: <SpellCard spell={library} />,
     ...(library.kind === 'srd' && { libraryName: 'Built in' }),
-    other: <SpellCard spell={{ id, shape, size, width, damageType, ...sheet }} />,
+    other: <SpellCard spell={{ id, shape, size, width, damageType, ...told }} />,
   }
 }

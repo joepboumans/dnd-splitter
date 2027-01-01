@@ -8,14 +8,14 @@ import { openNarrowCombatTracker, resizeDm } from './electronApp'
 
 export const trackerRow = (dm: Page, name: string): Locator => dm.getByRole('complementary', { name: 'Combat Tracker' }).getByRole('listitem', { name, exact: true })
 
-/** The sheet of Brannor Vale, a cleric of level 6, with no spells but these, by their level (0 to 3). */
-export function sheetOfSpells(spells: Partial<Record<number, [name: string, details: SpellRowDetails][]>>): SheetPdfOptions {
+/** The sheet of Brannor Vale, a cleric of level 6, with no spells but these, by their level (0 to 3); `source` is what gives one, if not that class. */
+export function sheetOfSpells(spells: Partial<Record<number, [name: string, details: SpellRowDetails, source?: string][]>>): SheetPdfOptions {
   const rows: SpellRowFixture[] = [
     ['', 'setheader##cleric##0'],
     ...Object.entries(spells).flatMap(([level, spells]): SpellRowFixture[] => [
       ['', `setdivider##${level}##0`],
       ['SPELL', 'setcaptions##pr'],
-      ...spells!.map(([name, details]): SpellRowFixture => [name, `${name.toLowerCase()}##checkbox##cleric`, details]),
+      ...spells!.map(([name, details, source = 'cleric']): SpellRowFixture => [name, `${name.toLowerCase()}##checkbox##${source}`, details]),
     ]),
   ]
   return { omit: [/^P\d+\.SS/, 'CurrentSpells.Stringified'], fields: spellRows('P6.SSfront', rows), tooltips: spellRowTooltips('P6.SSfront', rows) }
@@ -27,6 +27,10 @@ export const pickFile = (app: ElectronApplication, path: string): Promise<void> 
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as unknown as typeof dialog.showOpenDialog
   }, path)
 
+/** Closes each question about an imported sheet's spells as it comes, which decides nothing (#488): for the specs about something else. */
+export const leaveSpellsUndecided = (dm: Page): Promise<void> =>
+  dm.evaluate(() => void window.dndSplitter.onSheetSpells((ask) => ask && void window.dndSplitter.answerSheetSpells(ask.id, {})))
+
 /**
  * The PCs `names`, each with the sheet `options` makes, written to `pdf`, and the last one selected, in a Combat Tracker of
  * 280 px in a DM View of `size`; their ids.
@@ -37,6 +41,7 @@ export async function withSheets(app: ElectronApplication, dm: Page, { pdf, name
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   await openNarrowCombatTracker(dm)
   await pickFile(app, pdf)
+  await leaveSpellsUndecided(dm)
   const ids: string[] = []
   for (const name of names) {
     const added = await dm.evaluate((name) => window.dndSplitter.dispatch({ type: 'addPc', name }), name)

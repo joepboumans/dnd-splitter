@@ -11,6 +11,7 @@ import { themeColour } from './boxes'
 import { clearSelection, closeVault, openSheetSection, openTurnSection, selectedDetails, selectedDetailsBox, setDetailsWidth, toolButton, toolOptions, detailsTab, openVault, vaultRow, vaultSearch } from './dmPanels'
 import { mapPoint, openNarrowCombatTracker, panClear, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
+import { leaveSpellsUndecided } from './sheets'
 
 const shots = process.env.E2E_SHOTS
 
@@ -46,6 +47,7 @@ const row = (dm: Page, name: string) => dm.getByRole('complementary', { name: 'C
 /** The Combat Tracker, once the DM View is up and takes its key. */
 async function openTracker(dm: Page) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
+  await leaveSpellsUndecided(dm)
   return openNarrowCombatTracker(dm)
 }
 
@@ -476,7 +478,9 @@ test('the button next to Add PC makes a PC from a sheet, named after the charact
 
 test('a PC made from a sheet during Combat joins it, with the cursor in its initiative box', () =>
   withApp(async (app, dm) => {
-    await selectedBran(dm)
+    await expect(dm.locator('.map-host canvas')).toBeVisible()
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addPc', name: 'Bran' }))
+    await openNarrowCombatTracker(dm)
     await startCombat(dm)
     await answerDialog(app, pdf)
     const tracker = dm.getByRole('complementary', { name: 'Combat Tracker' })
@@ -485,6 +489,9 @@ test('a PC made from a sheet during Combat joins it, with the cursor in its init
     const joined = tracker.getByRole('list', { name: 'Turn order' }).getByRole('listitem', { name: 'Brannor Vale', exact: true })
     await expect(joined).toBeVisible()
     const initiative = selectedDetails(dm).getByRole('spinbutton', { name: 'Initiative of Brannor Vale' })
+    // The question about its spells comes first; then the cursor is back (#488).
+    await expect(dm.getByRole('dialog', { name: 'Add spells to the Library' })).toBeVisible()
+    await dm.keyboard.press('Escape')
     await expect(initiative).toBeFocused()
     await expect(initiative).toHaveClass(/missing/)
     if (shots) await dm.screenshot({ path: `${shots}/pc-from-sheet-in-combat.png` })
