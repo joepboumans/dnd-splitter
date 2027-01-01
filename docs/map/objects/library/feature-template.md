@@ -29,7 +29,7 @@ Stat Block without scores or a readable challenge cannot scale (`canScale`).
 - Placeholders: `src/core/templatePlaceholders.ts`; picker: `src/core/featurePicker.ts`.
 
 Citations: `src/core/featureTemplates.ts:11`, `:27`, `:35`, `:163`, `:214`, `:220`; `src/core/libraryFeatureTemplates.ts:11`,
-`:27`, `:35`, `:53`, `:100`; `src/main/libraryStore.ts:351`.
+`:27`, `:35`, `:53`, `:100`; `src/main/libraryStore.ts:352`.
 
 ## Connected to
 

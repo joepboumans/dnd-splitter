@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2027-01-01 2aac59f2
+status: verified: 2027-01-01 5222f491
 title: Spell
 entity: src/core/spells.ts
 description: "A Spell in the Library: its details and optional area, search, custom, import and export (ADR-0022, 0028, 0041)."
@@ -18,7 +18,8 @@ placed as an Effect Marker.
 The fields of a Spell's [area](../effects/spell-area.md) are those of a Feature's `effect` (ADR-0022), all there or none (ADR-0041). A
 Library Spell with an SRD spell's name replaces it, also one without an area, so the DM can fix one. What places a Spell takes
 `WithArea<Spell>`, which `hasArea` and `placeableSpells` give, so the compiler refuses one without. Spells travel with Stat Blocks through
-converters (ADR-0028); one whose fields and text give no area is still skipped there (`NO_AREA`, until #488's third ticket).
+converters (ADR-0028) with their details, also one without an area; exported and imported again it is the same Spell.
+An import never changes what a Library Spell says: it fills in what that one leaves blank, or is added as its own entry (ADR-0041).
 
 The Library holds the base version of a spell; the PC's version is worked out from it and the Character Sheet (ADR-0041, later tickets of #488).
 
@@ -27,7 +28,10 @@ The Library holds the base version of a spell; the PC's version is worked out fr
 - `Spell` (extends a partial `FeatureEffect`): `id`, `name`, `level`, `castingTime`, `range`, `save`, `text`, `source`, `concentration`, `texture` (its own [Marker Texture](../effects/marker-texture.md); the
   built-in Darkness and Fog Cloud have one too: `SPELL_DEFAULTS`, `src/core/areaEffects.ts:196`, through `defaultSpellTexture`, `:202`).
   In the file it may also be a default put back, which `Spell` leaves out; `updateSpell` writes that only when the edit says so.
-- Library: `validateSpell`, `addSpell`, `updateSpell`, `importSpells`, `sameSpell`, `deleteSpell`.
+- Library: `validateSpell`, `addSpell`, `updateSpell`, `importSpells`, `deleteSpell`.
+- Filling in: `src/core/spellFill.ts`. `fillsIn(spell, from)` gives the details and text that `from` has and `spell` leaves blank (empty: nothing new), to put over
+  the Spell as written; `sameWhereBothSay` tells whether no detail that both have differs; `FILLABLE_NAMES` names them for the DM.
+- Import: `spellFromFacts` (`src/core/spellImport.ts`) makes a Spell of what a format's fields and text say; `importSpells` compares it with every Spell of its name.
 - Wording: `src/core/spellWording.ts` reads a casting time, range, save and duration in anyone's words (a sheet's "1 a", 5etools', Open5e's):
   `inAppWords` puts them in the app's, `sameDetail` tells whether two say the same (null: one is blank), `turnPartsOf` what of a turn it takes.
 - Search: `searchSpells` (fuzzy, Recent Spells first; of equal matches those with an area), `SpellFilters`, `spellTitle`; `spellKey`; Recent Spells
@@ -38,8 +42,8 @@ The Library holds the base version of a spell; the PC's version is worked out fr
   and hover card have it as it is (`libraryCard.ts`). Its `SpellLines` takes any words, and draws a sheet spell's in the Combat options too.
 - Built-ins: `SRD_SPELLS`, `spellCatalogue` (all, to list) and `placeableSpells` (those with an area, to place) in `src/core/areaEffects.ts`.
 
-Citations: `src/core/library.ts:91`, `:1017`, `:1053`, `:1069`, `:1099`, `:1109`; `src/core/spells.ts:8`, `:13`, `:19`, `:79`, `:99`;
-`src/core/areaEffects.ts:50`, `:53`, `:207`, `:229`, `:238`; `src/core/spellWording.ts:190`, `:199`, `:209`; `src/core/converters/converter.ts:32`; `src/core/sheetSpellMatch.ts:11`.
+Citations: `src/core/library.ts:91`, `:1019`, `:1055`, `:1071`, `:1113`, `:1154`; `src/core/spellFill.ts:10`, `:13`, `:21`; `src/core/spellImport.ts:65`; `src/core/spells.ts:8`, `:13`, `:19`, `:79`, `:99`;
+`src/core/areaEffects.ts:50`, `:53`, `:207`, `:229`, `:238`; `src/core/spellWording.ts:190`, `:199`, `:209`; `src/core/sheetSpellMatch.ts:11`.
 
 ## Connected to
 
@@ -52,8 +56,9 @@ Citations: `src/core/library.ts:91`, `:1017`, `:1053`, `:1069`, `:1099`, `:1109`
 ## If you change this
 
 - **Hits:** `src/renderer/src/dm/SpellCard.tsx`, `SpellDetails.tsx`, `libraryCard.ts`, `vaultSections.ts`, `LibraryFiltersPanel.tsx`, `SpellEditor.tsx`, `QuickSearch.tsx`, every converter's spell import and export,
-  `noteMatch.ts`, `spellSearch.ts`, `CombatSpells.tsx`, `src/core/spellDraft.ts`, `src/core/spellImport.ts`, `src/core/spells.test.ts`,
-  `src/core/librarySpells.test.ts`, `src/core/spellWording.test.ts`, `e2e/spellsWithoutArea.spec.ts`, `e2e/spellDetails.spec.ts`.
+  `noteMatch.ts`, `spellSearch.ts`, `CombatSpells.tsx`, `src/core/spellDraft.ts`, `src/core/spellImport.ts`, `src/core/spellFill.ts`, `src/core/spells.test.ts`,
+  `src/core/librarySpells.test.ts`, `src/core/spellWording.test.ts`, `src/core/converters/spellRoundTrip.test.ts`, `e2e/spellsWithoutArea.spec.ts`, `e2e/spellDetails.spec.ts`,
+  `e2e/spellImport.spec.ts`.
 - **Does not hit:** Effect Markers already placed, except that they follow its `texture`; deleting it leaves them theirs.
 
 ## Surfaces
