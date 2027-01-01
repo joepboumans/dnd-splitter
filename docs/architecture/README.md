@@ -278,13 +278,14 @@ flowchart LR
   changed --> broadcast
   broadcast --> models
   models -->|"model:dm (onDmModel)"| receive
-  models -->|"model:player (onPlayerModel, null = black)"| receive
+  models -->|"model:player (onPlayerModel, null = black), with its number"| receive
   models -->|"app:status (onStatus)"| receive
   handlers -->|"app:theme (onTheme), Table View window only:<br/>before its first model and at every change"| receive
   receive --> ui
   receive --> playerUi
   invoke -->|"app:ready"| handlers
   invoke -->|"app:map-drawn, from the DM View: its first frame with every<br/>Map Piece of the open Map (#510); only npm run measure:start uses it"| handlers
+  invoke -->|"model:player-drawn, from the Table View window: it has drawn the model<br/>with this number (#514); the window appears with the last one"| handlers
   handlers -->|"on ready: broadcast"| broadcast
 
   handlers -->|"map:image, token:image, condition:icon, marker:texture, handout:image"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>Session.markerTextureBytes()<br/>Session.handoutImageBytes()<br/>BytesResponse"]
@@ -466,8 +467,8 @@ sequenceDiagram
   Store-->>Main: bytes or nothing
   Main->>Session: Session.load(bytes) when present
   Main->>Library: takeInProject(session.libraryItems()) when a file was reopened (ADR-0025, ADR-0036): adds the Custom Conditions, Stat Blocks and lair actions the Library lacks in one write, holds clashes
-  Main->>Main: register IPC, create DM window, openTray(), placeTableViewWindow()
-  Note over Player: The Table View window starts Hidden.<br/>Nothing is shown until the DM opens it.
+  Main->>Main: register IPC, create DM window, openTray(), tableViewWindow.place()
+  Note over Player: The Table View window starts Hidden.<br/>Nothing is shown until the DM opens it (see Displays).
   DM->>Main: app:ready as soon as the page is there, while Pixi still starts, so the Map's images load meanwhile (#513)
   Main-->>DM: broadcast(): model:dm and app:status
   Main-->>DM: library:intake when the open added items or found clashes
@@ -559,28 +560,37 @@ sequenceDiagram
   DM->>Main: invoke chooseTableDisplay(displayId or null)
   Main->>Main: save playerDisplayId in settings.json
   alt Table View window is shown
-    Main->>Windows: openTableViewWindow(display or null)
-    Main-->>Player: new window loads player.html
+    Main->>Windows: close the window, make a new one on that display or Windowed, as below
   else Table View window is hidden
     Main->>Main: remember display choice, syncDisplayResolution()
   end
   Main-->>DM: broadcast(): app:status and model:dm
 
   DM->>Main: invoke showTableViewWindow()
-  Main->>Main: tableViewWindowShown = true
+  Main->>Main: TableViewWindow.show(): shown = true
   Main->>Display: choose the picked display, else Windowed
-  Main->>Windows: fullscreen on Table Display, or a normal window
+  Main->>Windows: make it, still invisible: fullscreen on Table Display, or a normal window
+  Main-->>Player: load player.html
   Main->>Session: syncDisplayResolution() when the physical display is known
   Main-->>DM: broadcast(): app:status
 
-  Player->>Main: app:ready
+  Player->>Main: app:ready as soon as the page is there, while Pixi still starts
   Main-->>Player: app:theme (the Theme in use, before the model)
-  Main-->>Player: model:player (black until the first Send)
+  Main-->>Player: model:player (black until the first Send), numbered; again for what is Sent meanwhile
+  Player->>Player: load the Map's images, then draw everything at once in its place, without waiting for a frame:<br/>an invisible window gets one a second
+  Player->>Main: model:player-drawn with the number (at once for black)
+  alt it is the last one sent
+    Main->>Windows: have the page hand over what it drew, then the window appears (#514)
+    Main-->>Player: true: from now on changes ease, glide and fade
+  else a newer one is on its way
+    Main-->>Player: false: the page tells again once that one is drawn
+  end
+  Note over Main,Windows: Without word from the page the window appears after 4.5 s<br/>with what there is: the Backdrop where an image did not come.
 
   Note over DM,Player: Hiding and fullscreen escape
   DM->>Main: invoke hideTableViewWindow()
-  Main->>Windows: destroy the Table View window
-  Main->>Main: tableViewWindowShown = false, needsDisplayPick = false
+  Main->>Windows: destroy the Table View window, also one that is still invisible
+  Main->>Main: shown = false, needsDisplayPick = false
   Main-->>DM: broadcast(): app:status
 
   Note over Player: Escape on a Fullscreen Table View window
@@ -591,7 +601,7 @@ sequenceDiagram
   Note over Main,Display: Display hot-plug and resolution changes
   Display->>Main: display-added / display-removed / display-metrics-changed
   alt Table Display needs deciding or disappeared
-    Main->>Main: placeTableViewWindow()
+    Main->>Main: TableViewWindow.place()
   else Windowed Table View window stays where the DM put it
     Main->>Session: syncDisplayResolution()
     Main-->>DM: broadcast()
@@ -605,6 +615,10 @@ sequenceDiagram
 The Table Display is the saved display if still connected, else the only extra display, else the DM is asked once
 they want the Table View window up, else Windowed. Resolution is the panel's real pixels (scaled bounds times
 `scaleFactor`).
+
+The Table View window is **Hidden**, **shown but invisible** while its page loads and draws, or **visible**. `shown` in `tableViewWindow.ts` and the
+DM View's Show and Hide are about what the DM chose, so they don't wait for the window. What the DM does counts at once, also while it is invisible:
+Hide means it never appears, and what is Sent is in its first picture.
 
 ### Assets
 

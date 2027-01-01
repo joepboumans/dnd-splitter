@@ -124,8 +124,8 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
 - **A window of another size**: `resizeDm` also waits until the DM View's panels are in place. Its page has the new width a moment before
   the frame that moves them, and a box measured in between is of a page nobody sees.
-- **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window with
-  its first model.
+- **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window once players
+  see it, with what was Sent (#514).
 - **An animation**: move the clock it follows instead of waiting it out, with `growthClock`, `textureClock`, `mistClock` and
   `ringClock` (Concentration rings) in `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real
   wait where a test is about nothing happening.
