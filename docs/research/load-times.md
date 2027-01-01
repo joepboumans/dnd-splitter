@@ -114,11 +114,11 @@ turns, with no other build or test running; a round in which one did run was thr
   lines. Only the order and the names the bundler makes up differ.
 - **`npm run dev` prepares the DM View's modules while Electron starts** (`prepareDmView`). Vite's own setting for it, `server.warmup`,
   was as quick with a filled cache, but made a start with an empty one 0.3 s slower (5.63 → 5.96 s, each of 4 rounds). It begins while Vite
-  still searches the code for packages to bundle, and both need the same thread: that search took 2.5 s instead of 0.6. So now it waits
+  still searches the code for packages to bundle, and both need the same thread: that search took 2.5 to 2.9 s instead of 0.6 to 0.7. So now it waits
   for the search to end. The cache is also empty after a start from another worktree with the same `node_modules`, as they share it.
 - **Hot reload is as quick as before**: a stylesheet shows after about 50 ms, a component after 140 to 230.
 - Tried and left out: preparing every file of the DM View by name, not just the first, which was slower than that in each of 6 rounds
-  (other work ran beside part of them).
+  (an earlier run, in which other work may have run beside it).
 
 ## Summary
 
