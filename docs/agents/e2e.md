@@ -147,6 +147,8 @@ Any other failure is real.
   v1.5.0 and 6 of 16 after #502: always 52 pixels at 1300×700 that change after the first picture, cause unknown
 - `turnOrderStrip.spec.ts`: "the cards lie on the pixels of the screen…, at 150%", on Windows with 4 apps at once 16 of 36 runs before #514
   and 21 of 36 after: always at its first step, "5 cards on the left edge". It may look before the Strip has moved to that edge; not checked
+- `tableViewAppears.spec.ts`: "the Table View window appears Fullscreen with its Map and Fog on it…", once on Windows with 4 apps at once (#518): the app
+  hung until the test's 60 seconds were over. 42 other runs of it passed, and 34 of 34 before #518; cause unknown
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and
