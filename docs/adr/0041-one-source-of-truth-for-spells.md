@@ -19,6 +19,8 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
   still places what it did; on one without an area it opens the Spell.
 - A Library Spell still replaces the built-in one of its name, also when it has no area. So whatever writes a Library Spell for a
   built-in one gives it that one's area. Of several Library Spells of one name, a Stat Block's Spellcasting places the first with an area.
+- A detail in the file that the app can't use, such as `"level": "3rd"`, is left out and the Spell kept: 1.5.0 kept every field it did not know, so an older
+  Library may have any field of these names. It stays in the file.
 - `schemaVersion` stays 1. App 1.5.0 was tried on such a file: it leaves out a Spell without an area and says so in the
   note of skipped entries, and it keeps that Spell, and the new fields of the others, in every way it writes the file.
 

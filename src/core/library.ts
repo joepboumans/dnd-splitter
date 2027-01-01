@@ -163,7 +163,7 @@ export function parseLibrary(json: string): ParsedLibrary {
   const lenient = (entry: unknown, index: number) => readStatBlock(entry, (message) => notes.push({ index, label: entryLabel(entry, index), message }))
   const { entries: statBlocks, errors: skipped } = readEntries(root.statBlocks, lenient, 'Stat Block')
   const errors = [...skipped, ...notes.filter((n) => !skipped.some((e) => e.index === n.index))].sort((a, b) => a.index - b.index)
-  const { entries: spells, errors: spellErrors } = readEntries(root.spells ?? [], readSpell, 'Spell')
+  const { entries: spells, errors: spellErrors } = readEntries(root.spells ?? [], readWrittenSpell, 'Spell')
   return { ok: true, statBlocks, errors, spells, spellErrors }
 }
 
@@ -306,18 +306,24 @@ function readDamageAndDuration({ damageType, duration }: Record<string, unknown>
 
 /** What text a Spell's details are, with an example for when one is not. */
 const WORDED_DETAILS = { castingTime: '1 action', range: '120 ft', save: 'Dex' } as const
+/** The details a Spell got with ADR-0041; a file from before may have any field of such a name. */
+const SPELL_DETAIL_FIELDS = ['level', ...(Object.keys(WORDED_DETAILS) as (keyof typeof WORDED_DETAILS)[])] as const
+
+/** What is wrong with one of a Spell's details; null for a good or a blank one. */
+function detailProblem(field: (typeof SPELL_DETAIL_FIELDS)[number], value: unknown): string | null {
+  if (value === undefined) return null
+  if (field === 'level') return isWhole(value) && value >= 0 && value <= 9 ? null : '"level" must be a whole number from 0 (a cantrip) to 9'
+  return typeof value === 'string' ? null : `"${field}" must be text, such as "${WORDED_DETAILS[field]}"`
+}
+
+/** The details of a Spell in the file that the app can't use. */
+const unusableDetails = (entry: Record<string, unknown>) => SPELL_DETAIL_FIELDS.filter((field) => detailProblem(field, entry[field]))
 
 /** A Spell's level, casting time, range and save, or what is wrong with one. A blank one is left out. */
-function readSpellDetails(entry: Record<string, unknown>): Pick<Spell, 'level' | keyof typeof WORDED_DETAILS> | string {
-  const { level } = entry
-  if (level !== undefined && !(isWhole(level) && level >= 0 && level <= 9)) return '"level" must be a whole number from 0 (a cantrip) to 9'
-  const details: ReturnType<typeof readSpellDetails> = level !== undefined ? { level } : {}
-  for (const key of Object.keys(WORDED_DETAILS) as (keyof typeof WORDED_DETAILS)[]) {
-    const value = entry[key]
-    if (value !== undefined && typeof value !== 'string') return `"${key}" must be text, such as "${WORDED_DETAILS[key]}"`
-    if (value?.trim()) details[key] = value
-  }
-  return details
+function readSpellDetails(entry: Record<string, unknown>): Pick<Spell, (typeof SPELL_DETAIL_FIELDS)[number]> | string {
+  const wrong = unusableDetails(entry).map((field) => detailProblem(field, entry[field]))
+  if (wrong[0]) return wrong[0]
+  return Object.fromEntries(SPELL_DETAIL_FIELDS.map((field) => [field, entry[field]]).filter(([, value]) => value !== undefined && String(value).trim()))
 }
 
 /** The Spell, or what is wrong with it. */
@@ -348,6 +354,14 @@ function readSpell(entry: unknown): Spell | string {
     ...(concentration !== undefined ? { concentration } : {}),
     ...(texture ? { texture } : {}),
   }
+}
+
+/**
+ * A Spell in a file, or what is wrong with it. A detail the app can't use is left out and the Spell kept, as an older app did with any field of
+ * that name. It stays in the file, so this says nothing of it.
+ */
+function readWrittenSpell(entry: unknown): Spell | string {
+  return readSpell(isRecord(entry) ? { ...entry, ...Object.fromEntries(unusableDetails(entry).map((field) => [field, undefined])) } : entry)
 }
 
 /**
@@ -1014,7 +1028,7 @@ export function deleteStatBlock(json: string, id: string): string {
 // nothing is written. Two Library Spells share a name (ignoring case) only when their sources differ (#124), so the
 // Spell search can tell them apart by source.
 
-const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'level', ...Object.keys(WORDED_DETAILS), 'text', 'source', 'concentration', 'texture']
+const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', ...SPELL_DETAIL_FIELDS, 'text', 'source', 'concentration', 'texture']
 
 /** Checks one Spell the way loading does: the Spell as the app reads it, or what is wrong with it. */
 export function validateSpell(entry: unknown): Spell | string {
@@ -1026,16 +1040,15 @@ function spellList(root: LibraryRoot): unknown[] {
   return root.spells as unknown[]
 }
 
-/** The Spell as the app reads it, or throws when it is invalid. */
-function soundSpell(entry: unknown): Spell {
-  const checked = readSpell(entry)
+/** What reading a Spell gave, or throws when it is invalid. */
+function soundSpell(checked: Spell | string): Spell {
   if (typeof checked === 'string') throw new Error(checked)
   return checked
 }
 
 /** The checked Spell, or throws when it is invalid or another Library Spell (not `exceptId`) has its name and source. */
 function checkedSpell(spells: unknown[], entry: Record<string, unknown>, exceptId?: string): Spell {
-  const checked = soundSpell(entry)
+  const checked = soundSpell(readSpell(entry))
   const key = spellKey(checked.name)
   const clash = spells.find((e) => {
     const name = entryField(e, 'name')
@@ -1055,6 +1068,10 @@ function indexOfSpell(spells: unknown[], id: string): number {
 const unknownSpellFields = (entry: unknown) =>
   isRecord(entry) ? Object.fromEntries(Object.entries(entry).filter(([key]) => !SPELL_FIELDS.includes(key))) : {}
 
+/** The details of a Spell in the file that the app can't use and that `spell` doesn't say, as they are written. */
+const unusableLeft = (entry: unknown, spell: Spell) =>
+  isRecord(entry) ? Object.fromEntries(unusableDetails(entry).filter((field) => spell[field] === undefined).map((field) => [field, entry[field]])) : {}
+
 /**
  * Adds a Spell to the end of the Library's `spells` list, with an id made from its name (`mist`, `mist-2`…). Returns
  * the new file text and the id. Throws when the Spell is invalid or another Library Spell has its name.
@@ -1072,7 +1089,7 @@ export function addSpell(json: string, fields: unknown): { json: string; id: str
 
 /**
  * Replaces a Spell with what the editor holds. Its id stays, a schema field the edit leaves out is removed, and
- * fields outside the schema are kept. Only `PUT_BACK` takes its `texture` off, for good (#447): an edit that leaves it
+ * fields outside the schema are kept, as is a detail the app can't use, which the editor does not show. Only `PUT_BACK` takes its `texture` off, for good (#447): an edit that leaves it
  * out does not change it. Throws, writing nothing, when the edit is invalid or its name is taken.
  */
 export function updateSpell(json: string, id: string, edited: unknown): string {
@@ -1083,7 +1100,7 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
   const checked = checkedSpell(spells, { ...edited, id }, id)
   const { texture: old } = spells[index] as { texture?: unknown }
   const texture = isPutBack(edited.texture) ? PUT_BACK : edited.texture === undefined ? old : checked.texture
-  spells[index] = { ...checked, ...(texture ? { texture } : {}), ...unknownSpellFields(spells[index]) }
+  spells[index] = { ...checked, ...(texture ? { texture } : {}), ...unusableLeft(spells[index], checked), ...unknownSpellFields(spells[index]) }
   return serialise(root)
 }
 
@@ -1121,7 +1138,7 @@ export function importSpells(json: string, entries: unknown[]): { json: string; 
   const root = editableRoot(json)
   const spells = spellList(root)
   const known = spells.flatMap((entry, at) => {
-    const spell = readSpell(entry)
+    const spell = readWrittenSpell(entry)
     return typeof spell === 'string' ? [] : [{ spell, at }]
   })
   const byName = groupBy(known, ({ spell }) => spellKey(spell.name))
@@ -1131,7 +1148,7 @@ export function importSpells(json: string, entries: unknown[]): { json: string; 
     if (!isRecord(entry)) return { kind: 'rejected', message: 'Must be an object' }
     const name = typeof entry.name === 'string' ? entry.name.trim() : entry.name
     const id = freeId(typeof name === 'string' ? idFromName(name) : 'spell', ids)
-    const checked = readSpell({ ...entry, id, name })
+    const checked = readWrittenSpell({ ...entry, id, name })
     if (typeof checked === 'string') return { kind: 'rejected', message: checked }
     const key = spellKey(checked.name)
     const named = byName.get(key) ?? []
@@ -1180,7 +1197,7 @@ export function changeSpells(json: string, changes: SpellChange[]): { json: stri
     return id
   }
   const inPlaceOf = ({ id: _id, kind: _kind, ...builtIn }: (typeof SRD_SPELLS)[number], source: string | undefined): string => {
-    const made = spells.map(readSpell).find((spell): spell is Spell => typeof spell !== 'string' && spellKey(spell.name) === spellKey(builtIn.name))
+    const made = spells.map(readWrittenSpell).find((spell): spell is Spell => typeof spell !== 'string' && spellKey(spell.name) === spellKey(builtIn.name))
     return made?.id ?? add({ ...builtIn, source })
   }
   const ids = changes.map((change) => {
@@ -1190,7 +1207,7 @@ export function changeSpells(json: string, changes: SpellChange[]): { json: stri
     const id = builtIn ? inPlaceOf(builtIn, told.source) : change.id
     const index = indexOfSpell(spells, id)
     // Its name and Source stay, so another Spell with both, which a file import can leave, is no reason to refuse.
-    const spell = soundSpell(spells[index])
+    const spell = soundSpell(readWrittenSpell(spells[index]))
     const { concentration, ...details } = kind === 'replace' ? inAppWords(told) : {}
     const { concentration: before, ...written } = spells[index] as Record<string, unknown>
     spells[index] = {
@@ -1199,7 +1216,7 @@ export function changeSpells(json: string, changes: SpellChange[]): { json: stri
       ...details,
       ...fillsIn({ ...spell, ...details, ...(concentration !== undefined && { concentration }) }, told),
     }
-    soundSpell(spells[index])
+    soundSpell(readWrittenSpell(spells[index]))
     return id
   })
   return { json: serialise(root), ids }

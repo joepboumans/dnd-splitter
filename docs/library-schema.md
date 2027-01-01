@@ -125,7 +125,9 @@ show the Source "SRD 5.1 (built-in)". Editing a built-in Spell there adds a Libr
 | `source` | no | Where it came from, book first, such as `"XPHB · p. 274"` or `"SRD 5.2 · CC-BY-4.0, via Open5e"` (ADR-0028); left out for the DM's own. The Spell search matches it too. |
 
 `castingTime`, `range`, `save` and `duration` are free text, which the app writes in the words above. It reads other wordings of the same, such as
-`"120 feet"`, when it compares Spells.
+`"120 feet"`, when it compares Spells. A `level`, `castingTime`, `range` or `save` it can't use, such as `"3rd"` as a level, is left out of the Spell
+without a note, for a file from before these fields may have any field of that name. It stays in the file until an edit, an import or a Character
+Sheet gives that detail.
 
 The fields of the area, `damageType` and `duration` are those of a feature's `effect`; the rest are a Spell's own. The details and a Spell
 without an area were added without a schema version change: app 1.5.0 and older leave out a Spell without an area and list it as skipped,

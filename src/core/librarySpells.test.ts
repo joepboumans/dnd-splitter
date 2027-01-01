@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fivetools } from './converters/fivetools'
 import { importOpen5eRecords } from './converters/open5e'
-import { addSpell, deleteSpell, importSpells, parseLibrary, updateSpell, validateSpell } from './library'
+import { addSpell, changeSpells, deleteSpell, importSpells, parseLibrary, updateSpell, validateSpell } from './library'
 
 const library = (extra: object) => JSON.stringify({ schemaVersion: 1, statBlocks: [], ...extra })
 
@@ -490,6 +490,38 @@ describe("a Spell's details and an area it may not have (#488)", () => {
     ['save', true],
   ])('refuses a %s of %j, naming the field', (field, value) => {
     expect(validateSpell({ ...guidance, [field]: value })).toMatch(new RegExp(`"${field}"`))
+  })
+
+  describe('with a field of that name from before the app knew it, by hand', () => {
+    const old = { id: 'darts', name: 'Ember Darts', shape: 'cone', size: 15, level: '3rd', castingTime: 1, range: 60, save: true, page: 12 }
+    const usable = { id: 'darts', name: 'Ember Darts', shape: 'cone', size: 15 }
+
+    it('keeps the Spell, as app 1.5.0 did, without what it can\u2019t use', () => {
+      const parsed = parseLibrary(library({ spells: [old, { ...guidance, level: 12 }] }))
+      const { level: _level, ...rest } = guidance
+      expect(parsed).toMatchObject({ ok: true, spells: [usable, rest], spellErrors: [] })
+    })
+
+    it('leaves the field in the file, whatever is done with the Spell, until something says that detail', () => {
+      const json = library({ spells: [old] })
+      const inFile = (after: string) => JSON.parse(after).spells[0]
+      const { id: _id, ...fields } = usable
+      expect(inFile(updateSpell(json, 'darts', { ...fields, size: 30 }))).toEqual({ ...old, size: 30 })
+      expect(inFile(updateSpell(json, 'darts', { ...fields, level: 3, range: 'Self' }))).toEqual({ ...old, level: 3, range: 'Self' })
+      expect(inFile(addSpell(json, { name: 'Other', shape: 'cone', size: 5 }).json)).toEqual(old)
+
+      const told = { ...fields, range: '60 ft', text: 'Embers fly.' }
+      const imported = importSpells(json, [told])
+      expect(imported.outcomes).toEqual([{ kind: 'filledIn', id: 'darts', filled: ['range', 'text'] }])
+      expect(inFile(imported.json)).toEqual({ ...old, range: '60 ft', text: 'Embers fly.' })
+      for (const kind of ['fillIn', 'replace'] as const) expect(inFile(changeSpells(json, [{ kind, id: 'darts', told: { name: 'Ember Darts', range: '60 ft', text: 'Embers fly.' } }]).json)).toEqual({ ...old, range: '60 ft', text: 'Embers fly.' })
+    })
+
+    it('brings it in from a file without them too', () => {
+      const { json, outcomes } = importSpells(library({}), [old])
+      expect(outcomes).toMatchObject([{ kind: 'added', id: 'ember-darts' }])
+      expect(spellsOf(json)).toEqual([{ ...usable, id: 'ember-darts', page: 12 }])
+    })
   })
 
   it('reads a blank casting time, range or save as none', () => {
