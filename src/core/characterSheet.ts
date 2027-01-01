@@ -203,10 +203,11 @@ export function attackLine({ toHit, damage, damageType, range }: SheetAttack): s
   return [hit, [damage, damageType].filter(Boolean).join(' '), range].filter(Boolean).join(' · ')
 }
 
-/** Spells by level, cantrips first and an unknown level last. */
-export function byLevel<T extends Pick<SheetSpell, 'level'>>(spells: T[]): { level: number | null; spells: T[] }[] {
-  const levels = [...new Set(spells.map((s) => s.level))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity))
-  return levels.map((level) => ({ level, spells: spells.filter((s) => s.level === level) }))
+/** Spells by the level the PC has them at, cantrips first and an unknown level last. */
+export function byLevel<T extends { details: { level?: number } }>(spells: T[]): { level: number | null; spells: T[] }[] {
+  const levelOf = ({ details }: T) => details.level ?? null
+  const levels = [...new Set(spells.map(levelOf))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity))
+  return levels.map((level) => ({ level, spells: spells.filter((s) => levelOf(s) === level) }))
 }
 
 /** At the end of a name, with at most one pair inside: "(1d10+2)", "[max (3)]". */

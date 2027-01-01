@@ -1,6 +1,7 @@
 // Which sections of the Turn box are open (#390). Pure: `useTurnFolds` in the DM View holds it, above the Turn box, so it
 // outlives what takes the Turn box's place.
 import { combatOptions } from './combatOptions'
+import type { Spell } from './library'
 import type { TurnBox, TurnBoxSection } from './turnBox'
 
 /** The sections that fold to a bar; Actions are always open. */
@@ -20,16 +21,16 @@ export const foldedAtFirst: TurnFolds = { opened: [], turn: null, forTurn: null 
 /** One turn of one Combatant: another key each Round. */
 export const turnKey = (turn: TurnBox): string => `${turn.round}:${turn.active.id}`
 
-/** The folds at `turn`, null outside Combat: at a turn change its own section opens, and the last turn's folds again. */
-export function turnFolds(folds: TurnFolds, turn: TurnBox | null): TurnFolds {
+/** The folds at `turn`, null outside Combat: at a turn change its own section opens, and the last turn's folds again. `librarySpells` are for a PC's Combat options. */
+export function turnFolds(folds: TurnFolds, turn: TurnBox | null, librarySpells: readonly Spell[]): TurnFolds {
   const key = turn && turnKey(turn)
-  return key === folds.turn ? folds : { ...folds, turn: key, forTurn: turn && openForTurn(turn) }
+  return key === folds.turn ? folds : { ...folds, turn: key, forTurn: turn && openForTurn(turn, librarySpells) }
 }
 
 /** Lair on the Lair's turn; Legendary where the active Combatant has no Actions or Combat options of its own to show. */
-function openForTurn({ active, pc, sections }: TurnBox): FoldingSection | null {
+function openForTurn({ active, pc, sections }: TurnBox, librarySpells: readonly Spell[]): FoldingSection | null {
   if (active.kind === 'lair') return 'Lair'
-  const ownActions = sections.some((s) => s.title === 'Actions') || (!!pc?.sheet && combatOptions(pc.sheet, pc.tracking) !== null)
+  const ownActions = sections.some((s) => s.title === 'Actions') || (!!pc?.sheet && combatOptions(pc.sheet, librarySpells, pc.tracking) !== null)
   return ownActions ? null : 'Legendary'
 }
 

@@ -23,6 +23,7 @@ import { RestButtons } from './RestButtons'
 import { StatBlockView } from './StatBlockView'
 import { UnsentTag } from './UnsentTag'
 import { useBusy } from './useBusy'
+import { useOpenSpell } from './useOpenSpell'
 import type { SheetFolds } from './useSheetFolds'
 import { useTokenImageUrl } from './useTokenImageUrl'
 
@@ -242,6 +243,7 @@ function PcCharacterSheet({ pc, dispatch, importSheet, onOpenSheet, sheetFolds }
   const change = useSheetChange(pc)
   const changed = change === 'changed'
   const [busy, run] = useBusy()
+  const { close, ...openSpell } = useOpenSpell(pc)
   const pick = () => run(() => importSheet(() => api.importCharacterSheet(pc.id)))
   if (!sheet) {
     return (
@@ -285,6 +287,7 @@ function PcCharacterSheet({ pc, dispatch, importSheet, onOpenSheet, sheetFolds }
         pcName={pc.name}
         sheet={sheet}
         tracking={pc.tracking}
+        openSpell={{ ...openSpell, onEsc: close }}
         details={{ folds: sheetFolds, onPrepare: (spell, prepared) => void dispatch({ type: 'setSpellPrepared', pcId: pc.id, spell, prepared }) }}
       />
     </div>

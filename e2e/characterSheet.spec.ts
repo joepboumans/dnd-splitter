@@ -142,7 +142,7 @@ test('a sheet imported from a PC’s Details shows the whole Character Sheet the
     const spells = sheet.getByRole('region', { name: 'Spells' })
     await expect(spells.getByRole('list', { name: 'Spell slots' })).toHaveCount(0)
     expect(await spells.locator('h5').allTextContents()).toEqual(['Cantrips', 'Always prepared', 'Race'])
-    await expect(spells).toContainText('Guidance, Sacred Flame')
+    await expect(spells.getByRole('group', { name: 'Cantrips' }).first().getByRole('listitem')).toHaveText(['Guidance', 'Sacred Flame'])
     const folded = spells.locator('details')
     await expect(folded.locator('summary')).toHaveText('Can prepare (4) · 0 ticked')
     await expect(folded.getByText('Spirit Guardians')).toBeHidden()
@@ -184,11 +184,11 @@ test('a sheet imported from a PC’s Details shows the whole Character Sheet the
       await dm.screenshot({ path: `${shots}/character-sheet-window.png` })
     }
 
-    // Read-only but for the ticks of the spells to prepare, beside its six bars, and Undo takes it off again.
+    // Nothing in it changes the PC but the ticks of the spells to prepare, and Undo takes it off again.
     await expect(sheet.locator('input, textarea')).toHaveCount(0)
-    await expect(sheet.locator('button:not(.fold-bar)')).toHaveCount(4)
+    await expect(sheet.locator('button:not(.fold-bar, .cs-spell-columns .name)')).toHaveCount(4)
     await expect(sheet.locator('.fold-bar')).toHaveCount(6)
-    await expect(folded.getByRole('button')).toHaveCount(4)
+    await expect(folded.getByRole('button', { name: / prepared$/ })).toHaveCount(4)
     await dm.keyboard.press('Control+z')
     await expect(sheet).toHaveCount(0)
     await expect(selectedDetails(dm).getByRole('button', { name: 'Import sheet…' })).toBeVisible()
@@ -315,7 +315,7 @@ test('a caster’s spells are small buttons by level under their casting time, a
     await expect(part('Other features').getByRole('listitem')).toHaveText(['Mendingback after dawn'])
     // Silence is only in the sheet's memory, without a casting time.
     const missing = options.getByRole('status')
-    await expect(missing).toHaveText('1 spell is missing here: the sheet gives no casting time for it. See Spells in the Character Sheet.')
+    await expect(missing).toHaveText('1 spell is missing here: neither the sheet nor the Library gives a casting time for it. See Spells in the Character Sheet.')
     // The whole list stays in the sheet below.
     const list = await openSheetSection(dm, 'Spells')
     for (const name of ['Mending', 'Identify (R)', 'Tiny Hut (R)', 'Planar Binding', 'Silence', 'Hold Person', 'Counterspell']) await expect(list).toContainText(name)
@@ -349,7 +349,7 @@ test('a caster’s spells are small buttons by level under their casting time, a
       await holdPerson.click()
       await expect(holdPerson).toHaveAttribute('aria-expanded', 'true')
       expect(await details.locator('dl > div').evaluateAll((all) => all.map((line) => [line.querySelector('dt')!.textContent, line.querySelector('dd')!.textContent]))).toEqual([
-        ['Casting time', '1 a'], ['Range', '60 ft'], ['Save', 'Wis'], ['Duration', 'Conc, 1 min'],
+        ['Casting time', '1 action'], ['Range', '60 ft'], ['Save', 'Wis'], ['Duration', 'Up to 1 minute · Concentration'],
       ])
       await expect(details).toContainText('1 humanoid save or Paralyzed; +1 crea/SL')
       const [open, last, next] = [await box(details), await box(level.getByRole('button', { name: 'Suggestion' })), await box(part('Actions').getByRole('group', { name: '3rd level spells' }))]
@@ -668,7 +668,7 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     const part = (name: string) => options.getByRole('region', { name, exact: true })
     const list = (await openSheetSection(dm, 'Spells')).locator('details')
     const summary = list.locator('summary')
-    const tick = (name: string) => list.getByRole('button', { name, exact: true })
+    const tick = (name: string) => list.getByRole('button', { name: `${name} prepared`, exact: true })
     await expect(summary).toHaveText('Can prepare (60) · 0 ticked')
     await summary.click()
     expect(await list.getByRole('group').evaluateAll((all) => all.map((level) => [level.getAttribute('aria-label'), level.querySelectorAll('li').length]))).toEqual([
@@ -714,14 +714,13 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     await expect(aid).toHaveCSS('background-color', await themeColour(dm, 'accent'))
     await expect(aid).toHaveCSS('color', await themeColour(dm, 'accent-ink'))
     await expect(summary).toHaveText('Can prepare (60) · 1 ticked')
-    // A click on the name ticks too.
-    await rows.filter({ hasText: 'Healing Word' }).first().locator('.name').click()
+    await tick('Healing Word').click()
     await expect(part('Bonus actions').getByRole('button', { name: 'Healing Word' })).toHaveCount(1)
     if (shots) await dm.screenshot({ path: `${shots}/prepared-ticks-360.png` })
 
     // One that takes too long for a fight says so beside its name, ticked or not, and is nowhere above.
     const long = rows.filter({ hasText: 'Prayer of Healing' })
-    await expect(long).toHaveText('Prayer of Healing10 min: not in the Combat options')
+    await expect(long).toHaveText('Prayer of Healing10 minutes: not in the Combat options')
     await expect(list.getByText('not in the Combat options')).toHaveCount(1)
     await expect(long.locator('.muted')).toHaveCSS('color', await themeColour(dm, 'muted'))
     await tick('Prayer of Healing').click()
@@ -794,7 +793,7 @@ test('a sheet imported before a spell had a key lists what the PC can prepare wi
     await expect(list.locator('summary')).toHaveText('Can prepare (4)')
     await list.locator('summary').click()
     await expect(list.getByText('Shield of Faith')).toBeVisible()
-    await expect(list.getByRole('button')).toHaveCount(0)
+    await expect(list.locator('[aria-pressed]')).toHaveCount(0)
     await expect(optionsOf(dm).getByRole('status')).toContainText('Re-import fills in the rest')
     await expectTidy(list, list.getByRole('listitem'))
   }))

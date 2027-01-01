@@ -63,10 +63,10 @@ test('Open sheet opens the whole Character Sheet, unfolded and read-only, in a w
     // Its buttons stand at the right end of the title bar.
     expect(right(at) - right(await box(host.getByRole('button', { name: 'Close', exact: true })))).toBeLessThan(16)
 
-    // All of it in one read, with what the Details show in the Combat options instead, and nothing to open or click.
+    // All of it in one read, with what the Details show in the Combat options instead, and nothing to click but its spells.
     const parts = ['Abilities and saves', 'Attacks', 'Actions', 'Reactions', 'Limited use', 'Skills', 'Class features', 'Feats', 'Spells']
     expect(await sheet.getByRole('region').evaluateAll((all) => all.map((r) => r.getAttribute('aria-label')))).toEqual(parts)
-    await expect(sheet.locator('button, input, textarea, details, [aria-expanded]')).toHaveCount(0)
+    await expect(sheet.locator('button:not(.cs-spell-columns .name), input, textarea, details')).toHaveCount(0)
     const part = (name: string) => sheet.getByRole('region', { name, exact: true })
     await expect(sheet.locator('.cs-stats')).toContainText('AC18')
     await expect(part('Abilities and saves').getByRole('row')).toHaveCount(7)
@@ -118,7 +118,7 @@ test('the window follows its PC: a Re-import and the spells the DM ticks show in
     await expect(sheetIn(dm).getByRole('img', { name: 'prepared' })).toHaveCount(0)
     await openSheetSection(dm, 'Spells')
     await sheetSection(dm, 'Spells').locator('summary').click()
-    await sheetSection(dm, 'Spells').getByRole('button', { name: 'Spirit Guardians' }).click()
+    await sheetSection(dm, 'Spells').getByRole('button', { name: 'Spirit Guardians prepared' }).click()
     const guardians = sheetIn(dm).getByRole('listitem').filter({ hasText: 'Spirit Guardians' })
     const mark = guardians.getByRole('img', { name: 'prepared' })
     await expect(mark).toBeVisible()

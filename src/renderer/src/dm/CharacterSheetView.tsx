@@ -1,14 +1,18 @@
 // A PC's Character Sheet (#277) as the DM reads it, laid out like a Stat Block. In the Details: read-only but for the ticks of
 // its prepared spells, with sections that fold to bars (#393), and without what the Combat options above it show
-// (CombatOptionsView.tsx). In an Item window: all of it, unfolded and only to read (#402).
-import type { ReactNode } from 'react'
-import { attackLine, byLevel, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup, type SheetSpells } from '../../../core/characterSheet'
+// (CombatOptionsView.tsx). In an Item window: all of it, unfolded and only to read (#402). In both a click on a spell opens it (#488).
+import { useContext, useMemo, type ReactNode } from 'react'
+import { attackLine, SPELL_GROUPS, type CharacterSheet, type SheetSpell, type SheetSpellGroup } from '../../../core/characterSheet'
 import { chargesLeft, chargesLine, featureCharges } from '../../../core/combatOptions'
 import { formatBonus } from '../../../core/library'
+import { pcSpells } from '../../../core/pcSpells'
 import { chargesOf, type SheetTracking } from '../../../core/sheetTracking'
 import { CanPrepare, canPrepareTitle, type CanPrepareProps } from './CanPrepare'
-import { BLANK, levelLabel, levelTitle, ReimportNotice, Section, SpellSlots } from './characterSheetParts'
+import { BLANK, ReimportNotice, Section, SpellSlots } from './characterSheetParts'
 import { FoldBar } from './FoldBar'
+import { LibrarySpellsContext } from './placeEffect'
+import { SpellNames, type ListedSpell, type OpenSpell } from './SpellNames'
+import { useKept } from './useKept'
 import type { SheetFold, SheetFolds } from './useSheetFolds'
 
 const GROUP_TITLES: Record<SheetSpellGroup, string> = {
@@ -26,8 +30,18 @@ const bonus = (value: number | null) => (value === null ? BLANK : formatBonus(va
 /** What the DM can do with it in the Details. */
 type InDetails = { folds: SheetFolds } & Pick<CanPrepareProps, 'onPrepare'>
 
-export function CharacterSheetView({ pcName, sheet, tracking, details }: { pcName: string; sheet: CharacterSheet; tracking?: SheetTracking; /** Left out in an Item window, which shows all of it. */ details?: InDetails }) {
-  const { header: h, abilities, skills, attacks, classFeatures, feats, spells } = sheet.data
+interface CharacterSheetProps {
+  pcName: string
+  sheet: CharacterSheet
+  tracking?: SheetTracking
+  /** Which of its spells is open. */
+  openSpell: OpenSpell
+  /** Left out in an Item window, which shows all of it. */
+  details?: InDetails
+}
+
+export function CharacterSheetView({ pcName, sheet, tracking, openSpell, details }: CharacterSheetProps) {
+  const { header: h, abilities, skills, attacks, classFeatures, feats } = sheet.data
   const folds = details?.folds
   const stats: [string, string][] = [
     ['AC', plain(h.ac)],
@@ -112,7 +126,7 @@ export function CharacterSheetView({ pcName, sheet, tracking, details }: { pcNam
           ))}
         </SheetSection>
       )}
-      {details ? <Spells spells={spells} prepared={tracking?.prepared ?? []} {...details} /> : <AllSpells sheet={sheet} tracking={tracking} />}
+      <Spells sheet={sheet} tracking={tracking} open={openSpell} details={details} />
       {sheet.unreadFields.length > 0 && (
         <SheetSection title="Not read" count={sheet.unreadFields.length} folds={folds}>
           <p className="muted small">These fields of the PDF are missing or hold something unexpected (N is any number). Look them up on the sheet itself.</p>
@@ -199,75 +213,61 @@ function Entry({ name, note, text }: { name: string; note: string | null; text: 
   )
 }
 
-/** What the PC always has, by why it has it. */
-const knownGroups = ({ known }: SheetSpells) => SPELL_GROUPS.map((group) => ({ group, spells: known.filter((s) => s.group === group) })).filter(({ spells }) => spells.length)
+/** The spells of a sheet as its PC casts them, worked out again only when they, the Library or the DM's answers about them change. */
+function useListedSpells({ data }: CharacterSheet, tracking?: SheetTracking): { known: ListedSpell[]; canPrepare: ListedSpell[] } {
+  const librarySpells = useContext(LibrarySpellsContext)
+  const [spells, spellAnswers] = [useKept(data.spells), useKept(tracking?.spellAnswers)]
+  return useMemo(() => {
+    const versionOf = pcSpells({ data: { spells } }, librarySpells, { spellAnswers })
+    const listed = (rows: SheetSpell[], where: string) => rows.map((row, i): ListedSpell => ({ ...versionOf(row), key: row.key, place: `${where} ${i}` }))
+    return { known: listed(spells.known, 'known').map((spell, i) => ({ ...spell, group: spells.known[i].group })), canPrepare: listed(spells.canPrepare, 'to prepare') }
+  }, [spells, librarySpells, spellAnswers])
+}
 
-/** What the PC always has, then what a prepared caster picks from, folded. */
-function Spells({ spells, folds, ...ticks }: { spells: SheetSpells } & InDetails & Pick<CanPrepareProps, 'prepared'>) {
-  const { known, canPrepare } = spells
-  if (!known.length && !canPrepare.length) return null
+/**
+ * What the PC always has, by why it has it, then what a prepared caster picks from: every spell by name, in columns, so that a long list stays
+ * readable at any width. In an Item window the spell slots left come first, and the prepared ones are marked; in the Details the DM ticks those.
+ */
+function Spells({ sheet, tracking, open, details }: Pick<CharacterSheetProps, 'sheet' | 'tracking' | 'details'> & { open: OpenSpell }) {
+  const { known, canPrepare } = useListedSpells(sheet, tracking)
+  const { slots } = sheet.data.spells
+  if (!known.length && !canPrepare.length && (details || !slots.length)) return null
+  const prepared = tracking?.prepared ?? []
   return (
-    <SheetSection title="Spells" count={known.length + canPrepare.length} folds={folds}>
-      {knownGroups(spells).map(({ group, spells }) => (
-        <div key={group}>
-          <h5>{GROUP_TITLES[group]}</h5>
-          <SpellLevels spells={spells} levels={group !== 'cantrip'} />
-        </div>
-      ))}
-      {canPrepare.length > 0 && <CanPrepare spells={canPrepare} open={folds.isOpen('Can prepare')} onFold={() => folds.toggle('Can prepare')} {...ticks} />}
+    <SheetSection title="Spells" count={known.length + canPrepare.length} folds={details?.folds}>
+      {!details && (
+        <SpellSlots title="Spell slots left" slots={slots}>
+          {(slot) => {
+            const count = chargesOf(sheet.data, tracking, slot)
+            return count ? chargesLeft(count) : slot.total
+          }}
+        </SpellSlots>
+      )}
+      {SPELL_GROUPS.map((group) => ({ group, spells: known.filter((s) => s.group === group) })).map(
+        ({ group, spells }) =>
+          spells.length > 0 && (
+            <SpellGroup key={group} title={GROUP_TITLES[group]}>
+              <SpellNames spells={spells} levels={group !== 'cantrip'} open={open} />
+            </SpellGroup>
+          ),
+      )}
+      {canPrepare.length > 0 &&
+        (details ? (
+          <CanPrepare spells={canPrepare} prepared={prepared} onPrepare={details.onPrepare} openSpell={open} open={details.folds.isOpen('Can prepare')} onFold={() => details.folds.toggle('Can prepare')} />
+        ) : (
+          <SpellGroup title={canPrepareTitle(canPrepare, prepared)}>
+            <SpellNames spells={canPrepare} levels open={open} before={({ key }) => <Mark label={key !== null && prepared.includes(key) ? 'prepared' : null} />} />
+          </SpellGroup>
+        ))}
     </SheetSection>
   )
 }
 
-/** One line per spell level, lowest first and unknown last. */
-function SpellLevels({ spells, levels }: { spells: SheetSpell[]; levels: boolean }) {
-  return byLevel(spells).map(({ level, spells }) => (
-    <p key={level} className="cs-spells">
-      {levels && <span className="muted">{levelLabel(level)} </span>}
-      {spells.map((s) => s.name).join(', ')}
-    </p>
-  ))
-}
-
-/** The spell slots left, then every spell in columns, the prepared ones marked: a long list stays readable in a window of any width. */
-function AllSpells({ sheet: { data }, tracking }: { sheet: CharacterSheet; tracking?: SheetTracking }) {
-  const { slots, known, canPrepare } = data.spells
-  if (!slots.length && !known.length && !canPrepare.length) return null
-  const prepared = tracking?.prepared ?? []
-  return (
-    <OpenSection title="Spells">
-      <SpellSlots title="Spell slots left" slots={slots}>
-        {(slot) => {
-          const count = chargesOf(data, tracking, slot)
-          return count ? chargesLeft(count) : slot.total
-        }}
-      </SpellSlots>
-      {knownGroups(data.spells).map(({ group, spells }) => (
-        <SpellColumns key={group} title={GROUP_TITLES[group]} spells={spells} levels={group !== 'cantrip'} />
-      ))}
-      {canPrepare.length > 0 && <SpellColumns title={canPrepareTitle(canPrepare, prepared)} spells={canPrepare} levels prepared={prepared} />}
-    </OpenSection>
-  )
-}
-
-/** Spells under a title, by level, in as many columns as fit. */
-function SpellColumns({ title, spells, levels, prepared }: { title: string; spells: SheetSpell[]; levels: boolean; /** Left out where nothing is prepared: then there is no room for its mark. */ prepared?: string[] }) {
+function SpellGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="cs-spell-group">
       <h5>{title}</h5>
-      {byLevel(spells).map(({ level, spells }) => (
-        <div key={level} role="group" aria-label={levelTitle(level)}>
-          {levels && <span className="muted">{levelLabel(level)}</span>}
-          <ul className="cs-spell-columns">
-            {spells.map(({ name, key }, i) => (
-              <li key={i}>
-                {prepared && <Mark label={key !== null && prepared.includes(key) ? 'prepared' : null} />}
-                <span className="name">{name}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      {children}
     </div>
   )
 }
