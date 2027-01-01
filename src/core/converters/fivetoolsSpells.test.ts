@@ -45,6 +45,8 @@ const shield = {
   name: 'Shield',
   source: 'XPHB',
   page: 316,
+  level: 1,
+  time: [{ number: 1, unit: 'reaction', condition: 'which you take when you are hit by an attack' }],
   range: { type: 'point', distance: { type: 'self' } },
   duration: [{ type: 'timed', duration: { type: 'round', amount: 1 } }],
   entries: ['An imperceptible barrier of magical force protects you.'],
@@ -63,6 +65,9 @@ describe('5etools Spell import (#124)', () => {
     expect(entry).toMatchObject({ index: 0, label: 'Fireball', kind: 'spell' })
     expect(entry!.spell).toEqual({
       name: 'Fireball',
+      level: 3,
+      castingTime: '1 action',
+      range: '150 ft',
       shape: 'sphere',
       size: 20,
       damageType: 'fire',
@@ -82,9 +87,59 @@ describe('5etools Spell import (#124)', () => {
     expect(entry!.spell).toMatchObject({ shape: 'line', size: 60, width: 5, damageType: 'cold', duration: 'Up to 1 minute', concentration: true })
   })
 
-  it('skips a spell without an area, saying so', () => {
+  it('reads a spell without an area, with its details (#488)', () => {
     const [entry] = spellsOf(JSON.stringify({ spell: [shield] }))
-    expect(entry).toEqual({ index: 0, label: 'Shield', kind: 'spell', skipped: 'No area', notes: [] })
+    expect(entry).toEqual({
+      index: 0,
+      label: 'Shield',
+      kind: 'spell',
+      notes: [],
+      spell: { name: 'Shield', level: 1, castingTime: '1 reaction, which you take when you are hit by an attack', range: 'Self', duration: '1 round', text: shield.entries[0], source: 'XPHB · p. 316' },
+    })
+  })
+
+  describe('reads the details in the words of the app (#488)', () => {
+    const read = (fields: object) => spellsOf(JSON.stringify({ spell: [{ ...shield, ...fields }] }))[0]!.spell
+
+    it.each([
+      [[{ number: 1, unit: 'bonus' }], '1 bonus action'],
+      [[{ number: 10, unit: 'minute' }], '10 minutes'],
+      [[{ number: 1, unit: 'action' }, { number: 8, unit: 'hour' }], '1 action or 8 hours'],
+      [[{ number: 1, unit: 'reaction', condition: 'when you see {@creature goblin|MM|a goblin}' }], '1 reaction, when you see a goblin'],
+      [[{ number: 1, unit: 'special', condition: 'while you sleep' }], 'while you sleep'],
+      [[{ unit: 'action' }], '1 action'],
+      [[], undefined],
+      ['soon', undefined],
+      [[null, { number: 1 }], undefined],
+    ])('the casting time %j', (time, words) => {
+      expect(read({ time })?.castingTime).toBe(words)
+    })
+
+    it.each([
+      [{ type: 'point', distance: { type: 'touch' } }, 'Touch'],
+      [{ type: 'point', distance: { type: 'sight' } }, 'Sight'],
+      [{ type: 'point', distance: { type: 'unlimited' } }, 'Unlimited'],
+      [{ type: 'point', distance: { type: 'miles', amount: 1 } }, '1 mile'],
+      [{ type: 'point', distance: { type: 'miles', amount: 500 } }, '500 miles'],
+      [{ type: 'special' }, 'Special'],
+      [{ type: 'cone', distance: { type: 'feet', amount: 15 } }, 'Self (15-ft cone)'],
+      [{ type: 'radius', distance: { type: 'miles', amount: 5 } }, 'Self (5-mile radius)'],
+      [{ type: 'emanation', distance: { type: 'feet', amount: 30 } }, 'Self (30-ft radius)'],
+      [{ type: 'point', distance: {} }, undefined],
+      [{ type: 'point' }, undefined],
+      ['far', undefined],
+    ])('the range %j', (range, words) => {
+      expect(read({ range })?.range).toBe(words)
+    })
+
+    it('the abilities it is a save of, and no level it cannot have', () => {
+      expect(read({ savingThrow: ['dexterity'] })?.save).toBe('Dex')
+      expect(read({ savingThrow: ['strength', 'dexterity'] })?.save).toBe('Str/Dex')
+      expect(read({ savingThrow: [] })?.save).toBeUndefined()
+      expect(read({ level: 0 })?.level).toBe(0)
+      expect(read({ level: 10 })?.level).toBeUndefined()
+      expect(read({ level: 'third' })?.level).toBeUndefined()
+    })
   })
 
   it('reads monsters and spells from one file, numbering the spells after the monsters', () => {
@@ -114,7 +169,7 @@ describe('5etools Spell import (#124)', () => {
     ])
   })
 
-  it('writes Spells into a "spell" list, keeping the area in areaTags, and a self-centred range or the area words first', () => {
+  it('writes Spells into a "spell" list, with the shape in areaTags and the area in words first when its range does not hold it', () => {
     const exported = fivetools.exportFile(
       [],
       [
@@ -138,13 +193,62 @@ describe('5etools Spell import (#124)', () => {
       {
         name: 'Bolt',
         source: 'DnDSplitter',
-        range: { type: 'line', distance: { type: 'feet', amount: 60 } },
+        range: { type: 'special' },
         areaTags: ['L'],
         duration: [{ type: 'instant' }],
-        entries: [],
+        entries: ['60-foot line that is 10 feet wide'],
       },
     ])
-    expect(exported.notes).toEqual([{ label: 'Bolt', message: '5etools has no field for its 10 ft line width, and its text does not give it, so it comes back 5 ft wide' }])
+    expect(exported.notes).toEqual([])
+  })
+
+  it('writes the details as 5etools has them (#488)', () => {
+    const write = (fields: object) => {
+      const { text, notes } = fivetools.exportFile([], [{ id: 'x', name: 'X', ...fields }])
+      return { spell: JSON.parse(text).spell[0], notes }
+    }
+    expect(write({ level: 3, castingTime: '1 action', range: '150 ft', save: 'Dex', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous', text: 'Boom.' }).spell).toEqual({
+      name: 'X',
+      source: 'DnDSplitter',
+      level: 3,
+      time: [{ number: 1, unit: 'action' }],
+      range: { type: 'point', distance: { type: 'feet', amount: 150 } },
+      areaTags: ['S'],
+      damageInflict: ['fire'],
+      savingThrow: ['dexterity'],
+      duration: [{ type: 'instant' }],
+      entries: ['20-foot-radius sphere', 'Boom.'],
+    })
+    const details = (fields: object) => {
+      const { time, range, duration } = write(fields).spell
+      return { time, range, duration: duration[0] }
+    }
+    expect(details({ castingTime: '1 bonus action', range: 'Touch', duration: 'Up to 10 minutes', concentration: true })).toEqual({
+      time: [{ number: 1, unit: 'bonus' }],
+      range: { type: 'point', distance: { type: 'touch' } },
+      duration: { type: 'timed', duration: { type: 'minute', amount: 10 }, concentration: true },
+    })
+    // In any words the DM typed, and a cone from the caster as 5etools writes one.
+    expect(details({ castingTime: '1 rea, when you fall', range: 'S:15-ft cone', shape: 'cone', size: 15, duration: 'Conc, 1 h' })).toEqual({
+      time: [{ number: 1, unit: 'reaction', condition: 'when you fall' }],
+      range: { type: 'cone', distance: { type: 'feet', amount: 15 } },
+      duration: { type: 'timed', duration: { type: 'hour', amount: 1 }, concentration: true },
+    })
+    expect(details({ castingTime: '1 action or 8 hours', range: '5,280 ft' })).toMatchObject({ time: [{ number: 1, unit: 'action' }, { number: 8, unit: 'hour' }], range: { type: 'point', distance: { type: 'feet', amount: 5280 } } })
+    expect(details({ castingTime: 'while you sleep', range: 'As far as you see', duration: 'Until dawn' })).toEqual({
+      time: [{ number: 1, unit: 'special', condition: 'while you sleep' }],
+      range: { type: 'special', distance: { type: 'As far as you see' } },
+      duration: { type: 'special', condition: 'Until dawn' },
+    })
+    expect(write({ save: 'Varies' })).toEqual({
+      spell: { name: 'X', source: 'DnDSplitter', range: { type: 'special' }, duration: [{ type: 'instant' }], entries: [] },
+      notes: [{ label: 'X', message: '5etools has no field for its save "Varies", which is left out' }],
+    })
+  })
+
+  it('reads no range from a file an older version exported, which wrote none of them (#488)', () => {
+    const old = { name: 'Mist', source: 'DnDSplitter', range: { type: 'special' }, areaTags: ['S'], duration: [{ type: 'instant' }], entries: ['20-foot-radius sphere', 'Hides.'] }
+    expect(spellsOf(JSON.stringify({ spell: [old] }))[0]!.spell).toEqual({ name: 'Mist', shape: 'sphere', size: 20, duration: 'Instantaneous', text: 'Hides.' })
   })
 
   it('writes a point-centred Spell such as Fireball with a special range and its area as the first entry, and reads it back the same', () => {

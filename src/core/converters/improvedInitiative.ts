@@ -21,9 +21,10 @@ import {
   XP_BY_CR,
   type Spell,
 } from '../library'
-import { hasArea } from '../areaEffects'
-import { spellAreaWords, spellFromFacts } from '../spellImport'
-import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
+import { hasArea, isDamageType } from '../areaEffects'
+import { areaFromWords, misread, NO_AREA_WORDS, printedRange, saveAbilities, spellAreaWords, spellFromFacts, spellLevel, type SpellFacts } from '../spellImport'
+import { inAppWords } from '../spellWording'
+import type { ConvertedEntry, ConverterExport, ConverterImport, LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
 
@@ -246,20 +247,33 @@ function recordsIn(root: unknown): { creatures: unknown[]; spells: unknown[] } |
   return { creatures: byKey(CREATURE_KEY), spells: byKey(SPELL_KEY) }
 }
 
-/** The area line an export writes first in a spell's Description, such as "20-foot-radius sphere, fire damage"; only the damage of a Spell without an area. */
-function areaLine(spell: Pick<Spell, 'shape' | 'size' | 'width' | 'damageType'>): string {
-  return [hasArea(spell) && spellAreaWords(spell), spell.damageType && `${spell.damageType} damage`].filter(Boolean).join(', ')
+/** What the format has no field for and an export writes before a spell's text, in this order; a level only for a cantrip. */
+type Unfielded = Partial<Pick<Spell, 'level' | 'shape' | 'size' | 'width' | 'damageType' | 'save'>>
+
+/** The first paragraph an export writes in a spell's Description, such as "Cantrip, 20-foot-radius sphere, fire damage, Dex save"; '' when there is nothing to say. */
+function unfieldedLine(spell: Unfielded): string {
+  return [spell.level === 0 && 'Cantrip', hasArea(spell) && spellAreaWords(spell), spell.damageType && `${spell.damageType} damage`, saveAbilities(spell.save) && `${spell.save} save`]
+    .filter(Boolean)
+    .join(', ')
+}
+
+/** What a first paragraph says when an export wrote it; undefined for any other, which is text. */
+function readUnfieldedLine(line: string): Unfielded | undefined {
+  if (line === NO_AREA_WORDS) return {}
+  const [, cantrip, area, damageType, save] = /^(?:(Cantrip)(?:, |$))?(?:(\d[^,]*)(?:, |$))?(?:([a-z]+) damage(?:, |$))?(?:(.+) save)?$/.exec(line) ?? []
+  const said: Unfielded = { ...(cantrip ? { level: 0 } : {}), ...(area && areaFromWords(area)), ...(isDamageType(damageType) ? { damageType } : {}), ...(save ? { save } : {}) }
+  return line && unfieldedLine(said) === line ? said : undefined
 }
 
 /**
- * A spell's Description as the area facts and the text: an area line this converter wrote first is taken off the
- * text, so a Spell exported and imported again is the same Spell; any other Description is all text.
+ * A spell's Description as its text and what it says of the spell: a first paragraph an export wrote is taken off the text, so a
+ * Spell exported and imported again is the same Spell, and what that leaves out the Spell has none of. Any other Description is all text.
  */
-function descriptionOf(description: string): { text: string; facts: string } {
+function descriptionOf(description: string): Pick<SpellFacts, 'text' | 'area' | 'damageTypes' | 'level' | 'save'> {
   const [first, ...rest] = description.split('\n\n')
-  const fromFirst = first && spellFromFacts({ name: 'x', text: first })
-  if (fromFirst && areaLine(fromFirst) === first.trim()) return { text: rest.join('\n\n'), facts: first }
-  return { text: description, facts: description }
+  const said = readUnfieldedLine(first!.trim())
+  if (!said) return { text: description }
+  return { text: rest.join('\n\n'), area: hasArea(said) ? said : null, damageTypes: said.damageType ? [said.damageType] : null, level: said.level, save: said.save }
 }
 
 function importSpell(spell: unknown, index: number): ConvertedEntry {
@@ -268,21 +282,20 @@ function importSpell(spell: unknown, index: number): ConvertedEntry {
   if (!isRecord(spell)) return skip('Is not a spell object')
   const name = textOf(spell.Name)
   if (!name) return skip('Has no name')
-  const { text, facts } = descriptionOf(textOf(spell.Description) ?? '')
-  const area = spellFromFacts({ name, text: facts })
-  if (!area) return skip(NO_AREA)
+  const described = descriptionOf(textOf(spell.Description) ?? '')
   const duration = textOf(spell.Duration)
   const converted = spellFromFacts({
     name,
-    text,
     source: textOf(spell.Source),
-    area: { shape: area.shape, size: area.size },
-    damageTypes: area.damageType ? [area.damageType] : undefined,
+    castingTime: textOf(spell.CastingTime),
+    range: textOf(spell.Range),
     duration,
     // The format has no field for it, and its own spells say "Up to" only with it.
     concentration: !!duration && /^(concentration\b|up to\b)/i.test(duration),
-  })!
-  if (area.width !== undefined) converted.width = area.width
+    ...described,
+    // A new spell there is level 0 without a school, so that says nothing.
+    level: described.level ?? (spell.Level === 0 && !textOf(spell.School) ? undefined : spellLevel(spell.Level)),
+  })
   return { index, label, kind: 'spell', spell: converted, notes: [] }
 }
 
@@ -355,26 +368,32 @@ function exportCreature(s: StatBlock, notes: ConverterExport['notes']): Json {
 }
 
 /**
- * A Spell as an Improved Initiative spell (ADR-0028): it has no area or damage field, so both go into the first line of
- * the Description ("20-foot-radius sphere, fire damage"), and concentration into the Duration. Level, school and the
- * like are not in the Library and are written blank.
+ * A Spell as an Improved Initiative spell (ADR-0028), with the details it has (ADR-0041). It has no field for an area, damage type
+ * or save, so those go into the first paragraph of the Description ("20-foot-radius sphere, fire damage, Dex save"), and
+ * concentration into the Duration. It must have a level, 0 for none, so a cantrip says so there too. School and the like are
+ * not in the Library and are written blank.
  */
-function exportSpell(spell: Spell): Json {
-  const duration = (spell.duration ?? 'Instantaneous').trim()
+function exportSpell(spell: Spell, notes: ConverterExport['notes']): Json {
+  const { level, castingTime = '', range = '', save, duration = 'Instantaneous', concentration } = inAppWords(spell)
+  if (save && !saveAbilities(save)) notes.push({ label: spell.name, message: `Improved Initiative has no field for its save "${save}", which is left out` })
+  const text = spell.text ?? ''
+  const none = misread(spell)
+  // A text that would give it what it has not, or that looks like this line, comes after one that says so.
+  const line = unfieldedLine({ ...spell, level, save }) || (none.area || none.damageType || readUnfieldedLine(text.split('\n\n')[0]!.trim()) ? NO_AREA_WORDS : '')
   return {
     Id: spell.id,
     Version: EXPORT_VERSION,
     Name: spell.name,
     Path: '',
     Source: spell.source ?? '',
-    Level: 0,
+    Level: level ?? 0,
     School: '',
-    CastingTime: '',
-    Range: '',
+    CastingTime: castingTime,
+    Range: printedRange(range),
     Components: '',
-    Duration: spell.concentration ? `Concentration, ${duration.charAt(0).toLowerCase()}${duration.slice(1)}` : duration,
+    Duration: concentration ? `Concentration, ${duration.charAt(0).toLowerCase()}${duration.slice(1)}` : duration.replace(/^up to\s+/i, ''),
     Classes: [],
-    Description: [areaLine(spell), spell.text].filter(Boolean).join('\n\n'),
+    Description: [line, text].filter(Boolean).join('\n\n'),
     Ritual: false,
   }
 }
@@ -386,7 +405,7 @@ function exportFile(statBlocks: StatBlock[], spells: Spell[] = []): ConverterExp
   for (const s of statBlocks) root[`Creatures.${s.id}`] = exportCreature(s, notes)
   if (spells.length) {
     root.Spells = spells.map((s) => s.id)
-    for (const s of spells) root[`Spells.${s.id}`] = exportSpell(s)
+    for (const s of spells) root[`Spells.${s.id}`] = exportSpell(s, notes)
   }
   return { text: `${JSON.stringify(root, null, 2)}\n`, notes }
 }

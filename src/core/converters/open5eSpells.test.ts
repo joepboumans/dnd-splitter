@@ -10,7 +10,9 @@ const v2Fireball = {
   level: 3,
   school: { name: 'Evocation', key: 'evocation' },
   casting_time: 'action',
+  range_text: '150 feet',
   range: 150,
+  saving_throw_ability: 'dexterity',
   duration: 'instantaneous',
   concentration: false,
   shape_type: 'sphere',
@@ -83,6 +85,10 @@ describe('Open5e Spell import (#124)', () => {
       notes: [],
       spell: {
         name: 'Fireball',
+        level: 3,
+        castingTime: '1 action',
+        range: '150 ft',
+        save: 'Dex',
         shape: 'sphere',
         size: 20,
         damageType: 'fire',
@@ -98,8 +104,29 @@ describe('Open5e Spell import (#124)', () => {
     expect(entry!.spell).toMatchObject({ shape: 'cylinder', size: 5, duration: 'Up to 1 minute', concentration: true, source: 'SRD 5.1' })
   })
 
-  it('skips a spell without an area, saying so', () => {
-    expect(importOpen5eRecords([v2WallOfFire])).toEqual([{ index: 0, label: 'Wall of Fire', kind: 'spell', skipped: 'No area', notes: [] }])
+  it('reads a spell without an area, with its details (#488)', () => {
+    expect(importOpen5eRecords([v2WallOfFire])).toEqual([
+      {
+        index: 0,
+        label: 'Wall of Fire',
+        kind: 'spell',
+        notes: [],
+        spell: { name: 'Wall of Fire', castingTime: '1 action', damageType: 'fire', duration: 'Up to 1 minute', concentration: true, text: v2WallOfFire.desc, source: 'SRD 5.1' },
+      },
+    ])
+  })
+
+  it('reads the details in the words of the app, leaving out what a record does not say (#488)', () => {
+    const read = (fields: object) => importOpen5eRecords([{ ...v2WallOfFire, ...fields }])[0]!.spell!
+    const details = (fields: object) => {
+      const { level, castingTime, range, save } = read(fields)
+      return { level, castingTime, range, save }
+    }
+    expect(details({ level: 0, casting_time: 'bonus-action', range_text: 'Touch', range: 0, saving_throw_ability: '' })).toEqual({ level: 0, castingTime: '1 bonus action', range: 'Touch', save: undefined })
+    expect(details({ level: 9, casting_time: '10minutes', range_text: '1 mile', range: 5280, saving_throw_ability: 'wisdom' })).toEqual({ level: 9, castingTime: '10 minutes', range: '1 mile', save: 'Wis' })
+    expect(details({ casting_time: 'reaction', reaction_condition: 'which you take when you fall', range: 60, range_unit: 'feet' })).toEqual({ level: undefined, castingTime: '1 reaction, which you take when you fall', range: '60 ft', save: undefined })
+    expect(details({ level: null, casting_time: null, range_text: null, range: 0, saving_throw_ability: null })).toEqual({ level: undefined, castingTime: undefined, range: undefined, save: undefined })
+    expect(details({ level: 12, casting_time: 5, range_text: '', range: [], saving_throw_ability: {} })).toEqual({ level: undefined, castingTime: undefined, range: undefined, save: undefined })
   })
 
   it('gives a Line with no stated width 5 ft, and the damage type from the text when the list is empty', () => {
@@ -108,8 +135,17 @@ describe('Open5e Spell import (#124)', () => {
 
   it('reads v1 spells from the text, with their duration and concentration as written', () => {
     const [cone, bless] = importOpen5eRecords([v1ConeOfCold, v1Bless])
-    expect(cone!.spell).toEqual({ name: 'Cone of Cold', shape: 'cone', size: 60, damageType: 'cold', duration: 'Instantaneous', text: v1ConeOfCold.desc, source: 'SRD 5.1' })
-    expect(bless).toMatchObject({ label: 'Bless', kind: 'spell', skipped: 'No area' })
+    expect(cone!.spell).toEqual({ name: 'Cone of Cold', level: 5, castingTime: '1 action', range: 'Self', shape: 'cone', size: 60, damageType: 'cold', duration: 'Instantaneous', text: v1ConeOfCold.desc, source: 'SRD 5.1' })
+    expect(bless!.spell).toEqual({ name: 'Bless', level: 5, castingTime: '1 action', range: 'Self', duration: 'Up to 1 minute', concentration: true, text: v1Bless.desc, source: 'SRD 5.1' })
+  })
+
+  it('reads the level of a v1 spell from its number or its words (#488)', () => {
+    const level = (fields: object) => importOpen5eRecords([{ ...v1Bless, ...fields }])[0]!.spell!.level
+    expect(level({ level: '2nd-level', level_int: 2 })).toBe(2)
+    expect(level({ level: '3rd-level' })).toBe(3)
+    expect(level({ level: 'Cantrip' })).toBe(0)
+    expect(level({ level: 'Cantrip', level_int: 0 })).toBe(0)
+    expect(level({ level: '' })).toBeUndefined()
   })
 
   it('reads spells next to monsters in one file', () => {
@@ -135,8 +171,12 @@ describe('Open5e Spell import (#124)', () => {
         key: 'storm',
         name: 'Storm',
         desc: 'Crackles.',
+        level: null,
         higher_level: '',
+        range_text: '',
         casting_time: '',
+        reaction_condition: null,
+        saving_throw_ability: '',
         duration: '1 minute',
         concentration: true,
         shape_type: 'cylinder',
@@ -149,8 +189,12 @@ describe('Open5e Spell import (#124)', () => {
         key: 'mist',
         name: 'Mist',
         desc: '',
+        level: null,
         higher_level: '',
+        range_text: '',
         casting_time: '',
+        reaction_condition: null,
+        saving_throw_ability: '',
         duration: 'instantaneous',
         concentration: false,
         shape_type: 'cube',
@@ -160,6 +204,15 @@ describe('Open5e Spell import (#124)', () => {
         document: { name: '' },
       },
     ])
+  })
+
+  it('writes the details as Open5e v2 has them (#488)', () => {
+    const write = (fields: object) => JSON.parse(open5e.exportFile([], [{ id: 'x', name: 'X', ...fields }]).text).results[0]
+    expect(write({ level: 3, castingTime: '1 action', range: '150 ft', save: 'Dex' })).toMatchObject({ level: 3, casting_time: 'action', reaction_condition: null, range_text: '150 feet', saving_throw_ability: 'dexterity' })
+    expect(write({ level: 0, castingTime: '1 bonus action', range: 'Self (15-ft cone)', save: 'Str/Dex' })).toMatchObject({ level: 0, casting_time: 'bonus-action', range_text: 'Self (15-foot cone)', saving_throw_ability: 'strength/dexterity' })
+    expect(write({ castingTime: '1 rea, when you fall', range: 'Touch', duration: 'Conc, 1 h' })).toMatchObject({ casting_time: 'reaction', reaction_condition: 'when you fall', range_text: 'Touch', duration: '1 hour', concentration: true })
+    expect(write({ castingTime: '10 minutes', save: 'Varies' })).toMatchObject({ casting_time: '10minutes', saving_throw_ability: 'Varies' })
+    expect(write({ castingTime: '1 action or 8 hours' })).toMatchObject({ casting_time: '1 action or 8 hours' })
   })
 
   it('writes a Spell without an area with no shape or size (#488)', () => {
