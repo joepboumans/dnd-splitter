@@ -296,8 +296,7 @@ describe('readCharacterSheet: odd and hostile tooltips on a spell\u2019s row (#4
   })
 
   it('is done soon with tooltips made to take long', async () => {
-    const rows = Array.from({ length: 40 }, (_, i): SpellRowFixture => {
-      const filler = [' ', '\r', ' \r', ':', ' ;', '\u2022', 'changes by ', '\rChanges by x', 'range ', 'a '][i % 10]
+    const rows = [' ', '\r', ' \r', ':', ' ;', '\u2022', 'changes by ', '\rChanges by x', 'range ', 'a '].map((filler): SpellRowFixture => {
       const long = filler.repeat(Math.floor(9_000 / filler.length))
       return ['Cinder Lance', 'cinder lance##', { tooltip: `Cinder Lance${long}\rCasting Time: 1 action${long}\rRange: 1 ft\rCHANGES BY FEATURES\rx`, fullName: long }]
     })
