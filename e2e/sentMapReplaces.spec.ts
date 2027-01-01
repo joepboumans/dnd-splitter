@@ -1,11 +1,13 @@
-// A Map the DM Sends replaces the one on the table in one go (#516). What players see is read from every picture the Table View
-// window shows, from just before the Send until after the change.
+// A Map the DM Sends replaces the one on the table in one go (#516), and at once when it was loaded ahead (#517). What players see is
+// read from every picture the Table View window shows, from just before the Send until after the change.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { mapImageId } from '../src/core/contentId'
 import type { StatBlock } from '../src/core/library'
+import { IPC } from '../src/shared/api'
 import { followSends, showTableViewWindow, tableViewBrowserWindow, windowFor, withApp } from './electronApp'
-import { failMapImages, holdMapImages } from './heldImages'
+import { failMapImages, holdMapImages, imagesKept, tableViewAsks } from './heldImages'
 import { dispatch, hex, is, onScreen } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -248,9 +250,10 @@ test('a new Map Piece and the Tokens Sent with it appear together, and the Map g
 test('an image that never comes holds the picture for 5 seconds at most, and one that can’t be loaded not at all (#516)', () =>
   withApp(async (app, dm) => {
     const { player } = await withDungeonSent(app, dm)
+    // Held from before the Map opens, as it is loaded ahead (#517).
+    const letThrough = await holdMapImages(app)
     const tower = await addMap(dm, TOWER)
     const watched = await watchTable(app, player)
-    const letThrough = await holdMapImages(app)
     const start = await watched.clock()
     await dispatch(dm, { type: 'send' })
     // What the DM Sends meanwhile doesn't make players wait longer.
@@ -272,11 +275,96 @@ test('an image that never comes holds the picture for 5 seconds at most, and one
     await watched.until(SEEN.tower)
     expect(watched.seen().slice(2)).toEqual(['Fog, Fog, Backdrop, Token', SEEN.tower])
 
-    await addMap(dm, CAVE)
     await failMapImages(app)
+    await addMap(dm, CAVE)
     const failing = await watched.clock()
     await dispatch(dm, { type: 'send' })
     await watched.until('Fog, Fog, Backdrop, Token')
     expect(watched.seen().slice(4)).toEqual(['Fog, Fog, Backdrop, Token'])
     expect(watched.pictures()[4].at - failing).toBeLessThan(2000)
+  }))
+
+/** A Map Piece of 5 x 10 Squares on any Grid, in the Cave's colour. */
+const CELLAR = { name: 'Cellar', rgb: CAVE.rgb, width: 350, height: 700 }
+const size = ({ width, height }: Pick<SentMap, 'width' | 'height'>) => `${width}x${height}`
+const imageOf = ({ width, height, rgb }: Pick<SentMap, 'width' | 'height' | 'rgb'>) => ({ imageId: mapImageId(new Uint8Array(solidPng(width, height, rgb))), mime: 'image/png' })
+
+/** Returns all that main tells the Table View window from now on, each thing once: the values by channel. */
+async function toldTableView(app: ElectronApplication) {
+  const told = await (await tableViewBrowserWindow(app)).evaluateHandle((w) => {
+    const told: Record<string, string[]> = {}
+    const { webContents } = w!
+    const send = webContents.send.bind(webContents)
+    webContents.send = (channel: string, ...values: unknown[]) => {
+      const known = (told[channel] ??= [])
+      const value = JSON.stringify(values)
+      if (!known.includes(value)) known.push(value)
+      send(channel, ...values)
+    }
+    return told
+  })
+  return async () => Object.fromEntries(Object.entries(await told.jsonValue()).map(([channel, values]) => [channel, values.map((v) => JSON.parse(v) as unknown[])]))
+}
+
+test('the open Map is loaded ahead, which players see nothing of, so a Send shows it without loading anything (#517)', () =>
+  withApp(async (app, dm) => {
+    const { player } = await withDungeonSent(app, dm)
+    const watched = await watchTable(app, player)
+    await watched.until(SEEN.dungeon)
+    const seenBefore = watched.seen()
+    const kept = await imagesKept(player)
+    const before = await player.evaluate(() => window.__playerModel)
+    const told = await toldTableView(app)
+
+    // Of several Maps opened in a row it keeps only the last.
+    const tower = await addMap(dm, TOWER)
+    await expect.poll(kept).toEqual([size(TOWER)])
+    const cave = await addMap(dm, CAVE)
+    await expect.poll(kept).toEqual([size(CAVE)])
+    await dispatch(dm, { type: 'openMap', mapId: tower.mapId })
+    await expect.poll(kept).toEqual([size(TOWER)])
+    const cellar = await add(dm, 'addMapPiece', CELLAR)
+    await dispatch(dm, { type: 'moveMapPiece', mapPieceId: cellar, col: TOWER.middle[0] + 1, row: TOWER.middle[1] - 6 })
+    await expect.poll(kept).toEqual([size(TOWER), size(CELLAR)])
+
+    // All the window was told of them: which images to load. What players see stayed the same.
+    const { [IPC.loadAhead]: images, [IPC.playerModel]: models, ...rest } = await told()
+    expect(images).toEqual([[[imageOf(TOWER)]], [[imageOf(CAVE)]], [[imageOf(TOWER), imageOf(CELLAR)]]])
+    for (const [model] of models) expect(model).toEqual(before)
+    expect(rest).toEqual({})
+    expect(watched.seen()).toEqual(seenBefore)
+
+    // Nothing more can be loaded from here on, and nothing has to be.
+    const letThrough = await holdMapImages(app)
+    await dispatch(dm, { type: 'send' })
+    await watched.until('Fog, Fog, Cave, Token')
+    expect(watched.seen()).toEqual([...seenBefore, 'Fog, Fog, Cave, Token'])
+    await save(app, 'a Map that was loaded ahead')
+
+    await letThrough(9)
+    await dispatch(dm, { type: 'openMap', mapId: cave.mapId })
+    await expect.poll(kept).toEqual([size(TOWER), size(CELLAR), size(CAVE)])
+    await dm.evaluate(() => window.dndSplitter.newProject())
+    await expect.poll(kept).toEqual([])
+  }))
+
+test('while the window is Hidden nothing is loaded ahead, and once it opens its own Map comes first and then the open one (#517)', () =>
+  withApp(async (app, dm) => {
+    await withDungeonSent(app, dm)
+    await dm.evaluate(() => window.dndSplitter.hideTableViewWindow())
+    const letThrough = await holdMapImages(app)
+    const asked = await tableViewAsks(app)
+    await addMap(dm, TOWER)
+    await letThrough(1)
+    await dm.waitForTimeout(A_MOMENT)
+    expect(await asked()).toEqual([])
+
+    await showTableViewWindow(dm)
+    const [dungeon, tower] = [DUNGEON, TOWER].map((map) => imageOf(map).imageId)
+    await expect.poll(asked).toEqual([dungeon])
+    await dm.waitForTimeout(A_MOMENT)
+    expect(await asked()).toEqual([dungeon])
+    await letThrough(2)
+    await windowFor(app, 'player.html')
+    await expect.poll(asked).toEqual([dungeon, tower])
   }))

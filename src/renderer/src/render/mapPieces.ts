@@ -1,11 +1,8 @@
-import { Container, Graphics, Sprite, type Texture } from 'pixi.js'
-import type { MapInfo, MapPieceView } from '../../../core/types'
+import { Container, Graphics, Sprite, type Renderer, type Texture } from 'pixi.js'
+import type { MapInfo, MapPieceImage, MapPieceView } from '../../../core/types'
 import type { MapImage } from '../../../shared/api'
 import { api } from '../api'
 import { loadMapTexture } from './mapImage'
-
-/** What it takes to load a Map Piece's image: any `MapPieceView` has it. */
-export type MapPieceImage = Pick<MapPieceView, 'imageId' | 'mime'>
 
 /** A Map Piece image of the open Project, fetched from the main process (see `Session.mapImageBytes`). */
 async function fetchMapImage({ imageId, mime }: MapPieceImage): Promise<MapImage> {
@@ -33,6 +30,7 @@ export class MapPieceLayer {
   private drawnKey = ''
   /** Who waits for `loaded`. */
   private waiting: { images: MapPieceImage[]; resolve: () => void }[] = []
+  private renderer: Renderer | null = null
 
   /** `onImage` is told after an image came in and the layer has drawn itself with it. */
   constructor(private readonly onImage: () => void = () => {}) {
@@ -62,6 +60,15 @@ export class MapPieceLayer {
     this.keptIds = new Set(images.map((i) => i.imageId))
     for (const image of images) this.texture(image)
     this.freeUnused()
+  }
+
+  /**
+   * Puts every image in graphics memory as soon as it is here, and not in the first frame that draws it, which would take the longer for
+   * it (#517).
+   */
+  uploadWith(renderer: Renderer) {
+    this.renderer = renderer
+    for (const { texture } of this.textures.values()) if (texture) renderer.texture.initSource(texture.source)
   }
 
   /** Whether any of these images is still on its way: not one that is here, can't be loaded, or was freed or never asked for. */
@@ -118,8 +125,9 @@ export class MapPieceLayer {
       .then(loadMapTexture)
       .then(
         (texture) => {
-          if (this.textures.get(imageId) !== entry) return texture.destroy(true)
+          if (this.textures.get(imageId) !== entry) return free(texture)
           entry.texture = texture
+          this.renderer?.texture.initSource(texture.source)
           if (this.drawnIds().has(imageId)) {
             this.draw(this.last.map, this.last.backdrop, true)
             this.onImage()
@@ -143,11 +151,18 @@ export class MapPieceLayer {
     const drawn = this.drawnIds()
     for (const [imageId, entry] of this.textures) {
       if (drawn.has(imageId) || this.keptIds.has(imageId)) continue
-      entry.texture?.destroy(true)
+      if (entry.texture) free(entry.texture)
       this.textures.delete(imageId)
     }
     this.tellWaiting()
   }
+}
+
+/** Gives back an image's graphics memory, and that of the decoded image itself, for which the browser would take its time. */
+function free(texture: Texture) {
+  const image: ImageBitmap = texture.source.resource
+  texture.destroy(true)
+  image.close()
 }
 
 /** One request for a Map Piece image: its texture once loaded. */

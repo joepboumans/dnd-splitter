@@ -376,7 +376,10 @@ export class MapView {
     const image = this.pieces.image(imageId)
     // Freed meanwhile, as another Map was opened: asked for again once it is back.
     if (!image) return void this.pixelsAskedFor.delete(imageId)
-    void api.dispatch({ type: 'provideMapPixels', imageId, pixels: await readMapPixels(image) })
+    const pixels = await readMapPixels(image).catch(() => null)
+    // Or freed while it was read.
+    if (!pixels) return void this.pixelsAskedFor.delete(imageId)
+    void api.dispatch({ type: 'provideMapPixels', imageId, pixels })
   }
 
   /** Switches to a fresh Tool; whatever the old one had in progress is dropped. */

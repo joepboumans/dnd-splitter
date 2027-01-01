@@ -5,7 +5,7 @@ import { CONDITION_ICON_SIZE } from '../../../core/conditions'
 import { PING_MS, pointClearOfFog } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
 import { bareOfFogPastMapEdge, circleClearOfFog, type ClearGround, type RevealedArea } from '../../../core/tokens'
-import type { PlayerTokenView, TableViewWindowModel, Point, Rect } from '../../../core/types'
+import type { MapPieceImage, PlayerTokenView, TableViewWindowModel, Point, Rect } from '../../../core/types'
 import { currentTheme, mapColours } from '../../../shared/theme'
 import { api } from '../api'
 import { anyRotation, grownExtent } from '../render/extent'
@@ -15,7 +15,7 @@ import { drawGrid } from '../render/grid'
 import { setMapColours } from '../render/mapColours'
 import { StillLayer } from '../render/stillLayer'
 import { mapFontsReady } from '../render/mapFonts'
-import { MapPieceLayer, type MapPieceImage } from '../render/mapPieces'
+import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
@@ -43,6 +43,7 @@ declare global {
 const IMAGES_LIMIT_MS = 5000
 
 const imagesOf = (model: TableViewWindowModel | null): MapPieceImage[] => model?.map?.pieces ?? []
+const sameImages = (a: MapPieceImage[], b: MapPieceImage[]) => a.map((i) => i.imageId).join() === b.map((i) => i.imageId).join()
 
 /** Resolves with `done`, or after `ms` without it. */
 function atMost(ms: number, done: Promise<void>): Promise<void> {
@@ -60,7 +61,10 @@ async function start() {
 
   /** What main sent last, with its number. Until the scene is there only the Map's images are loaded for it (#513). */
   let latest: { model: TableViewWindowModel | null; number: number } | null = null
-  let take = () => pieces.load(imagesOf(latest!.model))
+  let take = () => {
+    // Players see black already: then a Map that is Sent is the open one, whose images `loadAhead` sees to.
+    if (!visible) load(imagesOf(latest!.model))
+  }
   let recolour = () => {}
   let sceneMade = () => {}
   const scene = new Promise<void>((done) => (sceneMade = done))
@@ -68,6 +72,22 @@ async function start() {
   /** Whether players see the window. Until they do nothing moves or fades, so that they first see what was Sent last in its place (#514). */
   let visible = false
   let telling = false
+  /** The images players wait for before the Map Sent last replaces the one on the table (#516): those it has and that one has not. */
+  let awaited: MapPieceImage[] = []
+  /** Those of the Map the DM has open (#517). */
+  let ahead: MapPieceImage[] = []
+  /** What `pieces` was last asked to load. */
+  let asked: MapPieceImage[] | null = null
+
+  function load(images: MapPieceImage[]) {
+    asked = images
+    pieces.load(images)
+  }
+
+  /** Loads the open Map's images and frees what neither it nor the Map on the table uses. What players wait for goes first. */
+  function loadAhead() {
+    if (visible && !awaited.length && asked !== ahead) load(ahead)
+  }
 
   /** Resolves once the images of the Map Sent last are here or can't be loaded, also when another one is Sent meanwhile. */
   async function imagesLoaded(): Promise<void> {
@@ -89,6 +109,7 @@ async function start() {
     const { number } = latest!
     visible = await api.playerModelDrawn(number)
     telling = false
+    loadAhead()
     if (number !== latest!.number) return appear()
   }
 
@@ -97,6 +118,11 @@ async function start() {
     latest = { model, number }
     take()
     void appear()
+  })
+  api.onLoadAhead((images) => {
+    if (sameImages(images, ahead)) return
+    ahead = images
+    loadAhead()
   })
   // Only the colours change: what moves or fades goes on.
   api.onTheme((theme) => {
@@ -115,6 +141,7 @@ async function start() {
   })
   await fonts
   stage.appendChild(app.canvas)
+  pieces.uploadWith(app.renderer)
 
   const world = new Container()
   const grid = new Graphics()
@@ -290,10 +317,10 @@ async function start() {
     world.visible = !!model
     drawStrip()
     handouts.draw(model?.map ? model.handouts : [])
-    if (!model) return
-    const map = model.map
+    const map = model?.map ?? null
     // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).
-    pieces.draw(map, model.backdropColour)
+    pieces.draw(map, model?.backdropColour ?? null)
+    if (!model) return
     if (map) {
       if (fog.showMap(map)) extent = null
       // Past the Map edge, enough to cover the Table View rectangle at any rotation it may turn through.
@@ -317,17 +344,13 @@ async function start() {
     layout()
   }
 
-  /** The images players wait for before the Map Sent last replaces the one on the table (#516): those it has and that one has not. */
-  let awaited: MapPieceImage[] = []
-
   // Players keep the picture they have until those are here, but for what goes on live (#516). Before they see the window there is none to keep.
   take = () => {
     const shown = new Set(imagesOf(model).map((i) => i.imageId))
     const missing = visible ? imagesOf(latest!.model).filter((i) => !shown.has(i.imageId)) : []
-    const ids = (images: MapPieceImage[]) => images.map((i) => i.imageId).join()
-    if (ids(missing) !== ids(awaited)) {
+    if (!sameImages(missing, awaited)) {
       awaited = missing
-      pieces.load(missing)
+      load(missing)
       void atMost(IMAGES_LIMIT_MS, pieces.loaded(missing)).then(() => missing === awaited && showSent())
     }
     if (!pieces.loading(awaited)) showSent()
@@ -338,8 +361,7 @@ async function start() {
   function showSent() {
     awaited = []
     show(latest!.model)
-    // What it needs is drawn now.
-    pieces.load([])
+    loadAhead()
   }
 
   function show(next: TableViewWindowModel | null) {

@@ -12,6 +12,7 @@ import type {
   EffectMarkerView,
   FogEdge,
   MapInfo,
+  MapPieceImage,
   MapPieceView,
   MapPixels,
   MapTabView,
@@ -795,6 +796,11 @@ export class Session {
   /** A Map Piece image as imported, for renderers to load, or null if the Project has no image with that id. */
   mapImageBytes(imageId: string): Uint8Array | null {
     return this.mapImages.get(imageId)?.bytes ?? null
+  }
+
+  /** The images of the open Map, for the Table View window to load before the Send: that window is told nothing else of it (#517). */
+  openMapImages(): MapPieceImage[] {
+    return this.openMapState.pieces.map((p) => ({ imageId: p.imageId, mime: this.imageOf(p).mime }))
   }
 
   /** Undoes or redoes one step, first opening the Map it touched (ADR-0029). */
