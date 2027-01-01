@@ -1,7 +1,6 @@
 /// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname, sep } from 'node:path'
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
-import { autoUpdater } from 'electron-updater'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
 import { MAIN_ONLY_COMMANDS, Session, UNSAVED_COMMANDS, usableResolution, type Command } from '../core'
 import {
@@ -51,6 +50,8 @@ if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_
 if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(build.appId)
 
 const AUTOSAVE_DELAY_MS = 800
+/** How long after the DM View's page is there the check for updates starts: loading the updater holds main up while the Map loads (#513). */
+const UPDATE_CHECK_DELAY_MS = 3000
 
 let session = new Session()
 /** Counts the Projects opened, for the DM View to know the one it draws from the one before. */
@@ -84,7 +85,7 @@ function savePath(): string {
 }
 const settingsPath = () => userDataFile('settings.json')
 
-const updates = new Updates(autoUpdater, () => sendStatus(), console.error, app.getVersion(), app.isPackaged)
+const updates = new Updates(async () => (await import('electron-updater')).default.autoUpdater, () => sendStatus(), console.error, app.getVersion(), app.isPackaged)
 
 const autosaver = new Autosaver(() => saveNow(), AUTOSAVE_DELAY_MS)
 
@@ -590,7 +591,7 @@ function registerIpc() {
   ipcMain.handle(IPC.restartToInstall, async () => {
     // The installer doesn't wait for the app to close.
     await stopImport()
-    updates.restart()
+    await updates.restart()
   })
 
   ipcMain.handle(IPC.exportTheme, async (_event, theme: Theme): Promise<ThemeExportResponse> => {
@@ -1134,7 +1135,7 @@ app.whenReady().then(() => {
   const tray = openTray(trayIcon, { showDmView, quit: () => dmWindow?.close() }, console.error)
   app.on('will-quit', () => tray?.destroy())
   placeTableViewWindow()
-  updates.start(settings.checkForUpdates)
+  dmWindow?.webContents.once('did-finish-load', () => setTimeout(() => updates.start(settings.checkForUpdates), UPDATE_CHECK_DELAY_MS))
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
     screen.on(event as 'display-added', () => {
       const stillThere = screen.getAllDisplays().some((d) => d.id === tableDisplayId)

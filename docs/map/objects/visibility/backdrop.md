@@ -18,7 +18,8 @@ gaps no Map Piece covers (`Backdrop`).
 Past the edge there is no image to draw. By default the colour is the average of the Map's outermost ring of
 Squares (a sliver of a Square cut off by the edge is sampled with its neighbour); the DM can pick one (`custom`). Sampling needs the image
 pixels, which only the DM View has decoded, so it hands them in with `provideMapPixels` and the Backdrop stays
-unset until then. With several Map Pieces, their edge rings average into one colour.
+unset until then. They come from the image the Map is drawn with, so no image is loaded or decoded for
+this alone (#513). With several Map Pieces, their edge rings average into one colour.
 
 ## Shape
 
