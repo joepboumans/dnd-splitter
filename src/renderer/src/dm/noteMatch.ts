@@ -1,3 +1,4 @@
+import { hasArea, type CatalogueSpell, type WithArea } from '../../../core/areaEffects'
 import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
 import { isImagePath } from '../../../core/noteLinks'
 
@@ -66,9 +67,9 @@ export type SearchHit = NoteHit | LibraryHit
 /** What a hit is, to label its row: a Note, an Image in the Notes folder, or the Library item's kind. */
 export const hitKind = (hit: SearchHit): 'Note' | 'Image' | LibraryKind => ('entry' in hit ? hit.entry.kind : isImagePath(hit.path) ? 'Image' : 'Note')
 
-/** A Library item that can be placed on the Map. */
-export type PlaceableEntry = Extract<LibraryEntry, { kind: 'Stat Block' | 'Spell' }>
-export const isPlaceable = (entry: LibraryEntry): entry is PlaceableEntry => entry.kind === 'Stat Block' || entry.kind === 'Spell'
+/** A Library item that can be placed on the Map: a Stat Block, or a Spell with an area. */
+export type PlaceableEntry = Extract<LibraryEntry, { kind: 'Stat Block' }> | (Extract<LibraryEntry, { kind: 'Spell' }> & { spell: WithArea<CatalogueSpell> })
+export const isPlaceable = (entry: LibraryEntry): entry is PlaceableEntry => entry.kind === 'Stat Block' || (entry.kind === 'Spell' && hasArea(entry.spell))
 /** The item a hit's Place button places (#343); null for a hit that can't be placed. */
 export const placeableOf = (hit: SearchHit): PlaceableEntry | null => ('entry' in hit && isPlaceable(hit.entry) ? hit.entry : null)
 

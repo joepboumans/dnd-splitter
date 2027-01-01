@@ -27,7 +27,7 @@ shows as missing.
 - Looks (#429): a slip of paper with a folded corner (`Slip` in `NotePins.tsx`), in the Theme's `gold` and the
   `accent-ink` that reads on it; the two swapped while shown to players, grey and dashed when missing. Its square stays 28 px.
 - A click opens its Note in the Reading window, Ctrl+click or Keep open in its split button in a window that is kept open
-  (`openPin`, `src/renderer/src/dm/App.tsx:464`; `src/renderer/src/dm/NotePins.tsx:133`, `:196`, `:211`), which leaves the pin as drawn, its whole name too, in sight (`pinBox`, `:13`). In the interface "Pin" means only this: a window is "kept open" (#394).
+  (`openPin`, `src/renderer/src/dm/App.tsx:465`; `src/renderer/src/dm/NotePins.tsx:133`, `:196`, `:211`), which leaves the pin as drawn, its whole name too, in sight (`pinBox`, `:13`). In the interface "Pin" means only this: a window is "kept open" (#394).
 - Made from the Vault window's Notes (#399): Pin on Map on a Note's or image's row, then one click on the Map (`notePinTool`, `src/renderer/src/dm/tools/notePin.ts:5`),
   or by dragging the row there, also over an Item window. Other files and folders cannot be pinned (`isNoteOrImage`, `src/core/noteLinks.ts`).
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.

@@ -84,4 +84,10 @@ describe('Improved Initiative Spell import (#124)', () => {
     })
     expect(root['Spells.mist']).toMatchObject({ Duration: 'Instantaneous', Description: '20-foot cube' })
   })
+
+  it('writes a Spell without an area with no area in its Description (#488)', () => {
+    const root = JSON.parse(improvedInitiative.exportFile([], [{ id: 'guidance', name: 'Guidance', text: 'A helping hand.' }, { id: 'bolt', name: 'Spark Bolt', damageType: 'fire', text: 'A mote.' }]).text)
+    expect(root['Spells.guidance'].Description).toBe('A helping hand.')
+    expect(root['Spells.bolt'].Description).toBe('fire damage\n\nA mote.')
+  })
 })

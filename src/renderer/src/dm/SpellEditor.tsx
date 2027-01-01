@@ -100,7 +100,8 @@ export function SpellEditor({
         <input aria-label="Name" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
       </EditorField>
       <EditorField label="Shape">
-        <select aria-label="Shape" value={draft.shape} onChange={(e) => set({ shape: e.target.value as AreaShape })}>
+        <select aria-label="Shape" value={draft.shape} onChange={(e) => set({ shape: e.target.value as SpellDraft['shape'] })}>
+          <option value="">No area</option>
           {AREA_SHAPES.map((shape) => (
             <option key={shape} value={shape}>
               {capitalise(shape)}
@@ -108,16 +109,18 @@ export function SpellEditor({
           ))}
         </select>
       </EditorField>
-      <div className="editor-pair">
-        <EditorField label={`Size (ft, ${SIZE_HINTS[draft.shape]})`}>
-          <input aria-label="Size in feet" inputMode="numeric" value={draft.size} placeholder="20" onChange={(e) => set({ size: e.target.value })} />
-        </EditorField>
-        {draft.shape === 'line' && (
-          <EditorField label="Width (ft)">
-            <input aria-label="Width in feet" inputMode="numeric" value={draft.width} placeholder="5" onChange={(e) => set({ width: e.target.value })} />
+      {draft.shape && (
+        <div className="editor-pair">
+          <EditorField label={`Size (ft, ${SIZE_HINTS[draft.shape]})`}>
+            <input aria-label="Size in feet" inputMode="numeric" value={draft.size} placeholder="20" onChange={(e) => set({ size: e.target.value })} />
           </EditorField>
-        )}
-      </div>
+          {draft.shape === 'line' && (
+            <EditorField label="Width (ft)">
+              <input aria-label="Width in feet" inputMode="numeric" value={draft.width} placeholder="5" onChange={(e) => set({ width: e.target.value })} />
+            </EditorField>
+          )}
+        </div>
+      )}
       <EditorField label="Damage type">
         <span className="token-swatch" style={{ background: markerColour(damageColour(draft.damageType || undefined)) }} />
         <select aria-label="Damage type" value={draft.damageType} onChange={(e) => set({ damageType: e.target.value as SpellDraft['damageType'] })}>

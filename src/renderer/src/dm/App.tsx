@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { flushSync } from 'react-dom'
+import type { WithArea } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
 import type { Command, DmViewModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
@@ -664,7 +665,7 @@ export function App() {
     setTool('area')
   }, [])
   /** A Spell placed from the Spell search or Search all: placed from `spellCaster`, Esc going back to the tool used before. */
-  const placeSpell = useCallback((spell: Spell) => {
+  const placeSpell = useCallback((spell: WithArea<Spell>) => {
     const from = toolBeforePlacing(toolRef.current, placingEffectRef.current)
     setPlacingEffect(pickSpell(spell, spellCaster(selectionRef.current, modelRef.current?.combat ?? null), from))
     setTool('area')

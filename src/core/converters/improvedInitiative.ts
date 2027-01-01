@@ -21,7 +21,8 @@ import {
   XP_BY_CR,
   type Spell,
 } from '../library'
-import { spellAreaWords, spellDuration, spellFromFacts } from '../spellImport'
+import { hasArea } from '../areaEffects'
+import { spellAreaWords, spellFromFacts } from '../spellImport'
 import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
@@ -245,9 +246,9 @@ function recordsIn(root: unknown): { creatures: unknown[]; spells: unknown[] } |
   return { creatures: byKey(CREATURE_KEY), spells: byKey(SPELL_KEY) }
 }
 
-/** The area line an export writes first in a spell's Description, such as "20-foot-radius sphere, fire damage". */
+/** The area line an export writes first in a spell's Description, such as "20-foot-radius sphere, fire damage"; only the damage of a Spell without an area. */
 function areaLine(spell: Pick<Spell, 'shape' | 'size' | 'width' | 'damageType'>): string {
-  return [spellAreaWords(spell), spell.damageType && `${spell.damageType} damage`].filter(Boolean).join(', ')
+  return [hasArea(spell) && spellAreaWords(spell), spell.damageType && `${spell.damageType} damage`].filter(Boolean).join(', ')
 }
 
 /**
@@ -270,17 +271,16 @@ function importSpell(spell: unknown, index: number): ConvertedEntry {
   const { text, facts } = descriptionOf(textOf(spell.Description) ?? '')
   const area = spellFromFacts({ name, text: facts })
   if (!area) return skip(NO_AREA)
-  const written = textOf(spell.Duration)
-  const concentration = !!written && /^(concentration\b|up to\b)/i.test(written)
-  const duration = written?.replace(/^concentration,?\s*/i, '')
+  const duration = textOf(spell.Duration)
   const converted = spellFromFacts({
     name,
     text,
     source: textOf(spell.Source),
     area: { shape: area.shape, size: area.size },
     damageTypes: area.damageType ? [area.damageType] : undefined,
-    duration: duration && spellDuration(duration, concentration),
-    concentration,
+    duration,
+    // The format has no field for it, and its own spells say "Up to" only with it.
+    concentration: !!duration && /^(concentration\b|up to\b)/i.test(duration),
   })!
   if (area.width !== undefined) converted.width = area.width
   return { index, label, kind: 'spell', spell: converted, notes: [] }

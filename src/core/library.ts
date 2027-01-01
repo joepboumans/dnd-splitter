@@ -3,11 +3,12 @@
  * Parsing is lenient per Stat Block: one bad entry is reported and skipped, never hiding the others.
  */
 
-import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect } from './areaEffects'
+import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect, type SpellArea } from './areaEffects'
 import { isHexColour } from './colour'
 import { templateProblem } from './templatePlaceholders'
 import { isPutBack, PUT_BACK, readMarkerTexture, type MarkerTexture } from './markerTexture'
 import { spellKey } from './spells'
+import { inAppWords, sameDetail, SPELL_DETAILS } from './spellWording'
 import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
 import type { CustomCondition } from './conditions'
 
@@ -83,12 +84,21 @@ export interface StatBlock extends Partial<Record<FeatureSection, StatBlockFeatu
 }
 
 /**
- * One of the DM's own Spells (ADR-0022): a named area with the same fields as a feature's `effect`, and optional free
- * `text` shown with the search result. A Library Spell with the name of an SRD spell replaces it.
+ * One of the DM's own Spells (ADR-0022): a spell's details, free `text`, and the area it places, with the same fields as a
+ * feature's `effect`. It may have no area (ADR-0041): then it has neither `shape` nor `size`, and only what takes a
+ * `WithArea<Spell>` can't have it. A Library Spell with the name of an SRD spell replaces it.
  */
-export interface Spell extends FeatureEffect {
+export interface Spell extends Partial<FeatureEffect> {
   id: string
   name: string
+  /** 0 to 9; 0 is a cantrip. */
+  level?: number
+  /** As `src/core/spellWording.ts` words it, such as "1 action", "1 bonus action", "1 reaction" or "10 minutes". */
+  castingTime?: string
+  /** Likewise, such as "120 ft", "Self" or "Touch". */
+  range?: string
+  /** The ability it is a save of, likewise, such as "Dex". */
+  save?: string
   text?: string
   /** Where it came from, such as "XPHB · p. 274" or "SRD 5.2 · CC-BY-4.0, via Open5e"; unset for the DM's own (#124). */
   source?: string
@@ -274,19 +284,39 @@ function readDetails(entry: Record<string, unknown>, leaveOut?: (message: string
 /** A feature's area effect, or what is wrong with it. */
 export function readEffect(value: unknown): FeatureEffect | string {
   if (!isRecord(value)) return 'must be an object with "shape" and "size"'
-  const { shape, size, width, damageType, duration } = value
+  const area = readArea(value)
+  if (typeof area === 'string') return area
+  const rest = readDamageAndDuration(value)
+  return typeof rest === 'string' ? rest : { ...area, ...rest }
+}
+
+function readArea({ shape, size, width }: Record<string, unknown>): SpellArea | string {
   if (!(AREA_SHAPES as readonly unknown[]).includes(shape)) return `"shape" must be one of ${AREA_SHAPES.join(', ')}`
   if (!isPositiveWhole(size)) return '"size" must be a whole number of feet above 0'
   if (width !== undefined && !isPositiveWhole(width)) return '"width" must be a whole number of feet above 0'
+  return { shape: shape as SpellArea['shape'], size, ...(width !== undefined ? { width } : {}) }
+}
+
+function readDamageAndDuration({ damageType, duration }: Record<string, unknown>): Pick<FeatureEffect, 'damageType' | 'duration'> | string {
   if (damageType !== undefined && !isDamageType(damageType)) return '"damageType" must be a 5e damage type, such as "fire"'
   if (duration !== undefined && typeof duration !== 'string') return '"duration" must be text, such as "Up to 1 minute"'
-  return {
-    shape: shape as FeatureEffect['shape'],
-    size,
-    ...(width !== undefined ? { width: width as number } : {}),
-    ...(damageType !== undefined ? { damageType } : {}),
-    ...(duration !== undefined ? { duration: duration as string } : {}),
+  return { ...(damageType !== undefined ? { damageType } : {}), ...(duration !== undefined ? { duration } : {}) }
+}
+
+/** What text a Spell's details are, with an example for when one is not. */
+const WORDED_DETAILS = { castingTime: '1 action', range: '120 ft', save: 'Dex' } as const
+
+/** A Spell's level, casting time, range and save, or what is wrong with one. A blank one is left out. */
+function readSpellDetails(entry: Record<string, unknown>): Pick<Spell, 'level' | keyof typeof WORDED_DETAILS> | string {
+  const { level } = entry
+  if (level !== undefined && !(isWhole(level) && level >= 0 && level <= 9)) return '"level" must be a whole number from 0 (a cantrip) to 9'
+  const details: ReturnType<typeof readSpellDetails> = level !== undefined ? { level } : {}
+  for (const key of Object.keys(WORDED_DETAILS) as (keyof typeof WORDED_DETAILS)[]) {
+    const value = entry[key]
+    if (value !== undefined && typeof value !== 'string') return `"${key}" must be text, such as "${WORDED_DETAILS[key]}"`
+    if (value?.trim()) details[key] = value
   }
+  return details
 }
 
 /** The Spell, or what is wrong with it. */
@@ -298,13 +328,20 @@ function readSpell(entry: unknown): Spell | string {
   if (text !== undefined && typeof text !== 'string') return '"text" must be text'
   if (source !== undefined && typeof source !== 'string') return '"source" must be text'
   if (concentration !== undefined && typeof concentration !== 'boolean') return '"concentration" must be true or false'
-  const effect = readEffect(entry)
+  // All of an area or none of it: half of one is a mistake in the file, not a Spell without an area.
+  const area = [entry.shape, entry.size, entry.width].some((part) => part !== undefined) ? readArea(entry) : {}
+  if (typeof area === 'string') return area
+  const effect = readDamageAndDuration(entry)
   if (typeof effect === 'string') return effect
+  const details = readSpellDetails(entry)
+  if (typeof details === 'string') return details
   const texture = readMarkerTexture(entry.texture)
   return {
     id,
     name,
+    ...area,
     ...effect,
+    ...details,
     ...(text !== undefined ? { text } : {}),
     ...(source !== undefined ? { source } : {}),
     ...(concentration !== undefined ? { concentration } : {}),
@@ -974,7 +1011,7 @@ export function deleteStatBlock(json: string, id: string): string {
 // nothing is written. Two Library Spells share a name (ignoring case) only when their sources differ (#124), so the
 // Spell search can tell them apart by source.
 
-const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'text', 'source', 'concentration', 'texture']
+const SPELL_FIELDS: readonly string[] = ['id', 'name', 'shape', 'size', 'width', 'damageType', 'duration', 'level', ...Object.keys(WORDED_DETAILS), 'text', 'source', 'concentration', 'texture']
 
 /** Checks one Spell the way loading does: the Spell as the app reads it, or what is wrong with it. */
 export function validateSpell(entry: unknown): Spell | string {
@@ -1041,46 +1078,31 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
   return serialise(root)
 }
 
+type SpellFacts = Omit<Spell, 'id'>
+
 /**
- * A duration as the built-in SRD 5.1 table is compared with: lower case, single spaces, without a "Concentration, "
- * or "Up to " lead, which the concentration flag stands for. "Concentration, up to 10 Minutes" is "10 minutes".
+ * Whether two Spells place the same area with the same damage type, a Line's missing width as 5, and have the same details: by
+ * what they say and not their wording (ADR-0041), a missing duration as instantaneous and a missing concentration as
+ * none. A detail only one of them has is a difference.
  */
-function srdDuration(duration: string): string {
-  return duration
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/^concentration,?\s*/, '')
-    .replace(/^up to\s+/, '')
+function sameFacts(a: SpellFacts, b: SpellFacts): boolean {
+  const widthOf = (s: SpellFacts) => (s.shape === 'line' ? (s.width ?? 5) : undefined)
+  if (a.shape !== b.shape || a.size !== b.size || widthOf(a) !== widthOf(b) || a.damageType !== b.damageType) return false
+  const [x, y] = [a, b].map((s) => ({ ...s, duration: s.duration ?? 'Instantaneous', concentration: s.concentration ?? false }))
+  return SPELL_DETAILS.every((detail) => sameDetail(detail, x, y) ?? inAppWords(x)[detail] === inAppWords(y)[detail])
 }
 
 /**
- * The text two Spells share exactly when they are the same Spell under the same-name rule (ADR-0028): every field but
- * `id`, `source` and `texture` (which no imported file holds), the name ignoring case, with a Line's missing width as 5,
- * a missing duration as instantaneous and a missing concentration as false. `areaOnly` compares just what the built-in SRD 5.1 table holds, leaving out the
- * text and comparing the duration by `srdDuration`, as other books word it differently.
+ * Whether two Spells are the same under the same-name rule (ADR-0028): in every field but `id`, `source` and `texture` (which
+ * no imported file holds), the name ignoring case.
  */
-function comparableSpell(spell: Spell, areaOnly = false): string {
-  const { id: _id, source: _source, texture: _texture, text, ...fields } = spell
-  const duration = spell.duration ?? 'Instantaneous'
-  return canonicalJson({
-    ...fields,
-    name: spellKey(spell.name),
-    width: spell.shape === 'line' ? (spell.width ?? 5) : undefined,
-    duration: areaOnly ? srdDuration(duration) : duration,
-    concentration: spell.concentration === true,
-    text: areaOnly ? undefined : text?.trim() || undefined,
-  })
-}
-
-/** Whether two Spells are the same under the same-name rule (ADR-0028), `id` and `source` left out. */
 export function sameSpell(a: Spell, b: Spell): boolean {
-  return comparableSpell(a) === comparableSpell(b)
+  return spellKey(a.name) === spellKey(b.name) && (a.text?.trim() ?? '') === (b.text?.trim() ?? '') && sameFacts(a, b)
 }
 
 /**
  * Adds imported Spells to the Library under the same-name rule (ADR-0028): a Spell identical to one already there (or
- * added earlier in the same import), or placing the same area as the built-in SRD 5.1 spell of its name, is skipped as
+ * added earlier in the same import), or telling no more than the built-in SRD 5.1 spell of its name but for its text, is skipped as
  * `already`; one that differs is added as its own entry, keeping its name and source, with an id made from its name.
  * An invalid one is rejected with the loading message.
  */
@@ -1099,7 +1121,7 @@ export function importSpells(json: string, entries: unknown[]): { json: string; 
     const same = known.find((s) => sameSpell(s, checked))
     if (same) return { kind: 'already', id: same.id }
     const builtIn = srd.get(spellKey(checked.name))
-    if (builtIn && comparableSpell(builtIn, true) === comparableSpell(checked, true)) return { kind: 'already', id: builtIn.id }
+    if (builtIn && sameFacts(builtIn, checked)) return { kind: 'already', id: builtIn.id }
     spells.push({ ...checked, ...unknownSpellFields(entry) })
     known.push(checked)
     ids.add(id)

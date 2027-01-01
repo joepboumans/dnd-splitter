@@ -1,6 +1,6 @@
 // The Spell search in the Vault's Spells section (ADR-0022, ADR-0031): who casts the Spell picked and what placing
 // it does. Pure; the section itself is in Vault.tsx.
-import { type AreaEffect, areaEffectOfSpell } from '../../../core/areaEffects'
+import { type AreaEffect, areaEffectOfSpell, hasArea, type WithArea } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import type { Command, CombatView } from '../../../core/types'
 import type { PlacingEffect } from './placeEffect'
@@ -18,7 +18,7 @@ export function spellCaster(selection: Selection, combat: CombatView | null): st
 }
 
 /** What the Place Area tool places for a Spell picked in the Spell search while the tool `from` is active. */
-export function pickSpell(spell: Spell, casterTokenId: string | null, from: Tool): PlacingEffect {
+export function pickSpell(spell: WithArea<Spell>, casterTokenId: string | null, from: Tool): PlacingEffect {
   return { effect: areaEffectOfSpell(spell), casterTokenId, returnTo: from, recentSpell: spell.name }
 }
 
@@ -27,7 +27,7 @@ export function pickSpell(spell: Spell, casterTokenId: string | null, from: Tool
  * whichever is selected or has its turn, and never one of the Recent Spells, which are the Spell search's. It needs concentration when the Spell or the sheet (`onSheet`) says so: a Library Spell may not have
  * it ticked.
  */
-export function pickSheetSpell(spell: Spell, casterPcId: string, from: Tool, onSheet: AreaEffect['concentration'] | null = null): PlacingEffect {
+export function pickSheetSpell(spell: WithArea<Spell>, casterPcId: string, from: Tool, onSheet: AreaEffect['concentration'] | null = null): PlacingEffect {
   const effect = areaEffectOfSpell(spell)
   return { effect: effect.concentration || !onSheet ? effect : { ...effect, concentration: onSheet }, casterTokenId: null, casterPcId, returnTo: from }
 }
@@ -48,9 +48,10 @@ export function recentSpellCommand(placing: PlacingEffect): Command | null {
 
 /**
  * A Spell's shape, size and damage type, as its row in the Vault and its card show it: such as "Cone · 15 ft · fire",
- * "Sphere · 20 ft radius" or "Line · 100 × 5 ft".
+ * "Sphere · 20 ft radius", "Line · 100 × 5 ft" or "No area · fire".
  */
 export function spellSummary(spell: Spell): string {
+  if (!hasArea(spell)) return ['No area', spell.damageType].filter(Boolean).join(' · ')
   const shape = capitalise(spell.shape)
   const radius = spell.shape === 'sphere' || spell.shape === 'cylinder' ? ' radius' : ''
   const size = spell.shape === 'line' ? `${spell.size} × ${spell.width ?? 5} ft` : `${spell.size} ft${radius}`

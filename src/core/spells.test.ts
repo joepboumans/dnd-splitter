@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { areaEffectOfSpell, areaEffectsOf, spellCatalogue } from './areaEffects'
+import { areaEffectOfSpell, areaEffectsOf, hasArea, placeableSpells, spellCatalogue } from './areaEffects'
 import type { Spell } from './library'
 import { activeSpellFilterCount, filterSpells, NO_SPELL_FILTERS, searchSpells, spellFilterOptions, spellKey, spellTitle, type SpellFilters } from './spells'
 
@@ -151,5 +151,60 @@ describe('Spells that share a name (#124)', () => {
   it('matches the source in the fuzzy search', () => {
     expect(searchSpells(catalogue, 'fireball xphb').map((s) => s.id)).toEqual(['fireball'])
     expect(searchSpells(catalogue, 'homebrew').map((s) => s.id)).toEqual(['acid-wave'])
+  })
+})
+
+describe('Spells without an area (#488)', () => {
+  const guidance: Spell = { id: 'guidance', name: 'Guidance', level: 0, castingTime: '1 action', range: 'Touch' }
+  const coneOfSparks: Spell = { id: 'sparks', name: 'Cone of Sparks', shape: 'cone', size: 15, damageType: 'lightning' }
+  const spells = [coneOfSparks, guidance]
+
+  it('are in the catalogue and the Spell search beside the others', () => {
+    const catalogue = spellCatalogue(spells)
+    expect(byName('Guidance', catalogue)).toEqual({ ...guidance, kind: 'library' })
+    expect(names(searchSpells(catalogue, 'guid'))[0]).toBe('Guidance')
+  })
+
+  it('are not among the shapes to filter by, and no picked shape shows them', () => {
+    expect(spellFilterOptions(spells).shapes).toEqual([{ value: 'cone', count: 1 }])
+    expect(names(filterSpells(spells, { ...NO_SPELL_FILTERS, shapes: ['cone'] }))).toEqual(['Cone of Sparks'])
+    expect(names(filterSpells(spells, NO_SPELL_FILTERS))).toEqual(['Cone of Sparks', 'Guidance'])
+  })
+
+  describe('in a Stat Block’s Spellcasting', () => {
+    const placed = (text: string, library: Spell[]) => areaEffectsOf({ name: 'Spellcasting', text }, library).map((e) => [e.label, e.sizeFt])
+
+    it('give nothing to place', () => {
+      expect(placed('guidance, cone of sparks', spells)).toEqual([['Cone of Sparks', 15]])
+    })
+
+    it('hide a built-in one of their name, as any Library Spell does', () => {
+      expect(placed('fireball', [{ id: 'mine', name: 'Fireball' }])).toEqual([])
+    })
+
+    it('are not taken for a Spell whose name is part of theirs', () => {
+      expect(placed('greater fireball', [{ id: 'greater', name: 'Greater Fireball' }])).toEqual([])
+    })
+
+    it('leave the place to another of their name that has an area', () => {
+      const noArea: Spell = { id: 'old', name: 'Fireball', source: 'PHB' }
+      const withArea: Spell = { id: 'new', name: 'Fireball', source: 'XPHB', shape: 'sphere', size: 25 }
+      expect(placed('fireball', [noArea, withArea])).toEqual([['Fireball', 25]])
+    })
+  })
+
+  it('can’t be placed, by type', () => {
+    // @ts-expect-error -- a Spell may have no area; `hasArea` tells
+    const place = (spell: Spell) => areaEffectOfSpell(spell)
+    const placeIfIt = (spell: Spell) => (hasArea(spell) ? areaEffectOfSpell(spell) : null)
+    expect(place(coneOfSparks)).toEqual(placeIfIt(coneOfSparks))
+    expect(placeIfIt(guidance)).toBeNull()
+  })
+
+  it('are left out of the Spells to place', () => {
+    const placeable = placeableSpells(spells)
+    expect(names(placeable)).toContain('Cone of Sparks')
+    expect(names(placeable)).toContain('Fireball')
+    expect(names(placeable)).not.toContain('Guidance')
   })
 })

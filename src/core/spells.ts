@@ -110,14 +110,14 @@ export function filterSpells<T extends Spell>(spells: readonly T[], filters: Spe
   const { shapes, damageTypes, sources, concentration } = filters
   return spells.filter(
     (s) =>
-      (!shapes.length || shapes.includes(s.shape)) &&
+      (!shapes.length || (s.shape !== undefined && shapes.includes(s.shape))) &&
       (!damageTypes.length || damageTypes.includes(s.damageType ?? null)) &&
       (!sources.length || sources.includes(sourceGroup(s))) &&
       (!concentration.length || concentration.includes(s.concentration === true)),
   )
 }
 
-/** What each Spells filter's checklist offers: only the values among `spells`, with counts; most used Source first. */
+/** What each Spells filter's checklist offers: only the values among `spells`, with counts; most used Source first. No shape for a Spell without an area. */
 export function spellFilterOptions(spells: readonly Spell[]): {
   shapes: FilterOption<AreaShape>[]
   damageTypes: FilterOption<DamageType | null>[]
@@ -130,7 +130,7 @@ export function spellFilterOptions(spells: readonly Spell[]): {
   }
   const az = <V extends string | null>(a: FilterOption<V>, b: FilterOption<V>) => Number(a.value === null) - Number(b.value === null) || (a.value ?? '').localeCompare(b.value ?? '')
   return {
-    shapes: count(spells.map((s) => s.shape)).sort(az),
+    shapes: count(spells.flatMap((s) => s.shape ?? [])).sort(az),
     damageTypes: count(spells.map((s) => s.damageType ?? null)).sort(az),
     sources: count(spells.map(sourceGroup)).sort((a, b) => Number(a.value === null) - Number(b.value === null) || b.count - a.count || az(a, b)),
   }

@@ -1,9 +1,9 @@
 // Importing and exporting Spells (ADR-0028): what every converter shares when it turns a format's spell into a
 // Library Spell and back. The area comes from the format's fields where it has any, else from the spell's text; a spell
 // with no area after both is no Spell. Pure.
-import { areaFromText, damageTypeIn, isDamageType, type AreaShape, type DamageType } from './areaEffects'
-import { capitalise } from './library'
+import { areaFromText, damageTypeIn, isDamageType, type AreaShape, type DamageType, type SpellArea, type WithArea } from './areaEffects'
 import type { SpellFields } from './spellDraft'
+import { inAppWords } from './spellWording'
 
 /** What a format says about one spell, already read out of its own fields. */
 export interface SpellFacts {
@@ -17,6 +17,7 @@ export interface SpellFacts {
   shapeHint?: AreaShape
   /** The damage types the fields list; the first 5e damage type among them counts. */
   damageTypes?: unknown[]
+  /** In the format's words, its concentration with it or apart. */
   duration?: string
   concentration?: boolean
 }
@@ -56,13 +57,13 @@ function widthInText(text: string): number | undefined {
  * The Library Spell a format's spell makes, or null when it has no area (ADR-0028): shape and size from the fields,
  * else from the text; a Line's width from the text, else 5 ft; the damage type from the fields, else the text.
  */
-export function spellFromFacts(facts: SpellFacts): SpellFields | null {
+export function spellFromFacts(facts: SpellFacts): WithArea<SpellFields> | null {
   const text = facts.text?.trim() || undefined
   const area = facts.area ?? (text ? spellAreaFromText(text, facts.shapeHint) : null)
   if (!area || !Number.isInteger(area.size) || area.size <= 0) return null
   const listed = facts.damageTypes?.map((t) => (typeof t === 'string' ? t.toLowerCase() : t)).find(isDamageType)
   const damageType: DamageType | undefined = listed ?? (text ? damageTypeIn(text) : undefined)
-  const duration = facts.duration?.trim()
+  const { duration, concentration } = inAppWords({ duration: facts.duration, concentration: facts.concentration })
   const source = facts.source?.trim()
   return {
     name: facts.name.trim(),
@@ -71,7 +72,7 @@ export function spellFromFacts(facts: SpellFacts): SpellFields | null {
     ...(area.shape === 'line' ? { width: (text && widthInText(text)) || 5 } : {}),
     ...(damageType ? { damageType } : {}),
     ...(duration ? { duration } : {}),
-    ...(facts.concentration ? { concentration: true } : {}),
+    ...(concentration ? { concentration } : {}),
     ...(text ? { text } : {}),
     ...(source ? { source } : {}),
   }
@@ -87,15 +88,8 @@ export function lineWidthNote(spell: Pick<SpellFields, 'shape' | 'width' | 'text
   return `${format} has no field for its ${width} ft line width, and its text does not give it, so it comes back 5 ft wide`
 }
 
-/** A duration word as a spell gives it: "Instantaneous" for "instantaneous", "Up to 1 minute" with concentration. */
-export function spellDuration(duration: string, concentration: boolean): string {
-  const text = duration.trim()
-  if (concentration && !/^up to\b/i.test(text) && /^\d/.test(text)) return `Up to ${text}`
-  return capitalise(text)
-}
-
 /** A Spell's area as a spell's text words it, such as "20-foot-radius sphere" or "100-foot line that is 5 feet wide". */
-export function spellAreaWords(spell: Pick<SpellFields, 'shape' | 'size' | 'width'>): string {
+export function spellAreaWords(spell: SpellArea): string {
   switch (spell.shape) {
     case 'sphere':
     case 'cylinder':

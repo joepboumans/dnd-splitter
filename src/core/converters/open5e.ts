@@ -21,8 +21,8 @@ import {
   XP_BY_CR,
   type Spell,
 } from '../library'
-import { AREA_SHAPES, type AreaShape } from '../areaEffects'
-import { lineWidthNote, spellDuration, spellFromFacts } from '../spellImport'
+import { AREA_SHAPES, hasArea, type AreaShape } from '../areaEffects'
+import { lineWidthNote, spellFromFacts } from '../spellImport'
 import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
@@ -378,8 +378,6 @@ function importSpell(spell: Json, index: number): ConvertedEntry {
   const skip = (skipped: string): ConvertedEntry => ({ index, label, kind: 'spell', skipped, notes: [] })
   const name = textOf(spell.name)
   if (!name) return skip('Has no name')
-  const concentration = needsConcentration(spell)
-  const duration = textOf(spell.duration)
   const damageTypes = Array.isArray(spell.damage_types) ? spell.damage_types.map((t) => (isRecord(t) ? (t.key ?? t.name) : t)) : undefined
   const converted = spellFromFacts({
     name,
@@ -387,8 +385,8 @@ function importSpell(spell: Json, index: number): ConvertedEntry {
     source: isRecord(spell.document) ? open5eDocumentName(spell.document) : v1DocumentName(spell),
     area: v2Area(spell),
     damageTypes,
-    duration: duration && spellDuration(duration, concentration),
-    concentration,
+    duration: textOf(spell.duration),
+    concentration: needsConcentration(spell),
   })
   return converted ? { index, label, kind: 'spell', spell: converted, notes: [] } : skip(NO_AREA)
 }
@@ -495,9 +493,9 @@ function exportSpell(spell: Spell, notes: ConverterExport['notes']): Json {
     casting_time: '',
     duration: (spell.concentration ? duration.replace(/^up to\s+/i, '') : duration).toLowerCase(),
     concentration: spell.concentration === true,
-    shape_type: spell.shape,
-    shape_size: spell.size,
-    shape_size_unit: 'feet',
+    shape_type: spell.shape ?? null,
+    shape_size: spell.size ?? null,
+    shape_size_unit: hasArea(spell) ? 'feet' : null,
     damage_types: spell.damageType ? [spell.damageType] : [],
     document: { name: spell.source ?? '' },
   }

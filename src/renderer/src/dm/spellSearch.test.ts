@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { areaEffectOfSpell, damageColour, spellCatalogue } from '../../../core/areaEffects'
+import { areaEffectOfSpell, damageColour, placeableSpells, type WithArea } from '../../../core/areaEffects'
 import type { CombatantView, CombatView } from '../../../core/types'
 import { emptySelection, selectMarker, selectPc, selectToken } from './selectTool'
 import type { Spell } from '../../../core/library'
@@ -60,12 +60,12 @@ describe('the Spell search caster', () => {
 
 describe('placing a Spell from the Spell search', () => {
   it('remembers whichever tool was active when Place was pressed in the Vault', () => {
-    const fireball = spellCatalogue().find((s) => s.name === 'Fireball')!
+    const fireball = placeableSpells().find((s) => s.name === 'Fireball')!
     expect(pickSpell(fireball, null, 'select').returnTo).toBe('select')
     expect(afterEscape('area', pickSpell(fireball, 'token-mage', 'select'), selectToken('token-mage'))).toEqual({ tool: 'select', selection: selectToken('token-mage') })
   })
 
-  const burningHands = spellCatalogue().find((s) => s.name === 'Burning Hands')!
+  const burningHands = placeableSpells().find((s) => s.name === 'Burning Hands')!
 
   it('places the Spell as an area from the caster, remembering the Effect Marker tool it came from', () => {
     expect(pickSpell(burningHands, 'token-mage', 'cone')).toEqual({
@@ -86,7 +86,7 @@ describe('placing a Spell from the Spell search', () => {
 })
 
 describe('placing a spell from a Character Sheet', () => {
-  const burningHands = spellCatalogue().find((s) => s.name === 'Burning Hands')!
+  const burningHands = placeableSpells().find((s) => s.name === 'Burning Hands')!
   const placing = pickSheetSpell(burningHands, 'pc-mira', 'fogBrush')
 
   it('is cast by the PC, from no Token', () => {
@@ -102,7 +102,7 @@ describe('placing a spell from a Character Sheet', () => {
   })
 
   it('needs concentration when the sheet says so and the Library’s Spell does not; else the Spell’s own counts', () => {
-    const web: Spell = { id: 'my-web', name: 'Web', shape: 'cube', size: 20 }
+    const web: WithArea<Spell> = { id: 'my-web', name: 'Web', shape: 'cube', size: 20 }
     expect(pickSheetSpell(web, 'pc-mira', 'select', { rounds: 10 }).effect.concentration).toEqual({ rounds: 10 })
     expect(pickSheetSpell(web, 'pc-mira', 'select', null).effect.concentration).toBeUndefined()
     expect(pickSheetSpell({ ...web, concentration: true, duration: 'Up to 1 hour' }, 'pc-mira', 'select', { rounds: 10 }).effect.concentration).toEqual({})
@@ -142,5 +142,10 @@ describe('a Spell search result', () => {
   it("gives a line's length and width, 5 ft when left out", () => {
     expect(spellSummary(spell('line', 100))).toBe('Line · 100 × 5 ft')
     expect(spellSummary(spell('line', 60, 10))).toBe('Line · 60 × 10 ft')
+  })
+
+  it('says so when it has no area (#488)', () => {
+    expect(spellSummary({ id: 'guidance', name: 'Guidance', range: 'Touch' })).toBe('No area')
+    expect(spellSummary({ id: 'bolt', name: 'Spark Bolt', damageType: 'fire' })).toBe('No area · fire')
   })
 })
