@@ -519,6 +519,18 @@ function registerIpc() {
   })
 
   ipcMain.handle(IPC.showTableViewWindow, () => tableViewWindow.show())
+  ipcMain.handle(
+    IPC.showAndSend,
+    respond(() => {
+      // Sent first, so the window's first picture is this Map, and a Send that fails opens none.
+      const result = session.dispatch({ type: 'send' })
+      autosaver.schedule()
+      // Showing it tells both windows. Told before that, the DM View would offer Show Table View while the window is made.
+      if (tableViewWindow.shown) broadcast()
+      else tableViewWindow.show()
+      return { ok: true, result }
+    }),
+  )
   ipcMain.handle(IPC.hideTableViewWindow, () => tableViewWindow.hide())
   ipcMain.handle(IPC.playerModelDrawn, (event, number: number) => tableViewWindow.drawn(event.sender, number))
 

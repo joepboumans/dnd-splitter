@@ -25,7 +25,7 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 - `render()` draws the model; nothing Sent yet means `world.visible = false` (black).
 - **The window appears with its Map (#514).** It is made invisible. `appear()` in the page waits for the Map's images (`imagesLoaded()`), draws and tells main
   the number of the model it drew (`playerModelDrawn`); main then shows the window, unless it sent a newer model meanwhile or the DM hid it.
-  Black appears at once. After 4.5 s (`LIMIT_MS`) it appears with what there is: the Backdrop where an image did not come.
+  Black appears at once: nothing was Sent yet and the DM showed it from Settings, or another Project was opened. Show and Send (#518) Sends first, so it opens with the Map. After 4.5 s (`LIMIT_MS`) it appears with what there is: the Backdrop where an image did not come.
 - An invisible window gets its first few frames and then one a second, so **nothing before `visible` may wait for a frame**: the page draws by itself
   (`app.resize()`), and main has it hand that picture over (`handOver`). `mapDrawn` of the DM View, which waits for frames, would add a second.
   One `capturePage` of an invisible window still gives the picture of before, so `handOver` takes them until the page has begun its third frame.

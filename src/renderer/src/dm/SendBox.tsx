@@ -15,6 +15,7 @@ export function SendBox({
   onSend,
   onRevert,
   onShowTableViewWindow,
+  onShowAndSend,
   onZoom,
 }: {
   model: DmViewModel
@@ -22,6 +23,8 @@ export function SendBox({
   onSend: () => void
   onRevert: () => void
   onShowTableViewWindow: () => void
+  /** Sends the open Map and opens the Table View window with it, in one go. */
+  onShowAndSend: () => void
   onZoom: (zoom: number) => void
 }) {
   const state = sendBoxState(model, status)
@@ -57,6 +60,10 @@ export function SendBox({
       {state.kind === 'hidden' ? (
         <button className="primary" onClick={onShowTableViewWindow}>
           <MonitorIcon size={14} /> Show Table View
+        </button>
+      ) : state.kind === 'showAndSend' ? (
+        <button className="primary" onClick={onShowAndSend} title={`Show and Send\nOpen the Table View window on the Table Display picked in Settings, or Windowed, with what is on your screen now.`}>
+          <PaperPlaneTiltIcon size={14} /> Show and Send
         </button>
       ) : (
         <button className="primary" onClick={onSend} title={`Send (Enter)\nShow players what is on your screen now. Only Effect Markers reach the Table View window without a Send.`}>

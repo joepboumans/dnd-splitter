@@ -50,7 +50,7 @@ export const toolOptions = (dm: Page, tool: ToolName | MarkerToolName | 'Map Pie
 
 // ---- The Send box
 
-/** The box at the bottom right: the Unsent Changes, Revert, Send (or Show Table View) and the Table Zoom. */
+/** The box at the bottom right: the Unsent Changes, Revert, Send (or Show Table View, or Show and Send) and the Table Zoom. */
 export const sendBox = (dm: Page): Locator => dm.getByRole('region', { name: 'Send box' })
 
 /** What stands open above the Send box, in amber: that Send switches players to another Map, or that they are still off Table Scale. */
