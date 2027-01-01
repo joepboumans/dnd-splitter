@@ -33,7 +33,7 @@ test('an icon that does not exist fails the build', async () => {
   await expect(built(`import { NoSuchIcon } from '@phosphor-icons/react'\nexport const shown = NoSuchIcon`)).rejects.toThrow(/NoSuch/)
 }, 60_000)
 
-test('npm run dev has the DM View’s modules ready before its page asks for them', async () => {
+test('npm run dev has the DM Viewâ€™s modules ready before its page asks for them', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dnd-splitter-vite-'))
   mkdirSync(join(root, 'src/dm'), { recursive: true })
   writeFileSync(join(root, 'src/dm/main.tsx'), `import { App } from './App'\nconsole.log(App)`)
