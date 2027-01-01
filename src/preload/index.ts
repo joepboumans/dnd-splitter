@@ -18,6 +18,7 @@ const api: DndSplitterApi = {
   saveProjectAs: () => ipcRenderer.invoke(IPC.saveProjectAs),
   chooseTableDisplay: (displayId) => ipcRenderer.invoke(IPC.chooseTableDisplay, displayId),
   showTableViewWindow: () => ipcRenderer.invoke(IPC.showTableViewWindow),
+  showAndSend: () => ipcRenderer.invoke(IPC.showAndSend),
   hideTableViewWindow: () => ipcRenderer.invoke(IPC.hideTableViewWindow),
   identifyDisplays: () => ipcRenderer.invoke(IPC.identifyDisplays),
   setResolutionOverride: (resolution) => ipcRenderer.invoke(IPC.setResolutionOverride, resolution),

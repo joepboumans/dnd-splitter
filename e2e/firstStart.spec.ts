@@ -77,7 +77,7 @@ const STEPS: [string, (dm: Page, sample: boolean) => Locator, RegExp][] = [
   ['The Hotbar: your tools', hotbar, /options show right above/],
   ['The Dock', dock, /On this Map/],
   ['The Table View window', (dm) => panelButton(dm, 'Settings'), /monitor.*Settings/],
-  ['The Send box', sendBox, /only see it when you Send/],
+  ['The Send box', sendBox, /only see it when you Send.*Show and Send opens the Table View window/],
   ['Monsters', (dm) => panelButton(dm, 'Vault'), /Vault/],
   ['Combat', (dm, sample) => (sample ? dm.getByRole('complementary', { name: 'Combat Tracker' }) : panelButton(dm, 'Combat Tracker')), /left/],
   ['Lost?', (dm) => panelButton(dm, 'Help'), /Help/],

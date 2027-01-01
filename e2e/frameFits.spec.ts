@@ -27,21 +27,25 @@ const boss: StatBlock = {
   traits: [{ name: 'Legendary Resistance (3/Day)', text: 'If Valindra fails a saving throw, she can choose to succeed instead. '.repeat(3) }],
 }
 
-/** Areas, Effect Markers, Maps and Tokens with long names, and everything unsent off Table Scale. */
-async function openFullProject(app: ElectronApplication, dm: Page, [width, height]: readonly [number, number], notes: string) {
+/** Areas, Effect Markers, Maps and Tokens with long names, and everything unsent off Table Scale; with `sent`, since a first Send. */
+async function openFullProject(app: ElectronApplication, dm: Page, [width, height]: readonly [number, number], notes: string, sent = false) {
   await resizeDm(app, dm, width, height)
-  await dm.evaluate(async ({ png, notes, LONG }) => {
+  await dm.evaluate(async ({ png, notes, LONG, sent }) => {
     const api = window.dndSplitter
     const bytes = new Uint8Array(png)
     await api.dispatch({ type: 'setNotesFolder', path: notes })
     await api.dispatch({ type: 'importImageMap', bytes, name: 'The Sunken Cathedral of Dol Arrah' })
     for (const name of ['Cellar', 'Rooftops of the Merchant Quarter', 'Forest road', 'Demo']) await api.dispatch({ type: 'addMap', bytes, name })
+    if (sent) {
+      await api.showAndSend()
+      await api.hideTableViewWindow()
+    }
     for (let i = 0; i < 120; i++) await api.dispatch({ type: 'addArea', name: i ? `Room ${i}` : LONG, shapes: [{ kind: 'rectangle', from: { x: 5 * i, y: 100 }, to: { x: 5 * i + 50, y: 200 } }] })
     await api.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 52, offsetX: 0, offsetY: 0 } })
     await api.dispatch({ type: 'addEffectMarker', marker: { kind: 'line', origin: { x: 600, y: 300 }, sizeFt: 100, widthFt: 5, colour: '#336699', label: LONG } })
     await api.dispatch({ type: 'setGridOverlay', screen: 'player', visible: true })
     await api.dispatch({ type: 'zoomTableViewRect', zoom: 0.15 })
-  }, { png: [...solidPng(1200, 800, [60, 90, 60])], notes, LONG })
+  }, { png: [...solidPng(1200, 800, [60, 90, 60])], notes, LONG, sent })
   await expect(dm.locator('.map-tab')).toHaveCount(5)
   await expect(tableZoom(dm).now).toHaveText('0.15×')
   await expect(unsent(dm)).toHaveText(/^1\d\d Unsent Changes$/)
@@ -177,9 +181,10 @@ for (const size of SIZES)
       test(`no fixed panel of a ${size.join('x')} window covers another, and nothing is cut off: ${under} under the Dock${combat ? ', in Combat with 8 Combatants' : ''}`, () =>
         withNotes((notes) =>
           withApp(async (app, dm) => {
-            await openFullProject(app, dm, size, notes)
+            // All of the Send box's long lines: Show and Send or Show Table View with the Table View window hidden, and ready to Send.
+            await openFullProject(app, dm, size, notes, under !== 'nothing')
             if (combat) await eightInCombat(dm)
-            // Both of the Send box's long lines: with the Table View window hidden, and ready to Send.
+            await expect(sendBox(dm).getByRole('button', { name: under === 'nothing' ? 'Show and Send' : 'Show Table View' })).toBeVisible()
             await open(dm)
             if (under !== 'nothing') await expect(place(dm)).toBeVisible()
             await expectFits(dm, 'hidden Table View window')
