@@ -275,7 +275,7 @@ for (const [size, column] of [[[1920, 1080], false], [[1280, 800], false], [[128
 
       await wheel(dm, win, -200, (zoom) => zoom > 1.5)
       await showAll(win).click()
-      expect(await zoomOf(win)).toBeCloseTo(first, 3)
+      await expect.poll(() => zoomOf(win)).toBeCloseTo(first, 3)
       await allInView()
     }))
 
