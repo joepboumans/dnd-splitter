@@ -85,7 +85,8 @@ point at the module used.
 ```mermaid
 flowchart TB
   subgraph main["Main process (Node, src/main)"]
-    mainIndex["index.ts<br/>app lifecycle, windows, IPC handlers,<br/>broadcast, autosave wiring"]
+    mainIndex["index.ts<br/>app lifecycle, the DM View's window, IPC handlers,<br/>broadcast, autosave wiring"]
+    tableViewPart["tableViewWindow.ts<br/>TableViewWindow: the life of the Table View window:<br/>shown or Hidden, on which display, opening and closing it"]
     projectStore["projectStore.ts<br/>Autosaver, settings, atomic file writes"]
     libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions,<br/>a Project's Stat Blocks on open"]
     notesStore["notesStore.ts<br/>Notes folder files, link rewrites on move,<br/>delete to .trash, watch the open Notes"]
@@ -179,6 +180,9 @@ flowchart TB
   mainIndex --> notesStore
   mainIndex --> notionImport
   mainIndex --> displayParts
+  mainIndex --> tableViewPart
+  tableViewPart --> displayParts
+  tableViewPart --> trayParts
   mainIndex --> trayParts
   mainIndex --> updatesPart
   mainIndex --> api
@@ -747,7 +751,8 @@ only stateful object.
 The Electron main process: the only owner of OS resources (windows, screens, dialogs, files, network) and the only
 place that constructs a `Session`. It marshals between core and the renderers through IPC.
 
-- **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
+- **Entrypoints:** `index.ts` (lifecycle, the DM View's window, IPC handlers, `broadcast()`), with `tableViewWindow.ts` (the life of the
+  Table View window; `page.ts` loads a window's page), `projectStore.ts` (`Autosaver`,
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions, Marker Textures),
   `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts` (an imported Note keeps counting as unedited, through `notionImport/stamp.ts`), delete into the folder's `.trash`, watching a Note),
   `characterSheetFiles.ts` (a Character Sheet's PDF on disk: importing it, whether it changed since, and which stored
