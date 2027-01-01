@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import type { CharacterSheet } from './characterSheet'
+import { fullSpellName, type CharacterSheet } from './characterSheet'
 import { Session } from './session'
 import { fakePng } from './testing'
 
@@ -197,6 +197,36 @@ describe('the spell details of a saved Character Sheet (#436)', () => {
       data.spells = { slots: [], known: [], canPrepare: [{ name: 'Bless', level: 1, key: 'bless', time: 1, range: ['30 ft'], save: { evil: true }, duration: 'Conc, 1 min', description: false }] }
     })
     expect(damaged.spells.canPrepare).toEqual([{ name: 'Bless', level: 1, ...noDetails, key: 'bless', duration: 'Conc, 1 min' }])
+  })
+})
+
+describe('what the tooltips say of a spell on a saved Character Sheet (#488)', () => {
+  const told = { fullName: 'Moth\u2019s Cloak', source: 'warlock', base: { level: 1, time: '1 action', range: 'Touch', duration: '8 hours' }, changedBy: [{ feature: 'Warlock: Cloak of Moths', details: ['range' as const] }, { feature: 'Moth Pact', details: [] }] }
+  const withTold = (parts: unknown) =>
+    reloaded((data) => {
+      data.spells = { slots: [], known: [{ name: 'Moth Cloak', level: 1, group: 'known', ...(parts as object) }], canPrepare: [{ name: 'Ashfall', level: 3, ...(parts as object) }] }
+    }).spells
+
+  it('stays as imported', () => {
+    expect(withTold(told)).toEqual({ slots: [], known: [{ name: 'Moth Cloak', level: 1, group: 'known', ...noDetails, ...told }], canPrepare: [{ name: 'Ashfall', level: 3, ...noDetails, ...told }] })
+  })
+
+  it('is not there on a sheet imported before the app read them, and stays so', () => {
+    expect(Object.keys(withTold({}).known[0]).sort()).toEqual(['description', 'duration', 'group', 'key', 'level', 'name', 'range', 'save', 'time'])
+  })
+
+  it('is left out where it is damaged', () => {
+    expect(withTold({ fullName: 7, source: null, base: 'Touch', changedBy: { evil: true } }).canPrepare).toStrictEqual([{ name: 'Ashfall', level: 3, ...noDetails }])
+    expect(withTold({ base: { level: 'one', range: 'Touch', save: 'Dex' }, changedBy: [null, { details: ['range'] }, { feature: 'Moth Pact', details: ['range', 'save', 3] }, { feature: 'Long Lance' }] }).canPrepare).toStrictEqual([
+      { name: 'Ashfall', level: 3, ...noDetails, base: { range: 'Touch' }, changedBy: [{ feature: 'Moth Pact', details: ['range'] }, { feature: 'Long Lance', details: [] }] },
+    ])
+  })
+
+  it('has the full name of a spell of an older sheet from its key, or without the marks it printed', () => {
+    const named = (name: string, key: string | null) => fullSpellName({ name, key })
+    expect(named('Prot. from Evil/Good', 'protection from evil and good')).toBe('Protection from Evil and Good')
+    expect(named('Ashen Gaze \u25C9 (R)', 'ashen gaze')).toBe('Ashen Gaze')
+    expect(named('Ashen Gaze (R)', null)).toBe('Ashen Gaze')
   })
 })
 
