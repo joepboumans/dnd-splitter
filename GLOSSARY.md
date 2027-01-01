@@ -480,6 +480,17 @@ added when two items share a name, as in `[[@Fireball (Spell)]]`). Written `![[@
 Note.
 _Avoid_: Library link, mention
 
+**Story Board**:
+A file in the Notes folder on which the DM lays out the story by hand: cards with a Note, an image, a short text or a web
+page, joined by lines that can carry a text. It opens in an Item window of its own that is always kept open, and can fill
+the DM View. Only the DM sees it; a Note Pin can pin it to a Map.
+_Avoid_: Mind map (a Map is a battlemap), canvas, graph, whiteboard
+
+**Frame**:
+A titled box on a Story Board around the cards that belong together, such as a chapter or a place. A card dragged into it
+is in it and moves with it until it is dragged out again; deleting the Frame leaves its cards where they are.
+_Avoid_: Group (which is for Combat), section, container
+
 **Note Pin**:
 A Note or image from the Notes folder placed at a spot on a Map, drawn as a slip of paper with a folded corner. Only the DM sees it; the Note itself stays in the
 Notes folder. One Note can be pinned more than once.
