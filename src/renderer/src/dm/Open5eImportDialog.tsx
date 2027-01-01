@@ -91,7 +91,7 @@ export function Open5eImportDialog({
       {step.kind !== 'listing' && step.kind !== 'listFailed' && (
         <>
           <p className="muted small">
-            The whole document comes in; delete what you don't need afterwards. Entries already in the Library are skipped, and so are spells without an area.
+            The whole document comes in; delete what you don't need afterwards. Entries already in the Library are skipped; a Spell there gets the details it lacks.
           </p>
           <div className="row" role="radiogroup" aria-label="What to import">
             {(['creatures', 'spells'] as const).map((c) => (
