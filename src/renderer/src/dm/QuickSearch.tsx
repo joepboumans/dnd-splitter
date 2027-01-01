@@ -1,5 +1,6 @@
 import { MapPinIcon } from '@phosphor-icons/react'
 import { useContext, useEffect, useMemo, useState } from 'react'
+import { noteName } from '../../../core/notePins'
 import { spellTitle } from '../../../core/spells'
 import { api } from '../api'
 import { firstHits, headingsOf, hitKind, placeableOf, searchNotes, type PlaceableEntry, type SearchHit, type SearchableNote } from './noteMatch'
@@ -9,7 +10,6 @@ import { LibraryRefsContext } from './placeEffect'
 import type { OpenHow } from './itemWindowList'
 import { entryTip } from './vaultSections'
 
-const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
 const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 /** Headings or All text, kept between openings. */
 let inTextMode = false
@@ -60,7 +60,7 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
   }, [paths, read, query, inText, library.entries])
   const spells = useMemo(() => library.entries.flatMap((e) => (e.kind === 'Spell' ? [e.spell] : [])), [library.entries])
   /** What a row is called; a Spell as the Vault shows it, with its source when another has the same name. */
-  const titleOf = (hit: SearchHit) => (!('entry' in hit) ? nameOf(hit.path) : hit.entry.kind === 'Spell' ? spellTitle(hit.entry.spell, spells) : hit.entry.name)
+  const titleOf = (hit: SearchHit) => (!('entry' in hit) ? noteName(hit.path) : hit.entry.kind === 'Spell' ? spellTitle(hit.entry.spell, spells) : hit.entry.name)
   const picked = Math.min(at, hits.length - 1)
   const pick = (hit: SearchHit, keep: boolean) => {
     onClose()
@@ -170,7 +170,7 @@ export function QuickSearch({ onPickNote, onPlace, onClose }: {
         })}
       </ul>
       {!query.trim() ? (
-        <p className="muted small">Type to search Notes, Stat Blocks, Spells, Lair Actions and Conditions</p>
+        <p className="muted small">Type to search Notes, Story Boards, Stat Blocks, Spells, Lair Actions and Conditions</p>
       ) : hits.length === 0 ? (
         <p className="muted small">Nothing matches.</p>
       ) : (

@@ -47,6 +47,7 @@ import { shownColour } from '../markerTexture'
 import { SessionMarkerTextures } from './markerTextures'
 import { clampZoom, fitMapZoom, isTableScale, minTableZoom } from '../tableZoom'
 import { concentrationOf } from '../concentration'
+import { isNoteOrImage } from '../noteLinks'
 import { mapImageId } from '../contentId'
 import { circleClearOfFog, type ClearGround, pathClearOfFog, snapTokenCentre, tokenSquares } from '../tokens'
 import { effectMarkerView } from '../effectMarkers'
@@ -625,6 +626,9 @@ export class Session {
     session.idCounter = state.idCounter
     for (const [id, bytes] of Object.entries(tokenImages)) session.tokenImages.set(id, bytes)
     for (const [id, bytes] of Object.entries(handoutImages)) session.handouts.images.set(id, bytes)
+    // A hand-edited or damaged file's Story Board is no Handout (#531): neither its Note Pin nor one in a Send.
+    for (const pin of state.prep.maps.flatMap((m) => m.pins ?? [])) if (!isNoteOrImage(pin.path)) delete pin.handout
+    for (const sent of sents) if (sent.handouts) sent.handouts = sent.handouts.filter((h) => isNoteOrImage(h.path))
     // A Sent Handout image missing from the file is left out; an image Handout left with none is gone.
     for (const sent of sents) {
       if (!sent.handouts) continue

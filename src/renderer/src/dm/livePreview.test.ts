@@ -49,6 +49,16 @@ describe('live preview markers', () => {
     expect(widgets).toMatchObject([{ text: 'the rules', href: '![[rules.pdf|the rules]]' }])
   })
 
+  it('a Story Board reads as a link by its name without .canvas, linked or embedded, there or not (#531)', () => {
+    const shown = (doc: string, path: string | null) =>
+      previewDecorations(EditorState.create({ doc, extensions: livePreviewLanguage }), [], { resolve: () => path, imageUrl: () => '' }).map((r) => (r.value.spec as { widget?: object }).widget)
+    const there = 'Story/Chapter 1.canvas'
+    expect(shown('See [[Chapter 1.canvas]].', there)).toMatchObject([{ text: 'Chapter 1', cls: 'cm-lp-link cm-lp-wikilink', href: '[[Chapter 1.canvas]]' }])
+    expect(shown('See ![[Chapter 1.canvas]].', there)).toMatchObject([{ text: 'Chapter 1', cls: 'cm-lp-link cm-lp-wikilink', href: '![[Chapter 1.canvas]]' }])
+    expect(shown('See ![[Chapter 1.canvas|the plan]].', there)).toMatchObject([{ text: 'the plan' }])
+    expect(shown('See ![[Chapter 1.canvas]].', null)).toMatchObject([{ text: 'Chapter 1', cls: 'cm-lp-link cm-lp-missing', href: undefined }])
+  })
+
   it('a task marker becomes a tick; done items are struck through', () => {
     const { lines, faint, hidden } = preview('- [x] Done¦\n- [ ] Open')
     expect({ lines, faint }).toEqual({ lines: ['cm-lp-li', 'cm-lp-li'], faint: [] })
