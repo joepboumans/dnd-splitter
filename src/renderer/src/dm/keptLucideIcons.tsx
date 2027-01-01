@@ -1,4 +1,6 @@
-import { Cone, MousePointer2 } from 'lucide-react'
+// Each from its own file: a build would read all 1700 icons that the package's main file names.
+import Cone from 'lucide-react/icons/cone'
+import MousePointer2 from 'lucide-react/icons/mouse-pointer-2'
 import type { ComponentType } from 'react'
 
 /** An interface icon, from either set. */
