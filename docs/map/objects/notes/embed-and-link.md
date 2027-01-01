@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-27 acf6860
+status: verified: 2027-01-01 822204fb
 title: Embed and Link
 entity: src/core/noteLinks.ts
 description: "Wikilinks, Markdown links, embeds, Link previews and Library references in a Note."
@@ -16,7 +16,9 @@ matter (`src/core/noteEmbeds.ts`, #312), and Library references (`src/core/libra
 ## Why this shape
 
 Obsidian's syntax, so the same folder works in both apps. Links resolve against every path in the Notes folder;
-moving a file rewrites links to it (`rewriteLinks`). Embeds nest at most `EMBED_DEPTH` (3) deep and stop on a loop.
+moving a file rewrites links to it (`rewriteLinks`), and in `.canvas` files also the cards and group backgrounds that
+point at it (`rewriteBoardPaths`, `src/core/storyBoard.ts:17`; the links in a text card follow the same rules as a Note's).
+Embeds nest at most `EMBED_DEPTH` (3) deep and stop on a loop.
 A link to a Library name (Stat Block, Spell, Lair Actions, Condition) opens that entry.
 In a table a link's `|` is written `\|`; its cell shows the link until the DM edits it (`src/renderer/src/dm/noteTables.ts`).
 
@@ -41,7 +43,7 @@ Citations: `src/core/noteLinks.ts:7`, `:28`, `:50`, `:103`, `:132`; `src/core/no
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/noteRender.ts`, `src/renderer/src/dm/noteEmbeds.ts`, `noteCompletion.ts`, `NotesStore.move`,
+- **Hits:** `src/renderer/src/dm/noteRender.ts`, `src/renderer/src/dm/noteEmbeds.ts`, `noteCompletion.ts`, `NotesStore.move`, `src/core/storyBoard.ts`,
   `src/core/noteLinks.test.ts`, `e2e/noteEmbeds.spec.ts`, `e2e/embedWhileEditing.spec.ts`, `e2e/linkSafeNames.spec.ts`, `e2e/noteText.spec.ts`.
 - **Does not hit:** Handouts already Sent.
 
