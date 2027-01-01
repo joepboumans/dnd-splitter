@@ -23,27 +23,29 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 ## Shape
 
 - `render()` draws the model; nothing Sent yet means `world.visible = false` (black).
-- **The window appears with its Map (#514).** It is made invisible. `appear()` in the page waits for the Map's images (`imagesLoaded()`), draws and tells main
+- **The window appears with its Map (#514).** It is shown, but not on the screen yet. `appear()` in the page (`Incoming`, `src/renderer/src/player/incoming.ts`) waits for the Map's images (`imagesLoaded()`), draws and tells main
   the number of the model it drew (`playerModelDrawn`); main then shows the window, unless it sent a newer model meanwhile or the DM hid it.
   Black appears at once: nothing was Sent yet and the DM showed it from Settings, or another Project was opened. Show and Send (#518) Sends first, so it opens with the Map. After 4.5 s (`LIMIT_MS`) it appears with what there is: the Backdrop where an image did not come.
 - An invisible window gets its first few frames and then one a second, so **nothing before `visible` may wait for a frame**: the page draws by itself
   (`app.resize()`), and main has it hand that picture over (`handOver`). `mapDrawn` of the DM View, which waits for frames, would add a second.
   One `capturePage` of an invisible window still gives the picture of before, so `handOver` takes them until the page has begun its third frame.
 - **Players keep the window they have while the DM switches it (#515)**, between Windowed, Fullscreen and Table Displays. Main then has two: `opened`, the one
-  the DM chose last, and `leaving`, which players still see. `send` goes to both. `appear` shows the new one and closes the old one once the new one has
-  drawn on the screen, as it is black until then. The old one closing is not Hidden; its X is, and Hide closes both. Switching back to where the
+  the DM chose last, and `leaving`, which players still see. `send` goes to both. The new one is black until its first frame is on the screen, so
+  `replaceLeaving` shows it under the old one, which it keeps on top, and closes that one after it. A window that is covered gets no frames, so its page is kept
+  drawing meanwhile (`setBackgroundThrottling`), and openbox puts a Fullscreen one over all others, so it gets Fullscreen only then.
+  The old one closing is not Hidden; its X is, and Hide closes both. Switching back to where the
   old one is keeps it. An old one whose display is unplugged goes at once.
 - A Fullscreen window is made Fullscreen only when it appears: on Linux it would be on the screen from the start, black, also with `show: false`.
 - Until `visible` everything Sent is at once in its place: no easing, glides or Fog that fades.
-- **A Sent Map replaces the old one in one go (#516).** `take()` gets every model. When its Map has images the one on the table has not, it has them
-  loaded (`pieces.load`, which draws nothing) and shows the model once they are there, or after 5 seconds. Until then it draws `whileMapLoads`: what
+- **A Sent Map replaces the old one in one go (#516).** `Incoming.take()` gets every model. When its Map has images the one on the table has not, it has them
+  loaded (`MapImages.load`, which draws nothing) and shows the model once they are there, or after 5 seconds. Until then it draws `whileMapLoads`: what
   players had, with the Strip, the Table Display's settings and, if it is the same Map on the same Grid, Effect Markers, Pings, the Ruler and
-  the marks of Tokens in Combat as they are now. So `model` is what is drawn and `latest` what was Sent: draw from `model`.
+  the marks of Tokens in Combat as they are now. So the scene (`main.ts`) gets only what it is to draw; what was Sent last (`latest`) stays in `Incoming`.
 - **The open Map is loaded ahead (#517)**, so that a Send shows it at once. Main names its images with every model (`openMapImages()`, `onLoadAhead`): their
   ids and file types, and nothing else of a Map that was not Sent. `loadAhead()` loads them once players see the window and wait for no image, 0.3 s
   after the DM opened the Map, as the DM View loads the same ones first. They go to graphics memory as they come in (`uploadWith`): in the first frame
   that draws it, a large Map takes some 40 ms for that.
-- `pieces` keeps the images of the Map on the table and those last asked for with `load`, and frees all others. So every `load` names all that
+- `MapImages` (`src/renderer/src/render/mapImages.ts`) keeps the images of the Map on the table and those last asked for with `load`, and frees all others. So every `load` names all that
   has to stay; while players wait for a Sent Map that is that Map's images alone.
 - `tokens` are the Tokens players see at rest. `passingTokens` end under Fog and are drawn only while `TokenGlides` has them on
   their Path (ADR-0026, #245); `tokens.concealed` leaves out a Token past the Map edge where no Fog covers it.

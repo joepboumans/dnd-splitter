@@ -87,6 +87,7 @@ flowchart TB
   subgraph main["Main process (Node, src/main)"]
     mainIndex["index.ts<br/>app lifecycle, the DM View's window, IPC handlers,<br/>broadcast, autosave wiring"]
     tableViewPart["tableViewWindow.ts<br/>TableViewWindow: the life of the Table View window:<br/>shown or Hidden, on which display, opening and closing it"]
+    pagePart["page.ts<br/>loads a window's page,<br/>and how closed off it is"]
     projectStore["projectStore.ts<br/>Autosaver, settings, atomic file writes"]
     libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions,<br/>a Project's Stat Blocks on open"]
     notesStore["notesStore.ts<br/>Notes folder files, link rewrites on move,<br/>delete to .trash, watch the open Notes"]
@@ -124,14 +125,15 @@ flowchart TB
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
-    playerMain["main.ts<br/>receives model, renders scene"]
+    playerMain["main.ts<br/>the scene: draws a model"]
+    playerIncoming["incoming.ts<br/>what main sends: shows a model once its Map's images are here,<br/>has the window appear, loads the open Map's images ahead"]
     playerStrip["strip.ts, stripLook.ts, cardFlashes.ts<br/>Turn Order Strip"]
-    playerMotion["transition.ts<br/>easing the Table View rectangle, marker fades, Token glides"]
+    playerMotion["transition.ts<br/>easing the Table View rectangle, marker fades, Token glides,<br/>and what goes on live while a Sent Map loads"]
     playerHandouts["handouts.ts<br/>Handout cards in HTML over the Map"]
   end
 
   subgraph render["Render layers (src/renderer/src/render)"]
-    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers and their Marker Textures,<br/>Grid, Condition Icons, Wounds, Pings, the Ruler, Concentration ring,<br/>Handout card and HTML sanitizer"]
+    layers["Map Pieces and their images, Tokens, Fog,<br/>Effect Markers and their Marker Textures,<br/>Grid, Condition Icons, Wounds, Pings, the Ruler, Concentration ring,<br/>Handout card and HTML sanitizer"]
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
@@ -164,6 +166,10 @@ flowchart TB
   playerMain --> layers
   playerMain --> playerStrip
   playerMain --> playerMotion
+  playerMain --> playerIncoming
+  playerIncoming --> playerMotion
+  playerIncoming --> layers
+  playerIncoming --> rendererApi
   playerMain --> rendererApi
   playerMain --> sharedParts
   playerStrip --> layers
@@ -182,6 +188,10 @@ flowchart TB
   mainIndex --> notionImport
   mainIndex --> displayParts
   mainIndex --> tableViewPart
+  mainIndex --> pagePart
+  tableViewPart --> pagePart
+  tableViewPart --> api
+  tableViewPart --> types
   tableViewPart --> displayParts
   tableViewPart --> trayParts
   mainIndex --> trayParts
@@ -348,12 +358,13 @@ Send copies it into the Map's last Send, saved with the Project; the Table View 
 `provideMapPixels` the DM View hands the Session a small copy of a Map Piece image, shrunk from the one the Map is drawn with, so it
 can sample the Backdrop colour.
 
-The three pushes:
+The four pushes:
 
 | Model | Built from | Sent to |
 | --- | --- | --- |
 | `DmViewModel` | The Map tabs, the open Map's live prep, Reveal State and Table View rectangle, display, Combat across every Map, Backdrop, Undo availability, the Window arrangement and an `unsent` diff against the open Map's last Send. | DM View via `model:dm`. |
 | `TableViewWindowModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the Marker Textures the DM chose, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Ruler and the live display; the Handouts come with the last Send; `null` means black. | Table View window via `model:player`. |
+| `MapPieceImage[]` | The ids and file types of the open Map's images, and nothing else of it (`Session.openMapImages()`, #517). | Table View window via `map:load-ahead`, before each `model:player` but those of a drag. |
 | `AppStatus` | Project path/dirty/error, displays and Table Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM View via `app:status`. |
 
 ### Send vs live
@@ -600,7 +611,7 @@ sequenceDiagram
   DM->>Main: invoke showTableViewWindow(), or showAndSend(), which first Sends (#518)
   Main->>Main: TableViewWindow.show(): shown = true
   Main->>Display: choose the picked display, else Windowed
-  Main->>Windows: make it, still invisible: fullscreen on Table Display, or a normal window
+  Main->>Windows: make it, not on the screen yet: on the Table Display, or a normal window
   Main-->>Player: load player.html
   Main->>Session: syncDisplayResolution() when the physical display is known
   Main-->>DM: broadcast(): app:status
@@ -611,7 +622,7 @@ sequenceDiagram
   Player->>Player: load the Map's images, then draw everything at once in its place, without waiting for a frame:<br/>an invisible window gets one a second
   Player->>Main: model:player-drawn with the number (at once for black)
   alt it is the last one sent
-    Main->>Windows: have the page hand over what it drew, then the window appears (#514),<br/>and the old one closes after a switch
+    Main->>Windows: have the page hand over what it drew, then the window appears (#514);<br/>after a switch under the old one, which closes once this one has drawn on the screen (#515)
     Main-->>Player: true: from now on changes ease, glide and fade,<br/>and the open Map's images are loaded ahead (#517)
   else a newer one is on its way
     Main-->>Player: false: the page tells again once that one is drawn
@@ -620,7 +631,7 @@ sequenceDiagram
 
   Note over DM,Player: Hiding and fullscreen escape
   DM->>Main: invoke hideTableViewWindow()
-  Main->>Windows: destroy the Table View window, also one that is still invisible, and the old one after a switch
+  Main->>Windows: destroy the Table View window, also one that is not on the screen yet, and the old one after a switch
   Main->>Main: shown = false, needsDisplayPick = false
   Main-->>DM: broadcast(): app:status
 
@@ -647,12 +658,13 @@ The Table Display is the saved display if still connected, else the only extra d
 they want the Table View window up, else Windowed. Resolution is the panel's real pixels (scaled bounds times
 `scaleFactor`).
 
-The Table View window is **Hidden**, **shown but invisible** while its page loads and draws, or **visible**. `shown` in `tableViewWindow.ts` and the
-DM View's Show and Hide are about what the DM chose, so they don't wait for the window. What the DM does counts at once, also while it is invisible:
+The Table View window is Hidden or shown, and while its page loads and draws it is shown, but not on the screen yet. `shown` in `tableViewWindow.ts` and the
+DM View's Show and Hide are about what the DM chose, so they don't wait for the window. What the DM does counts at once, also before it is on the screen:
 Hide means it never appears, and what is Sent is in its first picture.
 
 Switching between Windowed, Fullscreen and Table Displays makes a new window, so for a moment there are two: the one players still see and the one that
-loads (#515). Both get what is Sent and what goes live. The old one closes once the new one has drawn on the screen, which is not Hidden. Of several switches
+loads (#515). Both get what is Sent and what goes live. Once its Map is drawn the new one is shown under the old one, as it is black until its first
+frame is on the screen; then the old one closes, which is not Hidden. Of several switches
 the last one counts, and one back to where the old window is keeps that window. The X of the old one hides the Table View, and so does Hide: neither stays.
 
 ### Assets
@@ -789,7 +801,7 @@ only stateful object.
   Effect Marker Commands to `session/markers.ts`, Token Commands to `session/tokens.ts` and Area and Fog Commands
   to `session/areas.ts`, and builds the Combat Tracker, Turn Order Strip and Token marks with
   `session/combatViews.ts`; `session/markerTextures.ts` keeps the Marker Textures the DM chose; they share the Project state types in `session/state.ts`; outside
-  `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
+  `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models), `sameJson.ts` (whether two models hold the same),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18), `windowArrangement.ts` (the DM View's windows as saved, #401). Main also imports `areaEffects` (a type), `characterSheet`, `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
   `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `sheetSpellIntake`, `spellAnswers`, `spellWording` and `tableScale` directly; renderers
   and `shared` import submodules directly.
@@ -868,8 +880,8 @@ uses for an imported sheet's spells (ADR-0041).
 The display-only Table View window: it receives `TableViewWindowModel`, and which images to load ahead, draws the model with the render layers, animates its
 rectangle, Effect Markers and Token glides, and draws the Turn Order Strip as HTML. It dispatches no commands.
 
-- **Entrypoints:** `main.ts` (`start()`), with `strip.ts` (`TurnOrderStrip`) and `transition.ts` (`TableViewRectTransition`,
-  `MarkerFades`, `TokenGlides`, `snapsOnReceive`) and `handouts.ts` (the Handout cards, images by `handout:image`).
+- **Entrypoints:** `main.ts` (`start()`), with `incoming.ts` (`Incoming`: takes what main sends, and has the scene show it), `strip.ts` (`TurnOrderStrip`), `transition.ts` (`TableViewRectTransition`,
+  `MarkerFades`, `TokenGlides`, `snapsOnReceive`, `whileMapLoads`) and `handouts.ts` (the Handout cards, images by `handout:image`).
 - **Imports:** core, shared (`theme.ts`), renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
 
 ### renderer-render (`src/renderer/src/render`)
@@ -895,7 +907,7 @@ Rings that touch are the `strokes` of one shape, so nothing shows between them; 
 A line or ring that needs a dark edge, to show on a light Map, is stroked with
 `strokeEdged` (`edgedLine.ts`, #428); a circle stroked over another takes `circle` from there, so no gap shows where they start (#377).
 
-- **Entrypoints:** `paceFrames`, `StillLayer`, `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
+- **Entrypoints:** `paceFrames`, `mapDrawn`, `StillLayer`, `MapImages` (loads, keeps and frees the images of Map Pieces), `MapPieceLayer` (draws them), `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
   `InverseRegion`, `grownExtent`, `mapColour`, `mapFontsReady`, `strokeEdged`.
 - **Imports:** core, shared (types, `theme.ts`), `renderer/src/api.ts` (image bytes). **Imported by:** renderer-dm,
   renderer-player.

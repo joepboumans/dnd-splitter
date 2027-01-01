@@ -102,7 +102,7 @@ The Map the DM View shows and edits. Opening another Map is not an edit: it is n
 _Avoid_: Current map, active map, selected map
 
 **Shown Map**:
-The Map players see: the one last Sent. Send makes the open Map the shown Map.
+The Map players see: the one last Sent. Send makes the open Map the shown Map; until its images are there, for 5 seconds at most, players still see the Map from before.
 _Avoid_: Live map, player map, displayed map
 
 **Map Piece**:
