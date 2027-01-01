@@ -1,7 +1,7 @@
 // A Map the DM Sends replaces the one on the table in one go (#516). What players see is read from every picture the Table View
 // window shows, from just before the Send until after the change.
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { StatBlock } from '../src/core/library'
 import { followSends, showTableViewWindow, tableViewBrowserWindow, windowFor, withApp } from './electronApp'
@@ -80,21 +80,24 @@ async function withDungeonSent(app: ElectronApplication, dm: Page) {
   return { dungeon: { ...dungeon, mapId }, player, sent }
 }
 
+/** Brighter than any Fog, mist wisps included, and far darker than the colours of the Maps, the Token and the Backdrop here. */
+const FOG_AT_MOST = 80
+
 /** A short word for a colour, so that a failure reads as what players saw. */
 function word(rgb: number[]) {
   for (const { name, rgb: own } of [DUNGEON, TOWER, CAVE]) if (is(rgb, hex(own), 14)) return name
   if (is(rgb, BACKDROP, 14)) return 'Backdrop'
   if (is(rgb, TOKEN, 14)) return 'Token'
-  return Math.max(...rgb) < 3 ? 'black' : Math.max(...rgb) < 60 ? 'Fog' : hex(rgb)
+  return Math.max(...rgb) < 3 ? 'black' : Math.max(...rgb) <= FOG_AT_MOST ? 'Fog' : hex(rgb)
 }
 
 /** Long enough for an image that is there to be drawn. */
 const A_MOMENT = 400
 
-/** What the Table View window showed since it is watched: the colours at each place, in each picture, and when that was. */
-interface Watched {
-  pictures: number[][][]
-  times: number[]
+/** A picture the Table View window showed: when, in ms of main's clock, and the colour at each place. */
+interface Picture {
+  at: number
+  colours: number[][]
 }
 
 /**
@@ -103,42 +106,42 @@ interface Watched {
  */
 async function watchTable(app: ElectronApplication, player: Page, places = PLACES) {
   const points = await onScreen(player, places.map(([x, y]) => square(DUNGEON, x, y)))
-  const win = await tableViewBrowserWindow(app)
-  const watched = await win.evaluateHandle((w, points) => {
-    const watched: Watched = { pictures: [], times: [] }
+  // Main writes them down: between pictures, which are large, it now and then loses its answer to a test that keeps asking.
+  const file = test.info().outputPath('pictures')
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, '')
+  await (await tableViewBrowserWindow(app)).evaluate((w, { file, points }) => {
+    const { appendFileSync } = process.getBuiltinModule('fs')
     const width = w!.getContentSize()[0]
     // Each picture that reaches the screen, and not only those that a test asks for in time.
     w!.webContents.beginFrameSubscription((image) => {
-      const size = image.getSize()
-      const bitmap = image.toBitmap()
-      const scale = size.width / width
-      watched.times.push(Date.now())
-      watched.pictures.push(
-        points.map((p) => {
-          const i = (Math.floor(p.y * scale) * size.width + Math.floor(p.x * scale)) * 4
-          return [bitmap[i + 2], bitmap[i + 1], bitmap[i]]
-        }),
-      )
+      const scale = image.getSize().width / width
+      const colours = points.map((p) => {
+        const [blue, green, red] = image.crop({ x: Math.floor(p.x * scale), y: Math.floor(p.y * scale), width: 1, height: 1 }).toBitmap()
+        return [red, green, blue]
+      })
+      appendFileSync(file, `${JSON.stringify({ at: performance.now(), colours })}\n`)
     })
-    return watched
-  }, points)
-  await expect.poll(async () => (await watched.jsonValue()).pictures.length).toBeGreaterThan(0)
+  }, { file, points })
+  const all = () => readFileSync(file, 'utf8').split('\n').slice(0, -1).map((line) => JSON.parse(line) as Picture)
+  await expect.poll(() => all().length).toBeGreaterThan(0)
   /** What players saw so far at the first `count` places: each picture that differs from the one before it once, and when it came. */
-  const pictures = async (count = places.length) => {
-    const { pictures, times } = await watched.jsonValue()
-    const words = pictures.map((picture) => picture.slice(0, count).map(word).join(', '))
-    return words.flatMap((seen, i) => (seen === words[i - 1] ? [] : [{ seen, at: times[i] }]))
+  const pictures = (count = places.length) => {
+    const seen = all().map(({ at, colours }) => ({ at, seen: colours.slice(0, count).map(word).join(', ') }))
+    return seen.filter((picture, i) => picture.seen !== seen[i - 1]?.seen)
   }
   return {
     pictures,
-    seen: async (count?: number) => (await pictures(count)).map((p) => p.seen),
+    seen: (count?: number) => pictures(count).map((p) => p.seen),
     /** Waits until players see this, and a moment for what would come after it. */
     until: async (seen: string, count?: number) => {
-      await expect.poll(async () => (await pictures(count)).at(-1)!.seen, { timeout: 20_000 }).toBe(seen)
+      await expect.poll(() => pictures(count).at(-1)!.seen, { timeout: 20_000 }).toBe(seen)
       await player.waitForTimeout(A_MOMENT)
     },
+    /** The time a picture of this moment gets. The time of day can jump, this can't. */
+    clock: () => app.evaluate(() => performance.now()),
     /** What players see now at the place with this index. */
-    now: async (place: number) => word((await watched.jsonValue()).pictures.at(-1)![place]),
+    now: (place: number) => word(all().at(-1)!.colours[place]),
   }
 }
 
@@ -158,14 +161,14 @@ test('a large Map the DM Sends replaces the old one, or the black of another Pro
     await dispatch(dm, { type: 'send' })
     await watched.until(SEEN.tower)
     await save(app, 'a large Map Sent')
-    expect(await watched.seen()).toEqual([SEEN.dungeon, SEEN.tower])
+    expect(watched.seen()).toEqual([SEEN.dungeon, SEEN.tower])
 
     await dm.evaluate(() => window.dndSplitter.newProject())
     await addMap(dm, TOWER, { first: true })
     await watched.until('black, black, black, black')
     await dispatch(dm, { type: 'send' })
     await watched.until(SEEN.tower)
-    expect((await watched.seen()).slice(2)).toEqual(['black, black, black, black', SEEN.tower])
+    expect(watched.seen().slice(2)).toEqual(['black, black, black, black', SEEN.tower])
   }))
 
 test('while a Sent Map loads, Combat goes on live and the last of several Sends is the one that shows (#516)', () =>
@@ -195,11 +198,11 @@ test('while a Sent Map loads, Combat goes on live and the last of several Sends 
     await sendMap(dungeon.mapId)
     await letThrough(2)
     await player.waitForTimeout(A_MOMENT)
-    expect(await watched.seen()).toEqual([SEEN.dungeon])
+    expect(watched.seen()).toEqual([SEEN.dungeon])
 
     await sendMap(cave.mapId)
     await watched.until(SEEN.cave)
-    expect(await watched.seen()).toEqual([SEEN.dungeon, SEEN.cave])
+    expect(watched.seen()).toEqual([SEEN.dungeon, SEEN.cave])
     await expect(turn).toHaveAttribute('aria-label', 'Brannor')
   }))
 
@@ -226,7 +229,7 @@ test('a new Map Piece and the Tokens Sent with it appear together, and the Map g
     await expect.poll(() => watched.now(ring)).not.toBe('Dungeon')
     await dispatch(dm, { type: 'nextTurn' })
     await expect.poll(() => watched.now(ring)).toBe('Dungeon')
-    expect(await watched.now(marker)).toBe('Dungeon')
+    expect(watched.now(marker)).toBe('Dungeon')
     await dispatch(dm, { type: 'addEffectMarker', marker: { kind: 'sphere', origin: square(DUNGEON, -3, -3.5), sizeFt: 5, colour: '#ffffff' } })
     await expect.poll(() => watched.now(marker)).not.toBe('Dungeon')
     // Of two Pings, one where the new Map Piece will be: players still see nothing there.
@@ -234,12 +237,12 @@ test('a new Map Piece and the Tokens Sent with it appear together, and the Map g
     await dispatch(dm, { type: 'ping', target: { point: square(DUNGEON, -4, 0) } })
     await expect.poll(() => player.evaluate(() => window.__playerPingsDrawn)).toHaveLength(1)
     await save(app, 'while the Map Piece loads')
-    expect(await watched.seen(map)).toEqual([`${SEEN.dungeon}, black, black`])
+    expect(watched.seen(map)).toEqual([`${SEEN.dungeon}, black, black`])
 
     await letThrough(1)
     await watched.until(`${SEEN.dungeon}, Cave, Token`, map)
     await save(app, 'the new Map Piece')
-    expect(await watched.seen(map)).toEqual([`${SEEN.dungeon}, black, black`, `${SEEN.dungeon}, Cave, Token`])
+    expect(watched.seen(map)).toEqual([`${SEEN.dungeon}, black, black`, `${SEEN.dungeon}, Cave, Token`])
   }))
 
 test('an image that never comes holds the picture for 5 seconds at most, and one that can’t be loaded not at all (#516)', () =>
@@ -248,15 +251,15 @@ test('an image that never comes holds the picture for 5 seconds at most, and one
     const tower = await addMap(dm, TOWER)
     const watched = await watchTable(app, player)
     const letThrough = await holdMapImages(app)
-    const start = Date.now()
+    const start = await watched.clock()
     await dispatch(dm, { type: 'send' })
     // What the DM Sends meanwhile doesn't make players wait longer.
     await player.waitForTimeout(2500)
     await dispatch(dm, { type: 'setRevealed', areaIds: [tower.left], revealed: true })
     await dispatch(dm, { type: 'send' })
     const bare = 'Backdrop, Backdrop, Backdrop, Token'
-    await expect.poll(async () => (await watched.pictures()).length, { timeout: 8000 }).toBe(2)
-    const [, second] = await watched.pictures()
+    await expect.poll(() => watched.pictures().length, { timeout: 8000 }).toBe(2)
+    const [, second] = watched.pictures()
     expect(second.seen).toBe(bare)
     expect(second.at - start).toBeGreaterThan(4500)
     expect(second.at - start).toBeLessThan(6500)
@@ -267,13 +270,13 @@ test('an image that never comes holds the picture for 5 seconds at most, and one
     await watched.until('Fog, Fog, Backdrop, Token')
     await letThrough(1)
     await watched.until(SEEN.tower)
-    expect((await watched.seen()).slice(2)).toEqual(['Fog, Fog, Backdrop, Token', SEEN.tower])
+    expect(watched.seen().slice(2)).toEqual(['Fog, Fog, Backdrop, Token', SEEN.tower])
 
     await addMap(dm, CAVE)
     await failMapImages(app)
-    const failing = Date.now()
+    const failing = await watched.clock()
     await dispatch(dm, { type: 'send' })
     await watched.until('Fog, Fog, Backdrop, Token')
-    expect((await watched.seen()).slice(4)).toEqual(['Fog, Fog, Backdrop, Token'])
-    expect((await watched.pictures())[4].at - failing).toBeLessThan(2000)
+    expect(watched.seen().slice(4)).toEqual(['Fog, Fog, Backdrop, Token'])
+    expect(watched.pictures()[4].at - failing).toBeLessThan(2000)
   }))

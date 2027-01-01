@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-25 a206df1
+status: verified: 2027-01-01 f32176bd
 title: Send and Revert
 description: "The DM pushes the Open Map to players, or throws away what was not sent."
 consumes: [../objects/screens/unsent-changes.md, ../objects/project/map.md]
@@ -28,15 +28,21 @@ outside the snapshot, so Revert keeps it. Each Map keeps its own last Send, so s
    ADR-0026) (`src/core/session/index.ts:1150`, `:1217`, `:1242`, `:1845`).
 2. Players: `playerModel()` reads `SentState` plus live markers and combat; Tokens that only pass through on their Path are
    apart, in `passingTokens` (`src/core/session/index.ts:1268`).
-3. Revert: does nothing before a first Send or with nothing unsent; else rebuilds Areas, Tokens, pieces, Clearings,
+3. On the table: a Send on the Map players see shows at once. Another Map, or a new Map Piece on the same one, waits for its images, and then
+   everything Sent changes in one frame (#516, `take()` in `src/renderer/src/player/main.ts:324`). Until then players keep the old picture,
+   Fog and Tokens included; `whileMapLoads` (`src/renderer/src/player/transition.ts:209`) says what still goes on live in it. A later Send
+   takes the place of the one that waits. An image that can't be loaded is not waited for, and after 5 seconds (`IMAGES_LIMIT_MS`) none is:
+   then the Backdrop is where it would be.
+4. Revert: does nothing before a first Send or with nothing unsent; else rebuilds Areas, Tokens, pieces, Clearings,
    Fog Edge, Backdrop and pins from `SentState`, and records the discarded live state in the undo step
    (`src/core/session/index.ts:479`).
-4. Black out: `blackOutTableViewWindow` clears every Map's Send (on opening another Project) (`:1157`).
+5. Black out: `blackOutTableViewWindow` clears every Map's Send (on opening another Project) (`:1157`).
 
 ## If you change this
 
 - **Hits:** `SentState`, `unsentChanges()`, `snapshotForSend()`, Revert's rebuild, `src/core/session.test.ts`,
-  `src/renderer/src/dm/SendBox.tsx`.
+  `src/renderer/src/dm/SendBox.tsx`. Something new that is Sent: see that it is not in `whileMapLoads`, or it shows before its Map
+  (`e2e/sentMapReplaces.spec.ts`).
 - **Does not hit:** live state or the Library.
 
 ## Surfaces
@@ -44,10 +50,10 @@ outside the snapshot, so Revert keeps it. Each Map keeps its own last Send, so s
 | Surface | Role |
 |---|---|
 | DM View | Send button and box, Revert |
-| Table View window | changes on Send |
+| Table View window | changes on Send, in one go once the images of the Sent Map are there |
 
 ## See
 
 - Objects: [Unsent Changes](../objects/screens/unsent-changes.md), [Token](../objects/tokens/token.md), [Handout](../objects/notes/handout.md)
-- Source: [`src/core/session/index.ts`](../../../src/core/session/index.ts)
+- Source: [`src/core/session/index.ts`](../../../src/core/session/index.ts), [`src/renderer/src/player/main.ts`](../../../src/renderer/src/player/main.ts)
 - As built: [ADR-0006](../../adr/0006-player-screen-changes-only-on-send.md)

@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2027-01-01 4c21b298
+status: verified: 2027-01-01 f32176bd
 title: Table View window
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."
@@ -23,13 +23,17 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 ## Shape
 
 - `render()` draws the model; nothing Sent yet means `world.visible = false` (black).
-- **The window appears with its Map (#514).** It is made invisible. `appear()` in the page waits for the Map's images (`pieces.loaded()`), draws and tells main
+- **The window appears with its Map (#514).** It is made invisible. `appear()` in the page waits for the Map's images (`imagesLoaded()`), draws and tells main
   the number of the model it drew (`playerModelDrawn`); main then shows the window, unless it sent a newer model meanwhile or the DM hid it.
   Black appears at once. After 4.5 s (`LIMIT_MS`) it appears with what there is: the Backdrop where an image did not come.
 - An invisible window gets its first few frames and then one a second, so **nothing before `visible` may wait for a frame**: the page draws by itself
   (`app.resize()`), and main has it hand that picture over (`handOver`). `mapDrawn` of the DM View, which waits for frames, would add a second.
   One `capturePage` of an invisible window still gives the picture of before, so `handOver` takes them until the page has begun its third frame.
 - Until `visible` everything Sent is at once in its place: no easing, glides or Fog that fades.
+- **A Sent Map replaces the old one in one go (#516).** `take()` gets every model. When its Map has images the one on the table has not, it has them
+  loaded (`pieces.load`, which draws nothing) and shows the model once they are there, or after 5 seconds. Until then it draws `whileMapLoads`: what
+  players had, with the Strip, the Table Display's settings and, if it is the same Map on the same Grid, Effect Markers, Pings, the Ruler and
+  the marks of Tokens in Combat as they are now. So `model` is what is drawn and `latest` what was Sent: draw from `model`.
 - `tokens` are the Tokens players see at rest. `passingTokens` end under Fog and are drawn only while `TokenGlides` has them on
   their Path (ADR-0026, #245); `tokens.concealed` leaves out a Token past the Map edge where no Fog covers it.
 - The Strip and the Tokens are drawn only when their key (`drawnStrip`, `drawnTokens`) changes (#461): anything new they depend on goes in that key.
@@ -46,7 +50,7 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
   `src/renderer/src/player/`.
 - `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md), which comes by itself (`onTheme`).
 
-Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:56`, `:60`, `:105`, `:180`, `:217`, `:239`, `:246`, `:265`; `src/renderer/src/render/mapPieces.ts:59`; `src/main/tableViewWindow.ts:10`, `:38`, `:66`, `:162`, `:209`; `src/renderer/src/player/transition.ts:125`; `src/core/types.ts:912`;
+Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:70`, `:78`, `:124`, `:199`, `:236`, `:258`, `:265`, `:287`, `:324`; `src/renderer/src/render/mapPieces.ts:61`, `:76`; `src/main/tableViewWindow.ts:10`, `:38`, `:66`, `:162`, `:209`; `src/renderer/src/player/transition.ts:125`, `:209`; `src/core/types.ts:912`;
 `src/core/session/index.ts:1268`; `src/core/session/state.ts:240`.
 
 ## Connected to
@@ -59,8 +63,10 @@ Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stil
 ## If you change this
 
 - **Hits:** `TableViewWindowModel` and `playerModel()`, `src/renderer/src/render/` (shared drawing), e2e pixel checks
-  (`e2e/pixels.ts`), how often it draws (`e2e/frameLimit.spec.ts`), and what its first picture has (`e2e/tableViewAppears.spec.ts`).
-  A new kind of image players see comes in after the window appears, as Token Images do, unless `appear()` waits for it.
+  (`e2e/pixels.ts`), how often it draws (`e2e/frameLimit.spec.ts`), what its first picture has (`e2e/tableViewAppears.spec.ts`) and every
+  picture while another Map takes over (`e2e/sentMapReplaces.spec.ts`).
+  A new kind of image players see comes in after the window appears or the Map changes, as Token Images do, unless `appear()` and `take()` wait for it.
+  A new part of `TableViewWindowModel` that is live goes in `whileMapLoads`, or it stands still while a Sent Map loads.
 - **Does not hit:** [Unsent Changes](unsent-changes.md) counting, unless what players see changes.
 
 ## Surfaces
