@@ -343,6 +343,38 @@ describe('importing Spells under the same-name rule (#124)', () => {
     expect(outcomes).toEqual([{ kind: 'already', id: 'bolt' }])
   })
 
+  describe('with the details of a Spell (#488)', () => {
+    const touch = { name: 'Guiding Touch', level: 1, castingTime: '1 action', range: 'Touch', save: 'Wis', duration: 'Up to 1 minute', concentration: true, text: 'It finds its way.' }
+    const outcomeOf = (known: object, imported: object) => importSpells(library({ spells: [{ id: 'touch', ...known }] }), [imported]).outcomes[0]!.kind
+
+    it('skips one without an area that is identical to the one there', () => {
+      expect(outcomeOf(touch, touch)).toBe('already')
+    })
+
+    it('goes by what the details say, not by their wording', () => {
+      expect(outcomeOf(touch, { ...touch, castingTime: '1 a', range: 'touch', save: 'Wisdom', duration: 'Conc, 1 min' })).toBe('already')
+    })
+
+    it.each([{ level: 2 }, { castingTime: '1 bonus action' }, { range: '30 ft' }, { save: 'Dex' }, { duration: 'Up to 1 hour' }, { concentration: false }])('adds one that differs in a detail as its own entry: %j', (detail) => {
+      expect(outcomeOf(touch, { ...touch, ...detail })).toBe('added')
+    })
+
+    it.each(['level', 'castingTime', 'range', 'save'])('does not count one that only one of the two has as identical: %s', (detail) => {
+      expect(outcomeOf({ ...touch, [detail]: undefined }, touch)).toBe('added')
+      expect(outcomeOf(touch, { ...touch, [detail]: undefined })).toBe('added')
+    })
+
+    it('tells a Spell with an area from one without', () => {
+      expect(outcomeOf(touch, { ...touch, shape: 'sphere', size: 5 })).toBe('added')
+    })
+
+    it('adds a Spell of a built-in one’s name that brings details the built-in table lacks', () => {
+      const fireball = { name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous' }
+      const { outcomes } = importSpells(library({}), [fireball, { ...fireball, level: 3 }])
+      expect(outcomes.map((o) => o.kind)).toEqual(['already', 'added'])
+    })
+  })
+
   it('rejects an invalid Spell with the loading message', () => {
     expect(importSpells(library({}), [{ name: 'Bad', shape: 'blob', size: 5 }]).outcomes).toEqual([{ kind: 'rejected', message: expect.stringMatching(/shape/) }])
   })

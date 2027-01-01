@@ -8,6 +8,7 @@ import { isHexColour } from './colour'
 import { templateProblem } from './templatePlaceholders'
 import { isPutBack, PUT_BACK, readMarkerTexture, type MarkerTexture } from './markerTexture'
 import { spellKey } from './spells'
+import { inAppWords, sameDetail, SPELL_DETAILS } from './spellWording'
 import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
 import type { CustomCondition } from './conditions'
 
@@ -1077,46 +1078,31 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
   return serialise(root)
 }
 
+type SpellFacts = Omit<Spell, 'id'>
+
 /**
- * A duration as the built-in SRD 5.1 table is compared with: lower case, single spaces, without a "Concentration, "
- * or "Up to " lead, which the concentration flag stands for. "Concentration, up to 10 Minutes" is "10 minutes".
+ * Whether two Spells place the same area with the same damage type, a Line's missing width as 5, and have the same details: by
+ * what they say and not their wording (ADR-0041), a missing duration as instantaneous and a missing concentration as
+ * none. A detail only one of them has is a difference.
  */
-function srdDuration(duration: string): string {
-  return duration
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/^concentration,?\s*/, '')
-    .replace(/^up to\s+/, '')
+function sameFacts(a: SpellFacts, b: SpellFacts): boolean {
+  const widthOf = (s: SpellFacts) => (s.shape === 'line' ? (s.width ?? 5) : undefined)
+  if (a.shape !== b.shape || a.size !== b.size || widthOf(a) !== widthOf(b) || a.damageType !== b.damageType) return false
+  const [x, y] = [a, b].map((s) => ({ ...s, duration: s.duration ?? 'Instantaneous', concentration: s.concentration ?? false }))
+  return SPELL_DETAILS.every((detail) => sameDetail(detail, x, y) ?? inAppWords(x)[detail] === inAppWords(y)[detail])
 }
 
 /**
- * The text two Spells share exactly when they are the same Spell under the same-name rule (ADR-0028): every field but
- * `id`, `source` and `texture` (which no imported file holds), the name ignoring case, with a Line's missing width as 5,
- * a missing duration as instantaneous and a missing concentration as false. `areaOnly` compares just what the built-in SRD 5.1 table holds, leaving out the
- * text and comparing the duration by `srdDuration`, as other books word it differently.
+ * Whether two Spells are the same under the same-name rule (ADR-0028): in every field but `id`, `source` and `texture` (which
+ * no imported file holds), the name ignoring case.
  */
-function comparableSpell(spell: Spell, areaOnly = false): string {
-  const { id: _id, source: _source, texture: _texture, text, ...fields } = spell
-  const duration = spell.duration ?? 'Instantaneous'
-  return canonicalJson({
-    ...fields,
-    name: spellKey(spell.name),
-    width: spell.shape === 'line' ? (spell.width ?? 5) : undefined,
-    duration: areaOnly ? srdDuration(duration) : duration,
-    concentration: spell.concentration === true,
-    text: areaOnly ? undefined : text?.trim() || undefined,
-  })
-}
-
-/** Whether two Spells are the same under the same-name rule (ADR-0028), `id` and `source` left out. */
 export function sameSpell(a: Spell, b: Spell): boolean {
-  return comparableSpell(a) === comparableSpell(b)
+  return spellKey(a.name) === spellKey(b.name) && (a.text?.trim() ?? '') === (b.text?.trim() ?? '') && sameFacts(a, b)
 }
 
 /**
  * Adds imported Spells to the Library under the same-name rule (ADR-0028): a Spell identical to one already there (or
- * added earlier in the same import), or placing the same area as the built-in SRD 5.1 spell of its name, is skipped as
+ * added earlier in the same import), or telling no more than the built-in SRD 5.1 spell of its name but for its text, is skipped as
  * `already`; one that differs is added as its own entry, keeping its name and source, with an id made from its name.
  * An invalid one is rejected with the loading message.
  */
@@ -1135,7 +1121,7 @@ export function importSpells(json: string, entries: unknown[]): { json: string; 
     const same = known.find((s) => sameSpell(s, checked))
     if (same) return { kind: 'already', id: same.id }
     const builtIn = srd.get(spellKey(checked.name))
-    if (builtIn && comparableSpell(builtIn, true) === comparableSpell(checked, true)) return { kind: 'already', id: builtIn.id }
+    if (builtIn && sameFacts(builtIn, checked)) return { kind: 'already', id: builtIn.id }
     spells.push({ ...checked, ...unknownSpellFields(entry) })
     known.push(checked)
     ids.add(id)

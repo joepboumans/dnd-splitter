@@ -22,7 +22,7 @@ import {
   type Spell,
 } from '../library'
 import { AREA_SHAPES, hasArea, type AreaShape } from '../areaEffects'
-import { lineWidthNote, spellDuration, spellFromFacts } from '../spellImport'
+import { lineWidthNote, spellFromFacts } from '../spellImport'
 import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
@@ -378,8 +378,6 @@ function importSpell(spell: Json, index: number): ConvertedEntry {
   const skip = (skipped: string): ConvertedEntry => ({ index, label, kind: 'spell', skipped, notes: [] })
   const name = textOf(spell.name)
   if (!name) return skip('Has no name')
-  const concentration = needsConcentration(spell)
-  const duration = textOf(spell.duration)
   const damageTypes = Array.isArray(spell.damage_types) ? spell.damage_types.map((t) => (isRecord(t) ? (t.key ?? t.name) : t)) : undefined
   const converted = spellFromFacts({
     name,
@@ -387,8 +385,8 @@ function importSpell(spell: Json, index: number): ConvertedEntry {
     source: isRecord(spell.document) ? open5eDocumentName(spell.document) : v1DocumentName(spell),
     area: v2Area(spell),
     damageTypes,
-    duration: duration && spellDuration(duration, concentration),
-    concentration,
+    duration: textOf(spell.duration),
+    concentration: needsConcentration(spell),
   })
   return converted ? { index, label, kind: 'spell', spell: converted, notes: [] } : skip(NO_AREA)
 }

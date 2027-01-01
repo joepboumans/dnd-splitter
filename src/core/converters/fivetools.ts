@@ -18,7 +18,7 @@ import {
   type Spell,
 } from '../library'
 import { hasArea, type AreaShape } from '../areaEffects'
-import { lineWidthNote, spellAreaFromText, spellAreaWords, spellDuration, spellFromFacts } from '../spellImport'
+import { lineWidthNote, spellAreaFromText, spellAreaWords, spellFromFacts } from '../spellImport'
 import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
 
 type Json = Record<string, unknown>
@@ -527,7 +527,7 @@ function durationOf(list: unknown): { duration?: string; concentration: boolean 
     const { type, amount } = first.duration
     if (typeof type === 'string' && DURATION_UNITS.includes(type) && typeof amount === 'number') {
       const span = `${amount} ${type}${amount === 1 ? '' : 's'}`
-      return { duration: concentration || first.duration.upTo === true ? `Up to ${span}` : spellDuration(span, false), concentration }
+      return { duration: first.duration.upTo === true ? `Up to ${span}` : span, concentration }
     }
   }
   return { duration: 'Special', concentration }
