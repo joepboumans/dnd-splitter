@@ -76,6 +76,7 @@ const api: DndSplitterApi = {
   watchNotes: (paths) => ipcRenderer.invoke(IPC.watchNotes, paths),
   isObsidianVault: () => ipcRenderer.invoke(IPC.isObsidianVault),
   openInObsidian: (path) => ipcRenderer.invoke(IPC.openInObsidian, path),
+  openWebPage: (url) => ipcRenderer.invoke(IPC.openWebPage, url),
   onNoteChanged: (listener) => subscribe(IPC.noteChanged, listener),
   onNotesListChanged: (listener) => subscribe(IPC.notesListChanged, listener),
   onAppCommand: (listener) => subscribe(IPC.appCommand, listener),

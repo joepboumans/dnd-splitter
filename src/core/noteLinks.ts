@@ -56,6 +56,12 @@ export const isImagePath = (path: string): boolean => fileKind(path) === 'Image'
 /** Whether it can be pinned on a Map. */
 export const isNoteOrImage = (path: string): boolean => ['Note', 'Image'].includes(fileKind(path))
 
+/** The web page `text` is the address of, `http` or `https`; null for anything else, which the computer could open as a program. */
+export function webAddress(text: unknown): string | null {
+  const url = typeof text === 'string' && URL.canParse(text) ? new URL(text) : null
+  return url && /^https?:$/.test(url.protocol) ? url.href : null
+}
+
 export function parseLinks(markdown: string): NoteLink[] {
   const links: NoteLink[] = []
   for (const m of markdown.matchAll(LINK)) {

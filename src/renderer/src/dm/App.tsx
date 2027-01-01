@@ -4,7 +4,7 @@ import type { WithArea } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
 import type { Command, DmViewModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
-import { isImagePath } from '../../../core/noteLinks'
+import { fileKind } from '../../../core/noteLinks'
 import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, SheetSpellAsk } from '../../../shared/api'
 import { api } from '../api'
 import { MapView } from './MapView'
@@ -79,6 +79,7 @@ import { useNotesList } from './useNotesList'
 import { useNotesUndo } from './useNotesUndo'
 import { addedStep } from './noteFiles'
 import { useTurnFolds } from './useTurnFolds'
+import { watchFiles } from './watchedFiles'
 import { MapTabs } from './MapTabs'
 import { Vault } from './Vault'
 import { NO_VAULT_FILTERS, type VaultFilters } from './vaultSections'
@@ -461,9 +462,9 @@ export function App() {
   // So are the files shown Handouts read, images too: an edit there is an Unsent Change.
   const [handoutFiles, setHandoutFiles] = useState<string[]>([])
   const openNotes = itemWindows.windows.map((w) => currentNote(w.history))
-  const watchedNotes = JSON.stringify([...new Set([...openNotes.filter((p): p is string => !!p && !isImagePath(p)), ...handoutFiles])].sort())
+  const watchedNotes = JSON.stringify([...new Set([...openNotes.filter((p): p is string => !!p && fileKind(p) === 'Note'), ...handoutFiles])].sort())
   const notesFolder = model?.notesFolder ?? null
-  useEffect(() => void api.watchNotes(JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
+  useEffect(() => watchFiles('open Notes and Handouts', JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
   const openPin = useCallback((pin: NotePin, how: Pick<OpenHow, 'keep' | 'from'>) => openItem({ path: pin.path }, how), [openItem])
   /** Opens a Note the search found, in the Reading window or one that is kept open. */
   const openNote = useCallback((path: string, how: Pick<OpenHow, 'keep' | 'target'>) => openItem({ path }, how), [openItem])

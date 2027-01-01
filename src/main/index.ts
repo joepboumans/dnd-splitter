@@ -29,6 +29,7 @@ import { converterById } from '../core/converters'
 import { pdfName, type SheetChange } from '../core/characterSheet'
 import { type ClashChoice, parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
+import { webAddress } from '../core/noteLinks'
 import type { SpellChoice } from '../core/spellAnswers'
 import type { WindowArrangement } from '../core/windowArrangement'
 import { build } from '../../package.json'
@@ -723,7 +724,8 @@ async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<B
 }
 
 let notes: NotesStore | null = null
-let stopWatchingNotes: (() => void)[] = []
+/** The files watched in the Notes folder, each with what stops it. */
+const watchedNotes = new Map<string, () => void>()
 
 /** The store for the open Project's Notes folder (#272); refuses when none is picked or it is gone. */
 function notesStore(): NotesStore {
@@ -734,10 +736,21 @@ function notesStore(): NotesStore {
   return notes
 }
 
+/** Watches these files and no others. One watched already goes on, so that no change to it is missed; `[]` comes before another Notes folder. */
 function watchNotes(paths: string[]) {
-  for (const stop of stopWatchingNotes) stop()
-  stopWatchingNotes = []
-  for (const path of paths) stopWatchingNotes.push(notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text })))
+  for (const [path, stop] of watchedNotes) {
+    if (paths.includes(path)) continue
+    stop()
+    watchedNotes.delete(path)
+  }
+  for (const path of paths) {
+    if (watchedNotes.has(path)) continue
+    try {
+      watchedNotes.set(path, notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text })))
+    } catch {
+      // A Story Board can name a file outside the Notes folder: the store refuses it, and the others are still watched.
+    }
+  }
 }
 
 /** The Notion import that waits for the DM's choices; the renderer only gets the list. */
@@ -879,6 +892,13 @@ function registerNotesIpc() {
   })
   handle(IPC.watchNotes, (paths: string[]) => {
     watchNotes(paths)
+    return null
+  })
+  // The address comes from a file another app may have written, so only a web page opens.
+  handle(IPC.openWebPage, async (address: unknown) => {
+    const url = webAddress(address)
+    if (!url) throw new Error('Only a web page (http or https) can be opened')
+    await shell.openExternal(url)
     return null
   })
 }

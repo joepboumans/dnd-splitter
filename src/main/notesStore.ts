@@ -207,8 +207,8 @@ export class NotesStore {
     return this.isObsidianVault() ? `obsidian://open?path=${encodeURIComponent(absolute)}` : null
   }
 
-  /** Calls `changed` with the Note's text whenever it changes on disk, by this app or another (Obsidian); returns a stop function. */
-  watch(path: string, changed: (text: string) => void): () => void {
+  /** Calls `changed` with the file's text whenever it changes on disk, by this app or another (Obsidian), and with null when it was deleted; returns a stop function. */
+  watch(path: string, changed: (text: string | null) => void): () => void {
     const absolute = this.inside(path)
     // Polling, because editors save by replacing the file, which a native watcher on the file loses track of. Our own
     // poll, not fs.watchFile, whose first look is late: a change before it would never count.
@@ -218,11 +218,22 @@ export class NotesStore {
       return s && `${s.mtimeMs}:${s.size}:${s.ino}`
     }
     let seen = stamp()
+    let gone = false
     const timer = setInterval(() => {
       const now = stamp()
-      if (!now || now === seen) return
+      if (now === seen) return void (gone = false)
+      // Gone only at the second look: an app may delete a file to write it anew.
+      if (!now && !gone) return void (gone = true)
+      let text: string | null
+      try {
+        text = now ? readFileSync(absolute, 'utf8') : null
+      } catch {
+        // Gone or locked since: the next look tries again.
+        return
+      }
+      gone = false
       seen = now
-      changed(readFileSync(absolute, 'utf8'))
+      changed(text)
     }, 300)
     timer.unref()
     return () => clearInterval(timer)

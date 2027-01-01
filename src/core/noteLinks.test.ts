@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileKind, isImagePath, isNoteOrImage, parseLinks, resolveLink, rewriteLinks } from './noteLinks'
+import { fileKind, isImagePath, isNoteOrImage, parseLinks, resolveLink, rewriteLinks, webAddress } from './noteLinks'
 
 const vault = ['Goblin cave.md', 'NPCs/Bob.md', 'NPCs/Sildar Hallwinter.md', 'Towns/Phandalin/Bob.md', 'maps/cave.png', 'Session 1.md']
 
@@ -167,5 +167,13 @@ describe('what a file in the Notes folder opens as', () => {
   it('a Story Board is not a Note, nor an image', () => {
     expect(isNoteOrImage('Story/Chapter 1.canvas')).toBe(false)
     expect(isNoteOrImage('NPCs/Bob.md')).toBe(true)
+  })
+})
+
+describe('webAddress', () => {
+  it('takes only http and https, as anything else could start a program', () => {
+    expect(webAddress('https://www.example.com/tides?day=3')).toBe('https://www.example.com/tides?day=3')
+    expect(webAddress('HTTP://example.com')).toBe('http://example.com/')
+    for (const no of ['', 'www.example.com', 'file:///etc/passwd', 'javascript:alert(1)', 'ms-settings:', 'obsidian://open?path=x', '\\\\server\\share', undefined, 3, { href: 'https://x.y' }]) expect(webAddress(no)).toBeNull()
   })
 })
