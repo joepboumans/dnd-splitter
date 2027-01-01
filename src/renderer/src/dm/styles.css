@@ -1158,6 +1158,19 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .handout-outline-actions { position: absolute; top: 4px; right: 4px; transform-origin: top right; pointer-events: auto; display: flex; gap: 4px; }
 .handout-outline-actions button { display: inline-flex; align-items: center; gap: 4px; }
 .handout-outline-resize { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; transform-origin: center; pointer-events: auto; background: var(--gold); border: 2px solid #2a2440; border-radius: var(--radius-chip); cursor: nwse-resize; touch-action: none; }
+/* A sheet's spells to add to the Library (#488): the list scrolls between what is asked and the buttons. */
+.modal.sheet-spells { width: 760px; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; }
+.modal.sheet-spells .modal-body { min-height: 0; align-items: stretch; }
+.sheet-spell-question { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.modal.sheet-spells :is(p, h3) { margin: 0; }
+.sheet-spell-list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.sheet-spell-list h3 { font-size: 15px; }
+.sheet-spell-list h3 .muted { font-family: var(--font-number); font-size: 12px; font-weight: 400; }
+.sheet-spell-list ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 16px; }
+.sheet-spell-list label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; cursor: pointer; overflow-wrap: anywhere; }
+.sheet-spell-list button.icon.small { padding: 3px; grid-row: span 2; align-self: start; margin-top: 1px; }
+.sheet-spell-list .about { font-size: 12px; line-height: 1.3; }
+.sheet-spell-buttons > .tick-all { margin-right: auto; }
 /* Resolve duplicates (ADR-0036): each clash's Library and Project versions side by side, each scrolling on its own. */
 .modal.resolve-duplicates { width: 860px; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; }
 .modal.resolve-duplicates .modal-body { min-height: 0; align-items: stretch; }
@@ -1167,7 +1180,11 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .clash-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .clash-sides section { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-card); padding: 6px 10px; }
 .clash-sides h4 { margin: 0 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.resolve-buttons { justify-content: flex-end; }
+.clash-note { margin-bottom: -2px; }
+/* Of a spell its details fit, so that the next one is in sight too. */
+.sheet-spell-question .clash-sides section { max-height: 190px; }
+.resolve-buttons { justify-content: space-between; }
+.resolve-buttons > .primary { margin-left: auto; }
 
 /* Motion (#421). Only colours and opacity change, never a box, so what is measured, clicked or typed in while it opens is
    already in its place. What stands on the Map shows at once: the Note Pins, the Item windows and the boxes that come with a

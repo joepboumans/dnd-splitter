@@ -5,7 +5,7 @@ import type { Spell } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
 import type { Command, DmViewModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
 import { isImagePath } from '../../../core/noteLinks'
-import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView } from '../../../shared/api'
+import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, SheetSpellAsk } from '../../../shared/api'
 import { api } from '../api'
 import { MapView } from './MapView'
 import { Dock, DOCK_WIDTH, isDockPopup, type DockPlace } from './Dock'
@@ -84,6 +84,7 @@ import { Vault } from './Vault'
 import { NO_VAULT_FILTERS, type VaultFilters } from './vaultSections'
 import { SendBox } from './SendBox'
 import { intakeMessage, ResolveDuplicatesDialog } from './ResolveDuplicates'
+import { SheetSpellQuestions } from './SheetSpellQuestions'
 import { hotbarPlace, MARGIN } from './hotbarPlace'
 import { sendBoxState } from './sendBoxRules'
 
@@ -503,16 +504,26 @@ export function App() {
     if (!response.ok) setError(response.error)
     return response
   }, [])
+  const [importingSheets, setImportingSheets] = useState(0)
+  // What main asks about the spells of a sheet just imported (#488), and which of those the DM sees.
+  const [spellAsk, setSpellAsk] = useState<SheetSpellAsk | null>(null)
+  const [shownSpellAsk, setShownSpellAsk] = useState<number | null>(null)
+  useEffect(() => api.onSheetSpells(setSpellAsk), [])
   /**
    * Runs a Character Sheet import (#277); a PC made from the sheet is selected, so its Details show it. During
    * Combat that PC joins, and its initiative box takes the cursor (#271).
    */
   const importSheet = useCallback(
     async (run: () => Promise<DispatchResponse>) => {
-      const r = report(await run())
-      if (!r.ok || !r.result.createdId) return
-      if (modelRef.current?.combat) focusInitiativeOf.current = r.result.createdId
-      setSelection(selectPc(r.result.createdId))
+      setImportingSheets((n) => n + 1)
+      try {
+        const r = report(await run())
+        if (!r.ok || !r.result.createdId) return
+        if (modelRef.current?.combat) focusInitiativeOf.current = r.result.createdId
+        setSelection(selectPc(r.result.createdId))
+      } finally {
+        setImportingSheets((n) => n - 1)
+      }
     },
     [report, setSelection],
   )
@@ -1065,13 +1076,19 @@ export function App() {
   const needsDisplayPick = status?.needsDisplayPick ?? false
   const [displayPickWaits, setDisplayPickWaits] = useState(false)
   useEffect(() => setDisplayPickWaits(needsDisplayPick), [needsDisplayPick])
-  const overSettings = !!asking || touring || noteSearch > 0 || notionImportOpen || !!intake
+  const overSettings = !!asking || touring || noteSearch > 0 || notionImportOpen || !!intake || !!spellAsk
   useEffect(() => {
     if (!displayPickWaits || overSettings) return
     setDisplayPickWaits(false)
     setSettingsPage('tableView')
     setOpenDialog('settings')
   }, [displayPickWaits, overSettings])
+  // A sheet's spells are asked about once the import is done, so that a new PC's initiative box has the cursor to get back (#271),
+  // and nothing else lies over the DM View. From then on it stays, also under a question of its own.
+  const spellsWait = importingSheets > 0 || openDialog !== null || !!asking || touring || noteSearch > 0 || notionImportOpen || !!intake
+  useEffect(() => {
+    if (spellAsk && !spellsWait) setShownSpellAsk(spellAsk.id)
+  }, [spellAsk, spellsWait])
 
   const inDock: Record<DockPlace, boolean> = {
     onThisMap: under === 'onThisMap',
@@ -1331,6 +1348,18 @@ export function App() {
           onDone={(choices) => {
             setIntake(null)
             void api.resolveLibraryClashes(choices).then((r) => (r.ok ? setLibrary(r.library) : setError(r.error)))
+          }}
+        />
+      )}
+      {spellAsk && spellAsk.id === shownSpellAsk && (
+        <SheetSpellQuestions
+          key={spellAsk.id}
+          ask={spellAsk}
+          onAnswer={async (choices) => {
+            const r = await api.answerSheetSpells(spellAsk.id, choices)
+            if (!r.ok) return r.error
+            setLibrary(r.library)
+            return null
           }}
         />
       )}

@@ -85,6 +85,13 @@ describe('asking about the spells of a sheet just imported (#488)', () => {
     expect(statSync(file()).mtimeMs).toBe(1_000_000)
   })
 
+  it('closes without an answer also while the Library can not be read', () => {
+    const pcId = imported([bell])
+    writeFileSync(file(), '{')
+    asking.answer(now()!.id, {})
+    expect([now(), answersOf(pcId)]).toEqual([null, undefined])
+  })
+
   it('asks about one import after the other, each beside the Library as it is by then', () => {
     imported([bell])
     const second = imported([bell, ashfall()], { name: 'Orrin Tallow' })

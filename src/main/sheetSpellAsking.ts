@@ -57,6 +57,7 @@ export class SheetSpellAsking {
    */
   answer(askId: number, choices: Record<string, SpellChoice>) {
     if (this.open?.ask.id !== askId || !this.stands(this.open.of)) throw new Error('This question is no longer open; nothing was changed')
+    if (isDeepStrictEqual(choices, {})) return this.next()
     const { of, questions } = this.open
     const { answers, again } = this.parts.library().settleSheetSpells(this.toAsk(of), questions, choices)
     if (answers.length) of.session.dispatch({ type: 'rememberSpellAnswers', pcId: of.pcId, answers })

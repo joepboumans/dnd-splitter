@@ -2,6 +2,7 @@
 // it does. Pure; the section itself is in Vault.tsx.
 import { type AreaEffect, areaEffectOfSpell, hasArea, type WithArea } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
+import type { SpellFields } from '../../../core/spellDraft'
 import type { Command, CombatView } from '../../../core/types'
 import { levelName } from './characterSheetParts'
 import type { PlacingEffect } from './placeEffect'
@@ -48,7 +49,7 @@ export function recentSpellCommand(placing: PlacingEffect): Command | null {
 }
 
 /** A Spell's shape and size, such as "Cone · 15 ft", "Sphere · 20 ft radius" or "Line · 100 × 5 ft". */
-function areaSummary({ shape, size, width }: WithArea<Spell>): string {
+function areaSummary({ shape, size, width }: WithArea<SpellFields>): string {
   const radius = shape === 'sphere' || shape === 'cylinder' ? ' radius' : ''
   return `${capitalise(shape)} · ${shape === 'line' ? `${size} × ${width ?? 5} ft` : `${size} ft${radius}`}`
 }
@@ -59,6 +60,10 @@ function areaSummary({ shape, size, width }: WithArea<Spell>): string {
  */
 export const spellSummary = (spell: Spell, level: (level: number) => string = levelName): string =>
   [spell.level === undefined ? '' : level(spell.level), hasArea(spell) ? areaSummary(spell) : 'No area', spell.damageType].filter(Boolean).join(' · ')
+
+/** What a Spell is before it is in the Library: its level, casting time, range and area, such as "3rd level · 1 action · 150 ft · Sphere · 20 ft radius · fire". */
+export const spellInShort = (spell: SpellFields): string =>
+  [spell.level === undefined ? '' : levelName(spell.level), spell.castingTime, spell.range, hasArea(spell) && areaSummary(spell), spell.damageType].filter(Boolean).join(' · ')
 
 /** The other details of a Spell, each with what it is called; those not known are left out. */
 export function spellLines({ castingTime, range, save, duration, concentration }: Spell): [label: string, value: string][] {
