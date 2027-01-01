@@ -47,7 +47,6 @@ const row = (dm: Page, name: string) => dm.getByRole('complementary', { name: 'C
 /** The Combat Tracker, once the DM View is up and takes its key. */
 async function openTracker(dm: Page) {
   await expect(dm.locator('.map-host canvas')).toBeVisible()
-  await leaveSpellsUndecided(dm)
   return openNarrowCombatTracker(dm)
 }
 
@@ -104,6 +103,7 @@ test('a sheet imported from a PC’s Details shows the whole Character Sheet the
     if (shots) await dm.screenshot({ path: `${shots}/no-sheet-window.png` })
     if (shots) await selectedDetails(dm).screenshot({ path: `${shots}/no-sheet.png` })
     await importButton.click()
+    await leaveSpellsUndecided(dm)
     const sheet = sheetOf(dm)
     await expect(sheet).toBeVisible()
     // The DM's own name for the PC stays.
@@ -209,6 +209,7 @@ test('a PC’s Combat options come first in its Details: slots, Actions, Bonus a
     await expect(options).toHaveCount(0)
     await answerDialog(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(options).toBeVisible()
     const slots = options.getByRole('list', { name: 'Spell slots' })
     await expect(slots.getByRole('listitem')).toHaveText(['1st', '2nd', '3rd'])
@@ -270,6 +271,7 @@ test('a limited-use feature sits with the action of its name or its source, else
     await selectedBran(dm)
     await answerDialog(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     const options = optionsOf(dm)
     await expect(options).toBeVisible()
     await expect(options.getByRole('list', { name: 'Spell slots' })).toHaveCount(0)
@@ -298,6 +300,7 @@ test('a caster’s spells are small buttons by level under their casting time, a
     await selectedBran(dm)
     await answerDialog(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     const options = optionsOf(dm)
     await expect(options).toBeVisible()
     const part = (name: string) => options.getByRole('region', { name, exact: true })
@@ -401,6 +404,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     await selectedBran(dm)
     await answerDialog(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(sheetOf(dm)).toBeVisible()
     // A Project saved before the app read action lines: it has neither those nor where a feature came from.
     const saved = join(folder, 'fight.dndsplit')
@@ -434,6 +438,7 @@ test('a sheet imported before Combat options shows what it has and says a Re-imp
     if (shots) await dm.screenshot({ path: `${shots}/combat-options-old.png` })
 
     await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(notice).toHaveCount(0)
     expect((await partsOf(options)).map(([title]) => title)).toEqual(['Actions', 'Reactions'])
     await expect(options.getByRole('button', { name: 'Fireball', exact: true })).toBeVisible()
@@ -472,6 +477,7 @@ test('the button next to Add PC makes a PC from a sheet, named after the charact
 
     await answerDialog(app, pdf)
     await fromSheet.click()
+    await leaveSpellsUndecided(dm)
     await expect(row(dm, 'Brannor Vale')).toBeVisible()
     await expect(selectedDetails(dm).getByRole('article', { name: 'Character Sheet of Brannor Vale' })).toBeVisible()
   }))
@@ -508,6 +514,7 @@ test('a sheet from a path the app does not follow says its changes cannot be che
     await answerDialog(app, distant)
     const detail = selectedDetails(dm)
     await detail.getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(sheetOf(dm)).toContainText('Level 6')
     const notice = detail.getByRole('status')
     await expect(notice).toHaveText('Changes to brannor.pdf can’t be checked: the app only looks at PDFs on this computer by itself. Re-import asks for the file.')
@@ -519,6 +526,7 @@ test('a sheet from a path the app does not follow says its changes cannot be che
 
     await answerDialog(app, pdf)
     await detail.getByRole('button', { name: 'Re-import' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(notice).toHaveCount(0)
     expect(await asked(app)).toEqual({ times: 1, title: 'Find the sheet of Bran (was brannor.pdf)' })
   }))
@@ -529,6 +537,7 @@ test('the Details say when the PDF changed since the import, and Re-import repla
     await answerDialog(app, pdf)
     const detail = selectedDetails(dm)
     await detail.getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(sheetOf(dm)).toContainText('Level 6')
     const notice = detail.getByRole('status')
     await expect(notice).toHaveCount(0)
@@ -550,6 +559,7 @@ test('the Details say when the PDF changed since the import, and Re-import repla
     // The same PDF, without asking for it again; what the new sheet leaves out is gone, and said to be unread.
     await answerDialog(app, null)
     await again.click()
+    await leaveSpellsUndecided(dm)
     await expect(sheetOf(dm)).toContainText('Level 7')
     expect((await asked(app)).times).toBe(0)
     await expect(sheetOf(dm).getByRole('region', { name: 'Feats' })).toHaveCount(0)
@@ -566,6 +576,7 @@ test('a moved PDF is no error; Re-import then asks for it, and a failed import l
     await answerDialog(app, pdf)
     const detail = selectedDetails(dm)
     await detail.getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(sheetOf(dm)).toContainText('Level 6')
 
     const moved = join(folder, 'brannor level 6.pdf')
@@ -591,12 +602,14 @@ test('a moved PDF is no error; Re-import then asks for it, and a failed import l
     // Then the right one, which is remembered.
     await answerDialog(app, moved)
     await detail.getByRole('button', { name: 'Re-import' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(detail).toContainText('brannor level 6.pdf')
     // Another file for the same PC, while the old one is still there: a player's new copy.
     const newer = join(folder, 'brannor 7.pdf')
     writeFileSync(newer, await characterSheetPdf({ fields: { 'Character Level': '7' } }))
     await answerDialog(app, newer)
     await detail.getByRole('button', { name: 'Other PDF…' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(sheetOf(dm)).toContainText('Level 7')
     await expect(detail).toContainText('brannor 7.pdf')
   }))
@@ -609,6 +622,7 @@ test('players see nothing of a sheet, and no window can name the PDF main reads'
     await selectedBran(dm)
     await answerDialog(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(sheetOf(dm)).toBeVisible()
 
     // The Table View window's own model, as main sends it, with Bran on the Turn Order Strip.
@@ -671,6 +685,7 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     await selectedBran(dm)
     await answerDialog(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     const options = optionsOf(dm)
     const part = (name: string) => options.getByRole('region', { name, exact: true })
     const list = (await openSheetSection(dm, 'Spells')).locator('details')
@@ -772,6 +787,7 @@ test('the DM ticks the spells a PC prepared under Can prepare, and those join it
     // A Re-import keeps the ticks of what is still on the list.
     writeFileSync(pdf, await characterSheetPdf({ ...BIG_LIST, fields: { ...BIG_LIST.fields, 'P7.SSmore.spells.name.2': 'Augury', 'P7.SSmore.spells.remember.2': 'augury##checkbox##cleric' } }))
     await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(tick('Augury')).toHaveAttribute('aria-pressed', 'false')
     await expect(aid).toHaveCount(0)
     await expect(summary).toHaveText('Can prepare (60) · 3 ticked')
@@ -783,6 +799,7 @@ test('a sheet imported before a spell had a key lists what the PC can prepare wi
     await selectedBran(dm)
     await answerDialog(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(sheetOf(dm)).toBeVisible()
     const saved = join(folder, 'fight.dndsplit')
     await app.evaluate(({ dialog }, filePath) => {
@@ -831,6 +848,7 @@ async function fightWithBran(app: ElectronApplication, dm: Page) {
   await selectedBran(dm)
   await answerDialog(app, pdf)
   await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+  await leaveSpellsUndecided(dm)
   await expect(sheetOf(dm)).toBeVisible()
   await clearSelection(dm).click()
   await expect(selectedDetails(dm)).toHaveCount(0)
@@ -1023,6 +1041,7 @@ test('the DM spends and restores spell slots and features in the Combat options,
     await selectedBran(dm)
     await answerDialog(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     const options = optionsOf(dm)
 
     // Slots: a click spends up to that pip, a click on the last spent one gives it back, and each is one Undo step.
@@ -1069,6 +1088,7 @@ test('the DM spends and restores spell slots and features in the Combat options,
     await expect(first).toHaveAccessibleName('Spent 1st level spell slots: 3 of 4')
     writeFileSync(pdf, await characterSheetPdf({ fields: { 'SpellSlots.CheckboxesSet.lvl1': '2', 'Limited Feature Max Usages 1': '3', 'Limited Feature Max Usages 2': '9'.repeat(60) } }))
     await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(first).toHaveAccessibleName('Spent 1st level spell slots: 2 of 2')
     await expect(channel.first()).toHaveAccessibleName('Spent Charges of Channel Divinity: 1 of 3')
     // An absurd number from a damaged sheet is text, inside the window.
@@ -1093,6 +1113,7 @@ test('more than 6 Charges are a number with −, + and a box, also beside a spel
     await selectedBran(dm)
     await answerDialog(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     const options = optionsOf(dm)
     const count = options.getByRole('group', { name: /^Charges of Burning Hands .* left/ })
     await expect(count).toHaveAccessibleName('Charges of Burning Hands (4d6) left: 30 of 30')
@@ -1162,6 +1183,7 @@ test('a Short rest and a Long rest in the Details restore what the sheet says co
     const [short, long] = restButtons(selectedDetails(dm))
     await expect(short).toHaveCount(0)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     const options = optionsOf(dm)
     const [slots, channel, rebuke, ward] = ['1st level spell slots', 'Charges of Channel Divinity', 'Charges of Hellish Rebuke', 'Charges of Cinder Ward'].map((what) => spentOf(options, what))
     const spent = async (...counts: string[]) => {
@@ -1244,6 +1266,8 @@ test('the Combat Tracker rests all PCs at once outside Combat, as one Undo step 
       if (i) writeFileSync(pdf, await characterSheetPdf(WARLOCK))
       await header.getByLabel('Add PC', { exact: true }).click()
       await header.getByRole('button', { name: 'PC from sheet…' }).click()
+      // The warlock's sheet has no spells, so it asks nothing.
+      if (!i) await leaveSpellsUndecided(dm)
       await expect(row(dm, name)).toBeVisible()
       await dm.keyboard.press('Escape')
     }
@@ -1327,6 +1351,7 @@ async function branWithSheetOnMap(app: ElectronApplication, dm: Page, combat: bo
   await selectedBran(dm)
   await answerDialog(app, pdf)
   await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+  await leaveSpellsUndecided(dm)
   await expect(optionsOf(dm)).toBeVisible()
   if (combat) {
     await startCombat(dm)
@@ -1409,6 +1434,7 @@ test('Place is a small icon beside each sheet spell that is a Spell, the Library
     await selectedBran(dm)
     await answerDialog(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     const options = optionsOf(dm)
     const places = options.getByRole('button', { name: /^Place / })
     // Hypnotic Pattern has an area, but is no Spell: neither built in nor in the Library.

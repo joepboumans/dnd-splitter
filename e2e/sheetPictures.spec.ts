@@ -53,7 +53,6 @@ for (const size of SIZES) {
           for (const [i, id] of ['ogre', 'goblin', 'goblin'].entries()) await api.dispatch({ type: 'addToken', statBlock: library.library.statBlocks.find((s) => s.id === id)!, at: { x: x + i * 200, y } })
           for (const name of ['Brannor', 'Aria', 'Mira']) await api.dispatch({ type: 'addPc', name })
         }, [px(9.5, 4.5).x, px(9.5, 4.5).y])
-        await leaveSpellsUndecided(dm)
         for (const name of ['Brannor', 'Mira']) {
           const pdf = join(pdfs, `${name.toLowerCase()}.pdf`)
           writeFileSync(pdf, await characterSheetPdf(name === 'Mira' ? { fields: { 'PC Name': 'Mira Thorn' } } : {}))
@@ -62,6 +61,7 @@ for (const size of SIZES) {
           }, pdf)
           await row(dm, name).click()
           await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+          await leaveSpellsUndecided(dm)
           await expect(sheetOf(dm)).toBeVisible()
         }
         // The player levels up after the import.

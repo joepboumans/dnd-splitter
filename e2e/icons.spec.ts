@@ -138,8 +138,8 @@ test('panels, menus, windows and dialogs show Phosphor icons at full size and ce
       // A PC's Character Sheet, and the menu that rests every PC.
       await tracker.getByRole('listitem', { name: 'Aria', exact: true }).locator('.row-name').click()
       await pickFile(app, pdf)
-      await leaveSpellsUndecided(dm)
       await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+      await leaveSpellsUndecided(dm)
       await expect(selectedDetails(dm).getByRole('article', { name: 'Character Sheet of Aria' })).toBeVisible()
       await clean('character-sheet')
       await tracker.getByLabel('Rest all PCs').first().click()

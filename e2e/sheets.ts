@@ -27,9 +27,13 @@ export const pickFile = (app: ElectronApplication, path: string): Promise<void> 
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as unknown as typeof dialog.showOpenDialog
   }, path)
 
-/** Closes each question about an imported sheet's spells as it comes, which decides nothing (#488): for the specs about something else. */
-export const leaveSpellsUndecided = (dm: Page): Promise<void> =>
-  dm.evaluate(() => void window.dndSplitter.onSheetSpells((ask) => ask && void window.dndSplitter.answerSheetSpells(ask.id, {})))
+/** Closes what the app asks about the spells of the sheet just imported, which decides nothing (#488): for the specs about something else. */
+export async function leaveSpellsUndecided(dm: Page): Promise<void> {
+  const question = dm.getByRole('dialog', { name: 'Add spells to the Library', exact: true })
+  await expect(question).toBeVisible()
+  await dm.keyboard.press('Escape')
+  await expect(question).toHaveCount(0)
+}
 
 /**
  * The PCs `names`, each with the sheet `options` makes, written to `pdf`, and the last one selected, in a Combat Tracker of
@@ -41,13 +45,13 @@ export async function withSheets(app: ElectronApplication, dm: Page, { pdf, name
   await expect(dm.locator('.map-host canvas')).toBeVisible()
   await openNarrowCombatTracker(dm)
   await pickFile(app, pdf)
-  await leaveSpellsUndecided(dm)
   const ids: string[] = []
   for (const name of names) {
     const added = await dm.evaluate((name) => window.dndSplitter.dispatch({ type: 'addPc', name }), name)
     ids.push((added.ok && added.result.createdId) || '')
     await trackerRow(dm, name).click()
     await selectedDetails(dm).getByRole('button', { name: 'Import sheet…' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(selectedDetails(dm).getByRole('article', { name: `Character Sheet of ${name}`, exact: true })).toBeVisible()
   }
   return ids

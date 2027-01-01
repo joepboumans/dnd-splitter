@@ -9,7 +9,7 @@ import { apart, bottom, box, cutOff, inside, right, themeColour, windowBox } fro
 import { combatColumnCard, dock, hotbar, openSheetSection, openVault, selectedDetails, selectedDetailsBox, sendBox, sheetSection, sheetSectionBar, undoButton, vaultWindow } from './dmPanels'
 import { withApp } from './electronApp'
 import { dispatch } from './pixels'
-import { pickFile, trackerRow as row, withSheets } from './sheets'
+import { leaveSpellsUndecided, pickFile, trackerRow as row, withSheets } from './sheets'
 
 const shots = process.env.E2E_SHOTS
 const shot = async (dm: Page, name: string) => void (shots && (await dm.screenshot({ path: `${shots}/${name}.png` })))
@@ -132,6 +132,7 @@ test('the window follows its PC: a Re-import and the spells the DM ticks show in
     // The player levels up: the same window, where the DM left it.
     writeFileSync(pdf, await characterSheetPdf({ fields: { 'Class and Levels': 'Cleric (Light Domain) 7', 'Character Level': '7', AC: '20' } }))
     await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(sheetIn(dm)).toContainText('Level 7 Tiefling')
     await expect(sheetIn(dm).locator('.cs-stats')).toContainText('AC20')
     await expect(sheetIn(dm, 'Aria')).toContainText('Level 6 Tiefling')
@@ -233,6 +234,7 @@ test('on a sheet imported before the app read action lines, the window says that
 
     await pickFile(app, pdf)
     await selectedDetails(dm).getByRole('button', { name: 'Re-import' }).click()
+    await leaveSpellsUndecided(dm)
     await expect(notice).toHaveCount(0)
     await expect(sheet.getByRole('region', { name: 'Reactions' })).toBeVisible()
   }))
