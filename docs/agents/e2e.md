@@ -35,7 +35,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   desktop as big as the real one; needs nothing extra). Write tests that fit 1920×1080: a DM's laptop is no bigger.
 - `npm run test:e2e:parallel` runs the whole suite in 12 shards, each on its own hidden screen, 4 at a time (6 to
   10 minutes; `E2E_SHARDS=<n>` to change the count). Each shard's own output is in `test-results/shard-<n>.log`.
-- The picture tours below are tagged `@pictures`. They run only when you name their spec, never in a full run.
+- The picture tours below are tagged `@pictures`, and the measurement of a Story Board `@measure`. They run only when you name their spec, never in a full run.
 - Within one screen, specs run one at a time (`workers: 1`): each launches the app, and two apps on one screen take
   each other's focus.
 - All hidden runs on this computer, from every worktree, share 4 places (`E2E_APPS=<n>` to change it; #455). A run that
@@ -86,6 +86,11 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   section or an editor, add a picture of it.
 - **The Settings and File pictures** are the same for File and every page of Settings, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/settingsPictures.spec.ts` (half a minute). When you add a page, add a picture of it.
+- **How smoothly a Story Board moves**: `npm run test:e2e:hidden -- e2e/storyBoardSpeed.spec.ts` (half a minute) pans and zooms a made-up board of
+  200 cards with real Notes and prints a table of the time between frames. Run it when you change what draws a board, put the table in the PR,
+  and keep the 95th percentile under 34 ms with a graphics card. Work of others on this computer makes frames longer, so run it at a quiet moment:
+  it prints how busy the processor was. `CI=1` before it draws in software, which has no limit. To look at that board yourself, `node scripts/bigBoard.mjs <empty folder>`
+  writes its Notes folder.
 
 ## Writing a UI test
 
