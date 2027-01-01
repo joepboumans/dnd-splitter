@@ -3,4 +3,4 @@
 
 - [Effect Marker](effect-marker.md) - A spell or effect shape on the Map, live on the Table View window (ADR-0008). (verified: 2026-12-27 acf6860)
 - [Marker Texture](marker-texture.md) - The animated outline of an Effect Marker, picked by its Spell or damage type; built in or uploaded. (verified: 2026-12-31 49e695d)
-- [Spell area](spell-area.md) - The area a Spell or Stat Block feature covers, read from its text, ready to place. (verified: 2026-12-24 46850c7)
+- [Spell area](spell-area.md) - The area a Spell or Stat Block feature covers, read from its text, ready to place. (verified: 2027-01-01 cb0f4d79)

@@ -2,7 +2,7 @@
 type: object
 cluster: effects
 universe: live
-status: verified: 2026-12-24 46850c7
+status: verified: 2027-01-01 cb0f4d79
 title: Spell area
 entity: src/core/areaEffects.ts
 description: "The area a Spell or Stat Block feature covers, read from its text, ready to place."
@@ -28,14 +28,15 @@ marks its caster, a Token or a PC, [Concentrating](../combat/concentration.md).
 - `areaFromText`, `durationRounds`, `areaEffectOfSpell`, `areaEffectsOf`, `placeAreaEffect`, `markerFromAreaEffect`,
   which copies `spellId` and `damageType` onto the marker for its [Marker Texture](marker-texture.md).
 - Built-in SRD 5.1 spells: `SRD_SPELLS` from `src/core/srdSpellAreas.json`, made by `scripts/update-srd-spells.mjs`;
-  `spellCatalogue` merges them with the Library's.
+  `spellCatalogue` merges them with the Library's, and `placeableSpells` leaves only those with an area (`SpellArea`, `WithArea`,
+  `hasArea`): a [Spell](../library/spell.md) may have none (ADR-0041), and then `areaEffectOfSpell` does not take it.
 - `PlacingEffect` in `src/renderer/src/dm/placeEffect.ts`: what the Place Area tool places, from which Token or, from a
   [Character Sheet](../combat/character-sheet.md), by which PC (`casterPcId`, no Token); `returnTo` is the tool Esc goes back to and
   `recentSpell` is set only by the Spell search, the Vault window and Search all.
 - Recent Spells (at most `MAX_RECENT_SPELLS` = 10, per Project) live on Session and are saved.
 
-Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:93`, `:120`, `:135`, `:197`, `:219`, `:228`, `:245`, `:283`,
-`:332`; `src/core/session/index.ts:322`, `:545`, `:1134`; `src/core/spells.ts:13`; `src/renderer/src/dm/placeEffect.ts:43`.
+Citations: `src/core/areaEffects.ts:13`, `:37`, `:48`, `:58`, `:103`, `:130`, `:145`, `:207`, `:229`, `:238`, `:243`, `:263`, `:302`,
+`:351`; `src/core/session/index.ts:322`, `:545`, `:1134`; `src/core/spells.ts:13`; `src/renderer/src/dm/placeEffect.ts:43`.
 
 ## Connected to
 

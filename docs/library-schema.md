@@ -101,7 +101,8 @@ show the Source "SRD 5.1 (built-in)". Editing a built-in Spell there adds a Libr
 
 ```json
 "spells": [
-  { "id": "acid-wave", "name": "Acid Wave", "shape": "line", "size": 60, "width": 10, "damageType": "acid", "duration": "Instantaneous", "text": "Dex save, 6d6 acid damage." }
+  { "id": "acid-wave", "name": "Acid Wave", "level": 3, "castingTime": "1 action", "range": "Self", "save": "Dex", "shape": "line", "size": 60, "width": 10, "damageType": "acid", "duration": "Instantaneous", "text": "Dex save, 6d6 acid damage." },
+  { "id": "guiding-touch", "name": "Guiding Touch", "level": 0, "castingTime": "1 action", "range": "Touch", "duration": "Up to 1 minute", "concentration": true }
 ]
 ```
 
@@ -109,8 +110,12 @@ show the Source "SRD 5.1 (built-in)". Editing a built-in Spell there adds a Libr
 | --- | --- | --- |
 | `id` | yes | Unique among the Library's Spells. The app makes one from the name, such as `acid-wave`. |
 | `name` | yes | Shown in the Spell search. Two Library Spells share a name (ignoring case) only when their `source` differs; the Spell search then shows the source after the name, such as "Fireball · XPHB". A Spell with the name of an SRD spell, such as `"Fireball"`, replaces the SRD one everywhere, Stat Blocks' Spellcasting included. |
-| `shape` | yes | `sphere`, `cone`, `line`, `cube` or `cylinder` (drawn as a circle). |
-| `size` | yes | Whole feet above 0: the radius, length or side. |
+| `level` | no | 0 to 9, 0 for a cantrip. |
+| `castingTime` | no | Such as `"1 action"`, `"1 bonus action"`, `"1 reaction"` or `"10 minutes"`. |
+| `range` | no | Such as `"120 ft"`, `"Self"` or `"Touch"`. |
+| `save` | no | The ability of its saving throw, such as `"Dex"`. |
+| `shape` | no | Its area: `sphere`, `cone`, `line`, `cube` or `cylinder` (drawn as a circle). A Spell has both `shape` and `size`, or no area; only one with an area can be placed (ADR-0041). |
+| `size` | no | Whole feet above 0: the radius, length or side. |
 | `width` | no | A line's width in feet; 5 when left out. |
 | `damageType` | no | A 5e damage type such as `"fire"`, which picks the marker colour. |
 | `duration` | no | Written like a spell's, such as `"Up to 1 minute"`; instantaneous when left out. |
@@ -119,8 +124,12 @@ show the Source "SRD 5.1 (built-in)". Editing a built-in Spell there adds a Libr
 | `texture` | no | The Spell's own [Marker Texture](#marker-textures), built-in or an upload, or `{ "default": true }` once the DM put it back to From damage type; left out when it never had one. Both draw its damage type's. |
 | `source` | no | Where it came from, book first, such as `"XPHB · p. 274"` or `"SRD 5.2 · CC-BY-4.0, via Open5e"` (ADR-0028); left out for the DM's own. The Spell search matches it too. |
 
-These are the same fields as a feature's `effect`, plus `id`, `name`, `text`, `concentration`, `source` and `texture`. Both were
-added without a schema version change, as optional fields an older app keeps when it rewrites the file. Other fields are kept when the app
+`castingTime`, `range`, `save` and `duration` are free text, which the app writes in the words above. It reads other wordings of the same, such as
+`"120 feet"`, when it compares Spells.
+
+The fields of the area, `damageType` and `duration` are those of a feature's `effect`; the rest are a Spell's own. The details and a Spell
+without an area were added without a schema version change: app 1.5.0 and older leave out a Spell without an area and list it as skipped,
+and keep it, and the fields they do not know, when they rewrite the file. Other fields are kept when the app
 rewrites the file. An Effect Marker placed from a Spell is a copy: editing or deleting the Spell later does not change
 markers already on the Map, except that they follow the Spell's `texture` when it is edited.
 
@@ -270,9 +279,9 @@ plus notes on what the format cannot hold.
   damage type comes from 5etools `damageInflict` or Open5e `damage_types` (the first 5e type), else the text; duration
   and concentration from the structured fields. A spell with no area after both is skipped as "No area", and the report
   lists those apart ("112 skipped: no area"). A Spell identical to a Library Spell apart from `id`, `source` and `texture` (with a
-  Line's missing width as 5, a missing duration as instantaneous and a missing concentration as false), or placing the
-  same area as the built-in SRD 5.1 spell of its name whatever its text, is skipped as "Already in the Library"; the
-  same name with other data is added as its own entry, never as a copy. Export writes the Library's Spells next to its
+  Line's missing width as 5, a missing duration as instantaneous and a missing concentration as false, and with `castingTime`, `range`, `save` and
+  `duration` compared by what they say, not their wording), or to the built-in SRD 5.1 spell of its name whatever its text, is skipped as
+  "Already in the Library"; the same name with other data is added as its own entry, never as a copy. Export writes the Library's Spells next to its
   Stat Blocks when the whole Library is exported (not when the DM chose Stat Blocks); a Spell exported and imported
   again is "Already in the Library" in every format.
 - **5etools**: reads a `{ "monster": [...] }` file, as 5etools homebrew uses. Tagged text such as `{@hit 4}` becomes

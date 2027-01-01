@@ -1,0 +1,92 @@
+# One source of truth for spells
+
+_Decided in [#488](https://github.com/joepboumans/dnd-splitter/issues/488); built in its tickets. Amends ADR-0022 (a Spell
+is an area to place) and ADR-0028 (no area, no Spell). Builds on ADR-0036 (the Resolve duplicates window)._
+
+A spell was in three places that knew nothing of each other. The Library held its area and text, but not its level,
+casting time, range or save, and had no spell without an area. Each Character Sheet held those as the player's sheet words them, with the
+changes of that PC's own features worked in. An import dropped both the details and every spell without an area. So the DM could not
+look up most spells, and mending one in the Library changed nothing at the PCs.
+
+## Decisions
+
+**A Library Spell holds the details, and may have no area**
+
+- A Spell gains `level`, `castingTime`, `range` and `save`, all optional. Its area is optional too: a shape and a size, or neither.
+- **Only a Spell with an area can be placed.** The type says so (`WithArea<Spell>`), and everything that places one takes only that, so no
+  screen has to remember to check. The others are in the Vault's list without a Place button, and a filter shows only those with an area.
+- A Library Spell still replaces the built-in one of its name, also when it has no area. So whatever writes a Library Spell for a
+  built-in one gives it that one's area. Of several Library Spells of one name, a Stat Block's Spellcasting places the first with an area.
+- `schemaVersion` stays 1. App 1.5.0 was tried on such a file: it leaves out a Spell without an area and says so in the
+  note of skipped entries, and it keeps that Spell, and the new fields of the others, in every way it writes the file.
+
+**Details are compared by what they say, not by their wording**
+
+- "1 a", "Act" and "1 action" are the same casting time; "Conc, 1 min" is "Up to 1 minute" with concentration. One module
+  (`src/core/spellWording.ts`) reads the words of the sheets of both editions, 5etools, Open5e and the app, and gives the app's own.
+- Words it cannot read stay as written and equal only themselves. It does not guess: a save "C/D" may be Con or Cha, so it stays "C/D".
+- The text never makes a difference between a sheet and the Library: one has a line and the other the full rules, so they nearly
+  always differ.
+
+**Two layers: the base version and the PC's version**
+
+- The Library holds the **base version**: the spell without any PC's features.
+- The **PC's version** is worked out each time it is shown and never stored as text: the Library's Spell, with the details that
+  PC's features changed as its sheet has them, and the details the DM said are this PC's own. Where the Library's Spell leaves a detail
+  blank, the sheet's words fill it. So an edit in the Library shows at every PC at once, in each detail the PC has no change of its own in.
+- **The sheet says what a feature changed; the app has no list of features.** A spell's row on a More Purple More Better sheet is the
+  changed version, and the tooltip of its description is made from the unchanged spell and mostly names the features. A detail that the
+  two say differently was changed by a feature, named or not. So each feature the sheet knows works, also new ones. The save is only
+  in the row, and no class feature or feat changes it, so it counts as the base's. A row from a magic item is a
+  cut-down version, so its base comes from the tooltip, or from another row of the same spell.
+- A sheet spell without such a tooltip (typed by hand, or imported before this) has no known changes: its row counts as the base version.
+- **Several Library Spells of one name**: a sheet spell follows the first that says the same as its base version, else the first. The
+  2014 and 2024 rules differ in about one SRD spell in five. The same rule picks the Spell a sheet spell's Place button places.
+
+**Importing a sheet compares it with the Library**, each spell by its base version:
+
+| Outcome | When | What happens |
+|---|---|---|
+| new | neither the Library nor the built-in table has it | offered to add |
+| same | every detail both have says the same | nothing |
+| fill in | the same, but the Library's lacks details the sheet has | offered with the new ones |
+| differs | a detail both have says something else | the DM resolves it |
+
+- Filling in leaves the area, Marker Texture and the Spell's own text as they are. A Spell without text gets the tooltip's full text, else the sheet's line.
+- New ones and fill-ins are one question for the whole sheet. Nothing is written to the Library without a yes, and all of it in one write.
+- What differs goes to the Resolve duplicates window: **Keep both** (the default) keeps the Library's Spell and makes those details
+  this PC's own, without a second Library Spell; **Skip** uses the Library's version for this PC too; **Replace the Library's** takes the
+  sheet's base details, and leaves its id, name, area, Marker Texture and text.
+- **The answers are remembered per PC**, in the Project beside its sheet, by the spell's source on the sheet and its key, since a PC may
+  have a spell twice with different details. Each holds what the sheet said then, so a spell is asked about again only when
+  the sheet says something else. Closing a question decides nothing.
+
+**At a PC the DM sees the PC's version**, in the Turn box, the Combat options and the Character Sheet. A changed detail says why
+beside it: the feature's name, such as "300 ft · Spell Sniper", or "this PC" when the sheet names none or the DM kept it. Its casting time decides
+whether a spell is under Actions, Bonus actions or Reactions. Players see none of this.
+
+**A bulk import** (5etools, Open5e, Improved Initiative)
+
+- A spell without an area comes in too, with its details where the format has them.
+- A Spell that says the same as the Library's of its name and source, and has details that one lacks, fills it in. One that adds nothing is "Already in the
+  Library", and one that differs is added as its own entry, as before.
+- A Spell that only matches the built-in one of its name is added when it brings details the built-in table lacks. It then replaces that one
+  and keeps its Marker Texture. ADR-0028 skipped these so that long texts would not hide the table; now the details are what the table lacks.
+
+## Consequences
+
+- The Library of a DM who imports everything holds a few hundred Spells more, most of them not to be placed. The searches must keep those
+  with an area, and the Recent Spells, easy to reach.
+- What changed a spell is only as good as the sheet's tooltips. A change the sheet makes in the row and nowhere says shows as "this PC".
+- The built-in Spells stay without details until an import or a sheet fills them in. School, components and ritual are not kept.
+- A sheet in a Project from before this is compared on its next Re-import.
+
+## Considered options
+
+- Rules in the app for what each feature does to a spell: rejected, the list never ends, and the sheet has already done the work.
+- Storing the PC's version of a spell, in the Project or as a second Library Spell: rejected, an edit in the Library would not
+  reach it, and the Library would fill up with one copy per PC.
+- Keeping spells without an area apart from Spells, in a list of their own: rejected, the DM looks up a spell by its name, and need
+  not know first whether it has an area.
+- A check in each place that places a Spell: rejected, the next place to place one from would forget it.
+- `schemaVersion` 2: rejected, an older app would refuse the whole file, while it can work with all but a few of its Spells.

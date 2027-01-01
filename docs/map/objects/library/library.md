@@ -30,7 +30,7 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
   `takeInProject` and `resolveClashes` (Project intake), images, Condition Icons and Marker Textures.
 - Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`. The DM
   picks it in the Vault window's Import and export (`LibraryFolder`, `src/renderer/src/dm/LibraryTransfer.tsx`) or on the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx:8`),
-  which also opens it (`dm:open-folder`, `src/main/index.ts:869`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:441`), which first
+  which also opens it (`dm:open-folder`, `src/main/index.ts:869`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:442`), which first
   asks about unsaved edits in the Item windows with a Library item, a new one too.
 - In the DM View: `useLibrary` (`src/renderer/src/dm/useLibrary.ts`) holds it once for the Vault window and the Item windows, and
   `LibraryWindowBox` (`src/renderer/src/dm/LibraryWindow.tsx`) shows the card or the editor of an item of each kind (#398).
@@ -39,7 +39,7 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
   through `vaultGroups` (`src/renderer/src/dm/vaultSections.ts`), by the Vault window (#397), which shows `LibraryFiltersPanel.tsx`; `App`
   holds the filters in memory.
 
-Citations: `src/core/library.ts:14`, `:15`, `:109`, `:130`, `:505`, `:551`, `:809`; `src/main/libraryStore.ts:83`, `:90`,
+Citations: `src/core/library.ts:15`, `:16`, `:119`, `:140`, `:542`, `:588`, `:846`; `src/main/libraryStore.ts:83`, `:90`,
 `:104`, `:215`, `:389`, `:427`, `:573`; `src/main/index.ts:656`, `:668`, `:688`, `:982`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
 
 ## Connected to

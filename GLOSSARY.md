@@ -254,8 +254,12 @@ Where a Stat Block or Spell came from, as free text on it, such as "SRD 5.1 · C
 _Avoid_: Origin (that is an Effect Marker's point), book, document (for the field)
 
 **Spell**:
-A named area effect the DM can find with the Spell search and place as an Effect Marker: a built-in SRD 5.1 spell, or one kept in the Library, made by the DM or imported, with its Source. A spell without an area is never a Spell. A Library Spell with the same name as an SRD spell replaces it; two Library Spells may share a name when their Sources differ.
+A named spell the DM can find with the Spell search: a built-in SRD 5.1 one, or one kept in the Library, made by the DM or imported, with its Source. It may hold its level, casting time, range, save, duration and text. One with an area can be placed as an Effect Marker; one without is only there to read (ADR-0041). A Library Spell with the same name as an SRD spell replaces it; two Library Spells may share a name when their Sources differ.
 _Avoid_: Custom effect, preset, template
+
+**Base version**:
+A spell as it is without any PC's features, such as a range of 120 ft. It is what the Library holds, and what a PC's Character Sheet is compared with (ADR-0041). See **PC's version**.
+_Avoid_: Default, original, unaltered spell
 
 ## Effects
 
@@ -282,7 +286,7 @@ The point an Effect Marker is measured from: the centre of a sphere, the tip of 
 _Avoid_: Anchor, pivot
 
 **Spell search**:
-The fuzzy search in the Vault window's Spells section, over every Spell, built-in and the Library's own, with the Spells filters. Enter places the top one. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031). Search all (Ctrl+Space) finds Spells by name only, and places them the same way.
+The fuzzy search in the Vault window's Spells section, over every Spell, built-in and the Library's own, with the Spells filters. Enter places the top one, if it has an area. Placing a Spell from it starts placing its Effect Marker, from the selected Token or, in Combat, from the Token whose turn it is (ADR-0031). Search all (Ctrl+Space) finds Spells by name only, and places them the same way.
 _Avoid_: Spell picker, spell browser, quick find
 
 **Recent Spells**:
@@ -319,6 +323,11 @@ What a PC can do in a fight, taken from its Character Sheet: its spell slots, ac
 spells it can cast as one of those, and its other limited-use features. A spell the PC only could prepare is not among
 them until the DM ticks it as prepared.
 _Avoid_: Actions (which are only one part), abilities, moves
+
+**PC's version**:
+A spell as one PC casts it: the Library's base version, with the details that PC's features changed or the DM kept as the PC's own, such as a
+range of 240 ft. It is worked out from the Library and the Character Sheet each time it is shown, never kept as a Spell (ADR-0041).
+_Avoid_: Altered spell, override, sheet version
 
 **Lair**:
 The one Combatant at initiative 20 that lists the lair actions of every NPC in the fight that has them, plus any the DM

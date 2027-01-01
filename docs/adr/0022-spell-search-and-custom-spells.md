@@ -4,6 +4,8 @@ _Amended by ADR-0031: the Spell search moves to the Library drawer's Spells tab 
 
 _Amended by [#286](https://github.com/joepboumans/dnd-splitter/issues/286): a placed marker's Marker Texture does follow edits to its Spell; the rest of the marker stays as placed, and a Project carries the textures it uses ("Placed markers are copies" below)._
 
+_Amended by ADR-0041: a Library Spell may have no area; it is listed and searched with the others, without a Place button ("What is found" and the rejected options below). It also holds the spell's level, casting time, range and save, and a PC shows its own version of it._
+
 _Builds on ADR-0013 (placing an area from a Stat Block) and ADR-0011 (the Library Schema)._
 
 The built-in SRD 5.1 spell table was only reachable through a Stat Block's Spellcasting, so placing a PC's Fireball
