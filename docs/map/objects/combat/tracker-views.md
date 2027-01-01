@@ -36,7 +36,7 @@ hidden Health Description also hides that a monster is Dead.
   sizes and names (`SIZES`, `raisedName`), `strip.ts` draws them, and `cardFlashes.ts` flashes them.
 
 Citations: `src/core/session/combatViews.ts:1`, `:77`, `:88`, `:150`, `:162`, `:189`, `:242`; `src/core/combat.ts:218`;
-`src/core/turnBox.ts:47`; `src/core/turnFolds.ts:24`; `src/core/session/combat.ts:308`; `src/renderer/src/player/stripLayout.ts:56`; `stripLook.ts:18`, `:246`;
+`src/core/turnBox.ts:47`; `src/core/turnFolds.ts:25`; `src/core/session/combat.ts:308`; `src/renderer/src/player/stripLayout.ts:56`; `stripLook.ts:18`, `:246`;
 `strip.ts:166`; `cardFlashes.ts:15`.
 
 ## Connected to

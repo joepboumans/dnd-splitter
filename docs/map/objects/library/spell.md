@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2027-01-01 0523a7a0
+status: verified: 2027-01-01 ab5a0ff8
 title: Spell
 entity: src/core/spells.ts
 description: "A Spell in the Library: its details and optional area, search, custom, import and export (ADR-0022, 0028, 0041)."
@@ -26,7 +26,7 @@ The Library holds the base version of a spell; the PC's version is worked out fr
 ## Shape
 
 - `Spell` (extends a partial `FeatureEffect`): `id`, `name`, `level`, `castingTime`, `range`, `save`, `text`, `source`, `concentration`, `texture` (its own [Marker Texture](../effects/marker-texture.md); the
-  built-in Darkness and Fog Cloud have one too: `SPELL_DEFAULTS`, `src/core/areaEffects.ts:196`, through `defaultSpellTexture`, `:202`).
+  built-in Darkness and Fog Cloud have one too: `SPELL_DEFAULTS`, `src/core/areaEffects.ts:198`, through `defaultSpellTexture`, `:202`).
   In the file it may also be a default put back, which `Spell` leaves out; `updateSpell` writes that only when the edit says so.
 - Library: `validateSpell`, `addSpell`, `updateSpell`, `importSpells`, `deleteSpell`.
 - Filling in: `src/core/spellFill.ts`. `fillsIn(spell, from)` gives the details and text that `from` has and `spell` leaves blank (empty: nothing new), to put over
@@ -41,11 +41,11 @@ The Library holds the base version of a spell; the PC's version is worked out fr
   `topSpell` in `src/renderer/src/dm/vaultSections.ts`): Enter places the top one, or opens it when it has no area.
 - Shown: `spellSummary` (level, area, damage type) and `spellLines` (the other details) in `src/renderer/src/dm/spellSearch.ts` say it, for its row, Search all,
   a Handout and the card, `SpellCard` (`src/renderer/src/dm/SpellCard.tsx`). That only reads, so it stands anywhere: the Item window adds its buttons (`SpellDetails.tsx`), a Note's Embed
-  and hover card have it as it is (`libraryCard.ts`). Its `SpellLines` takes any words, and draws a sheet spell's in the Combat options too.
+  and hover card have it as it is (`libraryCard.ts`). Its `SpellLines` takes any words, and draws a PC's version of a spell too (`PcSpellDetails.tsx`).
 - Built-ins: `SRD_SPELLS`, `spellCatalogue` (all, to list) and `placeableSpells` (those with an area, to place) in `src/core/areaEffects.ts`.
 
 Citations: `src/core/library.ts:92`, `:1020`, `:1056`, `:1072`, `:1114`, `:1159`, `:1165`, `:1202`; `src/core/spellFill.ts:10`, `:13`, `:21`; `src/core/spellImport.ts:65`; `src/core/spells.ts:8`, `:13`, `:19`, `:79`, `:99`;
-`src/core/areaEffects.ts:50`, `:53`, `:207`, `:229`, `:238`; `src/core/spellWording.ts:193`, `:202`, `:212`; `src/core/sheetSpellMatch.ts:37`.
+`src/core/areaEffects.ts:50`, `:53`, `:209`, `:231`, `:240`; `src/core/spellWording.ts:193`, `:202`, `:212`; `src/core/sheetSpellMatch.ts:38`.
 
 ## Connected to
 
@@ -58,7 +58,7 @@ Citations: `src/core/library.ts:92`, `:1020`, `:1056`, `:1072`, `:1114`, `:1159`
 ## If you change this
 
 - **Hits:** `src/renderer/src/dm/SpellCard.tsx`, `SpellDetails.tsx`, `libraryCard.ts`, `vaultSections.ts`, `LibraryFiltersPanel.tsx`, `SpellEditor.tsx`, `QuickSearch.tsx`, every converter's spell import and export,
-  `noteMatch.ts`, `spellSearch.ts`, `CombatSpells.tsx`, `src/core/spellDraft.ts`, `src/core/spellImport.ts`, `src/core/spellFill.ts`, `src/core/pcSpells.ts`, `src/core/sheetSpellIntake.ts`, `src/core/spells.test.ts`,
+  `noteMatch.ts`, `spellSearch.ts`, `CombatSpells.tsx`, `PcSpellDetails.tsx`, `src/core/spellDraft.ts`, `src/core/spellImport.ts`, `src/core/spellFill.ts`, `src/core/pcSpells.ts`, `src/core/sheetSpellIntake.ts`, `src/core/spells.test.ts`,
   `src/core/librarySpells.test.ts`, `src/core/spellWording.test.ts`, `src/core/converters/spellRoundTrip.test.ts`, `e2e/spellsWithoutArea.spec.ts`, `e2e/spellDetails.spec.ts`,
   `e2e/spellImport.spec.ts`.
 - **Does not hit:** Effect Markers already placed, except that they follow its `texture`; deleting it leaves them theirs.

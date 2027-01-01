@@ -310,7 +310,7 @@ A copy of what a player's More Purple More Better sheet holds (stats, saves, ski
 attached to a PC so the DM can read it in its Details. The DM imports it from the sheet's PDF and imports it again
 when the player levels up; the Charges spent and the spells the DM ticked as prepared stay. Players never see it here;
 they keep their own sheets. It has no HP to track. Its sections fold to bars with a count; saves and attacks are open at first.
-Open sheet shows all of it, unfolded and only to read, in an Item window that is kept open.
+Open sheet shows all of it, unfolded and only to read, in an Item window that is kept open. In both a click on a spell opens the **PC's version** of it.
 _Avoid_: Stat Block (which is a monster's), character, PC sheet
 
 **Charge**:
