@@ -30,6 +30,7 @@ import {
   withStatBlockImage,
   type StatBlock,
 } from '../core/library'
+import { FILLABLE_NAMES } from '../core/spellFill'
 import { addFeatureTemplate, deleteFeatureTemplate, featureTemplateId, readFeatureTemplates, updateFeatureTemplate, validateFeatureTemplate, type FeatureTemplate } from '../core/libraryFeatureTemplates'
 import { addLairActions, deleteLairActions, readLairActions, updateLairActions } from '../core/libraryLairActions'
 import {
@@ -714,7 +715,10 @@ function addConverted(before: string, entries: ConvertedEntry[]): { json: string
     const base = { index: entry.index, label: entry.label, ...kindOf(entry) }
     if (outcome.kind === 'added') report.added.push({ ...base, id: outcome.id, name: outcome.name, notes: entry.notes })
     else if (outcome.kind === 'rejected') report.skipped.push({ ...base, reason: outcome.message })
-    else report.skipped.push({ ...base, reason: DUPLICATE_REASONS[outcome.kind], duplicate: outcome.kind })
+    else {
+      const reason = outcome.kind === 'filledIn' ? `Filled in: ${outcome.filled.map((part) => FILLABLE_NAMES[part]).join(', ')}` : DUPLICATE_REASONS[outcome.kind]
+      report.skipped.push({ ...base, reason, duplicate: outcome.kind })
+    }
   }
   statBlocks.forEach((entry, i) => record(entry, withStatBlocks.outcomes[i]!))
   spells.forEach((entry, i) => record(entry, withSpells.outcomes[i]!))

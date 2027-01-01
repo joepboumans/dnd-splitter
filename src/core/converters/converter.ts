@@ -56,9 +56,9 @@ export interface ImportReport {
   added: { index: number; label: string; kind?: 'spell'; id: string; name: string; notes: string[] }[]
   /**
    * `duplicate` says the entry was identical to one in the Library (ADR-0020), and whether it filled in its source
-   * (ADR-0023). A spell skipped for having no area has the reason `NO_AREA` (ADR-0028).
+   * (ADR-0023) or, for a Spell, details that one lacked, which `reason` names (ADR-0041).
    */
-  skipped: { index: number; label: string; kind?: 'spell'; reason: string; duplicate?: 'already' | 'sourceAdded' }[]
+  skipped: { index: number; label: string; kind?: 'spell'; reason: string; duplicate?: 'already' | 'sourceAdded' | 'filledIn' }[]
 }
 
 /** One file the DM picked to import: its name (without the folder), and its text or why it could not be read. */

@@ -1055,26 +1055,42 @@ describe('LibraryStore', () => {
           { name: 'Acid Wave', source: 'HB', range: { type: 'line', distance: { type: 'feet', amount: 60 } }, duration: [{ type: 'instant' }], entries: ['A wave of acid, {@damage 6d6} acid damage.'] },
           { name: 'Shield', source: 'XPHB', range: { type: 'point', distance: { type: 'self' } }, duration: [{ type: 'timed', duration: { type: 'round', amount: 1 } }], entries: ['A barrier.'] },
           { name: 'Fireball', source: 'XPHB', page: 274, range: { type: 'point', distance: { type: 'feet', amount: 150 } }, duration: [{ type: 'instant' }], entries: ['A 20-foot-radius Sphere, 8d6 Fire damage.'], damageInflict: ['fire'] },
+          { name: 'Cloudkill', source: 'HB', duration: [{ type: 'timed', duration: { type: 'minute', amount: 10 }, concentration: true }], entries: ['A 20-foot-radius sphere of poisonous fog.'] },
         ],
       })
 
-      it('adds the spells with an area as Spells, and reports the one without an area as skipped', () => {
+      it('adds the spells as Spells, with or without an area, and reports what is already there', () => {
         write([goblin])
         const store = new LibraryStore(folder)
 
         const report = importOne(store, spellFile)
 
         expect(report).toEqual({
-          added: [{ index: 0, label: 'Acid Wave', kind: 'spell', id: 'acid-wave', name: 'Acid Wave', notes: [] }],
-          skipped: [
-            { index: 1, label: 'Shield', kind: 'spell', reason: 'No area' },
-            { index: 2, label: 'Fireball', kind: 'spell', reason: 'Already in the Library', duplicate: 'already' },
+          added: [
+            { index: 0, label: 'Acid Wave', kind: 'spell', id: 'acid-wave', name: 'Acid Wave', notes: [] },
+            { index: 1, label: 'Shield', kind: 'spell', id: 'shield', name: 'Shield', notes: [] },
+            { index: 2, label: 'Fireball', kind: 'spell', id: 'fireball', name: 'Fireball', notes: [] },
           ],
+          skipped: [{ index: 3, label: 'Cloudkill', kind: 'spell', reason: 'Already in the Library', duplicate: 'already' }],
         })
         expect(store.load().spells).toEqual([
-          { id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, width: 5, damageType: 'acid', duration: 'Instantaneous', text: 'A wave of acid, 6d6 acid damage.', source: 'HB' },
+          { id: 'acid-wave', name: 'Acid Wave', range: 'Self (60-ft line)', shape: 'line', size: 60, width: 5, damageType: 'acid', duration: 'Instantaneous', text: 'A wave of acid, 6d6 acid damage.', source: 'HB' },
+          { id: 'shield', name: 'Shield', range: 'Self', duration: '1 round', text: 'A barrier.', source: 'XPHB' },
+          { id: 'fireball', name: 'Fireball', range: '150 ft', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous', text: 'A 20-foot-radius Sphere, 8d6 Fire damage.', source: 'XPHB · p. 274' },
         ])
         expect(store.load().statBlocks.map((s) => s.id)).toEqual(['goblin'])
+      })
+
+      it('fills in the details of Spells an older version imported, and says which (#488)', () => {
+        const old = { id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, width: 5, damageType: 'acid', duration: 'Instantaneous', text: 'A wave of acid, 6d6 acid damage.', source: 'HB' }
+        write([], { spells: [old] })
+        const store = new LibraryStore(folder)
+        const wave = { ...JSON.parse(spellFile).spell[0], level: 3, time: [{ number: 1, unit: 'action' }] }
+
+        const report = importOne(store, JSON.stringify({ spell: [wave] }))
+
+        expect(report).toEqual({ added: [], skipped: [{ index: 0, label: 'Acid Wave', kind: 'spell', reason: 'Filled in: level, casting time, range', duplicate: 'filledIn' }] })
+        expect(store.load().spells).toEqual([{ ...old, level: 3, castingTime: '1 action', range: 'Self (60-ft line)' }])
       })
 
       const ownSpells = [
@@ -1083,6 +1099,9 @@ describe('LibraryStore', () => {
         { id: 'storm-pillar', name: 'Storm Pillar', shape: 'cylinder', size: 10, damageType: 'lightning', duration: 'Up to 1 minute', concentration: true, text: 'Lightning crackles.' },
         { id: 'frost-fan', name: 'Frost Fan', shape: 'cone', size: 30, damageType: 'cold', duration: 'Until dispelled' },
         { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 40, damageType: 'fire', duration: '1 hour', text: 'A big one.' },
+        { id: 'ember-burst', name: 'Ember Burst', level: 3, castingTime: '1 a', range: '150 feet', save: 'Dexterity', shape: 'sphere', size: 20, damageType: 'fire', text: 'Embers fly.' },
+        { id: 'guiding-touch', name: 'Guiding Touch', level: 0, castingTime: '1 action', range: 'Touch', duration: 'Conc, 1 min', text: 'It sheds light in a 10-foot radius.' },
+        { id: 'hum', name: 'Hum' },
       ]
 
       it.each([
@@ -1229,21 +1248,31 @@ describe('LibraryStore', () => {
       expect(await store.open5eDocuments()).toEqual([expect.objectContaining({ key: 'srd-2014', creatureCount: 325, spellCount: 3, source })])
     })
 
-    it("adds a document's spells with an area as Spells with the document's source, skipping the rest (ADR-0028)", async () => {
+    it("adds a document's spells as Spells with the document's source, with or without an area (ADR-0028)", async () => {
       write([goblin])
       const store = await listedStore()
 
       const report = await store.importOpen5eDocument('srd-2014', {}, 'spells')
 
       expect(report).toEqual({
-        added: [{ index: 0, label: 'Acid Wave', kind: 'spell', id: 'acid-wave', name: 'Acid Wave', notes: [] }],
-        skipped: [
-          { index: 1, label: 'Shield', kind: 'spell', reason: 'No area' },
-          { index: 2, label: 'Fireball', kind: 'spell', reason: 'Already in the Library', duplicate: 'already' },
+        added: [
+          { index: 0, label: 'Acid Wave', kind: 'spell', id: 'acid-wave', name: 'Acid Wave', notes: [] },
+          { index: 1, label: 'Shield', kind: 'spell', id: 'shield', name: 'Shield', notes: [] },
+          { index: 2, label: 'Fireball', kind: 'spell', id: 'fireball', name: 'Fireball', notes: [] },
         ],
+        skipped: [],
       })
-      expect(readJson().spells).toEqual([{ id: 'acid-wave', name: 'Acid Wave', shape: 'line', size: 60, width: 5, damageType: 'acid', duration: 'Instantaneous', text: 'A 60-foot line of acid.', source }])
+      expect(readJson().spells).toEqual([
+        { id: 'acid-wave', name: 'Acid Wave', castingTime: '1 action', shape: 'line', size: 60, width: 5, damageType: 'acid', duration: 'Instantaneous', text: 'A 60-foot line of acid.', source },
+        { id: 'shield', name: 'Shield', castingTime: '1 reaction', duration: '1 round', text: 'A barrier.', source },
+        { id: 'fireball', name: 'Fireball', castingTime: '1 action', shape: 'sphere', size: 20, damageType: 'fire', duration: 'Instantaneous', text: 'Boom.', source },
+      ])
       expect(statBlocks().map((s) => s.name)).toEqual(['Goblin'])
+
+      // The same document again has nothing to add.
+      const before = readJson()
+      expect((await store.importOpen5eDocument('srd-2014', {}, 'spells')).skipped.map((s) => s.duplicate)).toEqual(['already', 'already', 'already'])
+      expect(readJson()).toEqual(before)
     })
   })
 })

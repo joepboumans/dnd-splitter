@@ -3,12 +3,12 @@
  * Parsing is lenient per Stat Block: one bad entry is reported and skipped, never hiding the others.
  */
 
-import { AREA_SHAPES, isDamageType, SRD_SPELLS, type FeatureEffect, type SpellArea } from './areaEffects'
+import { AREA_SHAPES, hasArea, isDamageType, SRD_SPELLS, type FeatureEffect, type SpellArea } from './areaEffects'
 import { isHexColour } from './colour'
 import { templateProblem } from './templatePlaceholders'
 import { isPutBack, PUT_BACK, readMarkerTexture, type MarkerTexture } from './markerTexture'
 import { spellKey } from './spells'
-import { inAppWords, sameDetail, SPELL_DETAILS } from './spellWording'
+import { fillsIn, sameWhereBothSay, type Fillable } from './spellFill'
 import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
 import type { CustomCondition } from './conditions'
 
@@ -754,9 +754,11 @@ export type ImportOutcome =
   | { kind: 'already'; id: string }
   /** Identical to the Stat Block with this id, so not added, but that Stat Block had no `source` and took this one's (ADR-0023). */
   | { kind: 'sourceAdded'; id: string }
+  /** The same as the Spell with this id, so not added, but that Spell lacked these and took this one's (ADR-0041). */
+  | { kind: 'filledIn'; id: string; filled: (keyof Fillable)[] }
   | { kind: 'rejected'; message: string }
 
-/** The skip reasons an import reports for an entry identical to a Stat Block already in the Library. */
+/** The skip reasons an import reports for an entry that is already in the Library and brings no details. */
 export const DUPLICATE_REASONS: Record<Extract<ImportOutcome['kind'], 'already' | 'sourceAdded'>, string> = {
   already: 'Already in the Library',
   sourceAdded: 'Already in the Library, source added',
@@ -1078,52 +1080,70 @@ export function updateSpell(json: string, id: string, edited: unknown): string {
   return serialise(root)
 }
 
-type SpellFacts = Omit<Spell, 'id'>
-
 /**
- * Whether two Spells place the same area with the same damage type, a Line's missing width as 5, and have the same details: by
- * what they say and not their wording (ADR-0041), a missing duration as instantaneous and a missing concentration as
- * none. A detail only one of them has is a difference.
+ * Whether an imported Spell says nothing else than `known`, a Library Spell of its name or the built-in one: in its area (a Line's
+ * missing width as 5), damage type, details (by what they say, ADR-0041) and text. What the import leaves blank is no difference, nor
+ * is a detail or text that `known` leaves blank; an area or damage type that only the import has is one, as it would be placed otherwise.
  */
-function sameFacts(a: SpellFacts, b: SpellFacts): boolean {
-  const widthOf = (s: SpellFacts) => (s.shape === 'line' ? (s.width ?? 5) : undefined)
-  if (a.shape !== b.shape || a.size !== b.size || widthOf(a) !== widthOf(b) || a.damageType !== b.damageType) return false
-  const [x, y] = [a, b].map((s) => ({ ...s, duration: s.duration ?? 'Instantaneous', concentration: s.concentration ?? false }))
-  return SPELL_DETAILS.every((detail) => sameDetail(detail, x, y) ?? inAppWords(x)[detail] === inAppWords(y)[detail])
+function saysTheSame(known: Spell, imported: Spell): boolean {
+  const widthOf = (s: Spell) => (s.shape === 'line' ? (s.width ?? 5) : undefined)
+  const [text, importedText] = [known.text?.trim(), imported.text?.trim()]
+  return (
+    (!hasArea(imported) || (known.shape === imported.shape && known.size === imported.size && widthOf(known) === widthOf(imported))) &&
+    (!imported.damageType || known.damageType === imported.damageType) &&
+    sameWhereBothSay(known, imported) &&
+    (!text || !importedText || text === importedText)
+  )
+}
+
+/** An imported Spell that will replace the built-in one of its name: with that one's area when it has none, so it can still be placed, and with all of it, its look too, when they say the same (ADR-0041). */
+function overBuiltIn({ id: _id, kind: _kind, source: _source, ...builtIn }: (typeof SRD_SPELLS)[number], imported: Spell, same: boolean): Spell {
+  if (same) return { ...builtIn, ...imported }
+  const { shape, size, width, damageType } = builtIn
+  return hasArea(imported) ? imported : { shape, size, ...(width ? { width } : {}), ...(damageType ? { damageType } : {}), ...imported }
 }
 
 /**
- * Whether two Spells are the same under the same-name rule (ADR-0028): in every field but `id`, `source` and `texture` (which
- * no imported file holds), the name ignoring case.
- */
-export function sameSpell(a: Spell, b: Spell): boolean {
-  return spellKey(a.name) === spellKey(b.name) && (a.text?.trim() ?? '') === (b.text?.trim() ?? '') && sameFacts(a, b)
-}
-
-/**
- * Adds imported Spells to the Library under the same-name rule (ADR-0028): a Spell identical to one already there (or
- * added earlier in the same import), or telling no more than the built-in SRD 5.1 spell of its name but for its text, is skipped as
- * `already`; one that differs is added as its own entry, keeping its name and source, with an id made from its name.
- * An invalid one is rejected with the loading message.
+ * Adds imported Spells to the Library under the same-name rule (ADR-0028, ADR-0041): a Spell that tells nothing a Library Spell of its
+ * name (or one added earlier in the same import) does not, or only a text the built-in SRD 5.1 one does not, is skipped as `already`.
+ * One that says the same as the Library's of its name and source fills in the details that one lacks; an import without a source,
+ * which not every format has, fills in the first that says the same. Any other is added as its own entry, keeping its name and
+ * source, with an id made from its name. An invalid one is rejected with the loading message.
  */
 export function importSpells(json: string, entries: unknown[]): { json: string; outcomes: ImportOutcome[] } {
   const root = editableRoot(json)
   const spells = spellList(root)
-  const known = spells.map((entry) => readSpell(entry)).filter((s): s is Spell => typeof s !== 'string')
+  const known = spells.flatMap((entry, at) => {
+    const spell = readSpell(entry)
+    return typeof spell === 'string' ? [] : [{ spell, at }]
+  })
+  const byName = groupBy(known, ({ spell }) => spellKey(spell.name))
   const ids = new Set(spells.map((e) => entryField(e, 'id')).filter((id): id is string => !!id))
-  const srd = new Map(SRD_SPELLS.map(({ kind: _kind, ...s }) => [spellKey(s.name), s]))
+  const srd = new Map(SRD_SPELLS.map((s) => [spellKey(s.name), s]))
   const outcomes = entries.map((entry): ImportOutcome => {
     if (!isRecord(entry)) return { kind: 'rejected', message: 'Must be an object' }
     const name = typeof entry.name === 'string' ? entry.name.trim() : entry.name
     const id = freeId(typeof name === 'string' ? idFromName(name) : 'spell', ids)
     const checked = readSpell({ ...entry, id, name })
     if (typeof checked === 'string') return { kind: 'rejected', message: checked }
-    const same = known.find((s) => sameSpell(s, checked))
-    if (same) return { kind: 'already', id: same.id }
-    const builtIn = srd.get(spellKey(checked.name))
-    if (builtIn && sameFacts(builtIn, checked)) return { kind: 'already', id: builtIn.id }
-    spells.push({ ...checked, ...unknownSpellFields(entry) })
-    known.push(checked)
+    const key = spellKey(checked.name)
+    const named = byName.get(key) ?? []
+    const same = named.filter(({ spell }) => saysTheSame(spell, checked)).map((one) => ({ one, filling: fillsIn(one.spell, checked) }))
+    const already = same.find(({ filling }) => !Object.keys(filling).length)
+    if (already) return { kind: 'already', id: already.one.spell.id }
+    const fill = same.find(({ one }) => checked.source === undefined || one.spell.source === checked.source)
+    if (fill) {
+      const { one, filling } = fill
+      spells[one.at] = { ...(spells[one.at] as object), ...filling }
+      one.spell = { ...one.spell, ...filling }
+      return { kind: 'filledIn', id: one.spell.id, filled: Object.keys(filling) as (keyof Fillable)[] }
+    }
+    const builtIn = srd.get(key)
+    const sameBuiltIn = !!builtIn && saysTheSame(builtIn, checked)
+    if (sameBuiltIn && !Object.keys(fillsIn(builtIn, checked)).some((filled) => filled !== 'text')) return { kind: 'already', id: builtIn.id }
+    const spell = builtIn ? overBuiltIn(builtIn, checked, sameBuiltIn) : checked
+    byName.set(key, [...named, { spell, at: spells.length }])
+    spells.push({ ...spell, ...unknownSpellFields(entry) })
     ids.add(id)
     return { kind: 'added', id, name: checked.name }
   })
