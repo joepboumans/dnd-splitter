@@ -162,3 +162,15 @@ describe('while the Notes folder can’t be found (#401)', () => {
     expect(stack(bringBackNotes(clicked, ['Cave.md']))).toEqual(['Vault', 'Cave.md', 'pc-1'])
   })
 })
+
+describe('the window of a Story Board in the arrangement (#524)', () => {
+  it('comes back kept open, also when a version without Story Boards saved it as the Reading window', () => {
+    const back = bringBackNotes(open([note('Chapter 1.canvas', false)]), ['Chapter 1.canvas'])
+    expect(back.windows).toMatchObject([{ kept: true, quiet: true }])
+    expect(read(back, 'Cave.md').windows).toHaveLength(2)
+  })
+
+  it('a file that opens in its own app does not come back as a Note', () => {
+    expect(bringBackNotes(open([note('rules.pdf')]), ['rules.pdf'])).toMatchObject({ windows: [], waiting: [] })
+  })
+})

@@ -1,5 +1,6 @@
 // Where a new Item window opens: a free spot, clear of the open windows and the fixed panels (#395).
 import type { Rect } from '../../../core/types'
+import { clampFloat } from '../../../shared/floatRect'
 import { apart, type Room, type Size } from './freeArea'
 import { MARGIN } from './hotbarPlace'
 
@@ -82,4 +83,40 @@ export function freeSpot(room: Room, windows: Rect[], from?: Rect): Rect {
     }
   // A DM View hardly larger than the window itself.
   return { x: 0, y: room.top, ...smallest }
+}
+
+/** The largest box in `area` that is `gap` clear of every one of `blocks`. */
+function largestClear(area: Rect, blocks: Rect[], gap: number): Rect {
+  let clear = [area]
+  for (const b of blocks)
+    clear = clear.flatMap((a) => {
+      if (apart(a, b, gap)) return [a]
+      const [left, top, right, bottom] = [b.x - gap, b.y - gap, b.x + b.width + gap, b.y + b.height + gap]
+      const [areaRight, areaBottom] = [a.x + a.width, a.y + a.height]
+      return [
+        { ...a, width: left - a.x },
+        { ...a, x: right, width: areaRight - right },
+        { ...a, height: top - a.y },
+        { ...a, y: bottom, height: areaBottom - bottom },
+      ].filter((part) => part.width > 0 && part.height > 0)
+    })
+  return clear.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a), { ...area, width: 0, height: 0 })
+}
+
+/**
+ * Where a Story Board first opens (#524): as high as the largest free box between the panels and two thirds as wide, at least `least`. It may cover the
+ * windows, which a click brings back. At the left of that box, where the next Item window finds room beside it; at the right when that covers less of the Vault.
+ */
+export function boardSpot({ window, top, panels, beside, under }: Room, least: { w: number; h: number }): Rect {
+  const vault = beside ?? under
+  const isVault = (b: Rect) => !!vault && b.x === vault.x && b.y === vault.y && b.width === vault.width && b.height === vault.height
+  const y = Math.max(top, GAP)
+  const view = { x: GAP, y, width: window.width - 2 * GAP, height: window.height - GAP - y }
+  const free = largestClear(view, panels.filter((b) => !isVault(b)), GAP)
+  const w = Math.max(least.w, (free.width * 2) / 3)
+  const [left, right] = [free.x, free.x + free.width - w].map((x) => {
+    const at = clampFloat({ x, y: free.y, w, h: free.height }, view, least)
+    return { x: at.x, y: at.y, width: at.w, height: at.h }
+  })
+  return vault && overlapArea(right, vault) < overlapArea(left, vault) ? right : left
 }

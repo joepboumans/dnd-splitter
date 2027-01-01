@@ -2,19 +2,21 @@ import { DAMAGE_TYPES } from '../../../core/areaEffects'
 import { capitalise } from '../../../core/library'
 import type { LibraryFeatureTemplate } from '../../../core/libraryFeatureTemplates'
 import { libraryEntries } from '../../../core/libraryRefs'
+import { fileKind } from '../../../core/noteLinks'
 import { inTrash } from '../../../core/notePins'
 import type { Point, Rect } from '../../../core/types'
 import type { ItemKind } from '../../../core/windowArrangement'
 import { clampFloat } from '../../../shared/floatRect'
 import type { Room, Size } from './freeArea'
-import { freeSpot } from './freeSpot'
+import { boardSpot, freeSpot } from './freeSpot'
 import { EMPTY_HISTORY, currentNote, moveInHistory, openInHistory, removeFromHistory, type NoteHistory } from './noteHistory'
 
 /** Where to scroll an opened Note: a heading by name, or a line (from 1) the search found. */
 export type NoteTarget = { name: string } | { line: number }
 
-/** The least an Item window can be used at. */
-export const ITEM_WINDOW_LEAST = { w: 280, h: 180 }
+/** The least an Item window can be used at, and the window of a Story Board. */
+const ITEM_WINDOW_LEAST = { w: 280, h: 180 }
+const BOARD_WINDOW_LEAST = { w: 420, h: 300 }
 
 export type { ItemKind }
 
@@ -86,9 +88,16 @@ const change = (ws: ItemWindow[], id: number, to: Partial<ItemWindow>) => ws.map
 /** On top even when it was already: a new `z` tells its window to take the focus, unless `quiet`. */
 const toFront = (ws: ItemWindow[], id: number, othersZ: number, to: Partial<ItemWindow> = {}) => change(ws, id, { quiet: false, ...to, z: topZ(ws, othersZ) + 1 })
 
+const isBoardPath = (path: string | null) => path !== null && fileKind(path) === 'Story Board'
+/** Whether window `w` shows a Story Board (#524): always kept open, as it is no Note to read and go on from. */
+export const isBoardWindow = (w: Pick<ItemWindow, 'item' | 'history'>) => !w.item && isBoardPath(currentNote(w.history))
+/** The least window `w` can be used at. */
+export const leastOf = (w: ItemWindow) => (isBoardWindow(w) ? BOARD_WINDOW_LEAST : ITEM_WINDOW_LEAST)
+
 /** Where window `w` is drawn in the `room` there is now (`FloatingBox`), which the place the DM left it at may lie partly outside. */
-const drawnBox = ({ at, size }: ItemWindow, { window, top }: Room): Rect => {
-  const { x, y, w: width, h: height } = clampFloat({ ...at, w: size.width, h: size.height }, { y: top, width: window.width, height: window.height - top }, ITEM_WINDOW_LEAST)
+const drawnBox = (win: ItemWindow, { window, top }: Room): Rect => {
+  const { at, size } = win
+  const { x, y, w: width, h: height } = clampFloat({ ...at, w: size.width, h: size.height }, { y: top, width: window.width, height: window.height - top }, leastOf(win))
   return { x, y, width, height }
 }
 
@@ -126,15 +135,17 @@ export interface OpenHow {
 /**
  * Opens an item (#394). One window per item: one already open comes to the front, and stays kept or not unless `keep`. Else
  * the item replaces the Reading window's, at its place and size, and a Note there goes on from the Notes read before it (Back). With `keep`, or without a Reading window, it opens in a new window
- * in a free spot; a Reading window with unsaved edits stays as it is, kept open from then on.
+ * in a free spot; a Reading window with unsaved edits stays as it is, kept open from then on. A Story Board's window is always kept open, and large (`boardSpot`).
  */
-export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep = false, target, quiet = false, unsaved, othersZ }: OpenHow): ItemWindow[] {
+export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep: asked = false, target, quiet = false, unsaved, othersZ }: OpenHow): ItemWindow[] {
+  const board = 'path' in what && isBoardPath(what.path)
+  const keep = asked || board
   const scroll = target && { heading: target }
   const open = ws.find((w) => shows(w, what))
   if (open) return toFront(ws, open.id, othersZ, { ...scroll, quiet, kept: open.kept || keep })
   const reading = keep ? undefined : ws.find((w) => !w.kept)
   const replaced = reading && !unsaved?.has(reading.id) ? reading : undefined
-  const place = replaced ? { at: replaced.at, size: replaced.size } : placed(freeSpot(room, ws.map((w) => drawnBox(w, room)), from))
+  const place = replaced ? { at: replaced.at, size: replaced.size } : placed(board ? boardSpot(room, BOARD_WINDOW_LEAST) : freeSpot(room, ws.map((w) => drawnBox(w, room)), from))
   const opened: ItemWindow = {
     // A replaced window's successor is a new one, so nothing of the last item (its scroll, its Edit) stays in it.
     id: Math.max(0, ...ws.map((w) => w.id)) + 1,

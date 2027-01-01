@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Rect } from '../../../core/types'
 import type { Room } from './freeArea'
-import { freeSpot } from './freeSpot'
+import { boardSpot, freeSpot } from './freeSpot'
 
 // Boxes as the panels are drawn at their default widths, at the two sizes every layout must fit (#377).
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height })
@@ -182,5 +182,41 @@ describe('where a new window opens when nothing fits', () => {
     const tiny: Room = { window: { width: 290, height: 205 }, top: 0, panels: [], wishedCorner: { x: 280, y: 68 } }
     expect(whole(freeSpot(tiny, []), tiny)).toBe(true)
     expect(freeSpot(tiny, [])).toMatchObject({ width: 280, height: 200 })
+  })
+})
+
+describe('where a Story Board first opens', () => {
+  const least = { w: 420, h: 300 }
+  const column = (height: number) => rect(10, 10, 442, height - 20)
+  const vault = (x: number) => rect(x, 68, 330, 560)
+
+  it('as high as the free area and two thirds of its width, at its left, so that the next window has room beside it', () => {
+    expect(boardSpot(bare(1920, 1080), least)).toEqual(rect(10, 68, 1267, 944))
+    expect(boardSpot(bare(1280, 800), least)).toEqual(rect(10, 68, 840, 664))
+    expect(freeSpot(bare(1920, 1080), [boardSpot(bare(1920, 1080), least)])).toEqual(rect(1510, 68, 400, 560))
+  })
+
+  it('covers no panel, the Combat column and a tool’s options included', () => {
+    for (const [width, height] of [[1920, 1080], [1280, 800]]) {
+      const { panels, ...room } = bare(width, height)
+      const crowded = [...panels, column(height), rect(width / 2 - 245, height - 158, 489, 90)]
+      const spot = boardSpot({ ...room, panels: crowded }, least)
+      for (const panel of crowded) expect(apart(spot, panel)).toBe(true)
+      expect(spot.width).toBeGreaterThanOrEqual(420)
+    }
+  })
+
+  it('may cover the Vault, but leaves it in sight where it can', () => {
+    const beside = (x: number): Room => ({ ...bare(1920, 1080), panels: [...bare(1920, 1080).panels, vault(x)], beside: vault(x) })
+    expect(boardSpot(beside(1580), least)).toEqual(rect(10, 68, 1267, 944))
+    expect(boardSpot(beside(10), least)).toEqual(rect(643, 68, 1267, 944))
+    // In the middle there is no such place.
+    expect(boardSpot(beside(800), least)).toMatchObject({ width: 1267, height: 944 })
+  })
+
+  it('is never smaller than it can be used at, whole in the DM View', () => {
+    const { panels, ...room } = bare(1280, 800)
+    expect(boardSpot({ ...room, panels: [...panels, rect(10, 10, 800, 780)] }, least)).toEqual(rect(820, 68, 420, 664))
+    expect(boardSpot({ ...room, panels: [...panels, rect(10, 10, 900, 780)] }, least)).toMatchObject({ x: 850, width: 420 })
   })
 })

@@ -336,3 +336,37 @@ describe('the windows of Library items that go', () => {
     expect(shown(closeOnLibrarySwitch(ws))).toEqual(['g1', 'Cave.md', 'pc'])
   })
 })
+
+describe('the window of a Story Board (#524)', () => {
+  const board = 'Story/The salt road.canvas'
+
+  it('is always kept open and leaves the Reading window alone, whether the DM asked to keep it or not', () => {
+    for (const keep of [false, true]) {
+      const cave = read([], 'Cave.md')
+      const ws = read(cave, board, { keep })
+      expect(ws[0]).toEqual(cave[0])
+      expect(ws[1].kept).toBe(true)
+      // And the next Note takes the Reading window's place, not the board's.
+      expect(shown(read(ws, 'Bob.md'))).toEqual(['Bob.md', board])
+    }
+  })
+
+  it('leaves a Reading window with unsaved edits as it is too', () => {
+    const cave = read([], 'Cave.md')
+    expect(read(cave, board, { unsaved: new Set([cave[0].id]) })[0]).toEqual(cave[0])
+  })
+
+  it('comes to the front when it is open already, instead of opening twice', () => {
+    const ws = read(read([], board), 'Cave.md')
+    expect(top(ws)).toBe('Cave.md')
+    const again = read(ws, board)
+    expect(again).toHaveLength(2)
+    expect(top(again)).toBe(board)
+  })
+
+  it('opens large, also over the windows that are there, and another item still finds a free spot beside it', () => {
+    const ws = read(kept('Cave.md', 'Bob.md'), board)
+    expect(named(ws, board)).toMatchObject({ at: { x: 10, y: 10 }, size: { width: 1267, height: 1060 } })
+    expect(named(read(read([], board), 'Cave.md'), 'Cave.md')).toMatchObject({ at, size: usual })
+  })
+})

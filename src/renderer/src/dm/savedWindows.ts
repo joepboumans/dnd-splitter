@@ -1,7 +1,8 @@
 // The windows floating over the Map as the Project saves them (`WindowArrangement`, #401), and how they come back when it
 // is opened. Pure; useItemWindows holds the state and useSavedWindows.ts brings the windows back and saves them.
+import { fileKind } from '../../../core/noteLinks'
 import type { SavedItem, WindowArrangement } from '../../../core/windowArrangement'
-import { shows, topZ, type ItemWindow, type LibraryItem, type NamedItem } from './itemWindowList'
+import { isBoardWindow, shows, topZ, type ItemWindow, type LibraryItem, type NamedItem } from './itemWindowList'
 import { currentNote, EMPTY_HISTORY, openInHistory } from './noteHistory'
 import { CLOSED_VAULT, type VaultWindow } from './vaultSections'
 
@@ -96,9 +97,12 @@ function bringBack(now: Floating, returning: (w: ItemWindow) => boolean, found: 
   return { ...now, windows, waiting: now.waiting.filter((w) => !returning(w)) }
 }
 
-/** The Notes folder was read: the Notes among its files (`paths`) come back. */
+/** The Notes folder was read: the Notes, images and Story Boards among its files (`paths`) come back, a Story Board always kept open. */
 export function bringBackNotes(now: Floating, paths: readonly string[]): Floating {
-  return bringBack(now, (w) => !w.item, (w) => (paths.includes(currentNote(w.history)!) ? w : null))
+  return bringBack(now, (w) => !w.item, (w) => {
+    const path = currentNote(w.history)!
+    return paths.includes(path) && fileKind(path) !== 'File' ? { ...w, kept: w.kept || isBoardWindow(w) } : null
+  })
 }
 
 /** The Library was read: its items come back, each found by its id, else by kind and name. */
