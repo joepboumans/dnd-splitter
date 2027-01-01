@@ -15,25 +15,33 @@ export interface Updater {
 export class Updates {
   /** The downloaded version waiting to install, or null. */
   readyVersion: string | null = null
+  private updater: Promise<Updater> | null = null
 
   constructor(
-    private readonly updater: Updater,
-    onChange: () => void,
+    /** Loads electron-updater, which takes a moment: not before the first check, so the app starts without it (#513). */
+    private readonly load: () => Promise<Updater>,
+    private readonly onChange: () => void,
     private readonly log: (message: string, error: unknown) => void = console.error,
     private readonly currentVersion = '',
     /** False in `npm run dev`: there is nothing to update, and electron-updater only logs errors (#329). */
     private readonly packaged = true,
-  ) {
-    // Never restarts by itself: the update waits for the DM to quit or pick Restart now.
-    updater.autoDownload = true
-    updater.autoInstallOnAppQuit = true
-    updater.allowPrerelease = false
-    updater.on('update-downloaded', ({ version }) => {
-      this.readyVersion = version
-      onChange()
-    })
-    // Offline or any other failure shows nothing; the next start tries again.
-    updater.on('error', (error) => log('Update check failed', error))
+  ) {}
+
+  /** The updater, loaded and set up by the first call. */
+  private loaded(): Promise<Updater> {
+    return (this.updater ??= this.load().then((updater) => {
+      // Never restarts by itself: the update waits for the DM to quit or pick Restart now.
+      updater.autoDownload = true
+      updater.autoInstallOnAppQuit = true
+      updater.allowPrerelease = false
+      updater.on('update-downloaded', ({ version }) => {
+        this.readyVersion = version
+        this.onChange()
+      })
+      // Offline or any other failure shows nothing; the next start tries again.
+      updater.on('error', (error) => this.log('Update check failed', error))
+      return updater
+    }))
   }
 
   /** Checks once at start, unless the DM turned Check for updates off. */
@@ -45,7 +53,7 @@ export class Updates {
   async check(): Promise<UpdateCheck> {
     if (!this.packaged) return { found: 'unavailable' }
     try {
-      const result = await this.updater.checkForUpdates()
+      const result = await (await this.loaded()).checkForUpdates()
       // null: not a packaged build, so there is nothing to update.
       if (result?.isUpdateAvailable) return { found: 'downloading', version: result.updateInfo.version }
       return { found: 'none', version: this.currentVersion }
@@ -56,7 +64,7 @@ export class Updates {
   }
 
   /** Restart now: quits, installs the downloaded update and opens the app again. */
-  restart() {
-    if (this.readyVersion) this.updater.quitAndInstall(false, true)
+  async restart() {
+    if (this.readyVersion) (await this.loaded()).quitAndInstall(false, true)
   }
 }

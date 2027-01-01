@@ -17,7 +17,7 @@ import { MAP_FONT, mapFontsReady } from '../render/mapFonts'
 import { drawGrid } from '../render/grid'
 import { InverseRegion } from '../render/inverseRegion'
 import { readMapPixels } from '../render/mapImage'
-import { fetchMapImage, MapPieceLayer } from '../render/mapPieces'
+import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
@@ -117,7 +117,7 @@ interface Pan {
 export class MapView {
   private app = new Application()
   private world = new Container()
-  private pieces = new MapPieceLayer()
+  private pieces = new MapPieceLayer(() => this.provideMapPixels())
   private grid = new Graphics()
   private fog!: FogLayer
   /** The outlines of the Areas; see `drawAreaLines`. */
@@ -322,6 +322,7 @@ export class MapView {
     for (const region of this.highlightRegions.values()) region.destroy()
     this.highlightRegions.clear()
     this.tokens.destroy()
+    this.pieces.destroy()
     if (this.ready) this.app.destroy(true, { children: true })
   }
 
@@ -354,23 +355,26 @@ export class MapView {
   }
 
   /**
-   * Hands the Session the pixels of each Map Piece image it asks for: once per request, and again when a new Session
-   * (another Project opened on the same image) asks afresh.
+   * Hands the Session the pixels of each Map Piece image it asks for, from the image the Map is drawn with, once that is in: once
+   * per request, and again when a new Session (another Project opened on the same image) asks afresh.
    */
   private provideMapPixels() {
+    if (!this.ready) return
     const needed = new Set(this.model?.mapPixelsNeeded ?? [])
     for (const id of this.pixelsAskedFor) if (!needed.has(id)) this.pixelsAskedFor.delete(id)
-    for (const piece of this.model?.map?.pieces ?? []) {
-      const { imageId, mime } = piece
-      if (!needed.has(imageId) || this.pixelsAskedFor.has(imageId)) continue
+    for (const imageId of needed) {
+      if (this.pixelsAskedFor.has(imageId) || !this.pieces.image(imageId)) continue
       this.pixelsAskedFor.add(imageId)
-      fetchMapImage(imageId, mime)
-        .then(readMapPixels)
-        .then(
-          (pixels) => void api.dispatch({ type: 'provideMapPixels', imageId, pixels }),
-          () => {},
-        )
+      // After the next frame, the first with the image in it, which would otherwise wait for this.
+      requestAnimationFrame(() => setTimeout(() => void this.providePixelsOf(imageId)))
     }
+  }
+
+  private async providePixelsOf(imageId: string) {
+    const image = this.pieces.image(imageId)
+    // Freed meanwhile, as another Map was opened: asked for again once it is back.
+    if (!image) return void this.pixelsAskedFor.delete(imageId)
+    void api.dispatch({ type: 'provideMapPixels', imageId, pixels: await readMapPixels(image) })
   }
 
   /** Switches to a fresh Tool; whatever the old one had in progress is dropped. */
@@ -593,10 +597,12 @@ export class MapView {
   // ------------------------------------------------------------ drawing
 
   private redraw() {
-    if (!this.ready || !this.model) return
+    if (!this.model) return
     const { map, calibration } = this.model
-    // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).
+    // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017). Also while Pixi still starts, so
+    // that the images load meanwhile (#513).
     this.pieces.draw(map, this.model.backdrop.colour)
+    if (!this.ready) return
     this.fog.view.visible = !!map
     if (map) {
       if (this.fog.showMap(map)) this.extent = null

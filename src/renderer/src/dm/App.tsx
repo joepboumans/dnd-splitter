@@ -618,10 +618,12 @@ export function App() {
       }),
       api.onStatus(setStatus),
     ]
+    // Before the view has started, which takes longer than the model takes to come: the Map's images load meanwhile (#513).
+    api.ready()
     // React's StrictMode mounts this twice in development: the first view is destroyed before its init ends, and must
     // not become mapView, or the Note Pins follow a dead view that never pans or zooms.
     let live = true
-    view.init().then(() => live && (api.ready(), setMapView(view)))
+    view.init().then(() => live && setMapView(view))
     return () => {
       live = false
       unsubscribers.forEach((u) => u())
@@ -642,11 +644,12 @@ export function App() {
     if (shownToken) viewRef.current?.showToken(shownToken.tokenId)
   }, [shownToken])
   // The panels a new Map comes with (the Combat Tracker, at the width the app remembers) are drawn.
-  // The Hotbar and the Send box follow the room between them a moment later, so wait for that.
+  // The Hotbar and the Send box follow the room between them a moment later, so wait for that. They can be there before the
+  // view has started.
   useLayoutEffect(() => {
     const room = mapAreaRef.current?.getBoundingClientRect()
     if (model && widthsKnown && room?.left === mapArea.left && room.width === mapArea.width) viewRef.current?.panelsDrawn()
-  }, [model, widthsKnown, mapArea])
+  }, [model, widthsKnown, mapArea, mapView])
   useEffect(() => viewRef.current?.setPlacing(placing), [placing])
   useEffect(() => viewRef.current?.setPinning(pinning), [pinning])
   useEffect(() => viewRef.current?.setFogBrushFt(fogBrushFt), [fogBrushFt])
