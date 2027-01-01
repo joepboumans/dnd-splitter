@@ -2,7 +2,7 @@
 import 'pixi.js/unsafe-eval'
 import { Application, Container, Graphics } from 'pixi.js'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
-import { PING_MS } from '../../../core/ping'
+import { PING_MS, pointClearOfFog } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
 import { bareOfFogPastMapEdge, circleClearOfFog, type ClearGround, type RevealedArea } from '../../../core/tokens'
 import type { PlayerTokenView, TableViewWindowModel, Point, Rect } from '../../../core/types'
@@ -15,7 +15,7 @@ import { drawGrid } from '../render/grid'
 import { setMapColours } from '../render/mapColours'
 import { StillLayer } from '../render/stillLayer'
 import { mapFontsReady } from '../render/mapFonts'
-import { MapPieceLayer } from '../render/mapPieces'
+import { MapPieceLayer, type MapPieceImage } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
 import { PingLayer, type DrawnPing } from '../render/ping'
@@ -24,7 +24,7 @@ import { TokenLayer } from '../render/tokens'
 import { handoutLayer } from './handouts'
 import { playerFit } from './layout'
 import { TurnOrderStrip, type Box } from './strip'
-import { MarkerFades, snapsOnReceive, TokenGlides, TableViewRectTransition } from './transition'
+import { MarkerFades, snapsOnReceive, TokenGlides, TableViewRectTransition, whileMapLoads } from './transition'
 
 declare global {
   interface Window {
@@ -39,6 +39,19 @@ declare global {
   }
 }
 
+/** How long players wait for a Map's images at most. After it the Map is shown without the ones that did not come, with the Backdrop there. */
+const IMAGES_LIMIT_MS = 5000
+
+const imagesOf = (model: TableViewWindowModel | null): MapPieceImage[] => model?.map?.pieces ?? []
+
+/** Resolves with `done`, or after `ms` without it. */
+function atMost(ms: number, done: Promise<void>): Promise<void> {
+  return new Promise((resolve) => {
+    const limit = setTimeout(resolve, ms)
+    void done.then(() => (clearTimeout(limit), resolve()))
+  })
+}
+
 async function start() {
   setMapColours(mapColours(currentTheme(api.initialAppearance)))
   const stage = document.getElementById('stage')!
@@ -47,7 +60,7 @@ async function start() {
 
   /** What main sent last, with its number. Until the scene is there only the Map's images are loaded for it (#513). */
   let latest: { model: TableViewWindowModel | null; number: number } | null = null
-  let take = () => pieces.draw(latest!.model?.map ?? null, latest!.model?.backdropColour ?? null)
+  let take = () => pieces.load(imagesOf(latest!.model))
   let recolour = () => {}
   let sceneMade = () => {}
   const scene = new Promise<void>((done) => (sceneMade = done))
@@ -56,6 +69,11 @@ async function start() {
   let visible = false
   let telling = false
 
+  /** Resolves once the images of the Map Sent last are here or can't be loaded, also when another one is Sent meanwhile. */
+  async function imagesLoaded(): Promise<void> {
+    while (pieces.loading(imagesOf(latest!.model))) await pieces.loaded(imagesOf(latest!.model))
+  }
+
   /** Has the window appear once the latest model is drawn whole. An invisible window gets a frame a second, so this waits for none. */
   async function appear(): Promise<void> {
     if (visible || telling) return
@@ -63,7 +81,8 @@ async function start() {
     // Black needs no drawing.
     if (latest!.model) {
       await scene
-      await pieces.loaded()
+      // Main has shown the window by itself when they take this long: then it tells here that players see it.
+      await atMost(IMAGES_LIMIT_MS, imagesLoaded())
       // Draws at once all there is, at the window's own size.
       app.resize()
     }
@@ -253,7 +272,10 @@ async function start() {
     const now = Date.now()
     const byId = new Map((model?.tokens ?? []).map((t) => [t.id, t]))
     const shown = (model?.map ? model.pings : []).flatMap((p): DrawnPing[] => {
-      if ('point' in p.target) return [{ id: p.id, centre: p.target.point, radius: model!.calibration.pixelsPerSquare / 2, startedAt: p.startedAt }]
+      if ('point' in p.target) {
+        // While a Map Piece loads, a point can still be under the Fog it will be clear of.
+        return pointClearOfFog(p.target.point, ground) ? [{ id: p.id, centre: p.target.point, radius: model!.calibration.pixelsPerSquare / 2, startedAt: p.startedAt }] : []
+      }
       const centre = centres.get(p.target.tokenId)
       const token = byId.get(p.target.tokenId)
       return centre && token && clearOfFog(token, centre) ? [{ id: p.id, centre, radius: token.diameterPx / 2, startedAt: p.startedAt }] : []
@@ -295,11 +317,37 @@ async function start() {
     layout()
   }
 
-  window.__playerSettled = () => !(tableViewRect.running || fades.running || glides.running || fog.fading)
+  /** The images players wait for before the Map Sent last replaces the one on the table (#516): those it has and that one has not. */
+  let awaited: MapPieceImage[] = []
+
+  // Players keep the picture they have until those are here, but for what goes on live (#516). Before they see the window there is none to keep.
   take = () => {
-    receive(latest!.model)
+    const shown = new Set(imagesOf(model).map((i) => i.imageId))
+    const missing = visible ? imagesOf(latest!.model).filter((i) => !shown.has(i.imageId)) : []
+    const ids = (images: MapPieceImage[]) => images.map((i) => i.imageId).join()
+    if (ids(missing) !== ids(awaited)) {
+      awaited = missing
+      pieces.load(missing)
+      void atMost(IMAGES_LIMIT_MS, pieces.loaded(missing)).then(() => missing === awaited && showSent())
+    }
+    if (!pieces.loading(awaited)) showSent()
+    else if (model) show(whileMapLoads(model, latest!.model!))
+  }
+
+  /** Shows all of what was Sent last, in the next frame. */
+  function showSent() {
+    awaited = []
+    show(latest!.model)
+    // What it needs is drawn now.
+    pieces.load([])
+  }
+
+  function show(next: TableViewWindowModel | null) {
+    receive(next)
     render()
   }
+
+  window.__playerSettled = () => !(awaited.length || tableViewRect.running || fades.running || glides.running || fog.fading)
   recolour = () => {
     drawnStrip = drawnTokens = ''
     render()
