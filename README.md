@@ -234,20 +234,21 @@ Code layout:
 ### Display backend on Linux
 
 Electron picks Wayland or X11 before any app code runs, so whatever starts Electron has to make the choice. The rule
-is in `src/shared/electronDisplay.mjs`. Three places use it: `scripts/run-electron-vite.mjs`, which runs
-`npm run dev` and `npm start`, the smoke test, and the packaged AppImage.
+is in `scripts/electronDisplay.mjs`, for `scripts/run-electron-vite.mjs`, which runs `npm run dev` and `npm start`,
+and for the e2e tests. The AppImage starts through `scripts/linux-launcher.sh`, which holds the rule for the switches
+once more in shell; a test compares the switches of the two. `scripts/after-pack.mjs` puts it in front of Electron when
+electron-builder packs the app.
 
 - Native Linux on a Wayland desktop, which is Ubuntu's default, runs through XWayland (`--ozone-platform=x11`).
   Under Wayland an app can't choose its monitor, so the Table View window couldn't go Fullscreen on the picked Table
-  Display (ADR 0007). The AppImage has no launcher, so it restarts itself once through XWayland. Pass
-  `--ozone-platform=wayland` to the AppImage to stay on Wayland.
+  Display (ADR 0007). Pass `--ozone-platform=wayland` to the AppImage to stay on Wayland.
 - WSL stays on Wayland. See the next section.
 - The rule leaves X11 desktops, Windows and macOS alone.
 
 ### Running on WSL
 
 Electron's X11 GPU path crashes on WSL with "X connection error received". `npm run dev` and `npm start` go through
-`scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL. The smoke test does the same. To run
+`scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL. The e2e tests do the same. To run
 Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
 
 By default, Electron on WSL also can't find the GPU, because there is no `/dev/dri`, and falls back to software

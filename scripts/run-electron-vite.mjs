@@ -2,7 +2,7 @@
 // XWayland on native Linux Wayland desktops (ADR 0007). Electron picks its display backend before any app code
 // runs, so this has to be decided by the process that launches it. On WSL it also turns the GPU on.
 import { spawn } from 'node:child_process'
-import { currentElectronDisplaySetup, currentGpuSetup, withElectronArgs } from '../src/shared/electronDisplay.mjs'
+import { currentElectronDisplaySetup, currentGpuSetup, withElectronArgs } from './electronDisplay.mjs'
 
 const display = currentElectronDisplaySetup()
 const gpu = currentGpuSetup()
