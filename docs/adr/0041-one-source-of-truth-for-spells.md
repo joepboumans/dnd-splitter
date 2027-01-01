@@ -55,7 +55,9 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
 | differs | a detail both have says something else | the DM resolves it |
 
 - Filling in leaves the area, Marker Texture and the Spell's own text as they are. A Spell without text gets the tooltip's full text, else the sheet's line.
-- New ones and fill-ins are one question for the whole sheet. Nothing is written to the Library without a yes, and all of it in one write.
+- New ones and fill-ins are one question for the whole sheet, each with a tick, all ticked at first. **Add** is a yes to the ticked ones and a no
+  to the others; **Add none** is a no to all. What differs comes after it, in a window of its own. Nothing is written to the Library without a yes,
+  and all of it in one write, after the last of the two.
 - What differs goes to the Resolve duplicates window: **Keep both** (the default) keeps the Library's Spell and makes those details
   this PC's own, without a second Library Spell; **Skip** uses the Library's version for this PC too; **Replace the Library's** takes the
   sheet's base details, and leaves its id, name, area, Marker Texture and text.
@@ -63,7 +65,17 @@ look up most spells, and mending one in the Library changed nothing at the PCs.
   differs from the built-in one may be another spell of that name: it takes at most that one's area and damage type.
 - **The answers are remembered per PC**, in the Project beside its sheet, by the spell's source on the sheet and its key, since a PC may
   have a spell twice with different details. Each holds what the sheet said then, so a spell is asked about again only when
-  the sheet says something else. Closing a question decides nothing.
+  the sheet says something else.
+- **Closing decides nothing** about what that window asks, and the next import of the sheet asks again. What the DM ticked in the first window is still
+  done when they close the second. Once they changed a tick or a choice, closing asks first, so that a stray Esc does not lose thirty of them. A Project's
+  clashes go otherwise (ADR-0036): there closing applies the choices, as the default leaves nothing out.
+- **One import at a time.** Of several sheets imported in a row each is compared with the Library when its turn comes, so what the first added is no
+  question for the second. Importing a PC's sheet again takes the place of what was still to ask about it, and the question goes when the PC
+  or the import does.
+- **An answer counts only for what the DM saw.** When the Library says something else of a spell by the time the DM answers, that answer writes nothing and the
+  question is put again as it is now.
+- Of a PC that has a spell from two sources, one of which says something else, **Replace the Library's** makes what the other source says that PC's own, as that
+  was the Library's until then.
 - A sheet may list a spell twice under one source and key. Only when the two say different things are they two questions.
 - A yes or no is an answer too, so a Spell later deleted from the Library is not offered again until the sheet says something else.
   Undoing the import takes its answers back; what was written to the Library stays.

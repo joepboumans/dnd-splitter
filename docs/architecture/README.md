@@ -91,6 +91,7 @@ flowchart TB
     notesStore["notesStore.ts<br/>Notes folder files, link rewrites on move,<br/>delete to .trash, watch the open Notes"]
     sheetFiles["characterSheetFiles.ts<br/>A Character Sheet's PDF on disk: import,<br/>changed since the import, which stored paths to follow"]
     sheetReader["characterSheetReader.ts<br/>Reads an MPMB sheet's PDF into a Character Sheet,<br/>with characterSheetSpells.ts, characterSheetTooltips.ts<br/>and pdfFields.ts"]
+    sheetSpellAsking["sheetSpellAsking.ts<br/>What to ask about the spells of each sheet imported,<br/>one import at a time"]
     notionImport["notionImport/<br/>Notion import: read the export's zip,<br/>plan the Notes and files, match them to the DM's,<br/>convert each page, compare, write"]
     displayParts["displays.ts, identify.ts<br/>Table Display choice, physical resolution"]
     trayParts["tray.ts, appIcon.ts<br/>Tray icon and its menu,<br/>the logo on windows and tray"]
@@ -195,6 +196,10 @@ flowchart TB
   sheetFiles --> sheetReader
   sheetFiles --> domain
   sheetReader --> domain
+  mainIndex --> sheetSpellAsking
+  sheetSpellAsking --> libraryStore
+  sheetSpellAsking --> session
+  sheetSpellAsking --> api
   notionImport --> notesStore
   notionImport --> domain
   notionImport --> api
@@ -289,7 +294,7 @@ flowchart LR
   note["Library calls (library:*) are request/response invoke channels<br/>answered from LibraryStore, outside the Session.<br/>Every Library edit goes through one channel, library:edit,<br/>as a LibraryCommand that editLibrary() has LibraryStore make.<br/>importOpen5eDocument takes the content: creatures or spells.<br/>library:edit setConditionIcon also sets the icon on the Session and broadcasts;<br/>setMarkerTexture, chooseKeptUpload, createSpell and updateSpell do so with the Marker Texture.<br/>library:edit deleteCustomCondition and deleteSpell have the Session keep the icon or Marker Texture<br/>for what is already placed. library:choose-folder gives the Session the new Library's icons and Marker Textures.<br/>Open5e progress, import-files-picked and library:intake<br/>(what opening a Project added, ADR-0036) are main-to-renderer events.<br/>library:resolve-clashes sends only choices; LibraryStore holds the clashes."]
   note -.-> handlers
 
-  sheetNote["Character Sheets (#277): sheet:import (a PC id, or null for a new PC) asks for the PDF in main's dialog;<br/>sheet:reimport reads the PDF the PC's stored sheet names, or asks when it is not there;<br/>both read it in main, then dispatch importCharacterSheet and changed().<br/>sheet:changed compares the PDF's modified time with the import, when the PC's Details open.<br/>No window ever gives main a path, so importCharacterSheet is refused over dm:dispatch.<br/>A stored path may come from someone else's Project: only a local .pdf is followed;<br/>for any other, sheet:changed answers not-followed and the Details tell the DM."]
+  sheetNote["Character Sheets (#277): sheet:import (a PC id, or null for a new PC) asks for the PDF in main's dialog;<br/>sheet:reimport reads the PDF the PC's stored sheet names, or asks when it is not there;<br/>both read it in main, then dispatch importCharacterSheet and changed().<br/>sheet:changed compares the PDF's modified time with the import, when the PC's Details open.<br/>No window ever gives main a path, so importCharacterSheet is refused over dm:dispatch.<br/>A stored path may come from someone else's Project: only a local .pdf is followed;<br/>for any other, sheet:changed answers not-followed and the Details tell the DM.<br/>sheet:spells (main to DM View) holds what an import asks about its spells, or null when that is over;<br/>sheet:answer-spells sends back only choices, by question id (#488, ADR-0041)."]
   sheetNote -.-> handlers
   themeNote["Appearance (dm:appearance sync at preload, dm:set-appearance,<br/>dm:export-theme, dm:import-theme) is a device setting<br/>saved in settings.json, outside the Session; it comes back in app:status for the DM View. The Table View window gets the chosen Theme<br/>on its own channel, app:theme (#422, ADR-0037), apart from model:player and Send: never saved in the Project,<br/>an Unsent Change or an Undo step."]
   themeNote -.-> handlers
@@ -479,6 +484,18 @@ sequenceDiagram
   Main-->>DM: model:dm and app:status
   DM->>Main: invoke library:resolve-clashes(choices by clash id, ids it no longer holds are ignored), answered with the Library
   Main-->>Player: model:player = null (black) until the next Send
+
+  Note over Main,Player: Import a Character Sheet, and its spells (#277, #488, ADR-0041)
+  DM->>Main: invoke sheet:import or sheet:reimport
+  Main->>Main: read the PDF: the sheet, and beside it the full text of its spells
+  Main->>Session: dispatch(importCharacterSheet), then changed()
+  Main->>Library: sheetSpellQuestions(sheet, texts, what the DM answered before)
+  Main-->>DM: sheet:spells: what to add or fill in, and what differs (not sent when there is nothing to ask, or while an earlier import is still asked about)
+  DM->>Main: invoke sheet:answer-spells(question, choices by id), after the last of the two windows (closing one sends no choice for it)
+  Main->>Library: settleSheetSpells(): one write, without what the Library says otherwise since it was asked
+  Main->>Session: dispatch(rememberSpellAnswers), then changed()
+  Main-->>DM: sheet:spells: what is left to ask, the next import, or null
+  Note over Main: Each change of the Project (broadcast) also closes a question whose PC or import is gone.
 
   Note over Main,Player: New Project (#283)
   DM->>Main: invoke newProject() (asks first in the app's dialog when never saved to a file and not empty: New Project, Save as… then new, or Cancel)
@@ -735,7 +752,7 @@ only stateful object.
   `session/combatViews.ts`; `session/markerTextures.ts` keeps the Marker Textures the DM chose; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18), `windowArrangement.ts` (the DM View's windows as saved, #401). Main also imports `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
-  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `tableScale` and `characterSheet` directly; renderers
+  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `sheetSpellIntake`, `tableScale` and `characterSheet` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -753,6 +770,8 @@ place that constructs a `Session`. It marshals between core and the renderers th
   `characterSheetSpells.ts` for its spells, `characterSheetTooltips.ts` for what their tooltips say of them before a feature changed
   them, `pdfFields.ts` for the form fields through pdf-lib; the PDF is untrusted, so
   the sheet's JavaScript is only parsed, with JSON5),
+  `sheetSpellAsking.ts` (what the DM is asked about the spells of each sheet imported, with core's `sheetSpellIntake.ts`: it holds the questions and the
+  imports that wait, so a window sends only choices),
   `notionImport/` (Notion import, one step per file: `readExport.ts` the zip into entries, a piece at a time through `zipFile.ts`, with attachments kept in temporary files, `planNotes.ts` page id to Note path and where files go, `importFolder.ts` which folder an earlier import is in, `matchNotes.ts` and `matchFiles.ts` each page and file to the DM's own and its final path, `linkTargets.ts` what a link to each is written as, `convertNotes.ts` what each Note says, from `convertPage.ts` a page's text and `readDatabase.ts` a database's rows and their properties out of its table (`readCsv.ts`) and row pages, `pageSource.ts` what it says in Notion whatever the DM moved, `stamp.ts` its front matter, `compareNotes.ts` which side changed, `keepLinks.ts` older links stay on the Note they opened, `writeNotes.ts` all or nothing: Notes and files through `NotesStore`, its backup and putting back directly on disk, `takeTurns.ts` keeps the app responsive and lets it stop the import; `index.ts` runs them),
   `displays.ts`, `identify.ts`, `tray.ts` (the tray icon: Show DM View, Quit), `appIcon.ts` (the logo for windows and tray)
   and `updates.ts` (electron-updater behind a small seam).
@@ -787,7 +806,8 @@ once for all of them (`LibraryShelf`): it reads it when the Vault opens or on Re
 editors are a file per kind: `StatBlockDetails.tsx` and `StatBlockEditor.tsx`, `SpellDetails.tsx` and `SpellEditor.tsx`, `LairActionsCard.tsx`,
 `ConditionCard.tsx` (Condition Icon uploads too), `FeatureTemplateCard.tsx` and `MarkerTextureCard.tsx` (built-in Marker Textures and their
 colours, with `BuiltInTextureFields.tsx` as in the Spell editor; uploads in both with `TextureSheet.tsx`). What they only read is drawn by a part of its own, which the
-Notes use too: `StatBlockView.tsx`, and `SpellCard.tsx`, whose `SpellLines` also draw a spell of the Combat options.
+Notes use too: `StatBlockView.tsx`, and `SpellCard.tsx`, whose `SpellLines` also draw a spell of the Combat options. `ResolveDuplicates.tsx` asks about the
+clashes of a Project just opened (ADR-0036) and has the parts for it that `SheetSpellQuestions.tsx` uses for an imported sheet's spells (ADR-0041).
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
   `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),

@@ -137,6 +137,11 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
     and Skills, Class features, Feats and Spells each a bar that opens on a click. **Open sheet** shows the whole Character
     Sheet in a window over the Map, every part open and only to read, until you close it. On the PC's turn
     the Turn box under the Combat Tracker shows the same Combat options, above any Legendary and Lair actions.
+    - **Its spells and the Library.** After an import the app asks which of the sheet's spells to add to the Library, and which of the Library's to
+      fill in with details they lack, such as a range; all are ticked. **Add** adds the ticked ones, **Add none** adds nothing, and about neither
+      it asks again. Then **Resolve duplicates** shows the spells that the sheet and the Library give otherwise, such as another range, side by side: **Keep both**
+      leaves the Library as it is and lets this PC keep the sheet's, **Skip** gives the PC the Library's, and **Replace the Library's** changes the Library.
+      Nothing is added or changed before you say so. Close a window to decide later: the next import of that sheet asks again.
     - **Charges.** The Combat options are the PC's spell slots, actions, bonus actions, reactions and other limited-use
       features, each with its Charges and when they come back. Up to 6 Charges are round pips: click one to spend, click the
       last filled one to restore it. More than 6 are a number of what is left, with − and + and a box to type in. Spent

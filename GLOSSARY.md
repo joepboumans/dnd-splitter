@@ -217,6 +217,10 @@ _Avoid_: Library drawer (its old place), Library (which is only the shared part)
 The DM's collection of Stat Blocks, Spells, Lair Actions, Custom Conditions, Feature Templates and Marker Textures, the shared part of the Vault, kept in one folder outside any Project: a `library.json` in the Library Schema plus its images. It is shared by all Projects, and the app remembers where it is.
 _Avoid_: Vault (which also holds the Notes), bestiary, compendium, database, monster list
 
+**Resolve duplicates**:
+The window that asks about what has the name of a Library item but says something else: the Stat Blocks and Lair Actions of a Project just opened, or the spells of a Character Sheet just imported. It shows both versions side by side, and for each the DM picks Keep both, Skip or Replace the Library's (ADR-0036, ADR-0041).
+_Avoid_: Conflict, merge, clash window
+
 **Library Schema**:
 DnD Splitter's own versioned JSON format for the Library. Other formats, such as 5etools, Open5e and Improved Initiative, are converted to and from it.
 _Avoid_: Library format, import format
@@ -308,7 +312,8 @@ _Avoid_: Creature, entity, unit
 **Character Sheet**:
 A copy of what a player's More Purple More Better sheet holds (stats, saves, skills, attacks, features and spells),
 attached to a PC so the DM can read it in its Details. The DM imports it from the sheet's PDF and imports it again
-when the player levels up; the Charges spent and the spells the DM ticked as prepared stay. Players never see it here;
+when the player levels up; the Charges spent and the spells the DM ticked as prepared stay. After each import the app asks which of its
+spells to add to the Library, and remembers the answers with the PC. Players never see it here;
 they keep their own sheets. It has no HP to track. Its sections fold to bars with a count; saves and attacks are open at first.
 Open sheet shows all of it, unfolded and only to read, in an Item window that is kept open.
 _Avoid_: Stat Block (which is a monster's), character, PC sheet
