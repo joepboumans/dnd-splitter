@@ -1,16 +1,18 @@
 // Which Spell a spell on a Character Sheet is (#441, ADR-0041): the one the PC's version comes from, that an import compares it
 // with, and that Place places. Pure.
-import { fullSpellName, lettersOf, withoutRitual, type KnownSheetSpell, type SheetSpell, type SheetSpells } from './characterSheet'
+import { CELL_OF, fullSpellName, lettersOf, withoutRitual, type KnownSheetSpell, type SheetSpell, type SheetSpells } from './characterSheet'
 import type { Spell } from './library'
 import { inAppWords, sameDetail, SPELL_DETAILS, type SpellDetail, type WrittenDetails } from './spellWording'
 
-/** What a sheet spell's row says of it, in the sheet's words. */
-export const rowDetails = ({ level, time, range, save, duration }: SheetSpell): WrittenDetails => ({ level, castingTime: time, range, save, duration })
+/** What a sheet spell's row says of it, in the sheet's words; those of the duration tell its concentration. */
+export const rowDetails = (spell: SheetSpell): WrittenDetails =>
+  Object.fromEntries(SPELL_DETAILS.filter((detail) => detail !== 'concentration').map((detail) => [detail, spell[CELL_OF[detail]]]))
 
 /** What a sheet spell's base version says: its row as it was before the PC's features changed it, in the sheet's words. */
 const baseDetails = (spell: SheetSpell): WrittenDetails => rowDetails({ ...spell, ...spell.base })
 
-const fromItem = (spell: SheetSpell) => (spell as Partial<KnownSheetSpell>).group === 'item'
+/** Whether the PC has it from a magic item. */
+export const fromItem = (spell: SheetSpell) => (spell as Partial<KnownSheetSpell>).group === 'item'
 
 /**
  * Gives what the base version of each spell of a sheet says. A magic item gives a cut-down version, so its row goes by another row
@@ -24,9 +26,6 @@ export function baseVersions({ known, canPrepare }: SheetSpells): (spell: SheetS
     return spell.base ? { ...baseDetails(spell), save: other.save } : baseDetails(other)
   }
 }
-
-/** The details of which two say something else, each in any words; one that either leaves blank is no difference. */
-export const differences = (a: WrittenDetails, b: WrittenDetails): SpellDetail[] => SPELL_DETAILS.filter((detail) => sameDetail(detail, a, b) === false)
 
 /**
  * Whether a Library Spell says the same of `detail` as a sheet does; null when one of them leaves it blank. Concentration that is not ticked

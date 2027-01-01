@@ -4,7 +4,7 @@ import { ConfirmDeleteButton } from './ConfirmDeleteButton'
 import { SpellCard } from './SpellCard'
 
 /** A Spell's card in its Item window (#337), with Edit, and Delete for one that is not built in. */
-export function SpellDetails({ spell, onEdit, onDelete }: { spell: CatalogueSpell; onEdit: () => void; onDelete: () => void }) {
+export function SpellItem({ spell, onEdit, onDelete }: { spell: CatalogueSpell; onEdit: () => void; onDelete: () => void }) {
   const builtIn = spell.kind === 'srd'
   return (
     <div className="library-details">

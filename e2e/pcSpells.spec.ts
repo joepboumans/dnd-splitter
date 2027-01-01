@@ -4,10 +4,12 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { SpellFields } from '../src/core/spellDraft'
 import { DRUID_2024, WARLOCK_2014 } from '../src/main/characterSheetFixtures'
 import { apart, bottom, box, cutOff, right, themeColour } from './boxes'
 import { clearSelection, closeVault, editItem, itemWindow, openSheetSection, openVault, reloadLibrary, selectedDetails, selectedDetailsBox, setDetailsWidth, setItemWindowWidth, sheetSection, turnBox } from './dmPanels'
 import { followSends, mapPoint, panClear, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
+import { addSpells } from './newItems'
 import { solidPng } from './pngFixture'
 import { trackerRow as row, withSheets } from './sheets'
 
@@ -28,16 +30,11 @@ const CINDER_LANCE = { name: 'Cinder Lance', level: 0, castingTime: '1 action', 
 const ASHFALL = { name: 'Ashfall', level: 3, shape: 'cylinder', size: 20, castingTime: '1 action', range: '150 ft', save: 'Dex', duration: 'Up to 1 minute', concentration: true, text: 'Hot ash rains down.', source: 'Homebrew' } as const
 
 /** Saves Spells in the Library, and has the DM View read it again. */
-async function addSpells(dm: Page, spells: readonly unknown[]) {
-  await dm.evaluate(async (spells) => {
-    for (const spell of spells) {
-      const r = await window.dndSplitter.library({ type: 'createSpell', spell: spell as never })
-      if (!r.ok) throw new Error(r.error)
-    }
-  }, spells)
+async function knowSpells(dm: Page, spells: readonly SpellFields[]) {
+  await addSpells(dm, spells)
   await openVault(dm, 'Spells')
   await reloadLibrary(dm)
-  await expect(dm.getByRole('button', { name: `Open ${(spells[0] as { name: string }).name}`, exact: true })).toBeVisible()
+  await expect(dm.getByRole('button', { name: `Open ${spells[0].name}`, exact: true })).toBeVisible()
   await closeVault(dm)
 }
 
@@ -72,7 +69,7 @@ for (const size of SIZES)
   test(`a PC’s Combat options show its spells as it casts them, and follow the Library at once, at ${size.join('x')} (#488)`, () =>
     withApp(async (app, dm) => {
       await withSheets(app, dm, { pdf, names: ['Maelis'], options: WARLOCK_2014, size })
-      await addSpells(dm, [CINDER_LANCE, ASHFALL])
+      await knowSpells(dm, [CINDER_LANCE, ASHFALL])
       const options = optionsIn(selectedDetails(dm))
       // In full, by the level and the casting time the PC has them at; the same spell from two sources is there twice when it differs.
       expect(await spellsOf(options, 'Actions')).toEqual([['Cantrips', 'Cinder Lance'], ['1st level spells', 'Moth Cloak', 'Moth Cloak'], ['3rd level spells', 'Ashfall', 'grandmother\'s curse']])
@@ -129,7 +126,7 @@ const boxesOf = (names: Locator) => names.evaluateAll((all) => all.map((e) => e.
 test('a click on a spell in the Character Sheet opens it as the PC casts it; a tick under Can prepare is another click (#488)', () =>
   withApp(async (app, dm) => {
     await withSheets(app, dm, { pdf, names: ['Orrin'], options: DRUID_2024, size: [1280, 800] })
-    await addSpells(dm, [CINDER_LANCE])
+    await knowSpells(dm, [CINDER_LANCE])
     const options = optionsIn(selectedDetails(dm))
     const spells = await openSheetSection(dm, 'Spells')
     const open = spells.locator('.co-spell-details')
@@ -193,7 +190,7 @@ test('a click on a spell in the Character Sheet opens it as the PC casts it; a t
 test('the Character Sheet’s window opens a spell under its name, with the other names still in their columns, and Esc closes it before the window (#488)', () =>
   withApp(async (app, dm) => {
     await withSheets(app, dm, { pdf, names: ['Maelis'], options: WARLOCK_2014, size: [1920, 1080] })
-    await addSpells(dm, [CINDER_LANCE, ASHFALL])
+    await knowSpells(dm, [CINDER_LANCE, ASHFALL])
     await selectedDetails(dm).getByRole('button', { name: 'Open sheet' }).click()
     const host = itemWindow(dm, 'Maelis')
     const sheet = host.getByRole('article')
@@ -247,7 +244,7 @@ test('placing a PC’s spell shows players its area and nothing of what the spel
   withApp(async (app, dm) => {
     await dm.evaluate((png) => window.dndSplitter.dispatch({ type: 'importImageMap', bytes: new Uint8Array(png), name: 'Arena' }), [...solidPng(700, 700, [60, 90, 60])])
     await withSheets(app, dm, { pdf, names: ['Maelis'], options: WARLOCK_2014, size: [1280, 800] })
-    await addSpells(dm, [CINDER_LANCE, ASHFALL])
+    await knowSpells(dm, [CINDER_LANCE, ASHFALL])
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
     const sent = await followSends(app, player)

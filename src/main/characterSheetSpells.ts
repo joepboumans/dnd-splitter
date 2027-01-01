@@ -34,7 +34,7 @@ interface SpellSource {
 }
 
 /** What a spell row says besides its name. */
-type SpellDetails = Pick<SheetSpell, 'time' | 'range' | 'save' | 'duration' | 'description'>
+type SpellCells = Pick<SheetSpell, 'time' | 'range' | 'save' | 'duration' | 'description'>
 
 /** What a row's tooltips have that the row does not. */
 type Told = Pick<SheetSpell, 'fullName' | 'base' | 'changedBy'>
@@ -43,7 +43,7 @@ interface SpellRow {
   name: string
   key: string
   level: number | null
-  details: SpellDetails
+  details: SpellCells
   told: Told
   /** The full rules text; null when no tooltip has it. */
   text: string | null
@@ -182,7 +182,7 @@ function levelAtTop(reader: FieldReader, nameField: string): number | null {
   return /^Cantrips\b/i.test(text) ? 0 : Number(/^([1-9])(?:st|nd|rd|th) Level$/i.exec(text)?.[1]) || null
 }
 
-function readDetails(reader: FieldReader, nameField: string): SpellDetails {
+function readDetails(reader: FieldReader, nameField: string): SpellCells {
   const cell = (column: string) => {
     const field = nameField.replace('.name.', `.${column}.`)
     if (reader.has(field)) return reader.text(field)
@@ -195,7 +195,7 @@ function readDetails(reader: FieldReader, nameField: string): SpellDetails {
 }
 
 /** For a spell on no spell page: the sheet's memory has its key and no more. */
-const NO_DETAILS: SpellDetails = { time: null, range: null, save: null, duration: null, description: null }
+const NO_DETAILS: SpellCells = { time: null, range: null, save: null, duration: null, description: null }
 
 /**
  * The full name a row's tooltips give, when its name and key do not: those shorten it or leave its accents out. The tooltip

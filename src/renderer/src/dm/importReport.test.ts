@@ -1,30 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import type { FileImportReport, ImportReport } from '../../../core/converters/converter'
-import { addedLine, fileLine, importSummary } from './importReport'
+import { addedLine, fileLine, importSummary, notAdded } from './importReport'
 
-const report = (added: ImportReport['added'], skipped: ImportReport['skipped']): ImportReport => ({ added, skipped })
+const report = (did: Partial<ImportReport>): ImportReport => ({ added: [], filledIn: [], skipped: [], ...did })
 
 describe('the import report (ADR-0020, ADR-0028)', () => {
   const files: FileImportReport[] = [
     {
       name: 'spells-xphb.json',
       ok: true,
-      report: report(
-        [
+      report: report({
+        added: [
           { index: 0, label: 'Fireball', kind: 'spell', id: 'fireball', name: 'Fireball', notes: [] },
           { index: 3, label: 'Cone of Cold', kind: 'spell', id: 'cone-of-cold', name: 'Cone of Cold', notes: [] },
         ],
-        [
-          { index: 1, label: 'Shield', kind: 'spell', reason: 'Filled in: level, range', duplicate: 'filledIn' },
-          { index: 2, label: 'Bless', kind: 'spell', reason: 'Filled in: save', duplicate: 'filledIn' },
-          { index: 4, label: 'Burning Hands', kind: 'spell', reason: 'Already in the Library', duplicate: 'already' },
+        filledIn: [
+          { index: 1, label: 'Shield', id: 'shield', filled: ['level', 'range'] },
+          { index: 5, label: 'Bless', id: 'bless', filled: ['castingTime'] },
         ],
-      ),
+        skipped: [{ index: 4, label: 'Burning Hands', kind: 'spell', reason: 'Already in the Library', duplicate: 'already' }],
+      }),
     },
     {
       name: 'bestiary.json',
       ok: true,
-      report: report([{ index: 0, label: 'Goblin', id: 'goblin', name: 'Goblin', notes: [] }], [{ index: 1, label: 'Ghost', reason: 'Has no usable AC' }]),
+      report: report({ added: [{ index: 0, label: 'Goblin', id: 'goblin', name: 'Goblin', notes: [] }], skipped: [{ index: 1, label: 'Ghost', reason: 'Has no usable AC' }] }),
     },
   ]
 
@@ -32,10 +32,28 @@ describe('the import report (ADR-0020, ADR-0028)', () => {
     expect(importSummary(files)).toBe('Imported 1 Stat Block and 2 Spells from 2 files, 2 Spells filled in, skipped 1, 1 already in the Library')
   })
 
-  it('says of a file that only fills in what it did (#488)', () => {
-    const one = (skipped: ImportReport['skipped']): FileImportReport[] => [{ name: 'spells.json', ok: true, report: report([], skipped) }]
-    expect(importSummary(one([{ index: 0, label: 'Shield', kind: 'spell', reason: 'Filled in: level', duplicate: 'filledIn' }]))).toBe('Imported 0 Stat Blocks, 1 Spell filled in')
-    expect(importSummary(one([{ index: 0, label: 'Goblin', reason: 'Already in the Library, source added', duplicate: 'sourceAdded' }]))).toBe('Imported 0 Stat Blocks, 1 already in the Library (1 source added)')
+  const one = (did: Partial<ImportReport>): FileImportReport & { ok: true } => ({ name: 'spells.json', ok: true, report: report(did) })
+
+  it('says of files that only fill in what they did, and not that nothing came in (#488)', () => {
+    const fills = one({ filledIn: [{ index: 0, label: 'Shield', id: 'shield', filled: ['level'] }] })
+    expect(importSummary([fills])).toBe('Filled in 1 Spell')
+    expect(fileLine(fills.report)).toBe('1 Spell filled in')
+    expect(importSummary([fills, fills, { name: 'broken.json', ok: false, error: 'Is not JSON' }])).toBe('Filled in 2 Spells from 3 files, 1 file not imported')
+  })
+
+  it('says of a file that only has what was there that nothing came in', () => {
+    const there = one({ skipped: [{ index: 0, label: 'Goblin', reason: 'Already in the Library, source added', duplicate: 'sourceAdded' }] })
+    expect(importSummary([there])).toBe('Imported 0 Stat Blocks, 1 already in the Library (1 source added)')
+    expect(fileLine(there.report)).toBe('0 Stat Blocks added')
+  })
+
+  it('lists what it did not add in the order of the file, each with what became of it (#488)', () => {
+    expect(notAdded(files[0]!.ok ? files[0]!.report : report({}))).toEqual([
+      { index: 1, label: 'Shield', says: 'Filled in: level, range', wrong: false },
+      { index: 4, label: 'Burning Hands', says: 'Already in the Library', wrong: false },
+      { index: 5, label: 'Bless', says: 'Filled in: casting time', wrong: false },
+    ])
+    expect(notAdded(files[1]!.ok ? files[1]!.report : report({}))).toEqual([{ index: 1, label: 'Ghost', says: 'Skipped: Has no usable AC', wrong: true }])
   })
 
   it('says of each file what it added and filled in (#488)', () => {

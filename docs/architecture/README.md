@@ -803,7 +803,7 @@ Tracker, Turn box and Details. It edits the Session by dispatching commands. Lib
 (`LibraryTransfer.tsx`: import and export, #398), the Item window of a Library item (`LibraryWindow.tsx`: its card or its editor, also of a
 new item), the Conditions box (saving a new Custom Condition) and choosing a Library folder. `useLibrary.ts` holds the Library
 once for all of them (`LibraryShelf`): it reads it when the Vault opens or on Reload, and prepares the Token Images. The cards and
-editors are a file per kind: `StatBlockDetails.tsx` and `StatBlockEditor.tsx`, `SpellDetails.tsx` and `SpellEditor.tsx`, `LairActionsCard.tsx`,
+editors are a file per kind: `StatBlockDetails.tsx` and `StatBlockEditor.tsx`, `SpellItem.tsx` and `SpellEditor.tsx`, `LairActionsCard.tsx`,
 `ConditionCard.tsx` (Condition Icon uploads too), `FeatureTemplateCard.tsx` and `MarkerTextureCard.tsx` (built-in Marker Textures and their
 colours, with `BuiltInTextureFields.tsx` as in the Spell editor; uploads in both with `TextureSheet.tsx`). What they only read is drawn by a part of its own, which the
 Notes use too: `StatBlockView.tsx`, and `SpellCard.tsx`, whose `SpellLines` also draw a PC's version of a spell: `PcSpellDetails.tsx`, in the Combat options

@@ -83,4 +83,14 @@ for (const [width, height] of [[1280, 800], [1920, 1080]] as const)
         await expect(report.getByRole('listitem').filter({ hasText: /^(Ember Burst|Guiding Touch|Tidal Spray)Already in the Library$/ })).toHaveCount(3)
         expect(await spells()).toEqual(before)
       }
+
+      // A file that only fills in says that, and not that it imported nothing.
+      await dm.evaluate(() => window.dndSplitter.library({ type: 'createSpell', spell: { name: 'Old Hum', text: 'It hums.', source: 'HB' } }))
+      writeFileSync(from, JSON.stringify({ spell: [{ name: 'Old Hum', source: 'HB', level: 1, entries: ['It hums.'] }] }))
+      await pick(from)
+      await press('Import…')
+      await expect(report.locator(':scope > .row > span')).toHaveText('Filled in 1 Spell')
+      await expect(report.locator('summary')).toHaveText('spells-hb.json: 1 Spell filled in')
+      await expect(rows).toHaveText(['Old HumFilled in: level'])
+      if (shots) await dm.screenshot({ path: `${shots}/spell-import-filled-${width}.png`, animations: 'disabled' })
     }))

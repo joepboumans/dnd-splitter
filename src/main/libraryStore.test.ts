@@ -896,6 +896,7 @@ describe('LibraryStore', () => {
           { index: 0, label: 'Goblin', id: 'goblin-copy', name: 'Goblin (copy)', notes: [] },
           { index: 1, label: 'Wolf', id: 'wolf', name: 'Wolf', notes: [] },
         ],
+        filledIn: [],
         skipped: [{ index: 2, label: 'Ghost', reason: 'Has no usable AC' }],
       })
       expect(readJson().note).toBe('kept')
@@ -928,6 +929,7 @@ describe('LibraryStore', () => {
 
       expect(report).toEqual({
         added: [],
+        filledIn: [],
         skipped: [
           { index: 0, label: 'Goblin', reason: 'Already in the Library', duplicate: 'already' },
           { index: 1, label: 'Wolf', reason: 'Already in the Library', duplicate: 'already' },
@@ -943,7 +945,7 @@ describe('LibraryStore', () => {
 
       const report = importOne(new LibraryStore(folder), sourced)
 
-      expect(report).toEqual({ added: [], skipped: [{ index: 0, label: 'Goblin', reason: 'Already in the Library, source added', duplicate: 'sourceAdded' }] })
+      expect(report).toEqual({ added: [], filledIn: [], skipped: [{ index: 0, label: 'Goblin', reason: 'Already in the Library, source added', duplicate: 'sourceAdded' }] })
       expect(readJson().statBlocks).toEqual([{ ...goblin, source: 'MM · p. 166' }])
     })
 
@@ -997,6 +999,7 @@ describe('LibraryStore', () => {
         expect(readJson()).toEqual(before)
         for (const f of report) expect(f.ok && f.report).toEqual({
           added: [],
+          filledIn: [],
           skipped: [
             { index: 0, label: 'Wolf', reason: 'Already in the Library', duplicate: 'already' },
             { index: 1, label: 'Orc', reason: 'Already in the Library', duplicate: 'already' },
@@ -1071,6 +1074,7 @@ describe('LibraryStore', () => {
             { index: 1, label: 'Shield', kind: 'spell', id: 'shield', name: 'Shield', notes: [] },
             { index: 2, label: 'Fireball', kind: 'spell', id: 'fireball', name: 'Fireball', notes: [] },
           ],
+          filledIn: [],
           skipped: [{ index: 3, label: 'Cloudkill', kind: 'spell', reason: 'Already in the Library', duplicate: 'already' }],
         })
         expect(store.load().spells).toEqual([
@@ -1089,7 +1093,7 @@ describe('LibraryStore', () => {
 
         const report = importOne(store, JSON.stringify({ spell: [wave] }))
 
-        expect(report).toEqual({ added: [], skipped: [{ index: 0, label: 'Acid Wave', kind: 'spell', reason: 'Filled in: level, casting time, range', duplicate: 'filledIn' }] })
+        expect(report).toEqual({ added: [], filledIn: [{ index: 0, label: 'Acid Wave', id: 'acid-wave', filled: ['level', 'castingTime', 'range'] }], skipped: [] })
         expect(store.load().spells).toEqual([{ ...old, level: 3, castingTime: '1 action', range: 'Self (60-ft line)' }])
       })
 
@@ -1173,6 +1177,7 @@ describe('LibraryStore', () => {
           { index: 0, label: 'Aboleth', id: 'aboleth', name: 'Aboleth', notes: [] },
           { index: 2, label: 'Ember Imp', id: 'ember-imp', name: 'Ember Imp', notes: [] },
         ],
+        filledIn: [],
         skipped: [{ index: 1, label: 'Broken', reason: expect.stringContaining('size') }],
       })
       expect(progress).toEqual([0, 2, 3])
@@ -1260,6 +1265,7 @@ describe('LibraryStore', () => {
           { index: 1, label: 'Shield', kind: 'spell', id: 'shield', name: 'Shield', notes: [] },
           { index: 2, label: 'Fireball', kind: 'spell', id: 'fireball', name: 'Fireball', notes: [] },
         ],
+        filledIn: [],
         skipped: [],
       })
       expect(readJson().spells).toEqual([

@@ -31,7 +31,6 @@ import {
   withStatBlockImage,
   type StatBlock,
 } from '../core/library'
-import { FILLABLE_NAMES } from '../core/spellFill'
 import { addFeatureTemplate, deleteFeatureTemplate, featureTemplateId, readFeatureTemplates, updateFeatureTemplate, validateFeatureTemplate, type FeatureTemplate } from '../core/libraryFeatureTemplates'
 import { addLairActions, deleteLairActions, readLairActions, updateLairActions } from '../core/libraryLairActions'
 import {
@@ -447,10 +446,10 @@ export class LibraryStore {
   }
 
   /** What to ask the DM about the spells of a Character Sheet just imported (ADR-0041); throws when `library.json` is unusable. */
-  sheetSpellQuestions({ sheet, texts, answered }: SheetToAsk): SheetSpellQuestions {
+  sheetSpellQuestions(of: SheetToAsk): SheetSpellQuestions {
     const parsed = parseLibrary(this.readJson())
     if (!parsed.ok) throw new Error(parsed.error)
-    return sheetSpellQuestions(sheet, texts, parsed.spells, answered)
+    return sheetSpellQuestions(of, parsed.spells)
   }
 
   /**
@@ -729,18 +728,16 @@ function addConverted(before: string, entries: ConvertedEntry[]): { json: string
     withStatBlocks.json,
     spells.map((e) => e.spell),
   )
-  const report: ImportReport = { added: [], skipped: [] }
+  const report: ImportReport = { added: [], filledIn: [], skipped: [] }
   // The report names only a Spell's kind; a Stat Block's is left out.
   const kindOf = (entry: ConvertedEntry) => (entry.kind === 'spell' ? { kind: entry.kind } : {})
   for (const entry of entries) if (entry.skipped !== undefined) report.skipped.push({ index: entry.index, label: entry.label, ...kindOf(entry), reason: entry.skipped })
   const record = (entry: ConvertedEntry, outcome: ImportOutcome) => {
     const base = { index: entry.index, label: entry.label, ...kindOf(entry) }
     if (outcome.kind === 'added') report.added.push({ ...base, id: outcome.id, name: outcome.name, notes: entry.notes })
+    else if (outcome.kind === 'filledIn') report.filledIn.push({ index: entry.index, label: entry.label, id: outcome.id, filled: outcome.filled })
     else if (outcome.kind === 'rejected') report.skipped.push({ ...base, reason: outcome.message })
-    else {
-      const reason = outcome.kind === 'filledIn' ? `Filled in: ${outcome.filled.map((part) => FILLABLE_NAMES[part]).join(', ')}` : DUPLICATE_REASONS[outcome.kind]
-      report.skipped.push({ ...base, reason, duplicate: outcome.kind })
-    }
+    else report.skipped.push({ ...base, reason: DUPLICATE_REASONS[outcome.kind], duplicate: outcome.kind })
   }
   statBlocks.forEach((entry, i) => record(entry, withStatBlocks.outcomes[i]!))
   spells.forEach((entry, i) => record(entry, withSpells.outcomes[i]!))

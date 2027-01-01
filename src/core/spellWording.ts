@@ -7,6 +7,14 @@ import type { Spell } from './library'
 export const SPELL_DETAILS = ['level', 'castingTime', 'range', 'save', 'duration', 'concentration'] as const
 export type SpellDetail = (typeof SPELL_DETAILS)[number]
 export type SpellDetails = Pick<Spell, SpellDetail>
+/** Those that are text, in the order the app shows them, each with what it is called and an example. */
+export const TEXT_DETAILS = [
+  { detail: 'castingTime', name: 'Casting time', example: '1 action' },
+  { detail: 'range', name: 'Range', example: '120 ft' },
+  { detail: 'save', name: 'Save', example: 'Dex' },
+  { detail: 'duration', name: 'Duration', example: 'Up to 1 minute' },
+] as const satisfies readonly { detail: SpellDetail; name: string; example: string }[]
+export type TextDetail = (typeof TEXT_DETAILS)[number]['detail']
 /** Details in anyone's words; null and a dash are blank too, as on a sheet. */
 export type WrittenDetails = { [D in SpellDetail]?: SpellDetails[D] | null }
 
@@ -229,3 +237,6 @@ export function sameDetail(detail: SpellDetail, a: WrittenDetails, b: WrittenDet
   const [x, y] = [read(detail, a), read(detail, b)]
   return x && y && x.key === y.key && (x.also === undefined || y.also === undefined || x.also === y.also)
 }
+
+/** The details of which two say something else, each in any words; one that either leaves blank is no difference. */
+export const differences = (a: WrittenDetails, b: WrittenDetails): SpellDetail[] => SPELL_DETAILS.filter((detail) => sameDetail(detail, a, b) === false)

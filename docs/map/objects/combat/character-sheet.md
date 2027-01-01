@@ -140,7 +140,7 @@ Citations: `src/core/characterSheet.ts:89`, `:97`, `:104`, `:185`, `:198`, `:201
 - **Hits, what Place does:** `src/core/sheetSpellMatch.ts`, `spellSearch.ts`, `placeEffect.ts` and `escape.ts` in
   `src/renderer/src/dm/`, `placeSheetSpell` in `App.tsx`; see [Spell area](../effects/spell-area.md).
 - **Hits, what the DM reads of a spell:** `src/core/pcSpells.ts`, and in `src/renderer/src/dm/` `PcSpellDetails.tsx`, `SpellNames.tsx`, `useOpenSpell.ts` and
-  `SPELL_LINES` in `spellSearch.ts`; `e2e/pcSpells.spec.ts` (Combat options, Turn box, and both faces of the sheet at 280 px and up).
+  `spellLine` in `spellSearch.ts`; `e2e/pcSpells.spec.ts` (Combat options, Turn box, and both faces of the sheet at 280 px and up).
 - **Hits, a PC's version and what an import asks:** `src/core/sheetSpellMatch.ts`, `pcSpells.ts`, `sheetSpellIntake.ts`, `sheetSpellArea.ts`, `spellAnswers.ts`, `spellWording.ts`
   and `changeSpells` in `library.ts`, with their `*.test.ts` and `spellAnswersSession.test.ts`.
 - **Hits, how an import asks it:** `src/main/sheetSpellAsking.ts` with its test, `sheetSpellQuestions` and `settleSheetSpells` in `src/main/libraryStore.ts`, `SheetSpellAsk` in

@@ -10,7 +10,7 @@ import { closeDeletedItem, libraryItems, newItemName, showSavedItem, unsavedItem
 import type { ItemWindowsState } from './ItemWindows'
 import { LairActionsDetails, LairActionsEditor } from './LairActionsCard'
 import { MarkerTextureCard } from './MarkerTextureCard'
-import { SpellDetails } from './SpellDetails'
+import { SpellItem } from './SpellItem'
 import { SpellEditor } from './SpellEditor'
 import { StatBlockDetails, imageWarning } from './StatBlockDetails'
 import { StatBlockEditor } from './StatBlockEditor'
@@ -106,7 +106,7 @@ export function LibraryWindowBox({ win, item, shelf, ask, state }: { win: ItemWi
       case 'Spell': {
         const spell = spellCatalogue(shown.spells).find((s) => s.id === id) ?? null
         if (shows === 'editor') return <SpellEditor spell={spell} builtIn={spell?.kind === 'srd'} {...editor} />
-        return spell && <SpellDetails spell={spell} onEdit={edit} onDelete={() => void remove({ type: 'deleteSpell', spellId: spell.id })} />
+        return spell && <SpellItem spell={spell} onEdit={edit} onDelete={() => void remove({ type: 'deleteSpell', spellId: spell.id })} />
       }
       case 'Lair Actions': {
         const entry = shown.lairActions.find((l) => l.id === id) ?? null

@@ -1,12 +1,12 @@
 // A PC's version of its Character Sheet's spells (ADR-0041): the Library's Spell, with what that PC's features changed. Worked out
 // each time it is shown and never stored, so an edit in the Library shows at every PC. Pure.
 import { hasArea, spellCatalogue, type CatalogueSpell, type WithArea } from './areaEffects'
-import { fullSpellName, withoutRitual, type CharacterSheetData, type SheetSpell, type SheetSpellBase } from './characterSheet'
+import { CELL_OF, fullSpellName, withoutRitual, type CharacterSheetData, type SheetSpell } from './characterSheet'
 import type { Spell } from './library'
 import type { SheetTracking } from './sheetTracking'
-import { baseVersions, differences, differsInLibrary, rowDetails, spellMatcher } from './sheetSpellMatch'
+import { baseVersions, differsInLibrary, rowDetails, spellMatcher } from './sheetSpellMatch'
 import { answerAbout } from './spellAnswers'
-import { inAppWords, SPELL_DETAILS, type SpellDetail, type SpellDetails } from './spellWording'
+import { differences, inAppWords, SPELL_DETAILS, type SpellDetail, type SpellDetails } from './spellWording'
 
 /** A spell as one PC casts it. */
 export interface PcSpell {
@@ -36,11 +36,8 @@ export interface PcSpell {
 /** What the DM sees beside a detail that the sheet names no feature for. */
 const THIS_PC = 'this PC'
 
-/** The cell of a spell's row that holds a detail. The save's is not among those a feature changes. */
-const CELL: Partial<Record<SpellDetail, keyof SheetSpellBase>> = { level: 'level', castingTime: 'time', range: 'range', duration: 'duration', concentration: 'duration' }
-
 /** The details with the others of the same cell, which a PC has from one place: a duration and its concentration. */
-const wholeCells = (details: readonly SpellDetail[]) => SPELL_DETAILS.filter((detail) => details.some((d) => d === detail || (CELL[d] !== undefined && CELL[d] === CELL[detail])))
+const wholeCells = (details: readonly SpellDetail[]) => SPELL_DETAILS.filter((detail) => details.some((d) => CELL_OF[d] === CELL_OF[detail]))
 
 /**
  * Gives the PC's version of each spell on its Character Sheet. One of its details is the sheet's when a feature changed it or the
@@ -58,7 +55,7 @@ export function pcSpells({ data }: { data: Pick<CharacterSheetData, 'spells'> },
     const kept = spell && differsInLibrary(spell, rowDetails(row)).filter((detail) => answerAbout(row, base, tracking?.spellAnswers)?.own?.includes(detail))
     const own = wholeCells([...differences(rowDetails(row), base), ...(kept ?? [])])
     const features = row.changedBy ?? []
-    const named = (detail: SpellDetail) => features.filter(({ details }) => details.some((cell) => cell === CELL[detail])).map(({ feature }) => feature)
+    const named = (detail: SpellDetail) => features.filter(({ details }) => details.some((cell) => cell === CELL_OF[detail])).map(({ feature }) => feature)
     const name = spell?.name ?? fullSpellName(row)
     const details: SpellDetails = { ...ofPc, ...inAppWords(base), ...(spell && libraryDetails(spell)), ...only(ofPc, own) }
     const toPlace = matchToPlace(row, base)

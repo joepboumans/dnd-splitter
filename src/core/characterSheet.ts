@@ -1,6 +1,7 @@
 // The Character Sheet: what a player's More Purple More Better (MPMB) sheet holds, copied for the DM to read (#277).
 // Plain JSON only, since the Project keeps it. `null` means the sheet leaves that field blank or it could not be read.
 import { isRecord } from './library'
+import type { SpellDetail } from './spellWording'
 
 /** In the order the sheet and the DM's view have them. */
 export const ABILITY_KEYS = ['Str', 'Dex', 'Con', 'Int', 'Wis', 'Cha'] as const
@@ -92,6 +93,9 @@ export interface SheetSpellBase {
   range?: string
   duration?: string
 }
+
+/** The cell of a spell's row that says each detail of the spell; its concentration stands with the duration. */
+export const CELL_OF = { level: 'level', castingTime: 'time', range: 'range', save: 'save', duration: 'duration', concentration: 'duration' } as const satisfies Record<SpellDetail, keyof SheetSpell>
 
 /** A feature that changed a spell's row. */
 export interface SheetSpellChange {

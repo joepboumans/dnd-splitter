@@ -2,11 +2,12 @@
 // box, and in the Character Sheet, in the Details and in its window.
 import { useContext, useEffect, useRef, type ReactNode } from 'react'
 import type { PcSpell } from '../../../core/pcSpells'
+import { TEXT_DETAILS } from '../../../core/spellWording'
 import { BLANK, levelName } from './characterSheetParts'
 import { usePopoverEscape } from './dialogs'
 import { PlaceSheetSpellContext } from './placeEffect'
 import { SpellLines } from './SpellCard'
-import { SPELL_LINES, spellLine } from './spellSearch'
+import { spellLine } from './spellSearch'
 
 /** Why a detail is this PC's, beside it: " · Spell Sniper". */
 const Why = ({ by }: { by?: string }) => (by ? <span className="co-why"> · {by}</span> : null)
@@ -26,7 +27,7 @@ export function PcSpellDetails({ spell, id, action, onEsc }: { spell: PcSpell; i
   const placing = useContext(PlaceSheetSpellContext)?.placing ?? false
   // While placing, Esc cancels that first and leaves the spell's details to read.
   usePopoverEscape(() => onEsc?.(), !!onEsc && !placing)
-  const lines = SPELL_LINES.map(([label, detail]) => [label, <>{spellLine(details, detail) || BLANK}<Why by={changed[detail]} /></>] as const)
+  const lines = TEXT_DETAILS.map(({ detail, name }) => [name, <>{spellLine(details, detail) || BLANK}<Why by={changed[detail]} /></>] as const)
   // It stands under its level, so that is a line only when the PC has it at another.
   const level = changed.level && details.level !== undefined ? [['Level', <>{levelName(details.level)}<Why by={changed.level} /></>] as const] : []
   return (

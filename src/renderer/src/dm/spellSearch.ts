@@ -3,7 +3,7 @@
 import { areaEffectOfSpell, hasArea, type WithArea } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import type { SpellFields } from '../../../core/spellDraft'
-import type { SpellDetails } from '../../../core/spellWording'
+import { TEXT_DETAILS, type SpellDetails, type TextDetail } from '../../../core/spellWording'
 import type { Command, CombatView } from '../../../core/types'
 import { levelName } from './characterSheetParts'
 import type { PlacingEffect } from './placeEffect'
@@ -69,17 +69,14 @@ const summaryWith = (noArea: string, spell: Spell, level: (level: number) => str
 export const spellInShort = (spell: SpellFields): string =>
   [spell.level === undefined ? '' : levelName(spell.level), spell.castingTime, spell.range, hasArea(spell) && areaSummary(spell), spell.damageType].filter(Boolean).join(' · ')
 
-/** The details of a spell that have a line each, in order, with what it is called. */
-export const SPELL_LINES = [['Casting time', 'castingTime'], ['Range', 'range'], ['Save', 'save'], ['Duration', 'duration']] as const
-
-/** What one of those lines says, the duration with its concentration; nothing for what is not known. */
-export const spellLine = (details: SpellDetails, detail: (typeof SPELL_LINES)[number][1]): string | undefined =>
+/** What the line of one of a spell's details says, the duration with its concentration; nothing for what is not known. */
+export const spellLine = (details: SpellDetails, detail: TextDetail): string | undefined =>
   detail === 'duration' ? [details.duration, details.concentration && 'Concentration'].filter(Boolean).join(' · ') : details[detail]
 
 /** The lines of a Spell; those not known are left out. */
 export function spellLines(spell: Spell): [label: string, value: string][] {
-  return SPELL_LINES.flatMap(([label, detail]) => {
+  return TEXT_DETAILS.flatMap(({ detail, name }) => {
     const value = spellLine(spell, detail)
-    return value ? [[label, value]] : []
+    return value ? [[name, value]] : []
   })
 }

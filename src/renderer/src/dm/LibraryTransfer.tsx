@@ -4,7 +4,7 @@ import { CONVERTERS } from '../../../core/converters'
 import type { FileImportReport, ImportReport } from '../../../core/converters/converter'
 import type { LibraryView } from '../../../shared/api'
 import { api } from '../api'
-import { fileLine, importSummary, plural } from './importReport'
+import { fileLine, importSummary, notAdded, plural } from './importReport'
 import { Open5eImportDialog } from './Open5eImportDialog'
 
 type Outcome =
@@ -188,19 +188,19 @@ function OutcomeNote({ outcome, onDismiss }: { outcome: Outcome; onDismiss: () =
 }
 
 /** One file's per-entry list: what was added, and what was filled in, already there or skipped. */
-function EntryList({ report: { added, skipped } }: { report: ImportReport }) {
+function EntryList({ report }: { report: ImportReport }) {
   return (
     <ul className="list compact">
-      {added.map((a) => (
+      {report.added.map((a) => (
         <li key={`a${a.index}`}>
           <span>{a.name}</span>
           <span className="muted">{[a.name !== a.label ? `Added as a copy of ${a.label}` : '', ...a.notes].filter(Boolean).join('. ')}</span>
         </li>
       ))}
-      {skipped.map((s) => (
-        <li key={`s${s.index}`}>
-          <span className={s.duplicate ? undefined : 'error'}>{s.label}</span>
-          <span className="muted">{s.duplicate ? s.reason : `Skipped: ${s.reason}`}</span>
+      {notAdded(report).map(({ index, label, says, wrong }) => (
+        <li key={`s${index}`}>
+          <span className={wrong ? 'error' : undefined}>{label}</span>
+          <span className="muted">{says}</span>
         </li>
       ))}
     </ul>

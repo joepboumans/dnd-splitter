@@ -6,6 +6,7 @@
  */
 import type { Spell, StatBlock } from '../library'
 import type { SpellFields } from '../spellDraft'
+import type { Fillable } from '../spellFill'
 
 /** What happened to one entry of an imported file: the Stat Block or Spell made from it, or why it was skipped. */
 export type ConvertedEntry = {
@@ -51,11 +52,10 @@ export interface LibraryConverter {
 export interface ImportReport {
   /** Imported entries; `name` differs from `label` when the entry was added as a copy. `kind` is `spell` for a Spell. */
   added: { index: number; label: string; kind?: 'spell'; id: string; name: string; notes: string[] }[]
-  /**
-   * `duplicate` says the entry was identical to one in the Library (ADR-0020), and whether it filled in its source
-   * (ADR-0023) or, for a Spell, details that one lacked, which `reason` names (ADR-0041).
-   */
-  skipped: { index: number; label: string; kind?: 'spell'; reason: string; duplicate?: 'already' | 'sourceAdded' | 'filledIn' }[]
+  /** Spells that gave the one of their name in the Library, `id`, the details it lacked (ADR-0041). */
+  filledIn: { index: number; label: string; id: string; filled: (keyof Fillable)[] }[]
+  /** `duplicate` says the entry was identical to one in the Library (ADR-0020), and whether it filled in its source (ADR-0023). */
+  skipped: { index: number; label: string; kind?: 'spell'; reason: string; duplicate?: 'already' | 'sourceAdded' }[]
 }
 
 /** One file the DM picked to import: its name (without the folder), and its text or why it could not be read. */

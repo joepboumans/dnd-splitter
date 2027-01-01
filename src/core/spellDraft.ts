@@ -5,6 +5,7 @@
 import { hasArea, type AreaShape, type DamageType } from './areaEffects'
 import { validateSpell, type Spell } from './library'
 import { PUT_BACK, type MarkerTexture, type PutBackToDefault } from './markerTexture'
+import { TEXT_DETAILS } from './spellWording'
 
 /** A Spell's own fields: everything but the id, which the Library gives it. */
 export type SpellFields = Omit<Spell, 'id'>
@@ -66,7 +67,7 @@ export function spellFromDraft(draft: SpellDraft): SpellDraftResult {
   if (draft.shape === 'line' && draft.width.trim()) entry.width = wholeNumberOrText(draft.width)
   if (draft.damageType) entry.damageType = draft.damageType
   if (draft.level.trim()) entry.level = wholeNumberOrText(draft.level)
-  for (const key of ['castingTime', 'range', 'save', 'duration'] as const) if (draft[key].trim()) entry[key] = draft[key].trim()
+  for (const { detail } of TEXT_DETAILS) if (draft[detail].trim()) entry[detail] = draft[detail].trim()
   if (draft.concentration) entry.concentration = true
   if (draft.text.trim()) entry.text = draft.text.trim()
   if (draft.source.trim()) entry.source = draft.source.trim()

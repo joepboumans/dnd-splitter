@@ -8,8 +8,8 @@ import { isHexColour } from './colour'
 import { templateProblem } from './templatePlaceholders'
 import { isPutBack, PUT_BACK, readMarkerTexture, type MarkerTexture } from './markerTexture'
 import { spellKey } from './spells'
-import { inAppWords } from './spellWording'
-import { fillsIn, sameWhereBothSay, type Fillable } from './spellFill'
+import { differences, inAppWords, SPELL_DETAILS, TEXT_DETAILS } from './spellWording'
+import { fillsIn, type Fillable } from './spellFill'
 import { checkLairActions, readLairActions, type LairActions } from './libraryLairActions'
 import type { CustomCondition } from './conditions'
 
@@ -304,16 +304,14 @@ function readDamageAndDuration({ damageType, duration }: Record<string, unknown>
   return { ...(damageType !== undefined ? { damageType } : {}), ...(duration !== undefined ? { duration } : {}) }
 }
 
-/** What text a Spell's details are, with an example for when one is not. */
-const WORDED_DETAILS = { castingTime: '1 action', range: '120 ft', save: 'Dex' } as const
 /** The details a Spell got with ADR-0041; a file from before may have any field of such a name. */
-const SPELL_DETAIL_FIELDS = ['level', ...(Object.keys(WORDED_DETAILS) as (keyof typeof WORDED_DETAILS)[])] as const
+const SPELL_DETAIL_FIELDS = SPELL_DETAILS.filter((detail) => detail !== 'duration' && detail !== 'concentration')
 
 /** What is wrong with one of a Spell's details; null for a good or a blank one. */
 function detailProblem(field: (typeof SPELL_DETAIL_FIELDS)[number], value: unknown): string | null {
   if (value === undefined) return null
   if (field === 'level') return isWhole(value) && value >= 0 && value <= 9 ? null : '"level" must be a whole number from 0 (a cantrip) to 9'
-  return typeof value === 'string' ? null : `"${field}" must be text, such as "${WORDED_DETAILS[field]}"`
+  return typeof value === 'string' ? null : `"${field}" must be text, such as "${TEXT_DETAILS.find(({ detail }) => detail === field)!.example}"`
 }
 
 /** The details of a Spell in the file that the app can't use. */
@@ -1115,7 +1113,7 @@ function saysTheSame(known: Spell, imported: Spell): boolean {
   return (
     (!hasArea(imported) || (known.shape === imported.shape && known.size === imported.size && widthOf(known) === widthOf(imported))) &&
     (!imported.damageType || known.damageType === imported.damageType) &&
-    sameWhereBothSay(known, imported) &&
+    !differences(known, imported).length &&
     (!text || !importedText || text === importedText)
   )
 }

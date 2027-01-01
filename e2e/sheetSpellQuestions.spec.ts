@@ -9,6 +9,7 @@ import { characterSheetPdf, type SheetPdfOptions } from '../src/main/characterSh
 import { apart, bottom, box, cutOff, inside, right, themeColour, windowBox } from './boxes'
 import { openVault, selectedDetails, vaultRow } from './dmPanels'
 import { openNarrowCombatTracker, resizeDm, showTableViewWindow, startCombat, windowFor, withApp } from './electronApp'
+import { addSpells } from './newItems'
 import { solidPng } from './pngFixture'
 import { pickFile, sheetOfSpells } from './sheets'
 
@@ -27,13 +28,6 @@ test.afterEach(() => rmSync(folder, { recursive: true, force: true }))
 const offers = (dm: Page) => dm.getByRole('dialog', { name: 'Add spells to the Library', exact: true })
 const tick = (dialog: Locator, name: string) => dialog.getByRole('button', { name, exact: true })
 
-const addSpells = (dm: Page, spells: readonly Omit<Spell, 'id'>[]) =>
-  dm.evaluate(async (spells) => {
-    for (const spell of spells) {
-      const r = await window.dndSplitter.library({ type: 'createSpell', spell })
-      if (!r.ok) throw new Error(r.error)
-    }
-  }, spells)
 /** The Library's own Spells, by name. */
 const inLibrary = (dm: Page): Promise<Record<string, Spell>> =>
   dm.evaluate(async () => {

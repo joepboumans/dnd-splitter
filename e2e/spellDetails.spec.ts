@@ -1,7 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { SpellFields } from '../src/core/spellDraft'
 import { apart, bottom, box, cutOff, inside, right, themeColour } from './boxes'
 import { closeVault, itemWindow, newItem, openRow, openVault, setItemWindowWidth, toolButton, toolOptions, vaultFilters, vaultFiltersButton, vaultRow, vaultSearch, vaultWindow } from './dmPanels'
 import { clickMap, followSends, resizeDm, showTableViewWindow, windowFor, withApp } from './electronApp'
+import { addSpells } from './newItems'
 import { importMap, setFolder, withNotes } from './notesFolder'
 
 // What a Spell holds beside its area (#488, ADR-0041): the DM fills it in, and reads it wherever the Spell is shown.
@@ -14,13 +16,6 @@ const LINES = [['Casting time', '1 reaction, which you take when a creature you 
 const TEXT = `${'Embers circle one creature you can see, and it sheds dim light for as long as they do. '.repeat(3).trim()}\n\nAt Higher Levels. The embers reach one more creature.`
 const EMBER_WARD = { name: 'Ember Ward', level: 1, damageType: 'fire', castingTime: LINES[0][1], range: '60 ft', save: 'Dex', duration: 'Up to 1 minute', concentration: true, source: 'Homebrew', text: TEXT } as const
 
-const addSpells = (dm: Page, spells: readonly unknown[]) =>
-  dm.evaluate(async (spells) => {
-    for (const spell of spells) {
-      const r = await window.dndSplitter.library({ type: 'createSpell', spell: spell as never })
-      if (!r.ok) throw new Error(r.error)
-    }
-  }, spells)
 const savedSpell = (dm: Page, name: string) => dm.evaluate((name) => window.dndSplitter.loadLibrary().then((r) => (r.ok ? r.library.spells.find((s) => s.name === name) : undefined)), name)
 const listed = (dm: Page) => vaultWindow(dm).getByRole('listitem').locator('.name').allTextContents()
 
@@ -139,7 +134,7 @@ for (const [width, height] of SIZES)
     }))
 
 /** A Spell of each level, most without an area. */
-const LEVELS = Array.from({ length: 10 }, (_, level) => ({ name: `Hum ${level}`, level, ...(level === 3 ? { shape: 'cone', size: 15 } : {}) }))
+const LEVELS = Array.from({ length: 10 }, (_, level): SpellFields => ({ name: `Hum ${level}`, level, ...(level === 3 && { shape: 'cone', size: 15 }) }))
 
 for (const [width, height] of SIZES)
   test(`the Spells filters Area and Level are there once they tell Spells apart, leave only those picked, and keep room for the rows, at ${width}x${height} (#488)`, () =>

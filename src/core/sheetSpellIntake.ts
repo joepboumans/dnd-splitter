@@ -2,10 +2,10 @@
 // which say something else. `sheetSpellQuestions` compares, `answerSheetSpells` does what the DM chose, and `settleSheetSpells` does so only
 // where the Library still says what the DM saw. Pure.
 import { damageTypeIn, spellCatalogue, type CatalogueSpell } from './areaEffects'
-import { characterName, fullSpellName, lettersOf, type CharacterSheet, type KnownSheetSpell, type SheetSpell, type SpellTexts } from './characterSheet'
+import { characterName, fullSpellName, lettersOf, type CharacterSheet, type SheetSpell, type SpellTexts } from './characterSheet'
 import { changeSpells, parseLibrary, type ClashChoice, type Spell, type SpellChange } from './library'
 import { areaInSheetWords } from './sheetSpellArea'
-import { baseVersions, differsInLibrary, mostAgreeing, spellMatcher } from './sheetSpellMatch'
+import { baseVersions, differsInLibrary, fromItem, mostAgreeing, spellMatcher } from './sheetSpellMatch'
 import { answerAbout, asked, sameAsked, withSpellAnswers, type Asked, type SpellAnswer, type SpellChoice } from './spellAnswers'
 import type { SpellFields } from './spellDraft'
 import { fillsIn, type Fillable } from './spellFill'
@@ -64,18 +64,17 @@ interface Row {
 }
 
 /**
- * Compares the spells of a sheet just imported with the Library's, each by its base version. `texts` is what the import has beside the
- * sheet, and `answered` what the DM answered before about this PC's spells: about those nothing is asked again.
+ * Compares the spells of a sheet just imported with the Library's, each by its base version. About what the DM answered before, nothing is
+ * asked again.
  */
-export function sheetSpellQuestions(sheet: CharacterSheet, texts: SpellTexts, librarySpells: readonly Spell[], answered: readonly SpellAnswer[] = []): SheetSpellQuestions {
+export function sheetSpellQuestions({ sheet, texts, answered }: SheetToAsk, librarySpells: readonly Spell[]): SheetSpellQuestions {
   const { known, canPrepare } = sheet.data.spells
   const baseOf = baseVersions(sheet.data.spells)
   const match = spellMatcher(spellCatalogue(librarySpells))
   const source = `Character Sheet \u00B7 ${characterName(sheet)}`
+  const spells = [...known, ...canPrepare]
   // A magic item cuts a spell down, so the others tell first.
-  const fromItem = (spell: SheetSpell) => Number((spell as Partial<KnownSheetSpell>).group === 'item')
-  const all = [...known, ...canPrepare]
-    .sort((a, b) => fromItem(a) - fromItem(b))
+  const all = [...spells.filter((spell) => !fromItem(spell)), ...spells.filter(fromItem)]
     .map((spell): Row => {
       const base = baseOf(spell)
       return { spell, base, asks: asked(spell, base), library: match(spell, base) }
@@ -219,20 +218,20 @@ export function answerSheetSpells(json: string, { offers, clashes }: SheetSpellQ
  * {@link answerSheetSpells} for a Library that may have changed since the questions were put, by another import or by the DM. An answer counts only
  * when its question would still be the same: any other writes and remembers nothing, and `again` is what there is to ask now about those spells.
  */
-export function settleSheetSpells(json: string, { sheet, texts, answered = [] }: SheetToAsk, questions: SheetSpellQuestions, choices: Record<string, SpellChoice>): { json: string; answers: SpellAnswer[]; again: SheetSpellQuestions } {
-  const askedOf = (text: string, before: readonly SpellAnswer[]) => {
-    const parsed = parseLibrary(text)
+export function settleSheetSpells(json: string, of: SheetToAsk, questions: SheetSpellQuestions, choices: Record<string, SpellChoice>): { json: string; answers: SpellAnswer[]; again: SheetSpellQuestions } {
+  const questionsNow = (json: string, answered = of.answered) => {
+    const parsed = parseLibrary(json)
     if (!parsed.ok) throw new Error(parsed.error)
-    return sheetSpellQuestions(sheet, texts, parsed.spells, before)
+    return sheetSpellQuestions({ ...of, answered }, parsed.spells)
   }
   const content = ({ id: _id, ...question }: Question) => JSON.stringify(question)
-  const now = askedOf(json, answered)
+  const now = questionsNow(json)
   const same = new Set([...now.offers, ...now.clashes].map(content))
   const stands = (question: Question) => same.has(content(question))
   const { json: after, answers } = answerSheetSpells(json, { ...questions, offers: questions.offers.filter(stands), clashes: questions.clashes.filter(stands) }, choices)
   const missed = [...questions.offers, ...questions.clashes].filter((question) => !stands(question) && Object.hasOwn(choices, question.id)).flatMap(({ asks }) => asks)
-  const { offers, clashes } = missed.length ? askedOf(after, withSpellAnswers(sheet.data, answered, answers)) : { offers: [], clashes: [] }
-  const aboutMissed = ({ asks }: Question) => asks.some((ask) => missed.some((of) => sameAsked(of, ask)))
+  const { offers, clashes } = missed.length ? questionsNow(after, withSpellAnswers(of.sheet.data, of.answered, answers)) : { offers: [], clashes: [] }
+  const aboutMissed = ({ asks }: Question) => asks.some((ask) => missed.some((one) => sameAsked(one, ask)))
   // What the sheet only names was said the first time.
   return { json: after, answers, again: { offers: offers.filter(aboutMissed), clashes: clashes.filter(aboutMissed), nameOnly: [] } }
 }

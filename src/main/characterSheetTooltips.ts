@@ -1,8 +1,8 @@
 // The tooltips of an MPMB sheet's spell rows (#488). That of a spell's description is built from the spell as the book has
 // it, so it still has what a row lost when a feature changed it. Read tolerantly: a tooltip that is anything else gives
 // null, and a part that is missing or odd is left out.
-import { nameFromKey, type SheetSpell, type SheetSpellBase, type SheetSpellChange } from '../core/characterSheet'
-import { sameDetail, type SpellDetail } from '../core/spellWording'
+import { CELL_OF, nameFromKey, type SheetSpell, type SheetSpellBase, type SheetSpellChange } from '../core/characterSheet'
+import { sameDetail, SPELL_DETAILS, type SpellDetail } from '../core/spellWording'
 
 /** Far above the longest spell; anything longer is none, and would only take time to read. */
 const LONGEST_TOOLTIP = 20_000
@@ -112,17 +112,15 @@ export function changesTold(row: Pick<SheetSpell, keyof SheetSpellBase>, tooltip
   return { ...(changed.length && { base }), ...(changedBy.length && { changedBy }) }
 }
 
-/** What the app calls the details of a row. */
-const WRITTEN_AS = { time: 'castingTime', range: 'range', duration: 'duration' } as const
-
 /**
  * Whether the row's short words say the same as the tooltip's, `told`; not when the cell is blank. Words nobody can read only
  * say the same as the same words.
  */
-function saysTheSame(detail: 'time' | 'range' | 'duration', cell: string | null, told: string): boolean {
-  const row = oneLine(cell ?? '')
-  const same = (compared: SpellDetail) => sameDetail(compared, { [WRITTEN_AS[detail]]: row }, { [WRITTEN_AS[detail]]: told })
-  return same(WRITTEN_AS[detail]) === true && (detail !== 'duration' || same('concentration') !== false)
+function saysTheSame(cell: 'time' | 'range' | 'duration', words: string | null, told: string): boolean {
+  const [detail, ...others] = SPELL_DETAILS.filter((detail) => CELL_OF[detail] === cell)
+  const row = oneLine(words ?? '')
+  const same = (compared: SpellDetail) => sameDetail(compared, { [detail]: row }, { [detail]: told })
+  return same(detail) === true && others.every((other) => same(other) !== false)
 }
 
 /** A name or other short text; null for none, for one of several lines and for one too long to be that. */

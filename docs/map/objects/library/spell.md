@@ -31,12 +31,13 @@ The Library holds the base version of a spell; the PC's version is worked out fr
   save the app can't use is left out too and stays in the file, where an older app let any field of that name be.
 - Library: `validateSpell`, `addSpell`, `updateSpell`, `importSpells`, `deleteSpell`.
 - Filling in: `src/core/spellFill.ts`. `fillsIn(spell, from)` gives the details and text that `from` has and `spell` leaves blank (empty: nothing new), to put over
-  the Spell as written; `sameWhereBothSay` tells whether no detail that both have differs; `FILLABLE_NAMES` names them for the DM.
+  the Spell as written; `FILLABLE_NAMES` names them for the DM.
 - Import: `spellFromFacts` (`src/core/spellImport.ts`) makes a Spell of what a format's fields and text say; `importSpells` compares it with every Spell of its name.
 - Many at once: `changeSpells(json, changes)` adds, fills in and replaces in one write, for the answers about a Character Sheet's spells. A built-in Spell named by
   its id gets a Library Spell with its area, texture and damage type; replacing keeps the id, name, area, texture and text.
 - Wording: `src/core/spellWording.ts` reads a casting time, range, save and duration in anyone's words (a sheet's "1 a", 5etools', Open5e's):
-  `inAppWords` puts them in the app's, `sameDetail` tells whether two say the same (null: one is blank), `turnPartsOf` what of a turn it takes.
+  `inAppWords` puts them in the app's, `sameDetail` tells whether two say the same (null: one is blank), `differences` in which details both have they don't,
+  `turnPartsOf` what of a turn it takes. `SPELL_DETAILS` lists the details, `TEXT_DETAILS` those the card, the editor and a PC's version show as lines, with what each is called.
 - Search: `searchSpells` (fuzzy, Recent Spells first; of equal matches those with an area), `SpellFilters`, `spellTitle`; `spellKey`; Recent Spells
   (`withRecentSpell`, `MAX_RECENT_SPELLS`). The Vault window's Spells section uses them (`vaultGroups`,
   `topSpell` in `src/renderer/src/dm/vaultSections.ts`): Enter places the top one, or opens it when it has no area.
@@ -58,7 +59,7 @@ Citations: `src/core/library.ts:92`, `:1020`, `:1062`, `:1078`, `:1120`, `:1165`
 
 ## If you change this
 
-- **Hits:** `src/renderer/src/dm/SpellCard.tsx`, `SpellDetails.tsx`, `libraryCard.ts`, `vaultSections.ts`, `LibraryFiltersPanel.tsx`, `SpellEditor.tsx`, `QuickSearch.tsx`, every converter's spell import and export,
+- **Hits:** `src/renderer/src/dm/SpellCard.tsx`, `SpellItem.tsx`, `libraryCard.ts`, `vaultSections.ts`, `LibraryFiltersPanel.tsx`, `SpellEditor.tsx`, `QuickSearch.tsx`, every converter's spell import and export,
   `noteMatch.ts`, `spellSearch.ts`, `CombatSpells.tsx`, `PcSpellDetails.tsx`, `src/core/spellDraft.ts`, `src/core/spellImport.ts`, `src/core/spellFill.ts`, `src/core/pcSpells.ts`, `src/core/sheetSpellIntake.ts`, `SheetSpellQuestions.tsx`, `src/core/spells.test.ts`,
   `src/core/librarySpells.test.ts`, `src/core/spellWording.test.ts`, `src/core/converters/spellRoundTrip.test.ts`, `e2e/spellsWithoutArea.spec.ts`, `e2e/spellDetails.spec.ts`,
   `e2e/spellImport.spec.ts`.

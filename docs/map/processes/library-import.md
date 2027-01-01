@@ -40,7 +40,7 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 
 ## If you change this
 
-- **Hits:** `src/main/libraryStore.ts`, the duplicate rule (`sameStatBlock`, `fillsIn`, `sameWhereBothSay`), `ImportReport`,
+- **Hits:** `src/main/libraryStore.ts`, the duplicate rule (`sameStatBlock`, `fillsIn`, `differences`), `ImportReport`,
   `src/renderer/src/dm/LibraryTransfer.tsx`, `importReport.ts`, `ResolveDuplicates.tsx`, `src/core/libraryIntake.test.ts`, `src/core/librarySpells.test.ts`; for a sheet's
   spells see [Character Sheet](../objects/combat/character-sheet.md).
 - **Does not hit:** the opened Project's state; only its Condition Icons and Marker Textures give way to the Library's afterwards.

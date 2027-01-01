@@ -27,7 +27,7 @@ const spellsIn = (json: string): Spell[] => {
 /** A sheet with these spells, imported beside this Library. */
 function imported(known: KnownSheetSpell[], { library = [], texts = {}, canPrepare = [], json = libraryJson(library) }: { library?: Spell[]; json?: string; texts?: Record<string, string>; canPrepare?: SheetSpell[] } = {}) {
   const sheet = sheetWithSpells(known, canPrepare)
-  const ask = (answered?: SpellAnswer[], of = json) => sheetSpellQuestions(sheet, new Map(Object.entries(texts)), spellsIn(of), answered)
+  const ask = (answered?: SpellAnswer[], of = json) => sheetSpellQuestions({ sheet, texts: new Map(Object.entries(texts)), answered }, spellsIn(of))
   const questions = ask()
   return {
     questions,
@@ -279,11 +279,11 @@ describe('answering what an import asks (#488)', () => {
     it('keeps it also when the first was answered at an earlier import', () => {
       const first = imported([fills], { library }).answered(() => 'yes')
       const sheet = sheetWithSpells([fills, differs])
-      const questions = sheetSpellQuestions(sheet, new Map(), first.library, first.answers)
+      const questions = sheetSpellQuestions({ sheet, texts: new Map(), answered: first.answers }, first.library)
       const { json, answers } = answerSheetSpells(first.json, questions, { [questions.clashes[0].id]: 'replace' })
       const spellAnswers = withSpellAnswers(sheet.data, first.answers, answers)
       expect(pcSpells(sheet, spellsIn(json), { spellAnswers })(fills)).toMatchObject({ details: { range: 'Touch' }, changed: { range: 'this PC' } })
-      expect(sheetSpellQuestions(sheet, new Map(), spellsIn(json), spellAnswers)).toEqual(NOTHING)
+      expect(sheetSpellQuestions({ sheet, texts: new Map(), answered: spellAnswers }, spellsIn(json))).toEqual(NOTHING)
     })
   })
 
@@ -314,12 +314,12 @@ describe('answering what an import asks (#488)', () => {
     const sheet = sheetWithSpells([before, sheetSpell('Moth Cloak', { source: 'warlock', time: '1 bns', range: 'Touch', save: 'Con' })])
     expect(pcSpells(sheet, spellsIn(edited), { spellAnswers: first.answers })(before).details).toMatchObject({ castingTime: '1 action', range: '30 ft', save: 'Con' })
 
-    const questions = sheetSpellQuestions(sheet, new Map(), spellsIn(edited), first.answers)
+    const questions = sheetSpellQuestions({ sheet, texts: new Map(), answered: first.answers }, spellsIn(edited))
     const { json, answers } = answerSheetSpells(edited, questions, { [questions.clashes[0].id]: 'replace' })
     const spellAnswers = withSpellAnswers(sheet.data, first.answers, answers)
     expect(spellsIn(json)).toMatchObject([{ castingTime: '1 bonus action', range: 'Touch', save: 'Con' }])
     expect(pcSpells(sheet, spellsIn(json), { spellAnswers })(before)).toMatchObject({ details: { castingTime: '1 action', range: '30 ft', save: 'Con' }, changed: { castingTime: 'this PC', range: 'this PC' } })
-    expect(sheetSpellQuestions(sheet, new Map(), spellsIn(json), spellAnswers)).toEqual(NOTHING)
+    expect(sheetSpellQuestions({ sheet, texts: new Map(), answered: spellAnswers }, spellsIn(json))).toEqual(NOTHING)
   })
 
   it('makes one Library Spell of a built-in one that it both fills in and replaces', () => {
@@ -332,7 +332,7 @@ describe('answering what an import asks (#488)', () => {
   it('asks again only about what the sheet says else than it did, whatever became of the Library', () => {
     const { answers } = imported([ashfall(), darkness()]).answered(() => 'yes')
     const edited = [ashfallInLibrary({ range: '30 ft' }), { ...ashfallInLibrary(), id: 'darkness', name: 'Darkness', castingTime: '1 hour' }]
-    const reimported = (...rows: KnownSheetSpell[]) => sheetSpellQuestions(sheetWithSpells(rows), new Map(), edited, answers)
+    const reimported = (...rows: KnownSheetSpell[]) => sheetSpellQuestions({ sheet: sheetWithSpells(rows), texts: new Map(), answered: answers }, edited)
     expect(reimported(ashfall(), darkness())).toEqual(NOTHING)
     expect(reimported(ashfall({ range: '300 ft', base: { range: '150 ft' } }), darkness())).toEqual(NOTHING)
     expect(reimported(ashfall({ range: '120 ft' }), darkness()).clashes).toMatchObject([{ library: { id: 'ashfall' }, differs: ['range'] }])
@@ -357,7 +357,7 @@ describe('answers about a Library that changed since it was asked (#488)', () =>
   /** A sheet with these spells, asked about beside `before`, and answered with one choice for all once the Library is `after`. */
   function answeredLate(known: KnownSheetSpell[], { before, after, choose }: { before: object[]; after: object[]; choose: (name: string) => SpellChoice | undefined }) {
     const of = { sheet: sheetWithSpells(known), texts: new Map<string, string>() }
-    const questions = sheetSpellQuestions(of.sheet, of.texts, spellsIn(libraryJson(before)))
+    const questions = sheetSpellQuestions(of, spellsIn(libraryJson(before)))
     const choices = Object.fromEntries([...questions.offers, ...questions.clashes].flatMap(({ id, library, ...q }) => {
       const choice = choose(library?.name ?? (q as { spell: { name: string } }).spell.name)
       return choice ? [[id, choice]] : []

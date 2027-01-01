@@ -3,6 +3,7 @@ import { AREA_SHAPES, DAMAGE_TYPES, damageColour, type AreaShape } from '../../.
 import { capitalise, type Spell } from '../../../core/library'
 import { defaultTexture, isBuiltIn, isUpload, uploadFromDraft, type BuiltInMarkerTexture, type ChosenMarkerTextures, type SheetDraft } from '../../../core/markerTexture'
 import { blankSpellDraft, draftFromSpell, editedSpell, spellFromDraft, type SpellDraft } from '../../../core/spellDraft'
+import { TEXT_DETAILS } from '../../../core/spellWording'
 import { api } from '../api'
 import { BuiltInTextureFields } from './BuiltInTextureFields'
 import { levelName } from './characterSheetParts'
@@ -26,14 +27,6 @@ type TextureChoice = keyof typeof TEXTURE_CHOICES
 
 /** A cantrip is level 0. */
 const SPELL_LEVELS = Array.from({ length: 10 }, (_, level) => level)
-
-/** The details the DM types, as on the Spell's card (`spellLines`), each with an example. */
-const DETAILS = [
-  ['Casting time', 'castingTime', '1 action'],
-  ['Range', 'range', '120 ft'],
-  ['Save', 'save', 'Dex'],
-  ['Duration', 'duration', 'Up to 1 minute'],
-] as const
 
 export const NO_TEXTURES: ChosenMarkerTextures['spells'] = {}
 /** The Spells' own Marker Textures drawn now, for editing one that only the open Project has a texture for (#447). */
@@ -191,9 +184,9 @@ export function SpellEditor({
           {sheet ? <TextureSheetFields sheet={sheet} onChange={setSheet} /> : !savedUpload && <p className="muted small">Upload a PNG, or choose From damage type or Built-in.</p>}
         </div>
       )}
-      {DETAILS.map(([label, key, example]) => (
-        <EditorField key={key} label={label}>
-          <input aria-label={label} value={draft[key]} placeholder={example} onChange={(e) => set({ [key]: e.target.value })} />
+      {TEXT_DETAILS.map(({ detail, name, example }) => (
+        <EditorField key={detail} label={name}>
+          <input aria-label={name} value={draft[detail]} placeholder={example} onChange={(e) => set({ [detail]: e.target.value })} />
         </EditorField>
       ))}
       <div className="row">

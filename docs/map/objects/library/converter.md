@@ -24,8 +24,8 @@ An export loses no detail of a Spell: what the format has no field for goes in w
 ## Shape
 
 - `LibraryConverter`: `id`, `name`, `extensions`, `importFile(text)`, `exportFile(statBlocks, spells)`.
-- `ConvertedEntry` (statBlock, spell or skipped, with notes), `ImportReport`, `FileImportReport`. A skipped entry's `duplicate` tells
-  one already there from one that filled in the Library's source or details.
+- `ConvertedEntry` (statBlock, spell or skipped, with notes), `ImportReport`, `FileImportReport`. The report has a list of what was added, of the Spells
+  that were filled in (`filledIn`, with which details), and of what was skipped, where `duplicate` tells one already there from one that gave its source.
 - `CONVERTERS`, `converterById`; a new format is added there.
 - Web: `listOpen5eDocuments`, `downloadOpen5eCreatures`, `downloadOpen5eSpells` (`src/core/open5eWeb.ts`).
 - In main: `LibraryStore.importFiles`, `importConverted`, `exportFile`.
