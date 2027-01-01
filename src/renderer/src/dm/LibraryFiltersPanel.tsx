@@ -2,6 +2,7 @@ import { SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { capitalise, CR_VALUES, crLabel, CREATURE_SIZES, filterOptions, activeFilterCount, NO_FILTERS, type LibraryFilters, type Spell, type StatBlock } from '../../../core/library'
 import { activeSpellFilterCount, NO_SPELL_FILTERS, spellFilterOptions, type SpellFilters } from '../../../core/spells'
+import { levelLabel } from './characterSheetParts'
 import { SIZE_NAMES } from './StatBlockView'
 
 /** A Filters toggle under the search, which counts the filters that are on and opens a small panel of them, and Clear, which resets them. */
@@ -98,13 +99,22 @@ export function LibraryFiltersPanel({
   )
 }
 
-/** The Spells filters (ADR-0031): Shape, Damage type, Source and Concentration, like the Library filters. */
+/** Whether a filter with these `options` can leave anything out, or does; one with a single choice would only take room. */
+const narrows = (options: readonly unknown[], picked: readonly unknown[]) => options.length > 1 || picked.length > 0
+
+/** The Spells filters (ADR-0031, ADR-0041): Area, Level, Shape, Damage type, Source and Concentration, like the Library filters. The built-in Spells all have an area and no level, so those two come with the DM's own. */
 export function SpellFiltersPanel({ spells, filters, onChange }: { spells: readonly Spell[]; filters: SpellFilters; onChange: (filters: SpellFilters) => void }) {
   const set = (change: Partial<SpellFilters>) => onChange({ ...filters, ...change })
   const panel = () => {
     const options = spellFilterOptions(spells)
     return (
       <>
+        {narrows(options.areas, filters.areas) && (
+          <FilterChips legend="Area" items={options.areas.map(({ value, count }) => ({ value, label: `${value ? 'With an area' : 'No area'} ${count}` }))} picked={filters.areas} onChange={(areas) => set({ areas })} />
+        )}
+        {narrows(options.levels, filters.levels) && (
+          <FilterChips legend="Level" items={options.levels.map(({ value, count }) => ({ value, label: `${value === null ? 'Unknown' : levelLabel(value)} ${count}` }))} picked={filters.levels} onChange={(levels) => set({ levels })} />
+        )}
         <FilterChips legend="Shape" items={options.shapes.map(({ value, count }) => ({ value, label: `${capitalise(value)} ${count}` }))} picked={filters.shapes} onChange={(shapes) => set({ shapes })} />
         <FilterChips
           legend="Damage type"
@@ -131,14 +141,14 @@ export function SpellFiltersPanel({ spells, filters, onChange }: { spells: reado
     )
   }
   return (
-    <FiltersFrame label="Spells filters" hint="Filter by Shape, Damage type, Source and Concentration" activeCount={activeSpellFilterCount(filters)} onClear={() => onChange(NO_SPELL_FILTERS)}>
+    <FiltersFrame label="Spells filters" hint="Filter by Area, Level, Shape, Damage type, Source and Concentration" activeCount={activeSpellFilterCount(filters)} onClear={() => onChange(NO_SPELL_FILTERS)}>
       {panel}
     </FiltersFrame>
   )
 }
 
 /** One filter's chips: pressing adds the value to the picks, pressing again takes it out. */
-function FilterChips<V extends string | boolean | null>({
+function FilterChips<V extends string | number | boolean | null>({
   legend,
   items,
   picked,

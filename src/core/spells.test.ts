@@ -171,6 +171,44 @@ describe('Spells without an area (#488)', () => {
     expect(names(filterSpells(spells, NO_SPELL_FILTERS))).toEqual(['Cone of Sparks', 'Guidance'])
   })
 
+  it('come after as good a match with an area, so that Enter still places; the one whose whole name is typed stays first', () => {
+    const fire: Spell[] = [
+      { id: 'dart', name: 'Fire Dart' },
+      { id: 'ring', name: 'Fire Ring', shape: 'sphere', size: 10 },
+      { id: 'bonfire', name: 'Bonfire', shape: 'cube', size: 5 },
+    ]
+    expect(names(searchSpells(fire, 'fire'))).toEqual(['Fire Ring', 'Fire Dart', 'Bonfire'])
+    const ward: Spell[] = [{ id: 'storm', name: 'Ward Storm', shape: 'sphere', size: 10 }, { id: 'ward', name: 'Ward' }]
+    expect(names(searchSpells(ward, 'WARD'))).toEqual(['Ward', 'Ward Storm'])
+    expect(names(searchSpells(ward, 'war'))).toEqual(['Ward Storm', 'Ward'])
+  })
+
+  it('stand among the others by name without a search, after the Recent Spells; of two with one name the one with an area is first', () => {
+    const zap: Spell[] = [{ id: 'zap-2', name: 'Zap', source: 'XPHB' }, { id: 'zap', name: 'Zap', source: 'PHB', shape: 'line', size: 30 }, guidance, coneOfSparks]
+    expect(searchSpells(zap, '').map((s) => s.id)).toEqual(['sparks', 'guidance', 'zap', 'zap-2'])
+    expect(searchSpells(zap, '', ['Zap']).map((s) => s.id)).toEqual(['zap', 'zap-2', 'sparks', 'guidance'])
+    expect(searchSpells(zap, 'zap').map((s) => s.id)).toEqual(['zap', 'zap-2'])
+  })
+
+  it('can be left out, or shown alone, by a filter of their own, beside the one by level', () => {
+    const shown = (filters: Partial<SpellFilters>) => names(filterSpells(spells, { ...NO_SPELL_FILTERS, ...filters }))
+    expect(shown({ areas: [true] })).toEqual(['Cone of Sparks'])
+    expect(shown({ areas: [false] })).toEqual(['Guidance'])
+    expect(shown({ areas: [true, false] })).toEqual(['Cone of Sparks', 'Guidance'])
+    expect(shown({ levels: [0, 3] })).toEqual(['Guidance'])
+    expect(shown({ levels: [null] })).toEqual(['Cone of Sparks'])
+    expect(shown({ areas: [true], levels: [0] })).toEqual([])
+    expect(activeSpellFilterCount({ ...NO_SPELL_FILTERS, areas: [true], levels: [0, 1] })).toBe(2)
+  })
+
+  it('are counted in what those two filters offer: those with an area first, and the levels up from a cantrip, unknown last', () => {
+    const more: Spell[] = [{ id: 'a', name: 'A', level: 3 }, { id: 'b', name: 'B', level: 1 }, { id: 'c', name: 'C', level: 3 }]
+    expect(spellFilterOptions([guidance, coneOfSparks, ...more]).areas).toEqual([{ value: true, count: 1 }, { value: false, count: 4 }])
+    expect(spellFilterOptions([coneOfSparks, ...more, guidance]).levels).toEqual([{ value: 0, count: 1 }, { value: 1, count: 1 }, { value: 3, count: 2 }, { value: null, count: 1 }])
+    // Only what is there: the built-in ones all have an area and no level.
+    expect(spellFilterOptions(spellCatalogue())).toMatchObject({ areas: [{ value: true }], levels: [{ value: null }] })
+  })
+
   describe('in a Stat Block’s Spellcasting', () => {
     const placed = (text: string, library: Spell[]) => areaEffectsOf({ name: 'Spellcasting', text }, library).map((e) => [e.label, e.sizeFt])
 

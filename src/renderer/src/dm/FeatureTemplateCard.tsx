@@ -28,7 +28,7 @@ export function FeatureTemplateDetails({ template, onEdit, onDelete }: { templat
       </div>
       <h3>{template.name}</h3>
       <p className="muted small">{SECTION_LABELS[template.section]}</p>
-      <p className="small spell-text">{template.template}</p>
+      <p className="small template-text">{template.template}</p>
       <p className="small muted">{`${EXAMPLE_NOTE}: ${fillTemplate(template.template, EXAMPLE)}`}</p>
     </div>
   )

@@ -96,7 +96,7 @@ Citations: `src/core/characterSheet.ts:89`, `:97`, `:104`, `:185`, `:198`, `:201
 `:50`, `:58`, `:63`; `src/main/characterSheetReader.ts:9`, `:14`, `:162`, `:170`; `src/main/characterSheetSpells.ts:59`, `:96`, `:134`, `:185`, `:204`, `:317`;
 `src/main/characterSheetTooltips.ts:26`, `:95`;
 `src/main/index.ts:402`, `:1038`; `src/renderer/src/dm/App.tsx:509`; `src/renderer/src/dm/Details.tsx:70`, `:240`;
-`src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:30`;
+`src/core/sheetSpellMatch.ts:11`; `src/core/sheetConcentration.ts:10`; `src/renderer/src/dm/spellSearch.ts:31`;
 `src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:20`; `src/renderer/src/dm/RestButtons.tsx:12`.
 
 ## Connected to

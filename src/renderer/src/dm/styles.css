@@ -476,7 +476,7 @@ label.button { display: inline-flex; align-items: center; justify-content: cente
 .lair-action-edit { display: flex; flex-direction: column; gap: 4px; }
 .lair-action-edit .row input { flex: 1; }
 .lair-action-heading { display: block; }
-.library-details .spell-text { white-space: pre-wrap; }
+.library-details .template-text { white-space: pre-wrap; }
 .library-transfer { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
 .library-format { flex: 1; }
 .library-report { display: flex; flex-direction: column; gap: 4px; }
@@ -807,14 +807,6 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .lair-actions .lair-action-name { flex: 1; min-width: 0; }
 .lair-actions textarea { flex: 1 1 100%; }
 .lair-action-new { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
-.spell-search { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-.spell-results { max-height: 50vh; overflow-y: auto; }
-.spell-results li { padding: 0; }
-.spell-result { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; background: none; border: 1px solid transparent; padding: 3px 6px; }
-.spell-result:hover, .spell-result:focus-visible { border-color: var(--gold); }
-.spell-result .swatch { flex: none; margin-top: 2px; }
-.spell-name { flex: 1; min-width: 0; }
-.spell-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* "Add from Library…" in the Stat Block editor (ADR-0019) */
 .feature-picker { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 6px; }

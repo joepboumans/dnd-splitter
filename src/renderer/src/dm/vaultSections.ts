@@ -9,11 +9,11 @@ import type { Rect } from '../../../core/types'
 import { VAULT_SECTIONS, VAULT_SUPPORT, type VaultSection } from '../../../core/windowArrangement'
 import type { NoteEntry } from '../../../shared/api'
 import type { FloatRect } from '../../../shared/floatRect'
+import { levelLabel } from './characterSheetParts'
 import { VAULT_FIRST } from './freeArea'
 import { MARGIN } from './hotbarPlace'
 import { dirOf, shownName } from './noteFiles'
-import { isPlaceable, type PlaceableEntry } from './noteMatch'
-import { spellSummary } from './spellSearch'
+import { spellLines, spellSummary } from './spellSearch'
 import { SIZE_NAMES } from './StatBlockView'
 
 export { VAULT_SECTIONS, VAULT_SUPPORT, type VaultSection }
@@ -64,6 +64,8 @@ export interface VaultRow {
   title: string
   /** What it is, in short. */
   about: string
+  /** What else the tooltip says of it: a Spell's casting time, range, save and duration; '' without any. */
+  details: string
   /** A Spell that comes with the app. */
   builtIn: boolean
   /** One of the Recent Spells, listed first while the search is empty. */
@@ -101,13 +103,15 @@ function aboutOf(entry: LibraryEntry): string {
     case 'Stat Block':
       return `${SIZE_NAMES[entry.statBlock.size]} · AC ${entry.statBlock.ac} · HP ${entry.statBlock.hp}`
     case 'Spell':
-      return spellSummary(entry.spell)
+      return spellSummary(entry.spell, levelLabel)
     case 'Lair Actions':
       return actionCount(entry.lairActions.actions)
     case 'Condition':
       return entry.custom ? entry.description || 'Custom' : '5e'
   }
 }
+
+const detailsOf = (entry: LibraryEntry) => (entry.kind === 'Spell' ? spellLines(entry.spell).map((line) => line.join(' ')).join(' · ') : '')
 
 /** The Conditions with every word of `query` in their name or description, ignoring case, the best name first. */
 function searchConditions(conditions: Extract<LibraryEntry, { kind: 'Condition' }>[], query: string) {
@@ -174,7 +178,7 @@ export function vaultGroups(entries: readonly LibraryEntry[], section: VaultSect
   const recent = new Set(searching ? [] : find.recent.map(spellKey))
   const rowOf = (entry: LibraryEntry): VaultRow => {
     const spell = entry.kind === 'Spell'
-    return { entry, title: titleOf(entry), about: aboutOf(entry), builtIn: spell && entry.spell.kind === 'srd', recent: spell && recent.has(spellKey(entry.name)) }
+    return { entry, title: titleOf(entry), about: aboutOf(entry), details: detailsOf(entry), builtIn: spell && entry.spell.kind === 'srd', recent: spell && recent.has(spellKey(entry.name)) }
   }
   const all = section === 'All'
   return LIBRARY_KINDS.filter((kind) => all || section === kind)
@@ -193,11 +197,8 @@ export function shownRows<T>(groups: readonly { rows: readonly T[] }[], short: b
   return groups.map(({ rows }) => (short && several && rows.length > FEW + 1 ? rows.slice(0, FEW) : rows))
 }
 
-/** The Spell that Enter in the Spell search places: the first it lists; null when that has no area. */
-export function topSpell(entries: readonly LibraryEntry[], find: VaultFind): PlaceableEntry | null {
-  const top = found(entries, 'Spell', find)[0]
-  return top && isPlaceable(top) ? top : null
-}
+/** The Spell that Enter in the Spell search places, or opens when it has no area: the first it lists. */
+export const topSpell = (entries: readonly LibraryEntry[], find: VaultFind): LibraryEntry | null => found(entries, 'Spell', find)[0] ?? null
 
 /** A Stat Block with lair actions of its own: the Lair section lists it too, to add those to the Lair (ADR-0031). */
 export interface LairOnStatBlock {
@@ -210,7 +211,7 @@ export function lairsOnStatBlocks(entries: readonly LibraryEntry[], query: strin
   const on = entries.flatMap((entry) => (entry.kind === 'Stat Block' && entry.statBlock.lairActions?.length ? [{ entry, id: entry.id, name: entry.name, actions: entry.statBlock.lairActions.map(({ name, text }) => ({ name, text })) }] : []))
   return searchLairActions(on, query)
     .sort(byNameMatch(query))
-    .map(({ entry, name, actions }) => ({ row: { entry, title: name, about: actionCount(actions), builtIn: false, recent: false }, lair: { name, actions } }))
+    .map(({ entry, name, actions }) => ({ row: { entry, title: name, about: actionCount(actions), details: '', builtIn: false, recent: false }, lair: { name, actions } }))
 }
 
 /** The Feature Templates with every word of `query` in their name or text, the best name first; as the file has them without one. */

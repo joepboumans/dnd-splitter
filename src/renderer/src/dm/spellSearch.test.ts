@@ -4,7 +4,7 @@ import type { CombatantView, CombatView } from '../../../core/types'
 import { emptySelection, selectMarker, selectPc, selectToken } from './selectTool'
 import type { Spell } from '../../../core/library'
 import { afterEscape } from './escape'
-import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, spellSummary, toolBeforePlacing } from './spellSearch'
+import { pickSheetSpell, pickSpell, recentSpellCommand, spellCaster, spellLines, spellSummary, toolBeforePlacing } from './spellSearch'
 
 const combatant = (id: string, extra: Partial<CombatantView> = {}): CombatantView => ({
   id,
@@ -147,5 +147,24 @@ describe('a Spell search result', () => {
   it('says so when it has no area (#488)', () => {
     expect(spellSummary({ id: 'guidance', name: 'Guidance', range: 'Touch' })).toBe('No area')
     expect(spellSummary({ id: 'bolt', name: 'Spark Bolt', damageType: 'fire' })).toBe('No area · fire')
+  })
+
+  it('starts with its level, when that is known (#488)', () => {
+    expect(spellSummary({ ...spell('cone', 15), level: 3, damageType: 'fire' })).toBe('3rd level · Cone · 15 ft · fire')
+    expect(spellSummary({ id: 'guidance', name: 'Guidance', level: 0 })).toBe('Cantrip · No area')
+  })
+})
+
+describe('the details of a Spell, as its card lists them (#488)', () => {
+  const ward: Spell = { id: 'ward', name: 'Ward', level: 1, castingTime: '1 reaction', range: '60 ft', save: 'Dex', duration: 'Up to 1 minute', concentration: true }
+
+  it('are its casting time, range, save and duration, with concentration at the duration', () => {
+    expect(spellLines(ward)).toEqual([['Casting time', '1 reaction'], ['Range', '60 ft'], ['Save', 'Dex'], ['Duration', 'Up to 1 minute · Concentration']])
+  })
+
+  it('leave out what is not known, and keep concentration without a duration', () => {
+    expect(spellLines({ id: 'x', name: 'X', range: 'Self' })).toEqual([['Range', 'Self']])
+    expect(spellLines({ id: 'x', name: 'X', concentration: true })).toEqual([['Duration', 'Concentration']])
+    expect(spellLines({ id: 'x', name: 'X' })).toEqual([])
   })
 })

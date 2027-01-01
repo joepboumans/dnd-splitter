@@ -3,6 +3,7 @@
 import { type AreaEffect, areaEffectOfSpell, hasArea, type WithArea } from '../../../core/areaEffects'
 import { capitalise, type Spell } from '../../../core/library'
 import type { Command, CombatView } from '../../../core/types'
+import { levelName } from './characterSheetParts'
 import type { PlacingEffect } from './placeEffect'
 import type { Selection } from './selectTool'
 import type { Tool } from './tools/rail'
@@ -46,14 +47,21 @@ export function recentSpellCommand(placing: PlacingEffect): Command | null {
   return placing.recentSpell ? { type: 'addRecentSpell', name: placing.recentSpell } : null
 }
 
+/** A Spell's shape and size, such as "Cone · 15 ft", "Sphere · 20 ft radius" or "Line · 100 × 5 ft". */
+function areaSummary({ shape, size, width }: WithArea<Spell>): string {
+  const radius = shape === 'sphere' || shape === 'cylinder' ? ' radius' : ''
+  return `${capitalise(shape)} · ${shape === 'line' ? `${size} × ${width ?? 5} ft` : `${size} ft${radius}`}`
+}
+
 /**
- * A Spell's shape, size and damage type, as its row in the Vault and its card show it: such as "Cone · 15 ft · fire",
- * "Sphere · 20 ft radius", "Line · 100 × 5 ft" or "No area · fire".
+ * What a Spell is in short, as its card and Search all show it: its level, area and damage type, such as
+ * "3rd level · Sphere · 20 ft radius · fire" or "Cantrip · No area". `level` words the level: its row in the Vault has less room.
  */
-export function spellSummary(spell: Spell): string {
-  if (!hasArea(spell)) return ['No area', spell.damageType].filter(Boolean).join(' · ')
-  const shape = capitalise(spell.shape)
-  const radius = spell.shape === 'sphere' || spell.shape === 'cylinder' ? ' radius' : ''
-  const size = spell.shape === 'line' ? `${spell.size} × ${spell.width ?? 5} ft` : `${spell.size} ft${radius}`
-  return [shape, size, spell.damageType].filter(Boolean).join(' · ')
+export const spellSummary = (spell: Spell, level: (level: number) => string = levelName): string =>
+  [spell.level === undefined ? '' : level(spell.level), hasArea(spell) ? areaSummary(spell) : 'No area', spell.damageType].filter(Boolean).join(' · ')
+
+/** The other details of a Spell, each with what it is called; those not known are left out. */
+export function spellLines({ castingTime, range, save, duration, concentration }: Spell): [label: string, value: string][] {
+  const lasting = [duration, concentration && 'Concentration'].filter(Boolean).join(' · ')
+  return ([['Casting time', castingTime], ['Range', range], ['Save', save], ['Duration', lasting]] as const).flatMap(([label, value]) => (value ? [[label, value]] : []))
 }
