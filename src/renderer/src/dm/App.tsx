@@ -54,6 +54,8 @@ import { NotionImportDialog } from './NotionImportDialog'
 import { noteEditors } from './lastNoteEditor'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
+import { VersionBar } from './storyBoardProto/BoardWindow' // PROTOTYPE (#297)
+import { BOARD_PATH } from './storyBoardProto/demo'
 import { ItemWindows, useItemWindows } from './ItemWindows'
 import { closeGoneSheets, closeOnLibrarySwitch, lastUsedNote, libraryItems, type OpenHow } from './itemWindowList'
 import type { LairList } from './LairActionsCard'
@@ -755,6 +757,8 @@ export function App() {
   const [draggedId, setDraggedId] = useState<string | null>(null)
   const dragged = draggedId !== null && library?.statBlocks.find((s) => s.id === draggedId)
 
+  const openBoard = itemWindows.open
+  const openDemoBoard = useCallback(() => openBoard({ path: BOARD_PATH }, { keep: true }), [openBoard])
   /** Pin on Map on a row of the Vault's Notes (#399). */
   const pinOnMap = useCallback(
     (path: string) => {
@@ -1129,6 +1133,7 @@ export function App() {
             <StatBlockDrop view={mapView} statBlock={dragged} calibration={model.calibration} onDrop={(at, offGrid) => void withTokenImage(dragged).then((placing) => dispatch(placeTokenCommand(placing, at, offGrid)))} />
           )}
         </div>
+        <VersionBar model={model} onBuilt={openDemoBoard} />
         <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} shelf={shelf} pcs={model?.pcs ?? []} ask={ask} onError={setError} onFilesAdded={(paths) => paths.forEach((path) => notesUndo.remember(addedStep(path)))} headerActions={handoutActions} faded={windowsFade}>
           {vault.open && <Vault vault={vault} entries={libraryRefs.entries} shelf={shelf} notes={vaultNotes} filters={vaultFilters} onFiltersChange={setVaultFilters} recentSpells={model?.recentSpells ?? []} casterName={casterName} placingId={placing?.statBlock.id ?? null} onPlace={placeEntry} onDrag={setDraggedId} onReload={() => void reloadLibrary()} onChooseFolder={() => void chooseLibraryFolder()} />}
         </ItemWindows>

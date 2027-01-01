@@ -130,11 +130,14 @@ export interface OpenHow {
  */
 export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep = false, target, quiet = false, unsaved, othersZ }: OpenHow): ItemWindow[] {
   const scroll = target && { heading: target }
+  // PROTOTYPE (#297): a Story Board is always kept open, and opens large.
+  const board = 'path' in what && what.path.endsWith('.canvas')
+  if (board) keep = true
   const open = ws.find((w) => shows(w, what))
   if (open) return toFront(ws, open.id, othersZ, { ...scroll, quiet, kept: open.kept || keep })
   const reading = keep ? undefined : ws.find((w) => !w.kept)
   const replaced = reading && !unsaved?.has(reading.id) ? reading : undefined
-  const place = replaced ? { at: replaced.at, size: replaced.size } : placed(freeSpot(room, ws.map((w) => drawnBox(w, room)), from))
+  const place = replaced ? { at: replaced.at, size: replaced.size } : placed(board ? { x: Math.round(room.window.width * 0.1), y: room.top + 8, width: Math.round(room.window.width * 0.66), height: Math.round((room.window.height - room.top) * 0.84) } : freeSpot(room, ws.map((w) => drawnBox(w, room)), from))
   const opened: ItemWindow = {
     // A replaced window's successor is a new one, so nothing of the last item (its scroll, its Edit) stays in it.
     id: Math.max(0, ...ws.map((w) => w.id)) + 1,

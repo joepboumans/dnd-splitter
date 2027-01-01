@@ -1,4 +1,4 @@
-import { EyeIcon, EyeSlashIcon, FileTextIcon, ImageIcon, PictureInPictureIcon, PushPinIcon } from '@phosphor-icons/react'
+import { EyeIcon, EyeSlashIcon, FileTextIcon, GraphIcon, ImageIcon, PictureInPictureIcon, PushPinIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { isImagePath, isNoteOrImage } from '../../../core/noteLinks'
 import { pinLabel, pinMissing } from '../../../core/notePins'
@@ -168,7 +168,7 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
           const s = view.toScreen(dragging?.id === pin.id && !dragging.card ? dragging.at : pin)
           const label = pinLabel(pin.path, paths)
           const missing = pinMissing(pin.path, paths)
-          const Icon = isImagePath(pin.path) ? ImageIcon : FileTextIcon
+          const Icon = pin.path.endsWith('.canvas') ? GraphIcon : isImagePath(pin.path) ? ImageIcon : FileTextIcon
           return (
             <div
               key={pin.id}
@@ -196,7 +196,8 @@ export function NotePinsLayer({ view, folder, pins, rotation, squarePx, dispatch
                   <button className="pin-split-main" aria-label={`Open ${label} here`} title="Open here, in the Reading window over the Map; Ctrl+click to keep it open" onClick={(e) => onOpen(pin, { from: pinBox(e.currentTarget.closest('.note-pin')!), keep: e.ctrlKey || e.metaKey })}>
                     <PictureInPictureIcon size={14} />
                   </button>
-                  {pin.handout ? (
+                  {/* PROTOTYPE (#297): players never see a Story Board. */}
+                  {pin.path.endsWith('.canvas') ? null : pin.handout ? (
                     <button className="pin-split-eye" aria-label={`Hide ${label}`} title="Hide: take its card out of the Table View window on the next Send" onClick={() => dispatch({ type: 'hideHandout', pinId: pin.id })}>
                       <EyeSlashIcon size={14} />
                     </button>

@@ -5,7 +5,7 @@ export const inTrash = (path: string) => path.startsWith('.trash/')
 export const pinMissing = (path: string, paths: readonly string[] | null) => inTrash(path) || (!!paths && !paths.includes(path))
 
 /** A Note's name: its file name, without `.md` (an image keeps its extension). */
-export const noteName = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
+export const noteName = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.(md|canvas)$/i, '')
 
 /** What a Note Pin reads on the DM Map: its Note's name, or "Not found" (`pinMissing`). */
 export function pinLabel(path: string, paths: readonly string[] | null): string {

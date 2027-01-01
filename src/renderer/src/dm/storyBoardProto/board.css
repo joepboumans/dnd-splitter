@@ -1,0 +1,186 @@
+/* PROTOTYPE (#297): the three Story Boards, in the app's own colours, fonts and shapes. */
+.sb-versions { position: fixed; z-index: 200; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; gap: 3px; align-items: center; padding: 3px 7px 2px; border: 2px solid #f0f; border-bottom: 0; border-radius: 8px 8px 0 0; background: #000; color: #aaa; font: 11px system-ui, sans-serif; white-space: nowrap; }
+.sb-versions button { font: inherit; padding: 1px 7px; border: 1px solid #666; border-radius: 4px; background: #222; color: #eee; }
+.sb-versions button[aria-pressed='true'] { background: #f9f; color: #000; }
+
+.item-windows:has(> .story-board.full) { z-index: 60; }
+.story-board.full { border: 0; border-radius: 0; resize: none; box-shadow: none; }
+/* A Note dragged from the Vault goes on the board, so that stays. */
+.item-windows[data-faded='windows'] > .item-window.story-board { opacity: 1; pointer-events: auto; }
+.story-board > .floating-bar { padding-block: 3px; }
+.sb-board { position: relative; flex: 1; min-height: 0; display: flex; background: var(--bg); border-top: 1px solid var(--line); outline: none; overflow: hidden; }
+.sb-board .react-flow { flex: 1; min-width: 0; --xy-background-color: transparent; }
+.sb-board .react-flow__pane { cursor: grab; }
+.sb-board .react-flow__pane.dragging { cursor: grabbing; }
+.sb-placing .react-flow__pane, .sb-placing .react-flow__node { cursor: crosshair; }
+.sb-board .react-flow__node { cursor: grab; }
+.sb-board .react-flow__node-frame { pointer-events: none !important; }
+.sb-board .react-flow__node-frame > * { pointer-events: auto; }
+.sb-board .react-flow__node-frame > .sb-frame { pointer-events: none; }
+.sb-board :is(.react-flow__node, .react-flow__edge):focus-visible { outline: none; }
+.sb-board .react-flow__node:focus-visible > :is(.sb-card, .sb-chip) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sb-board .react-flow__nodesselection-rect, .sb-board .react-flow__selection { background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid var(--accent); border-radius: 4px; }
+.sb-board .react-flow__resize-control.line { border-color: transparent; }
+.sb-board .react-flow__resize-control.handle { width: 9px; height: 9px; border: 1.5px solid var(--bg); border-radius: 2px; background: var(--accent); }
+.sb-board .react-flow__connection-path { stroke: var(--accent); stroke-width: 2.25; stroke-dasharray: 6 4; }
+
+/* The dots a line starts from. */
+.sb-dot { width: 13px; height: 13px; border: 2px solid var(--bg); border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity var(--motion-press); cursor: crosshair; }
+:is(.react-flow__node, .sb-row):is(:hover, :focus-within) .sb-dot, .react-flow__handle.connectingto { opacity: 1; }
+
+/* Text on a line: on the board's own dark, so the line makes way for it. */
+.sb-line-text { position: absolute; z-index: 1002; padding: 1px 7px; border-radius: var(--radius-chip); background: var(--bg); color: var(--text); font: 500 13px/1.45 var(--font-text); white-space: nowrap; pointer-events: all; cursor: default; }
+.sb-line-text.picked { box-shadow: 0 0 0 1.5px var(--accent); }
+.sb-line-text input { font: inherit; padding: 0 4px; }
+.sb-far .sb-line-text { font-size: calc(10.5px * var(--k)); padding-inline: calc(4px * var(--k)); }
+
+/* A Frame. */
+.sb-frame { width: 100%; height: 100%; border: 1.5px solid color-mix(in srgb, var(--c, var(--line)) 65%, transparent); border-radius: var(--radius-window); background: color-mix(in srgb, var(--c, var(--line)) 7%, transparent); }
+.sb-frame.picked { box-shadow: 0 0 0 1.5px var(--accent); }
+.sb-frame-title { position: absolute; left: 0; bottom: calc(100% + 6px); max-width: 100%; padding: 2px 11px; border-radius: var(--radius-control); color: var(--accent-ink); font: 600 15px/1.5 var(--font-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; }
+.sb-frame-title input { font: inherit; }
+.sb-far .sb-frame-title { font-size: calc(13px * var(--k)); bottom: calc(100% + 4px * var(--k)); }
+
+/* A: a card is a sheet of the Note, its corner folded as a Note Pin's. */
+.sb-card { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--panel); border: 1.5px solid var(--c, var(--rule)); border-radius: var(--radius-card); box-shadow: 0 3px 10px var(--shadow); font: 14px/1.5 var(--font-text); }
+.sb-card.note { clip-path: polygon(0 0, calc(100% - 17px) 0, 100% 17px, 100% 100%, 0 100%); }
+.sb-card.note::after { content: ''; position: absolute; top: -1.5px; right: -1.5px; width: 18px; height: 18px; background: linear-gradient(to top right, var(--c, var(--rule)) 50%, transparent 50%); border-bottom-left-radius: 4px; }
+.sb-card.picked { border-color: var(--accent); }
+.sb-card.text { background: var(--panel-2); }
+.sb-name { flex: none; min-width: 0; border: 0; background: none; padding: 9px 26px 3px 13px; text-align: left; font: 600 15.5px/1.3 var(--font-heading); color: var(--heading); cursor: pointer; }
+.sb-name:hover span, .sb-row .sb-name:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.sb-body { flex: 1; min-height: 0; overflow: hidden; padding: 2px 13px 10px; }
+.sb-body.nowheel { overflow-y: auto; scrollbar-width: thin; }
+/* React Flow is light by itself; the board follows the Theme. */
+.sb-board .react-flow { color-scheme: inherit; }
+/* From afar the names count, not the texts on the lines. */
+.sb-far:is(.sb-A, .sb-B, .sb-D) .sb-line-text { display: none; }
+.sb-card.text .sb-body { padding-top: 9px; }
+.sb-card:is(.image, .web) .sb-body, .sb-row.image .sb-body { padding: 0; }
+.sb-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sb-read > :first-child { margin-top: 0; }
+.sb-read > :last-child { margin-bottom: 0; }
+.sb-read :is(h1, h2, h3, h4) { margin: 11px 0 3px; font-size: 14.5px; line-height: 1.35; color: var(--text); }
+.sb-read p { margin: 0 0 7px; }
+.sb-read :is(ul, ol) { margin: 0 0 7px; padding-left: 20px; }
+.sb-read a { color: var(--gold); }
+.sb-read blockquote { margin: 7px 0; padding-left: 10px; border-left: 2px solid var(--rule); color: var(--muted); }
+.sb-read table { border-collapse: collapse; margin: 6px 0; }
+.sb-read :is(th, td) { border: 1px solid var(--line); padding: 2px 8px; text-align: left; }
+.sb-web { display: flex; flex-direction: column; gap: 1px; justify-content: center; width: 100%; height: 100%; padding: 8px 13px; border: 0; background: none; text-align: left; overflow: hidden; }
+.sb-web strong { display: flex; align-items: center; gap: 5px; font-family: var(--font-heading); }
+.sb-web span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-web:hover strong { text-decoration: underline; }
+/* A whole dot to grab, not the half beside its card. */
+.react-flow__node .sb-dot { z-index: 2; }
+/* D: a small card is its name. Only the letters open the Note; the rest of the card picks it. */
+.sb-card { transition: opacity var(--motion-press); }
+.sb-card.away { opacity: 0.38; }
+.sb-card.small { flex-direction: row; align-items: center; background: var(--panel-2); }
+.sb-card.small .sb-kind { flex: none; margin-left: 12px; color: var(--c, var(--muted)); }
+.sb-card.small .sb-name { padding: 0 20px 0 8px; font-size: 14.5px; line-height: 1.2; }
+.sb-card.small .sb-name span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Far off a card is its name. */
+.sb-far .sb-card { justify-content: center; }
+.sb-far .sb-card .sb-name { padding: 0 calc(6px * var(--k)); text-align: center; font-size: calc(13px * var(--k)); line-height: 1.2; color: var(--c, var(--heading)); }
+.sb-far .sb-card.image .sb-name { position: absolute; z-index: 1; inset: auto 0 0; padding-block: calc(2px * var(--k)); background: color-mix(in srgb, var(--bg) 78%, transparent); }
+
+/* Typing on a card: the Note's own editor, without its bar. */
+.sb-type { flex: 1; min-height: 0; display: flex; flex-direction: column; cursor: text; container: note-window / inline-size; }
+.sb-type .note-format-bar.note-format-bar { display: none; }
+.sb-type .item-window-body, .sb-type .item-window-body:has(> .note-live) { padding: 0 9px; }
+.sb-type .note-live .cm-scroller { font-size: 14px; line-height: 1.5; }
+.sb-type .note-live .cm-editor { min-height: 0; }
+.sb-type .note-live .cm-content { padding: 6px 0; }
+
+/* B: names. */
+.sb-chip { display: flex; align-items: center; gap: 8px; max-width: 230px; min-height: 42px; padding: 6px 14px 6px 11px; background: var(--panel-2); border: 1.5px solid var(--c, var(--rule)); border-radius: 21px; box-shadow: 0 2px 8px var(--shadow); font: 600 14.5px/1.25 var(--font-heading); transition: opacity var(--motion-press); }
+.sb-chip > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sb-chip .sb-kind { flex: none; color: var(--c, var(--muted)); }
+.sb-chip.text { border-radius: var(--radius-control); border-style: dashed; font: 14px/1.3 var(--font-text); }
+.sb-chip.picked { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+.sb-chip.away { opacity: 0.38; }
+.sb-far .sb-chip { font-size: calc(12px * var(--k)); max-width: 360px; }
+.sb-frame.soft { border: 0; border-radius: 28px; background: color-mix(in srgb, var(--c, var(--line)) 11%, transparent); }
+.sb-B .sb-frame-title { bottom: auto; top: -14px; left: 24px; }
+.sb-tools { position: absolute; z-index: 5; left: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-menu); }
+.sb-tools button { width: 36px; height: 36px; }
+.sb-tools button:not([aria-pressed='true'], :hover) { background: none; border-color: transparent; }
+.sb-reader { flex: none; width: clamp(260px, 34%, 420px); display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); cursor: auto; }
+.sb-reader header { display: flex; align-items: center; gap: 8px; padding: 10px 10px 4px 16px; }
+.sb-reader header > .muted { flex: 1; }
+.sb-reader header .sb-kind { flex: none; color: var(--c, var(--muted)); }
+.sb-reader h3 { flex: 1; margin: 0; font-size: 18px; line-height: 1.25; color: var(--c, var(--heading)); }
+.sb-reader header button { background: none; border-color: transparent; }
+.sb-follow { flex: none; max-height: 40%; overflow-y: auto; display: flex; flex-direction: column; padding: 8px; border-top: 1px solid var(--line); }
+.sb-follow button { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; border: 0; background: none; text-align: left; }
+.sb-follow button:hover { background: var(--panel-2); }
+.sb-follow svg { flex: none; translate: 0 2px; }
+.sb-follow em { font-style: normal; color: var(--muted); }
+.sb-follow :is(em + strong, strong + em) { margin-left: 5px; }
+.sb-follow strong { font-weight: 600; }
+.sb-reader-text { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.sb-reader-text .sb-image { height: auto; }
+.sb-reader-text .item-window-body:has(> .note-live) { padding: 4px 16px; }
+.sb-reader-text .sb-web { height: auto; padding: 16px; }
+
+/* C: chapters. */
+.sb-tray { flex: none; width: 196px; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; background: var(--panel); border-right: 1px solid var(--line); overflow: hidden; }
+.sb-tray.shut { width: 40px; padding-inline: 4px; }
+.sb-tray-head { display: flex; justify-content: space-between; border: 0; background: none; padding: 2px 6px; font-weight: 600; text-align: left; }
+.sb-tray-head small { color: var(--muted); font-weight: 400; }
+.sb-tray ul { margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.sb-tray li { display: flex; align-items: center; gap: 7px; padding: 5px 6px; border-radius: var(--radius-chip); cursor: grab; }
+.sb-tray li:hover { background: var(--panel-2); }
+.sb-tray li .sb-kind { flex: none; color: var(--muted); }
+.sb-scroll { flex: 1; min-width: 0; overflow: auto; }
+.sb-sheet { position: relative; display: flex; align-items: flex-start; gap: 168px; width: max-content; min-height: 100%; padding: 18px 14px 30px 128px; }
+.sb-lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; fill: none; }
+.sb-lines .hit { stroke: transparent; stroke-width: 16; pointer-events: stroke; }
+.sb-column { position: relative; width: 264px; display: flex; flex-direction: column; gap: 14px; padding-bottom: 4px; }
+.sb-column::before { content: ''; position: absolute; inset: -8px -14px; border-radius: var(--radius-window); background: color-mix(in srgb, var(--c) 7%, transparent); border-top: 3px solid var(--c); }
+.sb-column-head { position: relative; display: flex; align-items: center; gap: 9px; padding: 4px 2px 0; }
+.sb-column-head h3 { margin: 0; font-size: 18px; color: var(--c); }
+.sb-number { min-width: 24px; height: 24px; border-radius: 12px; background: var(--c); color: var(--accent-ink); font: 700 13px/24px var(--font-heading); text-align: center; }
+.sb-row { position: relative; z-index: 2; background: var(--panel); border: 1.5px solid var(--c, var(--rule)); border-radius: var(--radius-card); font: 14px/1.45 var(--font-text); cursor: grab; }
+/* A column's colour is not its cards'. */
+.sb-row.picked { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
+.sb-row.joined { margin-bottom: 24px; }
+.sb-row header { display: flex; align-items: center; gap: 7px; padding: 7px 6px 2px 12px; }
+.sb-row header .sb-kind { flex: none; color: var(--muted); }
+.sb-row .sb-name { flex: 1; padding: 0; font-size: 15px; }
+.sb-unfold { background: none; border-color: transparent; }
+.sb-row .sb-body { overflow: hidden; }
+.sb-row.note:not(.open) .sb-body { padding-bottom: 0; margin-bottom: 9px; max-height: 41px; }
+.sb-row.text { background: var(--panel-2); }
+.sb-row.text .sb-body { padding-top: 9px; }
+.sb-row.web .sb-body { padding: 0; }
+.sb-row.image:not(.open) .sb-body { height: 86px; }
+.sb-row.image .sb-body { margin-top: 5px; border-radius: 0 0 7px 7px; }
+.sb-row .sb-dot { position: absolute; right: -8px; top: calc(50% - 8px); }
+.sb-far-name { display: none; }
+.sb-drop { position: relative; z-index: 3; height: 4px; margin: -4px 0; border-radius: 2px; background: var(--accent); }
+.sb-add { position: relative; display: flex; align-items: center; gap: 6px; align-self: flex-start; border-style: dashed; background: none; color: var(--muted); }
+.sb-add.chapter { align-self: flex-start; margin-left: -110px; white-space: nowrap; }
+.sb-C .sb-line-text { z-index: 3; transform: translate(-50%, -50%); }
+.sb-C .sb-line-text.beside { transform: translateY(-50%); background: none; padding-left: 0; }
+.sb-far.sb-C :is(.sb-body, .sb-unfold, .sb-type, .sb-add) { display: none; }
+.sb-far.sb-C .sb-row header, .sb-far.sb-C .sb-row.text .sb-far-name, .sb-far.sb-C .sb-row.web .sb-far-name { display: block; padding: 8px; }
+.sb-far.sb-C .sb-row .sb-kind { display: none; }
+.sb-far.sb-C :is(.sb-name, .sb-far-name) { font: 600 calc(12px * var(--k))/1.2 var(--font-heading); }
+.sb-far.sb-C .sb-column-head h3 { font-size: calc(15px * var(--k)); }
+
+/* Menus. */
+.token-menu.sb-menu { z-index: 210; min-width: 190px; }
+.sb-menu > button { display: flex; justify-content: space-between; gap: 18px; }
+.sb-menu kbd { font: 12px var(--font-text); color: var(--muted); }
+.sb-colours { display: flex; gap: 5px; padding: 6px 8px; }
+.sb-colours button { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+.sb-colours button.none { border: 1.5px solid var(--muted); background: linear-gradient(135deg, transparent 45%, var(--muted) 45% 55%, transparent 55%); }
+.sb-colours button[aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 1px; }
+.sb-pick { display: flex; flex-direction: column; gap: 2px; width: 250px; }
+.sb-pick label { display: flex; align-items: center; gap: 6px; padding: 2px 4px 4px; }
+.sb-pick input { flex: 1; }
+.sb-pick > button { display: flex; align-items: center; gap: 7px; }
+.sb-pick small { margin-left: auto; color: var(--muted); }
+.sb-pick p { margin: 4px 8px; }

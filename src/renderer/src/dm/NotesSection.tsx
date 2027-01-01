@@ -1,4 +1,4 @@
-import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MapPinIcon } from '@phosphor-icons/react'
+import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, GraphIcon, ImageIcon, MapPinIcon } from '@phosphor-icons/react'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import { linkSafeName } from '../../../core/linkSafeName'
@@ -413,7 +413,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
     const into = dropFolder(e)
     /** It opens in an Item window and can be pinned; any other file opens in its own app. */
     const opens = !e.folder && isNoteOrImage(e.path)
-    const name = /\.md$/i.test(e.path) && !e.folder ? shownName(e.path) : nameOf(e.path)
+    const name = /\.(md|canvas)$/i.test(e.path) && !e.folder ? shownName(e.path) : nameOf(e.path)
     const count = e.folder ? (counts.get(e.path) ?? 0) : 0
     const counted = `${count} ${count === 1 ? 'Note or file' : 'Notes and files'}`
     rows.push(
@@ -468,7 +468,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
             setCollapsed(next)
           }}
         >
-          {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
+          {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : e.path.endsWith('.canvas') ? <GraphIcon size={14} className="muted" /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
           <span className="cut-short">{name}</span>
           {e.folder && (
             <span className="count" aria-hidden>

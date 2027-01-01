@@ -33,6 +33,7 @@ import { dirOf, nameOf } from './noteFiles'
 import type { LibraryShelf } from './useLibrary'
 import { useNoteFile } from './useNoteFile'
 import type { NotesList } from './useNotesList'
+import { BoardWindow } from './storyBoardProto/BoardWindow' // PROTOTYPE (#297)
 import { VAULT_FOLDS_UNDER, firstVaultBox, toggledSection, type VaultSection, type VaultWindow } from './vaultSections'
 
 const UNSAVED = 'This Note has edits you have not saved.'
@@ -228,6 +229,8 @@ export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, on
           <SheetWindowBox key={w.id} win={w} pc={pcs.find((pc) => pc.id === w.item?.id)} state={state} />
         ) : w.item ? (
           <LibraryWindowBox key={w.id} win={w} item={w.item} shelf={shelf} ask={ask} state={state} />
+        ) : currentNote(w.history)?.endsWith('.canvas') ? (
+          <BoardWindow key={w.id} win={w} path={currentNote(w.history)!} notes={notes} state={state} onError={onError} />
         ) : (
         <NoteWindowBox
           key={w.id}
