@@ -606,7 +606,7 @@ describe('readCharacterSheet: what the sheet says of each spell', () => {
   it('reads its key, casting time, range, save, duration and description, in the sheet\u2019s words', async () => {
     const { spell, unreadFields } = await read()
     expect(spell('Sacred Flame')).toEqual({
-      name: 'Sacred Flame', level: 0, group: 'cantrip', key: 'sacred flame',
+      name: 'Sacred Flame', level: 0, group: 'cantrip', key: 'sacred flame', source: 'cleric',
       time: '1 a', range: '60 ft', save: 'Dex', duration: 'Instantaneous', description: '1 crea save or 2d8 Radiant dmg; no bonus from cover',
     })
     // The key is the full name, also of a spell that is only there to prepare.
@@ -626,7 +626,7 @@ describe('readCharacterSheet: what the sheet says of each spell', () => {
 
   it('gives a spell that is only in the sheet\u2019s memory a key and nothing else', async () => {
     const { spell } = await read({ omit: [/^P\d+\.SS/] })
-    expect(spell('Hellish Rebuke')).toEqual({ name: 'Hellish Rebuke', level: null, group: 'race', key: 'hellish rebuke', ...none })
+    expect(spell('Hellish Rebuke')).toEqual({ name: 'Hellish Rebuke', level: null, group: 'race', key: 'hellish rebuke', source: 'tiefling', ...none })
   })
 
   it('lists a missing column as unread once, and reads the others', async () => {
@@ -683,8 +683,16 @@ describe('readCharacterSheet: a sheet that means harm', () => {
     expect(data.spells.known).toEqual([])
   })
 
+  it('is done soon with a spell name made to take long', async () => {
+    const bytes = await characterSheetPdf({ fields: spellRows('P6.SSfront', [[`Light${' '.repeat(60_000)}(R`, 'light##atwill##tiefling']]) })
+    const start = performance.now()
+    const { data } = await readCharacterSheet(bytes)
+    expect(performance.now() - start).toBeLessThan(1_500)
+    expect(data.spells.known.at(0)!.name).toBe('Light (R')
+  })
+
   it('gives plain JSON, as the Project keeps it', async () => {
-    const reading = await readCharacterSheet(await characterSheetPdf())
+    const { spellTexts: _, ...reading } = await readCharacterSheet(await characterSheetPdf())
     expect(JSON.parse(JSON.stringify(reading))).toEqual(reading)
   })
 })

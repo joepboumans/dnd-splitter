@@ -1,8 +1,9 @@
 // The spells of an MPMB sheet. They sit in two places: the rows of the spell pages, which have names and levels, and
 // `CurrentSpells.Stringified`, the sheet's own memory of where each spell comes from. Neither is complete alone.
 import JSON5 from 'json5'
-import { withoutRitual, type KnownSheetSpell, type SheetSpell, type SheetSpellGroup, type SheetSpells, type SheetSpellSlots } from '../core/characterSheet'
+import { fullSpellName, lettersOf, nameFromKey, withoutRitual, type KnownSheetSpell, type SheetSpell, type SheetSpellGroup, type SheetSpells, type SheetSpellSlots, type SpellTexts } from '../core/characterSheet'
 import { isRecord } from '../core/library'
+import { changesTold, oneLine, plainLetters, readSpellTooltip, type SpellTooltip } from './characterSheetTooltips'
 import type { FieldReader } from './pdfFields'
 
 /** Which spells the player chose to print: the usual ones, only those prepared, or the class list with the PC's ticked. */
@@ -35,11 +36,17 @@ interface SpellSource {
 /** What a spell row says besides its name. */
 type SpellDetails = Pick<SheetSpell, 'time' | 'range' | 'save' | 'duration' | 'description'>
 
+/** What a row's tooltips have that the row does not. */
+type Told = Pick<SheetSpell, 'fullName' | 'base' | 'changedBy'>
+
 interface SpellRow {
   name: string
   key: string
   level: number | null
   details: SpellDetails
+  told: Told
+  /** The full rules text; null when no tooltip has it. */
+  text: string | null
   /** The key of its source; null when the row has no note of it. */
   source: string | null
   mark: Mark
@@ -49,7 +56,7 @@ interface SpellRow {
   underPrepare: boolean
 }
 
-export function readSpells(reader: FieldReader, slots: SheetSpellSlots[]): Omit<SheetSpells, 'slots'> {
+export function readSpells(reader: FieldReader, slots: SheetSpellSlots[]): Omit<SheetSpells, 'slots'> & { spellTexts: SpellTexts } {
   const sources = readSources(reader)
   const rows = readRows(reader)
   for (const row of rows) row.source ??= sourceListing(row.key, sources)
@@ -60,17 +67,21 @@ export function readSpells(reader: FieldReader, slots: SheetSpellSlots[]): Omit<
   const highestSlot = slots.length > 0 ? Math.max(...slots.map((slot) => slot.level)) : null
   const known: KnownSheetSpell[] = []
   const canPrepare: SheetSpell[] = []
+  const texts = new Map<string, string>()
+  const itemTexts = new Map<string, string>()
   for (const row of spells) {
     const source = row.source === null ? undefined : sources.get(row.source)
-    const spell: SheetSpell = { name: row.name, level: row.level, key: row.key, ...row.details }
+    const spell: SheetSpell = { name: row.name, level: row.level, key: row.key, ...row.details, ...row.told, ...(row.source && { source: row.source }) }
     const group = source ? groupInSource(row, source) : groupByNotes(row, row.source === null && anyPrepares)
     if (group === null) continue
+    if (row.text) (group === 'item' ? itemTexts : texts).set(row.key, row.text)
     if (group === 'can-prepare') {
       if ((row.level ?? 0) <= highestPreparable(source, highestSlot)) canPrepare.push(spell)
     } else known.push({ ...spell, group })
   }
   const given = new Set([...sources.values()].flatMap(({ gives }) => gives ?? []))
-  return { known, canPrepare, ...(given.has('warlock-slots') && !given.has('other-slots') && { slotsBackOnShortRest: true }) }
+  // A magic item may have a spell in words of its own.
+  return { spellTexts: new Map([...itemTexts, ...texts]), known, canPrepare, ...(given.has('warlock-slots') && !given.has('other-slots') && { slotsBackOnShortRest: true }) }
 }
 
 /**
@@ -117,6 +128,10 @@ const PRINTED = new Map<unknown, Printed>([
 ])
 
 const ROW_NAME = /^P(\d+)\.SS(?:front|more)\.spells\.name\.(\d+)$/
+/** A 2024 sheet's mark behind the name of a spell whose target the caster must see. */
+const TARGET_SEEN = /\s?\u25C9/g
+/** A 2024 sheet explains some spells in rows under them, with keys such as "confusion-1-d10 roll". Those are no spells. */
+const EXPLANATION_ROW = /-\d+-/
 const HEADER_ROW = /^(SPELL|PSIONIC POWER|_+)$/
 
 /** The spells on the spell pages, in page order. Dividers, headers and blank lines only set what follows. */
@@ -142,10 +157,14 @@ function readRows(reader: FieldReader): SpellRow[] {
     if (key === 'setheader') level = null
     if (key === 'setdivider') level = /^\d$/.test(mark) ? Number(mark) : null
     if (key.endsWith('setcaptions')) underPrepare = mark === 'pr' || mark === 'sb'
-    const name = reader.text(field)?.replace('\u00AE', '(R)')
-    if (!name || HEADER_ROW.test(name) || /^(set(header|divider|glossary)|\w*setcaptions|hidethisline)$/.test(key)) continue
+    const name = plainLetters(reader.text(field) ?? '').replace('\u00AE', '(R)').replace(TARGET_SEEN, '').replace(/\s+/g, ' ').trim()
+    if (EXPLANATION_ROW.test(key) || !name || HEADER_ROW.test(name) || /^(set(header|divider|glossary)|\w*setcaptions|hidethisline)$/.test(key)) continue
     if (!hasNote) reader.unread.add('PN.SSfront.spells.remember.N')
-    rows.push({ name, key: key || keyOf(name), level, details: readDetails(reader, field), source: source || null, mark: MARKS.get(mark) ?? 'other', printed: true, underPrepare })
+    const tooltip = readSpellTooltip(reader.tooltip(field.replace('.name.', '.description.')))
+    const spell = { name, key: key || keyOf(name), level: level ?? tooltip?.level ?? null }
+    const details = readDetails(reader, field)
+    const told = { ...fuller(reader.tooltip(field), tooltip, spell), ...(tooltip && changesTold({ ...spell, ...details }, tooltip)) }
+    rows.push({ ...spell, details, told, text: tooltip?.text ?? null, source: source || null, mark: MARKS.get(mark) ?? 'other', printed: true, underPrepare })
   }
   return rows
 }
@@ -178,6 +197,19 @@ function readDetails(reader: FieldReader, nameField: string): SpellDetails {
 /** For a spell on no spell page: the sheet's memory has its key and no more. */
 const NO_DETAILS: SpellDetails = { time: null, range: null, save: null, duration: null, description: null }
 
+/**
+ * The full name a row's tooltips give, when its name and key do not: those shorten it or leave its accents out. The tooltip
+ * of the name is only there for a name that is not the full one, and may be about something else.
+ */
+function fuller(nameTooltip: string, tooltip: SpellTooltip | null, spell: Pick<SheetSpell, 'name' | 'key'>): Pick<Told, 'fullName'> {
+  const described = tooltip?.name
+  const known = fullSpellName(spell)
+  const same = [oneLine(nameTooltip), described].find((name) => name && lettersOf(name) === lettersOf(known))
+  // A name the player typed may be short in the key too. One with more behind it, such as a book, is no fuller name.
+  const told = same ?? (described && !lettersOf(described).startsWith(lettersOf(known)) ? described : null)
+  return told && told.toLowerCase() !== known.toLowerCase() ? { fullName: told } : {}
+}
+
 /** The key of a spell the sheet does not give one for; an abbreviated name does not find its own. */
 function keyOf(name: string): string {
   return withoutRitual(name).toLowerCase()
@@ -202,20 +234,18 @@ function unprinted(sources: Map<string, SpellSource>, rows: SpellRow[]): SpellRo
     return [...new Set(spells)]
       .filter((spell) => !printed.some((row) => row.key === spell))
       .map((spell) => ({
-        name: titleCase(spell),
+        name: nameFromKey(spell),
         key: spell,
         level: source.kind === null && source.cantrips.includes(spell) ? 0 : null,
         details: NO_DETAILS,
+        told: {},
+        text: null,
         source: key,
         mark: 'none' as const,
         printed: false,
         underPrepare: false,
       }))
   })
-}
-
-function titleCase(key: string): string {
-  return key.replace(/[^\s/-]+/g, (word, at: number) => (at > 0 && /^(of|the|from|and|or|to|with|in|into|without)$/.test(word) ? word : word[0].toUpperCase() + word.slice(1)))
 }
 
 const MEMORY_FIELD = 'CurrentSpells.Stringified'

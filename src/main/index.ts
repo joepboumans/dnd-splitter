@@ -1038,7 +1038,7 @@ async function pickSheet(title: string, defaultPath?: string): Promise<string | 
 async function importSheet(pcId: string | null, path: string | null): Promise<DispatchResponse> {
   if (path === null) return { ok: true, result: { canceled: true } }
   const project = session
-  const sheet = await importSheetFile(path)
+  const { sheet } = await importSheetFile(path)
   // PC ids repeat between Projects, so a sheet read while the DM opened another one must not land there.
   if (session !== project) throw new Error('Another Project was opened while the sheet was read; it was not imported')
   const result = session.dispatch({ type: 'importCharacterSheet', pcId, sheet })
