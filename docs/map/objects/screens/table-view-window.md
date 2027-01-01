@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2027-01-01 84600299
+status: verified: 2027-01-01 8588a834
 title: Table View window
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."
@@ -39,6 +39,12 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
   loaded (`pieces.load`, which draws nothing) and shows the model once they are there, or after 5 seconds. Until then it draws `whileMapLoads`: what
   players had, with the Strip, the Table Display's settings and, if it is the same Map on the same Grid, Effect Markers, Pings, the Ruler and
   the marks of Tokens in Combat as they are now. So `model` is what is drawn and `latest` what was Sent: draw from `model`.
+- **The open Map is loaded ahead (#517)**, so that a Send shows it at once. Main names its images with every model (`openMapImages()`, `onLoadAhead`): their
+  ids and file types, and nothing else of a Map that was not Sent. `loadAhead()` loads them once players see the window and wait for no image, 0.3 s
+  after the DM opened the Map, as the DM View loads the same ones first. They go to graphics memory as they come in (`uploadWith`): in the first frame
+  that draws it, a large Map takes some 40 ms for that.
+- `pieces` keeps the images of the Map on the table and those last asked for with `load`, and frees all others. So every `load` names all that
+  has to stay; while players wait for a Sent Map that is that Map's images alone.
 - `tokens` are the Tokens players see at rest. `passingTokens` end under Fog and are drawn only while `TokenGlides` has them on
   their Path (ADR-0026, #245); `tokens.concealed` leaves out a Token past the Map edge where no Fog covers it.
 - The Strip and the Tokens are drawn only when their key (`drawnStrip`, `drawnTokens`) changes (#461): anything new they depend on goes in that key.
@@ -53,10 +59,10 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 - The letterbox mask is there only when the window is not the Table Display's shape.
 - Drawing helpers come from `src/renderer/src/render/` (shared with the DM View); Strip and Handouts from
   `src/renderer/src/player/`.
-- `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md), which comes by itself (`onTheme`).
+- `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md) (`onTheme`) and which images to load ahead (`onLoadAhead`), which come by themselves.
 
-Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:70`, `:78`, `:124`, `:199`, `:236`, `:258`, `:265`, `:287`, `:324`; `src/renderer/src/render/mapPieces.ts:61`, `:76`; `src/main/tableViewWindow.ts:10`, `:46`, `:77`, `:139`, `:183`, `:266`; `src/renderer/src/player/transition.ts:125`, `:209`; `src/core/types.ts:912`;
-`src/core/session/index.ts:1268`; `src/core/session/state.ts:240`.
+Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:45`, `:76`, `:91`, `:106`, `:154`, `:161`, `:236`, `:273`, `:295`, `:302`, `:324`, `:358`; `src/renderer/src/render/mapPieces.ts:59`, `:69`, `:83`, `:150`; `src/main/index.ts:133`; `src/main/tableViewWindow.ts:10`, `:46`, `:77`, `:139`, `:183`, `:266`; `src/renderer/src/player/transition.ts:125`, `:209`; `src/core/types.ts:915`;
+`src/core/session/index.ts:802`, `:1274`; `src/core/session/state.ts:240`.
 
 ## Connected to
 
@@ -69,7 +75,7 @@ Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stil
 
 - **Hits:** `TableViewWindowModel` and `playerModel()`, `src/renderer/src/render/` (shared drawing), e2e pixel checks
   (`e2e/pixels.ts`), how often it draws (`e2e/frameLimit.spec.ts`), what its first picture has, also after a switch (`e2e/tableViewAppears.spec.ts`) and every
-  picture while another Map takes over (`e2e/sentMapReplaces.spec.ts`).
+  picture while another Map takes over, and what the window is told and keeps of the open Map (`e2e/sentMapReplaces.spec.ts`).
   A new kind of image players see comes in after the window appears or the Map changes, as Token Images do, unless `appear()` and `take()` wait for it.
   A new part of `TableViewWindowModel` that is live goes in `whileMapLoads`, or it stands still while a Sent Map loads.
 - **Does not hit:** [Unsent Changes](unsent-changes.md) counting, unless what players see changes.

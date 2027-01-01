@@ -27,12 +27,12 @@ any Map (ADR-0029).
   Table View window is black), `display`, `statBlocks` (the copies Tokens were placed with), `recentSpells`,
   `customConditions`, `fiveEIcons`, `markerTextures`, `windowArrangement`.
 - `windowArrangement` (`src/core/windowArrangement.ts`, #401): the DM View's Vault window and Item windows. Outside undo, Unsent Changes and
-  the players' model (`src/core/session/index.ts:186`, `:321`, `:548`); `usableArrangement` (`src/core/windowArrangement.ts:64`) keeps what a damaged file still has.
+  the players' model (`src/core/session/index.ts:187`, `:322`, `:549`); `usableArrangement` (`src/core/windowArrangement.ts:64`) keeps what a damaged file still has.
   The DM View brings them back ([DM View](../screens/dm-view.md)). The first Map import makes a new Project and gives it the windows of the empty one
-  (`src/main/index.ts:443`); New Project and the sample start with none.
+  (`src/main/index.ts:446`); New Project and the sample start with none.
 - A Project not yet imported holds one blank Map with id `''`, which no view lists.
 
-Citations: `src/core/session/state.ts:183`, `:227`, `:289`; `src/core/session/index.ts:253`.
+Citations: `src/core/session/state.ts:183`, `:227`, `:289`; `src/core/session/index.ts:254`.
 
 ## Connected to
 

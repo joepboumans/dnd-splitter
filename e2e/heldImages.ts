@@ -3,7 +3,7 @@ import { IPC } from '../src/shared/api'
 
 /**
  * Has each Map Piece's image that a window asks for from now on wait, in the order they are first asked for, until the returned
- * function lets that many through.
+ * function lets that many through. Call it before a Map opens: the Table View window loads the open one ahead (#517).
  */
 export async function holdMapImages(app: ElectronApplication): Promise<(letThrough: number) => Promise<void>> {
   await app.evaluate(({ ipcMain }, channel) => {

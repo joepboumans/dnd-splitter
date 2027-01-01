@@ -29,7 +29,7 @@ this alone (#513). With several Map Pieces, their edge rings average into one co
   (in `UNSAVED_COMMANDS`: not saved, no undo).
 
 Citations: `src/core/session/state.ts:102`, `:167`; `src/core/colour.ts:2`; `src/core/backdrop.ts:8`, `:30`, `:60`; `src/core/types.ts:156`,
-`:348`, `:357`; `src/core/session/index.ts:1136`, `:1140`, `:1146`.
+`:348`, `:357`; `src/core/session/index.ts:1142`, `:1146`, `:1152`.
 
 ## Connected to
 

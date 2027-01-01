@@ -251,7 +251,7 @@ flowchart LR
     changed["changed()"]
     autosaver["Autosaver.schedule()"]
     broadcast["broadcast()"]
-    models["dmModel(), playerModel(), status()"]
+    models["dmModel(), playerModel(), openMapImages(), status()"]
   end
 
   subgraph state["Session state"]
@@ -280,6 +280,7 @@ flowchart LR
   broadcast --> models
   models -->|"model:dm (onDmModel)"| receive
   models -->|"model:player (onPlayerModel, null = black), with its number"| receive
+  models -->|"map:load-ahead (onLoadAhead), Table View window only, before each model:player but those of a drag:<br/>which images the open Map has, and nothing else of it (#517)"| receive
   models -->|"app:status (onStatus)"| receive
   handlers -->|"app:theme (onTheme), Table View window only:<br/>before its first model and at every change"| receive
   receive --> ui
@@ -371,8 +372,9 @@ sequenceDiagram
   Main->>Main: changed(): autosave.schedule() and broadcast()
   Main-->>DM: model:dm (live DM state, Unsent Changes)
   Main-->>DM: app:status (dirty)
-  Main-->>Player: model:player
-  Note over Player: Built from the shown Map's last Send, so Map,<br/>Areas, Clearings, Fog Edge, Tokens and the Table View rectangle do not change.<br/>Its Effect Markers and Combat stay live.
+  Main-->>Player: map:load-ahead (which images the open Map has) and model:player
+  Player->>Player: load those images ahead, without showing them (#517)
+  Note over Player: The model is built from the shown Map's last Send, so Map,<br/>Areas, Clearings, Fog Edge, Tokens and the Table View rectangle do not change.<br/>Its Effect Markers and Combat stay live.
 
   Note over DM,Player: Send
   DM->>Preload: dispatch({ type: 'send' })
@@ -383,7 +385,7 @@ sequenceDiagram
   Main->>Main: changed(): autosave.schedule() and broadcast()
   Main-->>Player: model:player (the new Sent state, with the Path of each Token<br/>clear of Fog somewhere along it)
   Main-->>DM: model:dm (Unsent Changes cleared) and app:status
-  Note over Player: The first Send ends the black screen of a window shown from Settings.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it,<br/>under any Fog on the way (ADR-0026), other Tokens<br/>jump. Another Map, or a new Map Piece, waits until its images<br/>are loaded (5 s at most); then all of the Send shows in one frame.<br/>Until then the old picture stays, and Combat on it goes on live (#516).
+  Note over Player: The first Send ends the black screen of a window shown from Settings.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it,<br/>under any Fog on the way (ADR-0026), other Tokens<br/>jump. Another Map, or a new Map Piece, waits until its images<br/>are loaded (5 s at most), which they mostly are as the open Map<br/>is loaded ahead (#517); then all of the Send shows in one frame.<br/>Until then the old picture stays, and Combat on it goes on live (#516).
 
   Note over DM,Player: Show and Send (#518): in the Send box while nothing was Sent and the Table View window is Hidden
   DM->>Preload: showAndSend()
@@ -587,12 +589,12 @@ sequenceDiagram
 
   Player->>Main: app:ready as soon as the page is there, while Pixi still starts
   Main-->>Player: app:theme (the Theme in use, before the model)
-  Main-->>Player: model:player (black until the first Send), numbered; again for what is Sent meanwhile
+  Main-->>Player: map:load-ahead, and model:player (black until the first Send), numbered; again for what is Sent meanwhile
   Player->>Player: load the Map's images, then draw everything at once in its place, without waiting for a frame:<br/>an invisible window gets one a second
   Player->>Main: model:player-drawn with the number (at once for black)
   alt it is the last one sent
     Main->>Windows: have the page hand over what it drew, then the window appears (#514),<br/>and the old one closes after a switch
-    Main-->>Player: true: from now on changes ease, glide and fade
+    Main-->>Player: true: from now on changes ease, glide and fade,<br/>and the open Map's images are loaded ahead (#517)
   else a newer one is on its way
     Main-->>Player: false: the page tells again once that one is drawn
   end
@@ -656,7 +658,7 @@ sequenceDiagram
   Main->>Session: mapImageBytes(imageId) / tokenImageBytes(imageId)
   Session-->>Main: bytes or null
   Main-->>DM: { ok: true, bytes } or { ok: false, error }
-  Player->>Preload: same calls for ids in TableViewWindowModel
+  Player->>Preload: same calls for ids in TableViewWindowModel, and mapImage for those in map:load-ahead
   Preload->>Main: IPC map:image / token:image
   Main->>Session: mapImageBytes / tokenImageBytes
   Main-->>Player: { ok: true, bytes } or error
@@ -838,7 +840,7 @@ colours, with `BuiltInTextureFields.tsx` as in the Spell editor; uploads in both
 
 ### renderer-player (`src/renderer/src/player`)
 
-The display-only Table View window: it receives `TableViewWindowModel`, draws it with the render layers, animates its
+The display-only Table View window: it receives `TableViewWindowModel`, and which images to load ahead, draws the model with the render layers, animates its
 rectangle, Effect Markers and Token glides, and draws the Turn Order Strip as HTML. It dispatches no commands.
 
 - **Entrypoints:** `main.ts` (`start()`), with `strip.ts` (`TurnOrderStrip`) and `transition.ts` (`TableViewRectTransition`,

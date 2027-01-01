@@ -151,6 +151,26 @@ old and new in turn, 3 starts of each with 4 Sends. From the Send until players 
 
 So the new Map comes just as soon, and players keep the old one until then.
 
+## The open Map is loaded ahead (#517)
+
+Measured on 2027-01-01 on the same Windows PC, which has a graphics card, `cdce10fc` against the same with #515 and #517: a Map of 5504×3072 (17 MB) opened
+while a small one is on the table, and Sent 1.1 s later. Old and new in turn, 2 starts of each with 5 Sends, with the PC in light use beside it
+(under a fifth of the processor). Median, and the range, in ms:
+
+| | Before | After |
+|---|---|---|
+| From the Send until players see the Map | 275 (224 to 434) | 21.5 (15 to 36) |
+| From opening it until the DM View has it | 294 (242 to 437) | 288 (242 to 446) |
+| The longest time without a new picture on the table while it loads | 71 (57 to 142) | 69 (57 to 110) |
+
+- **The image goes to graphics memory ahead too.** Loaded ahead but handed over only in the frame that draws it, the Send took 57 ms (51 to 68) instead of 18
+  (16 to 28), one start of each.
+- **The DM View goes first.** Without the wait of 0.3 s both windows loaded the image at once, and the DM View had it after 335 ms instead of 270.
+- **Memory**, with one-colour Maps of the same size, for the whole app: with another Map open than the shown one, the graphics card holds 731 MB instead of 637, so
+  94 MB more, and the Table View window's own memory is 178 MB instead of 112. After opening 12 more Maps in a row it is the same (710 to 719 MB, and 179 to 182),
+  and once that Map is Sent it is back at 638 MB and 118.
+- A freed image is closed as well. Before, the one of the Map that left the table stayed until the browser cleaned up: 181 MB instead of 118 after that Send.
+
 ## Summary
 
 The app itself starts in about 1.4 s, even with a 19 MB Map. The long waits come from **how it is started**: every way the

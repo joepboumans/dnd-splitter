@@ -33,7 +33,7 @@ reviews.
    `src/main/index.ts:54`, `:1138`; `src/main/updates.ts:48`).
 3. `update-downloaded` → `readyVersion` → `sendStatus` (`src/main/updates.ts:37`).
 4. DM: `dm:check-for-updates` → `check()`; `dm:restart-to-install` → `quitAndInstall`; `dm:set-check-for-updates`
-   (`src/main/index.ts:589`, `:591`, `:583`).
+   (`src/main/index.ts:592`, `:594`, `:586`).
 5. Release: tag `v*` → workflow builds a draft (`.github/workflows/release.yml:1`, `:8`, `:37`); feed: `package.json` `build.publish`.
 
 ## If you change this
