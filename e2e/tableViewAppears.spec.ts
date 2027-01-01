@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
+import { IPC } from '../src/shared/api'
 import { openTableViewSettings, sendBox } from './dmPanels'
 import { showTableViewWindow, tableViewBrowserWindow, unsent, windowFor, withApp } from './electronApp'
 import { failMapImages, holdMapImages } from './heldImages'
@@ -45,6 +46,8 @@ interface Seen {
   pictures: string[]
   /** Those taken first, of the window of before a switch: until that one goes the new one doesn't count yet (#515). */
   had: string[]
+  /** Whether the system had to keep that one over the new one as this was shown, black until it has drawn; null without one. */
+  hadOnTop: boolean | null
   tookMs: number
 }
 
@@ -54,7 +57,7 @@ interface Seen {
  * second: without a Map in the first ones, it comes in the next.
  */
 async function watchWindows(app: ElectronApplication, howMany = 12) {
-  await app.evaluate(({ app, BrowserWindow }, howMany) => {
+  await app.evaluate(({ app, BrowserWindow }, { howMany, whole }) => {
     // A test waits for a window before there is one, and main keeps what it waits for: polling between the pictures, which are large,
     // now and then lost its answer.
     const tell: ((seen: Seen) => void)[] = []
@@ -78,6 +81,7 @@ async function watchWindows(app: ElectronApplication, howMany = 12) {
       watchGoing(win)
       win.once('show', async () => {
         const tookMs = Date.now() - made
+        const hadOnTop = other(win)?.isAlwaysOnTop() ?? null
         const at = windows.count++
         const [pictures, had]: Electron.NativeImage[][] = [[], []]
         // A slow computer takes three, however long that is.
@@ -87,19 +91,28 @@ async function watchWindows(app: ElectronApplication, howMany = 12) {
           if (taken) (before ? had : pictures).push(taken)
           await new Promise((done) => setTimeout(done, 20))
         }
-        // All but the first are only for their colours: a Fullscreen one at its own size takes a third of a second.
+        // It went before there was one.
+        if (!pictures.length) return
+        // They are only for their colours, but for the first when the DM wants to see it: a Fullscreen one at its own size takes a third of a
+        // second, and with many of those main loses its answers to the test.
         const png = (picture: Electron.NativeImage) => picture.toPNG().toString('base64')
         const small = (pictures: Electron.NativeImage[]) => pictures.map((picture) => png(picture.resize({ width: 640 })))
-        tell[at]({ pictures: [png(pictures[0]), ...small(pictures.slice(1))], had: small(had), tookMs })
+        tell[at]({ pictures: whole ? [png(pictures[0]), ...small(pictures.slice(1))] : small(pictures), had: small(had), hadOnTop, tookMs })
       })
     })
-  }, howMany)
+  }, { howMany, whole: !!shots })
   type Watched = { windows: { seen: Promise<Seen>[]; count: number; gaps: number } }
   let taken = 0
   return {
     count: () => app.evaluate(() => (globalThis as unknown as Watched).windows.count),
     gaps: () => app.evaluate(() => (globalThis as unknown as Watched).windows.gaps),
-    next: () => app.evaluate((_electron, at) => (globalThis as unknown as Watched).windows.seen[at], taken++),
+    next: async () => {
+      const at = taken++
+      const seen = await app.evaluate((_electron, at) => (globalThis as unknown as Watched).windows.seen[at], at)
+      // Main needs them no more.
+      await app.evaluate((_electron, at) => void delete (globalThis as unknown as Watched).windows.seen[at], at)
+      return seen
+    },
   }
 }
 
@@ -447,6 +460,8 @@ test('players keep the Map while the DM switches between Windowed, Fullscreen an
       await expect(tableDisplay, how).toHaveValue(String(to))
       const pictures = await places(app, dm, { pictures: [...seen.had, ...seen.pictures] })
       expect(pictures, how).toEqual(pictures.map(() => 'Map, Fog'))
+      expect(seen.hadOnTop, `${how}: the old window over the new one, which is black at first`).toBe(true)
+      expect(await (await tableViewBrowserWindow(app)).evaluate((w) => w!.isAlwaysOnTop()), `${how}: not over other windows after it`).toBe(false)
       expect(await windows.gaps(), `${how}: times without a window`).toBe(0)
     }
     expect(await shown(), 'the DM View never said it was Hidden').toEqual([true])
@@ -568,7 +583,32 @@ test('while the next window loads players keep the one they have, and the last t
     await openTableViewSettings(dm)
     await tableDisplay.selectOption(String(monitor))
     await expect.poll(() => standing(app)).toEqual(['Windowed', 'invisible'])
-    await (await tableViewBrowserWindow(app)).evaluate((w) => w!.close())
+    // In a moment of its own: main now and then lost its answer to the test over the closing.
+    await (await tableViewBrowserWindow(app)).evaluate((w) => void setImmediate(() => w!.close()))
     await nothingLeft('the X')
     expect(await windows.count()).toBe(appeared + 1)
+
+    // Switched again just as the next window is shown, still black and under the old one: players keep the old one, and not that one.
+    await plugInMonitor(app)
+    await letThrough(2)
+    await showTableViewWindow(dm)
+    await expectOnly(app, 'Windowed', 'shown again')
+    const [old] = await windowIds(app)
+    await app.evaluate(({ app, ipcMain }, [channel, display]) => {
+      const choose = (ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> })._invokeHandlers.get(channel)!
+      app.once('browser-window-created', (_event, win) =>
+        win.once('show', () => {
+          ;(globalThis as unknown as { heldMapImages: { letThrough: number } }).heldMapImages.letThrough = 0
+          choose({}, display)
+        }),
+      )
+    }, [IPC.chooseTableDisplay, other] as const)
+    await openTableViewSettings(dm)
+    await tableDisplay.selectOption(String(monitor))
+    await expect(tableDisplay).toHaveValue(String(other))
+    await expect.poll(() => standing(app)).toEqual(['Windowed', 'invisible'])
+    expect((await windowIds(app))[0]).toBe(old)
+    await letThrough(2)
+    await expectOnly(app, 'Fullscreen', 'switched twice')
+    expect(await now()).toEqual(['Tower, Tower'])
   }))

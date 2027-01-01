@@ -85,13 +85,19 @@ export async function windowFor(app: ElectronApplication, page: string): Promise
  * window switches there are two (#515): this is the one players see.
  */
 export function browserWindowShowing(app: ElectronApplication, page: string): Promise<JSHandle<BrowserWindow | null>> {
-  return app.evaluateHandle(
-    ({ BrowserWindow }, page) => {
-      const showing = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && w.webContents.getURL().includes(page))
-      return showing.find((w) => w.isVisible()) ?? showing[0] ?? null
-    },
-    page,
-  )
+  const find = () =>
+    app.evaluateHandle(
+      ({ BrowserWindow }, page) => {
+        const showing = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && w.webContents.getURL().includes(page))
+        return showing.find((w) => w.isVisible()) ?? showing[0] ?? null
+      },
+      page,
+    )
+  // While main takes large pictures of a window it now and then loses its answer to a test. This only looks, so it can ask again.
+  return find().catch((error: Error) => {
+    if (error.message.includes('garbage collected')) return find()
+    throw error
+  })
 }
 
 /**

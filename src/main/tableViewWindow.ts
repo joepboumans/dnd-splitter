@@ -13,15 +13,12 @@ const LIMIT_HAND_OVER_MS = 400
 const HAND_OVER_MS = 1500
 /** The same while players still have the window of before a switch: no hurry. Without a graphics card it can take 2 seconds. */
 const SWITCH_HAND_OVER_MS = 3000
-/**
- * After a switch the new window is black until its first frame is on the screen. So the old one stays until the new one's page has drawn a few,
- * or this long at most, and then a moment more, for them to get there.
- */
-const LEAVE_MS = 3000
-const LEAVE_MORE_MS = 100
+/** How long a window that is shown gets to have its first frames on the screen, and the moment more that they take to get there. */
+const ON_SCREEN_MS = 3000
+const ON_SCREEN_MORE_MS = 100
 
-/** What the Table View window asks of the rest of main. */
-interface Main {
+/** What the Table View window asks of the rest of main, and tells it. */
+interface TableViewWindowHost {
   /** The Table Display the DM picked last, as saved. */
   pickedDisplayId: () => number | null
   /** Told after it was shown, hidden or moved, by the DM or by itself. */
@@ -30,7 +27,7 @@ interface Main {
   appeared: () => void
 }
 
-/** A window of its page. It is made invisible, and `visible` once players see it. */
+/** A window of its page. It is made invisible, and `visible` once it is on the screen: with its Map, or under the one players still have. */
 interface Opened {
   win: BrowserWindow
   display: Display | null
@@ -58,7 +55,7 @@ export class TableViewWindow {
   /** The DM has to pick a Table Display first. */
   needsDisplayPick = false
 
-  constructor(private readonly main: Main) {
+  constructor(private readonly host: TableViewWindowHost) {
     app.on('before-quit', () => (this.quitting = true))
   }
 
@@ -90,7 +87,7 @@ export class TableViewWindow {
     if (this.shown) return
     this.shown = true
     this.open(screen.getAllDisplays().find((d) => d.id === this.displayId) ?? null)
-    this.main.changed()
+    this.host.changed()
   }
 
   /** Closes it; showing it again opens it on the Table Display picked in Settings, Table View. */
@@ -106,12 +103,12 @@ export class TableViewWindow {
     const display = screen.getAllDisplays().find((d) => d.id === displayId) ?? null
     if (this.shown) this.open(display)
     else this.displayId = display?.id ?? null
-    this.main.changed()
+    this.host.changed()
   }
 
   /** Works out which display it belongs on, and moves it there once the DM has shown it. */
   place() {
-    const decision = decideTableDisplay(screen.getAllDisplays(), screen.getPrimaryDisplay().id, this.main.pickedDisplayId())
+    const decision = decideTableDisplay(screen.getAllDisplays(), screen.getPrimaryDisplay().id, this.host.pickedDisplayId())
     if (decision.kind === 'ask') {
       // Only ask the DM to pick a Table Display (in Settings, Table View) once they want the Table View window up.
       this.needsDisplayPick = this.shown
@@ -122,7 +119,7 @@ export class TableViewWindow {
       if (this.shown && !alreadyThere) this.open(target)
       else if (!this.shown) this.displayId = target?.id ?? null
     }
-    this.main.changed()
+    this.host.changed()
   }
 
   /** A display came, went or changed. */
@@ -132,24 +129,25 @@ export class TableViewWindow {
     // A Windowed Table View window stays where the DM put it; only the DM makes it Fullscreen.
     const windowed = this.shown && this.displayId === null
     if (this.needsDisplayPick || (!windowed && (this.displayId === null || !stillThere))) this.place()
-    else this.main.changed()
+    else this.host.changed()
   }
 
   /** Opens it Fullscreen on `display`, or as a normal window when there is none. */
   private open(display: Display | null) {
     this.displayId = display?.id ?? null
-    // Switched back before the next one was there: the one players still have is the one.
-    if (this.leaving && (this.leaving.display?.id ?? null) === this.displayId) {
+    // Switched before the last switch was over: players still have the window of before it, and the one of that switch goes at once.
+    if (this.leaving) {
       this.close(this.opened)
-      this.opened = this.leaving
-      this.leaving = null
-      return
-    }
-    // One that players don't see yet goes at once, and so does one whose display is gone: the system has put that one elsewhere.
-    if (this.opened?.visible) {
-      this.closeLeaving()
-      this.leaving = this.opened
-    } else this.close(this.opened)
+      endSwitch(this.leaving.win)
+      // And back to where that one is: nothing has to be opened.
+      if ((this.leaving.display?.id ?? null) === this.displayId) {
+        this.opened = this.leaving
+        this.leaving = null
+        return
+      }
+    } else if (this.opened?.visible) this.leaving = this.opened
+    else this.close(this.opened)
+    // One whose display is gone goes too: the system has put it elsewhere.
     this.closeUnplugged()
     const bounds = display?.bounds ?? { width: 1280, height: 720 }
     const win = new BrowserWindow({
@@ -184,20 +182,41 @@ export class TableViewWindow {
     if (this.opened !== opened || opened.visible) return
     opened.visible = true
     clearTimeout(opened.limit)
-    // Fullscreen appears without taking the keyboard from the DM View; the DM clicks it to press Escape on it.
-    if (opened.display) {
-      // Not when it is made: on Linux a Fullscreen window is on the screen at once, black, also with `show: false` (#515).
-      opened.win.setFullScreen(true)
-      opened.win.showInactive()
-    } else opened.win.show()
-    this.main.appeared()
-    if (!this.leaving) return
-    // Black for a frame or two, it must not cover the Map that players still have.
-    if (opened.display && !this.leaving.display) this.leaving.win.moveTop()
-    await thirdFrame(opened.win, LEAVE_MS)
-    await wait(LEAVE_MORE_MS)
+    const { win, display } = opened
+    if (this.leaving) await this.replaceLeaving(opened, this.leaving)
+    else {
+      // Not Fullscreen when it is made: on Linux it would be on the screen at once, black, also with `show: false` (#515).
+      if (display) win.setFullScreen(true)
+      // Fullscreen appears without taking the keyboard from the DM View; the DM clicks it to press Escape on it.
+      if (display) win.showInactive()
+      else win.show()
+      this.host.appeared()
+    }
+  }
+
+  /**
+   * Shows the window under the one players still have, as it is black until its first frame is on the screen, and closes that one after it.
+   * Until then it is not Fullscreen but only as large as its display: openbox puts a Fullscreen window over all others.
+   */
+  private async replaceLeaving({ win, display }: Opened, leaving: Opened) {
+    // Off first: on Windows the window with the keyboard ignores it otherwise.
+    leaving.win.setAlwaysOnTop(false)
+    leaving.win.setAlwaysOnTop(true)
+    // Covered, its page would get no frames to draw in.
+    win.webContents.setBackgroundThrottling(false)
+    win.showInactive()
+    this.host.appeared()
+    await firstFramesOnScreen(win)
     // Switched again meanwhile, `open` has seen to it.
-    if (this.opened === opened) this.closeLeaving()
+    if (this.opened?.win !== win) return
+    if (display) {
+      win.setFullScreen(true)
+      // It can get another size by that, where a panel of the system took a part of the display.
+      await firstFramesOnScreen(win)
+      if (this.opened?.win !== win) return
+    } else win.focus()
+    this.closeLeaving()
+    endSwitch(win)
   }
 
   /**
@@ -213,7 +232,7 @@ export class TableViewWindow {
         const still = opened === this.opened || opened === this.leaving
         if (!still || this.displayId === null) return
         this.open(null)
-        this.main.changed()
+        this.host.changed()
       })
     })
   }
@@ -248,8 +267,20 @@ export class TableViewWindow {
   private markHidden() {
     this.shown = false
     this.needsDisplayPick = false
-    this.main.changed()
+    this.host.changed()
   }
+}
+
+/** Takes back what `replaceLeaving` changed about a window, old or new. */
+function endSwitch(win: BrowserWindow) {
+  win.setAlwaysOnTop(false)
+  win.webContents.setBackgroundThrottling(true)
+}
+
+/** Waits until what the page of a shown window has drawn is on the screen. */
+async function firstFramesOnScreen(win: BrowserWindow) {
+  await thirdFrame(win, ON_SCREEN_MS)
+  await wait(ON_SCREEN_MORE_MS)
 }
 
 /** Waits until the page of a window begins its third frame from now: by then the first is handed over. `limitMs` is how long at most. */
