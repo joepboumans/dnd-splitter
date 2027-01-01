@@ -396,10 +396,12 @@ export interface DndSplitterApi {
   isObsidianVault(): Promise<NotesResponse<boolean>>
   /** Opens a Note in Obsidian (`obsidian://open`); refused when the folder is not a vault. */
   openInObsidian(path: string): Promise<NotesResponse>
-  /** Watches the open Notes (the Item windows') for changes on disk, replacing the last watched ones; [] stops watching. */
+  /** Watches the open files of the Notes folder for changes on disk, replacing the last watched ones; [] stops watching. Only `dm/watchedFiles.ts` calls it. */
   watchNotes(paths: string[]): Promise<NotesResponse>
-  /** A watched Note's text after it changed on disk, by this app or another (Obsidian). */
-  onNoteChanged(listener: (change: { path: string; text: string }) => void): () => void
+  /** A watched file's text after it changed on disk, by this app or another (Obsidian); null when it was deleted. */
+  onNoteChanged(listener: (change: { path: string; text: string | null }) => void): () => void
+  /** Opens a web page in the computer's browser, from a Story Board's card (#524); refuses anything but `http` and `https`. */
+  openWebPage(url: string): Promise<NotesResponse>
   /** A file was added, moved, renamed or deleted in the Notes folder from this app, so a listing of it is stale. */
   onNotesListChanged(listener: () => void): () => void
   /** The mouse Back/Forward buttons as Windows sends them to the app window (`app-command`), not to the page. */
@@ -490,6 +492,7 @@ export const IPC = {
   watchNotes: 'notes:watch',
   isObsidianVault: 'notes:is-obsidian-vault',
   openInObsidian: 'notes:open-in-obsidian',
+  openWebPage: 'notes:open-web-page',
   noteChanged: 'notes:changed',
   notesListChanged: 'notes:list-changed',
   appCommand: 'app:command',

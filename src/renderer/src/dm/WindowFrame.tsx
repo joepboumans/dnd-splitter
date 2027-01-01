@@ -2,7 +2,7 @@ import { DotsSixIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
 import { useLayoutEffect, type ReactNode, type RefObject } from 'react'
 import { FloatingBox } from './FloatingBox'
 import { useFloatingRoom } from './floatingRoom'
-import { ITEM_WINDOW_LEAST, focusItemWindow, keepItemWindow, placeItemWindow, toggleKept, type ItemWindow } from './itemWindowList'
+import { focusItemWindow, isBoardWindow, keepItemWindow, leastOf, placeItemWindow, toggleKept, type ItemWindow } from './itemWindowList'
 import type { ItemWindowsState, Unsaved } from './ItemWindows'
 import type { useHistoryInput } from './useHistoryInput'
 
@@ -45,7 +45,7 @@ export function WindowFrame({ win, state, name, plain = false, inFolder, title, 
       className={plain ? 'item-window plain-bar' : 'item-window'}
       label={`Item window ${name}`}
       place={{ ...win.at, w: win.size.width, h: win.size.height }}
-      least={ITEM_WINDOW_LEAST}
+      least={leastOf(win)}
       room={useFloatingRoom(false)}
       z={win.z}
       quiet={win.quiet}
@@ -73,15 +73,17 @@ export function WindowFrame({ win, state, name, plain = false, inFolder, title, 
             </strong>
           </span>
           {actions}
-          <button
-            className="toggle icon"
-            aria-label="Keep open"
-            aria-pressed={kept}
-            title={kept ? 'Kept open: click to let the next item replace it' : 'Keep open: the next item opens beside it, instead of in its place'}
-            onClick={() => setWindows((ws) => toggleKept(ws, id))}
-          >
-            <PushPinIcon size={16} weight={kept ? 'fill' : 'regular'} />
-          </button>
+          {!isBoardWindow(win) && (
+            <button
+              className="toggle icon"
+              aria-label="Keep open"
+              aria-pressed={kept}
+              title={kept ? 'Kept open: click to let the next item replace it' : 'Keep open: the next item opens beside it, instead of in its place'}
+              onClick={() => setWindows((ws) => toggleKept(ws, id))}
+            >
+              <PushPinIcon size={16} weight={kept ? 'fill' : 'regular'} />
+            </button>
+          )}
           <button className="icon" aria-label="Close" title="Close" onClick={() => void state.close(id)}>
             <XIcon size={16} />
           </button>

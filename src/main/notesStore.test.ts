@@ -289,6 +289,19 @@ describe('watching the open Note', () => {
     await vi.waitFor(() => expect(changed).toHaveBeenCalledWith('v2 from Obsidian'), { timeout: 3000 })
     stop()
   })
+
+  it('tells once that it was deleted, and its text when it is back (#524)', async () => {
+    put('Open.canvas', 'v1')
+    const changed = vi.fn()
+    const stop = store.watch('Open.canvas', changed)
+
+    rmSync(join(folder, 'Open.canvas'))
+    await vi.waitFor(() => expect(changed.mock.calls).toEqual([[null]]), { timeout: 3000 })
+    await new Promise((done) => setTimeout(done, 700))
+    writeFileSync(join(folder, 'Open.canvas'), 'v2')
+    await vi.waitFor(() => expect(changed.mock.calls).toEqual([[null], ['v2']]), { timeout: 3000 })
+    stop()
+  })
 })
 
 describe('Open in Obsidian', () => {

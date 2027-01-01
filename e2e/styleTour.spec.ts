@@ -1,6 +1,6 @@
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
 import type { Open5eDocument } from '../src/core/open5eWeb'
@@ -9,6 +9,7 @@ import { IPC } from '../src/shared/api'
 import { areasList, closeVault, closeOnThisMap, dock, effectMarkersButton, effectMarkersMenu, helpDialog, itemWindow, newItem, noteEntry, noteWindow, openFile, openAreas, openHelp, openItem, openNotes, pickEffectMarkerTool, pickTool, selectArea, selectFirstEffectMarker, selectedArea, selectedAreas, selectedDetails, openTableViewSettings, openTransfer, openVault, pinOnMap, vaultFold, vaultFilters, vaultFiltersButton, vaultPlace, vaultRow, vaultSearch, vaultSection, vaultWindow, toolOptions, transferSection, onThisMap, openOnThisMap, panelButton, readUnsent, sendBox, turnBar, detailsTab, turnTab, filePopup, openAppearance, openSettingsPage, settingsPage } from './dmPanels'
 import { browserWindowShowing, mapPoint, openConditionsBox, resizeDm, settled, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { pickFile } from './notionExport'
+import { boardCard, boardWindow, openBoard, SALT_ROAD, SALT_ROAD_NOTES, zoomOf } from './storyBoards'
 
 /**
  * Not a test of behaviour: walks the app and saves a picture of every screen, menu, dialog and window, for the DM to
@@ -120,6 +121,10 @@ async function setUpProject(dm: Page, notes: string) {
   )
   writeFileSync(join(notes, 'NPCs', 'Bob.md'), '# Bob\n\nInnkeeper. Owes the party 5 gp.\n')
   copyFileSync(DEMO_MAP, join(notes, 'Forest.png'))
+  for (const [path, held] of Object.entries(SALT_ROAD_NOTES)) {
+    mkdirSync(dirname(join(notes, path)), { recursive: true })
+    writeFileSync(join(notes, path), held)
+  }
   await dm.evaluate(
     async ({ png, notes }) => {
       const api = window.dndSplitter
@@ -270,6 +275,15 @@ part('E', 'Notes', async ({ dm, stop, step, button, dialog }) => {
   await stop('notes-hover-card', dm.locator('.note-library-preview').getByText('Armor Class'), () => text.getByRole('link', { name: 'Goblin', exact: true }).hover(), () => dm.mouse.move(0, 0))
   await stop('notes-menu-heading', dm.getByRole('menu', { name: 'Heading' }), () => note.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Heading', exact: true }).click())
   await step('closing the Note', () => note.getByRole('button', { name: 'Close' }).click())
+  const board = boardWindow(dm, 'The salt road')
+  await stop('story-board', boardCard(board, 'The missing ferry'), () => openBoard(dm, SALT_ROAD), stay)
+  await stop('story-board-names', board.locator('.board-canvas.far'), async () => {
+    const at = (await board.locator('.board-canvas').boundingBox())!
+    await dm.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+    while ((await zoomOf(board)) > 0.4) await dm.mouse.wheel(0, 60)
+    // Until it stands still, and is drawn sharp again.
+    await expect(board.locator('.board-canvas[data-moving]')).toHaveCount(0)
+  }, () => board.getByRole('button', { name: 'Close' }).click())
   await step('closing the Vault', () => closeVault(dm))
   const [hall, bob] = [dialog('Item window The Ruined Hall'), dialog('Item window Bob')]
   await stop('item-window', hall, () => button('Note Pin The Ruined Hall').click(), stay)

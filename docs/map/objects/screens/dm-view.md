@@ -43,21 +43,22 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - Esc closes an open menu or pop-over and nothing else (`useEscape` in `src/renderer/src/dm/dialogs.tsx`); then
   `src/renderer/src/dm/escape.ts` says what it does: the Reading window goes first, then the Vault window, then what is open under the Dock
   (`escapeCloses`, `:39`). With focus in an Item window it closes that
-  window (`escapeTakenBy`, `:27`), in the Vault window the Reading window and then the Vault window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:159`), also when the button or text that had the focus is
+  window (`escapeTakenBy`, `:27`), in the Vault window the Reading window and then the Vault window (`closedByEsc`, `src/renderer/src/dm/itemWindowList.ts:170`), also when the button or text that had the focus is
   gone (`src/renderer/src/dm/keptFocus.ts:30`). From inside either, an Esc while the DM places something or draws on the Map ends only that. Closing a window with
   unsaved edits asks first, and so do another Project and another Library (`leaveUnsaved` in `src/renderer/src/dm/dialogs.tsx`).
 - Settings (`src/renderer/src/dm/Settings.tsx:16`, #404; its small pages in `src/renderer/src/dm/settingsPages.tsx:8`, `:42`, `:91`) and File
   (`src/renderer/src/dm/FilePopup.tsx:9`, #405) are pop-ups over all that, one at a time (`DOCK_POPUPS`, `src/renderer/src/dm/Dock.tsx:27`):
   `src/renderer/src/dm/DockPopup.tsx:9` places them under the Dock and catches the clicks outside them, so they reach neither the Map nor a
   panel. The Dock rises above that (`.dock.over`, `src/renderer/src/dm/styles.css:105`); its button of a panel that shows closes only the
-  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1102`). `App` keeps the page last used (`:375`).
+  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1114`). `App` keeps the page last used (`:387`).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
-  open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:131` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:203` draws them.
+  open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:140` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:207` draws them.
 - A new Item window opens in a free spot (#395): `src/renderer/src/dm/freeSpot.ts` (pure) tries sizes from 400×560 down to 280×200
   clear of the open windows, the Vault window and the panels, nearest the Vault window where it stands now (`Room.beside`, #403), or while that is closed
   nearest the place left of where it first opens (`Room.wishedCorner`); then right against them, without the 10 px margin; and overlaps when nothing
   fits. `roomNow` (`src/renderer/src/dm/freeArea.ts`) measures the panels (`PANELS`, those with
   `windowsAvoid`), and the open windows count where they are drawn. Dragging and resizing avoid nothing.
+- A [Story Board](../notes/story-board.md)'s window (#524) is always kept open too, and opens large, over windows but not over panels (`boardSpot` in `freeSpot.ts`).
 - The Vault window (#396, `src/renderer/src/dm/Vault.tsx`) is one more window in that stack; `useItemWindows` holds where it is, its
   section and whether it is open. Its box on screen is that of `.vault`. While the DM places something or drags one of its
   rows (`data-faded` on `.item-windows`), all these windows fade and let the mouse through to the Map; while a Note is dragged the
@@ -67,8 +68,8 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   the window is open, the filters in `App` until a restart. Esc in the search with text in it is the browser's, which clears it (`filled search` in `escape.ts`).
 - The Vault window folds to its title bar (#400): `folded` in `VaultWindow` (`src/renderer/src/dm/vaultSections.ts:28`), beside its `box`,
   which keeps the size it unfolds to. Its button does it at any size (`src/renderer/src/dm/Vault.tsx:205`); an item opened from a row does it under
-  `VAULT_FOLDS_UNDER` (1600 px, `src/renderer/src/dm/vaultSections.ts:51`; `openFromVault`, `src/renderer/src/dm/ItemWindows.tsx:119`), and `freeSpot` then puts a new window right
-  under the bar (`Room.under`, `src/renderer/src/dm/freeArea.ts:25`; `rightUnder`, `src/renderer/src/dm/freeSpot.ts:39`). The rows stay in the DOM, so the list keeps its scroll. L, J and the Dock's button unfold it (`src/renderer/src/dm/ItemWindows.tsx:86`; `toggledSection`, `src/renderer/src/dm/vaultSections.ts`).
+  `VAULT_FOLDS_UNDER` (1600 px, `src/renderer/src/dm/vaultSections.ts:51`; `openFromVault`, `src/renderer/src/dm/ItemWindows.tsx:123`), and `freeSpot` then puts a new window right
+  under the bar (`Room.under`, `src/renderer/src/dm/freeArea.ts:25`; `rightUnder`, `src/renderer/src/dm/freeSpot.ts:40`). The rows stay in the DOM, so the list keeps its scroll. L, J and the Dock's button unfold it (`src/renderer/src/dm/ItemWindows.tsx:88`; `toggledSection`, `src/renderer/src/dm/vaultSections.ts`).
   A Note opened from the tree leaves the focus on its row, but where the Vault folds its window has it.
   Where the row is no longer under the mouse after the first click, the fast clicks that follow in the same place are taken: the second
   keeps the item open and none reaches the Map (`takeSecondClick`, `src/renderer/src/dm/secondClick.ts:21`). The browser counts them.
@@ -77,14 +78,14 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - All these windows share a frame (`src/renderer/src/dm/FloatingBox.tsx`), which draws them whole below the Dock, and the Vault window
   also beside what is open under it (`src/renderer/src/dm/floatingRoom.ts`). In a smaller room only where they are drawn changes; the
   place the DM chose is kept until the DM moves or resizes the window.
-- The Project saves these windows (#401): `src/renderer/src/dm/savedWindows.ts` (pure) turns them into the `WindowArrangement` and back (`arrangementOf`, `:50`;
-  `openedArrangement`, `:63`), and
+- The Project saves these windows (#401): `src/renderer/src/dm/savedWindows.ts` (pure) turns them into the `WindowArrangement` and back (`arrangementOf`, `:51`;
+  `openedArrangement`, `:64`), and
   `src/renderer/src/dm/useSavedWindows.ts` saves every change with `api.arrangeWindows` (`:72`) and brings them back when a Project opens, which it
-  sees by the `opened` number that comes with each model (`:27`; `src/renderer/src/dm/App.tsx:626`). A Library item is saved with the last name the Library had
-  for it, also when that is another Library now (`nameLibraryItems`, `src/renderer/src/dm/savedWindows.ts:32`). Character Sheets show at once. A Note waits for the Notes folder and a Library item for
-  the Library (`Floating.waiting`, `src/renderer/src/dm/savedWindows.ts:15`): unseen but saved, for as long as those can't be read, and left out when the item is gone (`bringBackNotes`, `:100`; `bringBackLibraryItems`, `:105`; `setNotesAside`, `:115`). They come back
+  sees by the `opened` number that comes with each model (`:27`; `src/renderer/src/dm/App.tsx:638`). A Library item is saved with the last name the Library had
+  for it, also when that is another Library now (`nameLibraryItems`, `src/renderer/src/dm/savedWindows.ts:33`). Character Sheets show at once. A Note waits for the Notes folder and a Library item for
+  the Library (`Floating.waiting`, `src/renderer/src/dm/savedWindows.ts:16`): unseen but saved, for as long as those can't be read, and left out when the item is gone (`bringBackNotes`, `:101`; `bringBackLibraryItems`, `:109`; `setNotesAside`, `:119`). They come back
   `quiet`, without the focus. What is found by name is all that has an Item window (`libraryItems`, `src/renderer/src/dm/itemWindowList.ts`), so a new kind goes in
-  there and in `ITEM_KINDS` (`src/core/windowArrangement.ts`); a new item is not saved until it is in the Library (`isNew`, `savedWindows.ts`). Another Notes folder closes the open Notes (`leaveNotesFor`, `src/renderer/src/dm/ItemWindows.tsx:104`) and brings back those that wait for it.
+  there and in `ITEM_KINDS` (`src/core/windowArrangement.ts`); a new item is not saved until it is in the Library (`isNew`, `savedWindows.ts`). Another Notes folder closes the open Notes (`leaveNotesFor`, `src/renderer/src/dm/ItemWindows.tsx:106`) and brings back those that wait for it.
 - The Map fills the window (`.map-host`) and the panels lie over it in `.frame`, which lets clicks between them through
   (ADR-0038). No panel moves the Map. `MapView` fits it when it opens and when the window changes size, until the DM pans
   or zooms; a click on a Combat Tracker row brings its Token into sight (`showToken`).
@@ -102,12 +103,12 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   a gauge, not a panel: it is not in `PANELS`, and clicks go through it.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:101`, `:351`, `:359`, `:439`, `:627`, `:887`, `:948`, `:1151`, `:1204`, `:553`;
+Citations: `src/renderer/src/dm/App.tsx:102`, `:363`, `:371`, `:451`, `:639`, `:899`, `:960`, `:1163`, `:1216`, `:565`;
 `src/renderer/src/dm/panelArrangement.ts:13`, `:32`, `:64`, `:95`; `src/renderer/src/dm/usePanelArrangement.ts:10`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:33`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
-`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:394`, `:110`;
+`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:395`, `:111`;
 `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/dm/FrameRate.tsx:13`;
-`src/renderer/src/dm/MapView.ts:100`, `:135`, `:516`, `:526`, `:578`, `:1003`; `src/renderer/src/dm/freeArea.ts:59`, `:98`, `:127`; `src/renderer/src/dm/freeSpot.ts:59`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
+`src/renderer/src/dm/MapView.ts:100`, `:135`, `:516`, `:526`, `:578`, `:1003`; `src/renderer/src/dm/freeArea.ts:59`, `:98`, `:127`; `src/renderer/src/dm/freeSpot.ts:60`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:998`.
 
 ## Connected to

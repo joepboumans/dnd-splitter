@@ -1,7 +1,7 @@
 import { ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, FloppyDiskIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { isImagePath } from '../../../core/noteLinks'
+import { fileKind, isImagePath, isNoteOrImage } from '../../../core/noteLinks'
 import { noteName } from '../../../core/notePins'
 import type { PcView } from '../../../core/types'
 import { api } from '../api'
@@ -13,6 +13,7 @@ import { back, currentNote, forward, openInHistory, under, type NoteHistory } fr
 import { NoteImage, NoteView } from './NoteView'
 import {
   closedByEsc,
+  isBoardWindow,
   lastUsedNote,
   moveInItemWindows,
   openItemWindow,
@@ -33,6 +34,7 @@ import { dirOf, nameOf } from './noteFiles'
 import type { LibraryShelf } from './useLibrary'
 import { useNoteFile } from './useNoteFile'
 import { useOpenSpell } from './useOpenSpell'
+import { StoryBoardWindow } from './storyBoard/StoryBoardWindow'
 import type { NotesList } from './useNotesList'
 import { VAULT_FOLDS_UNDER, firstVaultBox, toggledSection, type VaultSection, type VaultWindow } from './vaultSections'
 
@@ -63,7 +65,7 @@ const unsavedIn = (edited: ItemWindow[]) => {
  * The windows floating over the DM View's Map: the Item windows (#318, #394) and the Vault (#396), which share one stack.
  * What is open, and every way to open, change and close one that asks about unsaved edits. `mapTakesEsc` says whether an Esc inside a window goes to the Map (`escapeTakenBy`).
  */
-export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
+export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (message: string) => void) {
   const [floating, setFloating] = useState(NO_FLOATING)
   const { windows, vault } = floating
   /** Changes the Item windows; `othersZ` is the highest place in the stack of the rest, the Vault or a window that waits (`topZ`). */
@@ -111,10 +113,12 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   )
   const vaultOpen = useRef(vault.open)
   vaultOpen.current = vault.open
+  /** Opens an item, in a window or, for a file of another kind (`fileKind`), in the computer's default app. */
   const open = useCallback((what: OpenItem, { underVault, ...how }: Omit<OpenHow, 'unsaved' | 'room' | 'othersZ'> & { underVault?: boolean }) => {
+    if ('path' in what && fileKind(what.path) === 'File') return void api.openNoteFile(what.path).then((r) => r.ok || onError(r.error))
     const [edited, room] = [new Set(unsaved.current.keys()), roomNow(underVault)]
     setWindows((ws, othersZ) => openItemWindow(ws, what, { ...how, room, unsaved: edited, othersZ }))
-  }, [setWindows])
+  }, [setWindows, onError])
   /** Opens an item from a row of the Vault, which folds first where the DM View is small (#400): drawn so before the room is measured, the item goes right under its bar. */
   const openFromVault = useCallback(
     (what: OpenItem, { keep, quiet = false }: { keep: boolean; quiet?: boolean }) => {
@@ -198,7 +202,7 @@ export type ItemWindowsState = ReturnType<typeof useItemWindows>
  * The Item windows floating over the DM Map: each shows one Note as one live view (#298), moves by its header,
  * resizes by its corner and closes; links open in the same window (with Back and Forward), Ctrl+click in one that is kept
  * open. The next opened item replaces the Reading window, the one that is not kept (`openItemWindow`).
- * Or one Library item (#337), its card or its editor; or a PC's Character Sheet, to read (#402). DM-only, and saved with the Project (#401, `useSavedWindows`).
+ * Or one Library item (#337), its card or its editor; a PC's Character Sheet, to read (#402); or a Story Board (#524). DM-only, and saved with the Project (#401, `useSavedWindows`).
  */
 export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, onFilesAdded, headerActions, faded, children }: {
   state: ItemWindowsState
@@ -229,6 +233,8 @@ export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, on
           <SheetWindowBox key={w.id} win={w} pc={pcs.find((pc) => pc.id === w.item?.id)} state={state} />
         ) : w.item ? (
           <LibraryWindowBox key={w.id} win={w} item={w.item} shelf={shelf} ask={ask} state={state} />
+        ) : isBoardWindow(w) ? (
+          <StoryBoardWindow key={w.id} win={w} notes={notes} state={state} onError={onError} />
         ) : (
         <NoteWindowBox
           key={w.id}
@@ -331,7 +337,11 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
               heading={heading}
               onChange={setDraft}
               onSave={() => void save()}
-              onFollowLink={(path, name) => void navigate((h) => openInHistory(h, path), name ? { name } : undefined)}
+              onFollowLink={(path, name) => {
+                const target = name ? { name } : undefined
+                if (isNoteOrImage(path)) void navigate((h) => openInHistory(h, path), target)
+                else state.open({ path }, { target })
+              }}
               onFollowLinkInNew={(path, name) => state.open({ path }, { keep: true, target: name ? { name } : undefined })}
               onCreateNote={(path) =>
                 void api.createNote(path).then(async (r) => {

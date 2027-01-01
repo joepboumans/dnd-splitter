@@ -11,13 +11,23 @@ const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/
  * shortcut: `#` lines inside fenced code count as headings; tell them apart if a DM hits one.
  */
 export function noteSection(markdown: string, name: string): string | null {
-  const lines = markdown.split(/\r?\n/)
-  const wanted = name.trim().toLowerCase()
-  const start = lines.findIndex((l) => HEADING.exec(l)?.[2].toLowerCase() === wanted)
+  const [lines, start] = linesAndHeading(markdown, name)
   if (start < 0) return null
   const level = HEADING.exec(lines[start])![1].length
   const end = lines.findIndex((l, i) => i > start && (HEADING.exec(l)?.[1].length ?? 7) <= level)
   return lines.slice(start, end < 0 ? undefined : end).join('\n').trimEnd()
+}
+
+/** The Note from the heading called `name` to its end, what a Story Board's card pointed at a heading shows; null when the Note has no such heading. */
+export function noteFrom(markdown: string, name: string): string | null {
+  const [lines, start] = linesAndHeading(markdown, name)
+  return start < 0 ? null : lines.slice(start).join('\n')
+}
+
+function linesAndHeading(markdown: string, name: string): [lines: string[], heading: number] {
+  const lines = markdown.split(/\r?\n/)
+  const wanted = name.trim().toLowerCase()
+  return [lines, lines.findIndex((l) => HEADING.exec(l)?.[2].toLowerCase() === wanted)]
 }
 
 /** How many Embeds may nest inside each other. */

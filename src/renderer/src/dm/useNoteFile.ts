@@ -51,7 +51,8 @@ export function useNoteFile(current: string, folder: string | null, moves: numbe
     put({ text: onDisk, draft: onDisk })
     setViewLoads((n) => n + 1)
   }, [put])
-  useEffect(() => api.onNoteChanged((change) => change.path === current && reload(change.text)), [current, reload])
+  // A Note deleted by another app keeps what it shows, so the DM can still read and save it.
+  useEffect(() => api.onNoteChanged(({ path, text }) => path === current && text !== null && reload(text)), [current, reload])
   const seenMoves = useRef(moves)
   useEffect(() => {
     if (seenMoves.current === moves) return

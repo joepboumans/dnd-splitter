@@ -4,7 +4,7 @@ import type { WithArea } from '../../../core/areaEffects'
 import type { Spell } from '../../../core/library'
 import { libraryEntries } from '../../../core/libraryRefs'
 import type { Command, DmViewModel, FogEdge, NotePin, Point, ShapeInput } from '../../../core/types'
-import { isImagePath } from '../../../core/noteLinks'
+import { fileKind } from '../../../core/noteLinks'
 import type { AppStatus, DispatchResponse, LibraryIntake, LibraryStatBlockView, SheetSpellAsk } from '../../../shared/api'
 import { api } from '../api'
 import { MapView } from './MapView'
@@ -79,6 +79,7 @@ import { useNotesList } from './useNotesList'
 import { useNotesUndo } from './useNotesUndo'
 import { addedStep } from './noteFiles'
 import { useTurnFolds } from './useTurnFolds'
+import { watchFiles } from './watchedFiles'
 import { MapTabs } from './MapTabs'
 import { Vault } from './Vault'
 import { NO_VAULT_FILTERS, type VaultFilters } from './vaultSections'
@@ -112,7 +113,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'L', action: 'Open or close the Vault, or unfold it when it is folded (also its button in the Dock at the top right): a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. The Project keeps where it is and what it shows, with your Item windows, for when you open it again. Its icons pick a section, or All, a dot marking one with filters on; Built-in marks the Spells that come with the app. After the line come your Feature Templates, the Marker Textures, and Import and export with the Library folder. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
       { keys: 'J', action: 'Open the Vault at your Notes, or go there from another section; close it when they show, or unfold it when it is folded. The Notes are the tree of your Notes folder, each folder with how many Notes and files are in it and its subfolders; New Note, New folder and Choose Notes folder stay above it as it scrolls' },
       { keys: 'Fold button (Vault)', action: 'Fold the Vault to its title bar, or unfold it, where it is; L and J unfold it too. In a window under 1600 px wide it folds by itself when you open an item from it, and the item opens right under its bar where it fits. Unfolding it moves no window' },
-      { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, and any other file opens in its default app; the row clicked there keeps the focus, so F2, Del and Ctrl+Z are for the tree, unless the Vault folds: then the Note has it' },
+      { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, a Story Board opens in a large window of its own, and any other file in its default app; the row clicked there keeps the focus, so F2, Del and Ctrl+Z are for the tree, unless the Vault folds: then the Note has it' },
       { keys: 'Search and Filters (Vault)', action: 'Search the section that shows, or everything in All: Notes and files by name or folder, Stat Blocks by name or type, Spells by name, shape, damage type or source, Lair Actions by name or what happens, Conditions by name or description. The best match of the name comes first. In All each kind shows its first few; Show more lists the rest. Stat Blocks and Spells have Filters, for their own section only, for the Spells also by level and by whether they have an area; they last until the app restarts, also while the Vault is closed. Esc in the search clears it first' },
       { keys: 'Enter (Vault, Spell search)', action: 'In the Spells section, place the top result, as its Place does, or open it when it has no area. Of equal matches those with an area come first. With the search empty this Project’s recent Spells come first' },
       { keys: '+ beside the search (Vault)', action: 'Make a new Stat Block, Spell, Lair Actions, Custom Condition or Feature Template, by the section that shows: its editor opens in the Reading window, and never makes way for another item once you typed something. After Save it shows its card there, and its row in the section' },
@@ -171,6 +172,17 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: '?', action: 'Open or close this help' },
       { keys: 'F7', action: 'Show or hide the frame rate graph above the Send box at the bottom right, to find out what makes the Map stutter; also while you type. It shows how smoothly the Map on your screen was drawn over the last 30 seconds: a low bar is a stutter, a gap is when nothing moved. The numbers under it are in fps, frames a second (the more, the smoother), and in ms, how long one frame took: half of the frames were at least as fast as p50, 95% as p95 and 99% as p99, and slowest is the one that took longest. A p95 far below p50 means that the Map stutters now and then. Clicks go through the graph, players never see it, and it is hidden again after a start' },
       { keys: 'Esc (guided tour)', action: 'End the guided tour; it never starts by itself again' },
+    ],
+  },
+  {
+    title: 'Story Board',
+    rows: [
+      { keys: 'Click a Story Board (Vault, Notes)', action: 'Open it in a large window, which is always kept open: its cards, the lines between them and its Frames, the whole board in view. A link to it in a Note does the same. Changes made to its file in another app, such as Obsidian, show by themselves' },
+      { keys: 'Mouse wheel (Story Board)', action: 'Zoom in or out around the mouse, from 10% to 200%. Below 50% a card shows only its name, in larger letters, and the texts on the lines are hidden' },
+      { keys: 'Drag an empty spot (Story Board)', action: 'Move the board' },
+      { keys: 'Show all (Story Board)', action: 'In its title bar: bring the whole board in view' },
+      { keys: 'Click / double-click or Ctrl+click a card’s name (Story Board)', action: 'Open its Note or image in the Reading window / in a window that is kept open. A link on a card opens as in a Note’s window, and a web page in your browser' },
+      { keys: 'Point at a card with a longer text (Story Board)', action: 'Show its scrollbar; drag that to read on' },
     ],
   },
   {
@@ -421,7 +433,7 @@ export function App() {
     (focus: EscFocus) => escapeTakenBy(focus, { busy: !!viewRef.current?.hasWorkInProgress(), placing: isPlacingTool(toolRef.current) }),
     [],
   )
-  const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]))
+  const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]), setError)
   const { leave: leaveItemWindows, leaveNotesFor, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
   const { toggle: toggleVault, openItem: openFromVault } = vault
   /**
@@ -457,13 +469,13 @@ export function App() {
   useEffect(() => {
     if (model) setItemWindows((ws) => closeGoneSheets(ws, model.pcs.filter((pc) => pc.sheet).map((pc) => pc.id)))
   }, [model, setItemWindows])
-  // Every Note open in an Item window is watched for changes on disk.
+  // Every Note open in an Item window is watched for changes on disk; a Story Board's window watches its own files.
   // So are the files shown Handouts read, images too: an edit there is an Unsent Change.
   const [handoutFiles, setHandoutFiles] = useState<string[]>([])
   const openNotes = itemWindows.windows.map((w) => currentNote(w.history))
-  const watchedNotes = JSON.stringify([...new Set([...openNotes.filter((p): p is string => !!p && !isImagePath(p)), ...handoutFiles])].sort())
+  const watchedNotes = JSON.stringify([...new Set([...openNotes.filter((p): p is string => !!p && fileKind(p) === 'Note'), ...handoutFiles])].sort())
   const notesFolder = model?.notesFolder ?? null
-  useEffect(() => void api.watchNotes(JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
+  useEffect(() => watchFiles('open Notes and Handouts', JSON.parse(watchedNotes)), [watchedNotes, notesFolder])
   const openPin = useCallback((pin: NotePin, how: Pick<OpenHow, 'keep' | 'from'>) => openItem({ path: pin.path }, how), [openItem])
   /** Opens a Note the search found, in the Reading window or one that is kept open. */
   const openNote = useCallback((path: string, how: Pick<OpenHow, 'keep' | 'target'>) => openItem({ path }, how), [openItem])

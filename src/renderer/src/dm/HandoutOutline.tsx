@@ -28,7 +28,7 @@ export function useHandoutContent(
   const last = useRef({ key: '', content })
   const files = useRef(new Set<string>())
   const [changes, setChanges] = useState(0)
-  useEffect(() => api.onNoteChanged((change) => files.current.has(change.path) && setChanges((n) => n + 1)), [])
+  useEffect(() => api.onNoteChanged(({ path, text }) => text !== null && files.current.has(path) && setChanges((n) => n + 1)), [])
   const shown = pins.filter((p) => p.handout).map((p) => [p.id, p.path, !!p.handout?.stats] as const)
   const key = JSON.stringify(shown)
   useEffect(() => {

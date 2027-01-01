@@ -41,11 +41,26 @@ function splitHeading(target: string): { target: string; heading?: string } {
   return hash < 0 ? { target } : { target: target.slice(0, hash), heading: target.slice(hash + 1) }
 }
 
-/** Whether a file in the Notes folder is an image, by its extension. */
-export const isImagePath = (path: string): boolean => /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(path)
+/** What a file in the Notes folder opens as. A `File` is any other kind, which opens in the computer's default app. */
+export type FileKind = 'Note' | 'Image' | 'Story Board' | 'File'
 
-/** Whether a file in the Notes folder opens in the app and can be pinned; any other opens in the computer's default app. */
-export const isNoteOrImage = (path: string): boolean => /\.md$/i.test(path) || isImagePath(path)
+/** The one place that says what a file opens as, by its extension: everything that opens a file asks it. */
+export function fileKind(path: string): FileKind {
+  if (/\.md$/i.test(path)) return 'Note'
+  if (/\.canvas$/i.test(path)) return 'Story Board'
+  return /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(path) ? 'Image' : 'File'
+}
+
+export const isImagePath = (path: string): boolean => fileKind(path) === 'Image'
+
+/** Whether it can be pinned on a Map. */
+export const isNoteOrImage = (path: string): boolean => ['Note', 'Image'].includes(fileKind(path))
+
+/** The web page `text` is the address of, `http` or `https`; null for anything else, which the computer could open as a program. */
+export function webAddress(text: unknown): string | null {
+  const url = typeof text === 'string' && URL.canParse(text) ? new URL(text) : null
+  return url && /^https?:$/.test(url.protocol) ? url.href : null
+}
 
 export function parseLinks(markdown: string): NoteLink[] {
   const links: NoteLink[] = []
