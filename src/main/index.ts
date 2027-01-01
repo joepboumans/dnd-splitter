@@ -32,7 +32,6 @@ import sampleLibrary from '../core/sampleLibrary.json'
 import type { WindowArrangement } from '../core/windowArrangement'
 import { build } from '../../package.json'
 import sampleMapPath from '../../resources/sample-map.png?asset'
-import { currentElectronDisplaySetup } from '../shared/electronDisplay.mjs'
 import { nameDisplays } from '../shared/displayNames'
 import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
@@ -50,21 +49,6 @@ import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettin
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
 // The id the installer gives the shortcut, so a running window groups with it when it is pinned to the taskbar.
 if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(build.appId)
-
-/**
- * The packaged app has no launcher to pick Electron's display backend (ADR 0007), and by the time this code runs
- * the backend is already chosen. So on a native Linux Wayland desktop it starts itself again through XWayland.
- * An AppImage is relaunched through the AppImage file: its mount goes away when this process exits.
- */
-function relaunchThroughXWayland(): boolean {
-  if (!app.isPackaged || app.commandLine.hasSwitch('ozone-platform')) return false
-  const { args } = currentElectronDisplaySetup()
-  if (args.length === 0) return false
-  app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), ...args] })
-  app.exit(0)
-  return true
-}
-const relaunching = relaunchThroughXWayland()
 
 const AUTOSAVE_DELAY_MS = 800
 
@@ -1137,7 +1121,6 @@ function openLastProject() {
 }
 
 app.whenReady().then(() => {
-  if (relaunching) return
   Menu.setApplicationMenu(null)
   settings = readSettings(settingsPath())
   openLastProject()

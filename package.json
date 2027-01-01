@@ -63,6 +63,7 @@
   "build": {
     "appId": "nl.joepboumans.dndsplitter",
     "productName": "DnD Splitter",
+    "afterPack": "./scripts/after-pack.mjs",
     "directories": {
       "output": "release"
     },

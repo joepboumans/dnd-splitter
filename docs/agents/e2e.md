@@ -155,8 +155,10 @@ Any other failure is real.
   past the bottom of the Item window's body instead of more than 120 above it; cause unknown
 - `vault.spec.ts`: "the Vault lists every item of each kind in its section…", once in the PR pipeline (#497), 24 of 24 on Windows: the Vault draws
   its list a moment after the section's button is pressed in, and the test waits only for the button, so it can read the list before
-- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", twice in the PR pipeline, 12 of 12 on Windows: a row was
-  1.16 px over its level's name instead of at most 1 (#497), and a level's name 1 px over the end of the level above it (#499); the two are
-  measured one after the other, cause unknown
+- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", three times in the PR pipeline, 24 of 24 on Windows: a row was
+  1.16 px over its level's name instead of at most 1 (#497), and a level's name 1 px (#499) and 10 px (#501) over the end of the level above
+  it; the two are measured one after the other, cause unknown
 - `markerTextures.spec.ts`: "a colour repaints all of Cold…", once in the PR pipeline (#499), 10 of 10 on Windows: 28% of the crystals in the
   force colour were light on the Table View window instead of more than 35%; cause unknown
+- `sendBox.spec.ts`: "the Unsent Changes can be read in full by pointing at their count…", once in the PR pipeline (#501), 12 of 12 on Windows:
+  the box with all Unsent Changes held its text, but was not on the screen for the 5 seconds after; cause unknown

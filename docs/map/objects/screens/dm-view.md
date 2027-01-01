@@ -104,7 +104,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 Citations: `src/renderer/src/dm/App.tsx:100`, `:349`, `:357`, `:437`, `:615`, `:875`, `:936`, `:1133`, `:1186`, `:541`;
 `src/renderer/src/dm/panelArrangement.ts:13`, `:32`, `:64`, `:95`; `src/renderer/src/dm/usePanelArrangement.ts:10`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:33`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
-`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:407`, `:124`;
+`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:391`, `:108`;
 `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:29`; `src/renderer/src/dm/FrameRate.tsx:13`;
 `src/renderer/src/dm/MapView.ts:100`, `:120`, `:514`, `:524`, `:576`, `:1001`; `src/renderer/src/dm/freeArea.ts:59`, `:98`, `:127`; `src/renderer/src/dm/freeSpot.ts:59`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
 `src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:998`.

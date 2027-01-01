@@ -31,8 +31,8 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 2. Open5e: `listOpen5eDocuments`, `downloadOpen5eCreatures` / `Spells` with main's `net.fetch`, then as files
    (`src/core/open5eWeb.ts:150`, `:167`).
 3. Project intake: `takeInLibrary(opened)` → `Session.libraryItems()` → `LibraryStore.takeInProject` → `projectIntake`;
-   clashes wait for `resolveClashes` (`src/main/index.ts:688`; `src/main/libraryStore.ts:390`, `:428`; `src/core/library.ts:849`).
-4. The DM View gets `library:intake` and shows Resolve duplicates (`src/main/index.ts:700`).
+   clashes wait for `resolveClashes` (`src/main/index.ts:672`; `src/main/libraryStore.ts:390`, `:428`; `src/core/library.ts:849`).
+4. The DM View gets `library:intake` and shows Resolve duplicates (`src/main/index.ts:684`).
 
 ## If you change this
 
