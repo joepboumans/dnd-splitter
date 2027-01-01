@@ -280,6 +280,7 @@ flowchart LR
   receive --> ui
   receive --> playerUi
   invoke -->|"app:ready"| handlers
+  invoke -->|"app:map-drawn, from the DM View: its first frame with every<br/>Map Piece of the open Map (#510); only npm run measure:start uses it"| handlers
   handlers -->|"on ready: broadcast"| broadcast
 
   handlers -->|"map:image, token:image, condition:icon, marker:texture, handout:image"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>Session.markerTextureBytes()<br/>Session.handoutImageBytes()<br/>BytesResponse"]
@@ -466,6 +467,7 @@ sequenceDiagram
   DM->>Main: app:ready as soon as the page is there, while Pixi still starts, so the Map's images load meanwhile (#513)
   Main-->>DM: broadcast(): model:dm and app:status
   Main-->>DM: library:intake when the open added items or found clashes
+  DM->>Main: app:map-drawn after the first frame with every Map Piece of the open Map
   Main-->>Player: model:player only when the window exists
   Main->>Main: 3 s after the DM View's page is there: updates.start(), which loads electron-updater in a packaged app, unless updates are Manual
 

@@ -1,7 +1,8 @@
 # Load times and drawing: measurements
 
 Measured on 2026-12-29 at `b157198a` (v1.4.0), on the owner's laptop. The drawing half is built (#495, ADR-0040). What to do about
-loading, with the open questions, is in #500. Dragging a Token and a turning Concentration ring (#502) were measured on another
+loading is in #509, and #508 has what was put off: keeping decoded Maps, and a faster autosave. To measure the start again:
+[the command](#measuring-the-start). Dragging a Token and a turning Concentration ring (#502) were measured on another
 computer: see [their own part](#a-moving-token-and-a-turning-concentration-ring-502).
 
 ## The slow laptop: drawing without need (fixed in #495)
@@ -140,11 +141,32 @@ every time**, and a full save that **freezes the main process** shortly after ea
 | Showing the Table View window, until its Map shows | 600 to 650 ms, each time |
 | Autosave, main process frozen | 52 ms with one 19 MB Map, about 205 ms with four |
 
+## Measuring the start
+
+```sh
+npm run measure:start                                        # npm start and npm run dev, 5 starts each
+npm run measure:start -- start dev ~/DnD-Splitter.AppImage   # with an AppImage too (on Linux), or more than one
+npm run measure:start -- start --starts 15                   # only npm start, 15 times
+```
+
+It starts the app in each way in turn and prints the median and the spread of the time from the start command, `npm` included, until the DM
+View has drawn the first frame with every Map Piece of the open Map in it. Close the app and heavy programs first, and leave the computer alone:
+the app's windows come and go. `--hidden` starts it on a screen nobody sees, as the e2e tests do.
+
+- **It uses a copy of your last Project**, Library, settings and Notes folder, in a temporary folder that is gone afterwards. Your own files are
+  only read. In the copy the check for updates is off, so an AppImage can't replace itself; what that check costs is not in the time.
+- **A first start of each way is not counted.** It builds what has to be built, and fills Electron's caches, as they are for a DM who started the app
+  before. `npm run dev` leaves its own files in the build folder, so each `npm start` after it gets such a first start again: the time is that
+  of an `npm start` with nothing to build.
+- **A start that crashes, or takes over a minute,** is shown with what the app said and not counted.
+- The app tells the times itself, in the file that `DND_SPLITTER_TIMES` names, and only when that is set. So an AppImage of version 1.5.0 or older can't
+  be measured.
+
 ## How it was measured
 
 - Ubuntu laptop (i7-11800H, Intel UHD graphics, NVMe), on a hidden 1920×1080 GNOME session drawing on the real GPU.
 - A real Project with one 5504×3072 PNG of 19 MB; the same Map four times with 20 Tokens (76 MB); a Project of 0.9 MB.
-- Timestamps logged from a scratch copy, from launch to the first frame with the Map's image in it. Medians of 3 to 5
+- Before there was a command for it: timestamps logged from a scratch copy, from launch to the first frame with the Map's image in it. Medians of 3 to 5
   starts, but one for `npm start` and for the first `npm run dev`. In-app times are 1 to 4 readings each.
 - `npm run dev` was timed from `electron-vite`, without npm's own start.
 - Apart from the cold-disk row, files were already in memory. Not measured: Windows, WSL (but for the

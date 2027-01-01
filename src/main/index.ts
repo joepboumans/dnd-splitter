@@ -1,6 +1,6 @@
 /// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname, sep } from 'node:path'
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
 import { MAIN_ONLY_COMMANDS, Session, UNSAVED_COMMANDS, usableResolution, type Command } from '../core'
 import {
@@ -48,6 +48,14 @@ import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettin
 if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_SPLITTER_USER_DATA)
 // The id the installer gives the shortcut, so a running window groups with it when it is pinned to the taskbar.
 if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(build.appId)
+
+/** Adds to the file `npm run measure:start` names when the app got somewhere (#510). Without that variable the app says nothing of it. */
+function reportTime(event: 'started' | 'map-drawn', at = Date.now()) {
+  if (process.env.DND_SPLITTER_TIMES) appendFileSync(process.env.DND_SPLITTER_TIMES, `${JSON.stringify({ event, at, pid: process.pid })}\n`)
+}
+reportTime('started')
+// On the hidden screen (`--hidden`) Windows takes the window for covered, and a covered window draws no Map.
+if (process.env.DND_SPLITTER_TIMES) app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
 
 const AUTOSAVE_DELAY_MS = 800
 /** How long after the DM View's page is there the check for updates starts: loading the updater holds main up while the Map loads (#513). */
@@ -630,6 +638,10 @@ function registerIpc() {
     sendTheme()
     broadcast()
     if (event.sender === dmWindow?.webContents) sendLibraryIntake()
+  })
+
+  ipcMain.on(IPC.mapDrawn, (event, at: number) => {
+    if (event.sender === dmWindow?.webContents) reportTime('map-drawn', at)
   })
 }
 

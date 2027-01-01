@@ -46,6 +46,12 @@ export class MapPieceLayer {
     this.freeUnused(new Set((map?.pieces ?? []).map((p) => p.imageId)))
   }
 
+  /** Whether there is a Map and each of its Map Pieces has its image, so the next frame has the whole Map. */
+  get complete(): boolean {
+    const pieces = this.last.map?.pieces.length ?? 0
+    return pieces > 0 && this.sprites.children.length === pieces
+  }
+
   /** The decoded image a Map Piece is drawn with, or null while it loads or when no Map Piece shows it. */
   image(imageId: string): ImageBitmap | null {
     return this.textures.get(imageId)?.texture?.source.resource ?? null

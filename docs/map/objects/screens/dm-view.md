@@ -99,6 +99,8 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   is added, moved or redrawn; a change inside a texture or a shader's settings has to be reported, as `FogLayer.changed` does, or the old
   picture stays. `under` (`StillLayer`) in `MapView.ts` holds what stands still under the Effect Markers, the Fog too, and is one picture while only a marker moves.
   When a Token changes or its Concentration ring turns, only the part round it is drawn again (#502), so nothing in `under` may be drawn through a filter.
+- Just after the first frame with every Map Piece of the open Map in it, the DM View tells main that the Map is drawn (`mapDrawn`,
+  `src/renderer/src/render/mapDrawn.ts:8`; `app:map-drawn`, #510). Main only writes that down for `npm run measure:start`.
 - F7 shows the frame rate graph (`src/renderer/src/dm/FrameRate.tsx`) above the Send box, of the frames `paceFrames` keeps for 30 seconds. It is
   a gauge, not a panel: it is not in `PANELS`, and clicks go through it.
 - Theme applied from settings (`applyTheme`).
