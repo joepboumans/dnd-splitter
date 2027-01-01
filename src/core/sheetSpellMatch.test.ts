@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { spellCatalogue } from './areaEffects'
+import { placeableSpells, spellCatalogue } from './areaEffects'
 import type { Spell } from './library'
 import { matchingSpell } from './sheetSpellMatch'
 
@@ -40,5 +40,13 @@ describe('the Spell a sheet spell is', () => {
     const newer = own('new', 'Fireball', { source: 'XPHB' })
     expect(matched('Fireball', 'fireball', [old, newer])).toBe('old')
     expect(matched('Fireball', 'fireball', [newer, old])).toBe('new')
+  })
+
+  it('has nothing to place when the Library’s has no area; another of its name that has one is placed (#488)', () => {
+    const toPlace = (library: Spell[]) => matchingSpell({ name: 'Fireball', key: 'fireball' }, placeableSpells(library))?.id ?? null
+    const noArea: Spell = { id: 'details', name: 'Fireball', range: '150 ft' }
+    expect(matched('Fireball', 'fireball', [noArea])).toBe('details')
+    expect(toPlace([noArea])).toBeNull()
+    expect(toPlace([noArea, own('mine', 'Fireball', { source: 'XPHB' })])).toBe('mine')
   })
 })

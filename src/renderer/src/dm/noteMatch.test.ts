@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryEntry } from '../../../core/libraryRefs'
-import { firstHits, fuzzyScore, headingsOf, hitKind, searchNotes } from './noteMatch'
+import { firstHits, fuzzyScore, headingsOf, hitKind, placeableOf, searchNotes } from './noteMatch'
 
 describe('fuzzyScore', () => {
   it('matches the query letters in order, ignoring case, and rejects the rest', () => {
@@ -99,5 +99,20 @@ describe('firstHits', () => {
     const hits = Array.from({ length: 53 }, (_, i) => ({ path: `${i}.md` }))
     expect(firstHits(hits)).toEqual({ shown: hits.slice(0, 50), more: 3 })
     expect(firstHits(hits.slice(0, 2))).toEqual({ shown: hits.slice(0, 2), more: 0 })
+  })
+})
+
+describe('what Search all can place (#343)', () => {
+  const spell = (changes: object): LibraryEntry => ({ kind: 'Spell', id: 'x', name: 'X', spell: { id: 'x', name: 'X', kind: 'library', ...changes } })
+
+  it('is a Spell with an area, and not one without (#488)', () => {
+    const withArea = spell({ shape: 'cone', size: 15 })
+    expect(placeableOf({ entry: withArea })).toBe(withArea)
+    expect(placeableOf({ entry: spell({ range: 'Touch' }) })).toBeNull()
+  })
+
+  it('is no Note and no Condition', () => {
+    expect(placeableOf({ path: 'Inn.md' })).toBeNull()
+    expect(placeableOf({ entry: { kind: 'Condition', id: 'prone', name: 'Prone', custom: false } })).toBeNull()
   })
 })

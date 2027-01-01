@@ -17,7 +17,7 @@ import {
   XP_BY_CR,
   type Spell,
 } from '../library'
-import type { AreaShape } from '../areaEffects'
+import { hasArea, type AreaShape } from '../areaEffects'
 import { lineWidthNote, spellAreaFromText, spellAreaWords, spellDuration, spellFromFacts } from '../spellImport'
 import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
 
@@ -689,7 +689,7 @@ function exportMonster(s: StatBlock, notes: ConverterExport['notes']): Json {
   return monster
 }
 
-const SHAPE_TAGS: Record<Spell['shape'], string> = { sphere: 'S', cone: 'N', line: 'L', cube: 'C', cylinder: 'Y' }
+const SHAPE_TAGS: Record<AreaShape, string> = { sphere: 'S', cone: 'N', line: 'L', cube: 'C', cylinder: 'Y' }
 
 /** A Spell's duration as a 5etools `duration` list; one that is no span of time 5etools knows is "special". */
 function exportDuration(spell: Spell): Json[] {
@@ -706,21 +706,23 @@ function exportDuration(spell: Spell): Json[] {
 /**
  * A Spell as a 5etools spell (ADR-0028): its shape in `areaTags`; a cone's or line's size in a self-centred `range`,
  * while a sphere, cube or cylinder, centred on a point, gets a special range and its area words ("20-foot-radius
- * sphere") as the first entry; its damage type in `damageInflict`; its text as `entries`. A Line's width has no field.
+ * sphere") as the first entry; its damage type in `damageInflict`; its text as `entries`. A Line's width has no field. A
+ * Spell without an area gets a special range too, and no `areaTags`.
  */
 function exportSpell(spell: Spell, notes: ConverterExport['notes']): Json {
-  const point = POINT_SHAPES.has(spell.shape)
+  const area = hasArea(spell) ? spell : null
+  const point = !area || POINT_SHAPES.has(area.shape)
   const out: Json = {
     name: spell.name,
     source: EXPORT_SOURCE,
     range: point ? { type: 'special' } : { type: spell.shape, distance: { type: 'feet', amount: spell.size } },
-    areaTags: [SHAPE_TAGS[spell.shape]],
   }
+  if (area) out.areaTags = [SHAPE_TAGS[area.shape]]
   if (spell.damageType) out.damageInflict = [spell.damageType]
   out.duration = exportDuration(spell)
   if (exportDuration(spell)[0]!.type === 'special' && spell.duration && !/^special$/i.test(spell.duration))
     notes.push({ label: spell.name, message: `5etools cannot hold its duration "${spell.duration}", so it is written as special` })
-  out.entries = [...(point ? [spellAreaWords(spell)] : []), ...(spell.text ? spell.text.split('\n') : [])]
+  out.entries = [...(area && point ? [spellAreaWords(area)] : []), ...(spell.text ? spell.text.split('\n') : [])]
   const widthNote = lineWidthNote(spell, '5etools')
   if (widthNote) notes.push({ label: spell.name, message: widthNote })
   return out

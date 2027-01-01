@@ -141,6 +141,16 @@ describe('the search and filters of the Vault', () => {
     expect(topSpell(beasts, { ...FIND_ALL, recent: ['Web'] })?.name).toBe('Web')
     expect(topSpell(beasts, { ...FIND_ALL, query: 'xyzzy' })).toBeNull()
   })
+
+  it('a Spell without an area is listed and found as any other, and Enter on it places nothing, not the one under it (#488)', () => {
+    const sparks = { id: 'sparks', name: 'Spark Bolt', level: 0, range: '120 ft', damageType: 'fire' as const }
+    const burst = { id: 'burst', name: 'Spark Bolt Burst', shape: 'sphere' as const, size: 10 }
+    const all = libraryEntries({ statBlocks: [], spells: [sparks, burst], lairActions: [], customConditions: [] })
+    const find = { ...FIND_ALL, query: 'spark bolt' }
+    expect(vaultGroups(all, 'Spell', find)[0].rows.map((r) => [r.title, r.about])).toEqual([['Spark Bolt', 'No area · fire'], ['Spark Bolt Burst', 'Sphere · 10 ft radius']])
+    expect(topSpell(all, find)).toBeNull()
+    expect(topSpell(all, { ...find, query: 'burst' })?.name).toBe('Spark Bolt Burst')
+  })
 })
 
 describe('the Notes a search of the Vault finds', () => {

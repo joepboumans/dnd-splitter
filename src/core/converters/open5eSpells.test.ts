@@ -161,4 +161,9 @@ describe('Open5e Spell import (#124)', () => {
       },
     ])
   })
+
+  it('writes a Spell without an area with no shape or size (#488)', () => {
+    const [record] = JSON.parse(open5e.exportFile([], [{ id: 'bolt', name: 'Spark Bolt', damageType: 'fire' }]).text).results
+    expect(record).toMatchObject({ name: 'Spark Bolt', shape_type: null, shape_size: null, shape_size_unit: null, damage_types: ['fire'] })
+  })
 })

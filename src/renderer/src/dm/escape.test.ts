@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { areaEffectOfSpell, spellCatalogue } from '../../../core/areaEffects'
+import { areaEffectOfSpell, placeableSpells } from '../../../core/areaEffects'
 import { afterEscape, escapeCloses, escapeTakenBy } from './escape'
 import { emptySelection, selectAreas, selectMarker, selectPc, selectRuler, selectToken } from './selectTool'
 import { pickSpell } from './spellSearch'
 
 describe('Esc', () => {
-  const fireball = spellCatalogue().find((s) => s.name === 'Fireball')!
+  const fireball = placeableSpells().find((s) => s.name === 'Fireball')!
   const caster = selectToken('token-mage')
 
   it('goes back to the Effect Marker tool while placing a Spell picked in the Spell search, keeping the caster selected', () => {

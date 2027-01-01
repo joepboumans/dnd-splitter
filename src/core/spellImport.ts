@@ -1,7 +1,7 @@
 // Importing and exporting Spells (ADR-0028): what every converter shares when it turns a format's spell into a
 // Library Spell and back. The area comes from the format's fields where it has any, else from the spell's text; a spell
 // with no area after both is no Spell. Pure.
-import { areaFromText, damageTypeIn, isDamageType, type AreaShape, type DamageType } from './areaEffects'
+import { areaFromText, damageTypeIn, isDamageType, type AreaShape, type DamageType, type SpellArea, type WithArea } from './areaEffects'
 import { capitalise } from './library'
 import type { SpellFields } from './spellDraft'
 
@@ -56,7 +56,7 @@ function widthInText(text: string): number | undefined {
  * The Library Spell a format's spell makes, or null when it has no area (ADR-0028): shape and size from the fields,
  * else from the text; a Line's width from the text, else 5 ft; the damage type from the fields, else the text.
  */
-export function spellFromFacts(facts: SpellFacts): SpellFields | null {
+export function spellFromFacts(facts: SpellFacts): WithArea<SpellFields> | null {
   const text = facts.text?.trim() || undefined
   const area = facts.area ?? (text ? spellAreaFromText(text, facts.shapeHint) : null)
   if (!area || !Number.isInteger(area.size) || area.size <= 0) return null
@@ -95,7 +95,7 @@ export function spellDuration(duration: string, concentration: boolean): string 
 }
 
 /** A Spell's area as a spell's text words it, such as "20-foot-radius sphere" or "100-foot line that is 5 feet wide". */
-export function spellAreaWords(spell: Pick<SpellFields, 'shape' | 'size' | 'width'>): string {
+export function spellAreaWords(spell: SpellArea): string {
   switch (spell.shape) {
     case 'sphere':
     case 'cylinder':

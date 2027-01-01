@@ -12,6 +12,7 @@ import type { FloatRect } from '../../../shared/floatRect'
 import { VAULT_FIRST } from './freeArea'
 import { MARGIN } from './hotbarPlace'
 import { dirOf, shownName } from './noteFiles'
+import { isPlaceable, type PlaceableEntry } from './noteMatch'
 import { spellSummary } from './spellSearch'
 import { SIZE_NAMES } from './StatBlockView'
 
@@ -192,10 +193,10 @@ export function shownRows<T>(groups: readonly { rows: readonly T[] }[], short: b
   return groups.map(({ rows }) => (short && several && rows.length > FEW + 1 ? rows.slice(0, FEW) : rows))
 }
 
-/** The Spell that Enter in the Spell search places: the first it lists. */
-export function topSpell(entries: readonly LibraryEntry[], find: VaultFind) {
+/** The Spell that Enter in the Spell search places: the first it lists; null when that has no area. */
+export function topSpell(entries: readonly LibraryEntry[], find: VaultFind): PlaceableEntry | null {
   const top = found(entries, 'Spell', find)[0]
-  return top?.kind === 'Spell' ? top : null
+  return top && isPlaceable(top) ? top : null
 }
 
 /** A Stat Block with lair actions of its own: the Lair section lists it too, to add those to the Lair (ADR-0031). */

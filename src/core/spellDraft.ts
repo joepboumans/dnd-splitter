@@ -2,7 +2,7 @@
  * The Spell editor's form (ADR-0022): every field as the text the DM types, turned into a Spell through the same
  * checks as loading the Library, so invalid input is flagged before it is saved.
  */
-import type { AreaShape, DamageType } from './areaEffects'
+import { hasArea, type AreaShape, type DamageType } from './areaEffects'
 import { validateSpell, type Spell } from './library'
 import { PUT_BACK, type MarkerTexture, type PutBackToDefault } from './markerTexture'
 
@@ -13,12 +13,17 @@ export type EditedSpellFields = Omit<SpellFields, 'texture'> & { texture?: Marke
 
 export interface SpellDraft {
   name: string
-  shape: AreaShape
+  /** '' for no area (ADR-0041); the size and width then don't count. */
+  shape: AreaShape | ''
   size: string
   /** Only used for a line. */
   width: string
   /** '' for no damage type. */
   damageType: DamageType | ''
+  level: string
+  castingTime: string
+  range: string
+  save: string
   duration: string
   concentration: boolean
   text: string
@@ -29,16 +34,18 @@ export interface SpellDraft {
 }
 
 export function blankSpellDraft(): SpellDraft {
-  return { name: '', shape: 'sphere', size: '', width: '', damageType: '', duration: '', concentration: false, text: '', source: '', texture: null }
+  return { name: '', shape: 'sphere', size: '', width: '', damageType: '', level: '', castingTime: '', range: '', save: '', duration: '', concentration: false, text: '', source: '', texture: null }
 }
 
 export function draftFromSpell(spell: SpellFields): SpellDraft {
   return {
     name: spell.name,
-    shape: spell.shape,
-    size: String(spell.size),
-    width: spell.width === undefined ? '' : String(spell.width),
+    ...(hasArea(spell) ? { shape: spell.shape, size: String(spell.size), width: String(spell.width ?? '') } : { shape: '', size: '', width: '' }),
     damageType: spell.damageType ?? '',
+    level: String(spell.level ?? ''),
+    castingTime: spell.castingTime ?? '',
+    range: spell.range ?? '',
+    save: spell.save ?? '',
     duration: spell.duration ?? '',
     concentration: spell.concentration === true,
     text: spell.text ?? '',
@@ -54,10 +61,12 @@ export type SpellDraftResult = { ok: true; spell: SpellFields } | { ok: false; e
 
 /** The Spell the form describes, or the first thing wrong with it. Blank optional fields are left out. */
 export function spellFromDraft(draft: SpellDraft): SpellDraftResult {
-  const entry: Record<string, unknown> = { id: 'draft', name: draft.name.trim(), shape: draft.shape, size: wholeNumberOrText(draft.size) }
+  const entry: Record<string, unknown> = { id: 'draft', name: draft.name.trim() }
+  if (draft.shape) Object.assign(entry, { shape: draft.shape, size: wholeNumberOrText(draft.size) })
   if (draft.shape === 'line' && draft.width.trim()) entry.width = wholeNumberOrText(draft.width)
   if (draft.damageType) entry.damageType = draft.damageType
-  if (draft.duration.trim()) entry.duration = draft.duration.trim()
+  if (draft.level.trim()) entry.level = wholeNumberOrText(draft.level)
+  for (const key of ['castingTime', 'range', 'save', 'duration'] as const) if (draft[key].trim()) entry[key] = draft[key].trim()
   if (draft.concentration) entry.concentration = true
   if (draft.text.trim()) entry.text = draft.text.trim()
   if (draft.source.trim()) entry.source = draft.source.trim()

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { areaEffectOfSpell, areaEffectsOf, markerFromAreaEffect, placeAreaEffect } from './areaEffects'
+import { areaEffectOfSpell, areaEffectsOf, markerFromAreaEffect, placeAreaEffect, type WithArea } from './areaEffects'
 import type { Spell, StatBlock } from './library'
 import { Session } from './session'
 import { fakePng } from './testing'
 
 const goblin: StatBlock = { id: 'goblin', name: 'Goblin', size: 'small', ac: 15, hp: 30, speed: '30 ft.', abilities: { str: 8, dex: 14, con: 10, int: 10, wis: 8, cha: 8 } }
 
-const web: Spell = { id: 'web', name: 'Web', shape: 'cube', size: 20, duration: 'Up to 1 hour', concentration: true }
-const fogCloud: Spell = { id: 'fog', name: 'Fog Cloud', shape: 'sphere', size: 20, duration: 'Up to 1 minute', concentration: true }
-const fireball: Spell = { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire' }
+const web: WithArea<Spell> = { id: 'web', name: 'Web', shape: 'cube', size: 20, duration: 'Up to 1 hour', concentration: true }
+const fogCloud: WithArea<Spell> = { id: 'fog', name: 'Fog Cloud', shape: 'sphere', size: 20, duration: 'Up to 1 minute', concentration: true }
+const fireball: WithArea<Spell> = { id: 'fireball', name: 'Fireball', shape: 'sphere', size: 20, damageType: 'fire' }
 
 /** A Session with Goblins 1 and 2 (rolling 15 and 10) on a revealed Map; in Combat, Goblin 1's turn, unless `combat` is false. */
 function fight(combat = true) {
@@ -25,7 +25,7 @@ function fight(combat = true) {
 }
 
 /** Places a Spell cast by `casterTokenId` (or by nobody), as the Spell search and a click on the Map do. */
-function place(session: Session, spell: Spell, casterTokenId: string | null) {
+function place(session: Session, spell: WithArea<Spell>, casterTokenId: string | null) {
   const area = areaEffectOfSpell(spell)
   const caster = session.dmModel().tokens.find((t) => t.id === casterTokenId) ?? null
   const placement = placeAreaEffect(area, { x: 600, y: 600 }, caster, session.dmModel().calibration)
@@ -58,7 +58,7 @@ describe('placing a concentration Spell', () => {
   it('from a Stat Block’s place button that names a Library Spell marks the Token’s Combatant', () => {
     const { session, goblin2 } = fight()
     const spellcasting = { name: 'Spellcasting', text: 'The goblin casts one of the following spells: 1/day: stinking mist' }
-    const stinkingMist: Spell = { id: 'mist', name: 'Stinking Mist', shape: 'sphere', size: 15, duration: 'Up to 3 rounds', concentration: true }
+    const stinkingMist: WithArea<Spell> = { id: 'mist', name: 'Stinking Mist', shape: 'sphere', size: 15, duration: 'Up to 3 rounds', concentration: true }
     const area = areaEffectsOf(spellcasting, [stinkingMist])[0]
     const caster = session.dmModel().tokens.find((t) => t.id === goblin2)!
     const placement = placeAreaEffect(area, { x: 600, y: 600 }, caster, session.dmModel().calibration)

@@ -21,6 +21,7 @@ import {
   XP_BY_CR,
   type Spell,
 } from '../library'
+import { hasArea } from '../areaEffects'
 import { spellAreaWords, spellDuration, spellFromFacts } from '../spellImport'
 import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
 
@@ -245,9 +246,9 @@ function recordsIn(root: unknown): { creatures: unknown[]; spells: unknown[] } |
   return { creatures: byKey(CREATURE_KEY), spells: byKey(SPELL_KEY) }
 }
 
-/** The area line an export writes first in a spell's Description, such as "20-foot-radius sphere, fire damage". */
+/** The area line an export writes first in a spell's Description, such as "20-foot-radius sphere, fire damage"; only the damage of a Spell without an area. */
 function areaLine(spell: Pick<Spell, 'shape' | 'size' | 'width' | 'damageType'>): string {
-  return [spellAreaWords(spell), spell.damageType && `${spell.damageType} damage`].filter(Boolean).join(', ')
+  return [hasArea(spell) && spellAreaWords(spell), spell.damageType && `${spell.damageType} damage`].filter(Boolean).join(', ')
 }
 
 /**

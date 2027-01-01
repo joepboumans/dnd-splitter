@@ -21,7 +21,7 @@ import {
   XP_BY_CR,
   type Spell,
 } from '../library'
-import { AREA_SHAPES, type AreaShape } from '../areaEffects'
+import { AREA_SHAPES, hasArea, type AreaShape } from '../areaEffects'
 import { lineWidthNote, spellDuration, spellFromFacts } from '../spellImport'
 import { NO_AREA, type ConvertedEntry, type ConverterExport, type ConverterImport, type LibraryConverter } from './converter'
 
@@ -495,9 +495,9 @@ function exportSpell(spell: Spell, notes: ConverterExport['notes']): Json {
     casting_time: '',
     duration: (spell.concentration ? duration.replace(/^up to\s+/i, '') : duration).toLowerCase(),
     concentration: spell.concentration === true,
-    shape_type: spell.shape,
-    shape_size: spell.size,
-    shape_size_unit: 'feet',
+    shape_type: spell.shape ?? null,
+    shape_size: spell.size ?? null,
+    shape_size_unit: hasArea(spell) ? 'feet' : null,
     damage_types: spell.damageType ? [spell.damageType] : [],
     document: { name: spell.source ?? '' },
   }

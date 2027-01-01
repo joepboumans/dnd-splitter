@@ -174,6 +174,11 @@ describe('5etools Spell import (#124)', () => {
     ])
   })
 
+  it('writes a Spell without an area with no area in its range, tags or entries (#488)', () => {
+    const exported = JSON.parse(fivetools.exportFile([], [{ id: 'bolt', name: 'Spark Bolt', damageType: 'fire', text: 'A mote of fire.' }]).text).spell[0]
+    expect(exported).toEqual({ name: 'Spark Bolt', source: 'DnDSplitter', range: { type: 'special' }, damageInflict: ['fire'], duration: [{ type: 'instant' }], entries: ['A mote of fire.'] })
+  })
+
   it('still refuses a file with neither a monster nor a spell list', () => {
     expect(fivetools.importFile(JSON.stringify({ item: [] })).ok).toBe(false)
   })
