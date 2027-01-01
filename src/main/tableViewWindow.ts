@@ -6,10 +6,11 @@ import { windowIcon } from './appIcon'
 import { decideTableDisplay } from './displays'
 import { loadPage, webPreferences } from './page'
 
-/** The window appears within 5 seconds, also when its Map can't be drawn: then what follows after this gets the rest. */
+/** The window appears within 5 seconds, also when its Map can't be drawn: what the page has after this long is handed over in the time left. */
 const LIMIT_MS = 4500
-/** How long the page gets to hand over the frame it has drawn. Some 10 ms is enough; on Wayland an invisible window never does. */
-const HAND_OVER_MS = 300
+const LIMIT_HAND_OVER_MS = 400
+/** How long the page gets to hand over what it has drawn. Some 50 ms is enough with a graphics card; on Wayland an invisible window may never do so. */
+const HAND_OVER_MS = 1500
 
 /** What the Table View window asks of the rest of main. */
 interface Main {
@@ -66,7 +67,7 @@ export class TableViewWindow {
     const { opened } = this
     // A page that is going: nothing more to tell.
     if (opened?.win.webContents !== page) return true
-    if (!opened.visible && model === this.models) await handOver(opened.win)
+    if (!opened.visible && model === this.models) await handOver(opened.win, HAND_OVER_MS)
     // Sent meanwhile, it is not in that picture.
     if (!opened.visible && model !== this.models) return false
     this.appear(opened)
@@ -138,7 +139,7 @@ export class TableViewWindow {
       show: false,
       webPreferences: webPreferences(),
     })
-    const opened: Opened = { win, display, visible: false, limit: setTimeout(() => void handOver(win).then(() => this.appear(opened)), LIMIT_MS) }
+    const opened: Opened = { win, display, visible: false, limit: setTimeout(() => void handOver(win, LIMIT_HAND_OVER_MS).then(() => this.appear(opened)), LIMIT_MS) }
     if (display) {
       // Fullscreen on the Table Display, players never close it; the DM hides it from the DM View.
       win.on('close', (event) => {
@@ -201,10 +202,17 @@ export class TableViewWindow {
 }
 
 /**
- * Has the page of an invisible window hand over what it has drawn, as that is what the window appears with. By itself it does so once a
- * second, after its first few frames; taking a picture, of one pixel, has it done at once.
+ * Has the page of an invisible window hand over what it has drawn, as that is what the window appears with. By itself it begins a frame once
+ * a second, after its first few. Taking a picture, of one pixel, has it begin one at once, but is still of the one before. So this takes
+ * pictures until the page begins its third frame: by then the first is handed over, and the last picture was of it.
  */
-async function handOver(win: BrowserWindow) {
-  const picture = win.isDestroyed() ? null : win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 }).catch(() => {})
-  await Promise.race([picture, wait(HAND_OVER_MS)])
+async function handOver(win: BrowserWindow, limitMs: number) {
+  const third = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done()))))'
+  if (win.isDestroyed()) return
+  let over = false
+  const end = () => void (over = true)
+  const limit = wait(limitMs).then(end)
+  win.webContents.executeJavaScript(third).then(end, end)
+  // The DM can hide it meanwhile.
+  while (!over && !win.isDestroyed()) await Promise.race([limit, win.webContents.capturePage({ x: 0, y: 0, width: 1, height: 1 }).catch(end)])
 }
