@@ -283,11 +283,13 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
     if (e.defaultPrevented || nodes.some((n) => n.dragging || n.resizing)) return
     // No button: it was a key.
     const byKeys = e.button < 0
-    const on = (e.target as HTMLElement).closest('.react-flow__node-card, .react-flow') as HTMLElement | null
-    if (!byKeys && !on) return
+    const at = e.target as HTMLElement
+    if (!byKeys && !at.closest('.react-flow')) return
     setTool(SELECT)
+    const id = at.closest<HTMLElement>('.react-flow__node-card')?.dataset.id
     const were = picked.map((n) => n.id)
-    const ids = byKeys || (on!.dataset.id && were.includes(on!.dataset.id)) ? were : on!.dataset.id ? [on!.dataset.id] : []
+    // Of one of those that are picked it is about them all.
+    const ids = byKeys || were.includes(id!) ? were : id ? [id] : []
     pick(ids)
     const spot = byKeys ? inSight() : spotOf(e)
     const cards = board.cards.filter((c) => ids.includes(c.id))
@@ -348,119 +350,117 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
     sizeNames()
   }
   return (
-    <div
-      ref={host}
-      className={`board-canvas${far ? ' far' : ''}${followed ? ' following' : ''}${tool === SELECT ? '' : ' with-tool'}`}
-      // React Flow keeps a press with Shift, which draws a box, from giving the window the keyboard.
-      onPointerDownCapture={(e) => e.shiftKey && giveKeyboard()}
-      // Over the text of a picked card the wheel scrolls that, where there is more of it than shows; with Ctrl it always zooms.
-      onWheelCapture={(e) => {
-        const text = (e.target as HTMLElement).closest('.react-flow__node.selected .board-text, .board-typing .item-window-body')
-        if (!e.ctrlKey && text && text.scrollHeight > text.clientHeight) e.stopPropagation()
-      }}
-      // With a tool in hand a click anywhere on the board is that tool's, on a card and the links in it too.
-      onClickCapture={(e) => {
-        const its = !!tool.use && !!(e.target as HTMLElement).closest('.react-flow')
-        if (e.detail < 2) byTool.current = its
-        if (!its) return
-        e.preventDefault()
-        e.stopPropagation()
-        setTool(SELECT)
-        pick([])
-        giveKeyboard()
-        tool.use!(spotOf(e), kit)
-      }}
-      onDoubleClick={(e) => {
-        const on = e.target as HTMLElement
-        // A name or a link has opened what it names.
-        if (byTool.current || on.closest('button, a, .board-typing')) return
-        const id = on.closest<HTMLElement>('.react-flow__node')?.dataset.id
-        if (id) typeIn(board.cards.find((c) => c.id === id)!)
-        else if (on.matches('.react-flow__pane')) typeIn(kit.newCard({ type: 'text', text: '' }, spotOf(e)))
-      }}
-      onDragOver={(e) => {
-        if (!dropped) return
-        e.preventDefault()
-        // Or the Map, which the window floats over, would take it too.
-        e.stopPropagation()
-        e.dataTransfer.dropEffect = 'move'
-      }}
-      onDrop={(e) => {
-        if (!dropped) return
-        e.preventDefault()
-        e.stopPropagation()
-        kit.add({ type: 'file', path: dropped }, spotOf(e))
-        // From the Vault's tree, whose own Undo would take the next Ctrl+Z.
-        giveKeyboard()
-      }}
-    >
-      {edge(first, board.cards[0])}
-      <ReactFlow
-        id={id}
-        nodes={drawnNodes}
-        edges={drawnLines}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        onNodesChange={onNodesChange}
-        // What is out of view isn't drawn. Each card and Frame says where its lines leave it (`boardNodes.ts`), for the lines to one that isn't.
-        onlyRenderVisibleElements
-        // A side is where a line starts as well as where one ends.
-        connectionMode={ConnectionMode.Loose}
-        zIndexMode="manual"
-        fitView={!start}
-        defaultViewport={start && { x: -start.x * start.zoom, y: -start.y * start.zoom, zoom: start.zoom }}
-        fitViewOptions={SHOW_ALL}
-        minZoom={0.1}
-        maxZoom={2}
-        zoomOnDoubleClick={false}
-        onMoveStart={() => setMoving(true)}
-        onMoveEnd={() => {
-          setMoving(false)
-          const { width, height, transform: [x, y, zoom] } = viewportStore.getState()
-          // In hundredths: working it out again gives the same spot, so a board that only got another size is not moved.
-          const spot = (size: number, from: number) => Math.round(((size / 2 - from) / zoom) * 100) / 100
-          onView({ x: spot(width, x), y: spot(height, y), zoom })
+    <KitContext.Provider value={kit}>
+      <div
+        ref={host}
+        className={`board-canvas${far ? ' far' : ''}${followed ? ' following' : ''}${tool === SELECT ? '' : ' with-tool'}`}
+        // React Flow keeps a press with Shift, which draws a box, from giving the window the keyboard.
+        onPointerDownCapture={(e) => e.shiftKey && giveKeyboard()}
+        // Over the text of a picked card the wheel scrolls that, where there is more of it than shows; with Ctrl it always zooms.
+        onWheelCapture={(e) => {
+          const text = (e.target as HTMLElement).closest('.react-flow__node.selected .board-text, .board-typing .item-window-body')
+          if (!e.ctrlKey && text && text.scrollHeight > text.clientHeight) e.stopPropagation()
         }}
-        // Less is a click with an unsteady hand.
-        nodeDragThreshold={3}
-        paneDragThreshold={3}
-        onNodeDragStop={(_e, _node, moved) => place(moved)}
-        // Of several that are picked React Flow would keep them all.
-        onNodeClick={(_e, { id }) => pick([id])}
-        selectionKeyCode="Shift"
-        selectionMode={SelectionMode.Partial}
-        nodesConnectable={false}
-        nodesFocusable={false}
-        edgesFocusable={false}
-        disableKeyboardA11y
-        // These would listen in the whole app.
-        deleteKeyCode={null}
-        multiSelectionKeyCode={null}
-        panActivationKeyCode={null}
-        zoomActivationKeyCode={null}
-        proOptions={{ hideAttribution: true }}
+        // With a tool in hand a click anywhere on the board is that tool's, on a card and the links in it too.
+        onClickCapture={(e) => {
+          const its = !!tool.use && !!(e.target as HTMLElement).closest('.react-flow')
+          if (e.detail < 2) byTool.current = its
+          if (!its) return
+          e.preventDefault()
+          e.stopPropagation()
+          setTool(SELECT)
+          pick([])
+          giveKeyboard()
+          tool.use!(spotOf(e), kit)
+        }}
+        onDoubleClick={(e) => {
+          const on = e.target as HTMLElement
+          // A name or a link has opened what it names.
+          if (byTool.current || on.closest('button, a, .board-typing')) return
+          const id = on.closest<HTMLElement>('.react-flow__node')?.dataset.id
+          if (id) typeIn(board.cards.find((c) => c.id === id)!)
+          else if (on.matches('.react-flow__pane')) typeIn(kit.newCard({ type: 'text', text: '' }, spotOf(e)))
+        }}
+        onDragOver={(e) => {
+          if (!dropped) return
+          e.preventDefault()
+          // Or the Map, which the window floats over, would take it too.
+          e.stopPropagation()
+          e.dataTransfer.dropEffect = 'move'
+        }}
+        onDrop={(e) => {
+          if (!dropped) return
+          e.preventDefault()
+          e.stopPropagation()
+          kit.add({ type: 'file', path: dropped }, spotOf(e))
+          // From the Vault's tree, whose own Undo would take the next Ctrl+Z.
+          giveKeyboard()
+        }}
       >
-        <Background gap={24} size={1.4} color="var(--line)" />
-      </ReactFlow>
-      {edge(last, board.cards.at(-1))}
-      <ToolColumn tool={tool} onTool={setTool} />
-      {whole && (
-        <WholeCard
-          key={whole.id}
-          card={whole}
-          onHeight={(height) => {
-            setWhole(null)
-            const place = { height: Math.max(ONLY_NAME_UNDER, height) }
-            if (!typing.place(whole.id, place)) changes.change((text) => placeCards(text, new Map([[whole.id, place]])))
+        {edge(first, board.cards[0])}
+        <ReactFlow
+          id={id}
+          nodes={drawnNodes}
+          edges={drawnLines}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onNodesChange={onNodesChange}
+          // What is out of view isn't drawn. Each card and Frame says where its lines leave it (`boardNodes.ts`), for the lines to one that isn't.
+          onlyRenderVisibleElements
+          // A side is where a line starts as well as where one ends.
+          connectionMode={ConnectionMode.Loose}
+          zIndexMode="manual"
+          fitView={!start}
+          defaultViewport={start && { x: -start.x * start.zoom, y: -start.y * start.zoom, zoom: start.zoom }}
+          fitViewOptions={SHOW_ALL}
+          minZoom={0.1}
+          maxZoom={2}
+          zoomOnDoubleClick={false}
+          onMoveStart={() => setMoving(true)}
+          onMoveEnd={() => {
+            setMoving(false)
+            const { width, height, transform: [x, y, zoom] } = viewportStore.getState()
+            // In hundredths: working it out again gives the same spot, so a board that only got another size is not moved.
+            const spot = (size: number, from: number) => Math.round(((size / 2 - from) / zoom) * 100) / 100
+            onView({ x: spot(width, x), y: spot(height, y), zoom })
           }}
-        />
-      )}
-      {menu && (
-        <KitContext.Provider value={kit}>
-          <BoardMenu menu={menu} onClose={() => setMenu(null)} giveKeyboard={giveKeyboard} />
-        </KitContext.Provider>
-      )}
-    </div>
+          // Less is a click with an unsteady hand.
+          nodeDragThreshold={3}
+          paneDragThreshold={3}
+          onNodeDragStop={(_e, _node, moved) => place(moved)}
+          // Of several that are picked React Flow would keep them all.
+          onNodeClick={(_e, { id }) => pick([id])}
+          selectionKeyCode="Shift"
+          selectionMode={SelectionMode.Partial}
+          nodesConnectable={false}
+          nodesFocusable={false}
+          edgesFocusable={false}
+          disableKeyboardA11y
+          // These would listen in the whole app.
+          deleteKeyCode={null}
+          multiSelectionKeyCode={null}
+          panActivationKeyCode={null}
+          zoomActivationKeyCode={null}
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background gap={24} size={1.4} color="var(--line)" />
+        </ReactFlow>
+        {edge(last, board.cards.at(-1))}
+        <ToolColumn tool={tool} onTool={setTool} />
+        {whole && (
+          <WholeCard
+            key={whole.id}
+            card={whole}
+            onHeight={(height) => {
+              setWhole(null)
+              const place = { height: Math.max(ONLY_NAME_UNDER, height) }
+              if (!typing.place(whole.id, place)) changes.change((text) => placeCards(text, new Map([[whole.id, place]])))
+            }}
+          />
+        )}
+        {menu && <BoardMenu menu={menu} onClose={() => setMenu(null)} giveKeyboard={giveKeyboard} />}
+      </div>
+    </KitContext.Provider>
   )
 }
 

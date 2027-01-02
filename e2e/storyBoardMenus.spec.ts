@@ -399,3 +399,102 @@ for (const zoom of [1, 0.3])
         await expect.poll(() => fileOf(folder, SIZES)).toBe(sizes())
       }
     }))
+
+test('the menu of the card the DM types in leaves the typing as it is, and what it does goes with what is typed (#527)', () =>
+  withBoards({ ...SALT_ROAD_NOTES, 'Story/Doors.md': 'Before.\n\n| Door | Leads to |\n| --- | --- |\n| North | Cave |\n\nEnd.\n', [KINDS]: canvas([noteCard('ferry', 'Story/Lamp Keepers.md', [0, 0, 260, 120]), noteCard('doors', 'Story/Doors.md', [300, 0, 260, 220])]) }, BIG, async (dm, folder) => {
+    const win = await openBoard(dm, KINDS)
+    await closeVault(dm)
+    const card = boardCard(win, 'Lamp Keepers')
+    await zoomTo(dm, win, 1, card)
+    const editor = typedText(win)
+    const menu = cardMenu(dm)
+    const note = () => fileOf(folder, 'Story/Lamp Keepers.md')
+    const board = fileOf(folder, KINDS)
+    const type = async (text: string) => {
+      const at = await lowIn(card)
+      await dm.mouse.dblclick(at.x, at.y - 10)
+      await expect(editor).toBeFocused()
+      await dm.keyboard.press('Control+End')
+      await dm.keyboard.type(text)
+    }
+
+    await type('One.')
+    // In its text, beside its name, and with the keys: each time the typing just goes on.
+    const open = [
+      async () => rightClick(dm, await lowIn(card)),
+      async () => box(card).then((b) => rightClick(dm, { x: right(b) - 40, y: b.y + 14 })),
+      async () => dm.keyboard.press('Shift+F10'),
+    ]
+    for (const [i, openIt] of open.entries()) {
+      await openIt()
+      await expect(menu).toBeVisible()
+      await looksLikeAMenu(dm, menu)
+      await expect(editor).toHaveCount(1)
+      expect(note()).toBe('Keep the lamps lit.\n')
+      await dm.keyboard.press('Escape')
+      await expect(menu).toHaveCount(0)
+      await expect(editor).toBeFocused()
+      await dm.keyboard.press('Control+End')
+      await dm.keyboard.type(` ${i}.`)
+    }
+    await expect(editor).toContainText('One. 0. 1. 2.')
+    await rightClick(dm, await lowIn(card))
+    await shot(dm, 'menu-while-typing')
+
+    // As tall as the text with what is typed, which goes on.
+    await dm.keyboard.press('Escape')
+    await dm.keyboard.type(`\n\n${'A long line of more about them. '.repeat(12)}`)
+    await rightClick(dm, await lowIn(card))
+    await entry(menu, WHOLE).click()
+    await expect.poll(async () => (await box(card)).height).toBeGreaterThan(200)
+    await expect(editor).toBeFocused()
+    expect(note()).toContain('more about them')
+    await dm.keyboard.press('Control+End')
+    await dm.keyboard.type('Last.')
+    await expect(editor).toContainText('Last.')
+
+    // The others end it, and save it first.
+    await rightClick(dm, await lowIn(card))
+    await entry(menu, NAME).click()
+    await expect(editor).toHaveCount(0)
+    await expect.poll(() => nodesOf(fileOf(folder, KINDS))[0].height).toBe(48)
+    await expect.poll(note).toContain('Last.')
+    // The board's own steps, one for each size.
+    await dm.keyboard.press('Control+z')
+    await dm.keyboard.press('Control+z')
+    await expect.poll(() => fileOf(folder, KINDS)).toBe(board)
+    await type(' And in its window.')
+    await rightClick(dm, await lowIn(card))
+    await entry(menu, OPEN).click()
+    await expect(noteWindow(dm, 'Lamp Keepers')).toContainText('And in its window.')
+    await expect(editor).toHaveCount(0)
+    expect(note()).toContain('And in its window.')
+    await noteWindow(dm, 'Lamp Keepers').getByRole('button', { name: 'Close' }).click()
+
+    // A table in the text has a menu of its own.
+    const doors = boardCard(win, 'Doors')
+    const at = await lowIn(doors)
+    await dm.mouse.dblclick(at.x, at.y)
+    await expect(editor).toBeFocused()
+    await editor.locator('.cm-note-table').getByRole('cell').first().click({ button: 'right' })
+    await expect(dm.locator('.note-table-menu')).toBeVisible()
+    await expect(menu).toHaveCount(0)
+    await dm.keyboard.press('Escape')
+    // A right-click on another card ends it, as any press there does, and is about that card.
+    await rightClick(dm, await lowIn(card))
+    await expect(editor).toHaveCount(0)
+    await expect(menu).toBeVisible()
+    await expect(picked(win).getByRole('article')).toHaveAttribute('aria-label', 'Lamp Keepers')
+    await dm.keyboard.press('Escape')
+
+    // A new card that is not on the board yet, with something typed in it: taken off it is not there either.
+    const area = await box(canvasOf(win))
+    await dm.mouse.dblclick(area.x + 300, bottom(area) - 100)
+    await expect(editor).toBeFocused()
+    await dm.keyboard.type('Never mind')
+    await rightClick(dm, { x: area.x + 300, y: bottom(area) - 100 })
+    await entry(menu, OFF).click()
+    await expect(editor).toHaveCount(0)
+    await expect(boardCard(win, 'Text')).toHaveCount(0)
+    await expect.poll(() => fileOf(folder, KINDS)).toBe(board)
+  }))

@@ -4,7 +4,7 @@ import { useBoard } from './boardHost'
 import type { Typing } from './cardTyping'
 
 /** What belongs to the editor or its card and is drawn outside it. */
-const ITS_OWN = '.cm-tooltip, .note-table-menu, .react-flow__resize-control'
+const ITS_OWN = '.cm-tooltip, .note-table-menu, .board-menu[role=menu], .react-flow__resize-control'
 
 /** Presses keys again that came before the editor was there: a letter is typed in it, any other goes to what has the keyboard by then. */
 // shortcut: a Ctrl+V among them pastes nothing, which no page may do by itself; read the clipboard once a DM is that quick.
@@ -27,12 +27,14 @@ export function TypeInCard({ typed: { card, loads, early } }: { typed: Typing })
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // Some presses don't take the keyboard along, such as one with Shift on the board. Once it is elsewhere a press is no reason to try again what could not be saved.
-    const onPress = ({ target }: PointerEvent) => {
+    const onPress = (e: PointerEvent) => {
       const its = (el: Element | null) => box.current!.contains(el) || !!el?.closest(ITS_OWN)
-      if (!its(target as Element) && its(document.activeElement)) void typing.stop()
+      if (!its(e.target as Element) && !forMenu(e) && its(document.activeElement)) void typing.stop()
     }
-    // The editor's lists and menu, which hang outside the card, and the card's corners leave it the keyboard.
-    const keep = (e: MouseEvent) => (e.target as Element).closest(ITS_OWN) && e.preventDefault()
+    // The card's menu (#527) opens beside the editor too, and is no reason to stop typing.
+    const forMenu = (e: MouseEvent) => e.button === 2 && !box.current!.contains(e.target as Node) && box.current!.closest('.board-card')!.contains(e.target as Node)
+    // The editor's lists and menus, which hang outside the card, and the card's corners leave it the keyboard.
+    const keep = (e: MouseEvent) => ((e.target as Element).closest(ITS_OWN) || forMenu(e)) && e.preventDefault()
     window.addEventListener('pointerdown', onPress, true)
     window.addEventListener('mousedown', keep, true)
     return () => {
