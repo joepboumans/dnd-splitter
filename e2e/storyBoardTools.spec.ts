@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, cutOff, inside, onTopAt, right, themeColour, windowBox, type Box } from './boxes'
 import { closeVault, openNotes, redoButton, undoButton, vaultSearch } from './dmPanels'
-import { boardCard, boardEntry, boardFrame, canvas, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, typedText, withBoards, zoomOf, zoomTo } from './storyBoards'
+import { boardCard, boardEntry, boardFrame, canvas, openBoard, pressToMove, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, typedText, withBoards, zoomOf, zoomTo } from './storyBoards'
 
 // The tool column of a Story Board (#527): what each tool puts on the board, and where. Its right-click menus are in storyBoardMenus.spec.ts.
 
@@ -33,14 +33,14 @@ for (const [size, full] of [[BIG, false], [[1280, 800], false], [[1280, 800], tr
     withBoards(SALT_ROAD_NOTES, size, async (dm) => {
       const win = await openBoard(dm, SALT_ROAD)
       await closeVault(dm)
-      if (full) await win.getByRole('button', { name: 'Full screen' }).click()
+      if (full) await pressToMove(win.getByRole('button', { name: 'Full screen' }))
       const tools = column(win)
       const clear = async () => {
         const at = await box(tools)
         const shown = win.locator('.board-card, .board-frame, .board-frame-title, .board-name span, .board-line-text').filter({ visible: true })
         for (const other of await shown.all()) expect(apart(at, await box(other)), (await other.textContent())!).toBe(true)
       }
-      await showAll(win).click()
+      await pressToMove(showAll(win))
       await expect(canvasOf(win)).not.toHaveAttribute('data-moving')
       await clear()
       const [at, area] = [await box(tools), await box(canvasOf(win))]
@@ -162,7 +162,7 @@ test('from afar a card of the tool column comes at its full size to be typed in,
 
     // One that is half under the column comes clear of it too.
     const card = win.getByRole('article', { name: 'Ilse, harbour master', exact: true })
-    await showAll(win).click()
+    await pressToMove(showAll(win))
     await zoomTo(dm, win, 1, card)
     const b = await box(card)
     await dm.mouse.move(at.x + at.width / 2, at.y + 20)
@@ -261,7 +261,7 @@ test('the Note or image tool searches the names of Notes and images, shows their
 test('the search of the Note or image tool stays whole inside the DM View, also at its edge (#527)', () =>
   withBoards(SALT_ROAD_NOTES, [1280, 800], async (dm) => {
     const win = await openBoard(dm, SALT_ROAD)
-    await win.getByRole('button', { name: 'Full screen' }).click()
+    await pressToMove(win.getByRole('button', { name: 'Full screen' }))
     const area = await box(canvasOf(win))
     for (const [x, y] of [[right(area) - 12, bottom(area) - 12], [right(area) - 12, middle(area).y], [middle(area).x, bottom(area) - 12], [middle(area).x, area.y + 20]]) {
       await tool(win, 'Note or image').click()

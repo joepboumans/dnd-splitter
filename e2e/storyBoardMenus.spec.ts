@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, cutOff, inside, onTopAt, right, themeColour, windowBox, type Box } from './boxes'
 import { closeVault, noteWindow } from './dmPanels'
-import { boardCard, boardFrame, boardWindow, canvas, noteCard, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, textCard, typedText, webCard, withBoards, zoomTo } from './storyBoards'
+import { boardCard, boardFrame, boardWindow, canvas, noteCard, openBoard, pressToMove, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, textCard, typedText, webCard, withBoards, zoomTo } from './storyBoards'
 
 // The right-click menus of a Story Board (#527): of an empty spot and of its cards. What the tools ask is in storyBoardTools.spec.ts.
 
@@ -49,7 +49,7 @@ async function looksLikeAMenu(dm: Page, menu: Locator) {
 test('a right-click on an empty spot offers the tools right there, whole inside the DM View at every edge (#527)', () =>
   withBoards(SALT_ROAD_NOTES, [1280, 800], async (dm, folder) => {
     const win = await openBoard(dm, SALT_ROAD)
-    await win.getByRole('button', { name: 'Full screen' }).click()
+    await pressToMove(win.getByRole('button', { name: 'Full screen' }))
     const menu = spotMenu(dm)
     const spot = await emptySpot(win)
     await pickCard(dm, boardCard(win, 'Lamp Keepers'))

@@ -133,6 +133,8 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
 - **A window of another size**: `resizeDm` also waits until the DM View's panels are in place. Its page has the new width a moment before
   the frame that moves them, and a box measured in between is of a page nobody sees.
+- **Where a Story Board is**: Show all and Full screen move it in the frame after the press. Press them with `pressToMove` (`e2e/storyBoards.ts`), or a zoom or
+  place read right after is the old one. `openBoard` gives a board in its place.
 - **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window once players
   see it, with what was Sent (#514).
 - **An animation**: move the clock it follows instead of waiting it out, with `growthClock`, `textureClock`, `mistClock` and
@@ -179,10 +181,12 @@ Any other failure is real.
   past the bottom of the Item window's body instead of more than 120 above it; cause unknown
 - `vault.spec.ts`: "the Vault lists every item of each kind in its section…", once in the PR pipeline (#497), 24 of 24 on Windows: the Vault draws
   its list a moment after the section's button is pressed in, and the test waits only for the button, so it can read the list before
-- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", three times in the PR pipeline, 24 of 24 on Windows: a row was
-  1.16 px over its level's name instead of at most 1 (#497), and a level's name 1 px (#499) and 10 px (#501) over the end of the level above
-  it; the two are measured one after the other, cause unknown
+- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", four times in the PR pipeline (#497, #499, #501, #533): solved, and the app's
+  fault. A press on the corner that resizes a window also held down the arrow of the scrollbar under it, so the sheet scrolled 40 px or more while the test
+  measured a level's name and then its rows. Nothing overlapped. Now the corner only resizes: a new failure has another cause
 - `markerTextures.spec.ts`: "a colour repaints all of Cold…", once in the PR pipeline (#499), 10 of 10 on Windows: 28% of the crystals in the
   force colour were light on the Table View window instead of more than 35%; cause unknown
+- `storyBoardSaving.spec.ts`: "quitting the app saves what was just changed on a board…", 2 of 21 on four processor cores without a graphics card (#533): once the
+  click on "Leave without saving" failed because the app had closed before it was answered, once the test's 120 seconds were over, cause unknown
 - `sendBox.spec.ts`: "the Unsent Changes can be read in full by pointing at their count…", once in the PR pipeline (#501), 12 of 12 on Windows:
   the box with all Unsent Changes held its text, but was not on the screen for the 5 seconds after; cause unknown

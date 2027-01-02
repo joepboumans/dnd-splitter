@@ -6,7 +6,7 @@ import { bottom, box, inside, right, windowBox } from './boxes'
 import { closeVault, noteEntry, notesSection, openFile, openNotes, vaultWindow } from './dmPanels'
 import { resizeDm, withApp } from './electronApp'
 import { importMap, setFolder, withNotes } from './notesFolder'
-import { boardCard, boardWindow, canvas, noteCard, openBoard, textCard, typedText, withBoards } from './storyBoards'
+import { boardCard, boardWindow, canvas, noteCard, openBoard, pressToMove, textCard, typedText, withBoards } from './storyBoards'
 
 // What the DM types on a Story Board's cards never gets lost (#526): each test reads the files on disk. Typing itself is in storyBoardTyping.spec.ts.
 
@@ -310,7 +310,7 @@ for (const [name, typed, saved] of [
     test(`quitting the app${full ? ' by the X of the DM View, in full screen,' : ''} right after the last letter in a ${name === 'Text' ? 'text' : 'Note'} saves it first (#526)`, () =>
       withBoards(FILES, BIG, async (dm, folder, app) => {
         const win = await opened(dm)
-        if (full) await fullScreen(win).click()
+        if (full) await pressToMove(fullScreen(win))
         await type(dm, win, name, typed)
         const ended = closed(app)
         await (full ? app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!.close()) : quit(app))

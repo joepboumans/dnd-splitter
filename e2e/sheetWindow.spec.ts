@@ -275,6 +275,8 @@ test('a long spell list reads well at 440 px and wider: in columns by level, no 
 
     for (const [width, columns] of [[280, 1], [440, 2], [700, 3], [1000, 5]] as const) {
       await resizeTo(dm, host, width, 760)
+      // What is measured next stands still: the drag scrolled nothing.
+      expect(await host.locator('.item-window-body').evaluate((e) => e.scrollTop), `${width}`).toBe(0)
       expect(await cutOff(sheetIn(dm)), `${width}`).toEqual([])
       expect(await host.locator('.item-window-body').evaluate((e) => e.scrollWidth - e.clientWidth), `${width}`).toBe(0)
       let above = 0

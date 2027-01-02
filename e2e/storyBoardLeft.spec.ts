@@ -10,7 +10,7 @@ import { followSends, resizeDm, showTableViewWindow, unsent, windowFor, withApp 
 import { moveTo, size } from './noteInWindow'
 import { comeBack, importMap, setFolder, withNotes } from './notesFolder'
 import { dispatch } from './pixels'
-import { boardCard, boardEntry, boardWindow, canvas, noteCard, openBoard, SALT_ROAD, SALT_ROAD_NOTES, showAll, zoomOf } from './storyBoards'
+import { boardCard, boardEntry, boardWindow, canvas, noteCard, openBoard, pressToMove, SALT_ROAD, SALT_ROAD_NOTES, showAll, zoomOf } from './storyBoards'
 
 // The Project keeps where each Story Board was left (#530): its window's place and size, the spot in the middle of it, and the zoom.
 
@@ -75,7 +75,7 @@ async function leaveThem(dm: Page) {
   await closeVault(dm)
   await size(other, 700, 500)
   await moveTo(other, 200, 120)
-  await showAll(other).click()
+  await pressToMove(showAll(other))
   await bringToMiddle(dm, other, 'Bram the guide')
   await wheelTo(dm, other, 0.5)
   await bringToMiddle(dm, other, 'Bram the guide')
@@ -87,7 +87,7 @@ async function leaveThem(dm: Page) {
   await closeVault(dm)
   await size(win, 940, 560)
   await moveTo(win, 620, 400)
-  await showAll(win).click()
+  await pressToMove(showAll(win))
   await wheelTo(dm, win, 1.2)
   await bringToMiddle(dm, win, 'Lamp Keepers')
   return { closed, open: { box: await box(win), zoom: await zoomOf(win) } }
@@ -115,7 +115,7 @@ test('after a restart a board that was open is back where it was left, not in fu
       await other.getByRole('button', { name: 'Close', exact: true }).click()
       await closeVault(dm)
       const win = boardWindow(dm, 'The salt road')
-      await win.getByRole('button', { name: 'Full screen', exact: true }).click()
+      await pressToMove(win.getByRole('button', { name: 'Full screen', exact: true }))
       await expect.poll(() => box(win)).toEqual(await windowBox(dm))
       expect(await fromMiddle(win, 'Lamp Keepers')).toBeLessThan(2)
     }, userData)
@@ -132,7 +132,7 @@ test('after a restart a board that was open is back where it was left, not in fu
       const other = await openBoard(dm, OTHER)
       await expectLeft(other, left.closed, 'Bram the guide')
       // Show all is a move too. It leaves 40 px more at the left than at the right, for the tools.
-      await showAll(other).click()
+      await pressToMove(showAll(other))
       await expect.poll(async () => ofPath(arrangement().windows, OTHER)?.view?.zoom).toBeCloseTo(await zoomOf(other), 3)
       const zoom = await zoomOf(other)
       await expect.poll(() => near(ofPath(arrangement().windows, OTHER)?.view, { x: (-1000 + 3200) / 2 - 20 / zoom, y: (2000 + 2664) / 2 })).toBe(true)

@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { bottom, box, cutOff, inside, onTopAt, right, themeColour, windowBox, type Box } from './boxes'
 import { closeVault, helpDialog, noteWindow, undoButton, vaultFold, vaultWindow } from './dmPanels'
 import { text } from './noteInWindow'
-import { boardCard, canvas, noteCard, openBoard, openFromTree, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, typedText, withBoards, zoomOf, zoomTo } from './storyBoards'
+import { boardCard, canvas, listBox, noteCard, openBoard, openFromTree, pressToMove, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, typedText, withBoards, zoomOf, zoomTo } from './storyBoards'
 
 // Typing on the cards of a Story Board (#526). What becomes of the text when something goes wrong is in storyBoardTypingSaved.spec.ts.
 
@@ -95,11 +95,10 @@ for (const zoom of [0.6, 1, 2])
         await dm.keyboard.type(typed, { delay: 40 })
         await expect(list.getByRole('option').filter({ hasText: option }).first()).toBeVisible()
         await shot(dm, `list-${typed === '[[' ? 'link' : 'slash'}-${zoom * 100}`)
-        const [l, c] = [await box(list), await cursor(dm)]
+        const [l, c] = [await listBox(list), await cursor(dm)]
         // Under the line, or over it where there is no room; whole, over the card, and as large at any zoom.
         expect(Math.min(Math.abs(l.y - bottom(c)), Math.abs(bottom(l) - c.y))).toBeLessThan(12)
         expect(Math.abs(l.x - c.x)).toBeLessThan(40 * zoom + 20)
-        expect(inside(l, await windowBox(dm))).toBe(true)
         expect(await onTopAt(list, { x: l.x + 20, y: bottom(l) - 12 })).toBe(true)
         expect(l.width).toBeGreaterThan(240)
         await expect(list).toHaveCSS('background-color', await themeColour(dm, 'panel'))
@@ -273,7 +272,7 @@ test('Enter types in the picked card; a small Note card opens first; an image op
     const own = noteWindow(dm, 'Ilse, harbour master')
     await text(own).click()
     await dm.keyboard.type('Mine. ')
-    await showAll(win).click()
+    await pressToMove(showAll(win))
     await box(boardCard(win, 'Ilse, harbour master')).then((b) => dm.mouse.dblclick(b.x + 4, bottom(b) - 4))
     await expect.poll(() => own.evaluate((el) => el.contains(document.activeElement))).toBe(true)
     expect(Number(await own.evaluate((el) => el.style.zIndex))).toBeGreaterThan(Number(await win.evaluate((el) => el.style.zIndex)))

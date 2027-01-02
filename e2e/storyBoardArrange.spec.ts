@@ -5,7 +5,7 @@ import { bottom, box, right, themeColour, type Box } from './boxes'
 import { closeVault, helpDialog, noteWindow, openNotes, sendBox, toolButton, undoButton, vaultRow, vaultWindow } from './dmPanels'
 import { showTableViewWindow } from './electronApp'
 import { dragEntry } from './notesFolder'
-import { boardCard, boardFrame, boardLine, boardWindow, canvas, line, noteCard, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, typedText, withBoards, zoomOf } from './storyBoards'
+import { boardCard, boardFrame, boardLine, boardWindow, canvas, line, noteCard, openBoard, pressToMove, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, typedText, withBoards, zoomOf } from './storyBoards'
 
 // Arranging the cards of a Story Board (#525), by mouse and by keyboard. How it is saved when other things happen is in storyBoardSaving.spec.ts.
 
@@ -264,7 +264,7 @@ test('the wheel scrolls a picked card while the mouse is on its text, and zooms 
     await dm.keyboard.down('Control')
     expect(await wheel(60)).toEqual({ zoomed: true, scrolled: false })
     await dm.keyboard.up('Control')
-    await showAll(win).click()
+    await pressToMove(showAll(win))
     const empty = await emptySpot(win)
     await dm.mouse.move(empty.x, empty.y)
     expect(await wheel(60)).toEqual({ zoomed: true, scrolled: false })
