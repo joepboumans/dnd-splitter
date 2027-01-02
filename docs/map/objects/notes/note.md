@@ -37,7 +37,7 @@ Moving a file rewrites the links to it in every Note and `.canvas` file; an impo
   adds files. Its Undo is held outside it, for each Notes folder until the app quits, so it goes on while the Vault is closed
   (`src/renderer/src/dm/useNotesUndo.ts:13`; rules in `noteFiles.ts`). The focus stays in the tree after a click or an action. `useNotesList.ts:24` reads the folder once for the tree and the windows, so links in
   an open Note know a renamed one at once. Pin on Map is a tool of one click (`tools/notePin.ts:5`).
-- The tree's look (#407): a folder shows how many files are in it and its subfolders (`folderCounts`, `src/renderer/src/dm/noteFiles.ts:15`), images and other
+- The tree's look (#407): a folder shows how many files are in it and its subfolders (`folderCounts`, `src/renderer/src/dm/noteFiles.ts:17`), images and other
   files too, as the section's heading counts them, from the same list, so it follows that. Guide lines and the room before a row come from its
   `--depth` in `styles.css:867`, `:869`; the steps get smaller in a narrow Vault with deep folders. The open Note's row is filled, the row last clicked, where New Note goes, only outlined.
 - A search of the Vault finds Notes and files by name or folder, the best name first (`foundNotes`, `src/renderer/src/dm/vaultSections.ts`); what it finds takes the place of
@@ -51,14 +51,14 @@ Moving a file rewrites the links to it in every Note and `.canvas` file; an impo
   the gap is still a blank line and ↑/↓ stop at it (`ontoGap`, `livePreview.ts:163`). A window under 370 px has smaller text
   (`styles.css:943`), by the `note-window` container that each window showing a Note must be (`:941`).
 - Line ends (#490): the editor holds LF only, and what it saves gets the kind of the file's first line break on every line (`withLineEndingsOf`, `livePreview.ts:47`,
-  used in `src/renderer/src/dm/NoteView.tsx:140`). So a CRLF Note stays CRLF, and a file that mixes both gets one kind at its first edit. Opened and saved without
+  used in `src/renderer/src/dm/NoteView.tsx:142`). So a CRLF Note stays CRLF, and a file that mixes both gets one kind at its first edit. Opened and saved without
   typing, any file stays as it is.
 - The frame of an Item window with a Note or an image (#408): `WindowFrame` (`src/renderer/src/dm/WindowFrame.tsx:20`) gives it a `plain` title bar, which
   `.plain-bar` (`src/renderer/src/dm/styles.css:1096`) draws as one line without a border: the folder where there is room for it whole (`:1106`), the name, and only
   the buttons that can be used (`src/renderer/src/dm/ItemWindows.tsx:348`, `:364`), faint until the pointer or the focus is in the window (`styles.css:1097`). Any part of it but a
   button drags the window (`src/renderer/src/dm/FloatingBox.tsx:83`).
 - A Note's text scrolls between that and the formatting bar (`src/renderer/src/dm/FormatBar.tsx:26`), one row along the bottom of its window
-  (`src/renderer/src/dm/NoteView.tsx:238`; `styles.css:1032`). The bar's menus open upwards (`styles.css:1040`) in the browser's top layer (`onTop`, `FormatBar.tsx:54`),
+  (`src/renderer/src/dm/NoteView.tsx:246`; `styles.css:1032`). The bar's menus open upwards (`styles.css:1040`) in the browser's top layer (`onTop`, `FormatBar.tsx:54`),
   so no window or panel cuts them off; whatever opens over the page closes them, or they would lie on top of it (`useCloseUnder`, `src/renderer/src/dm/dialogs.tsx:22`).
   Under 370 px the bar leaves out Image, Table and Code (`.format-wide`, `styles.css:1034`), which stay in the / menu.
 - "Type / for more" on the empty line with the cursor (#408) is a class on that line (`slashHint`, `src/renderer/src/dm/noteCommands.ts:186`) and text the

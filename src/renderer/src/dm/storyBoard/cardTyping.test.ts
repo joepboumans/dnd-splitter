@@ -183,6 +183,25 @@ describe('typing in a Note’s card', () => {
     expect(disk['The ferry.md']).toBe('Mine')
   })
 
+  it('is not asked about when another app wrote just that', async () => {
+    const { typing, disk, asked, card } = opened()
+    await typing.start(card('ferry'))
+    typing.edit(`${FERRY}Nine aboard.`)
+    disk['The ferry.md'] = `${FERRY}Nine aboard.`
+    expect(await typing.stop()).toBe(true)
+    expect(asked).toEqual([])
+  })
+
+  it('doesn’t begin once the DM types in another card, which its slower file left the time for', async () => {
+    const { typing, disk, card } = opened()
+    const slow = typing.start(card('ferry'))
+    await typing.start(card('salt'))
+    typing.edit('Salt road')
+    await slow
+    expect([typing.now!.card.id, typing.text]).toEqual(['salt', 'Salt road'])
+    expect(disk['The ferry.md']).toBe(FERRY)
+  })
+
   it('stays in the card when it can’t be saved, and no other card is typed in meanwhile', async () => {
     const { typing, disk, card, told, state } = opened()
     await typing.start(card('ferry'))
