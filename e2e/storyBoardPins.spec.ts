@@ -5,7 +5,7 @@ import { apart, box, inside, right, themeColour } from './boxes'
 import { closeVault, noteWindow, notesTree, openNotes, openVault, pinOnMap, toolOptions, vaultSearch, vaultSection, vaultWindow } from './dmPanels'
 import { mapFit, showTableViewWindow, unsent, windowFor } from './electronApp'
 import { dragEntry } from './notesFolder'
-import { boardCard, boardEntry, boardWindow, openFromTree, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, withBoards } from './storyBoards'
+import { boardCard, boardEntry, boardWindow, listBox, openFromTree, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, withBoards } from './storyBoards'
 
 // The ways to a Story Board (#531) other than the Notes tree: a Note Pin on the Map, a link in a Note, and Search all. Players see none of it.
 
@@ -219,8 +219,9 @@ test('a link to a Story Board in a Note shows its name and opens it, also writte
     await expect(offered.locator('.cm-completionLabel')).toHaveText('The salt road')
     await expect(offered.locator('.cm-completionDetail')).toHaveText('Story')
     await expect(offered.locator('.cm-note-inserted')).toHaveText('[[The salt road.canvas]]')
+    const at = await listBox(picker)
     const parts = await Promise.all(['.cm-completionLabel', '.cm-completionDetail', '.cm-note-inserted'].map((part) => box(offered.locator(part))))
-    for (const [i, part] of parts.entries()) expect(inside(part, await box(picker)) && (!i || right(parts[i - 1]) <= part.x)).toBe(true)
+    for (const [i, part] of parts.entries()) expect(inside(part, at) && (!i || right(parts[i - 1]) <= part.x)).toBe(true)
     await shot(dm, 'link-list')
     await text.press('Enter')
     await dm.keyboard.press('Control+s')

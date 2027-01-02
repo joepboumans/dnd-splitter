@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, box, inside, onTopAt, right, themeColour, windowBox, type Box } from './boxes'
+import { nextFrame } from './clocks'
 import { aboveHotbar, closeVault, combatColumnCard, dock, helpDialog, hotbar, noteEntry, noteWindow, openOnThisMap, panelButton, sendBox, underDock, vaultFold, vaultPlace, vaultRow, vaultSearch, vaultSection, vaultWindow } from './dmPanels'
 import { showTableViewWindow, unsent, windowFor } from './electronApp'
 import { dragEntry } from './notesFolder'
 import { dispatch, is, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
-import { boardCard, canvas, noteCard, openBoard, openFromTree, SALT_ROAD, SALT_ROAD_NOTES, boardWindow, showAll, textCard, typedText, withBoards, zoomOf } from './storyBoards'
+import { boardCard, canvas, listBox, noteCard, openBoard, openFromTree, SALT_ROAD, SALT_ROAD_NOTES, boardWindow, showAll, textCard, typedText, withBoards, zoomOf } from './storyBoards'
 
 // A Story Board in full screen (#530): what it covers and what lies on it, whose the keys are, and the steps of Esc.
 
@@ -26,7 +27,11 @@ const selectTool = (dm: Page) => dm.locator('.hotbar').getByRole('button', { nam
 const middle = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 /** On an empty part of its title bar. */
 const onBar = async (win: Locator) => box(bar(win)).then((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }))
-const isFull = async (dm: Page, win: Locator) => expect.poll(async () => JSON.stringify(await box(win)) === JSON.stringify(await windowBox(dm))).toBe(true)
+/** Its window fills the DM View, and the board in it has followed, which it does a frame later. */
+const isFull = async (dm: Page, win: Locator) => {
+  await expect.poll(async () => JSON.stringify(await box(win)) === JSON.stringify(await windowBox(dm))).toBe(true)
+  await nextFrame(dm)
+}
 /** How far a card's middle lies from the middle of the board, on the screen. */
 const fromMiddle = async (win: Locator, name: string) => {
   const [card, board] = [middle(await box(boardCard(win, name))), middle(await box(win.locator('.board-canvas')))]
@@ -381,9 +386,8 @@ test('while typing in full screen each Esc does one thing: closes the list, ends
     for (const key of ['Delete', 'Control+y', 'F7', 'Control+End']) await dm.keyboard.press(key)
     await dm.keyboard.type('[[Fer', { delay: 20 })
     await expect(list.getByRole('option').filter({ hasText: 'Ferry' })).toBeVisible()
-    const at = await box(list)
+    const at = await listBox(list)
     expect(await onTopAt(list, { x: at.x + 20, y: at.y + at.height - 12 })).toBe(true)
-    expect(inside(at, await windowBox(dm))).toBe(true)
     await shot(dm, 'full-typing')
 
     await dm.keyboard.press('Escape')

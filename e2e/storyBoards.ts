@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { box as boxOf } from './boxes'
+import { box as boxOf, inside, windowBox } from './boxes'
+import { nextFrame } from './clocks'
 import { notesTree, openNotes, vaultFold, vaultWindow } from './dmPanels'
 import { resizeDm, withApp } from './electronApp'
 import { importMap, setFolder, withNotes, type NotesFiles } from './notesFolder'
@@ -105,6 +106,11 @@ export const boardFrame = (board: Locator, title: string): Locator => board.getB
 /** A line, by the id `line` gave it. */
 export const boardLine = (board: Locator, id: string): Locator => board.locator(`.react-flow__edge[data-id="${id}"] .board-line`)
 export const showAll = (board: Locator): Locator => board.getByRole('button', { name: 'Show all' })
+/** Presses Show all or Full screen, and waits until the board has moved: it does in the next frame, so what is measured right after the press is where it was. */
+export async function pressToMove(button: Locator): Promise<void> {
+  await button.click()
+  await nextFrame(button.page())
+}
 /** How large the board is drawn: 1 at 100%. */
 export const zoomOf = (board: Locator): Promise<number> => board.locator('.react-flow__viewport').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)
 
@@ -124,6 +130,12 @@ export async function zoomTo(dm: Page, board: Locator, to: number, over?: Locato
 /** The editor in the card the DM types in, the only one of its board. */
 export const typedText = (board: Locator): Locator => board.getByRole('textbox', { name: 'Note text' })
 
+/** Where the editor's list of suggestions is, whole in the window. Its first place, for a moment in which nothing is drawn, is far above it. */
+export async function listBox(list: Locator) {
+  await expect.poll(async () => inside(await boxOf(list), await windowBox(list.page()))).toBe(true)
+  return boxOf(list)
+}
+
 /** A file's row in the Notes tree, by its path: a Note can have the same name. */
 export const boardEntry = (dm: Page, path: string): Locator => notesTree(dm).locator(`[data-path="${path}"]`)
 
@@ -133,11 +145,12 @@ export async function openFromTree(dm: Page, path: string) {
   await boardEntry(dm, path).click()
 }
 
-/** Opens a board from the Notes tree, and waits until what is on it is drawn. */
+/** Opens a board from the Notes tree, and waits until what is on it is drawn, in its place. */
 export async function openBoard(dm: Page, path: string): Promise<Locator> {
   await openFromTree(dm, path)
   const win = boardWindow(dm, path.slice(path.lastIndexOf('/') + 1).replace('.canvas', ''))
   await expect(win.locator('.react-flow__viewport')).toBeVisible()
+  await nextFrame(dm)
   return win
 }
 
