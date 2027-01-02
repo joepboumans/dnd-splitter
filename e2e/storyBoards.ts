@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { box as boxOf } from './boxes'
 import { notesTree, openNotes, vaultFold, vaultWindow } from './dmPanels'
 import { resizeDm, withApp } from './electronApp'
 import { importMap, setFolder, withNotes, type NotesFiles } from './notesFolder'
@@ -106,6 +107,22 @@ export const boardLine = (board: Locator, id: string): Locator => board.locator(
 export const showAll = (board: Locator): Locator => board.getByRole('button', { name: 'Show all' })
 /** How large the board is drawn: 1 at 100%. */
 export const zoomOf = (board: Locator): Promise<number> => board.locator('.react-flow__viewport').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)
+
+/** Zooms the board with the wheel until it is drawn `to` times its size, with the mouse right above the upper left corner of `over`. */
+export async function zoomTo(dm: Page, board: Locator, to: number, over?: Locator) {
+  const at = await boxOf(over ?? board.locator('.board-canvas'))
+  await dm.mouse.move(at.x + 10, at.y + (over ? -4 : 10))
+  await expect(async () => {
+    const off = Math.log2(to / (await zoomOf(board)))
+    if (Math.abs(off) > 0.005) await dm.mouse.wheel(0, -off * 500)
+    await expect.poll(async () => Math.abs((await zoomOf(board)) / to - 1), { timeout: 300 }).toBeLessThan(0.02)
+  }).toPass()
+  // A move ends a moment after the last turn of the wheel; until then a card's text is a picture.
+  await expect(board.locator('.board-canvas')).not.toHaveAttribute('data-moving')
+}
+
+/** The editor in the card the DM types in, the only one of its board. */
+export const typedText = (board: Locator): Locator => board.getByRole('textbox', { name: 'Note text' })
 
 /** A file's row in the Notes tree, by its path: a Note can have the same name. */
 export const boardEntry = (dm: Page, path: string): Locator => notesTree(dm).locator(`[data-path="${path}"]`)

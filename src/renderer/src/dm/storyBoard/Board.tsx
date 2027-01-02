@@ -3,12 +3,13 @@ import '@xyflow/react/base.css'
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, type FocusEvent, type KeyboardEvent, type Ref } from 'react'
 import { fileKind, type FileKind } from '../../../../core/noteLinks'
 import { addCards, placeCards, removeCards, type BoardCard, type StoryBoard } from '../../../../core/storyBoard'
-import type { Point } from '../../../../core/types'
+import type { Point, Rect } from '../../../../core/types'
 import { undoKey } from '../fields'
 import { useBoard } from './boardHost'
 import { isFar } from './boardLooks'
 import { edgesOf, useBoardNodes, type BoardNode } from './boardNodes'
-import { Card } from './Card'
+import { Card, ONLY_NAME_UNDER, type CardNode } from './Card'
+import type { Typing } from './cardTyping'
 import { Frame } from './Frame'
 import { Line, type LineEdge } from './Line'
 
@@ -22,21 +23,28 @@ const SHOW_ALL = { padding: { top: '52px', right: '24px', bottom: '44px', left: 
 const STEP = 12
 const ARROWS: Partial<Record<string, Point>> = { ArrowLeft: { x: -STEP, y: 0 }, ArrowRight: { x: STEP, y: 0 }, ArrowUp: { x: 0, y: -STEP }, ArrowDown: { x: 0, y: STEP } }
 
-/** How high the card of a file is at first: a Story Board's shows only its name. */
+/** How wide the card of a file is at first. */
+const NEW_WIDTH = 260
+/** How high it is: a Story Board's shows only its name. */
 const NEW_HEIGHTS: Record<FileKind, number> = { Note: 220, Image: 180, 'Story Board': 60, File: 60 }
+
+/** What a new text card is at first. */
+const NEW_TEXT = { width: 220, height: 64 }
 
 /** What the board's window asks of it. */
 export interface BoardActs {
   showAll: () => void
   /** A key pressed anywhere in the window. */
   onKey: (e: KeyboardEvent<HTMLElement>) => void
-  /** Lets go of what is picked; false when nothing is. */
+  /** Ends the typing in a card, or else lets go of what is picked; false when there is neither. */
   onEsc: () => boolean
 }
 
 interface BoardProps {
   id: string
+  /** With the card the DM types in, also where the file doesn't have it. */
   board: StoryBoard
+  typed: Typing | null
   /** The Note, image or Story Board the DM drags from the Vault. */
   dropped: string | null
   acts: Ref<BoardActs>
@@ -51,8 +59,8 @@ export default function Board(props: BoardProps) {
   )
 }
 
-function Canvas({ id, board, dropped, acts }: BoardProps) {
-  const { changes, focusOn } = useBoard()
+function Canvas({ id, board, typed, dropped, acts }: BoardProps) {
+  const { files, changes, typing, focusOn, open, editedInWindow } = useBoard()
   const flow = useReactFlow<BoardNode, LineEdge>()
   const far = useViewportStore(isFar)
   const host = useRef<HTMLDivElement>(null)
@@ -68,11 +76,13 @@ function Canvas({ id, board, dropped, acts }: BoardProps) {
   const drawnNodes = useMemo(
     () =>
       nodes.map((n): BoardNode => {
+        // Drawn when it is out of view too, as a picked one is.
+        if (n.id === typed?.card.id) return { ...n, zIndex: 1, dragging: true, className: 'joined', data: { card: typed.card, typed } } as CardNode
         // On top, and drawn when it is out of view too, as React Flow does for what is being dragged: it has the keyboard. Not for the box, which would hold on to it.
         if (n.selected) return { ...n, zIndex: 1, dragging: !boxing, className: 'joined' }
         return joined.has(n.id) ? { ...n, className: 'joined' } : n
       }),
-    [nodes, joined, boxing],
+    [nodes, joined, boxing, typed],
   )
   const drawnLines = useMemo(() => lines.map((l) => (followed && (l.source === followed || l.target === followed) ? { ...l, className: 'joined', data: { ...l.data!, joined: true } } : l)), [lines, followed])
 
@@ -97,17 +107,23 @@ function Canvas({ id, board, dropped, acts }: BoardProps) {
     }
   }, [endNudge])
 
+  /** Moves the board when this isn't whole in sight, or is not at `zoom` yet. */
+  const bringInSight = ({ x, y, width, height }: Rect, zoom = flow.getZoom()) => {
+    const [from, to] = [flow.flowToScreenPosition({ x, y }), flow.flowToScreenPosition({ x: x + width, y: y + height })]
+    const view = host.current!.getBoundingClientRect()
+    if (zoom !== flow.getZoom() || from.x < view.left || from.y < view.top || to.x > view.right || to.y > view.bottom) void flow.setCenter(x + width / 2, y + height / 2, { zoom })
+  }
+  const drawnCard = (id: string) => host.current!.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"] .board-card`)
+
   const first = useRef<HTMLSpanElement>(null)
   const last = useRef<HTMLSpanElement>(null)
   /** Picks a card and gives it the keyboard, moving the board when it isn't whole in sight. */
   const goTo = (card: BoardCard) => {
     endNudge()
     pick([card.id])
-    const place = nodes.find((n) => n.id === card.id)!
-    const [from, to] = [flow.flowToScreenPosition(place.position), flow.flowToScreenPosition({ x: place.position.x + place.width!, y: place.position.y + place.height! })]
-    const view = host.current!.getBoundingClientRect()
-    if (from.x < view.left || from.y < view.top || to.x > view.right || to.y > view.bottom) void flow.setCenter(place.position.x + place.width! / 2, place.position.y + place.height! / 2, { zoom: flow.getZoom() })
-    const drawn = host.current!.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(card.id)}"] .board-card`)
+    const { position, width, height } = nodes.find((n) => n.id === card.id)!
+    bringInSight({ ...position, width: width!, height: height! })
+    const drawn = drawnCard(card.id)
     if (drawn) drawn.focus({ preventScroll: true })
     else focusOn.current = card.id
   }
@@ -124,7 +140,28 @@ function Canvas({ id, board, dropped, acts }: BoardProps) {
   const edge = (ref: typeof first, card: BoardCard | undefined) =>
     card && <span ref={ref} tabIndex={0} onFocus={(e: FocusEvent) => !host.current!.contains(e.relatedTarget) && goTo(card)} />
 
+  /** Types in a card (#526). An image or other file opens in its own window, and so does a Note with unsaved edits there. */
+  const typeIn = (card: BoardCard) => {
+    if (card.type === 'link') return
+    if (card.type === 'file') {
+      if (fileKind(card.path) !== 'Note') return open(card.path, { keep: true })
+      if (editedInWindow(card.path) || files.get(card.path) === null) return
+      if (card.height < ONLY_NAME_UNDER) {
+        const size = { width: Math.max(card.width, NEW_WIDTH), height: NEW_HEIGHTS.Note }
+        changes.change((text) => placeCards(text, new Map([[card.id, size]])))
+        card = { ...card, ...size }
+      }
+    }
+    // Too small to read, it comes at its full size.
+    bringInSight(card, isFar({ transform: [0, 0, flow.getZoom()] }) ? 1 : undefined)
+    void typing.start(card)
+  }
+  const typedId = typed?.card.id
+  useEffect(() => void (typedId && pick([typedId])), [typedId, pick])
+
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    // The editor's own, Ctrl+Z too, also when it does nothing with them. But a Tab it has no use for goes to the next card.
+    if ((e.target as HTMLElement).closest('.board-typing') && (e.key !== 'Tab' || e.defaultPrevented)) return
     const step = undoKey(e.nativeEvent)
     const by = ARROWS[e.key]
     if (step) {
@@ -136,6 +173,9 @@ function Canvas({ id, board, dropped, acts }: BoardProps) {
       const ids = picked.map((n) => n.id)
       nudging.current = false
       changes.change((text) => removeCards(text, ids))
+    } else if (e.key === 'Enter' && picked.length === 1 && !(e.target as HTMLElement).closest('button')) {
+      e.preventDefault()
+      typeIn(board.cards.find((c) => c.id === picked[0].id)!)
     } else if (by && picked.length && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
       nudging.current = true
@@ -143,6 +183,12 @@ function Canvas({ id, board, dropped, acts }: BoardProps) {
     }
   }
   const onEsc = () => {
+    if (typed) {
+      // The card has the keyboard then, so the next key is the board's.
+      drawnCard(typed.card.id)?.focus({ preventScroll: true })
+      void typing.stop()
+      return true
+    }
     // Not while the mouse has hold of a card: where it is let go is still to come.
     if (nodes.some((n) => n.dragging || n.resizing)) return true
     endNudge()
@@ -156,7 +202,7 @@ function Canvas({ id, board, dropped, acts }: BoardProps) {
     if (!win.contains(document.activeElement)) win.focus({ preventScroll: true })
   }
   const drop = (path: string, at: Point) => {
-    const width = 260
+    const width = NEW_WIDTH
     const height = NEW_HEIGHTS[fileKind(path)]
     const card: BoardCard = { id: newId(), type: 'file', path, x: at.x - width / 2, y: at.y - height / 2, width, height }
     changes.change((text) => addCards(text, [card]))
@@ -191,8 +237,17 @@ function Canvas({ id, board, dropped, acts }: BoardProps) {
       onPointerDownCapture={(e) => e.shiftKey && giveKeyboard()}
       // Over the text of a picked card the wheel scrolls that, where there is more of it than shows; with Ctrl it always zooms.
       onWheelCapture={(e) => {
-        const text = (e.target as HTMLElement).closest('.react-flow__node.selected .board-text')
+        const text = (e.target as HTMLElement).closest('.react-flow__node.selected .board-text, .board-typing .item-window-body')
         if (!e.ctrlKey && text && text.scrollHeight > text.clientHeight) e.stopPropagation()
+      }}
+      onDoubleClick={(e) => {
+        const on = e.target as HTMLElement
+        // A name or a link has opened what it names.
+        if (on.closest('button, a, .board-typing')) return
+        const at = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY })
+        const id = on.closest<HTMLElement>('.react-flow__node')?.dataset.id
+        if (id) typeIn(board.cards.find((c) => c.id === id)!)
+        else if (on.matches('.react-flow__pane')) typeIn({ id: newId(), type: 'text', text: '', x: at.x - NEW_TEXT.width / 2, y: at.y - NEW_TEXT.height / 2, ...NEW_TEXT })
       }}
       onDragOver={(e) => {
         if (!dropped) return

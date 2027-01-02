@@ -1,5 +1,5 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
-import { EditorView, keymap } from '@codemirror/view'
+import { EditorView, keymap, tooltips } from '@codemirror/view'
 import { useContext, useEffect, useRef } from 'react'
 import { resolveLibraryRef } from '../../../core/libraryRefs'
 import { resolveLink, type NoteLink } from '../../../core/noteLinks'
@@ -27,14 +27,16 @@ export async function noteFileUrl(path: string): Promise<string | null> {
  * Links follow on click or Ctrl+Enter, task ticks toggle, Ctrl+S saves. It takes `text` once; give it a new `key` to load other text. The formatting bar, `/` menu and shortcuts write Markdown (#309); tables are edited in their cells (#311).
  * Files dropped on it, and pasted images, are copied next to it and linked where they land (#326).
  * `heading` scrolls to that heading (or line, from 1) whenever a new object is passed.
+ * `inCard` is for a card of a Story Board (#526): it has no formatting bar, and the cursor at once.
  */
-export function NoteView({ path, text, paths, heading, onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, onFilesAdded, onError }: {
+export function NoteView({ path, text, paths, heading, inCard = false, onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, onFilesAdded, onError }: {
   /** The Note's path in the Notes folder. */
   path: string
   text: string
   /** Every file in the Notes folder, to resolve links and images. */
   paths: readonly string[]
   heading?: NoteTarget | null
+  inCard?: boolean
   onChange: (text: string) => void
   onSave: () => void
   /** Opens what the DM clicked a link to, a Note or any other file, with the heading the link names. */
@@ -197,11 +199,17 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           },
         }),
         EditorView.lineWrapping,
+        // The card, which scales with the board, would cut off the lists and the Link preview.
+        inCard ? tooltips({ parent: document.body }) : [],
         EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
         EditorView.updateListener.of((u) => u.docChanged && latest.current.onChange(forFile(u.state.sliceDoc()))),
       ],
     })
     view.current = v
+    if (inCard) {
+      v.dispatch({ selection: { anchor: v.state.doc.length }, scrollIntoView: true })
+      v.focus()
+    }
     // Add file… (#331), from the formatting bar or the `/` menu: main asks for the files and copies them next to this Note.
     const pick = async () => {
       const r = await api.pickNoteFiles(dirOf(path))
@@ -238,7 +246,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
       <div className="item-window-body">
         <div className="note-live" ref={host} />
       </div>
-      <FormatBar view={() => view.current} />
+      {!inCard && <FormatBar view={() => view.current} />}
     </>
   )
 }

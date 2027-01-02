@@ -10,21 +10,24 @@ import { useBoardFiles } from './boardFiles'
 import { useBoard } from './boardHost'
 import { inColour, isFar } from './boardLooks'
 import { CardText } from './CardText'
+import type { Typing } from './cardTyping'
 import { Sides } from './Sides'
+import { TypeInCard } from './TypeInCard'
 
-export type CardNode = Node<{ card: BoardCard }, 'card'>
+/** `typed`: the DM types in it. */
+export type CardNode = Node<{ card: BoardCard; typed?: Typing }, 'card'>
 
 type CardOf<T extends BoardCard['type']> = Extract<BoardCard, { type: T }>
 
 /** A Note's or image's card lower than this shows only its name. */
-const ONLY_NAME_UNDER = 72
+export const ONLY_NAME_UNDER = 72
 
 const ICONS: Record<FileKind, Icon> = { Note: FileTextIcon, Image: ImageIcon, 'Story Board': GraphIcon, File: FileIcon }
 
 /** A card on a Story Board. It fills the box the file gives it, or the one the DM is making it. */
-export const Card = memo(function Card({ id, data: { card }, selected, height }: NodeProps<CardNode>) {
-  const far = useViewportStore(isFar)
-  const { changes, focusOn } = useBoard()
+export const Card = memo(function Card({ id, data: { card, typed }, selected, height }: NodeProps<CardNode>) {
+  const far = useViewportStore(isFar) && !typed
+  const { changes, typing, focusOn } = useBoard()
   const box = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     if (focusOn.current !== id) return
@@ -33,8 +36,16 @@ export const Card = memo(function Card({ id, data: { card }, selected, height }:
   }, [focusOn, id])
   return (
     <>
-      <Face card={card} far={far} low={height! < ONLY_NAME_UNDER} box={box} />
-      <NodeResizer isVisible={selected} minWidth={120} minHeight={44} onResizeEnd={(_e, { x, y, width, height }) => changes.change((text) => placeCards(text, new Map([[id, { x, y, width, height }]])))} />
+      <Face card={card} far={far} low={height! < ONLY_NAME_UNDER && !typed} typed={typed} box={box} />
+      <NodeResizer
+        isVisible={selected}
+        minWidth={120}
+        minHeight={44}
+        onResizeEnd={(_e, { x, y, width, height }) => {
+          const place = { x, y, width, height }
+          if (!typing.place(id, place)) changes.change((text) => placeCards(text, new Map([[id, place]])))
+        }}
+      />
       <Sides />
     </>
   )
@@ -45,6 +56,7 @@ interface FaceProps<T extends BoardCard['type'] = BoardCard['type']> {
   far: boolean
   /** Too low for more than its name, where it is a Note's or image's. */
   low: boolean
+  typed?: Typing
   box: RefObject<HTMLElement>
 }
 
@@ -54,14 +66,14 @@ const Face = memo(function Face({ card, ...props }: FaceProps) {
   return card.type === 'text' ? <TextCard card={card} {...props} /> : <WebCard card={card} {...props} />
 })
 
-function FileCard({ card, far, low, box }: FaceProps<'file'>) {
+function FileCard({ card, far, low, typed, box }: FaceProps<'file'>) {
   const { path, heading } = card
   const { files, paths, open } = useBoard()
   const { read } = useBoardFiles(files)
   const kind = fileKind(path)
   const shows = kind === 'Note' || kind === 'Image'
   const held = shows ? read(path) : undefined
-  const missing = shows ? held === null : !paths.includes(path)
+  const missing = typed ? false : shows ? held === null : !paths.includes(path)
   const onlyName = !shows || missing || low
   const name = shownName(path) + (heading ? ` › ${heading}` : '')
   const KindIcon = ICONS[kind]
@@ -86,7 +98,7 @@ function FileCard({ card, far, low, box }: FaceProps<'file'>) {
         )
       )}
       {!onlyName && kind === 'Image' && held && <img className="board-image" src={held} alt={name} draggable={false} />}
-      {!onlyName && kind === 'Note' && !far && held && <NoteText path={path} heading={heading} text={held} />}
+      {typed ? <TypeInCard typed={typed} /> : !onlyName && kind === 'Note' && !far && held && <NoteText path={path} heading={heading} text={held} />}
     </article>
   )
 }
@@ -99,11 +111,13 @@ function NoteText({ path, heading, text }: { path: string; heading?: string; tex
   return <CardText markdown={shown} path={path} note />
 }
 
-function TextCard({ card, far, box }: FaceProps<'text'>) {
+function TextCard({ card, far, typed, box }: FaceProps<'text'>) {
   const { path } = useBoard()
   return (
     <article ref={box} tabIndex={-1} className="board-card text" aria-label="Text" style={inColour(card.colour)}>
-      {far ? (
+      {typed ? (
+        <TypeInCard typed={typed} />
+      ) : far ? (
         <div className="board-name">
           <span>{textCardName(card.text)}</span>
         </div>

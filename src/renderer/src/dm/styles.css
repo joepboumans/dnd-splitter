@@ -1185,6 +1185,13 @@ button.board-name:hover span { text-decoration: underline; text-decoration-thick
 .board-text pre { overflow: hidden; white-space: pre-wrap; }
 .board-text table:not(.note-properties) { margin: 6px 0; border-collapse: collapse; }
 .board-text table:not(.note-properties) :is(th, td) { padding: 2px 8px; border: 1px solid var(--line); text-align: left; }
+/* The card the DM types in (#526): the Note's own editor, its text as large and where it is to read. */
+.board-typing { flex: 1; min-height: 0; display: flex; flex-direction: column; cursor: text; }
+.board-typing .item-window-body:has(> .note-live) { padding: 0 4px 0 13px; scrollbar-gutter: stable; scrollbar-width: thin; }
+.board-typing .note-live .cm-editor { min-height: 0; }
+.board-typing .note-live .cm-scroller { font-size: 14px; line-height: 1.5; }
+.board-typing .note-live .cm-content { padding: 0 0 10px; }
+.board-card.text .note-live .cm-content { padding-top: 9px; }
 /* From afar a card is its name, as large on the screen at any zoom (`--k`), past its box if need be. */
 .far .board-line-text { display: none; }
 .far .board-card { overflow: visible; clip-path: none; align-items: center; justify-content: center; }

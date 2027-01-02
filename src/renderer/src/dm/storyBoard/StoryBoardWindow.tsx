@@ -3,7 +3,8 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useS
 import { readBoard } from '../../../../core/storyBoard'
 import { api } from '../../api'
 import type { ItemWindowsState } from '../ItemWindows'
-import type { ItemWindow } from '../itemWindowList'
+import { useAsk } from '../dialogs'
+import { shows, type ItemWindow } from '../itemWindowList'
 import { dirOf, nameOf, shownName } from '../noteFiles'
 import { currentNote } from '../noteHistory'
 import type { NotesList } from '../useNotesList'
@@ -11,6 +12,7 @@ import { WindowFrame, useUnsaved } from '../WindowFrame'
 import type { BoardActs } from './Board'
 import { BoardChanges } from './boardChanges'
 import { BoardFiles } from './boardFiles'
+import { CardTyping } from './cardTyping'
 import { BoardContext, type BoardHost } from './boardHost'
 import { leavesBoard } from './boardKeys'
 
@@ -18,13 +20,15 @@ import { leavesBoard } from './boardKeys'
 const Board = lazy(() => import('./Board'))
 
 /** An Item window showing a Story Board (#524), to arrange its cards in (#525): each change is saved at once. */
-export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
+export function StoryBoardWindow({ win, notes, state, dropped, onError, onFilesAdded }: {
   win: ItemWindow
   notes: NotesList
   state: ItemWindowsState
   /** The Note, image or Story Board the DM drags from the Vault, which becomes a card where it is let go of. */
   dropped: string | null
   onError: (message: string) => void
+  /** Files were dropped or pasted in a card's text (their paths), for the tree's Undo. */
+  onFilesAdded: (paths: string[]) => void
 }) {
   const path = currentNote(win.history)!
   const { paths, refresh } = notes
@@ -32,7 +36,13 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
   const { id } = win
   const [files] = useState(() => new BoardFiles())
   const [changes] = useState(() => new BoardChanges(path, (...to) => files.write(...to), onError, (unsaved) => holdApp(id, unsaved)))
+  const ask = useAsk()
+  const [typing] = useState(() => new CardTyping(files, changes, ask, onError, (unsaved) => holdApp(typing, unsaved)))
   useEffect(() => files.open(), [files])
+  useEffect(() => {
+    const stops = [changes.onChange(typing.follow), files.onChange(typing.follow)]
+    return () => stops.forEach((stop) => stop())
+  }, [files, changes, typing])
   useEffect(() => {
     changes.path = path
     let last: string | null | undefined
@@ -47,27 +57,36 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
   // A move in the Notes tree rewrites the paths in the board: at once, or its cards would say "Not found" until the file is looked at again.
   useEffect(() => void files.readAgain(path), [files, path, moves])
   // It counts as unsaved all the time: only a try says whether its changes can be saved (`leaveEdits`).
-  useUnsaved(state.unsaved, win.id, true, useCallback(() => changes.save(), [changes]))
+  useUnsaved(state.unsaved, win.id, true, useCallback(async () => (await typing.stop()) && changes.save(), [typing, changes]))
 
   useEffect(() => {
     window.addEventListener('beforeunload', holdClosing)
     return () => window.removeEventListener('beforeunload', holdClosing)
   }, [holdClosing])
   // What the DM leaves unsaved as it closes no longer counts.
-  useEffect(() => () => holdApp(id, false), [id, holdApp])
+  useEffect(() => () => [id, typing].forEach((who) => holdApp(who, false)), [id, typing, holdApp])
 
   const { text, file, unsaved, versions } = useSyncExternalStore(changes.onChange, () => changes.now)
   const read = text !== undefined
   // Another app that changed the board may have added files for it too.
   useEffect(() => void (read && refresh()), [read, versions, refresh])
-  const board = useMemo(() => (text === undefined ? undefined : readBoard(text)!), [text])
+  const typed = useSyncExternalStore(typing.onChange, () => typing.now)
+  const card = typed?.card
+  const board = useMemo(() => {
+    const board = text === undefined ? undefined : readBoard(text)!
+    return !board || !card || board.cards.some((c) => c.id === card.id) ? board : { ...board, cards: [...board.cards, card] }
+  }, [text, card])
   const focusOn = useRef<string | null>(null)
 
+  // For the cards, which are all drawn again when `host` changes.
+  const latest = useRef({ windows: state.windows, onFilesAdded })
+  latest.current = { windows: state.windows, onFilesAdded }
   const host = useMemo<BoardHost>(() => {
     const check = (r: { ok: true } | { ok: false; error: string }) => r.ok || onError(r.error)
     return {
       files,
       changes,
+      typing,
       focusOn,
       path,
       paths: paths ?? [],
@@ -78,8 +97,15 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
         open({ path }, {})
       },
       openWebPage: (url) => void api.openWebPage(url).then(check),
+      editedInWindow: (path) => {
+        const edited = latest.current.windows.some((w) => shows(w, { path }) && state.unsaved.has(w.id))
+        if (edited) open({ path }, {})
+        return edited
+      },
+      filesAdded: (added) => (void refresh(), latest.current.onFilesAdded(added)),
+      onError,
     }
-  }, [files, changes, path, paths, open, refresh, onError])
+  }, [files, changes, typing, path, paths, open, refresh, onError, state.unsaved])
 
   const box = useRef<HTMLElement>(null)
   const acts = useRef<BoardActs>(null)
@@ -91,7 +117,7 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
       plain
       inFolder={nameOf(dirOf(path))}
       title={path}
-      dirty={unsaved}
+      dirty={unsaved || !!typed?.unsaved}
       box={box}
       onKey={(e) => {
         acts.current?.onKey(e)
@@ -122,7 +148,7 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
           paths && (
             <BoardContext.Provider value={host}>
               <Suspense>
-                <Board id={`board-${win.id}`} board={board} dropped={dropped} acts={acts} />
+                <Board id={`board-${win.id}`} board={board} typed={typed} dropped={dropped} acts={acts} />
               </Suspense>
             </BoardContext.Provider>
           )

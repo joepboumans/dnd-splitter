@@ -289,7 +289,7 @@ export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, on
         ) : w.item ? (
           <LibraryWindowBox key={w.id} win={w} item={w.item} shelf={shelf} ask={ask} state={state} />
         ) : isBoardWindow(w) ? (
-          <StoryBoardWindow key={w.id} win={w} notes={notes} state={state} dropped={dropped} onError={onError} />
+          <StoryBoardWindow key={w.id} win={w} notes={notes} state={state} dropped={dropped} onError={onError} onFilesAdded={onFilesAdded} />
         ) : (
         <NoteWindowBox
           key={w.id}
