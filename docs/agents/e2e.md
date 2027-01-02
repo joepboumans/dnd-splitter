@@ -144,6 +144,10 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **An answer from main that got lost**: "Resulting promise was garbage collected" comes when main clears its memory in the middle of a long stretch of
   work, as with large pictures of a window (90 answers lost in 91 such stretches). Have main do such work in short parts, with `setImmediate` between them,
   and ask what may be asked twice through `ask` (`e2e/electronApp.ts`).
+- **The app's own end**: an app that ends at a click or a key can be gone before it answers that. Click with `clickToEnd` (`e2e/electronApp.ts`), which waits
+  for the end and still fails when the app ended before the click.
+- **An app that hangs** until the test's time is over may be showing the box of an error in main that nothing caught, which nobody sees on a hidden screen.
+  Have `withApp`'s `before` write down `process.on('uncaughtExceptionMonitor', …)` (#525).
 - **Pixels on both screens**: assert both on one reading. A reading is the slowest step, the more so the further apart
   its points are, as `pixelsAt` takes a picture of only the part they are in (#470).
 
@@ -186,7 +190,5 @@ Any other failure is real.
   measured a level's name and then its rows. Nothing overlapped. Now the corner only resizes: a new failure has another cause
 - `markerTextures.spec.ts`: "a colour repaints all of Cold…", once in the PR pipeline (#499), 10 of 10 on Windows: 28% of the crystals in the
   force colour were light on the Table View window instead of more than 35%; cause unknown
-- `storyBoardSaving.spec.ts`: "quitting the app saves what was just changed on a board…", 2 of 21 on four processor cores without a graphics card (#533): once the
-  click on "Leave without saving" failed because the app had closed before it was answered, once the test's 120 seconds were over, cause unknown
 - `sendBox.spec.ts`: "the Unsent Changes can be read in full by pointing at their count…", once in the PR pipeline (#501), 12 of 12 on Windows:
   the box with all Unsent Changes held its text, but was not on the screen for the 5 seconds after; cause unknown

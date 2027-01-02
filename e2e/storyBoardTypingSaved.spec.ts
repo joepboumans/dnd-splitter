@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { bottom, box, inside, right, windowBox } from './boxes'
 import { closeVault, noteEntry, notesSection, openFile, openNotes, vaultWindow } from './dmPanels'
-import { resizeDm, withApp } from './electronApp'
+import { clickToEnd, closed, resizeDm, withApp } from './electronApp'
 import { importMap, setFolder, withNotes } from './notesFolder'
 import { boardCard, boardWindow, canvas, noteCard, openBoard, pressToMove, textCard, typedText, withBoards } from './storyBoards'
 
@@ -23,11 +23,11 @@ const FILES = { [BOARD]: canvas([text, note, other]), [NOTE]: 'Left at dusk.\n' 
 const fileOf = (folder: string, path: string) => (existsSync(join(folder, path)) ? readFileSync(join(folder, path), 'utf8') : null)
 const textOf = (folder: string, id: string, path = BOARD) => (JSON.parse(fileOf(folder, path)!).nodes as { id: string; text?: string }[]).find((n) => n.id === id)?.text
 const question = (dm: Page) => dm.getByRole('alertdialog')
-const answer = (dm: Page, name: string) => question(dm).getByRole('button', { name, exact: true }).click()
+const answerButton = (dm: Page, name: string) => question(dm).getByRole('button', { name, exact: true })
+const answer = (dm: Page, name: string) => answerButton(dm, name).click()
 const title = (win: Locator) => win.locator('.item-window-title')
 const fullScreen = (win: Locator) => win.getByRole('button', { name: 'Full screen', exact: true })
 const close = (win: Locator) => win.getByRole('button', { name: 'Close' }).click()
-const closed = (app: ElectronApplication) => new Promise<void>((done) => app.once('close', () => done()))
 const quit = (app: ElectronApplication) => app.evaluate(({ app }) => app.quit())
 
 /** Nothing can be written over this file until what this gives back is called. */
@@ -202,12 +202,10 @@ test('a Note that can’t be saved leaves the text in its card and says why: no 
     await expect(typedText(win)).toContainText('Nine aboard.')
     expect(fileOf(folder, NOTE)).toBe('Left at dusk.\n')
 
-    const ended = closed(app)
     await quit(app)
     await expect(question(dm)).toBeVisible()
     unblock()
-    await answer(dm, 'Save')
-    await ended
+    await clickToEnd(app, answerButton(dm, 'Save'))
     expect(fileOf(folder, NOTE)).toBe('Left at dusk.\nNine aboard.')
   }))
 
