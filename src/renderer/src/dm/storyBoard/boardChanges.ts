@@ -13,7 +13,7 @@ interface Step {
 export interface BoardNow {
   /** The board's text, which can always be read, with the DM's changes that are not saved yet; undefined until the file was read whole once. */
   text?: string
-  /** How the file is now: a board, one that can't be read, or not there. */
+  /** How the file is now: a board, one that can't be read (or that another app emptied, `emptied`), or not there. */
   file: 'whole' | 'damaged' | 'gone'
   /** There are changes that could not be saved. */
   unsaved: boolean
@@ -46,6 +46,8 @@ export class BoardChanges {
     public path: string,
     private write: Write,
     private tell: (message: string) => void,
+    /** Told at once when something is not written yet, and when all is (`holdApp`): often the same again. */
+    private unsaved: (unsaved: boolean) => void,
   ) {}
 
   /** Calls `listener` when `now` changes; returns what stops that. */
@@ -82,7 +84,7 @@ export class BoardChanges {
   /** The file holds `text` now: as it was read, as another app left it, or as just written. Null when it is gone or can't be read, undefined when that is not known yet. */
   file(text: string | null | undefined) {
     if (text === undefined) return
-    const file = text === null ? 'gone' : readBoard(text) ? 'whole' : 'damaged'
+    const file = text === null ? 'gone' : readBoard(text) && !this.emptied(text) ? 'whole' : 'damaged'
     if (file === 'whole') this.take(text!)
     this.show(this.shown, file)
   }
@@ -94,6 +96,7 @@ export class BoardChanges {
 
   private show(step: Step | undefined, file = this.now.file) {
     this.shown = step
+    this.unsaved(this.pending)
     this.put({ text: step?.text, file, unsaved: this.pending && this.now.unsaved, versions: this.versions })
     if (this.pending) void this.save()
   }
@@ -120,6 +123,11 @@ export class BoardChanges {
     this.tell(`${shownName(this.path)} could not be saved: ${why}. Your changes stay here and are tried again with the next one.`)
     this.put({ unsaved: true })
     return false
+  }
+
+  /** Another app emptied the file, as some do right before they write it anew: not the DM's own Undo of a new board's first card, nor a file that had nothing in it. */
+  private emptied(text: string) {
+    return !text.trim() && !!this.saved?.text.trim() && text !== this.writing?.text
   }
 
   /** The file is a board, with `text`. */

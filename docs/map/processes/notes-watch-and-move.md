@@ -27,18 +27,18 @@ So is it when the DM arranges the board (#525), which also waits for no poll: ea
 
 ## Steps
 
-1. `watchFiles` (`src/renderer/src/dm/watchedFiles.ts:7`) puts what the open Notes, the shown Handouts and each Story Board want watched in one list → `watchNotes(paths)` → `NotesStore.watch` (poll 300 ms) → `IPC.noteChanged` (`src/main/index.ts:740`; `src/main/notesStore.ts:225`).
+1. `watchFiles` (`src/renderer/src/dm/watchedFiles.ts:7`) puts what the open Notes, the shown Handouts and each Story Board want watched in one list → `watchNotes(paths)` → `NotesStore.watch` (poll 300 ms) → `IPC.noteChanged` (`src/main/index.ts:752`; `src/main/notesStore.ts:225`).
    A deleted file is told as `null`, at the second look: a [Story Board](../objects/notes/story-board.md) then says "Not found", an open Note keeps its text.
-   What an open Story Board gets goes to its `BoardChanges.file` (`src/renderer/src/dm/storyBoard/boardChanges.ts:83`): its own writing comes back as known, and a change that was not saved yet is made again in another app's.
-2. Calls that add, move or delete files send `IPC.notesListChanged` (`src/main/index.ts:800`).
+   What an open Story Board gets goes to its `BoardChanges.file` (`src/renderer/src/dm/storyBoard/boardChanges.ts:85`): its own writing comes back as known, and a change that was not saved yet is made again in another app's.
+2. Calls that add, move or delete files send `IPC.notesListChanged` (`src/main/index.ts:812`).
 3. `NotesStore.move` renames, then `rewriteLinks` in every `.md` and `rewriteBoardPaths` in every `.canvas`
    (`src/main/notesStore.ts:174`; `src/core/noteLinks.ts:157`; `src/core/storyBoard.ts:191`). Undo is a move back, so it
    does the same. A delete rewrites neither (`trash`, `src/main/notesStore.ts:202`).
 4. DM View dispatches `moveNotePins`; Session moves pins in every Map, undo step and Sent Handout
    (`src/renderer/src/dm/App.tsx:810`; `src/core/session/index.ts:896`).
 5. The Item windows follow: the moved Note's keeps its place, and the others read theirs again for the rewritten links
-   (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:181`).
-6. Switching Projects stops all watches (`src/main/index.ts:177`).
+   (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:207`).
+6. Switching Projects stops all watches (`src/main/index.ts:178`).
 
 ## If you change this
 

@@ -35,13 +35,13 @@ Citations: `src/core/session/index.ts:106`, `:127`, `:255`, `:404`, `:421`, `:48
 ## Connected to
 
 - **owns:** [Project](project.md) state, every [Map](map.md), [Unsent Changes](../screens/unsent-changes.md).
-- **owned-by:** `src/main/index.ts`, the only place that constructs one (`:58`) and dispatches to it (`:392`).
+- **owned-by:** `src/main/index.ts`, the only place that constructs one (`:59`) and dispatches to it (`:402`).
 - **joins:** [Project file](project-file.md) through `save()` / `load()`.
 - **looks-like-but-is-not:** a game session; `docs/map` sessions of agents.
 
 ## If you change this
 
-- **Hits:** `src/core/types.ts` (`Command`, both models), `COMMAND_TRAITS`, the IPC handler in `src/main/index.ts:388`,
+- **Hits:** `src/core/types.ts` (`Command`, both models), `COMMAND_TRAITS`, the IPC handler in `src/main/index.ts:398`,
   `src/core/session.test.ts` and the `*Session.test.ts` files, [Project file](project-file.md) when state that is
   saved changes shape.
 - **Does not hit:** the renderers' drawing code, unless a model changes shape; `src/main/projectStore.ts` (it saves

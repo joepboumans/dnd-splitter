@@ -135,7 +135,13 @@ export const withBoards = (files: NotesFiles, [width, height]: [number, number],
         await body(dm, folder, app)
       } finally {
         // A test that fails with a change that can't be saved: the app would wait for an answer (#525), and the test for the app.
-        if (!dm.isClosed()) await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.on('will-prevent-unload', (e) => e.preventDefault())))
+        if (!dm.isClosed())
+          await app.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows().forEach((w) => {
+              w.removeAllListeners('close')
+              w.webContents.on('will-prevent-unload', (e) => e.preventDefault())
+            }),
+          )
       }
     }),
   )

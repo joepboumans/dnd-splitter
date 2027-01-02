@@ -96,6 +96,7 @@ flowchart TB
     displayParts["displays.ts, identify.ts<br/>Table Display choice, physical resolution"]
     trayParts["tray.ts, appIcon.ts<br/>Tray icon and its menu,<br/>the logo on windows and tray"]
     updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
+    heldOpen["heldOpen.ts<br/>Keeps the DM View open while it has<br/>something unsaved on a Story Board"]
   end
 
   subgraph preload["Preload (sandboxed, contextIsolation)"]
@@ -186,6 +187,7 @@ flowchart TB
   mainIndex --> displayParts
   mainIndex --> trayParts
   mainIndex --> updatesPart
+  mainIndex --> heldOpen
   mainIndex --> api
   mainIndex --> sharedParts
   session --> types
@@ -307,6 +309,8 @@ flowchart LR
   animationsNote -.-> handlers
   updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
   updateNote -.-> handlers
+  quitNote["Quitting (#525): dm:unsaved tells main when the DM View has something on a Story Board that is not saved, and when it no longer has.<br/>While it has, main holds the DM View's closing itself (HeldOpen), brings that to the front and sends app:ask-to-leave:<br/>the DM View answers at once with dm:unsaved, saves or asks the DM, and closes its window when the DM leaves.<br/>One that has not answered by the next try, or has crashed, closes."]
+  quitNote -.-> handlers
   openFolderNote["Open folder (#405): dm:open-folder takes only the word library or notes, never a path.<br/>Main looks up where that folder is (settings.json, or the Session for the Notes folder), refuses what is not a folder,<br/>and shows it in the system’s file browser."]
   openFolderNote -.-> handlers
   arrangeNote["Window arrangement (#401): dm:arrange-windows saves the Vault window and the Item windows at every change.<br/>Main dispatches arrangeWindows and autosaves, and sends only app:status: the DM View has them already.<br/>Every model:dm has as its second value which of the opened Projects it is of; dm:arrange-windows gives that back,<br/>and main drops it when another Project was opened since. The DM View reads the arrangement<br/>from the first model of each Project."]
@@ -547,7 +551,11 @@ sequenceDiagram
   DM->>Main: invoke saveProjectAs()
   Main->>Main: showSaveDialog, cancel pending autosave, remember path
   Main->>Store: saveNow()
-  Main->>DM: before-quit: close the DM View, which stays while a Story Board can't be saved and the DM wants to go back (#525)
+  Main->>Main: before-quit: close the DM View, as its X, the tray's Quit and Restart now do
+  opt the DM View told dm:unsaved of a Story Board (#525)
+    Main->>DM: app:ask-to-leave, the DM View held open and in front
+    DM->>Main: dm:unsaved at once (else the next try closes it), save or ask, and close the window unless the DM wants to go back
+  end
   Main->>Main: before-quit again, once it is closed: autosaver.flush()
 ```
 
@@ -781,6 +789,7 @@ place that constructs a `Session`. It marshals between core and the renderers th
   imports that wait, so a window sends only choices),
   `notionImport/` (Notion import, one step per file: `readExport.ts` the zip into entries, a piece at a time through `zipFile.ts`, with attachments kept in temporary files, `planNotes.ts` page id to Note path and where files go, `importFolder.ts` which folder an earlier import is in, `matchNotes.ts` and `matchFiles.ts` each page and file to the DM's own and its final path, `linkTargets.ts` what a link to each is written as, `convertNotes.ts` what each Note says, from `convertPage.ts` a page's text and `readDatabase.ts` a database's rows and their properties out of its table (`readCsv.ts`) and row pages, `pageSource.ts` what it says in Notion whatever the DM moved, `stamp.ts` its front matter, `compareNotes.ts` which side changed, `keepLinks.ts` older links stay on the Note they opened, `writeNotes.ts` all or nothing: Notes and files through `NotesStore`, its backup and putting back directly on disk, `takeTurns.ts` keeps the app responsive and lets it stop the import; `index.ts` runs them),
   `displays.ts`, `identify.ts`, `tray.ts` (the tray icon: Show DM View, Quit), `appIcon.ts` (the logo for windows and tray)
+  `heldOpen.ts` (whether the DM View may close: not while it has something unsaved on a Story Board, unless it doesn't answer, #525)
   and `updates.ts` (electron-updater behind a small seam).
 - **Imports:** core, shared. **Imported by:** nothing.
 

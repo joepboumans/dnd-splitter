@@ -28,9 +28,10 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
 }) {
   const path = currentNote(win.history)!
   const { paths, refresh } = notes
-  const { open, moves, holdClosing } = state
+  const { open, moves, holdApp, holdClosing } = state
+  const { id } = win
   const [files] = useState(() => new BoardFiles())
-  const [changes] = useState(() => new BoardChanges(path, (...to) => files.write(...to), onError))
+  const [changes] = useState(() => new BoardChanges(path, (...to) => files.write(...to), onError, (unsaved) => holdApp(id, unsaved)))
   useEffect(() => files.open(), [files])
   useEffect(() => {
     changes.path = path
@@ -49,10 +50,11 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
   useUnsaved(state.unsaved, win.id, true, useCallback(() => changes.save(), [changes]))
 
   useEffect(() => {
-    const onClose = (e: BeforeUnloadEvent) => changes.pending && holdClosing(e)
-    window.addEventListener('beforeunload', onClose)
-    return () => window.removeEventListener('beforeunload', onClose)
-  }, [changes, holdClosing])
+    window.addEventListener('beforeunload', holdClosing)
+    return () => window.removeEventListener('beforeunload', holdClosing)
+  }, [holdClosing])
+  // What the DM leaves unsaved as it closes no longer counts.
+  useEffect(() => () => holdApp(id, false), [id, holdApp])
 
   const { text, file, unsaved, versions } = useSyncExternalStore(changes.onChange, () => changes.now)
   const read = text !== undefined

@@ -24,19 +24,20 @@ so it can be made again in the version another app wrote meanwhile, and replaces
 written over a text that the change was not made in, over a damaged file, or where the file is gone. Main looks and writes in one go (`NotesStore.writeOver`), as only there nothing comes between.
 
 What a file opens as is asked in one place, `fileKind` (`src/core/noteLinks.ts:48`): a Note, an image, a Story Board or another file. Every way to open one
-comes through `open` in `useItemWindows` (`src/renderer/src/dm/ItemWindows.tsx:145`), so nothing shows a board as a Note's text.
+comes through `open` in `useItemWindows` (`src/renderer/src/dm/ItemWindows.tsx:171`), so nothing shows a board as a Note's text.
 
 Only the DM sees it: the core refuses to show a board's [Note Pin](note-pin.md) to players, and a shown Note loses its links to boards ([Handout](handout.md), #531).
 
 ## Shape
 
-- The text: `readBoard` (`src/core/storyBoard.ts:50`; null when damaged, an empty file is an empty board), `lineSides` (`:120`; the nearest sides for a line without),
+- The text: `readBoard` (`src/core/storyBoard.ts:50`; null when damaged, a file that is empty when it is opened is an empty board), `lineSides` (`:120`; the nearest sides for a line without),
   `textCardName` (`:85`), `rewriteBoardPaths` (`:191`, on a move).
 - The changes: `placeCards`, `addCards`, `removeCards` (`:143`, `:160`, `:165`), each from a text to a text. They find what to replace with `placeIn`, which knows where each value lies.
-- Their way into the file: `BoardChanges` (`src/renderer/src/dm/storyBoard/boardChanges.ts:32`), one for each window: `change` (`:57`) shows it and saves it, `undo`, `redo`, `save` (`:78`), and `file` (`:83`) is
-  told what the file holds. What it can't save stays on the board, is tried again with the next change, and is asked about when the window closes (`leaveEdits`, `src/renderer/src/dm/ItemWindows.tsx:97`) or the app quits (`holdClosing`, `:125`).
+- Their way into the file: `BoardChanges` (`src/renderer/src/dm/storyBoard/boardChanges.ts:32`), one for each window: `change` (`:59`) shows it and saves it, `undo`, `redo`, `save` (`:80`), and `file` (`:85`) is
+  told what the file holds. What it can't save stays on the board, is tried again with the next change, and is asked about when the window closes (`leaveEdits`, `src/renderer/src/dm/ItemWindows.tsx:97`) or the app quits. For that `holdApp` (`:119`) tells main
+  at once of what is not saved: main then holds the DM View open (`src/main/heldOpen.ts:5`) until `askToLeave` (`:144`) has asked, however busy the page is.
 - The window: `StoryBoardWindow` (`src/renderer/src/dm/storyBoard/StoryBoardWindow.tsx:21`), always kept open (`isBoardWindow`, `src/renderer/src/dm/itemWindowList.ts:93`), first at two
-  thirds of the free area, over windows but no panel (`boardSpot`, `src/renderer/src/dm/freeSpot.ts:110`). It keeps showing the board as last read, with the DM's changes, while the file is damaged, and says "Not found" when it is deleted.
+  thirds of the free area, over windows but no panel (`boardSpot`, `src/renderer/src/dm/freeSpot.ts:110`). It keeps showing the board as last read, with the DM's changes, while the file is damaged or emptied by another app (`emptied`, `src/renderer/src/dm/storyBoard/boardChanges.ts:129`), and says "Not found" when it is deleted.
   A key pressed in it goes to `Board`, and on to the DM View only when `leavesBoard` lets it (`src/renderer/src/dm/storyBoard/boardKeys.ts:11`), so the Map's shortcuts stay out.
 - Its files: `BoardFiles` (`src/renderer/src/dm/storyBoard/boardFiles.ts:19`) reads the board, its cards' Notes and images and what those embed, each once, and again when it changes on disk.
   Each part that draws one asks for it with `useBoardFiles` (`:97`) and is drawn again only for that one. `watchFiles` (`src/renderer/src/dm/watchedFiles.ts:7`) puts what every window wants watched in one list.
@@ -47,7 +48,7 @@ Only the DM sees it: the core refuses to show a board's [Note Pin](note-pin.md) 
 - Smooth with 200 cards: while the board moves it is one layer on the graphics card (`data-moving`, `styles.css:1125`), and `--k` may lag a quarter behind (`sizeNames`, `Board.tsx:170`), as each change of it draws
   every card again. With a card picked the lines fade by their own colour there, as fading each with its arrowheads took two to three times longer (`styles.css:1144`). `e2e/storyBoardSpeed.spec.ts` measures it, dragging too.
 - Opened from the Notes tree, a [Note Pin](note-pin.md), a [link](embed-and-link.md) in a Note and Search all, which finds it by name and not by its text, and says "Story Board" (`hitKind`, `src/renderer/src/dm/noteMatch.ts:67`; #531).
-- A web page opens in the browser through `IPC.openWebPage` (`src/main/index.ts:899`), which takes only `http` and `https` (`webAddress`, `src/core/noteLinks.ts:60`).
+- A web page opens in the browser through `IPC.openWebPage` (`src/main/index.ts:911`), which takes only `http` and `https` (`webAddress`, `src/core/noteLinks.ts:60`).
 
 Citations: in the lines above.
 

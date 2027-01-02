@@ -20,6 +20,8 @@ const places = (text: string | null | undefined) => Object.fromEntries(readBoard
 function opened(text = BOARD) {
   const disk = { text: text as string | null, writes: [] as string[], fails: null as string | null, ready: Promise.resolve() }
   const told: string[] = []
+  /** Whether something is not saved, each time it says so. */
+  const unsaved: boolean[] = []
   const board = new BoardChanges(
     'Act 1.canvas',
     async (path, text, over) => {
@@ -31,9 +33,10 @@ function opened(text = BOARD) {
       return { ok: true, value: null }
     },
     (message) => told.push(message),
+    (now) => unsaved.push(now),
   )
   board.file(text)
-  return { board, disk, told }
+  return { board, disk, told, unsaved }
 }
 
 describe('how a change enters a Story Board', () => {
@@ -234,6 +237,65 @@ describe('a Story Board that can’t be saved', () => {
     expect(places(disk.text)).toEqual({ salt: 40, gaol: 200 })
   })
 
+  it('takes a file another app empties for damaged until it is written anew, and makes the change in that', async () => {
+    const { board, disk, told } = opened()
+    disk.fails = 'the disk is full'
+    board.change(move('salt', 40))
+    await board.save()
+    disk.fails = null
+    board.file((disk.text = ''))
+    expect(board.now).toMatchObject({ file: 'damaged', unsaved: true })
+    expect(places(board.now.text)).toEqual({ salt: 40, gaol: 200 })
+    expect(await board.save()).toBe(false)
+    expect(disk.writes).toEqual([])
+    board.file((disk.text = BOARD.replace('"x":200', '"x":900')))
+    expect(board.now).toMatchObject({ file: 'whole' })
+    expect(await board.save()).toBe(true)
+    expect(places(disk.text)).toEqual({ salt: 40, gaol: 900 })
+    expect(told.filter((message) => message.startsWith('Another app'))).toEqual([])
+  })
+
+  it('does so too when it only then finds the file empty, and keeps Undo when the same comes back', async () => {
+    const { board, disk } = opened()
+    board.change(move('gaol', 300))
+    await board.save()
+    const left = disk.text
+    disk.text = '\n'
+    board.change(move('salt', 40))
+    expect(await board.save()).toBe(false)
+    expect(disk.text).toBe('\n')
+    expect(board.now).toMatchObject({ file: 'damaged' })
+    board.file((disk.text = left))
+    expect(await board.save()).toBe(true)
+    board.undo()
+    board.undo()
+    await board.save()
+    expect(disk.text).toBe(BOARD)
+  })
+
+  it('leaves a board as it is that was empty when it was opened, or that the DM emptied', async () => {
+    const { board, disk, told } = opened('')
+    expect(board.now).toMatchObject({ text: '', file: 'whole' })
+    const add: BoardChange = () => ({ text: BOARD, gone: false })
+    board.change(add)
+    await board.save()
+    expect(disk.text).toBe(BOARD)
+    let write = () => {}
+    disk.ready = new Promise((done) => (write = done))
+    board.undo()
+    // Heard of before the answer to the writing is in, and again after it.
+    board.file('')
+    expect(board.now).toMatchObject({ text: '', file: 'whole' })
+    write()
+    expect(await board.save()).toBe(true)
+    board.file((disk.text = ''))
+    expect(board.now).toMatchObject({ text: '', file: 'whole' })
+    board.redo()
+    expect(await board.save()).toBe(true)
+    expect(disk.text).toBe(BOARD)
+    expect(told).toEqual([])
+  })
+
   it('never writes over a file it only then finds damaged', async () => {
     const { board, disk } = opened()
     disk.text = BOARD.slice(0, 90)
@@ -267,7 +329,7 @@ describe('a Story Board that can’t be saved', () => {
   it('shows a file that is damaged or gone from the start as that, and nothing can be changed', async () => {
     for (const [text, file] of [['{', 'damaged'], [null, 'gone']] as const) {
       const { board, disk } = opened()
-      const other = new BoardChanges('Act 1.canvas', async () => ({ ok: true, value: null }), () => {})
+      const other = new BoardChanges('Act 1.canvas', async () => ({ ok: true, value: null }), () => {}, () => {})
       other.file(text)
       other.change(move('salt', 40))
       expect(other.now).toMatchObject({ text: undefined, file })
@@ -277,6 +339,20 @@ describe('a Story Board that can’t be saved', () => {
       expect([board.now.text, disk.text]).toEqual([BOARD, BOARD])
     }
   })
+})
+
+it('says that something is not saved from the change itself until it is in the file', async () => {
+  const { board, disk, unsaved } = opened()
+  expect(unsaved.at(-1)).toBe(false)
+  disk.fails = 'the disk is full'
+  board.change(move('salt', 40))
+  expect(unsaved.at(-1)).toBe(true)
+  await board.save()
+  expect(unsaved.at(-1)).toBe(true)
+  disk.fails = null
+  board.change(move('gaol', 300))
+  expect(await board.save()).toBe(true)
+  expect(unsaved.at(-1)).toBe(false)
 })
 
 it('keeps Undo when the file is renamed or moved', async () => {

@@ -73,7 +73,7 @@ icon, a default put back is remembered and wins too, and a damage type's upload 
 
 Citations: `src/core/markerTexture.ts:15`, `:21`, `:27`, `:30`, `:53`, `:60`, `:62`, `:64`, `:88`, `:98`, `:104`, `:125`, `:157`, `:165`, `:193`; `src/core/areaEffects.ts:204`; `src/core/session/markerTextures.ts:26`;
 `src/core/session/index.ts:319`, `:325`, `:776`; `src/main/libraryStore.ts:79`, `:518`, `:529`, `:536`, `:577`, `:676`;
-`src/main/index.ts:561`, `:697`; `src/renderer/src/render/markerBand.ts:33`, `:78`, `:91`;
+`src/main/index.ts:571`, `:709`; `src/renderer/src/render/markerBand.ts:33`, `:78`, `:91`;
 `src/renderer/src/render/markerTextures.ts:13`, `:15`, `:64`, `:92`, `:113`; `src/renderer/src/render/stillLayer.ts:22`; `src/renderer/src/dm/BuiltInTextureFields.tsx:25`;
 `src/renderer/src/render/liveTextures.ts:50`, `:59`; `src/renderer/src/render/liveLooks.ts:474`, `:490`; `src/renderer/src/render/markers.ts:18`; `src/renderer/src/dm/animations.ts:4`;
 `src/renderer/src/dm/TextureSheet.tsx:21`; `src/renderer/src/dm/SpellEditor.tsx:33`; `src/core/libraryMarkerTextures.ts:31`, `:41`;
