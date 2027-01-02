@@ -22,7 +22,7 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
   win: ItemWindow
   notes: NotesList
   state: ItemWindowsState
-  /** The Note or image the DM drags from the Vault, which becomes a card where it is let go of. */
+  /** The Note, image or Story Board the DM drags from the Vault, which becomes a card where it is let go of. */
   dropped: string | null
   onError: (message: string) => void
 }) {

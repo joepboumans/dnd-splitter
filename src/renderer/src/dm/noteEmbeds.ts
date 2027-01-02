@@ -6,7 +6,7 @@ import { isImagePath, parseLinks, resolveLink } from '../../../core/noteLinks'
 import { libraryCardHtml } from './libraryCard'
 import { linkAt } from './livePreview'
 import { shownName } from './noteFiles'
-import { embedHtml, embedsNote, imageHtml, libraryHtml, propertiesHtml, renderNote } from './noteRender'
+import { embedHtml, embedIsLink, embedsNote, imageHtml, libraryHtml, propertiesHtml, renderNote } from './noteRender'
 
 /**
  * Embeds (`![[Note]]`, `![[Note#Heading]]`), the properties table and Link previews (#312) in the Note view's live
@@ -225,6 +225,8 @@ export function noteEmbeds(host: NoteEmbedsHost): Extension {
       for (const link of parseLinks(line.text)) {
         if (link.kind === 'markdown' || !link.embed) continue
         const resolved = resolveLink(link, host.path, paths)
+        // The live preview draws that link, also while it is edited.
+        if (embedIsLink(link, resolved)) continue
         const image = link.kind === 'wiki' && !embedsNote(link, resolved)
         const whole = line.text.trim() === link.text
         const from = whole ? line.from : line.from + link.start

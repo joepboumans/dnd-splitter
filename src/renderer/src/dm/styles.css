@@ -1079,6 +1079,8 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-pin:hover .pin-split { display: flex; }
 .pin-split button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; font-size: 12px; white-space: nowrap; box-shadow: var(--shadow-pin); }
 .pin-split .pin-split-main { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+/* A Story Board's pin has nothing beside it (#531). */
+.pin-split .pin-split-main:only-child { border-radius: var(--radius-control); }
 .pin-split button { padding: 4px 6px; }
 .pin-split .pin-split-eye { border-radius: 0; border-left: 1px solid var(--line); }
 .pin-split .pin-split-side { border-radius: 0 var(--radius-control) var(--radius-control) 0; border-left: 1px solid var(--line); }

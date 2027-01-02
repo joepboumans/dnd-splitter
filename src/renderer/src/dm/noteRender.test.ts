@@ -48,6 +48,77 @@ describe('rendering a Note: links and images', () => {
   })
 })
 
+describe('rendering a Note: links to a Story Board (#531)', () => {
+  const withBoard = [...paths, 'Story/Chapter 1.canvas']
+  const read = () => null
+  const LINK = (text: string) => `<a href="#" data-note="Story/Chapter 1.canvas">${text}</a>`
+
+  it('shows its name without .canvas, as a link, also where it is written as an Embed', () => {
+    for (const embeds of [undefined, { read }]) {
+      const render = (md: string) => renderNote(md, 'Index.md', withBoard, embeds)
+      expect(render('[[Chapter 1.canvas]]')).toBe(`<p>${LINK('Chapter 1')}</p>\n`)
+      expect(render('![[Chapter 1.canvas]]')).toBe(`<p>${LINK('Chapter 1')}</p>\n`)
+      expect(render('![[Story/Chapter 1.canvas|the plan]]')).toBe(`<p>${LINK('the plan')}</p>\n`)
+      expect(render('![the plan](Story/Chapter%201.canvas)')).toBe(`<p>${LINK('the plan')}</p>\n`)
+    }
+  })
+
+  it('of a missing one it offers no Create, which would make a Note', () => {
+    expect(renderNote('![[Gone.canvas]]', 'Index.md', withBoard, { read })).toBe('<p><span class="note-missing" title="No Story Board named Gone">Gone</span></p>\n')
+    expect(renderNote('![[Gone.canvas ]]', 'Index.md', withBoard, { read })).toBe('<p><span class="note-missing" title="No Story Board named Gone ">Gone </span></p>\n')
+  })
+
+  it('a Note whose name ends in .canvas is no Story Board', () => {
+    expect(renderNote('[[Old.canvas]]', 'Index.md', [...withBoard, 'Old.canvas.md'])).toBe('<p><a href="#" data-note="Old.canvas.md">Old.canvas</a></p>\n')
+  })
+
+  it('leaves each link to one out of a Handout, its text too, also in an embedded Note and of a missing one', async () => {
+    const plans = ['[[Chapter 1.canvas]]', '![[Chapter 1.canvas]]', '[[Chapter 1.canvas|the plan]]', '[the plan](Story/Chapter%201.canvas)', '![the plan](Story/Chapter%201.canvas)', '[[Gone.canvas]]', '![[Gone.canvas]]', '![Gone](Gone.canvas)'].join(' ')
+    const html = await renderNoteWithEmbeds(`Hello ${plans}\n\n![[Gilda]]`, 'Index.md', withBoard, async () => `Smith ${plans}`)
+    expect(html).toContain('Hello')
+    expect(html).toContain('Smith')
+    expect(html).not.toMatch(/Chapter|canvas|plan|Gone|data-file/)
+  })
+
+  it('leaves it out of the properties a Handout shows too', async () => {
+    const note = '---\nRole: smith\nStory: "[[Chapter 1.canvas]]"\nSee:\n  - "[[Chapter 1.canvas|the plan]]"\n  - "[[Gilda]]"\n---\nHello.'
+    expect(renderNote(note, 'Index.md', withBoard)).toContain('[[Chapter 1.canvas]]')
+    const html = await renderNoteWithEmbeds(note, 'Index.md', withBoard, async () => null)
+    expect(html).toContain('<td>smith</td>')
+    expect(html).toContain('[[Gilda]]')
+    expect(html).not.toMatch(/Chapter|canvas|plan/)
+  })
+
+  const handout = (md: string) => renderNoteWithEmbeds(md, 'Index.md', withBoard, async () => null)
+  const property = async (value: string) => /<td>(.*)<\/td>/.exec(await handout(`---\nStory: ${value}\n---\n`))![1]
+
+  it('leaves it out of a property written without quotes, alone and in a list', async () => {
+    for (const link of ['[[Chapter 1.canvas]]', '![[Chapter 1.canvas]]', '[[Chapter 1.canvas ]]', '[[Chapter 1.canvas|the plan]]', '[[Chapter 1.canvas#part]]', '[[Chapter 1, the plan.canvas]]', '[[Gone.canvas]]']) {
+      expect(await property(link), link).toBe('')
+      expect(await property(`[${link}]`), link).toBe('')
+      expect(await property(`[smith, ${link}, "[[Gilda]]"]`), link).toBe('smith, [[Gilda]]')
+      expect(await property(`\n  - ${link}\n  - smith`), link).toBe(', smith')
+      for (const two of [`${link}, ${link}`, `${link} ${link}`]) expect(await property(two), two).toMatch(/^,? *$/)
+    }
+    const plan = '[the plan](Story/Chapter%201.canvas)'
+    expect(await property(`${plan} [[Gilda]]`)).toBe('[Gilda]')
+    expect(await property(`[smith, "${plan}", !${plan}]`)).toBe('smith')
+  })
+
+  it('leaves one with a stray space or bracket out of the text too', async () => {
+    for (const link of ['[[Chapter 1.canvas ]]', '![[Chapter 1.canvas ]]', '[[Chapter 1.canvas |the plan]]', '[[Chapter 1.canvas #part]]', '[[[Chapter 1.canvas]]]', '[the plan](Story/Chapter%201.canvas%20)']) {
+      expect(await handout(`Hello ${link}`), link).toBe('<p>Hello </p>\n')
+    }
+  })
+
+  it('shows a link to a Note in a property as before, to the DM and to players', async () => {
+    for (const [value, shown] of [['[[Gilda]]', '[Gilda]'], ['"[[Gilda]]"', '[[Gilda]]'], ['[[[Gilda]], smith]', '[[Gilda]], smith'], ['\n  - [[Gilda]]', '[[Gilda]]']]) {
+      expect(await property(value), value).toBe(shown)
+      expect(renderNote(`---\nStory: ${value}\n---\n`, 'Index.md', withBoard), value).toContain(`<td>${shown}</td>`)
+    }
+  })
+})
+
 describe('rendering a Note: Embeds and properties', () => {
   const files: Record<string, string> = {
     'Index.md': 'Loot: ![[Gilda#Stats]]\n\n![[Bob the Barkeep]]',

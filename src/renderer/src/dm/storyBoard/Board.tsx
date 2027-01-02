@@ -1,7 +1,7 @@
 import { Background, ConnectionMode, ReactFlow, ReactFlowProvider, SelectionMode, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore } from '@xyflow/react'
 import '@xyflow/react/base.css'
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, type FocusEvent, type KeyboardEvent, type Ref } from 'react'
-import { fileKind } from '../../../../core/noteLinks'
+import { fileKind, type FileKind } from '../../../../core/noteLinks'
 import { addCards, placeCards, removeCards, type BoardCard, type StoryBoard } from '../../../../core/storyBoard'
 import type { Point } from '../../../../core/types'
 import { undoKey } from '../fields'
@@ -22,6 +22,9 @@ const SHOW_ALL = { padding: { top: '52px', right: '24px', bottom: '44px', left: 
 const STEP = 12
 const ARROWS: Partial<Record<string, Point>> = { ArrowLeft: { x: -STEP, y: 0 }, ArrowRight: { x: STEP, y: 0 }, ArrowUp: { x: 0, y: -STEP }, ArrowDown: { x: 0, y: STEP } }
 
+/** How high the card of a file is at first: a Story Board's shows only its name. */
+const NEW_HEIGHTS: Record<FileKind, number> = { Note: 220, Image: 180, 'Story Board': 60, File: 60 }
+
 /** What the board's window asks of it. */
 export interface BoardActs {
   showAll: () => void
@@ -34,7 +37,7 @@ export interface BoardActs {
 interface BoardProps {
   id: string
   board: StoryBoard
-  /** The Note or image the DM drags from the Vault. */
+  /** The Note, image or Story Board the DM drags from the Vault. */
   dropped: string | null
   acts: Ref<BoardActs>
 }
@@ -153,7 +156,8 @@ function Canvas({ id, board, dropped, acts }: BoardProps) {
     if (!win.contains(document.activeElement)) win.focus({ preventScroll: true })
   }
   const drop = (path: string, at: Point) => {
-    const [width, height] = fileKind(path) === 'Image' ? [260, 180] : [260, 220]
+    const width = 260
+    const height = NEW_HEIGHTS[fileKind(path)]
     const card: BoardCard = { id: newId(), type: 'file', path, x: at.x - width / 2, y: at.y - height / 2, width, height }
     changes.change((text) => addCards(text, [card]))
     // From the Vault's tree, whose own Undo would take the next Ctrl+Z.

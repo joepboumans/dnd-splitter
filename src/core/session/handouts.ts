@@ -1,5 +1,6 @@
 // Handouts (#319, ADR-0034 area file): a shown Note Pin's card, which players get through Send.
 import { contentId } from '../contentId'
+import { isNoteOrImage } from '../noteLinks'
 import { inTrash } from '../notePins'
 import type { Command, CommandResult, HandoutContent, NotePin } from '../types'
 import type { MapState, SentHandout, SessionContext } from './state'
@@ -25,6 +26,8 @@ export function applyHandouts(ctx: SessionContext, handouts: Handouts, command: 
   switch (command.type) {
     case 'showHandout': {
       const pin = pinById(ctx.openMap(), command.pinId)
+      // A Story Board is the DM's story: refused here too, whatever the DM View offers (#531).
+      if (!isNoteOrImage(pin.path)) throw new Error('Only a Note or an image can be shown to players')
       const width = command.width ?? HANDOUT_SQUARES * ctx.openMap().calibration.pixelsPerSquare
       if (!Number.isFinite(width) || width <= 0) throw new Error('A Handout needs a width')
       pin.handout = { x: pin.x, y: pin.y, ...pin.handout, width }
@@ -74,12 +77,12 @@ export function pinById(map: MapState, id: string): NotePin {
 }
 
 /**
- * The Handouts players would get if Sent now: each shown Note Pin whose Note is still there. A pin whose content the DM
+ * The Handouts players would get if Sent now: each shown Note Pin whose Note is still there, never a Story Board's. A pin whose content the DM
  * View has not read yet (just after opening the Project) keeps what it was last Sent with.
  */
 export function liveHandouts(map: MapState, handouts: Handouts, sent: readonly SentHandout[]): SentHandout[] {
   return (map.pins ?? []).flatMap((pin) => {
-    if (!pin.handout || inTrash(pin.path)) return []
+    if (!pin.handout || inTrash(pin.path) || !isNoteOrImage(pin.path)) return []
     const was = sent.find((h) => h.pinId === pin.id)
     const content = handouts.content.has(pin.id) ? handouts.content.get(pin.id) : was && { html: was.html, images: was.images }
     return content ? [{ pinId: pin.id, path: pin.path, x: pin.handout.x, y: pin.handout.y, width: pin.handout.width, ...(pin.handout.stats ? { stats: true as const } : {}), html: content.html, images: [...content.images] }] : []

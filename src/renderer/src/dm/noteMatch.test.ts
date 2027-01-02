@@ -92,6 +92,13 @@ describe('searchNotes over Notes and the Library', () => {
     const withImage = [...notes, { path: 'Maps/Goblin camp.jpg', headings: [] }]
     expect(searchNotes('goblin', withImage, false, library).map(hitKind)).toEqual(['Note', 'Image', 'Stat Block'])
   })
+
+  it('finds a Story Board by its name without .canvas, and says what it is (#531)', () => {
+    const withBoard = [...notes, { path: 'Story/Goblin camp.canvas', headings: [] }, { path: 'Goblins.pdf', headings: [] }]
+    expect(searchNotes('goblin', withBoard, true, [])).toEqual([{ path: 'Goblin camp.md' }, { path: 'Story/Goblin camp.canvas' }, { path: 'Goblins.pdf' }, { path: 'Goblin camp.md', line: 1, text: 'The goblin boss sleeps.' }])
+    expect(searchNotes('goblin', withBoard, false, []).map(hitKind)).toEqual(['Note', 'Story Board', 'File'])
+    expect(searchNotes('canvas', withBoard, true, [])).toEqual([])
+  })
 })
 
 describe('firstHits', () => {

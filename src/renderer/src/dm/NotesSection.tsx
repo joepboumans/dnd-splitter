@@ -2,7 +2,7 @@ import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileText
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import { linkSafeName } from '../../../core/linkSafeName'
-import { fileKind, isNoteOrImage } from '../../../core/noteLinks'
+import { fileKind } from '../../../core/noteLinks'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
@@ -148,9 +148,9 @@ export interface NotesSectionProps {
   current: string | null
   /** A click opens a Note or image in the Reading window; a double click or Ctrl+click in one that is kept open. */
   onOpen: (path: string, how: { keep: boolean }) => void
-  /** Starts pinning a Note or image: the next click on the Map puts a Note Pin there. Null without a Map. */
+  /** Starts pinning a Note, image or Story Board: the next click on the Map puts a Note Pin there. Null without a Map. */
   onPin: ((path: string) => void) | null
-  /** The Note or image the DM drags, or null once that ends. */
+  /** The Note, image or Story Board the DM drags, or null once that ends. */
   onDrag: (path: string | null) => void
   onChooseFolder: () => void
   /** Opens the import box, which the DM View holds: an import outlives the Vault. */
@@ -423,11 +423,10 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
     const into = dropFolder(e)
     /** Null for a folder. */
     const kind = e.folder ? null : fileKind(e.path)
-    /** It opens in an Item window; any other file opens in its own app. */
+    /** It opens in an Item window and can be pinned on the Map; any other file opens in its own app. */
     const opens = kind !== null && kind !== 'File'
-    const pins = !e.folder && isNoteOrImage(e.path)
     const name = e.folder ? nameOf(e.path) : shownName(e.path)
-    const hint = pins ? 'Click to open it, double-click or Ctrl+click to keep it open. Drag it onto the Map to pin it' : `Click to open it${opens ? '' : ' in its own app'}`
+    const hint = opens ? `Click to open it${kind === 'Story Board' ? '' : ', double-click or Ctrl+click to keep it open'}. Drag it onto the Map to pin it` : 'Click to open it in its own app'
     const count = e.folder ? (counts.get(e.path) ?? 0) : 0
     const counted = `${count} ${count === 1 ? 'Note or file' : 'Notes and files'}`
     rows.push(
@@ -441,7 +440,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
           ev.dataTransfer.setData('text/plain', e.path)
           ev.dataTransfer.effectAllowed = 'move'
           // Not at once, as for a Stat Block's row (Vault.tsx).
-          if (pins) setTimeout(() => dragged.current === e.path && onDrag(e.path))
+          if (opens) setTimeout(() => dragged.current === e.path && onDrag(e.path))
         }}
         onDragEnd={() => {
           dragged.current = null
@@ -489,9 +488,9 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
               {count}
             </span>
           )}
-          {search && <span className="about muted small">{dirOf(e.path)}</span>}
+          {search && <span className="about muted small">{[kind === 'Story Board' && kind, dirOf(e.path)].filter(Boolean).join(' · ')}</span>}
         </button>
-        {pins && (
+        {opens && (
           <button className="icon small" aria-label={`Pin ${name} on Map`} disabled={!onPin} title={`Pin on Map\n${onPin ? `Then click the Map where ${name} goes. Only you see the pin. Esc cancels.` : 'Import a Map first'}`} onClick={() => onPin?.(e.path)}>
             <MapPinIcon size={14} />
           </button>

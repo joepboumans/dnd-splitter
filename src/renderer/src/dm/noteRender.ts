@@ -1,7 +1,7 @@
 import { Marked, type Tokens } from 'marked'
 import { embedStatus, noteSection, parseFrontMatter, type NoteProperty } from '../../../core/noteEmbeds'
 import { resolveLibraryRef, type LibraryEntry } from '../../../core/libraryRefs'
-import { isImagePath, parseLinks, resolveLink, WIKILINK, type NoteLink } from '../../../core/noteLinks'
+import { linkKind, parseLinks, resolveLink, shownTarget, WIKILINK, type NoteLink } from '../../../core/noteLinks'
 import { libraryCardHtml } from './libraryCard'
 import { shownName } from './noteFiles'
 
@@ -56,7 +56,10 @@ export function libraryHtml(link: NoteLink, source: EmbedSource | undefined): st
 }
 
 /** Whether an embed `![[…]]` shows a Note (rather than an image or other file). */
-export const embedsNote = (link: Pick<NoteLink, 'target'>, resolved: string | null): boolean => (resolved ? /\.md$/i.test(resolved) : !isImagePath(link.target))
+export const embedsNote = (link: Pick<NoteLink, 'target'>, resolved: string | null): boolean => linkKind(link, resolved) === 'Note'
+
+/** Whether an embed `![[…]]` reads as a link that opens its file, as the app can't show that in place: a Story Board (#531), a PDF (#369). */
+export const embedIsLink = (link: Pick<NoteLink, 'kind' | 'target'>, resolved: string | null): boolean => link.kind === 'wiki' && ['Story Board', 'File'].includes(linkKind(link, resolved))
 
 /** Where Create puts a missing Note a link in `fromPath` names: next to it, or the path the link gives. */
 export const newNotePath = (target: string, fromPath: string) => `${target.includes('/') ? '' : fromPath.slice(0, fromPath.lastIndexOf('/') + 1)}${target.replace(/^\/+/, '')}.md`
@@ -94,11 +97,21 @@ export function embedHtml(link: NoteLink, resolved: string | null, fromPath: str
 /**
  * A Note's Markdown as HTML for a Note view (#272): wikilinks and Markdown links resolve inside the Notes folder
  * (`paths` is every file in it), images in it are left for the view to load, and raw HTML is shown as text. With
- * `embeds`, Embeds of Notes show framed (#312); the Note's own properties show as a table at the top.
+ * `embeds`, Embeds of Notes show framed (#312); the Note's own properties show as a table at the top. A Handout has no
+ * link to a Story Board, nor its text (#531).
  */
 export function renderNote(markdown: string, fromPath: string, paths: readonly string[], embeds?: EmbedSource): string {
   const fm = parseFrontMatter(markdown)
-  const top = fm && !embeds?.shown ? propertiesHtml(fm.properties) : ''
+  /** Whether a link is to leave out: nothing of the DM's story is for players. */
+  const leftOut = (link: Pick<NoteLink, 'target'>, resolved: string | null) => !!embeds?.handout && linkKind(link, resolved) === 'Story Board'
+  // Properties show as written, links included. Links are left out before they are read, as that takes the brackets of an unquoted `[[…]]` for a list's.
+  const front = fm && !embeds?.shown ? markdown.slice(0, fm.end) : ''
+  const shownFront = parseLinks(front)
+    .filter((link) => leftOut(link, resolveLink(link, fromPath, paths)))
+    // In a list, `parseLinks` starts a Markdown link at the list's own `[`.
+    .reduce((text, link) => text.replace(/!?\[[^[\]]*\]\([^)]*\)$/.exec(link.text)?.[0] ?? link.text, ''), front)
+  const top = propertiesHtml(parseFrontMatter(shownFront)?.properties ?? [])
+  const toFile = (link: Pick<NoteLink, 'target' | 'heading'>, resolved: string | null, html: string, missing: string) => (leftOut(link, resolved) ? '' : linkHtml(resolved, link.heading, html, missing))
   const marked = new Marked({
     gfm: true,
     extensions: [
@@ -118,10 +131,12 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
           const link = (token as unknown as { link: NoteLink }).link
           if (link.kind === 'library') return libraryHtml(link, embeds)
           const resolved = resolveLink(link, fromPath, paths)
-          const shown = link.alias ?? (link.target ? link.target + (link.heading ? ` > ${link.heading}` : '') : (link.heading ?? ''))
-          if (link.embed && resolved && isImagePath(resolved)) return imageHtml(resolved, link.alias ?? link.target)
+          const kind = linkKind(link, resolved)
+          const target = shownTarget(link, resolved)
+          const shown = link.alias ?? (target ? target + (link.heading ? ` > ${link.heading}` : '') : (link.heading ?? ''))
+          if (link.embed && resolved && kind === 'Image') return imageHtml(resolved, link.alias ?? link.target)
           if (link.embed && embeds && embedsNote(link, resolved)) return embedHtml(link, resolved, fromPath, paths, embeds)
-          return linkHtml(resolved, link.heading, escape(shown), `No Note named ${link.target}`)
+          return toFile(link, resolved, escape(shown), `No ${kind === 'Story Board' ? kind : 'Note'} named ${target}`)
         },
       },
     ],
@@ -136,10 +151,13 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
         const hash = href.indexOf('#')
         const target = decode(hash < 0 ? href : href.slice(0, hash))
         const heading = hash < 0 ? undefined : decode(href.slice(hash + 1))
-        return linkHtml(resolveLink({ kind: 'markdown', target }, fromPath, paths), heading, html, `No file ${target}`)
+        return toFile({ target, heading }, resolveLink({ kind: 'markdown', target }, fromPath, paths), html, `No file ${target}`)
       },
       image({ href, text }: Tokens.Image) {
-        const resolved = SCHEME.test(href) ? null : resolveLink({ kind: 'markdown', target: decode(href) }, fromPath, paths)
+        if (SCHEME.test(href)) return escape(text)
+        const target = decode(href)
+        const resolved = resolveLink({ kind: 'markdown', target }, fromPath, paths)
+        if (linkKind({ target }, resolved) === 'Story Board') return toFile({ target }, resolved, escape(text), `No file ${target}`)
         return resolved ? imageHtml(resolved, text) : escape(text)
       },
     },

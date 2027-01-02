@@ -249,7 +249,7 @@ export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, on
   headerActions?: (path: string) => ReactNode
   /** What fades and lets clicks through to the Map: all the windows while the DM places something, or the Item windows only while they drag a Note, which the Vault's folders take too. */
   faded: 'all' | 'windows' | null
-  /** The Note or image the DM drags from the Vault: a Story Board doesn't fade for it but takes it (#525). */
+  /** The Note, image or Story Board the DM drags from the Vault: a Story Board doesn't fade for it but takes it (#525). */
   dropped: string | null
   /** The Vault, in the same stack. */
   children?: ReactNode

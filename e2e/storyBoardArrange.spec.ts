@@ -399,7 +399,7 @@ test('a key pressed in a Story Board never reaches the Map, but those that open 
   }))
 
 test('a Note or image dragged from the Vault becomes a card where it is dropped, and doesn’t go through to the Map; the other windows fade meanwhile (#525)', () =>
-  withBoards({ ...SALT_ROAD_NOTES, 'Loose.md': 'A loose thought.\n' }, BIG, async (dm, folder) => {
+  withBoards({ ...SALT_ROAD_NOTES, 'Loose.md': 'A loose thought.\n', 'Chapter 2.canvas': '{}' }, BIG, async (dm, folder) => {
     const win = await openBoard(dm, SALT_ROAD)
     await openNotes(dm)
     await dm.locator('[data-path="Loose.md"]').click()
@@ -435,6 +435,12 @@ test('a Note or image dragged from the Vault becomes a card where it is dropped,
     await expect.poll(() => fileOf(folder)).toBe(SALT_ROAD_BOARD)
     await dragEntry(dm, 'The old watch.png', { x: empty.x - 300, y: empty.y })
     await expect.poll(() => JSON.parse(fileOf(folder)).nodes.at(-1)).toMatchObject({ file: 'Story/The old watch.png', width: 260, height: 180 })
+    // Another Story Board is a card with its name, no higher than that needs.
+    await dragEntry(dm, 'Chapter 2', { x: empty.x - 300, y: empty.y })
+    await expect.poll(() => JSON.parse(fileOf(folder)).nodes.at(-1)).toMatchObject({ file: 'Chapter 2.canvas', width: 260, height: 60 })
+    await expect(boardCard(win, 'Chapter 2').locator('svg')).toBeVisible()
+    await expect(dm.locator('.note-pin')).toHaveCount(0)
+    await shot(dm, 'dropped-board')
   }))
 
 test('while a Stat Block is placed a Story Board fades and lets clicks through to the Map (#525)', () =>

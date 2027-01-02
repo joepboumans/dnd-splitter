@@ -2,7 +2,7 @@ import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, inside, right, themeColour, windowBox } from './boxes'
-import { closeVault, combatColumnCard, dock, hotbar, noteWindow, panelButton, pinOnMap, sendBox, vaultFold, vaultWindow } from './dmPanels'
+import { closeVault, combatColumnCard, dock, hotbar, noteWindow, panelButton, sendBox, vaultFold, vaultWindow } from './dmPanels'
 import { solidPng } from './pngFixture'
 import { boardCard, boardEntry, boardWindow, canvas, noteCard, openBoard, openFromTree, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, webCard, withBoards, zoomOf } from './storyBoards'
 
@@ -41,8 +41,6 @@ test('in the tree a Story Board has its own icon and no .canvas, and keeps it wh
     expect(drawn.width).toBe(14)
     expect(right(drawn)).toBeLessThanOrEqual(name.x)
     await expect(board.locator('svg')).toHaveCSS('color', await themeColour(dm, 'muted'))
-    // A board can't be pinned on a Map.
-    await expect(pinOnMap(dm, 'The salt road')).toHaveCount(1)
     if (shots) await vaultWindow(dm).screenshot({ path: `${shots}/tree.png` })
 
     await board.focus()
@@ -106,7 +104,7 @@ test('nothing opens a Story Board as a Note: not a link in a Note, and not Searc
   withBoards({ ...SALT_ROAD_NOTES, 'Plans.md': 'See [[The salt road.canvas]].\n' }, [1920, 1080], async (dm, folder) => {
     await openFromTree(dm, 'Plans.md')
     const plans = noteWindow(dm, 'Plans')
-    await noteText(plans).getByRole('link', { name: 'The salt road.canvas' }).click()
+    await noteText(plans).getByRole('link', { name: 'The salt road' }).click()
     const win = boardWindow(dm, 'The salt road')
     await expect(boardCard(win, 'The missing ferry')).toBeVisible()
     await expect(plans).toBeVisible()

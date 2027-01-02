@@ -30,10 +30,10 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 2. Main refuses a Send while the Table View window is hidden, and `MAIN_ONLY_COMMANDS` always: main sends those itself
    (`src/main/index.ts:391`, `:390`, `src/core/types.ts:164`).
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
-   of `prep` before, restored on a throw (`src/core/session/index.ts:408`, `:421`, `:126`, `:433`, `:441`).
+   of `prep` before, restored on a throw (`src/core/session/index.ts:409`, `:422`, `:127`, `:434`, `:442`).
 4. `apply` switches on the type, handing area Commands to `src/core/session/combat.ts`, `markers.ts`, `tokens.ts`, `areas.ts`,
-   `handouts.ts` (`src/core/session/index.ts:856`).
-5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:411`–`:415`).
+   `handouts.ts` (`src/core/session/index.ts:860`).
+5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:412`–`:416`).
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
    `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:395`–`:397`, `:111`, `:166`).
    `arrangeWindows` comes over its own channel, `dm:arrange-windows`, with the number of the Project it is of; main drops one of an

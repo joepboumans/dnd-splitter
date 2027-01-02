@@ -2,7 +2,8 @@ import { autocompletion, completionKeymap, startCompletion, type Completion, typ
 import { Prec, type Extension } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { libraryRefName, type LibraryEntry } from '../../../core/libraryRefs'
-import { isImagePath, resolveLink } from '../../../core/noteLinks'
+import { fileKind, resolveLink } from '../../../core/noteLinks'
+import { noteName } from '../../../core/notePins'
 import { fuzzyScore, headingsOf } from './noteMatch'
 
 /** What the picker needs from the open Note (#310). */
@@ -20,8 +21,7 @@ export interface NoteCompletionHost {
 type Option = Completion & { inserted?: string }
 
 const inTrash = (p: string) => p.startsWith('.trash/')
-const isNote = (p: string) => /\.md$/i.test(p)
-const baseName = (p: string) => p.slice(p.lastIndexOf('/') + 1)
+const isNote = (p: string) => fileKind(p) === 'Note'
 const folderLabel = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : 'Notes folder')
 /** How a wikilink names a file: a Note without `.md`, any other file with its extension. */
 const linkName = (p: string) => (isNote(p) ? p.slice(0, -3) : p)
@@ -40,7 +40,7 @@ function linkTextFor(path: string, paths: readonly string[]): string {
 
 const HINT = { library: 'Enter inserts the Library reference', link: 'Enter inserts the link · type # after a name for its headings · @ first for the Library', embed: 'Enter inserts the embed', heading: 'Enter inserts the heading' }
 
-/** The `[[` picker: Notes (images and Notes after `![[`), then a Note's headings after `#`; the Library after `[[@` (#327). */
+/** The `[[` picker: Notes and Story Boards (Notes and images after `![[`), then a Note's headings after `#`; the Library after `[[@` (#327). */
 export function noteLinkSource(host: NoteCompletionHost) {
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     const m = ctx.matchBefore(/!?\[\[[^[\]|]*$/)
@@ -72,10 +72,10 @@ export function noteLinkSource(host: NoteCompletionHost) {
       return fuzzyResult(start + hash + 1, inner.slice(hash + 1), headingsOf(text), (h) => h, (h) => ({ label: h, inserted: `${bang}[[${name}#${h}]]`, section: HINT.heading, apply: insert(h) }))
     }
 
-    const files = paths.filter((p) => isNote(p) || (embed && isImagePath(p)))
-    return fuzzyResult(start, inner, files, (p) => baseName(linkName(p)), (p) => {
+    const files = paths.filter((p) => ['Note', embed ? 'Image' : 'Story Board'].includes(fileKind(p)))
+    return fuzzyResult(start, inner, files, noteName, (p) => {
       const text = linkTextFor(p, paths)
-      return { label: baseName(linkName(p)), detail: folderLabel(p), inserted: `${bang}[[${text}]]`, section: embed ? HINT.embed : HINT.link, apply: insert(text) }
+      return { label: noteName(p), detail: folderLabel(p), inserted: `${bang}[[${text}]]`, section: embed ? HINT.embed : HINT.link, apply: insert(text) }
     })
   }
 }
