@@ -111,7 +111,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click outside Settings or File', action: 'Close it and nothing else: the click does nothing on the Map or in a panel. The Dock stays in reach: the same button closes it too, and another opens its own in its place' },
       { keys: 'Ctrl+click (any tool)', action: 'Ping a Token or the Map; players see it at once unless it is hidden or Fogged' },
       { keys: 'L', action: 'Open or close the Vault, or unfold it when it is folded (also its button in the Dock at the top right): a window over the Map with your Notes and all your Stat Blocks, Spells, Lair Actions and Conditions, at the section you last used. The Project keeps where it is and what it shows, with your Item windows, for when you open it again. Its icons pick a section, or All, a dot marking one with filters on; Built-in marks the Spells that come with the app. After the line come your Feature Templates, the Marker Textures, and Import and export with the Library folder. Drag its header to move it, its corner to resize it; it stays below the Dock and beside what is open under it' },
-      { keys: 'J', action: 'Open the Vault at your Notes, or go there from another section; close it when they show, or unfold it when it is folded. The Notes are the tree of your Notes folder, each folder with how many Notes and files are in it and its subfolders; New Note, New folder and Choose Notes folder stay above it as it scrolls' },
+      { keys: 'J', action: 'Open the Vault at your Notes, or go there from another section; close it when they show, or unfold it when it is folded. The Notes are the tree of your Notes folder, each folder with how many Notes and files are in it and its subfolders; New Note, New Story Board, New folder and Choose Notes folder stay above it as it scrolls' },
       { keys: 'Fold button (Vault)', action: 'Fold the Vault to its title bar, or unfold it, where it is; L and J unfold it too. In a window under 1600 px wide it folds by itself when you open an item from it, and the item opens right under its bar where it fits. Unfolding it moves no window' },
       { keys: 'Click / double-click or Ctrl+click a row (Vault)', action: 'Open the item, Note or image in the Reading window / in a window that is kept open. In the Notes a folder folds or unfolds, a Story Board opens in a large window of its own, and any other file in its default app; the row clicked there keeps the focus, so F2, Del and Ctrl+Z are for the tree, unless the Vault folds: then the Note has it' },
       { keys: 'Search and Filters (Vault)', action: 'Search the section that shows, or everything in All: Notes and files by name or folder, Stat Blocks by name or type, Spells by name, shape, damage type or source, Lair Actions by name or what happens, Conditions by name or description. The best match of the name comes first. In All each kind shows its first few; Show more lists the rest. Stat Blocks and Spells have Filters, for their own section only, for the Spells also by level and by whether they have an area; they last until the app restarts, also while the Vault is closed. Esc in the search clears it first' },
@@ -143,7 +143,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Rest the pointer on a link (Note)', action: 'A Link preview of the linked Note after half a second: its properties and first paragraph, or the section the link names' },
       { keys: 'Rest the pointer on / click a Library reference (Note)', action: 'Its Library card after half a second / open it in an Item window, kept open. ![[@Name]] shows the whole card in the Note, read-only; one no longer in the Library reads Not in Library, and the Note is never changed' },
       { keys: 'Click an Embed / ↑ ↓ onto its line (Note)', action: 'Its name opens the embedded Note to edit; elsewhere in the frame, or the arrow keys reaching its line, show the ![[…]] you wrote, to change it, with the Embed still drawn under it' },
-      { keys: 'Drag a Note, image or Story Board from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, as Pin on Map does; the same Note can be pinned more than once. The Item windows fade meanwhile, so it can go under them' },
+      { keys: 'Drag a Note, image or Story Board from the Notes tree onto the Map', action: 'Pin it there as a Note Pin, as Pin on Map does; the same Note can be pinned more than once. The Item windows fade meanwhile, so it can go under them; a Story Board does not, and takes it as a card' },
       { keys: 'Click / Ctrl+click / drag / right-click a Note Pin', action: 'Open its Note in the Reading window (or bring the Note’s window to the front, whole in view) / open it in a window that is kept open / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found. A Story Board’s pin opens it in its own window' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (the Reading window; Ctrl+click a window that is kept open), the eye (Show to players / Hide, after Send, like the Item window\'s) and Keep open (a window that is kept open). Show closes the Note\'s window. A Story Board’s pin has only Open here, as players never see it' },
       { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions, Condition, Feature Template or Marker Texture floating over the Map, edited there, or a PC\'s Character Sheet, to read; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot, beside the Vault where that stands now or near the top right while it is closed, and clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. All come back where you left them when you open the Project, also on another computer; a smaller window shows them moved and shrunk into view until you move or resize one yourself. Text you did not save does not come back, nor does a new item before its first Save, nor do the Notes you read before. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window; in the Reading window also to the Notes opened there before), Open in Obsidian (in an Obsidian vault), Save, Keep open and Close. A Note\'s window has Back, Forward and Save only while they can be used, and its buttons are faint until the pointer or the focus is in the window. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ go back and forward too: in the window you work in, else the one under the pointer; the keys, right after a click in the Notes tree, in the window that opened' },
@@ -163,9 +163,9 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Tab / Shift+Tab (table in a Note)', action: 'Next or previous cell; Tab in the last cell adds a row' },
       { keys: 'Enter or Ctrl+Enter (table in a Note)', action: 'Add a row under the cell and go to it' },
       { keys: 'Right-click a table cell (Note)', action: 'Insert a row above or below, a column left or right, or delete the row or column' },
-      { keys: 'Right-click (Notes tree)', action: 'New Note here, New folder here, Rename, Move to… (a folder picker you can type in), Delete or, in an Obsidian vault, Open in Obsidian; on the empty part of the tree, a Note or folder at the top level' },
-      { keys: 'Right-click › Rename to fix links (Notes tree)', action: 'For a file or folder with [ ] # ^ | in its name, which links cannot hold: renames it ([ ] become ( ), the rest go) and updates links to it in other Notes' },
-      { keys: 'F2 (Notes tree)', action: 'Rename the focused Note or folder in place; links to it in other Notes are updated' },
+      { keys: 'Right-click (Notes tree)', action: 'New Note here, New Story Board here, New folder here, Rename, Move to… (a folder picker you can type in), Delete or, in an Obsidian vault, Open in Obsidian; on the empty part of the tree, a Note, Story Board or folder at the top level' },
+      { keys: 'Right-click › Rename to fix links (Notes tree)', action: 'For a file or folder with [ ] # ^ | in its name, which links cannot hold: renames it ([ ] become ( ), the rest go) and updates links to it in other Notes and Story Boards' },
+      { keys: 'F2 (Notes tree)', action: 'Rename the focused Note, Story Board or folder in place; links to it in other Notes and Story Boards are updated' },
       { keys: 'Del (Notes tree)', action: 'Delete the focused Note or folder, after asking: it goes to .trash in the Notes folder. In the Vault and the Item windows Del and Backspace never remove anything from the Map' },
       { keys: 'Ctrl+Z (Notes tree)', action: 'Undo the last create, rename, move or delete in the tree, or file added to a Note (apart from the Map’s Undo). Each Notes folder keeps its own until you quit the app, also while the Vault is closed' },
       { keys: 'Drag a Note or folder (Notes tree)', action: 'Move it into the folder dropped on, or the folder of the Note dropped on; hold it over a closed folder to open it. Links to it are updated' },
@@ -178,11 +178,22 @@ const HELP_SECTIONS: HelpSection[] = [
     title: 'Story Board',
     rows: [
       { keys: 'Click a Story Board (Vault, Notes)', action: 'Open it in a large window, which is always kept open: its cards, the lines between them and its Frames, the whole board in view. Its Note Pin on the Map, a link to it in a Note ([[Chapter 1.canvas]], or with a ! before it) and Search all do the same. Players never see it, and a Handout leaves the links to it out. Changes made to its file in another app, such as Obsidian, show by themselves' },
-      { keys: 'Mouse wheel (Story Board)', action: 'Zoom in or out around the mouse, from 10% to 200%. Below 50% a card shows only its name, in larger letters, and the texts on the lines are hidden' },
+      { keys: 'New Story Board (Vault, Notes)', action: 'Above the tree, or New Story Board here in the menu of a folder: type its name in the tree and press Enter, and it opens. It is a .canvas file in the Notes folder, which Obsidian opens too. Renaming, moving and deleting it go as for a Note, also while it is open' },
+      { keys: 'Drag from the Vault (Story Board)', action: 'Put a Note, an image or another Story Board on the board, as a card where you drop it. The same one can be there more than once' },
+      { keys: 'Click / Shift+drag (Story Board)', action: 'Pick a card, which then lies on top of the others / pick every card the box you draw touches. With one card picked, the cards and lines that it is not joined to fade' },
+      { keys: 'Drag a card (Story Board)', action: 'Move it, by any part of it; of several picked cards, all of them' },
+      { keys: 'Drag a corner of a picked card (Story Board)', action: 'Make it larger or smaller. A low card shows only its name' },
+      { keys: 'Arrow keys (Story Board)', action: 'Move the picked cards a little; hold the key to move them on' },
+      { keys: 'Tab / Shift+Tab (Story Board)', action: 'Pick the next or previous card, moving the board to it where needed; past the last one it goes on to the next part of the window' },
+      { keys: 'Del (Story Board)', action: 'Take the picked cards and their lines off the board, without asking: Ctrl+Z brings them back. Their Notes stay in the Notes folder' },
+      { keys: 'Ctrl+Z / Ctrl+Shift+Z (Story Board)', action: 'Undo or redo the last move, size, new card or Del on this board (apart from the Map’s Undo), until you close its window or another app changes its file' },
+      { keys: 'Esc (Story Board)', action: 'Let go of the picked cards, as a click on an empty spot does; with none picked, close the window' },
+      { keys: 'Mouse wheel / Ctrl+wheel (Story Board)', action: 'Zoom in or out around the mouse, from 10% to 200%. Below 50% a card shows only its name, in larger letters, and the texts on the lines are hidden. Over a picked card with a longer text the wheel scrolls that; Ctrl+wheel always zooms' },
       { keys: 'Drag an empty spot (Story Board)', action: 'Move the board' },
       { keys: 'Show all (Story Board)', action: 'In its title bar: bring the whole board in view' },
       { keys: 'Click / double-click or Ctrl+click a card’s name (Story Board)', action: 'Open its Note or image in the Reading window / in a window that is kept open. A link on a card opens as in a Note’s window, and a web page in your browser' },
       { keys: 'Point at a card with a longer text (Story Board)', action: 'Show its scrollbar; drag that to read on' },
+      { keys: 'Saving (Story Board)', action: 'Each change is saved at once. When that fails a message says why: the change stays on the board and is tried again with the next one, and closing the window asks first. What another app changed in the file meanwhile is kept' },
     ],
   },
   {
@@ -434,7 +445,7 @@ export function App() {
     [],
   )
   const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]), setError)
-  const { leave: leaveItemWindows, leaveNotesFor, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
+  const { leave: leaveItemWindows, leaveApp, leaveNotesFor, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
   const { toggle: toggleVault, openItem: openFromVault } = vault
   /**
    * Switches Project with `action`, first asking about unsaved edits in the Item windows (#139), which would otherwise be
@@ -1160,7 +1171,7 @@ export function App() {
             <StatBlockDrop view={mapView} statBlock={dragged} calibration={model.calibration} onDrop={(at, offGrid) => void withTokenImage(dragged).then((placing) => dispatch(placeTokenCommand(placing, at, offGrid)))} />
           )}
         </div>
-        <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} shelf={shelf} pcs={model?.pcs ?? []} ask={ask} onError={setError} onFilesAdded={(paths) => paths.forEach((path) => notesUndo.remember(addedStep(path)))} headerActions={handoutActions} faded={windowsFade}>
+        <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} shelf={shelf} pcs={model?.pcs ?? []} ask={ask} onError={setError} onFilesAdded={(paths) => paths.forEach((path) => notesUndo.remember(addedStep(path)))} headerActions={handoutActions} faded={windowsFade} dropped={draggedNote}>
           {vault.open && <Vault vault={vault} entries={libraryRefs.entries} shelf={shelf} notes={vaultNotes} filters={vaultFilters} onFiltersChange={setVaultFilters} recentSpells={model?.recentSpells ?? []} casterName={casterName} placingId={placing?.statBlock.id ?? null} onPlace={placeEntry} onDrag={setDraggedId} onReload={() => void reloadLibrary()} onChooseFolder={() => void chooseLibraryFolder()} />}
         </ItemWindows>
         <div className="frame">
@@ -1392,7 +1403,7 @@ export function App() {
       {status?.updateReady && (
         <div className="update-notice" role="status">
           Update ready: restart to install
-          <button onClick={() => void api.restartToInstall()} title={`Quit, install version ${status.updateReady} and open the app again`}>
+          <button onClick={async () => void ((await leaveApp()) && api.restartToInstall())} title={`Quit, install version ${status.updateReady} and open the app again`}>
             Restart now
           </button>
         </div>

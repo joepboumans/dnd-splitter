@@ -45,6 +45,28 @@ describe('the Notes folder', () => {
     expect(text('Loot.md')).toBe('gold, a +1 dagger')
   })
 
+  it('writes over only the text a change was made in, and gives the one that is there otherwise (#525)', () => {
+    put('Story.canvas', '{}')
+    expect(store.writeOver('Story.canvas', '{"nodes":[]}', '{}')).toBe(null)
+    expect(text('Story.canvas')).toBe('{"nodes":[]}')
+
+    put('Story.canvas', '{"edges":[]}')
+    expect(store.writeOver('Story.canvas', '{"nodes":[1]}', '{"nodes":[]}')).toBe('{"edges":[]}')
+    expect(text('Story.canvas')).toBe('{"edges":[]}')
+
+    // Deleted or moved by another app: saving never makes it again.
+    rmSync(join(folder, 'Story.canvas'))
+    expect(() => store.writeOver('Story.canvas', '{}', '{"edges":[]}')).toThrow('Story.canvas is no longer in the Notes folder')
+    expect(existsSync(join(folder, 'Story.canvas'))).toBe(false)
+    expect(() => store.writeOver('../outside.canvas', '{}', '')).toThrow(/outside the Notes folder/)
+
+    // Read as text and written again, these bytes would be lost.
+    const odd = Buffer.from([0x7b, 0x22, 0xe9, 0x22, 0x3a, 0x31, 0x7d])
+    writeFileSync(join(folder, 'Story.canvas'), odd)
+    expect(() => store.writeOver('Story.canvas', '{}', store.read('Story.canvas'))).toThrow(/not in UTF-8/)
+    expect(readFileSync(join(folder, 'Story.canvas'))).toEqual(odd)
+  })
+
   it('leaves no temporary file behind when a Note cannot be written', () => {
     // Nothing can be renamed over a folder; on Windows a read-only Note fails the same way.
     store.createFolder('Loot.md')

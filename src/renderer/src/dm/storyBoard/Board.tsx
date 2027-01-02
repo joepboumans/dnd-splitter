@@ -1,10 +1,15 @@
-import { Background, ConnectionMode, MarkerType, ReactFlow, ReactFlowProvider, useReactFlow, useReactFlowStoreApi, useViewportStore, type Position } from '@xyflow/react'
+import { Background, ConnectionMode, ReactFlow, ReactFlowProvider, SelectionMode, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore } from '@xyflow/react'
 import '@xyflow/react/base.css'
-import { useCallback, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react'
-import { BOARD_SIDES, lineSides, sideMiddle, type BoardBox, type BoardCard, type BoardFrame, type BoardLine, type StoryBoard } from '../../../../core/storyBoard'
-import { boardColour, isFar } from './boardLooks'
-import { Card, type CardNode } from './Card'
-import { Frame, type FrameNode } from './Frame'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, type FocusEvent, type KeyboardEvent, type Ref } from 'react'
+import { fileKind, type FileKind } from '../../../../core/noteLinks'
+import { addCards, placeCards, removeCards, type BoardCard, type StoryBoard } from '../../../../core/storyBoard'
+import type { Point } from '../../../../core/types'
+import { undoKey } from '../fields'
+import { useBoard } from './boardHost'
+import { isFar } from './boardLooks'
+import { edgesOf, useBoardNodes, type BoardNode } from './boardNodes'
+import { Card } from './Card'
+import { Frame } from './Frame'
 import { Line, type LineEdge } from './Line'
 
 // The one file that React Flow is loaded with, and only when a board opens (StoryBoardWindow.tsx): import it nowhere else but in what this draws.
@@ -13,9 +18,32 @@ const nodeTypes = { card: Card, frame: Frame }
 const edgeTypes = { line: Line }
 /** The whole board with room for the Frames' titles above it, never larger than it is. */
 const SHOW_ALL = { padding: { top: '52px', right: '24px', bottom: '44px', left: '24px' }, maxZoom: 1 } as const
+/** How far an arrow key moves a card: half the distance between the board's dots. */
+const STEP = 12
+const ARROWS: Partial<Record<string, Point>> = { ArrowLeft: { x: -STEP, y: 0 }, ArrowRight: { x: STEP, y: 0 }, ArrowUp: { x: 0, y: -STEP }, ArrowDown: { x: 0, y: STEP } }
 
-/** A Story Board, drawn: it can be moved and zoomed. `showAll` is given what shows the whole board. */
-export default function Board(props: { id: string; board: StoryBoard; showAll: MutableRefObject<() => void> }) {
+/** How high the card of a file is at first: a Story Board's shows only its name. */
+const NEW_HEIGHTS: Record<FileKind, number> = { Note: 220, Image: 180, 'Story Board': 60, File: 60 }
+
+/** What the board's window asks of it. */
+export interface BoardActs {
+  showAll: () => void
+  /** A key pressed anywhere in the window. */
+  onKey: (e: KeyboardEvent<HTMLElement>) => void
+  /** Lets go of what is picked; false when nothing is. */
+  onEsc: () => boolean
+}
+
+interface BoardProps {
+  id: string
+  board: StoryBoard
+  /** The Note, image or Story Board the DM drags from the Vault. */
+  dropped: string | null
+  acts: Ref<BoardActs>
+}
+
+/** A Story Board, drawn: it can be moved and zoomed, and its cards arranged (#525). */
+export default function Board(props: BoardProps) {
   return (
     <ReactFlowProvider>
       <Canvas {...props} />
@@ -23,18 +51,119 @@ export default function Board(props: { id: string; board: StoryBoard; showAll: M
   )
 }
 
-function Canvas({ id, board, showAll }: { id: string; board: StoryBoard; showAll: MutableRefObject<() => void> }) {
-  const { fitView } = useReactFlow()
+function Canvas({ id, board, dropped, acts }: BoardProps) {
+  const { changes, focusOn } = useBoard()
+  const flow = useReactFlow<BoardNode, LineEdge>()
   const far = useViewportStore(isFar)
   const host = useRef<HTMLDivElement>(null)
-  const nodes = useMemo(() => [...board.frames.map(frameNode), ...board.cards.map(cardNode)], [board])
-  const edges = useMemo(() => {
-    const boxes = new Map([...board.frames, ...board.cards].map((b) => [b.id, b]))
-    return board.lines.map((line) => lineEdge(line, boxes))
-  }, [board])
-  useLayoutEffect(() => {
-    showAll.current = () => void fitView(SHOW_ALL)
-  }, [showAll, fitView])
+  const { nodes, setNodes, onNodesChange } = useBoardNodes(board)
+  const lines = useMemo(() => edgesOf(board), [board])
+
+  const picked = nodes.filter((n) => n.selected)
+  /** Cards are being picked by a box drawn around them. */
+  const boxing = useOptionsStore((s) => s.userSelectionActive)
+  /** The one card that is picked: what it isn't joined to fades (styles.css). */
+  const followed = picked.length === 1 && !boxing ? picked[0].id : null
+  const joined = useMemo(() => new Set(board.lines.flatMap(({ from, to }) => (from.id === followed ? [to.id] : to.id === followed ? [from.id] : []))), [board, followed])
+  const drawnNodes = useMemo(
+    () =>
+      nodes.map((n): BoardNode => {
+        // On top, and drawn when it is out of view too, as React Flow does for what is being dragged: it has the keyboard. Not for the box, which would hold on to it.
+        if (n.selected) return { ...n, zIndex: 1, dragging: !boxing, className: 'joined' }
+        return joined.has(n.id) ? { ...n, className: 'joined' } : n
+      }),
+    [nodes, joined, boxing],
+  )
+  const drawnLines = useMemo(() => lines.map((l) => (followed && (l.source === followed || l.target === followed) ? { ...l, className: 'joined', data: { ...l.data!, joined: true } } : l)), [lines, followed])
+
+  const pick = useCallback((ids: string[]) => setNodes((nodes) => nodes.map((n) => (!!n.selected === ids.includes(n.id) ? n : ({ ...n, selected: !n.selected } as BoardNode)))), [setNodes])
+  const place = useCallback((moved: BoardNode[]) => changes.change((text) => placeCards(text, new Map(moved.map((n) => [n.id, n.position])))), [changes])
+
+  const latest = useRef(nodes)
+  latest.current = nodes
+  /** An arrow key is down: where it leaves the cards is one change, once it is let go of. */
+  const nudging = useRef(false)
+  const endNudge = useCallback(() => {
+    if (!nudging.current) return
+    nudging.current = false
+    place(latest.current.filter((n) => n.selected))
+  }, [place])
+  useEffect(() => {
+    const ends = ['keyup', 'pointerdown', 'blur']
+    ends.forEach((end) => window.addEventListener(end, endNudge, true))
+    return () => {
+      ends.forEach((end) => window.removeEventListener(end, endNudge, true))
+      endNudge()
+    }
+  }, [endNudge])
+
+  const first = useRef<HTMLSpanElement>(null)
+  const last = useRef<HTMLSpanElement>(null)
+  /** Picks a card and gives it the keyboard, moving the board when it isn't whole in sight. */
+  const goTo = (card: BoardCard) => {
+    endNudge()
+    pick([card.id])
+    const place = nodes.find((n) => n.id === card.id)!
+    const [from, to] = [flow.flowToScreenPosition(place.position), flow.flowToScreenPosition({ x: place.position.x + place.width!, y: place.position.y + place.height! })]
+    const view = host.current!.getBoundingClientRect()
+    if (from.x < view.left || from.y < view.top || to.x > view.right || to.y > view.bottom) void flow.setCenter(place.position.x + place.width! / 2, place.position.y + place.height! / 2, { zoom: flow.getZoom() })
+    const drawn = host.current!.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(card.id)}"] .board-card`)
+    if (drawn) drawn.focus({ preventScroll: true })
+    else focusOn.current = card.id
+  }
+  /** Tab goes through the cards in the file's order, drawn or not. Past the last one the browser goes on from there. */
+  const onTab = (e: KeyboardEvent) => {
+    const at = board.cards.findIndex((c) => c.id === document.activeElement?.closest<HTMLElement>('.react-flow__node')?.dataset.id)
+    if (at < 0) return
+    const next = board.cards[at + (e.shiftKey ? -1 : 1)]
+    if (!next) return (e.shiftKey ? first : last).current!.focus()
+    e.preventDefault()
+    goTo(next)
+  }
+  /** Before the first card or after the last one: who comes in by it goes to that card. */
+  const edge = (ref: typeof first, card: BoardCard | undefined) =>
+    card && <span ref={ref} tabIndex={0} onFocus={(e: FocusEvent) => !host.current!.contains(e.relatedTarget) && goTo(card)} />
+
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    const step = undoKey(e.nativeEvent)
+    const by = ARROWS[e.key]
+    if (step) {
+      e.preventDefault()
+      endNudge()
+      changes[step]()
+    } else if (e.key === 'Tab') onTab(e)
+    else if (e.key === 'Delete' && picked.length) {
+      const ids = picked.map((n) => n.id)
+      nudging.current = false
+      changes.change((text) => removeCards(text, ids))
+    } else if (by && picked.length && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      nudging.current = true
+      setNodes((nodes) => nodes.map((n) => (n.selected ? ({ ...n, position: { x: n.position.x + by.x, y: n.position.y + by.y } } as BoardNode) : n)))
+    }
+  }
+  const onEsc = () => {
+    // Not while the mouse has hold of a card: where it is let go is still to come.
+    if (nodes.some((n) => n.dragging || n.resizing)) return true
+    endNudge()
+    pick([])
+    return picked.length > 0
+  }
+  useImperativeHandle(acts, () => ({ showAll: () => void flow.fitView(SHOW_ALL), onKey, onEsc }))
+
+  const giveKeyboard = () => {
+    const win = host.current!.closest<HTMLElement>('.item-window')!
+    if (!win.contains(document.activeElement)) win.focus({ preventScroll: true })
+  }
+  const drop = (path: string, at: Point) => {
+    const width = 260
+    const height = NEW_HEIGHTS[fileKind(path)]
+    const card: BoardCard = { id: newId(), type: 'file', path, x: at.x - width / 2, y: at.y - height / 2, width, height }
+    changes.change((text) => addCards(text, [card]))
+    // From the Vault's tree, whose own Undo would take the next Ctrl+Z.
+    giveKeyboard()
+  }
+
   // Names keep their size on the screen from afar: only then, as each change of `--k` has every card styled and drawn again.
   const { viewportStore } = useReactFlowStoreApi()
   const k = useRef(0)
@@ -55,14 +184,39 @@ function Canvas({ id, board, showAll }: { id: string; board: StoryBoard; showAll
     sizeNames()
   }
   return (
-    <div ref={host} className={far ? 'board-canvas far' : 'board-canvas'}>
+    <div
+      ref={host}
+      className={`board-canvas${far ? ' far' : ''}${followed ? ' following' : ''}`}
+      // React Flow keeps a press with Shift, which draws a box, from giving the window the keyboard.
+      onPointerDownCapture={(e) => e.shiftKey && giveKeyboard()}
+      // Over the text of a picked card the wheel scrolls that, where there is more of it than shows; with Ctrl it always zooms.
+      onWheelCapture={(e) => {
+        const text = (e.target as HTMLElement).closest('.react-flow__node.selected .board-text')
+        if (!e.ctrlKey && text && text.scrollHeight > text.clientHeight) e.stopPropagation()
+      }}
+      onDragOver={(e) => {
+        if (!dropped) return
+        e.preventDefault()
+        // Or the Map, which the window floats over, would take it too.
+        e.stopPropagation()
+        e.dataTransfer.dropEffect = 'move'
+      }}
+      onDrop={(e) => {
+        if (!dropped) return
+        e.preventDefault()
+        e.stopPropagation()
+        drop(dropped, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }))
+      }}
+    >
+      {edge(first, board.cards[0])}
       <ReactFlow
         id={id}
-        nodes={nodes}
-        edges={edges}
+        nodes={drawnNodes}
+        edges={drawnLines}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        // What is out of view isn't drawn. Each card and Frame says where its lines leave it (`node`), for the lines to one that isn't.
+        onNodesChange={onNodesChange}
+        // What is out of view isn't drawn. Each card and Frame says where its lines leave it (`boardNodes.ts`), for the lines to one that isn't.
         onlyRenderVisibleElements
         // A side is where a line starts as well as where one ends.
         connectionMode={ConnectionMode.Loose}
@@ -74,15 +228,19 @@ function Canvas({ id, board, showAll }: { id: string; board: StoryBoard; showAll
         zoomOnDoubleClick={false}
         onMoveStart={() => setMoving(true)}
         onMoveEnd={() => setMoving(false)}
-        nodesDraggable={false}
+        // Less is a click with an unsteady hand.
+        nodeDragThreshold={3}
+        onNodeDragStop={(_e, _node, moved) => place(moved)}
+        // Of several that are picked React Flow would keep them all.
+        onNodeClick={(_e, { id }) => pick([id])}
+        selectionKeyCode="Shift"
+        selectionMode={SelectionMode.Partial}
         nodesConnectable={false}
         nodesFocusable={false}
         edgesFocusable={false}
-        elementsSelectable={false}
         disableKeyboardA11y
         // These would listen in the whole app.
         deleteKeyCode={null}
-        selectionKeyCode={null}
         multiSelectionKeyCode={null}
         panActivationKeyCode={null}
         zoomActivationKeyCode={null}
@@ -90,23 +248,10 @@ function Canvas({ id, board, showAll }: { id: string; board: StoryBoard; showAll
       >
         <Background gap={24} size={1.4} color="var(--line)" />
       </ReactFlow>
+      {edge(last, board.cards.at(-1))}
     </div>
   )
 }
 
-/** Where a card or Frame is, how large, and where its lines leave it, all in whole pixels: React Flow compares it with what it measures. */
-function node(box: BoardBox) {
-  const size = { width: Math.max(1, Math.round(box.width)), height: Math.max(1, Math.round(box.height)) }
-  const handles = BOARD_SIDES.map((side) => ({ id: side, type: 'source' as const, position: side as Position, ...sideMiddle({ ...box, ...size, x: 0, y: 0 }, side), width: 0, height: 0 }))
-  return { id: box.id, position: { x: box.x, y: box.y }, ...size, measured: size, handles }
-}
-const cardNode = (card: BoardCard): CardNode => ({ ...node(card), type: 'card', data: { card } })
-/** Under all cards and lines. */
-const frameNode = (frame: BoardFrame): FrameNode => ({ ...node(frame), type: 'frame', zIndex: -1, data: { frame } })
-
-function lineEdge(line: BoardLine, boxes: ReadonlyMap<string, BoardBox>): LineEdge {
-  const { from, to, colour } = line
-  const [sourceHandle, targetHandle] = lineSides(line, boxes.get(from.id)!, boxes.get(to.id)!)
-  const arrow = { type: MarkerType.ArrowClosed, color: boardColour(colour) ?? 'var(--board-line)', width: 16, height: 16 }
-  return { id: line.id, type: 'line', source: from.id, target: to.id, sourceHandle, targetHandle, markerStart: from.arrow ? arrow : undefined, markerEnd: to.arrow ? arrow : undefined, data: { line } }
-}
+/** A card's id as Obsidian makes them: 16 hex digits. */
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, '0')).join('')

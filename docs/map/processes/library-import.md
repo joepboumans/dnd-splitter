@@ -36,7 +36,7 @@ without asking and holds clashes for the DM to resolve (ADR-0036); an unusable L
 4. The DM View gets `library:intake` and shows Resolve duplicates (`src/main/index.ts:690`).
 5. A Character Sheet's spells: `importSheet` → `SheetSpellAsking.imported` → `LibraryStore.sheetSpellQuestions` → `sheet:spells`; the DM's choices come back by
    `sheet:answer-spells` → `SheetSpellAsking.answer` → `LibraryStore.settleSheetSpells`, one write, and `rememberSpellAnswers` keeps them with the PC
-   (`src/main/index.ts:1056`, `:1090`; `src/main/sheetSpellAsking.ts:36`, `:58`; `src/main/libraryStore.ts:449`, `:459`; `src/core/sheetSpellIntake.ts:70`, `:221`).
+   (`src/main/index.ts:1057`, `:1091`; `src/main/sheetSpellAsking.ts:36`, `:58`; `src/main/libraryStore.ts:449`, `:459`; `src/core/sheetSpellIntake.ts:70`, `:221`).
 
 ## If you change this
 

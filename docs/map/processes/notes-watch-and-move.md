@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2027-01-01 4ab95a82
+status: verified: 2027-01-02 52694930
 title: Notes watch and move
 description: "Open Notes and Story Boards follow edits on disk; moving a Note rewrites the links and `.canvas` files that point at it, and moves its pins."
 consumes: [../objects/notes/note.md]
@@ -23,19 +23,21 @@ The DM edits the same folder in Obsidian. Editors save by replacing the file, wh
 app polls every 300 ms on mtime, size and inode. Moving pins rewrites history too, so undo never brings back a pin
 to a path that no longer exists. A `.canvas` file (ADR-0042) is changed only in the strings that hold a moved path, so
 what another app wrote in it stays, its layout too; one that is empty or damaged is left as it is and stops nothing.
+So is it when the DM arranges the board (#525), which also waits for no poll: each save gives the text it was made in, and gets back what the file holds by now.
 
 ## Steps
 
-1. `watchFiles` (`src/renderer/src/dm/watchedFiles.ts:7`) puts what the open Notes, the shown Handouts and each Story Board want watched in one list → `watchNotes(paths)` → `NotesStore.watch` (poll 300 ms) → `IPC.noteChanged` (`src/main/index.ts:740`; `src/main/notesStore.ts:211`).
+1. `watchFiles` (`src/renderer/src/dm/watchedFiles.ts:7`) puts what the open Notes, the shown Handouts and each Story Board want watched in one list → `watchNotes(paths)` → `NotesStore.watch` (poll 300 ms) → `IPC.noteChanged` (`src/main/index.ts:740`; `src/main/notesStore.ts:225`).
    A deleted file is told as `null`, at the second look: a [Story Board](../objects/notes/story-board.md) then says "Not found", an open Note keeps its text.
+   What an open Story Board gets goes to its `BoardChanges.file` (`src/renderer/src/dm/storyBoard/boardChanges.ts:83`): its own writing comes back as known, and a change that was not saved yet is made again in another app's.
 2. Calls that add, move or delete files send `IPC.notesListChanged` (`src/main/index.ts:800`).
 3. `NotesStore.move` renames, then `rewriteLinks` in every `.md` and `rewriteBoardPaths` in every `.canvas`
-   (`src/main/notesStore.ts:160`; `src/core/noteLinks.ts:157`; `src/core/storyBoard.ts:136`). Undo is a move back, so it
-   does the same. A delete rewrites neither (`trash`, `src/main/notesStore.ts:188`).
+   (`src/main/notesStore.ts:174`; `src/core/noteLinks.ts:157`; `src/core/storyBoard.ts:191`). Undo is a move back, so it
+   does the same. A delete rewrites neither (`trash`, `src/main/notesStore.ts:202`).
 4. DM View dispatches `moveNotePins`; Session moves pins in every Map, undo step and Sent Handout
-   (`src/renderer/src/dm/App.tsx:799`; `src/core/session/index.ts:896`).
+   (`src/renderer/src/dm/App.tsx:810`; `src/core/session/index.ts:896`).
 5. The Item windows follow: the moved Note's keeps its place, and the others read theirs again for the rewritten links
-   (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:154`).
+   (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:181`).
 6. Switching Projects stops all watches (`src/main/index.ts:177`).
 
 ## If you change this

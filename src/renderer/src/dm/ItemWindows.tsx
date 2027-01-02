@@ -58,7 +58,8 @@ const raiseVault = (now: Floating, to: Partial<VaultWindow> = {}): Floating => (
 /** The question about the windows with unsaved edits that are to close: names one, or counts them. */
 const unsavedIn = (edited: ItemWindow[]) => {
   const [{ item }] = edited
-  return edited.length > 1 ? `${edited.length} windows have edits you have not saved.` : item ? unsavedItem(item.kind) : UNSAVED
+  if (edited.length > 1) return `${edited.length} windows have edits you have not saved.`
+  return item ? unsavedItem(item.kind) : isBoardWindow(edited[0]) ? 'This Story Board has changes that could not be saved.' : UNSAVED
 }
 
 /**
@@ -95,13 +96,40 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (m
   /** Asks about the unsaved edits in the windows `picked` picks; false when the DM keeps them. */
   const leaveEdits = useCallback(
     async (picked: (w: ItemWindow) => boolean) => {
-      const edited = windowsRef.current.filter((w) => picked(w) && unsaved.current.has(w.id))
+      const edited: ItemWindow[] = []
+      for (const w of windowsRef.current) {
+        if (!picked(w) || !unsaved.current.has(w.id)) continue
+        // A Story Board saves by itself: it has something left only when that fails now too.
+        if (!isBoardWindow(w) || !(await unsaved.current.get(w.id)!())) edited.push(w)
+      }
       return !edited.length || leaveUnsaved(ask, unsavedIn(edited), saveAll(edited.map((w) => unsaved.current.get(w.id)!)))
     },
     [ask],
   )
   /** Before a switch of Project, which takes them all; until it does, a window's edits still count as unsaved. */
   const leave = useCallback(() => leaveEdits(() => true), [leaveEdits])
+  /** The DM is leaving the app, whatever a Story Board could not save. */
+  const leavesApp = useRef(false)
+  const asksToLeave = useRef(false)
+  /** Before the app quits (#525): asks about the Story Boards with changes that can't be saved, once at a time; false when the DM stays. */
+  const leaveApp = useCallback(async () => {
+    if (asksToLeave.current) return false
+    asksToLeave.current = true
+    leavesApp.current = await leaveEdits(isBoardWindow)
+    asksToLeave.current = false
+    // Still here by then, as when an update can't be installed: the next time it asks again.
+    setTimeout(() => (leavesApp.current = false), 10_000)
+    return leavesApp.current
+  }, [leaveEdits])
+  /** For a Story Board with changes that are not saved yet, as the DM View closes: that waits for them. */
+  const holdClosing = useCallback(
+    (e: BeforeUnloadEvent) => {
+      if (leavesApp.current) return
+      e.preventDefault()
+      void leaveApp().then((left) => left && window.close())
+    },
+    [leaveApp],
+  )
   /** Switches Notes folder with `pick`, which says whether the DM picked one: that closes the open Notes, first asking about their unsaved edits. */
   const leaveNotesFor = useCallback(
     async (pick: () => Promise<boolean>) => {
@@ -132,12 +160,11 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (m
   const closeWhere = useCallback(
     async (picked: (w: ItemWindow) => boolean) => {
       const closing = windowsRef.current.filter(picked)
-      const edited = closing.filter((w) => unsaved.current.has(w.id))
-      if (edited.length && !(await leaveUnsaved(ask, unsavedIn(edited), saveAll(edited.map((w) => unsaved.current.get(w.id)!))))) return false
+      if (closing.some((w) => unsaved.current.has(w.id)) && !(await leaveEdits(picked))) return false
       setWindows((ws) => ws.filter((w) => !closing.some((c) => c.id === w.id)))
       return true
     },
-    [ask, setWindows],
+    [leaveEdits, setWindows],
   )
   const close = useCallback((id: number) => closeWhere((w) => w.id === id), [closeWhere])
   /** Closes the windows showing `path` (#329), once it is shown to players. */
@@ -184,7 +211,7 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (m
     [ask, setWindows],
   )
   const vaultState = useMemo<VaultState>(() => ({ ...vault, change: changeVault, toFront: vaultToFront, toggle: toggleVault, openItem: openFromVault }), [vault, changeVault, vaultToFront, toggleVault, openFromVault])
-  return { floating, setFloating, windows, setWindows, unsaved: unsaved.current, leave, leaveNotesFor, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
+  return { floating, setFloating, windows, setWindows, unsaved: unsaved.current, leave, leaveApp, holdClosing, leaveNotesFor, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
 }
 /** The Vault window as it is now, and what changes it: all that `Vault` needs of the stack it shares with the Item windows. */
 export interface VaultState extends VaultWindow {
@@ -204,7 +231,7 @@ export type ItemWindowsState = ReturnType<typeof useItemWindows>
  * open. The next opened item replaces the Reading window, the one that is not kept (`openItemWindow`).
  * Or one Library item (#337), its card or its editor; a PC's Character Sheet, to read (#402); or a Story Board (#524). DM-only, and saved with the Project (#401, `useSavedWindows`).
  */
-export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, onFilesAdded, headerActions, faded, children }: {
+export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, onFilesAdded, headerActions, faded, dropped, children }: {
   state: ItemWindowsState
   /** The Library, for the windows showing its items. */
   shelf: LibraryShelf
@@ -222,6 +249,8 @@ export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, on
   headerActions?: (path: string) => ReactNode
   /** What fades and lets clicks through to the Map: all the windows while the DM places something, or the Item windows only while they drag a Note, which the Vault's folders take too. */
   faded: 'all' | 'windows' | null
+  /** The Note, image or Story Board the DM drags from the Vault: a Story Board doesn't fade for it but takes it (#525). */
+  dropped: string | null
   /** The Vault, in the same stack. */
   children?: ReactNode
 }) {
@@ -234,7 +263,7 @@ export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, on
         ) : w.item ? (
           <LibraryWindowBox key={w.id} win={w} item={w.item} shelf={shelf} ask={ask} state={state} />
         ) : isBoardWindow(w) ? (
-          <StoryBoardWindow key={w.id} win={w} notes={notes} state={state} onError={onError} />
+          <StoryBoardWindow key={w.id} win={w} notes={notes} state={state} dropped={dropped} onError={onError} />
         ) : (
         <NoteWindowBox
           key={w.id}

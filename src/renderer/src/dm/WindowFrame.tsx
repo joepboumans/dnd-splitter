@@ -1,5 +1,5 @@
 import { DotsSixIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
-import { useLayoutEffect, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { FloatingBox } from './FloatingBox'
 import { useFloatingRoom } from './floatingRoom'
 import { focusItemWindow, isBoardWindow, keepItemWindow, leastOf, placeItemWindow, toggleKept, type ItemWindow } from './itemWindowList'
@@ -17,7 +17,7 @@ export function useUnsaved(unsaved: Unsaved, id: number, dirty: boolean, save: (
 }
 
 /** The frame of an Item window (`FloatingBox`): its title bar, a double click on which keeps it open, and Esc. */
-export function WindowFrame({ win, state, name, plain = false, inFolder, title, dirty, box, historyInput, before, actions, onEsc, children }: {
+export function WindowFrame({ win, state, name, plain = false, inFolder, title, dirty, box, historyInput, before, actions, onKey, onEsc, children }: {
   win: ItemWindow
   state: ItemWindowsState
   name: string
@@ -33,6 +33,8 @@ export function WindowFrame({ win, state, name, plain = false, inFolder, title, 
   /** In the title bar, before the name and after it. */
   before?: ReactNode
   actions?: ReactNode
+  /** Every key pressed in it, also while none of what is in it has the focus. */
+  onKey?: (e: KeyboardEvent<HTMLElement>) => void
   /** Takes an Esc for something open in the window; false to let it close the window. */
   onEsc: (box: HTMLElement) => boolean
   children: ReactNode
@@ -52,9 +54,10 @@ export function WindowFrame({ win, state, name, plain = false, inFolder, title, 
       onUsed={() => setWindows((ws, othersZ) => focusItemWindow(ws, id, othersZ))}
       onPlace={({ x, y, w, h }) => setWindows((ws) => placeItemWindow(ws, id, { x, y }, { width: w, height: h }))}
       onKeyDown={(e) => {
+        onKey?.(e)
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
-        // While the DM places something, the Esc goes on to the Map and ends that; the window stays (#343).
-        if (e.key !== 'Escape' || e.defaultPrevented || state.mapTakesEsc()) return
+        // Held down it does one thing only. While the DM places something, the Esc goes on to the Map and ends that; the window stays (#343).
+        if (e.key !== 'Escape' || e.defaultPrevented || e.repeat || state.mapTakesEsc()) return
         e.stopPropagation()
         if (!onEsc(e.currentTarget)) state.closeByEsc(id)
       }}

@@ -823,7 +823,8 @@ function registerNotesIpc() {
   handle(IPC.listNotes, () => notesStore().list())
   handle(IPC.readNote, (path: string) => notesStore().read(path))
   handle(IPC.readNoteFile, (path: string) => notesStore().readBytes(path))
-  handle(IPC.writeNote, (path: string, text: string) => {
+  handle(IPC.writeNote, (path: string, text: string, over?: string) => {
+    if (over !== undefined) return notesStore().writeOver(path, text, over)
     notesStore().write(path, text)
     return null
   })
@@ -1195,6 +1196,11 @@ app.whenReady().then(() => {
 })
 
 app.on('before-quit', (event) => {
+  // The DM View closes first, and quits the app again once it has: it stays while a Story Board can't be saved and the DM chooses so (#525).
+  if (dmWindow) {
+    event.preventDefault()
+    return dmWindow.close()
+  }
   quitting = true
   autosaver.flush()
   if (!runningImport && !waitingImport) return

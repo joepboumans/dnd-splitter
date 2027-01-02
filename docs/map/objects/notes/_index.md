@@ -6,4 +6,4 @@
 - [Note Pin](note-pin.md) - A Note, image or Story Board pinned to a spot on the Map; DM-only unless shown as a Handout, which a Story Board never is (#317, #531). (verified: 2027-01-02 730a231b)
 - [Note and Notes folder](note.md) - Markdown files in the DM's Notes folder, read and watched on disk. (verified: 2026-12-30 77ad54a)
 - [Notion import](notion-import.md) - Copies a Notion Markdown & CSV export into a folder of the Notes folder, as Notes with working links, images and callouts, databases as tables, and updates them on the next import (#289). (verified: 2026-12-27 acf6860)
-- [Story Board](story-board.md) - A `.canvas` file in the Notes folder, shown as cards, lines and Frames in a large Item window (#523). (verified: 2027-01-02 730a231b)
+- [Story Board](story-board.md) - A `.canvas` file in the Notes folder, shown as cards, lines and Frames in a large Item window (#523). (verified: 2027-01-02 52694930)

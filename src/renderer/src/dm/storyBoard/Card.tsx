@@ -1,9 +1,9 @@
 import { ArrowSquareOutIcon, FileIcon, FileTextIcon, GraphIcon, ImageIcon, type Icon } from '@phosphor-icons/react'
-import { useViewportStore, type Node, type NodeProps } from '@xyflow/react'
-import { memo } from 'react'
+import { NodeResizer, useViewportStore, type Node, type NodeProps } from '@xyflow/react'
+import { memo, useLayoutEffect, useRef, type RefObject } from 'react'
 import { noteFrom, parseFrontMatter } from '../../../../core/noteEmbeds'
 import { fileKind, webAddress, type FileKind } from '../../../../core/noteLinks'
-import { textCardName, type BoardCard } from '../../../../core/storyBoard'
+import { placeCards, textCardName, type BoardCard } from '../../../../core/storyBoard'
 import { shownName } from '../noteFiles'
 import { openOnClick } from '../secondClick'
 import { useBoardFiles } from './boardFiles'
@@ -21,20 +21,40 @@ const ONLY_NAME_UNDER = 72
 
 const ICONS: Record<FileKind, Icon> = { Note: FileTextIcon, Image: ImageIcon, 'Story Board': GraphIcon, File: FileIcon }
 
-/** A card on a Story Board. It fills the box the file gives it. */
-export const Card = memo(function Card({ data: { card } }: NodeProps<CardNode>) {
+/** A card on a Story Board. It fills the box the file gives it, or the one the DM is making it. */
+export const Card = memo(function Card({ id, data: { card }, selected, height }: NodeProps<CardNode>) {
   const far = useViewportStore(isFar)
+  const { changes, focusOn } = useBoard()
+  const box = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (focusOn.current !== id) return
+    focusOn.current = null
+    box.current!.focus({ preventScroll: true })
+  }, [focusOn, id])
   return (
     <>
-      {card.type === 'file' && <FileCard card={card} far={far} />}
-      {card.type === 'text' && <TextCard card={card} far={far} />}
-      {card.type === 'link' && <WebCard card={card} far={far} />}
+      <Face card={card} far={far} low={height! < ONLY_NAME_UNDER} box={box} />
+      <NodeResizer isVisible={selected} minWidth={120} minHeight={44} onResizeEnd={(_e, { x, y, width, height }) => changes.change((text) => placeCards(text, new Map([[id, { x, y, width, height }]])))} />
       <Sides />
     </>
   )
 })
 
-function FileCard({ card, far }: { card: CardOf<'file'>; far: boolean }) {
+interface FaceProps<T extends BoardCard['type'] = BoardCard['type']> {
+  card: CardOf<T>
+  far: boolean
+  /** Too low for more than its name, where it is a Note's or image's. */
+  low: boolean
+  box: RefObject<HTMLElement>
+}
+
+/** What a card shows: not drawn again at each step of a drag. */
+const Face = memo(function Face({ card, ...props }: FaceProps) {
+  if (card.type === 'file') return <FileCard card={card} {...props} />
+  return card.type === 'text' ? <TextCard card={card} {...props} /> : <WebCard card={card} {...props} />
+})
+
+function FileCard({ card, far, low, box }: FaceProps<'file'>) {
   const { path, heading } = card
   const { files, paths, open } = useBoard()
   const { read } = useBoardFiles(files)
@@ -42,7 +62,7 @@ function FileCard({ card, far }: { card: CardOf<'file'>; far: boolean }) {
   const shows = kind === 'Note' || kind === 'Image'
   const held = shows ? read(path) : undefined
   const missing = shows ? held === null : !paths.includes(path)
-  const onlyName = !shows || missing || card.height < ONLY_NAME_UNDER
+  const onlyName = !shows || missing || low
   const name = shownName(path) + (heading ? ` › ${heading}` : '')
   const KindIcon = ICONS[kind]
   const label = (
@@ -52,7 +72,7 @@ function FileCard({ card, far }: { card: CardOf<'file'>; far: boolean }) {
     </>
   )
   return (
-    <article className={`board-card ${kind === 'Image' && !onlyName ? 'picture' : 'sheet'}${onlyName ? ' only-name' : ''}${missing ? ' missing' : ''}`} aria-label={name} title={missing ? `Not found: ${path}` : undefined} style={inColour(card.colour)}>
+    <article ref={box} tabIndex={-1} className={`board-card ${kind === 'Image' && !onlyName ? 'picture' : 'sheet'}${onlyName ? ' only-name' : ''}${missing ? ' missing' : ''}`} aria-label={name} title={missing ? `Not found: ${path}` : undefined} style={inColour(card.colour)}>
       {missing ? (
         <div className="board-name">
           {label}
@@ -79,10 +99,10 @@ function NoteText({ path, heading, text }: { path: string; heading?: string; tex
   return <CardText markdown={shown} path={path} note />
 }
 
-function TextCard({ card, far }: { card: CardOf<'text'>; far: boolean }) {
+function TextCard({ card, far, box }: FaceProps<'text'>) {
   const { path } = useBoard()
   return (
-    <article className="board-card text" aria-label="Text" style={inColour(card.colour)}>
+    <article ref={box} tabIndex={-1} className="board-card text" aria-label="Text" style={inColour(card.colour)}>
       {far ? (
         <div className="board-name">
           <span>{textCardName(card.text)}</span>
@@ -94,13 +114,13 @@ function TextCard({ card, far }: { card: CardOf<'text'>; far: boolean }) {
   )
 }
 
-function WebCard({ card, far }: { card: CardOf<'link'>; far: boolean }) {
+function WebCard({ card, far, box }: FaceProps<'link'>) {
   const { openWebPage } = useBoard()
   const { url } = card
   const address = webAddress(url)
   const site = address ? new URL(address).hostname.replace(/^www\./, '') : url
   return (
-    <article className="board-card web" aria-label={`Web page ${site}`} style={inColour(card.colour)}>
+    <article ref={box} tabIndex={-1} className="board-card web" aria-label={`Web page ${site}`} style={inColour(card.colour)}>
       <button className="board-name" title={`${url}\nClick to open it in your browser`} onClick={() => openWebPage(url)}>
         <span>{site}</span>
         {!far && <ArrowSquareOutIcon size={13} className="board-kind" />}

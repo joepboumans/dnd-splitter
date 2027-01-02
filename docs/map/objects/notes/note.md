@@ -30,10 +30,10 @@ Moving a file rewrites the links to it in every Note and `.canvas` file; an impo
 - Project: `SavedState.notesFolder` (absolute path or null); command `setNotesFolder`; main keeps `lastNotesFolder`.
 - Main sends `IPC.noteChanged` and `IPC.notesListChanged` to the DM View.
 - Item windows (#394): `src/renderer/src/dm/itemWindowList.ts` (pure: what an open replaces, `:140`; what Esc closes, `:170`;
-  stacking, `:89`; a renamed or deleted Note, `:203`) and `src/renderer/src/dm/ItemWindows.tsx:68` (`useItemWindows`: every
+  stacking, `:89`; a renamed or deleted Note, `:203`) and `src/renderer/src/dm/ItemWindows.tsx:69` (`useItemWindows`: every
   way to open or close one, asking about unsaved edits). They show Library items, Character Sheets and [Story Boards](story-board.md) too. A new one opens in a free spot
   (`src/renderer/src/dm/freeSpot.ts`, [DM View](../screens/dm-view.md)).
-- The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:165`): it opens, makes, renames, moves, deletes and
+- The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:172`): it opens, makes, renames, moves, deletes and
   adds files. Its Undo is held outside it, for each Notes folder until the app quits, so it goes on while the Vault is closed
   (`src/renderer/src/dm/useNotesUndo.ts:13`; rules in `noteFiles.ts`). The focus stays in the tree after a click or an action. `useNotesList.ts:24` reads the folder once for the tree and the windows, so links in
   an open Note know a renamed one at once. Pin on Map is a tool of one click (`tools/notePin.ts:5`).
@@ -43,8 +43,8 @@ Moving a file rewrites the links to it in every Note and `.canvas` file; an impo
 - A search of the Vault finds Notes and files by name or folder, the best name first (`foundNotes`, `src/renderer/src/dm/vaultSections.ts`); what it finds takes the place of
   the tree, with the same actions, and New Note ends it. Their text is searched only by Search all.
 - A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
-  (`src/renderer/src/dm/NotesSection.tsx:248`, `:262`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:146`). A window follows its Note, and the others
-  read theirs again, as main has rewritten the links in them (`noteMoved`, `:154`).
+  (`src/renderer/src/dm/NotesSection.tsx:255`, `:269`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:173`). A window follows its Note, and the others
+  read theirs again, as main has rewritten the links in them (`noteMoved`, `:181`).
 - How its text looks (#406): `src/renderer/src/dm/livePreview.ts` marks the lines (headings, `:279`; the small gap under
   one, in a quote too, `isGap`, `:149`; list items set in by their marks' room, `listItemLook`, `:203`) and
   `src/renderer/src/dm/styles.css` (`.note-live`, `:935`; its font, `:942`) draws them. Only the look: the file's text is never changed for it, so
@@ -55,7 +55,7 @@ Moving a file rewrites the links to it in every Note and `.canvas` file; an impo
   typing, any file stays as it is.
 - The frame of an Item window with a Note or an image (#408): `WindowFrame` (`src/renderer/src/dm/WindowFrame.tsx:20`) gives it a `plain` title bar, which
   `.plain-bar` (`src/renderer/src/dm/styles.css:1096`) draws as one line without a border: the folder where there is room for it whole (`:1106`), the name, and only
-  the buttons that can be used (`src/renderer/src/dm/ItemWindows.tsx:293`, `:309`), faint until the pointer or the focus is in the window (`styles.css:1097`). Any part of it but a
+  the buttons that can be used (`src/renderer/src/dm/ItemWindows.tsx:322`, `:338`), faint until the pointer or the focus is in the window (`styles.css:1097`). Any part of it but a
   button drags the window (`src/renderer/src/dm/FloatingBox.tsx:83`).
 - A Note's text scrolls between that and the formatting bar (`src/renderer/src/dm/FormatBar.tsx:26`), one row along the bottom of its window
   (`src/renderer/src/dm/NoteView.tsx:238`; `styles.css:1032`). The bar's menus open upwards (`styles.css:1040`) in the browser's top layer (`onTop`, `FormatBar.tsx:54`),
@@ -65,7 +65,7 @@ Moving a file rewrites the links to it in every Note and `.canvas` file; an impo
   style sheet draws (`styles.css:953`): never in the Note, so never saved.
 - Tables: `src/core/noteTables.ts`.
 
-Citations: `src/main/notesStore.ts:20`, `:24`, `:31`, `:41`, `:92`, `:160`, `:188`, `:211`; `src/core/session/state.ts:292`;
+Citations: `src/main/notesStore.ts:20`, `:24`, `:31`, `:41`, `:106`, `:174`, `:202`, `:225`; `src/core/session/state.ts:292`;
 `src/core/session/index.ts:1100`; `src/main/index.ts:436`, `:732`, `:740`, `:800`, `:817`.
 
 ## Connected to

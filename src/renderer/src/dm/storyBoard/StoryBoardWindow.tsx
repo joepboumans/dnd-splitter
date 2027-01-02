@@ -1,5 +1,5 @@
 import { CornersOutIcon } from '@phosphor-icons/react'
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { readBoard } from '../../../../core/storyBoard'
 import { api } from '../../api'
 import type { ItemWindowsState } from '../ItemWindows'
@@ -7,36 +7,66 @@ import type { ItemWindow } from '../itemWindowList'
 import { dirOf, nameOf, shownName } from '../noteFiles'
 import { currentNote } from '../noteHistory'
 import type { NotesList } from '../useNotesList'
-import { WindowFrame } from '../WindowFrame'
-import { BoardFiles, useBoardFiles } from './boardFiles'
+import { WindowFrame, useUnsaved } from '../WindowFrame'
+import type { BoardActs } from './Board'
+import { BoardChanges } from './boardChanges'
+import { BoardFiles } from './boardFiles'
 import { BoardContext, type BoardHost } from './boardHost'
+import { leavesBoard } from './boardKeys'
 
 /** What draws a board, with React Flow: loaded when the first one opens, so the app starts no slower for it. */
 const Board = lazy(() => import('./Board'))
 
-/** An Item window showing a Story Board (#524), to read and move around in: it writes nothing. */
-export function StoryBoardWindow({ win, notes, state, onError }: { win: ItemWindow; notes: NotesList; state: ItemWindowsState; onError: (message: string) => void }) {
+/** An Item window showing a Story Board (#524), to arrange its cards in (#525): each change is saved at once. */
+export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
+  win: ItemWindow
+  notes: NotesList
+  state: ItemWindowsState
+  /** The Note, image or Story Board the DM drags from the Vault, which becomes a card where it is let go of. */
+  dropped: string | null
+  onError: (message: string) => void
+}) {
   const path = currentNote(win.history)!
   const { paths, refresh } = notes
-  const { open, moves } = state
+  const { open, moves, holdClosing } = state
   const [files] = useState(() => new BoardFiles())
-  const text = useBoardFiles(files).read(path)
+  const [changes] = useState(() => new BoardChanges(path, (...to) => files.write(...to), onError))
   useEffect(() => files.open(), [files])
+  useEffect(() => {
+    changes.path = path
+    let last: string | null | undefined
+    // Each of its files calls this, and all but one are of its cards.
+    const look = () => {
+      const held = files.get(path)
+      if (held !== last) changes.file((last = held))
+    }
+    look()
+    return files.onChange(look)
+  }, [files, changes, path])
   // A move in the Notes tree rewrites the paths in the board: at once, or its cards would say "Not found" until the file is looked at again.
   useEffect(() => void files.readAgain(path), [files, path, moves])
-  // Another app that changed the board may have added files for it too.
-  useEffect(() => void (text && refresh()), [text, refresh])
+  // It counts as unsaved all the time: only a try says whether its changes can be saved (`leaveEdits`).
+  useUnsaved(state.unsaved, win.id, true, useCallback(() => changes.save(), [changes]))
 
-  const now = useMemo(() => (typeof text === 'string' ? readBoard(text) : undefined), [text])
-  /** The board as it could last be read: what stays in sight while its file is damaged or read again. */
-  const [last, setLast] = useState(now)
-  if (now && now !== last) setLast(now)
-  const board = now ?? last
+  useEffect(() => {
+    const onClose = (e: BeforeUnloadEvent) => changes.pending && holdClosing(e)
+    window.addEventListener('beforeunload', onClose)
+    return () => window.removeEventListener('beforeunload', onClose)
+  }, [changes, holdClosing])
+
+  const { text, file, unsaved, versions } = useSyncExternalStore(changes.onChange, () => changes.now)
+  const read = text !== undefined
+  // Another app that changed the board may have added files for it too.
+  useEffect(() => void (read && refresh()), [read, versions, refresh])
+  const board = useMemo(() => (text === undefined ? undefined : readBoard(text)!), [text])
+  const focusOn = useRef<string | null>(null)
 
   const host = useMemo<BoardHost>(() => {
     const check = (r: { ok: true } | { ok: false; error: string }) => r.ok || onError(r.error)
     return {
       files,
+      changes,
+      focusOn,
       path,
       paths: paths ?? [],
       open: (path, how) => open({ path }, how),
@@ -47,10 +77,10 @@ export function StoryBoardWindow({ win, notes, state, onError }: { win: ItemWind
       },
       openWebPage: (url) => void api.openWebPage(url).then(check),
     }
-  }, [files, path, paths, open, refresh, onError])
+  }, [files, changes, path, paths, open, refresh, onError])
 
   const box = useRef<HTMLElement>(null)
-  const showAll = useRef(() => {})
+  const acts = useRef<BoardActs>(null)
   return (
     <WindowFrame
       win={win}
@@ -59,25 +89,29 @@ export function StoryBoardWindow({ win, notes, state, onError }: { win: ItemWind
       plain
       inFolder={nameOf(dirOf(path))}
       title={path}
-      dirty={false}
+      dirty={unsaved}
       box={box}
-      onEsc={() => false}
+      onKey={(e) => {
+        acts.current?.onKey(e)
+        if (!leavesBoard(e.nativeEvent)) e.stopPropagation()
+      }}
+      onEsc={() => acts.current?.onEsc() ?? false}
       actions={
         <>
           <span className="floating-bar-fill" />
-          <button className="icon" aria-label="Show all" title="Show all: the whole board" onClick={() => showAll.current()}>
+          <button className="icon" aria-label="Show all" title="Show all: the whole board" onClick={() => acts.current?.showAll()}>
             <CornersOutIcon size={16} />
           </button>
         </>
       }
     >
       <div className="story-board">
-        {now === null && (
+        {file === 'damaged' && (
           <p className="board-notice" role="alert">
-            {board ? 'This file was damaged by another app. The board stays as it was until the file can be read again.' : 'This file is damaged, so its Story Board can’t be shown. The file is left as it is.'}
+            {board ? 'This file was damaged by another app. The board stays as it was until the file can be read again, and what you change is saved then.' : 'This file is damaged, so its Story Board can’t be shown. The file is left as it is.'}
           </p>
         )}
-        {text === null ? (
+        {file === 'gone' ? (
           <p className="board-notice" role="alert">
             Not found: {path}
           </p>
@@ -86,7 +120,7 @@ export function StoryBoardWindow({ win, notes, state, onError }: { win: ItemWind
           paths && (
             <BoardContext.Provider value={host}>
               <Suspense>
-                <Board id={`board-${win.id}`} board={board} showAll={showAll} />
+                <Board id={`board-${win.id}`} board={board} dropped={dropped} acts={acts} />
               </Suspense>
             </BoardContext.Provider>
           )

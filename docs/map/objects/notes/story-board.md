@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2027-01-02 730a231b
+status: verified: 2027-01-02 52694930
 title: Story Board
 entity: src/core/storyBoard.ts
 description: "A `.canvas` file in the Notes folder, shown as cards, lines and Frames in a large Item window (#523)."
@@ -11,7 +11,7 @@ description: "A `.canvas` file in the Notes folder, shown as cards, lines and Fr
 # Story Board
 
 A `.canvas` file in the Notes folder (JSON Canvas 1.0, [ADR-0042](../../../adr/0042-a-story-board-is-a-canvas-file.md)), shown in an Item window of its own.
-In the code a board's `node` is a card or a Frame (`group` in the file) and its `edge` a line. So far it is only shown (#524): nothing writes the file but a move of the files it points at (#522).
+In the code a board's `node` is a card or a Frame (`group` in the file) and its `edge` a line. The DM arranges its cards (#525): adds, picks, moves, resizes and takes them off.
 
 ## Why this shape
 
@@ -19,27 +19,35 @@ The file is Obsidian's too, so what is read is kept apart from the file's text: 
 format or the app does not know stays in the file. The core knows nothing of React Flow (`@xyflow/react`), which draws the board: that is a third of a
 megabyte, so `Board.tsx` is a chunk of its own, loaded with the first board that opens.
 
+Each change is saved at once, and one way leads into the file: `change` of `BoardChanges`. A change is not a new board but what it does to a text (`BoardChange`),
+so it can be made again in the version another app wrote meanwhile, and replaces only what it is about: what the app doesn't know stays as it was. Nothing is ever
+written over a text that the change was not made in, over a damaged file, or where the file is gone. Main looks and writes in one go (`NotesStore.writeOver`), as only there nothing comes between.
+
 What a file opens as is asked in one place, `fileKind` (`src/core/noteLinks.ts:48`): a Note, an image, a Story Board or another file. Every way to open one
-comes through `open` in `useItemWindows` (`src/renderer/src/dm/ItemWindows.tsx:117`), so nothing shows a board as a Note's text.
+comes through `open` in `useItemWindows` (`src/renderer/src/dm/ItemWindows.tsx:145`), so nothing shows a board as a Note's text.
 
 Only the DM sees it: the core refuses to show a board's [Note Pin](note-pin.md) to players, and a shown Note loses its links to boards ([Handout](handout.md), #531).
 
 ## Shape
 
-- The text: `readBoard` (`src/core/storyBoard.ts:50`; null when damaged, an empty file is an empty board), `lineSides` (`:115`; the nearest sides for a line without),
-  `textCardName` (`:80`), `rewriteBoardPaths` (`:136`, on a move).
-- The window: `StoryBoardWindow` (`src/renderer/src/dm/storyBoard/StoryBoardWindow.tsx:18`), always kept open (`isBoardWindow`, `src/renderer/src/dm/itemWindowList.ts:93`), first at two
-  thirds of the free area, over windows but no panel (`boardSpot`, `src/renderer/src/dm/freeSpot.ts:110`). It keeps showing the board as last read while the file is damaged (`:32`), and says "Not found" when it is deleted.
+- The text: `readBoard` (`src/core/storyBoard.ts:50`; null when damaged, an empty file is an empty board), `lineSides` (`:120`; the nearest sides for a line without),
+  `textCardName` (`:85`), `rewriteBoardPaths` (`:191`, on a move).
+- The changes: `placeCards`, `addCards`, `removeCards` (`:143`, `:160`, `:165`), each from a text to a text. They find what to replace with `placeIn`, which knows where each value lies.
+- Their way into the file: `BoardChanges` (`src/renderer/src/dm/storyBoard/boardChanges.ts:32`), one for each window: `change` (`:57`) shows it and saves it, `undo`, `redo`, `save` (`:78`), and `file` (`:83`) is
+  told what the file holds. What it can't save stays on the board, is tried again with the next change, and is asked about when the window closes (`leaveEdits`, `src/renderer/src/dm/ItemWindows.tsx:97`) or the app quits (`holdClosing`, `:125`).
+- The window: `StoryBoardWindow` (`src/renderer/src/dm/storyBoard/StoryBoardWindow.tsx:21`), always kept open (`isBoardWindow`, `src/renderer/src/dm/itemWindowList.ts:93`), first at two
+  thirds of the free area, over windows but no panel (`boardSpot`, `src/renderer/src/dm/freeSpot.ts:110`). It keeps showing the board as last read, with the DM's changes, while the file is damaged, and says "Not found" when it is deleted.
+  A key pressed in it goes to `Board`, and on to the DM View only when `leavesBoard` lets it (`src/renderer/src/dm/storyBoard/boardKeys.ts:11`), so the Map's shortcuts stay out.
 - Its files: `BoardFiles` (`src/renderer/src/dm/storyBoard/boardFiles.ts:19`) reads the board, its cards' Notes and images and what those embed, each once, and again when it changes on disk.
-  Each part that draws one asks for it with `useBoardFiles` (`:90`) and is drawn again only for that one. `watchFiles` (`src/renderer/src/dm/watchedFiles.ts:7`) puts what every window wants watched in one list.
-- What is drawn: `Board` (`src/renderer/src/dm/storyBoard/Board.tsx:18`), `Card.tsx` (a Note's or image's card under 72 high shows only its name, `:20`), `CardText.tsx` (`renderNote`, so cleaned as an Embed),
-  `Line.tsx`, `Frame.tsx`. React Flow ends a line at the handles it finds in a card once that is drawn (`Sides.tsx:5`), and at those it is told of (`node`, `Board.tsx:98`) for a card out of view, which is not drawn.
+  Each part that draws one asks for it with `useBoardFiles` (`:97`) and is drawn again only for that one. `watchFiles` (`src/renderer/src/dm/watchedFiles.ts:7`) puts what every window wants watched in one list.
+- What is drawn: `Board` (`src/renderer/src/dm/storyBoard/Board.tsx:46`: what the mouse and the keys do), `Card.tsx` (a Note's or image's card under 72 high shows only its name, `:20`), `CardText.tsx` (`renderNote`, so cleaned as an Embed),
+  `Line.tsx`, `Frame.tsx`. What is picked, and where a card is while the DM has hold of it, is only in `useBoardNodes` (`boardNodes.ts:17`), never in the file. React Flow ends a line at the handles it finds in a card once that is drawn (`Sides.tsx:5`), and at those it is told of (`node`, `src/renderer/src/dm/storyBoard/boardNodes.ts:54`) for a card out of view, which is not drawn.
 - The looks: `src/renderer/src/dm/styles.css:1112`. The format's six colours are mixed for the Theme in use, a hex colour is drawn as it is (`boardColour`, `src/renderer/src/dm/storyBoard/boardLooks.ts:7`).
   Below 50% (`isFar`, `:4`) cards show only names, which keep their size on the screen by `--k`.
-- Smooth with 200 cards: while the board moves it is one layer on the graphics card (`data-moving`, `styles.css:1123`), and `--k` may lag a quarter behind (`sizeNames`, `Board.tsx:41`), as each change of it draws
-  every card again. `e2e/storyBoardSpeed.spec.ts` measures it.
+- Smooth with 200 cards: while the board moves it is one layer on the graphics card (`data-moving`, `styles.css:1125`), and `--k` may lag a quarter behind (`sizeNames`, `Board.tsx:170`), as each change of it draws
+  every card again. With a card picked the lines fade by their own colour there, as fading each with its arrowheads took two to three times longer (`styles.css:1144`). `e2e/storyBoardSpeed.spec.ts` measures it, dragging too.
 - Opened from the Notes tree, a [Note Pin](note-pin.md), a [link](embed-and-link.md) in a Note and Search all, which finds it by name and not by its text, and says "Story Board" (`hitKind`, `src/renderer/src/dm/noteMatch.ts:67`; #531).
-- A web page opens in the browser through `IPC.openWebPage` (`src/main/index.ts:898`), which takes only `http` and `https` (`webAddress`, `src/core/noteLinks.ts:60`).
+- A web page opens in the browser through `IPC.openWebPage` (`src/main/index.ts:899`), which takes only `http` and `https` (`webAddress`, `src/core/noteLinks.ts:60`).
 
 Citations: in the lines above.
 
@@ -52,7 +60,7 @@ Citations: in the lines above.
 
 ## If you change this
 
-- **Hits:** `src/core/storyBoard.ts` and its test, `src/renderer/src/dm/storyBoard/`, `e2e/storyBoard.spec.ts` (what it does), `e2e/storyBoardLooks.spec.ts` (how it looks, in every Theme),
+- **Hits:** `src/core/storyBoard.ts` and its test, `src/renderer/src/dm/storyBoard/`, `e2e/storyBoard.spec.ts` (what it does), `e2e/storyBoardArrange.spec.ts` (its mouse and keys), `e2e/storyBoardSaving.spec.ts` (what another app does meanwhile, and what can't be saved), `e2e/storyBoardLooks.spec.ts` (how it looks, in every Theme),
   `e2e/storyBoardPins.spec.ts` and `src/core/storyBoardPinSession.test.ts` (its pins, links and Search all, and that players never get it), `e2e/storyBoardSpeed.spec.ts` when what draws it changes, `HELP_SECTIONS` in `src/renderer/src/dm/App.tsx`, `NotesStore.move`.
 - **Does not hit:** the Table View window and Send, as only the DM sees it; the Project file's format.
 

@@ -1117,14 +1117,34 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
   --board-colour-5: color-mix(in srgb, light-dark(#0b6868, #94e2d5) 88%, var(--text)); --board-colour-6: color-mix(in srgb, light-dark(#6a3fa0, #cba6f7) 88%, var(--text));
   --board-line: color-mix(in srgb, var(--muted) 85%, var(--bg)); }
 .board-notice { flex: none; margin: 0; padding: 8px 18px; background: var(--notice-bg); }
-.board-canvas { flex: 1; min-height: 0; }
+.board-canvas { position: relative; flex: 1; min-height: 0; }
+/* Where Tab comes in and goes out. */
+.board-canvas > span { position: absolute; }
 .board-canvas .react-flow { color-scheme: inherit; --xy-background-color: transparent; }
 /* While it moves, the board is one picture that the graphics card shifts and scales; else all in view was drawn again in each frame (#524). Sharp again once it stands still. */
 .board-canvas[data-moving] .react-flow__viewport { will-change: transform; }
 .board-canvas .react-flow__pane { cursor: grab; }
 .board-canvas .react-flow__pane.dragging { cursor: grabbing; }
-/* React Flow lets the mouse through what can't be picked. A Frame stays so, as the board is moved by an empty spot in it too. */
-.board-card { pointer-events: auto; }
+/* The board is moved by an empty spot in a Frame too. */
+.board-canvas .react-flow__node-frame { pointer-events: none !important; }
+/* Picked cards (#525): one box drawn around several, then each card by itself. */
+.board-canvas .react-flow__selection { border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.board-canvas .react-flow__nodesselection { display: none; }
+.board-canvas .react-flow__node-card { cursor: grab; }
+.board-canvas .react-flow__node-card:active { cursor: grabbing; }
+.react-flow__node.selected .board-card { --edge: var(--accent); }
+.board-card:focus { outline: none; }
+.board-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -3.5px; }
+/* The squares on the corners of the one picked card, which resize it. Its edges move it, as any part of it does. */
+.board-canvas .react-flow__resize-control.line, .board-canvas:not(.following) .react-flow__resize-control { display: none; }
+.board-canvas .react-flow__resize-control.handle { width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--bg); border-radius: 0; background: var(--accent); }
+/* With one card picked, what it isn't joined to fades. */
+.following .react-flow__node-card:not(.joined) .board-card { opacity: .38; }
+.following .react-flow__edge:not(.joined) { opacity: .25; }
+/* From afar, where hundreds of lines are in sight, a line with its arrowheads faded as one made zooming two to three times slower. */
+.far.following .react-flow__edge:not(.joined) { opacity: 1; }
+.far.following .react-flow__edge:not(.joined) .board-line { stroke-opacity: .25; marker: none; }
+.following .board-line-text:not(.joined) { display: none; }
 /* The middle of a side, where a line ends: a point, as the line would end at the far side of anything larger. */
 .board-canvas .react-flow__handle { width: 0; height: 0; min-width: 0; min-height: 0; border: 0; }
 .board-line { stroke: var(--c, var(--board-line)); stroke-width: 2.25; }
@@ -1172,8 +1192,8 @@ button.board-name:hover span { text-decoration: underline; text-decoration-thick
 .far .board-card.picture .board-name { position: absolute; bottom: 0; padding: calc(1px * var(--k)) calc(5px * var(--k)); background: color-mix(in srgb, var(--bg) 78%, transparent); }
 .far .board-card.picture .board-image { border-radius: var(--radius-card); }
 .far .board-frame-title { bottom: calc(100% + 4px * var(--k)); font-size: calc(13px * var(--k)); line-height: 1.3; }
-/* While the DM places something, the windows fade and clicks go through them to the Map; while they drag a Note only the Item windows do. */
-.item-windows[data-faded='all'] > *, .item-windows[data-faded] > .item-window { opacity: 0.25; transition: opacity var(--motion-press); pointer-events: none; }
+/* While the DM places something, the windows fade and clicks go through them to the Map; while they drag a Note only the Item windows do, and not a Story Board, which takes it. */
+.item-windows[data-faded='all'] > *, .item-windows[data-faded] > .item-window:not(:has(> .story-board)) { opacity: 0.25; transition: opacity var(--motion-press); pointer-events: none; }
 /* Where the Token of a Stat Block dragged from the Vault lands, a circle on the Map. */
 .token-landing { position: absolute; z-index: 4; transform: translate(-50%, -50%); border: 2px dashed var(--map-token); border-radius: 50%; background: color-mix(in srgb, var(--map-token) 20%, transparent); pointer-events: none; }
 /* The Vault (Vault.tsx): its sections, then the rows of the one that shows. */

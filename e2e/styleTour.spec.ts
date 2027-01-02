@@ -277,6 +277,7 @@ part('E', 'Notes', async ({ dm, stop, step, button, dialog }) => {
   await step('closing the Note', () => note.getByRole('button', { name: 'Close' }).click())
   const board = boardWindow(dm, 'The salt road')
   await stop('story-board', boardCard(board, 'The missing ferry'), () => openBoard(dm, SALT_ROAD), stay)
+  await stop('story-board-picked', board.locator('.react-flow__resize-control.handle').first(), () => boardCard(board, 'The Reef Witch').click({ position: { x: 20, y: 12 } }))
   await stop('story-board-names', board.locator('.board-canvas.far'), async () => {
     const at = (await board.locator('.board-canvas').boundingBox())!
     await dm.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
