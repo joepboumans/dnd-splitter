@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addCards, lineSides, placeCards, readBoard, removeCards, textCardName, type BoardBox } from './storyBoard'
+import { addCards, lineSides, placeCards, readBoard, removeCards, textCardName, typeCard, type BoardBox } from './storyBoard'
 
 /** A board as Obsidian writes it: tabs, a node or edge on each line, no newline at the end. */
 const canvas = (nodes: string[], edges: string[] = [], more = '') =>
@@ -192,6 +192,26 @@ describe('a change to a Story Board touches nothing else in its file', () => {
     ])
   })
 
+  it('a typed text takes the place of the card’s own, and nothing else changes', () => {
+    const card = readBoard(board)!.cards.find((c) => c.id === 'text')!
+    const typed = { ...card, type: 'text', text: 'Spring tide\n"tonight"' } as const
+    const { text, gone } = typeCard(board, typed)
+    expect(gone).toBe(false)
+    const TYPED = '{"type":"text","text":"Spring tide\\n\\"tonight\\"","id":"text","x":300,"y":0,"width":220,"height":64}'
+    expect(text).toBe(canvas([FERRY, PORTAL, TYPED, FRAME], [LINE, TO_PORTAL, AROUND], METADATA))
+    expect(typeCard(text, typed).text).toBe(text)
+  })
+
+  it('a text typed in a card that isn’t on the board, as it is new or another app took it off, comes on it as a card', () => {
+    const typed = { id: 'text', type: 'text', text: 'Typed', x: 1, y: 2, width: 220, height: 64 } as const
+    const without = removeCards(board, ['text']).text
+    expect(typeCard(without, typed)).toEqual({ text: addCards(without, [typed]).text, gone: false })
+    // Another app made something else of it: that stays, and the text gets a card of its own.
+    const other = typeCard(board, { ...typed, id: 'ferry' })
+    expect(readBoard(other.text)!.cards.map(({ id, type }) => [id, type])).toEqual([...readBoard(board)!.cards.map(({ id, type }) => [id, type]), ['ferry-text', 'text']])
+    expect(typeCard(other.text, { ...typed, id: 'ferry' }).text).toBe(other.text)
+  })
+
   it('the first card of an empty board is written as Obsidian does, whatever the file held', () => {
     const first = `{\n\t"nodes":[\n\t\t${NEW_TEXT}\n\t],\n\t"edges":[]\n}`
     for (const empty of ['', ' \n', '{\n\t"nodes":[],\n\t"edges":[]\n}']) expect(addCards(empty, [NEW]).text).toBe(first)
@@ -204,6 +224,6 @@ describe('a change to a Story Board touches nothing else in its file', () => {
 
   it('a damaged file is left as it is', () => {
     const half = board.slice(0, 200)
-    expect([placeCards(half, new Map([['ferry', { x: 1, y: 1 }]])), removeCards(half, ['ferry']), addCards(half, [NEW])].map((r) => r.text)).toEqual([half, half, half])
+    expect([placeCards(half, new Map([['ferry', { x: 1, y: 1 }]])), removeCards(half, ['ferry']), addCards(half, [NEW]), typeCard(half, { id: 'ferry', type: 'text', text: 'Hi', x: 1, y: 1, width: 1, height: 1 })].map((r) => r.text)).toEqual([half, half, half, half])
   })
 })

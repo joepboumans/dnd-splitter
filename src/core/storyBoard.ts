@@ -19,6 +19,7 @@ export interface BoardBox {
 
 /** A file in the Notes folder, pointed at a heading or not; a text of the card's own, in Markdown; or a web page. */
 export type BoardCard = BoardBox & ({ type: 'file'; path: string; heading?: string } | { type: 'text'; text: string } | { type: 'link'; url: string })
+export type TextCard = Extract<BoardCard, { type: 'text' }>
 
 export interface BoardFrame extends BoardBox {
   title: string
@@ -159,6 +160,17 @@ export function placeCards(board: string, places: ReadonlyMap<string, Partial<Re
 /** Puts new cards on top of the others. */
 export function addCards(board: string, cards: readonly BoardCard[]): BoardChanged {
   return { text: parsed(board) ? withAdded(board, 'nodes', cards.map(nodeOf)) : board, gone: false }
+}
+
+/** Gives a text card the text it has here. One that is new, or that another app took off the board, comes on it: what the DM typed is never lost. */
+export function typeCard(board: string, card: TextCard): BoardChanged {
+  const drawn = drawnNodes(parsed(board)?.nodes ?? [])
+  const found = drawn.get(card.id)
+  if (!found) return addCards(board, [card])
+  // Another app made a Note or something else of it, which stays.
+  if (found.card?.type !== 'text') return typeCard(board, { ...card, id: `${card.id}-text` })
+  if (found.card.text === card.text) return { text: board, gone: false }
+  return { text: edited(board, [{ ...listIn(board, 'nodes')!.items[found.at].keys.get('text')!, by: JSON.stringify(card.text) }]), gone: false }
 }
 
 /** Takes cards off the board, with every line to or from them. One that is gone already is as it should be. */
