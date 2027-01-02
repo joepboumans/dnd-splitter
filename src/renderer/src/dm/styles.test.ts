@@ -42,6 +42,7 @@ describe('styles.css', () => {
       panel: 'comes with the tool in hand',
       'send-box': 'always there',
       'send-box-warning': 'comes with what is unsent',
+      'board-tools': 'always there',
       'combat-column-card': 'always there, or comes with a selection on the Map',
       'map-tabs': 'always there',
       'note-preview': 'a hover card',

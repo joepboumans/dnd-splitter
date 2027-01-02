@@ -1138,6 +1138,11 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .board-canvas .react-flow__nodesselection { display: none; }
 .board-canvas .react-flow__node-card { cursor: grab; }
 .board-canvas .react-flow__node-card:active { cursor: grabbing; }
+.board-canvas.with-tool .react-flow * { cursor: crosshair; }
+/* The tool column (boardTools.tsx), with the room that COLUMN in Board.tsx keeps clear of it. In the lowest window its buttons are lower, so they all show. */
+.board-tools { position: absolute; z-index: 1; left: 12px; top: 50%; transform: translateY(-50%); max-height: calc(100% - 16px); display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-menu); }
+.board-tools button { flex: 0 1 36px; min-height: 0; width: 36px; padding: 0; }
+.board-tools button:not([aria-pressed='true'], :hover) { background: none; border-color: transparent; }
 .react-flow__node.selected .board-card { --edge: var(--accent); }
 .board-card:focus { outline: none; }
 .board-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -3.5px; }

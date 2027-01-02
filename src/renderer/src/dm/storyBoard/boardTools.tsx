@@ -1,0 +1,30 @@
+import { CursorIcon, TextTIcon } from '@phosphor-icons/react'
+import type { BoardTool } from './boardKit'
+
+export const SELECT: BoardTool = { name: 'Select', icon: CursorIcon, hint: 'Pick cards and move them' }
+
+const TEXT: BoardTool = {
+  name: 'Text',
+  icon: TextTIcon,
+  hint: 'Click where a card with a text of its own goes',
+  use: (spot, { newCard, typeIn }) => typeIn(newCard({ type: 'text', text: '' }, spot)),
+}
+
+/** The tools of a Story Board, in the column's order. */
+const TOOLS: readonly BoardTool[] = [
+  SELECT,
+  TEXT,
+]
+
+/** The tool column at the left of the board (#527). Tab goes past it: a tool needs the mouse, and the menu of an empty spot has the same for the keyboard. */
+export function ToolColumn({ tool, onTool }: { tool: BoardTool; onTool: (tool: BoardTool) => void }) {
+  return (
+    <div className="board-tools" role="toolbar" aria-label="Story Board tools" aria-orientation="vertical">
+      {TOOLS.map((t) => (
+        <button key={t.name} className="toggle icon" tabIndex={-1} aria-label={t.name} title={`${t.name}\n${t.hint}`} aria-pressed={tool.name === t.name} onClick={() => onTool(t)}>
+          <t.icon size={19} />
+        </button>
+      ))}
+    </div>
+  )
+}

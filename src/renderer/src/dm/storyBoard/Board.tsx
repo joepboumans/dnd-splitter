@@ -8,8 +8,10 @@ import type { BoardView } from '../../../../core/windowArrangement'
 import { undoKey } from '../fields'
 import { useBoard } from './boardHost'
 import { MODIFIERS } from './boardKeys'
+import type { BoardKit, NewCard, Spot } from './boardKit'
 import { isFar } from './boardLooks'
 import { edgesOf, useBoardNodes, type BoardNode } from './boardNodes'
+import { SELECT, ToolColumn } from './boardTools'
 import { Card, ONLY_NAME_UNDER, type CardNode } from './Card'
 import type { Typing } from './cardTyping'
 import { Frame } from './Frame'
@@ -19,8 +21,10 @@ import { Line, type LineEdge } from './Line'
 
 const nodeTypes = { card: Card, frame: Frame }
 const edgeTypes = { line: Line }
-/** The whole board with room for the Frames' titles above it, never larger than it is. */
-const SHOW_ALL = { padding: { top: '52px', right: '24px', bottom: '44px', left: '24px' }, maxZoom: 1 } as const
+/** What the tool column takes of the board's left side, with room beside it (styles.css). */
+const COLUMN = 64
+/** The whole board clear of the tool column and with room for the Frames' titles above it, never larger than it is. */
+const SHOW_ALL = { padding: { top: '52px', right: '24px', bottom: '44px', left: `${COLUMN}px` }, maxZoom: 1 } as const
 /** How far an arrow key moves a card: half the distance between the board's dots. */
 const STEP = 12
 const ARROWS: Partial<Record<string, Point>> = { ArrowLeft: { x: -STEP, y: 0 }, ArrowRight: { x: STEP, y: 0 }, ArrowUp: { x: 0, y: -STEP }, ArrowDown: { x: 0, y: STEP } }
@@ -29,16 +33,15 @@ const ARROWS: Partial<Record<string, Point>> = { ArrowLeft: { x: -STEP, y: 0 }, 
 const NEW_WIDTH = 260
 /** How high it is: a Story Board's shows only its name. */
 const NEW_HEIGHTS: Record<FileKind, number> = { Note: 220, Image: 180, 'Story Board': 60, File: 60 }
-
-/** What a new text card is at first. */
-const NEW_TEXT = { width: 220, height: 64 }
+/** How large a new card is. */
+const newSize = (holds: NewCard) => (holds.type === 'file' ? { width: NEW_WIDTH, height: NEW_HEIGHTS[fileKind(holds.path)] } : { width: 220, height: 64 })
 
 /** What the board's window asks of it. */
 export interface BoardActs {
   showAll: () => void
   /** A key pressed anywhere in the window. */
   onKey: (e: KeyboardEvent<HTMLElement>) => void
-  /** Ends the typing in a card, or else lets go of what is picked; false when there is neither. */
+  /** Ends the typing in a card, or else puts the tool away and lets go of what is picked; false when there is none of these. */
   onEsc: () => boolean
 }
 
@@ -73,6 +76,7 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
   const { nodes, setNodes, onNodesChange } = useBoardNodes(board)
   const lines = useMemo(() => edgesOf(board), [board])
 
+  const [tool, setTool] = useState(SELECT)
   const typedId = typed?.card.id
   const picked = nodes.filter((n) => n.selected)
   /** Cards are being picked by a box drawn around them. */
@@ -114,11 +118,11 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
     }
   }, [endNudge])
 
-  /** Moves the board when this isn't whole in sight, or is not at `zoom` yet. */
+  /** Moves the board when this isn't whole in sight, clear of the tool column, or is not at `zoom` yet. */
   const bringInSight = ({ x, y, width, height }: Rect, zoom = flow.getZoom()) => {
     const [from, to] = [flow.flowToScreenPosition({ x, y }), flow.flowToScreenPosition({ x: x + width, y: y + height })]
     const view = host.current!.getBoundingClientRect()
-    if (zoom !== flow.getZoom() || from.x < view.left || from.y < view.top || to.x > view.right || to.y > view.bottom) void flow.setCenter(x + width / 2, y + height / 2, { zoom })
+    if (zoom !== flow.getZoom() || from.x < view.left + COLUMN || from.y < view.top || to.x > view.right || to.y > view.bottom) void flow.setCenter(x + width / 2, y + height / 2, { zoom })
   }
   const drawnCard = (id: string) => host.current!.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"] .board-card`)
 
@@ -203,7 +207,8 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
     if (nodes.some((n) => n.dragging || n.resizing)) return true
     endNudge()
     pick([])
-    return picked.length > 0
+    setTool(SELECT)
+    return picked.length > 0 || tool !== SELECT
   }
   useImperativeHandle(acts, () => ({ showAll: () => void flow.fitView(SHOW_ALL), onKey, onEsc }))
 
@@ -211,14 +216,22 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
     const win = host.current!.closest<HTMLElement>('.item-window')!
     if (!win.contains(document.activeElement)) win.focus({ preventScroll: true })
   }
-  const drop = (path: string, at: Point) => {
-    const width = NEW_WIDTH
-    const height = NEW_HEIGHTS[fileKind(path)]
-    const card: BoardCard = { id: newId(), type: 'file', path, x: at.x - width / 2, y: at.y - height / 2, width, height }
+  const spotOf = (e: { clientX: number; clientY: number }): Spot => ({ on: flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }) })
+  const kit: BoardKit = {
+    newCard: (holds, { on }) => {
+      const { width, height } = newSize(holds)
+      return { id: newId(), ...holds, x: on.x - width / 2, y: on.y - height / 2, width, height }
+    },
+    typeIn,
+  }
+  const drop = (path: string, spot: Spot) => {
+    const card = kit.newCard({ type: 'file', path }, spot)
     changes.change((text) => addCards(text, [card]))
     // From the Vault's tree, whose own Undo would take the next Ctrl+Z.
     giveKeyboard()
   }
+  /** The last click was the tool's: a double-click that began with it is no double-click on what lies there. */
+  const byTool = useRef(false)
 
   // Names keep their size on the screen from afar: only then, as each change of `--k` has every card styled and drawn again.
   const { viewportStore } = useReactFlowStoreApi()
@@ -260,7 +273,7 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
   return (
     <div
       ref={host}
-      className={`board-canvas${far ? ' far' : ''}${followed ? ' following' : ''}`}
+      className={`board-canvas${far ? ' far' : ''}${followed ? ' following' : ''}${tool === SELECT ? '' : ' with-tool'}`}
       // React Flow keeps a press with Shift, which draws a box, from giving the window the keyboard.
       onPointerDownCapture={(e) => e.shiftKey && giveKeyboard()}
       // Over the text of a picked card the wheel scrolls that, where there is more of it than shows; with Ctrl it always zooms.
@@ -268,14 +281,25 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
         const text = (e.target as HTMLElement).closest('.react-flow__node.selected .board-text, .board-typing .item-window-body')
         if (!e.ctrlKey && text && text.scrollHeight > text.clientHeight) e.stopPropagation()
       }}
+      // With a tool in hand a click anywhere on the board is that tool's, on a card and the links in it too.
+      onClickCapture={(e) => {
+        const its = !!tool.use && !!(e.target as HTMLElement).closest('.react-flow')
+        if (e.detail < 2) byTool.current = its
+        if (!its) return
+        e.preventDefault()
+        e.stopPropagation()
+        setTool(SELECT)
+        pick([])
+        giveKeyboard()
+        tool.use!(spotOf(e), kit)
+      }}
       onDoubleClick={(e) => {
         const on = e.target as HTMLElement
         // A name or a link has opened what it names.
-        if (on.closest('button, a, .board-typing')) return
-        const at = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY })
+        if (byTool.current || on.closest('button, a, .board-typing')) return
         const id = on.closest<HTMLElement>('.react-flow__node')?.dataset.id
         if (id) typeIn(board.cards.find((c) => c.id === id)!)
-        else if (on.matches('.react-flow__pane')) typeIn({ id: newId(), type: 'text', text: '', x: at.x - NEW_TEXT.width / 2, y: at.y - NEW_TEXT.height / 2, ...NEW_TEXT })
+        else if (on.matches('.react-flow__pane')) typeIn(kit.newCard({ type: 'text', text: '' }, spotOf(e)))
       }}
       onDragOver={(e) => {
         if (!dropped) return
@@ -288,7 +312,7 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
         if (!dropped) return
         e.preventDefault()
         e.stopPropagation()
-        drop(dropped, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }))
+        drop(dropped, spotOf(e))
       }}
     >
       {edge(first, board.cards[0])}
@@ -320,6 +344,7 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
         }}
         // Less is a click with an unsteady hand.
         nodeDragThreshold={3}
+        paneDragThreshold={3}
         onNodeDragStop={(_e, _node, moved) => place(moved)}
         // Of several that are picked React Flow would keep them all.
         onNodeClick={(_e, { id }) => pick([id])}
@@ -339,6 +364,7 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
         <Background gap={24} size={1.4} color="var(--line)" />
       </ReactFlow>
       {edge(last, board.cards.at(-1))}
+      <ToolColumn tool={tool} onTool={setTool} />
     </div>
   )
 }
