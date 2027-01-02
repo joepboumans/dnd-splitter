@@ -104,9 +104,13 @@ export function renderNote(markdown: string, fromPath: string, paths: readonly s
   const fm = parseFrontMatter(markdown)
   /** Whether a link is to leave out: nothing of the DM's story is for players. */
   const leftOut = (link: Pick<NoteLink, 'target'>, resolved: string | null) => !!embeds?.handout && linkKind(link, resolved) === 'Story Board'
-  // Properties show as written, links included.
-  const properties = fm && !embeds?.shown ? propertiesHtml(fm.properties) : ''
-  const top = parseLinks(properties).reduce((html, link) => (leftOut(link, resolveLink(link, fromPath, paths)) ? html.replace(link.text, '') : html), properties)
+  // Properties show as written, links included. Links are left out before they are read, as that takes the brackets of an unquoted `[[…]]` for a list's.
+  const front = fm && !embeds?.shown ? markdown.slice(0, fm.end) : ''
+  const shownFront = parseLinks(front)
+    .filter((link) => leftOut(link, resolveLink(link, fromPath, paths)))
+    // In a list, `parseLinks` starts a Markdown link at the list's own `[`.
+    .reduce((text, link) => text.replace(/!?\[[^[\]]*\]\([^)]*\)$/.exec(link.text)?.[0] ?? link.text, ''), front)
+  const top = propertiesHtml(parseFrontMatter(shownFront)?.properties ?? [])
   const toFile = (link: Pick<NoteLink, 'target' | 'heading'>, resolved: string | null, html: string, missing: string) => (leftOut(link, resolved) ? '' : linkHtml(resolved, link.heading, html, missing))
   const marked = new Marked({
     gfm: true,

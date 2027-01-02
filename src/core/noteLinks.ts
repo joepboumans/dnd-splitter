@@ -139,15 +139,19 @@ export function resolveLink(link: Pick<NoteLink, 'kind' | 'target'>, fromPath: s
   return null
 }
 
+/** A Story Board's ending in a link, also with a stray space or bracket after it: `[[Plan.canvas ]]`, `[[[Plan.canvas]]]`. */
+const BOARD_ENDING = /\.canvas(?=[\s\]]*$)/i
+
 /** What a link is to: the kind of the file it leads to (`resolved`), or of the one it names when that is missing, a Note unless its ending says otherwise. */
 export function linkKind(link: Pick<NoteLink, 'target'>, resolved: string | null): FileKind {
+  if (resolved === null && BOARD_ENDING.test(link.target)) return 'Story Board'
   const named = fileKind(resolved ?? link.target)
   return resolved === null && named === 'File' ? 'Note' : named
 }
 
 /** The file a link names, as its text shows it: as written, but a Story Board without `.canvas`. */
 export const shownTarget = (link: Pick<NoteLink, 'target'>, resolved: string | null): string =>
-  linkKind(link, resolved) === 'Story Board' ? link.target.replace(/\.canvas$/i, '') : link.target
+  linkKind(link, resolved) === 'Story Board' ? link.target.replace(BOARD_ENDING, '') : link.target
 
 /**
  * The Note at `fromPath` with its links rewritten after the files in `moves` (old path to new path) moved, including

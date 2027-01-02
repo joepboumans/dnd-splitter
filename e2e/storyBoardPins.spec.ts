@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apart, box, inside, right, themeColour } from './boxes'
@@ -228,7 +228,8 @@ test('a link to a Story Board in a Note shows its name and opens it, also writte
     await close(plans)
     await closeVault(dm)
 
-    // Shown to players, the Note has neither; also what the DM sees of it on the Map.
+    // Shown to players, the Note has neither, nor a property that links to the board; also what the DM sees of it on the Map.
+    writeFileSync(join(folder, 'Plans.md'), `---\nStory: [[The salt road.canvas]]\nBoards: [[[The salt road.canvas]], smith]\n---\n${readFileSync(join(folder, 'Plans.md'), 'utf8')}`)
     await dm.evaluate(async () => {
       const api = window.dndSplitter
       const pinned = await api.dispatch({ type: 'addNotePin', path: 'Plans.md', x: 600, y: 400 })
@@ -236,6 +237,7 @@ test('a link to a Story Board in a Note shows its name and opens it, also writte
     })
     const outline = dm.getByRole('group', { name: 'Handout Plans' })
     await expect(outline).toContainText('Bram the guide')
+    await expect(outline).toContainText('smith')
     await expect(outline).not.toContainText(/salt road/)
     await showTableViewWindow(dm)
     const player = await windowFor(app, 'player.html')
