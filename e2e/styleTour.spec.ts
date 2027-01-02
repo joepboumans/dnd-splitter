@@ -335,6 +335,7 @@ part('F', 'dialogs, Combat and the Table View window', async ({ detail, row, app
   })
 
   // ---- the Table View window
+  await stop('send-box-show-and-send', sendBox(dm).getByRole('tooltip'), () => readUnsent(dm), () => dm.mouse.move(5, 400))
   await stop('send-box-unsent', button('Send to table'), () => showTableViewWindow(dm), stay)
   await stop('send-box-unsent-text', sendBox(dm).getByRole('tooltip'), () => readUnsent(dm), () => dm.mouse.move(5, 400))
   await stop('send-box-all-sent', dm.locator('.send-box-calm'), () => button('Send to table').click(), stay)

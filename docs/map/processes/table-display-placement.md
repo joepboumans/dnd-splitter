@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-27 acf6860
+status: verified: 2027-01-02 da906386
 title: Table Display placement
 description: "Where the Table View window opens, and keeping Table Scale in step with the display."
 consumes: [../objects/screens/table-display.md]
@@ -25,14 +25,17 @@ display, or the choice is asked again. The DM is asked to pick only once they wa
 
 ## Steps
 
-1. `placeTableViewWindow` → `decideTableDisplay` (`src/main/index.ts:346`; `src/main/displays.ts:16`).
-2. `syncDisplayResolution` → `tableScaleResolution` → `setDisplay`, autosave (`src/main/index.ts:335`; `src/main/displays.ts:35`).
-3. Show / hide: `showTableViewWindow`, `hideTableViewWindow` (`src/main/index.ts:365`, `:373`).
-4. `display-added` / `-removed` / `-metrics-changed` re-run placement or resync (`src/main/index.ts:1196`).
+1. `TableViewWindow.place` → `decideTableDisplay` (`src/main/tableViewWindow.ts:109`; `src/main/displays.ts:16`).
+2. `syncDisplayResolution` → `tableScaleResolution` → `setDisplay`, autosave (`src/main/index.ts:272`; `src/main/displays.ts:35`). The module calls it through
+   its `changed`, after everything that may have moved the window (`tableDisplayChanged`, `src/main/index.ts:289`).
+3. Show (also by Show and Send, #518) / hide / pick a display: `show`, `hide`, `moveTo` (`src/main/tableViewWindow.ts:85`, `:93`, `:100`). Each opens a new window (`open`, `:135`), invisible until
+   its Map is drawn (`appear`, `:180`); after a switch the old one stays until the new one, under it, has drawn on the screen (see [Table View window](../objects/screens/table-view-window.md)).
+4. `display-added` / `-removed` / `-metrics-changed` → `displaysChanged` places it again or resyncs (`src/main/index.ts:1117`; `src/main/tableViewWindow.ts:125`).
 
 ## If you change this
 
-- **Hits:** `src/main/displays.ts`, `src/main/index.ts` window code, `src/main/displays.test.ts`, `e2e/tableView.spec.ts`.
+- **Hits:** `src/main/displays.ts`, `src/main/tableViewWindow.ts`, `src/main/displays.test.ts`, `e2e/tableView.spec.ts`, `e2e/tableViewAppears.spec.ts`,
+  `e2e/escapeWindowed.spec.ts`.
 - **Does not hit:** Session rules beyond `setDisplay`.
 
 ## Surfaces
@@ -45,4 +48,4 @@ display, or the choice is asked again. The DM is asked to pick only once they wa
 ## See
 
 - Objects: [Table Display](../objects/screens/table-display.md), [Table View rectangle and Table Zoom](../objects/screens/table-view-rectangle-and-table-zoom.md)
-- Source: [`src/main/index.ts`](../../../src/main/index.ts)
+- Source: [`src/main/tableViewWindow.ts`](../../../src/main/tableViewWindow.ts)

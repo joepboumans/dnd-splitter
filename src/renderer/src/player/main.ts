@@ -2,7 +2,7 @@
 import 'pixi.js/unsafe-eval'
 import { Application, Container, Graphics } from 'pixi.js'
 import { CONDITION_ICON_SIZE } from '../../../core/conditions'
-import { PING_MS } from '../../../core/ping'
+import { PING_MS, pointClearOfFog } from '../../../core/ping'
 import { pixelsPerInch } from '../../../core/tableScale'
 import { bareOfFogPastMapEdge, circleClearOfFog, type ClearGround, type RevealedArea } from '../../../core/tokens'
 import type { PlayerTokenView, TableViewWindowModel, Point, Rect } from '../../../core/types'
@@ -15,6 +15,7 @@ import { drawGrid } from '../render/grid'
 import { setMapColours } from '../render/mapColours'
 import { StillLayer } from '../render/stillLayer'
 import { mapFontsReady } from '../render/mapFonts'
+import { MapImages } from '../render/mapImages'
 import { MapPieceLayer } from '../render/mapPieces'
 import { drawMarkers } from '../render/markers'
 import { setMarkerTextures } from '../render/markerTextures'
@@ -22,6 +23,7 @@ import { PingLayer, type DrawnPing } from '../render/ping'
 import { RulerLayer } from '../render/ruler'
 import { TokenLayer } from '../render/tokens'
 import { handoutLayer } from './handouts'
+import { Incoming } from './incoming'
 import { playerFit } from './layout'
 import { TurnOrderStrip, type Box } from './strip'
 import { MarkerFades, snapsOnReceive, TokenGlides, TableViewRectTransition } from './transition'
@@ -43,6 +45,16 @@ async function start() {
   setMapColours(mapColours(currentTheme(api.initialAppearance)))
   const stage = document.getElementById('stage')!
   const app = new Application()
+  const images = new MapImages()
+  const incoming = new Incoming(images)
+  let recolour = () => {}
+  let animations = true
+  // Only the colours change: what moves or fades goes on.
+  api.onTheme((theme) => {
+    if (setMapColours(mapColours(theme))) recolour()
+  })
+  api.ready()
+
   const fonts = mapFontsReady()
   await app.init({
     resizeTo: stage,
@@ -54,9 +66,10 @@ async function start() {
   })
   await fonts
   stage.appendChild(app.canvas)
+  images.uploadWith(app.renderer)
 
   const world = new Container()
-  const pieces = new MapPieceLayer()
+  const pieces = new MapPieceLayer(images)
   const grid = new Graphics()
   const fog = new FogLayer(app.renderer, 'player')
   const markers = new Container()
@@ -80,7 +93,6 @@ async function start() {
   /** What the model's Fog leaves clear, and its Inverse Areas, revealed or hidden. */
   let ground: ClearGround = { revealedAreas: [], clearings: [] }
   let inverseAreas: RevealedArea[] = []
-  let animations = true
   /** What `drawMarkers` last returned: an Effect Marker is growing in, or its upload being read (#285, #286). */
   let markersUnsettled = false
   // After a Send the Table View rectangle eases to its new place (ADR 0006); Effect Markers fade as they come and go,
@@ -161,7 +173,7 @@ async function start() {
 
   /** A new Table View window model arrived (a Send or an Effect Marker change): start the transitions, or snap (see snapsOnReceive). */
   function receive(next: TableViewWindowModel | null) {
-    const snap = snapsOnReceive(model, next)
+    const snap = !incoming.visible || snapsOnReceive(model, next)
     model = next
     if (!next) return
     const shapesOf = (areas: TableViewWindowModel['areas']) => areas.map((a) => ({ inverse: a.inverse, shapes: a.polygons.map((points) => ({ points })) }))
@@ -213,7 +225,10 @@ async function start() {
     const now = Date.now()
     const byId = new Map((model?.tokens ?? []).map((t) => [t.id, t]))
     const shown = (model?.map ? model.pings : []).flatMap((p): DrawnPing[] => {
-      if ('point' in p.target) return [{ id: p.id, centre: p.target.point, radius: model!.calibration.pixelsPerSquare / 2, startedAt: p.startedAt }]
+      if ('point' in p.target) {
+        // While a Map Piece loads, a point can still be under the Fog it will be clear of.
+        return pointClearOfFog(p.target.point, ground) ? [{ id: p.id, centre: p.target.point, radius: model!.calibration.pixelsPerSquare / 2, startedAt: p.startedAt }] : []
+      }
       const centre = centres.get(p.target.tokenId)
       const token = byId.get(p.target.tokenId)
       return centre && token && clearOfFog(token, centre) ? [{ id: p.id, centre, radius: token.diameterPx / 2, startedAt: p.startedAt }] : []
@@ -228,17 +243,17 @@ async function start() {
     world.visible = !!model
     drawStrip()
     handouts.draw(model?.map ? model.handouts : [])
-    if (!model) return
-    const map = model.map
+    const map = model?.map ?? null
     // Gaps inside the Map edge that no Map Piece covers show the Backdrop colour (ADR-0017).
-    pieces.draw(map, model.backdropColour)
+    pieces.draw(map, model?.backdropColour ?? null)
+    if (!model) return
     if (map) {
       if (fog.showMap(map)) extent = null
       // Past the Map edge, enough to cover the Table View rectangle at any rotation it may turn through.
       extent = grownExtent(extent, map, anyRotation(model.tableViewRect.mapRect))
       fog.setExtent(extent)
       fog.setSquareSize(model.calibration.pixelsPerSquare)
-      fog.update(model.areas)
+      fog.update(model.areas, { snap: !incoming.visible })
       fog.setClearings(model.clearings)
       fog.setFogEdge(model.fogEdge)
       grid.visible = model.gridOverlay
@@ -255,18 +270,11 @@ async function start() {
     layout()
   }
 
-  window.__playerSettled = () => !(tableViewRect.running || fades.running || glides.running || fog.fading)
-  api.onPlayerModel((next, animate) => {
-    animations = animate
-    receive(next)
-    render()
-  })
-  // Only the colours change: what moves or fades goes on.
-  api.onTheme((theme) => {
-    if (!setMapColours(mapColours(theme))) return
+  window.__playerSettled = () => !(incoming.waiting || tableViewRect.running || fades.running || glides.running || fog.fading)
+  recolour = () => {
     drawnStrip = drawnTokens = ''
     render()
-  })
+  }
   app.ticker.add((ticker) => {
     tokens.turnRings(ticker.deltaMS)
     tokens.sharpenAtRest(ticker.deltaMS)
@@ -300,7 +308,14 @@ async function start() {
     // What is revealed is drawn at the pixels of the window.
     fog.tick(0)
   })
-  api.ready()
+  incoming.showOn({
+    show(next, animate) {
+      animations = animate
+      receive(next)
+      render()
+    },
+    drawNow: () => app.resize(),
+  })
 }
 
 start()

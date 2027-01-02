@@ -5,6 +5,13 @@ export const hex = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart
 export const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 /** Whether a pixel is a colour, each channel at most `by` off. */
 export const is = (pixel: number[], hex: string, by = 24) => rgb(hex).every((v, i) => Math.abs(v - pixel[i]) <= by)
+/** Brighter than any Fog, mist wisps included, and far darker than the colours that specs give their Maps and Tokens. */
+const FOG_AT_MOST = 80
+/** A short word for a colour, so that a failure reads as what players saw: one of `named`, Fog or black, or else the colour itself. */
+export function word(pixel: number[], named: Record<string, string>): string {
+  const name = Object.keys(named).find((name) => is(pixel, named[name], 14))
+  return name ?? (Math.max(...pixel) < 3 ? 'black' : Math.max(...pixel) <= FOG_AT_MOST ? 'Fog' : hex(pixel))
+}
 /** Mostly the dark edge of a line, next to a light Map or a light line. */
 export const dark = (pixel: number[]) => Math.max(...pixel) < 130
 
@@ -56,7 +63,7 @@ export const onScreen = (page: Page, points: { x: number; y: number }[]) =>
 
 /** A screenshot of `page` that has every change made so far: its Map is drawn less often than the page (#455). */
 async function drawnScreenshot(page: Page, options?: Parameters<Page['screenshot']>[0]): Promise<Buffer> {
-  await page.evaluate(() => window.__mapDrawn?.())
+  await page.evaluate(() => window.__changesDrawn?.())
   return page.screenshot(options)
 }
 

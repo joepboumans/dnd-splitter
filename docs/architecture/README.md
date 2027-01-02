@@ -85,7 +85,9 @@ point at the module used.
 ```mermaid
 flowchart TB
   subgraph main["Main process (Node, src/main)"]
-    mainIndex["index.ts<br/>app lifecycle, windows, IPC handlers,<br/>broadcast, autosave wiring"]
+    mainIndex["index.ts<br/>app lifecycle, the DM View's window, IPC handlers,<br/>broadcast, autosave wiring"]
+    tableViewPart["tableViewWindow.ts<br/>TableViewWindow: the life of the Table View window:<br/>shown or Hidden, on which display, opening and closing it"]
+    pagePart["page.ts<br/>loads a window's page,<br/>and how closed off it is"]
     projectStore["projectStore.ts<br/>Autosaver, settings, atomic file writes"]
     libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions,<br/>a Project's Stat Blocks on open"]
     notesStore["notesStore.ts<br/>Notes folder files, link and .canvas rewrites on move,<br/>delete to .trash, watch the open files"]
@@ -95,7 +97,7 @@ flowchart TB
     notionImport["notionImport/<br/>Notion import: read the export's zip,<br/>plan the Notes and files, match them to the DM's,<br/>convert each page, compare, write"]
     displayParts["displays.ts, identify.ts<br/>Table Display choice, physical resolution"]
     trayParts["tray.ts, appIcon.ts<br/>Tray icon and its menu,<br/>the logo on windows and tray"]
-    updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>check at start, Restart now"]
+    updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>loaded for the check after the start, Restart now"]
     heldOpen["heldOpen.ts<br/>Keeps the DM View open while it has<br/>something unsaved on a Story Board"]
   end
 
@@ -125,14 +127,15 @@ flowchart TB
   end
 
   subgraph player["Player renderer (src/renderer/src/player)"]
-    playerMain["main.ts<br/>receives model, renders scene"]
+    playerMain["main.ts<br/>the scene: draws a model"]
+    playerIncoming["incoming.ts<br/>what main sends: shows a model once its Map's images are here,<br/>has the window appear, loads the open Map's images ahead"]
     playerStrip["strip.ts, stripLook.ts, cardFlashes.ts<br/>Turn Order Strip"]
-    playerMotion["transition.ts<br/>easing the Table View rectangle, marker fades, Token glides"]
+    playerMotion["transition.ts<br/>easing the Table View rectangle, marker fades, Token glides,<br/>and what goes on live while a Sent Map loads"]
     playerHandouts["handouts.ts<br/>Handout cards in HTML over the Map"]
   end
 
   subgraph render["Render layers (src/renderer/src/render)"]
-    layers["Map Pieces, Tokens, Fog,<br/>Effect Markers and their Marker Textures,<br/>Grid, Condition Icons, Wounds, Pings, the Ruler, Concentration ring,<br/>Handout card and HTML sanitizer"]
+    layers["Map Pieces and their images, Tokens, Fog,<br/>Effect Markers and their Marker Textures,<br/>Grid, Condition Icons, Wounds, Pings, the Ruler, Concentration ring,<br/>Handout card and HTML sanitizer"]
   end
 
   subgraph core["Core domain (pure TypeScript, no Electron)"]
@@ -168,6 +171,10 @@ flowchart TB
   playerMain --> layers
   playerMain --> playerStrip
   playerMain --> playerMotion
+  playerMain --> playerIncoming
+  playerIncoming --> playerMotion
+  playerIncoming --> layers
+  playerIncoming --> rendererApi
   playerMain --> rendererApi
   playerMain --> sharedParts
   playerStrip --> layers
@@ -185,6 +192,13 @@ flowchart TB
   mainIndex --> notesStore
   mainIndex --> notionImport
   mainIndex --> displayParts
+  mainIndex --> tableViewPart
+  mainIndex --> pagePart
+  tableViewPart --> pagePart
+  tableViewPart --> api
+  tableViewPart --> types
+  tableViewPart --> displayParts
+  tableViewPart --> trayParts
   mainIndex --> trayParts
   mainIndex --> updatesPart
   mainIndex --> heldOpen
@@ -259,7 +273,7 @@ flowchart LR
     changed["changed()"]
     autosaver["Autosaver.schedule()"]
     broadcast["broadcast()"]
-    models["dmModel(), playerModel(), status()"]
+    models["dmModel(), playerModel(), openMapImages(), status()"]
   end
 
   subgraph state["Session state"]
@@ -276,6 +290,7 @@ flowchart LR
   ui --> dmApi --> invoke --> handlers
   playerUi -->|mapImage, tokenImage, conditionIcon, markerTexture, handoutImage, ready| invoke
   handlers -->|"dm:dispatch<br/>(send refused while the Table View window is Hidden,<br/>MAIN_ONLY_COMMANDS always)"| dispatcher
+  handlers -->|"dm:show-and-send (#518)<br/>send, then show the Table View window;<br/>a send that fails shows none"| dispatcher
   dispatcher --> prep
   dispatcher -->|send| sent
   dispatcher -->|"every other command"| changed
@@ -285,13 +300,16 @@ flowchart LR
   changed --> autosaver --> files
   changed --> broadcast
   broadcast --> models
-  models -->|"model:dm (onDmModel)"| receive
-  models -->|"model:player (onPlayerModel, null = black)"| receive
+  models -->|"model:dm, with the status (onDmModel, onStatus)"| receive
+  models -->|"model:player (onPlayerModel, null = black), with its number"| receive
+  models -->|"map:load-ahead (onLoadAhead), Table View window only, before each model:player but those of a drag:<br/>which images the open Map has, and nothing else of it (#517)"| receive
   models -->|"app:status (onStatus)"| receive
   handlers -->|"app:theme (onTheme), Table View window only:<br/>before its first model and at every change"| receive
   receive --> ui
   receive --> playerUi
   invoke -->|"app:ready"| handlers
+  invoke -->|"app:map-drawn, from the DM View: its first frame with every<br/>Map Piece of the open Map (#510); only npm run measure:start uses it"| handlers
+  invoke -->|"model:player-drawn, from the Table View window: it has drawn the model<br/>with this number (#514); the window appears with the last one"| handlers
   handlers -->|"on ready: broadcast"| broadcast
 
   handlers -->|"map:image, token:image, condition:icon, marker:texture, handout:image"| bytes["Session.mapImageBytes()<br/>Session.tokenImageBytes()<br/>Session.conditionIconBytes()<br/>Session.markerTextureBytes()<br/>Session.handoutImageBytes()<br/>BytesResponse"]
@@ -346,16 +364,17 @@ Send copies it into the Map's last Send, saved with the Project; the Table View 
 A Story Board never goes to players (#531): the Session refuses to show its pin, drops the mark from a Project file that has one, and the DM View leaves links to boards out of a shown Note's HTML.
 
 `provideMapPixels`, `ping`, `setRuler`, `clearRuler` and `setHandoutContent` broadcast models without scheduling an autosave, because none is Project data. With
-`provideMapPixels` the DM View hands the Session a small decoded copy of a Map Piece image so it can sample the
-Backdrop colour.
+`provideMapPixels` the DM View hands the Session a small copy of a Map Piece image, shrunk from the one the Map is drawn with, so it
+can sample the Backdrop colour.
 
-The three pushes:
+The four pushes:
 
 | Model | Built from | Sent to |
 | --- | --- | --- |
 | `DmViewModel` | The Map tabs, the open Map's live prep, Reveal State and Table View rectangle, display, Combat across every Map, Backdrop, Undo availability, the Window arrangement and an `unsent` diff against the open Map's last Send. | DM View via `model:dm`. |
 | `TableViewWindowModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the Marker Textures the DM chose, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Ruler and the live display; the Handouts come with the last Send; `null` means black. | Table View window via `model:player`. |
-| `AppStatus` | Project path/dirty/error, displays and Table Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM View via `app:status`. |
+| `MapPieceImage[]` | The ids and file types of the open Map's images, and nothing else of it (`Session.openMapImages()`, #517). | Table View window via `map:load-ahead`, before each `model:player` but those of a drag. |
+| `AppStatus` | Project path/dirty/error, displays and Table Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM View with each `model:dm`, and via `app:status` when only the status changed. |
 
 ### Send vs live
 
@@ -377,10 +396,10 @@ sequenceDiagram
   Main->>Session: dispatch(command)
   Session-->>Main: CommandResult, updated state
   Main->>Main: changed(): autosave.schedule() and broadcast()
-  Main-->>DM: model:dm (live DM state, Unsent Changes)
-  Main-->>DM: app:status (dirty)
-  Main-->>Player: model:player
-  Note over Player: Built from the shown Map's last Send, so Map,<br/>Areas, Clearings, Fog Edge, Tokens and the Table View rectangle do not change.<br/>Its Effect Markers and Combat stay live.
+  Main-->>DM: model:dm (live DM state, Unsent Changes), with the status (dirty)
+  Main-->>Player: map:load-ahead (which images the open Map has) and model:player
+  Player->>Player: load those images ahead, without showing them (#517)
+  Note over Player: The model is built from the shown Map's last Send, so Map,<br/>Areas, Clearings, Fog Edge, Tokens and the Table View rectangle do not change.<br/>Its Effect Markers and Combat stay live.
 
   Note over DM,Player: Send
   DM->>Preload: dispatch({ type: 'send' })
@@ -390,8 +409,17 @@ sequenceDiagram
   Session->>Session: the open Map's sent = snapshotForSend(),<br/>it becomes the shown Map, then drop the Tokens' Paths,<br/>in undo and redo too
   Main->>Main: changed(): autosave.schedule() and broadcast()
   Main-->>Player: model:player (the new Sent state, with the Path of each Token<br/>clear of Fog somewhere along it)
-  Main-->>DM: model:dm (Unsent Changes cleared) and app:status
-  Note over Player: The first Send ends the black screen.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it,<br/>under any Fog on the way (ADR-0026), other Tokens<br/>jump. Another Map switches.
+  Main-->>DM: model:dm (Unsent Changes cleared), with the status
+  Note over Player: The first Send ends the black screen of a window shown from Settings.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it,<br/>under any Fog on the way (ADR-0026), other Tokens<br/>jump. Another Map, or a new Map Piece, waits until its images<br/>are loaded (5 s at most), which they mostly are as the open Map<br/>is loaded ahead (#517); then all of the Send shows in one frame.<br/>Until then the old picture stays, and Combat on it goes on live (#516).
+
+  Note over DM,Player: Show and Send (#518): in the Send box while nothing was Sent and the Table View window is Hidden
+  DM->>Preload: showAndSend()
+  Preload->>Main: IPC dm:show-and-send
+  Main->>Session: dispatch(send)
+  Main->>Main: autosave.schedule(), then TableViewWindow.show() (see Displays), which broadcasts once for both
+  Main-->>DM: model:dm (Unsent Changes cleared), with the status (shown)
+  Note over Player: Its page asks for the model once it is ready,<br/>so the window appears with this Map and never black.
+  Note over DM,Main: A send that fails opens no window, and the DM View shows the error.
 
   Note over DM,Player: Live Effect Marker drag and commit (ADR-0008)
   DM->>Preload: dispatch({ type: 'showInProgressEffectMarker', ... })
@@ -403,7 +431,7 @@ sequenceDiagram
   Main->>Session: apply and record undo history
   Main->>Main: changed(): autosave.schedule() and broadcast()
   Main-->>Player: model:player with the committed marker
-  Main-->>DM: model:dm and app:status
+  Main-->>DM: model:dm with the status
 
   Note over DM,Player: Combat tracker change (ADR-0013)
   DM->>Preload: dispatch(nextTurn, changeHp, addCondition, ...)
@@ -442,7 +470,8 @@ sequenceDiagram
 ```
 
 - `TableViewWindowModel` is built from the `sent` snapshot, not from the live DM state. Before the first Send it is
-  `null`, and the Table View window stays black. Opening another Project blackens it again until the next Send.
+  `null`, and a Table View window shown from Settings stays black; Show and Send opens it with the Map. Opening another Project blackens it
+  again until the next Send.
 - `playerModel()` overlays the shown Map's current Effect Markers and the current Combat on its Sent Map, Areas,
   Tokens and Table View rectangle. Combat reaches players only for Tokens they see, so a Condition never gives away a
   hidden Token. Effect Markers on other Maps never reach players. Deleting the shown Map leaves it up, with the Effect
@@ -476,12 +505,14 @@ sequenceDiagram
   Store-->>Main: bytes or nothing
   Main->>Session: Session.load(bytes) when present
   Main->>Library: takeInProject(session.libraryItems()) when a file was reopened (ADR-0025, ADR-0036): adds the Custom Conditions, Stat Blocks and lair actions the Library lacks in one write, holds clashes
-  Main->>Main: register IPC, create DM window, openTray(), placeTableViewWindow()
-  Note over Player: The Table View window starts Hidden.<br/>Nothing is shown until the DM opens it.
-  DM->>Main: app:ready after the DM renderer starts
-  Main-->>DM: broadcast(): model:dm and app:status
+  Main->>Main: register IPC, create DM window, openTray(), tableViewWindow.place()
+  Note over Player: The Table View window starts Hidden.<br/>Nothing is shown until the DM opens it (see Displays).
+  DM->>Main: app:ready as soon as the page is there, while Pixi still starts, so the Map's images load meanwhile (#513)
+  Main-->>DM: broadcast(): model:dm with the status
   Main-->>DM: library:intake when the open added items or found clashes
+  DM->>Main: app:map-drawn after the first frame with every Map Piece of the open Map
   Main-->>Player: model:player only when the window exists
+  Main->>Main: 3 s after the DM View's page is there: updates.start(), which loads electron-updater in a packaged app, unless updates are Manual
 
   Note over Main,Player: Open another Project (ADR-0006)
   DM->>Main: invoke openProject()
@@ -491,7 +522,7 @@ sequenceDiagram
   Main-->>DM: library:intake: "Added N Stat Blocks…", and clashes (with ids and images) for Resolve duplicates
   Main->>Session: dispatch(blackOutTableViewWindow)
   Main->>Main: replaceSession(): flush autosave, set filePath, sync display, saveNow, broadcast
-  Main-->>DM: model:dm and app:status
+  Main-->>DM: model:dm with the status
   DM->>Main: invoke library:resolve-clashes(choices by clash id, ids it no longer holds are ignored), answered with the Library
   Main-->>Player: model:player = null (black) until the next Send
 
@@ -511,14 +542,14 @@ sequenceDiagram
   DM->>Main: invoke newProject() (asks first in the app's dialog when never saved to a file and not empty: New Project, Save as… then new, or Cancel)
   Main->>Session: session.emptyProject() keeps the Table Display settings
   Main->>Main: replaceSession(next, null): flush autosave, then save to userData/unsaved
-  Main-->>DM: model:dm (empty DM View) and app:status
+  Main-->>DM: model:dm (empty DM View), with the status
   Main-->>Player: model:player = null (black)
 
   Note over Main,Player: Open sample, from File or the guided tour (#282)
   DM->>Main: invoke openSample() (asks first like New Project)
   Main->>Session: session.emptyProject(), then dispatch the bundled Map (resources/sample-map.png), Grid, one Area, two Goblins, then clearHistory()
   Main->>Main: replaceSession(sample, null), the New Project path
-  Main-->>DM: model:dm and app:status
+  Main-->>DM: model:dm with the status
   Main-->>Player: model:player = null (black)
   DM->>Main: invoke markTourSeen() (dm:tour-seen) when the tour ends or is skipped
   Main->>Main: settings.tourSeen = true in settings.json, and app:status carries it
@@ -538,7 +569,7 @@ sequenceDiagram
   Main->>Main: showSaveDialog
   Main->>Session: dispatch(arrangeWindows) with the Window arrangement of the empty Project, whose windows stay (#401)
   Main->>Main: replaceSession()
-  Main-->>DM: model:dm and app:status
+  Main-->>DM: model:dm with the status
   Main-->>Player: black until Send
 
   Note over Main,Store: Autosave on every changed() dispatch
@@ -563,7 +594,7 @@ On Linux a packaged build starts through `scripts/linux-launcher.sh`, which has 
 `dnd-splitter.bin` beside it (`scripts/after-pack.mjs`). On a native Wayland desktop the launcher adds the switch for XWayland
 (ADR-0007), and then becomes Electron, in the same process. The app can't make that choice itself and start again:
 `app.relaunch` starts a helper from inside the AppImage's mount, which goes away when the app closes, so the app never comes back (#501).
-`npm run dev` and `npm start` (`scripts/run-electron-vite.mjs`) and the e2e tests make that choice with `scripts/electronDisplay.mjs`,
+`npm start` (`scripts/start.mjs`), `npm run dev` (`scripts/run-electron-vite.mjs`) and the e2e tests make that choice with `scripts/electronDisplay.mjs`,
 whose rule for the switches the launcher repeats in shell.
 
 ### Displays
@@ -584,39 +615,48 @@ sequenceDiagram
   DM->>Main: invoke chooseTableDisplay(displayId or null)
   Main->>Main: save playerDisplayId in settings.json
   alt Table View window is shown
-    Main->>Windows: openTableViewWindow(display or null)
-    Main-->>Player: new window loads player.html
+    Main->>Windows: make a new one on that display or Windowed, as below, and keep the old one until it appears (#515)
   else Table View window is hidden
     Main->>Main: remember display choice, syncDisplayResolution()
   end
-  Main-->>DM: broadcast(): app:status and model:dm
+  Main-->>DM: broadcast(): model:dm with the status
 
-  DM->>Main: invoke showTableViewWindow()
-  Main->>Main: tableViewWindowShown = true
+  DM->>Main: invoke showTableViewWindow(), or showAndSend(), which first Sends (#518)
+  Main->>Main: TableViewWindow.show(): shown = true
   Main->>Display: choose the picked display, else Windowed
-  Main->>Windows: fullscreen on Table Display, or a normal window
+  Main->>Windows: make it, not on the screen yet: on the Table Display, or a normal window
+  Main-->>Player: load player.html
   Main->>Session: syncDisplayResolution() when the physical display is known
-  Main-->>DM: broadcast(): app:status
+  Main-->>DM: broadcast(): model:dm with the status
 
-  Player->>Main: app:ready
+  Player->>Main: app:ready as soon as the page is there, while Pixi still starts
   Main-->>Player: app:theme (the Theme in use, before the model)
-  Main-->>Player: model:player (black until the first Send)
+  Main-->>Player: map:load-ahead, and model:player (black until the first Send), numbered; again for what is Sent meanwhile
+  Player->>Player: load the Map's images, then draw everything at once in its place, without waiting for a frame:<br/>an invisible window gets one a second
+  Player->>Main: model:player-drawn with the number (at once for black)
+  alt it is the last one sent
+    Main->>Windows: have the page hand over what it drew, then the window appears (#514);<br/>after a switch under the old one, which closes once this one has drawn on the screen (#515)
+    Main-->>Player: true: from now on changes ease, glide and fade,<br/>and the open Map's images are loaded ahead (#517)
+  else a newer one is on its way
+    Main-->>Player: false: the page tells again once that one is drawn
+  end
+  Note over Main,Windows: Without word from the page the window appears after 4.5 s<br/>with what there is: the Backdrop where an image did not come.
 
   Note over DM,Player: Hiding and fullscreen escape
   DM->>Main: invoke hideTableViewWindow()
-  Main->>Windows: destroy the Table View window
-  Main->>Main: tableViewWindowShown = false, needsDisplayPick = false
-  Main-->>DM: broadcast(): app:status
+  Main->>Windows: destroy the Table View window, also one that is not on the screen yet, and the old one after a switch
+  Main->>Main: shown = false, needsDisplayPick = false
+  Main-->>DM: broadcast(): model:dm with the status
 
   Note over Player: Escape on a Fullscreen Table View window
   Player->>Main: before-input-event Escape
-  Main->>Windows: reopen as Windowed on the current display
-  Main-->>DM: broadcast(): app:status
+  Main->>Windows: make a Windowed one, and keep this one until it appears
+  Main-->>DM: broadcast(): model:dm with the status
 
   Note over Main,Display: Display hot-plug and resolution changes
   Display->>Main: display-added / display-removed / display-metrics-changed
   alt Table Display needs deciding or disappeared
-    Main->>Main: placeTableViewWindow()
+    Main->>Main: TableViewWindow.place()
   else Windowed Table View window stays where the DM put it
     Main->>Session: syncDisplayResolution()
     Main-->>DM: broadcast()
@@ -630,6 +670,15 @@ sequenceDiagram
 The Table Display is the saved display if still connected, else the only extra display, else the DM is asked once
 they want the Table View window up, else Windowed. Resolution is the panel's real pixels (scaled bounds times
 `scaleFactor`).
+
+The Table View window is Hidden or shown, and while its page loads and draws it is shown, but not on the screen yet. `shown` in `tableViewWindow.ts` and the
+DM View's Show and Hide are about what the DM chose, so they don't wait for the window. What the DM does counts at once, also before it is on the screen:
+Hide means it never appears, and what is Sent is in its first picture.
+
+Switching between Windowed, Fullscreen and Table Displays makes a new window, so for a moment there are two: the one players still see and the one that
+loads (#515). Both get what is Sent and what goes live. Once its Map is drawn the new one is shown under the old one, as it is black until its first
+frame is on the screen; then the old one closes, which is not Hidden. Of several switches
+the last one counts, and one back to where the old window is keeps that window. The X of the old one hides the Table View, and so does Hide: neither stays.
 
 ### Assets
 
@@ -652,14 +701,14 @@ sequenceDiagram
   Main->>Session: mapImageBytes(imageId) / tokenImageBytes(imageId)
   Session-->>Main: bytes or null
   Main-->>DM: { ok: true, bytes } or { ok: false, error }
-  Player->>Preload: same calls for ids in TableViewWindowModel
+  Player->>Preload: same calls for ids in TableViewWindowModel, and mapImage for those in map:load-ahead
   Preload->>Main: IPC map:image / token:image
   Main->>Session: mapImageBytes / tokenImageBytes
   Main-->>Player: { ok: true, bytes } or error
 
   Note over DM,Session: Backdrop colour from Map Piece pixels
   Main-->>DM: model:dm.mapPixelsNeeded
-  DM->>DM: decode a small copy of each Map Piece image
+  DM->>DM: shrink the decoded image the Map Piece is drawn with, after the first frame that has it
   DM->>Preload: dispatch({ type: 'provideMapPixels', imageId, pixels })
   Preload->>Main: IPC dm:dispatch
   Main->>Session: store pixels, resample and fill missing Backdrops
@@ -765,7 +814,7 @@ only stateful object.
   Effect Marker Commands to `session/markers.ts`, Token Commands to `session/tokens.ts` and Area and Fog Commands
   to `session/areas.ts`, and builds the Combat Tracker, Turn Order Strip and Token marks with
   `session/combatViews.ts`; `session/markerTextures.ts` keeps the Marker Textures the DM chose; they share the Project state types in `session/state.ts`; outside
-  `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models),
+  `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models), `sameJson.ts` (whether two models hold the same),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18), `windowArrangement.ts` (the DM View's windows as saved, #401). Main also imports `areaEffects` (a type), `characterSheet`, `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
   `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `sheetSpellIntake`, `spellAnswers`, `spellWording`, `storyBoard` and `tableScale` directly; renderers
   and `shared` import submodules directly.
@@ -776,11 +825,12 @@ only stateful object.
 The Electron main process: the only owner of OS resources (windows, screens, dialogs, files, network) and the only
 place that constructs a `Session`. It marshals between core and the renderers through IPC.
 
-- **Entrypoints:** `index.ts` (lifecycle, windows, IPC handlers, `broadcast()`), with `projectStore.ts` (`Autosaver`,
+- **Entrypoints:** `index.ts` (lifecycle, the DM View's window, IPC handlers, `broadcast()`), with `tableViewWindow.ts` (the life of the
+  Table View window; `page.ts` loads a window's page), `projectStore.ts` (`Autosaver`,
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions, Marker Textures),
   `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts` (an imported Note keeps counting as unedited, through `notionImport/stamp.ts`), and in `.canvas` files with `core/storyBoard.ts`, delete into the folder's `.trash`, writing a Story Board only over the text that the change was made in (`writeOver`, #525), watching a file for a change or its deletion),
   `characterSheetFiles.ts` (a Character Sheet's PDF on disk: importing it, whether it changed since, and which stored
-  paths main follows),
+  paths main follows; it loads the reader at the first import, so a start does without pdf-lib),
   `characterSheetReader.ts` (`readCharacterSheet`: a More Purple More Better sheet's PDF bytes to a Character Sheet reading;
   `characterSheetSpells.ts` for its spells, `characterSheetTooltips.ts` for what their tooltips say of them before a feature changed
   them, `pdfFields.ts` for the form fields through pdf-lib; the PDF is untrusted, so
@@ -790,7 +840,7 @@ place that constructs a `Session`. It marshals between core and the renderers th
   `notionImport/` (Notion import, one step per file: `readExport.ts` the zip into entries, a piece at a time through `zipFile.ts`, with attachments kept in temporary files, `planNotes.ts` page id to Note path and where files go, `importFolder.ts` which folder an earlier import is in, `matchNotes.ts` and `matchFiles.ts` each page and file to the DM's own and its final path, `linkTargets.ts` what a link to each is written as, `convertNotes.ts` what each Note says, from `convertPage.ts` a page's text and `readDatabase.ts` a database's rows and their properties out of its table (`readCsv.ts`) and row pages, `pageSource.ts` what it says in Notion whatever the DM moved, `stamp.ts` its front matter, `compareNotes.ts` which side changed, `keepLinks.ts` older links stay on the Note they opened, `writeNotes.ts` all or nothing: Notes and files through `NotesStore`, its backup and putting back directly on disk, `takeTurns.ts` keeps the app responsive and lets it stop the import; `index.ts` runs them),
   `displays.ts`, `identify.ts`, `tray.ts` (the tray icon: Show DM View, Quit), `appIcon.ts` (the logo for windows and tray)
   `heldOpen.ts` (whether the DM View may close: not while it has something unsaved on a Story Board, unless it doesn't answer, #525)
-  and `updates.ts` (electron-updater behind a small seam).
+  and `updates.ts` (electron-updater behind a small seam, loaded at the first check).
 - **Imports:** core, shared. **Imported by:** nothing.
 
 ### preload (`src/preload`)
@@ -846,11 +896,11 @@ uses for an imported sheet's spells (ADR-0041).
 
 ### renderer-player (`src/renderer/src/player`)
 
-The display-only Table View window: it receives `TableViewWindowModel`, draws it with the render layers, animates its
+The display-only Table View window: it receives `TableViewWindowModel`, and which images to load ahead, draws the model with the render layers, animates its
 rectangle, Effect Markers and Token glides, and draws the Turn Order Strip as HTML. It dispatches no commands.
 
-- **Entrypoints:** `main.ts` (`start()`), with `strip.ts` (`TurnOrderStrip`) and `transition.ts` (`TableViewRectTransition`,
-  `MarkerFades`, `TokenGlides`, `snapsOnReceive`) and `handouts.ts` (the Handout cards, images by `handout:image`).
+- **Entrypoints:** `main.ts` (`start()`), with `incoming.ts` (`Incoming`: takes what main sends, and has the scene show it), `strip.ts` (`TurnOrderStrip`), `transition.ts` (`TableViewRectTransition`,
+  `MarkerFades`, `TokenGlides`, `snapsOnReceive`, `whileMapLoads`) and `handouts.ts` (the Handout cards, images by `handout:image`).
 - **Imports:** core, shared (`theme.ts`), renderer-render, `renderer/src/api.ts`. **Imported by:** nothing.
 
 ### renderer-render (`src/renderer/src/render`)
@@ -876,7 +926,7 @@ Rings that touch are the `strokes` of one shape, so nothing shows between them; 
 A line or ring that needs a dark edge, to show on a light Map, is stroked with
 `strokeEdged` (`edgedLine.ts`, #428); a circle stroked over another takes `circle` from there, so no gap shows where they start (#377).
 
-- **Entrypoints:** `paceFrames`, `StillLayer`, `MapPieceLayer`, `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
+- **Entrypoints:** `paceFrames`, `mapDrawn`, `StillLayer`, `MapImages` (loads, keeps and frees the images of Map Pieces), `MapPieceLayer` (draws them), `FogLayer` (`'dm' | 'player'`), `TokenLayer`, `PingLayer`, `RulerLayer`, `drawMarkers`, `drawGrid`,
   `InverseRegion`, `grownExtent`, `mapColour`, `mapFontsReady`, `strokeEdged`.
 - **Imports:** core, shared (types, `theme.ts`), `renderer/src/api.ts` (image bytes). **Imported by:** renderer-dm,
   renderer-player.

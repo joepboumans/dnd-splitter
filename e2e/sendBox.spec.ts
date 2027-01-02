@@ -1,7 +1,7 @@
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { apart, box, inside, windowBox } from './boxes'
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { apart, box, inside, themeColour, windowBox } from './boxes'
 import { aboveHotbar, closeOnThisMap, combatColumn, dock, hotbar, openOnThisMap, pickTool, readUnsent, sendBox, sendWarning, setDetailsWidth, tableZoom, underDock } from './dmPanels'
-import { barePoint, mapFollowed, resizeDm, showTableViewWindow, startCombat, unsent, windowFor, withApp } from './electronApp'
+import { barePoint, mapFollowed, resizeDm, settled, showTableViewWindow, startCombat, unsent, windowFor, withApp } from './electronApp'
 import { dispatch } from './pixels'
 import { solidPng } from './pngFixture'
 
@@ -64,6 +64,7 @@ async function expectOneLine(dm: Page, what: string) {
 
 const save = async (dm: Page, name: string) => {
   if (!shots) return
+  await settled(dm)
   await dm.screenshot({ path: `${shots}/send-box-${name}.png` })
   await sendBox(dm).screenshot({ path: `${shots}/send-box-${name}-close.png` })
 }
@@ -71,13 +72,11 @@ const save = async (dm: Page, name: string) => {
 test('the Send box is one line: the Unsent Changes, Revert as an icon, Send and the Table Zoom; with nothing unsent a pill with the Table Zoom', () =>
   withApp(async (app, dm) => {
     await openMap(app, dm)
-    // With the Table View hidden, Show Table View is in Send's place.
-    expect(await expectOneLine(dm, 'hidden')).toEqual(['1 Unsent Change', 'Revert', 'Show Table View', 'Zoom out', '1×', 'Zoom in'])
-    await expect(await readUnsent(dm)).toHaveText('The Table View window is hidden, so nothing can be Sent.')
-    await save(dm, 'hidden')
-    await sendBox(dm).getByRole('button', { name: 'Show Table View' }).click()
+    // With the Table View hidden, Show and Send is in Send's place until the first Send.
+    expect(await expectOneLine(dm, 'nothing Sent yet')).toEqual(['1 Unsent Change', 'Revert', 'Show and Send', 'Zoom out', '1×', 'Zoom in'])
+    await expect(await readUnsent(dm)).toHaveText('Nothing was Sent yet. Show and Send opens the Table View window, and players will see what is on the DM View now.')
+    await sendBox(dm).getByRole('button', { name: 'Show and Send' }).click()
     await windowFor(app, 'player.html')
-    await sendBox(dm).getByRole('button', { name: 'Send to table' }).click()
     await expect(unsent(dm)).toHaveText('Players see everything')
     expect(await expectOneLine(dm, 'pill')).toEqual(['Players see everything', 'Zoom out', '1×', 'Zoom in'])
     const pill = await box(sendBox(dm))
@@ -143,11 +142,20 @@ test('the Unsent Changes can be read in full by pointing at their count or with 
     await save(dm, 'unsent-text-over-on-this-map')
   }))
 
+/** A button in Send's place has the theme's main colours, as Send has, and an icon. */
+async function looksLikeSend(dm: Page, button: Locator) {
+  // Off it, as it has a hover colour.
+  await dm.mouse.move(5, 400)
+  await settled(dm)
+  await expect(button).toHaveCSS('background-color', await themeColour(dm, 'primary'))
+  await expect(button).toHaveCSS('color', await themeColour(dm, 'text'))
+  expect((await box(button.locator('svg'))).width).toBeGreaterThanOrEqual(12)
+}
+
 for (const size of [[1280, 800], [1910, 1070]] as const)
   test(`the Send box never touches the Hotbar of a ${size.join('x')} window, also with the longest texts`, () =>
     withApp(async (app, dm) => {
       await openMap(app, dm, size)
-      await everythingUnsent(dm)
       const everywhere = async (what: string) => {
         await expectOneLine(dm, what)
         // A tool's options stand above the Hotbar.
@@ -156,10 +164,29 @@ for (const size of [[1280, 800], [1910, 1070]] as const)
         expect(apart(await box(sendBox(dm)), await box(aboveHotbar(dm))), `${what}: clear of the options`).toBe(true)
         await pickTool(dm, 'Select')
       }
-      await everywhere('hidden')
-      await showTableViewWindow(dm)
+      const button = (name: string) => sendBox(dm).getByRole('button', { name, exact: true })
+      await everywhere('nothing Sent yet')
+      await looksLikeSend(dm, button('Show and Send'))
+      await save(dm, `show-and-send-${size[0]}`)
+      const text = await readUnsent(dm)
+      const [t, own] = [await box(text), await box(sendBox(dm))]
+      expect(inside(t, await windowBox(dm)) && apart(t, own) && apart(t, await box(hotbar(dm))), 'its text is on the screen, clear of the box and the Hotbar').toBe(true)
+      expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), 'its text is whole').toBe(true)
+      await expect(text).toHaveCSS('background-color', PANEL)
+      await save(dm, `show-and-send-text-${size[0]}`)
+      await button('Show and Send').click()
+      await expect(unsent(dm)).toHaveText('Players see everything')
+
+      await everythingUnsent(dm)
       await everywhere('ready')
       await save(dm, `longest-${size[0]}`)
+      // Hidden again, now with a last Send to show: the widest button.
+      await dm.evaluate(() => window.dndSplitter.hideTableViewWindow())
+      await expect(button('Show Table View')).toBeVisible()
+      await everywhere('hidden')
+      await expect(await readUnsent(dm)).toHaveText('The Table View window is hidden, so nothing can be Sent.')
+      await save(dm, `hidden-${size[0]}`)
+      await button('Show Table View').click()
       await dispatch(dm, { type: 'addToken', statBlock: goblin, at: { x: 625, y: 375 } })
       await startCombat(dm)
       await everywhere('Combat')

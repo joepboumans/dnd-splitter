@@ -97,10 +97,12 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    15 ft; every second diagonal Square counts 10 ft, and a started Square counts whole. Hold Shift to measure Off-Grid,
    in a straight line to 0.1 ft. Then you are back in Select: drag an end or the line to change the Ruler, and
    press Delete, Esc or its ✕ to remove it. There is one at a time, and it is never saved.
-8. In Settings, Table View, pick the Table Display or Windowed and press **Show Table View**. Then press **Send to
+8. In Settings, Table View, pick the Table Display or Windowed. Then press **Show and Send** in the Send box: the Table View
+   window opens with the Map you have open, under Fog wherever you revealed nothing. From then on press **Send to
    table** whenever players should see your changes. Apart from Effect Markers, the Ruler, Pings, Combat and
-   the Theme, the Table View window changes only on Send. It stays black until the first Send, and goes black again when you open a Project or import a
-   Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes; point at the
+   the Theme, the Table View window changes only on Send. After you hide it, **Show Table View** is in Send's place and opens it with the last Send.
+   **Show Table View** in Settings never Sends: before the first Send it opens a black window, to put it on the right monitor. The window goes black again when
+   you open a Project or import a Map. Effect Markers come back once the next Map is shown. The Send box counts your Unsent Changes; point at the
    count to read what they are. Above it stands in amber when Send switches players to another Map, or when players are
    still off Table Scale. The Areas list tags Areas that players can't see yet as *unsent*. **Revert** puts your
    screen back to what players see and leaves Effect Markers as they are.
@@ -173,17 +175,17 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
       and Re-import asks for the file. A sheet imported before the app read all of this says that a Re-import fills in the
       rest.
 
-**Enter** Sends, the same as the **Send to table** button, unless you are typing in a field or a dialog is open. While
-you draw a Polygon, Enter finishes it instead if it has at least 3 corners, and does nothing otherwise. Enter also
+**Enter** Sends, the same as the **Send to table** button, unless you are typing in a field, a dialog is open or the Table
+View window is hidden. While you draw a Polygon, Enter finishes it instead if it has at least 3 corners, and does nothing otherwise. Enter also
 does nothing mid-drag or between Grid calibration clicks. So after drawing, the first Enter finishes the Polygon and
 the second one Sends.
 
 Ctrl+Z and Ctrl+Shift+Z undo and redo prep edits and Revert. Undo never takes back a reveal.
 
 The Table View window starts Hidden. Pick the Table Display in Settings, Table View. **Identify** flashes each
-monitor's number in its top-left corner to help you choose. The app remembers your choice. **Show Table View** opens the
-window Fullscreen on the Table Display, or Windowed next to the DM View. Picking another Table Display while the window
-is shown moves it there. Escape on a Fullscreen Table View window switches it to Windowed.
+monitor's number in its top-left corner to help you choose. The app remembers your choice. **Show Table View** and
+**Show and Send** open the window Fullscreen on the Table Display, or Windowed next to the DM View. Picking another Table Display while the window
+is shown moves it there. Escape on a Fullscreen Table View window switches it to Windowed. Players keep the Map meanwhile.
 
 **Appearance** in Settings picks the Theme: Default, Dark, Light, Parchment or High contrast. It colours the DM
 View and, on both screens at once, what is drawn on the Map. A first
@@ -203,15 +205,23 @@ Needs Node 18+.
 
 ```sh
 npm install
+npm start            # run the app; builds it first when something changed
 npm run dev          # run with hot reload
 npm test             # unit tests (Vitest)
 npm run typecheck
 npm run lint         # ESLint (needs Node 20+)
 npm run test:e2e     # builds, then the whole Playwright Electron suite
 npm run test:e2e:core  # about a minute: the tests that show the app still works, on a hidden screen
+npm run measure:start  # how long the app takes to start, on a copy of your last Project (docs/research/load-times.md)
 npm run dist:linux   # AppImage in release/
 npm run dist:win     # NSIS installer in release/ (build on Windows)
 ```
+
+**On game night**, use `npm start` or the released app. `npm start` opens the app right away when nothing changed since the
+last build. After a pull, an edit or an install it builds first, and says so and why in the terminal. When the build fails it
+stops there, so you never play with an older version without knowing. `npm run dev` is for working on the code.
+
+To give the app arguments, put them behind `--`: `npm start -- --ozone-platform=wayland`.
 
 `dist:*` never publishes. On Windows, `dist:win` needs Developer Mode or an admin shell, because electron-builder
 extracts an archive that holds symlinks. The logo as supplied is `build/logo.png`; after changing it, run
@@ -245,8 +255,8 @@ Code layout:
 ### Display backend on Linux
 
 Electron picks Wayland or X11 before any app code runs, so whatever starts Electron has to make the choice. The rule
-is in `scripts/electronDisplay.mjs`, for `scripts/run-electron-vite.mjs`, which runs `npm run dev` and `npm start`,
-and for the e2e tests. The AppImage starts through `scripts/linux-launcher.sh`, which holds the rule for the switches
+is in `scripts/electronDisplay.mjs`, for `npm start` (`scripts/start.mjs`), `npm run dev` (`scripts/run-electron-vite.mjs`)
+and the e2e tests. The AppImage starts through `scripts/linux-launcher.sh`, which holds the rule for the switches
 once more in shell; a test compares the switches of the two. `scripts/after-pack.mjs` puts it in front of Electron when
 electron-builder packs the app.
 
@@ -258,9 +268,8 @@ electron-builder packs the app.
 
 ### Running on WSL
 
-Electron's X11 GPU path crashes on WSL with "X connection error received". `npm run dev` and `npm start` go through
-`scripts/run-electron-vite.mjs`, which switches Electron to Wayland on WSL. The e2e tests do the same. To run
-Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
+Electron's X11 GPU path crashes on WSL with "X connection error received". `npm start`, `npm run dev` and the e2e
+tests switch Electron to Wayland on WSL. To run Electron some other way on WSL, set `XDG_SESSION_TYPE=wayland` first.
 
 By default, Electron on WSL also can't find the GPU, because there is no `/dev/dri`, and falls back to software
 rendering at a few frames per second. So on WSL, `npm run dev`, `npm start` and the e2e tests also set

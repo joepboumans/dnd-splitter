@@ -161,13 +161,18 @@ for (const size of SIZES) {
 
   part('the Send box', async (_app, dm, save) => {
     const away = () => dm.mouse.move(5, 400)
+    await save('send-nothing-sent')
     await readUnsent(dm)
-    await save('send-hidden')
+    await save('send-nothing-sent-text')
     await showTableViewWindow(dm)
     await sendBox(dm).getByRole('button', { name: 'Send to table' }).click()
     await expect(unsent(dm)).toHaveText('Players see everything')
     await away()
     await save('send-pill')
+    await dm.evaluate(() => window.dndSplitter.hideTableViewWindow())
+    await readUnsent(dm)
+    await save('send-hidden')
+    await showTableViewWindow(dm)
     await tableZoom(dm).out.click()
     await sendBox(dm).getByRole('button', { name: 'Send to table' }).click()
     await expect(unsent(dm)).toHaveText('Players see everything')
@@ -217,7 +222,8 @@ const SHEETS: Record<string, Sheet> = {
   '08-send-box': sheet('The Send box', [
     ['send-pill', 'A pill: players see everything'], ['send-pill-off-1x', 'A pill, off 1×'], ['send-players-off-1x', 'Back at 1×, but players are not yet'], ['send-other-map', 'Send switches players to another Map'],
     ['send-off-1x', 'Unsent Changes, off 1×'], ['send-longest', 'Its longest text, pointed at'],
-    ['send-hidden', 'Why nothing can be Sent, pointed at'],
+    ['send-nothing-sent', 'Nothing was Sent yet: Show and Send'], ['send-nothing-sent-text', 'What that does, pointed at'],
+    ['send-hidden', 'Once something was: why nothing can be Sent, pointed at'],
   ]),
   '09-empty-project': sheet('An empty Project', [['empty-project', 'Empty']]),
   '10-tour-empty': tour('empty', 'on an empty Project'),

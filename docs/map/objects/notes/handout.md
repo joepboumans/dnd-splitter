@@ -33,8 +33,8 @@ last Send. In a shown Note a link to a board is left out with its text, as the t
 - Drawn: `src/renderer/src/player/handouts.ts`, `src/renderer/src/render/handoutCard.ts`, `src/renderer/src/render/handoutHtml.ts`; content made in
   `src/renderer/src/dm/HandoutOutline.tsx` and `handoutContent.ts`.
 
-Citations: `src/core/session/handouts.ts:9`, `:18`, `:25`, `:30`, `:83`, `:85`, `:96`, `:105`; `src/core/session/index.ts:630`; `src/renderer/src/dm/noteRender.ts:106`; `src/core/session/state.ts:261`, `:268`;
-`src/core/types.ts:157`, `:995`; `src/renderer/src/dm/HandoutOutline.tsx:46`.
+Citations: `src/core/session/handouts.ts:9`, `:18`, `:25`, `:30`, `:83`, `:85`, `:96`, `:105`; `src/core/session/index.ts:632`; `src/renderer/src/dm/noteRender.ts:106`; `src/core/session/state.ts:261`, `:268`;
+`src/core/types.ts:157`, `:998`; `src/renderer/src/dm/HandoutOutline.tsx:46`.
 
 ## Connected to
 

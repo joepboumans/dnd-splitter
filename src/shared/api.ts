@@ -15,7 +15,7 @@ import type { EditedSpellFields } from '../core/spellDraft'
 import type { ConverterExport, FileImportReport, ImportReport } from '../core/converters/converter'
 import type { Open5eContent, Open5eDocument, Open5eProgress } from '../core/open5eWeb'
 import type { WindowArrangement } from '../core/windowArrangement'
-import type { Command, CommandResult, DmViewModel, TableViewWindowModel } from '../core/types'
+import type { Command, CommandResult, DmViewModel, MapPieceImage, TableViewWindowModel } from '../core/types'
 
 /** A file or folder in the Notes folder (#272), by its path inside it with `/`. */
 export interface NoteEntry {
@@ -262,6 +262,8 @@ export interface DndSplitterApi {
   chooseTableDisplay(displayId: number | null): Promise<void>
   /** Opens the Table View window if it is not up yet. */
   showTableViewWindow(): Promise<void>
+  /** Show and Send (#518): Sends the open Map and opens the Table View window with it. A Send that fails opens no window. */
+  showAndSend(): Promise<DispatchResponse>
   /** Closes the Table View window (Hidden) if it is up. */
   hideTableViewWindow(): Promise<void>
   /** Briefly shows each monitor's number on that monitor. */
@@ -409,6 +411,7 @@ export interface DndSplitterApi {
   onNotesListChanged(listener: () => void): () => void
   /** The mouse Back/Forward buttons as Windows sends them to the app window (`app-command`), not to the page. */
   onAppCommand(listener: (command: 'browser-backward' | 'browser-forward') => void): () => void
+  /** With each `onDmModel` too, in the same moment, so a page that takes both draws them at once. */
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
   /** A Map Piece image of the open Project, by the id a Map Piece in either screen's model names. */
@@ -421,9 +424,18 @@ export interface DndSplitterApi {
   markerTexture(imageId: string): Promise<BytesResponse>
   /** An image of a Handout players see (#319), by the id the Table View window model names. */
   handoutImage(imageId: string): Promise<BytesResponse>
+  /** The Map is drawn: this window just showed the first frame that has every Map Piece of its Map in it (#510). */
+  mapDrawn(): void
   // Table View window
-  /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). */
-  onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean) => void): () => void
+  /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). `modelNumber` is for `playerModelDrawn`. */
+  onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean, modelNumber: number) => void): () => void
+  /**
+   * The model with this number is drawn with all its Map's images, or is black (#514). The window stays invisible until then. Resolves to
+   * whether players see it now; false when a newer model is on its way, which then has to be told of too.
+   */
+  playerModelDrawn(modelNumber: number): Promise<boolean>
+  /** The images of the open Map, to load ahead so that a Send shows it at once (#517). All the window is told of a Map before its Send. */
+  onLoadAhead(listener: (images: MapPieceImage[]) => void): () => void
   /** The Theme in use (#422): once the window is ready, before its first model, and at every change; apart from Send. */
   onTheme(listener: (theme: Theme) => void): () => void
   /** Whether the DM View has something that is not saved and may not be lost: while it has, main keeps it open and asks it to ask the DM (`onAskToLeave`, #525). */
@@ -445,6 +457,7 @@ export const IPC = {
   saveProjectAs: 'dm:save-project-as',
   chooseTableDisplay: 'dm:choose-table-display',
   showTableViewWindow: 'dm:show-table-view-window',
+  showAndSend: 'dm:show-and-send',
   hideTableViewWindow: 'dm:hide-table-view-window',
   identifyDisplays: 'dm:identify-displays',
   setResolutionOverride: 'dm:set-resolution-override',
@@ -506,6 +519,8 @@ export const IPC = {
   arrangeWindows: 'dm:arrange-windows',
   dmModel: 'model:dm',
   playerModel: 'model:player',
+  playerModelDrawn: 'model:player-drawn',
+  loadAhead: 'map:load-ahead',
   theme: 'app:theme',
   status: 'app:status',
   mapImage: 'map:image',
@@ -516,4 +531,5 @@ export const IPC = {
   ready: 'app:ready',
   unsaved: 'dm:unsaved',
   askToLeave: 'app:ask-to-leave',
+  mapDrawn: 'app:map-drawn',
 } as const

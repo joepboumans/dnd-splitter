@@ -17,7 +17,7 @@ Whether the Table View window is Hidden (not open, as at startup), Windowed (a n
 _Avoid_: Open/closed, visible
 
 **Send**:
-Making the Table View window show the DM View's current state. Its button reads "Send to table"; everywhere else it is just Send. Apart from Effect Markers, Combat, Pings, the Ruler and the Theme, the window changes at no other time.
+Making the Table View window show the DM View's current state. Its button reads "Send to table", or "Show and Send" while the window is Hidden and nothing was Sent yet, which also shows the window; everywhere else it is just Send. Apart from Effect Markers, Combat, Pings, the Ruler and the Theme, the window changes at no other time.
 _Avoid_: Push, sync, update player view
 
 **Unsent Changes**:
@@ -60,7 +60,7 @@ The lists of the open Map's Areas and Effect Markers, opened from the Dock.
 _Avoid_: Right panel (its old place), sidebar, layers
 
 **Send box**:
-The box at the bottom right of the DM View, one line (ADR-0038): how many Unsent Changes there are, Revert, Send, and the Table Zoom, which is amber when it is not 1×. Pointing at the count shows what the Unsent Changes are, or why they can't be Sent. Two warnings always stand above it in amber: that Send switches players to another Map, and that players are still off Table Scale while the DM is back at 1×. With the Table View window hidden, Show Table View is in Send's place. When players see everything it shrinks to a pill that keeps the Table Zoom, and without a Map to one that only says there is nothing to Send yet, with no Table Zoom and no Show Table View. Undo and Redo are in the Hotbar. Players never see it.
+The box at the bottom right of the DM View, one line (ADR-0038): how many Unsent Changes there are, Revert, Send, and the Table Zoom, which is amber when it is not 1×. Pointing at the count shows what the Unsent Changes are, or why they can't be Sent. Two warnings always stand above it in amber: that Send switches players to another Map, and that players are still off Table Scale while the DM is back at 1×. With the Table View window hidden, Show Table View is in Send's place, or Show and Send while nothing was Sent yet. When players see everything it shrinks to a pill that keeps the Table Zoom, and without a Map to one that only says there is nothing to Send yet, with no Table Zoom and no Show Table View. Undo and Redo are in the Hotbar. Players never see it.
 _Avoid_: Send bar, top bar, toolbar, status box
 
 **Frame rate graph**:
@@ -102,7 +102,7 @@ The Map the DM View shows and edits. Opening another Map is not an edit: it is n
 _Avoid_: Current map, active map, selected map
 
 **Shown Map**:
-The Map players see: the one last Sent. Send makes the open Map the shown Map.
+The Map players see: the one last Sent. Send makes the open Map the shown Map; until its images are there, for 5 seconds at most, players still see the Map from before.
 _Avoid_: Live map, player map, displayed map
 
 **Map Piece**:

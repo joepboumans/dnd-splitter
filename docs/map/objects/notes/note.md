@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-30 77ad54a
+status: verified: 2027-01-02 da906386
 title: Note and Notes folder
 entity: src/main/notesStore.ts
 description: "Markdown files in the DM's Notes folder, read and watched on disk."
@@ -66,7 +66,7 @@ Moving a file rewrites the links to it in every Note and `.canvas` file; an impo
 - Tables: `src/core/noteTables.ts`.
 
 Citations: `src/main/notesStore.ts:20`, `:24`, `:31`, `:41`, `:106`, `:174`, `:202`, `:225`; `src/core/session/state.ts:292`;
-`src/core/session/index.ts:1100`; `src/main/index.ts:446`, `:744`, `:752`, `:812`, `:829`.
+`src/core/session/index.ts:1107`; `src/main/index.ts:421`, `:663`, `:672`, `:732`, `:749`.
 
 ## Connected to
 

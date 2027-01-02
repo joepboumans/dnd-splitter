@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2027-01-01 cd6294ca
+status: verified: 2027-01-02 da906386
 title: Character Sheet
 entity: src/core/characterSheet.ts
 description: "A PC's stats, features, spells and Combat options, imported from an MPMB PDF for the DM to read (#277, #413)."
@@ -111,10 +111,10 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 
 Citations: `src/core/characterSheet.ts:90`, `:101`, `:108`, `:189`, `:202`, `:205`, `:211`, `:221`, `:247`, `:255`, `:260`, `:268`; `src/core/combatOptions.ts:61`, `:103`, `:108`, `:122`, `:131`, `:145`, `:159`, `:169`;
 `src/core/sheetTracking.ts:8`, `:52`, `:62`, `:83`, `:99`, `:107`, `:114`, `:131`, `:145`; `src/core/types.ts:164`;
-`src/core/session/combat.ts:282`, `:288`, `:293`, `:298`, `:303`, `:308`, `:765`; `src/core/session/index.ts:608`; `src/main/characterSheetFiles.ts:14`, `:20`, `:43`,
-`:50`, `:58`, `:63`; `src/main/characterSheetReader.ts:9`, `:14`, `:162`, `:170`; `src/main/characterSheetSpells.ts:59`, `:96`, `:134`, `:185`, `:204`, `:317`;
+`src/core/session/combat.ts:282`, `:288`, `:293`, `:298`, `:303`, `:308`, `:765`; `src/core/session/index.ts:610`; `src/main/characterSheetFiles.ts:13`, `:19`, `:44`,
+`:51`, `:59`, `:64`; `src/main/characterSheetReader.ts:9`, `:14`, `:162`, `:170`; `src/main/characterSheetSpells.ts:59`, `:96`, `:134`, `:185`, `:204`, `:317`;
 `src/main/characterSheetTooltips.ts:26`, `:101`;
-`src/main/index.ts:400`, `:1069`; `src/renderer/src/dm/App.tsx:548`, `:1125`; `src/renderer/src/dm/Details.tsx:71`, `:241`;
+`src/main/index.ts:309`, `:989`; `src/renderer/src/dm/App.tsx:549`, `:1129`; `src/renderer/src/dm/Details.tsx:71`, `:241`;
 `src/core/characterSheet.ts:98`; `src/core/sheetSpellMatch.ts:8`, `:21`, `:37`, `:46`, `:65`; `src/core/pcSpells.ts:12`, `:46`; `src/core/spellAnswers.ts:16`, `:44`, `:50`;
 `src/core/sheetSpellIntake.ts:70`, `:164`, `:221`; `src/main/sheetSpellAsking.ts:27`; `src/renderer/src/dm/SheetSpellQuestions.tsx:21`; `src/renderer/src/dm/ResolveDuplicates.tsx:94`; `src/core/sheetSpellArea.ts:42`; `src/renderer/src/dm/spellSearch.ts:32`;
 `src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:21`; `src/renderer/src/dm/PcSpellDetails.tsx:19`; `src/renderer/src/dm/SpellNames.tsx:38`; `src/renderer/src/dm/useOpenSpell.ts:6`; `src/renderer/src/dm/RestButtons.tsx:12`.

@@ -291,11 +291,11 @@ const drawnAsPicture = (pages: Page[]) =>
     let stage = view
     while (stage.parent) stage = stage.parent
     const nothing = stage.addChild(new (view.constructor as new () => typeof view)())
-    await window.__mapDrawn!()
-    await window.__mapDrawn!()
+    await window.__changesDrawn!()
+    await window.__changesDrawn!()
     nothing.destroy()
-    await window.__mapDrawn!()
-    await window.__mapDrawn!()
+    await window.__changesDrawn!()
+    await window.__changesDrawn!()
   })))
 
 /** Checks that what is drawn part by part, held still, is on both screens what it is with all of it drawn at once. */
@@ -411,7 +411,7 @@ test('an error while the part round a turning Concentration ring is drawn leaves
           throw new Error('The graphics card is not there for a moment')
         }
       }))
-      await page.evaluate(() => window.__mapDrawn!())
+      await page.evaluate(() => window.__changesDrawn!())
       // Without a graphics card there are only a few frames a second.
       let smoothed = 0
       const count = async () => (smoothed += (await framesDrawn(page, 500, 'smoothings')).filter((times) => times > 0).length)
@@ -607,7 +607,7 @@ test('the Map stays on the graphics card however long only an Effect Marker over
     const arrived = await followSends(app, player)
     await dispatch(dm, { type: 'send' })
     await arrived()
-    await Promise.all([dm, player].map((page) => page.evaluate(() => window.__mapDrawn!())))
+    await Promise.all([dm, player].map((page) => page.evaluate(() => window.__changesDrawn!())))
     expect(await Promise.all(uploads.map((u) => u.jsonValue()))).toEqual([[], []])
   }, undefined, { maxFps: 0 }))
 
@@ -663,7 +663,7 @@ test('the Turn Order Strip is in its place in the first picture of the Table Vie
     })
     await (await tableViewBrowserWindow(app)).evaluate((w) => w!.setSize(620, 460))
     await expect.poll(() => first.evaluate((f) => f.box)).toBeDefined()
-    await player.evaluate(() => window.__mapDrawn!())
+    await player.evaluate(() => window.__changesDrawn!())
     expect(await box()).not.toBe(before)
     expect(await first.evaluate((f) => f.box)).toBe(await box())
   }))

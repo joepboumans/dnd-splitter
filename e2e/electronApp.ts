@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { _electron as electron, expect, type ElectronApplication, type JSHandle, type Locator, type Page } from '@playwright/test'
 import type { BrowserWindow } from 'electron'
 import { IPC, type AppStatus } from '../src/shared/api'
@@ -13,15 +13,17 @@ import { openAppearance, selectedDetails, setDetailsWidth, openTableViewSettings
  * A folder without settings starts as a returning DM's, with the guided tour taken (#282), unless `firstStart`.
  * `scale` is the display's scaling (devicePixelRatio), as on a Windows display set to 150%.
  * `maxFps` is how often the Map is drawn at most: on a fast monitor each app would otherwise keep a CPU core busy (#455).
+ * `before` is a CommonJS file the main process runs before the app, to watch or hold up its start.
+ * `env` goes on top of the app's environment.
  */
-export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>, keepUserData?: string, { firstStart = false, scale = 1, maxFps = 30 } = {}): Promise<void> {
+export async function withApp(body: (app: ElectronApplication, dm: Page) => Promise<void>, keepUserData?: string, { firstStart = false, scale = 1, maxFps = 30, before = '', env = {} as Record<string, string> } = {}): Promise<void> {
   const userData = keepUserData ?? mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
   const settings = join(userData, 'settings.json')
   if (!firstStart && !existsSync(settings)) writeFileSync(settings, JSON.stringify({ tourSeen: true }))
   const display = displayForTests()
   const app = await electron.launch({
-    args: ['.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args, ...(scale !== 1 ? [`--force-device-scale-factor=${scale}`] : [])],
-    env: { ...display.env, DND_SPLITTER_USER_DATA: userData, DND_SPLITTER_MAX_FPS: String(maxFps) },
+    args: [...(before ? ['-r', resolve(before)] : []), '.', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...display.args, ...(scale !== 1 ? [`--force-device-scale-factor=${scale}`] : [])],
+    env: { ...display.env, DND_SPLITTER_USER_DATA: userData, DND_SPLITTER_MAX_FPS: String(maxFps), ...env },
   })
   try {
     await body(app, await windowFor(app, 'dm.html'))
@@ -61,7 +63,7 @@ function displayForTests(): { env: Record<string, string>; args: string[] } {
 
 /**
  * Waits for the window showing `page` (e.g. `player.html`) and returns it once it is up: the DM View with its Map's
- * canvas, the Table View window with its first model (null while nothing was Sent). On a busy computer the graphics can
+ * canvas, the Table View window visible with its first model (null while nothing was Sent). On a busy computer the graphics can
  * take longer to start than an assertion waits.
  */
 export async function windowFor(app: ElectronApplication, page: string): Promise<Page> {
@@ -69,19 +71,38 @@ export async function windowFor(app: ElectronApplication, page: string): Promise
   await expect.poll(() => !!find(), { timeout: 20_000 }).toBe(true)
   const found = find()!
   if (page === 'dm.html') await found.locator('.map-host canvas').waitFor({ timeout: 20_000 })
-  if (page === 'player.html') await found.waitForFunction(() => window.__playerModel !== undefined, undefined, { timeout: 20_000 })
+  if (page === 'player.html') {
+    await found.waitForFunction(() => window.__playerModel !== undefined, undefined, { timeout: 20_000 })
+    await expect.poll(async () => (await browserWindowShowing(app, page)).evaluate((w) => !!w?.isVisible()), { timeout: 20_000, intervals: [20, 50, 100] }).toBe(true)
+  }
   return found
 }
 
 /**
+ * Asks main something, and once more when main lost its answer ("Resulting promise was garbage collected"). It does when it clears its memory
+ * in the middle of a long stretch of work, as with large pictures. Only for what may be asked twice.
+ */
+export const ask = <T>(question: () => Promise<T>): Promise<T> =>
+  question().catch((error: Error) => {
+    if (error.message.includes('garbage collected')) return question()
+    throw error
+  })
+
+/**
  * The main-process window showing `page`, or a handle to null while there is none. Looked up in the main process,
  * so a window being destroyed (the Table View window switching Mode) never leaves a stale handle. Its page goes a
- * moment before the window itself does, and asking that page for its URL throws, so it counts as gone.
+ * moment before the window itself does, and asking that page for its URL throws, so it counts as gone. While the Table View
+ * window switches there are two (#515): this is the one players see.
  */
 export function browserWindowShowing(app: ElectronApplication, page: string): Promise<JSHandle<BrowserWindow | null>> {
-  return app.evaluateHandle(
-    ({ BrowserWindow }, page) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && !w.webContents.isDestroyed() && w.webContents.getURL().includes(page)) ?? null,
-    page,
+  return ask(() =>
+    app.evaluateHandle(
+      ({ BrowserWindow }, page) => {
+        const showing = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && w.webContents.getURL().includes(page))
+        return showing.find((w) => w.isVisible()) ?? showing[0] ?? null
+      },
+      page,
+    ),
   )
 }
 
@@ -91,14 +112,15 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
  */
 export async function tellStatus(app: ElectronApplication, dm: Page, over: Partial<AppStatus>): Promise<void> {
   const page = await browserWindowShowing(app, 'dm.html')
-  await page.evaluate((w, [channel]) => {
+  await page.evaluate((w, [channel, withModel]) => {
     const contents = w!.webContents as Electron.WebContents & { over?: object }
     if (!contents.over) {
       const send = contents.send.bind(contents)
-      contents.send = (to, ...args) => send(to, ...(to === channel ? [{ ...args[0], ...contents.over }] : args))
+      // The status is the whole of its own message, and the last part of the model's.
+      contents.send = (to, ...args) => send(to, ...(to === channel || to === withModel ? [...args.slice(0, -1), { ...args.at(-1), ...contents.over }] : args))
     }
     contents.over = {}
-  }, [IPC.status] as const)
+  }, [IPC.status, IPC.dmModel] as const)
   const status = await dm.evaluate(() => new Promise<AppStatus>((done) => {
     const stop = window.dndSplitter.onStatus((s) => (stop(), done(s)))
     window.dndSplitter.ready()

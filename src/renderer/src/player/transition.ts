@@ -1,4 +1,5 @@
 // The Send transition on the Table View window: pure timing logic, no Pixi, so it can be unit-tested.
+import { sameJson } from '../../../core/sameJson'
 import type { EffectMarkerView, TableViewWindowModel, PlayerTokenView, Point } from '../../../core/types'
 
 /**
@@ -199,4 +200,21 @@ export function snapsOnReceive(previous: TableViewWindowModel | null, next: Tabl
     a.squarePx !== b.squarePx ||
     a.scale !== b.scale
   )
+}
+
+/**
+ * What players see while the images of the Map Sent last load (#516): what they see already, `shown`, with only what never waits for a
+ * Send as it is in `next`. Effect Markers, Pings, the Ruler and the marks of Tokens are on the Map of `next`. So they show only when
+ * players have that Map already, on the same Grid, and it gets another Map Piece.
+ */
+export function whileMapLoads(shown: TableViewWindowModel, next: TableViewWindowModel): TableViewWindowModel {
+  const display = { ...next.display, scale: next.display.squarePx / shown.calibration.pixelsPerSquare }
+  const old = { ...shown, display, combat: next.combat, combatConditions: next.combatConditions }
+  if (shown.map?.id !== next.map?.id || !sameJson(shown.calibration, next.calibration)) return old
+  const { effectMarkers, markerTextures, pings, ruler } = next
+  // Out of Combat a Token's only marks are its Wounds, which wait for a Send.
+  const inCombat = !!shown.combat || !!next.combat
+  const marks = new Map([...next.tokens, ...next.passingTokens].map((t) => [t.id, t.marks]))
+  const marked = (t: PlayerTokenView) => (inCombat && marks.has(t.id) ? { ...t, marks: marks.get(t.id) } : t)
+  return { ...old, effectMarkers, markerTextures, pings, ruler, tokens: shown.tokens.map(marked), passingTokens: shown.passingTokens.map(marked) }
 }

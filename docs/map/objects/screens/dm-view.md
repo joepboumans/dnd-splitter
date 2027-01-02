@@ -22,7 +22,8 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 
 ## Shape
 
-- `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`.
+- `App` holds the model (`useState<DmViewModel>`) and subscribes with `api.onDmModel`. It asks for the first one (`api.ready`) before
+  `MapView` has started, so the Map's images load meanwhile and the panels can be there before the canvas (#513).
 - What is open where, and how wide: `PanelArrangement` in `src/renderer/src/dm/panelArrangement.ts` (pure: which panel
   opens and closes which), held by `usePanelArrangement.ts`, which follows the remembered widths. The Details are
   there while the selection has something to show in them (`detailView`, `src/renderer/src/dm/combatTrackerRules.ts:157`), during Combat in a tab
@@ -50,7 +51,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   (`src/renderer/src/dm/FilePopup.tsx:9`, #405) are pop-ups over all that, one at a time (`DOCK_POPUPS`, `src/renderer/src/dm/Dock.tsx:27`):
   `src/renderer/src/dm/DockPopup.tsx:9` places them under the Dock and catches the clicks outside them, so they reach neither the Map nor a
   panel. The Dock rises above that (`.dock.over`, `src/renderer/src/dm/styles.css:105`); its button of a panel that shows closes only the
-  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1138`). `App` keeps the page last used (`:401`).
+  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1142`). `App` keeps the page last used (`:402`).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
   open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:150` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:260` draws them.
 - A new Item window opens in a free spot (#395): `src/renderer/src/dm/freeSpot.ts` (pure) tries sizes from 400×560 down to 280×200
@@ -83,7 +84,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - The Project saves these windows (#401): `src/renderer/src/dm/savedWindows.ts` (pure) turns them into the `WindowArrangement` and back (`arrangementOf`, `:69`;
   `openedArrangement`, `:83`), and
   `src/renderer/src/dm/useSavedWindows.ts` saves every change with `api.arrangeWindows` (`:74`) and brings them back when a Project opens, which it
-  sees by the `opened` number that comes with each model (`:27`; `src/renderer/src/dm/App.tsx:659`). A Library item is saved with the last name the Library had
+  sees by the `opened` number that comes with each model (`:27`; `src/renderer/src/dm/App.tsx:660`). A Library item is saved with the last name the Library had
   for it, also when that is another Library now (`nameLibraryItems`, `src/renderer/src/dm/savedWindows.ts:49`). Character Sheets show at once. A Note waits for the Notes folder and a Library item for
   the Library (`Floating.waiting`, `src/renderer/src/dm/savedWindows.ts:16`): unseen but saved, for as long as those can't be read, and left out when the item is gone (`bringBackNotes`, `:126`; `bringBackLibraryItems`, `:136`; `setNotesAside`, `:146`). They come back
   `quiet`, without the focus. What is found by name is all that has an Item window (`libraryItems`, `src/renderer/src/dm/itemWindowList.ts`), so a new kind goes in
@@ -101,17 +102,20 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   is added, moved or redrawn; a change inside a texture or a shader's settings has to be reported, as `FogLayer.changed` does, or the old
   picture stays. `under` (`StillLayer`) in `MapView.ts` holds what stands still under the Effect Markers, the Fog too, and is one picture while only a marker moves.
   When a Token changes or its Concentration ring turns, only the part round it is drawn again (#502), so nothing in `under` may be drawn through a filter.
+- Just after the first frame with every Map Piece of the open Map in it, the DM View tells main that the Map is drawn (`mapDrawn`,
+  `src/renderer/src/render/mapDrawn.ts:8`; `app:map-drawn`, #510). Only `npm run measure:start` uses it: then main writes down when that was, and shows the Table View
+  window if a Map was Sent, to time that as well (`measureShow`).
 - F7 shows the frame rate graph (`src/renderer/src/dm/FrameRate.tsx`) above the Send box, of the frames `paceFrames` keeps for 30 seconds. It is
   a gauge, not a panel: it is not in `PANELS`, and clicks go through it.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:103`, `:377`, `:385`, `:470`, `:660`, `:920`, `:984`, `:1187`, `:1240`, `:586`;
+Citations: `src/renderer/src/dm/App.tsx:103`, `:378`, `:386`, `:471`, `:661`, `:924`, `:988`, `:1191`, `:1244`, `:587`;
 `src/renderer/src/dm/panelArrangement.ts:13`, `:32`, `:64`, `:95`; `src/renderer/src/dm/usePanelArrangement.ts:10`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:33`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
-`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:405`, `:112`;
+`src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:314`, `:126`;
 `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/dm/FrameRate.tsx:13`;
-`src/renderer/src/dm/MapView.ts:100`, `:135`, `:516`, `:526`, `:578`, `:1003`; `src/renderer/src/dm/freeArea.ts:59`, `:98`, `:127`; `src/renderer/src/dm/freeSpot.ts:60`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
-`src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:998`.
+`src/renderer/src/dm/MapView.ts:102`, `:138`, `:527`, `:537`, `:589`, `:1016`; `src/renderer/src/dm/freeArea.ts:59`, `:98`, `:127`; `src/renderer/src/dm/freeSpot.ts:60`; `src/renderer/src/dm/tools/rail.ts:43`, `:97`, `:112`;
+`src/renderer/src/dm/contextPanel.ts:41`; `src/core/types.ts:1001`.
 
 ## Connected to
 

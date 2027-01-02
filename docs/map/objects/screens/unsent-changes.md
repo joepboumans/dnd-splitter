@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-27 acf6860
+status: verified: 2027-01-02 da906386
 title: Unsent Changes
 entity: src/core/session/index.ts
 description: "What the DM changed but has not sent; Send and Revert (ADR-0006)."
@@ -24,8 +24,8 @@ Effect Markers and combat are live and never unsent.
   flags for Clearings, Fog Edge, Calibration, Map Pieces, Table View rectangle, grid overlay, Backdrop and Handouts.
 - What Send and Revert do step by step: [Send and Revert](../../processes/send-and-revert.md).
 
-Citations: `src/core/types.ts:1057`; `src/core/session/index.ts:481`, `:1158`, `:1223`, `:1403`;
-`src/core/session/state.ts:227`, `:240`; `src/main/index.ts:401`.
+Citations: `src/core/types.ts:1060`; `src/core/session/index.ts:483`, `:1165`, `:1230`, `:1410`;
+`src/core/session/state.ts:227`, `:240`; `src/main/index.ts:310`.
 
 ## Connected to
 
@@ -44,7 +44,7 @@ Citations: `src/core/types.ts:1057`; `src/core/session/index.ts:481`, `:1158`, `
 
 | Surface | Role |
 |---|---|
-| DM View | Send box and button, Revert |
+| DM View | Send box and button, Show and Send, Revert |
 | Table View window | changes only on Send |
 
 ## See

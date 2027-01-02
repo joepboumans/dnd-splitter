@@ -7,7 +7,7 @@ import { animates, sceneChanged, type StillLayer } from './stillLayer'
 declare global {
   interface Window {
     /** Resolves once the Map shows every change made so far, drawn again if it had to be; for the e2e tests' pixels (#455). */
-    __mapDrawn?: () => Promise<void>
+    __changesDrawn?: () => Promise<void>
   }
 }
 
@@ -58,5 +58,5 @@ export function paceFrames(app: Application, fog: FogLayer, under: StillLayer, f
     UPDATE_PRIORITY.LOW,
   )
   // The Map is drawn at LOW, so UTILITY comes just after it.
-  window.__mapDrawn = () => new Promise((resolve) => app.ticker.addOnce(() => resolve(), undefined, UPDATE_PRIORITY.UTILITY))
+  window.__changesDrawn = () => new Promise((resolve) => app.ticker.addOnce(() => resolve(), undefined, UPDATE_PRIORITY.UTILITY))
 }

@@ -84,4 +84,20 @@ describe('the Send box', () => {
     })
     expect(sendBoxState(model({}), null)).toMatchObject({ kind: 'hidden', heading: 'No Unsent Changes', canRevert: false })
   })
+
+  it('offers Show and Send while nothing was Sent and the Table View window is hidden, and says what players will see', () => {
+    for (const status of [hidden, null])
+      expect(sendBoxState(model({ count: 2, nothingSent: true, areaIds: ['a'] }, null, { live: 1, sent: null }), status)).toEqual({
+        kind: 'showAndSend',
+        heading: '2 Unsent Changes',
+        detail: 'Nothing was Sent yet. Show and Send opens the Table View window, and players will see what is on the DM View now.',
+        warnings: [],
+        canRevert: false,
+      })
+    expect(sendBoxState(model({ count: 1, nothingSent: true }, null, { live: 1, sent: null }), shown)).toMatchObject({ kind: 'ready' })
+  })
+
+  it('has a last Send to show once any Map was Sent, also when the open one never was or the Sent one is deleted', () => {
+    for (const shownMapId of ['cave', 'deleted']) expect(sendBoxState(model({ count: 1, nothingSent: true }, shownMapId), hidden)).toMatchObject({ kind: 'hidden' })
+  })
 })

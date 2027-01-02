@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-23 bcde957
+status: verified: 2027-01-02 da906386
 title: Stat Block
 entity: src/core/library.ts
 description: "A creature's numbers and Features; Tokens are placed from one."

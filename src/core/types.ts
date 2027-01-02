@@ -534,6 +534,9 @@ export interface MapPieceView {
   bounds: Rect
 }
 
+/** What it takes to load a Map Piece's image, and nothing else of it. */
+export type MapPieceImage = Pick<MapPieceView, 'imageId' | 'mime'>
+
 export interface EffectMarkerView {
   id: string
   kind: EffectKind

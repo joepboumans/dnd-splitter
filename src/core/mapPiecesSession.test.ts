@@ -49,6 +49,17 @@ describe('Map Pieces (ADR-0017)', () => {
     const yard = session.dmModel().map!.pieces[1]
     expect(yard.bounds).toMatchObject({ x: 2040, y: -60 })
   })
+  it('names the images of the open Map for the Table View window to load ahead, and nothing else of it (#517)', () => {
+    const session = new Session()
+    expect(session.openMapImages()).toEqual([])
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(2000, 2000), name: 'Crypt' })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'addMap', bytes: fakePng(600, 400), name: 'Cave' })
+    session.dispatch({ type: 'addMapPiece', format: 'image', bytes: fakeWebp(500, 1000), name: 'Yard' })
+
+    const [cave, yard] = session.dmModel().map!.pieces
+    expect(session.openMapImages()).toEqual([{ imageId: cave.imageId, mime: 'image/png' }, { imageId: yard.imageId, mime: 'image/webp' }])
+  })
   it('keeps a new Map Piece from players until Send, as one Unsent Change, and Revert takes it away', () => {
     const session = cryptWith100pxGrid()
     session.dispatch({ type: 'send' })
