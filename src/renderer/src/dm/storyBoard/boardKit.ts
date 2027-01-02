@@ -43,6 +43,10 @@ export interface BoardKit {
   typeIn: (card: BoardCard) => void
   /** Types in a new card once it is made, with the keys the DM presses until then; null when it could not be. */
   typeInNew: (making: Promise<BoardCard | null>) => void
+  /** Ends the typing in a card, if there is any; false when what is typed can't be saved. */
+  endTyping: () => Promise<boolean>
+  /** Makes a Note's card as tall as all of its text. */
+  showWhole: (card: BoardCard) => void
 }
 
 export const KitContext = createContext<BoardKit | null>(null)

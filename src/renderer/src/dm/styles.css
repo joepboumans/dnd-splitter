@@ -1147,6 +1147,8 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 /* What opens over the board (BoardMenu.tsx): its menus, and what a tool asks. */
 .board-menu { outline: none; }
 .board-menu[role='menu'] { min-width: 190px; }
+.board-menu [role='menuitem'] { display: flex; justify-content: space-between; gap: 24px; }
+.board-menu kbd { color: var(--muted); font: 12px/1.7 var(--font-text); }
 /* Its list is as high with little in it as with much, or it would move away from the mouse at a window's edge. */
 .board-menu .list { width: min(360px, 90vw); height: min(300px, 60vh); overflow-y: auto; scrollbar-width: thin; }
 .board-menu .list li { flex: none; min-height: 30px; white-space: nowrap; }
@@ -1177,6 +1179,9 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .board-frame-title { position: absolute; left: 0; bottom: calc(100% + 6px); max-width: 100%; margin: 0; padding: 2px 11px; border-radius: var(--radius-control); background: var(--c, var(--board-line)); color: var(--bg); font: 600 15px/1.5 var(--font-heading); overflow-wrap: anywhere; }
 /* A card. A Note's is a sheet with its corner folded, as its Note Pin's. */
 .board-card { --edge: var(--c, color-mix(in srgb, var(--muted) 45%, var(--panel))); position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--panel); border: 1.5px solid var(--edge); border-radius: var(--radius-card); font: 14px/1.5 var(--font-text); }
+/* One drawn out of sight, to see how tall all of its text is (WholeCard.tsx). */
+.board-measure { position: fixed; top: 0; left: 0; visibility: hidden; }
+.board-measure .board-card { height: auto; }
 .board-card.sheet { clip-path: polygon(0 0, calc(100% - 17px) 0, 100% 17px, 100% 100%, 0 100%); }
 .board-card.sheet::after { content: ''; position: absolute; top: -1.5px; right: -1.5px; width: 18px; height: 18px; background: linear-gradient(to top right, var(--edge) 50%, transparent 50%); border-bottom-left-radius: var(--radius-chip); }
 .board-card:is(.text, .only-name) { background: var(--panel-2); }

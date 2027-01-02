@@ -57,11 +57,12 @@ export function BoardMenu({ menu, onClose, giveKeyboard }: { menu: OpenMenu; onC
 }
 
 /** An entry of a menu over the board: it closes that, and then does `run`. */
-export function MenuItem({ label, run }: { label: string; run: () => void }) {
+export function MenuItem({ label, hint, keys, danger, run }: { label: string; hint?: string; /** What does the same on the board itself. */ keys?: string; danger?: boolean; run: () => void }) {
   const kit = useKit()
   return (
-    <button role="menuitem" onClick={() => (kit.openMenu(null), run())}>
+    <button role="menuitem" className={danger ? 'danger' : undefined} title={hint} onClick={() => (kit.openMenu(null), run())}>
       {label}
+      {keys && <kbd aria-hidden>{keys}</kbd>}
     </button>
   )
 }

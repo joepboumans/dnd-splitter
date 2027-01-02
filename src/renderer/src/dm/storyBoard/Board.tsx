@@ -14,10 +14,12 @@ import { BoardMenu } from './BoardMenu'
 import { edgesOf, useBoardNodes, type BoardNode } from './boardNodes'
 import { SELECT, SpotEntries, ToolColumn } from './boardTools'
 import { Card, ONLY_NAME_UNDER, type CardNode } from './Card'
+import { CardEntries } from './CardMenu'
 import type { TypedCard, Typing } from './cardTyping'
 import { Frame } from './Frame'
 import { Line, type LineEdge } from './Line'
 import { wholeAddress } from './WebPage'
+import { WholeCard } from './WholeCard'
 
 // The one file that React Flow is loaded with, and only when a board opens (StoryBoardWindow.tsx): import it nowhere else but in what this draws.
 
@@ -83,6 +85,8 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
 
   const [tool, setTool] = useState(SELECT)
   const [menu, setMenu] = useState<OpenMenu | null>(null)
+  /** The card that is being measured, to show all of its text. */
+  const [whole, setWhole] = useState<BoardCard | null>(null)
   const typedId = typed?.card.id
   const picked = nodes.filter((n) => n.selected)
   /** Cards are being picked by a box drawn around them. */
@@ -206,11 +210,14 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
       setNodes((nodes) => nodes.map((n) => (n.selected ? ({ ...n, position: { x: n.position.x + by.x, y: n.position.y + by.y } } as BoardNode) : n)))
     }
   }
+  const endTyping = () => {
+    // The card has the keyboard then, so the next key is the board's.
+    if (typed) drawnCard(typed.card.id)?.focus({ preventScroll: true })
+    return typing.stop()
+  }
   const onEsc = () => {
     if (typed) {
-      // The card has the keyboard then, so the next key is the board's.
-      drawnCard(typed.card.id)?.focus({ preventScroll: true })
-      void typing.stop()
+      void endTyping()
       return true
     }
     // Not while the mouse has hold of a card: where it is let go is still to come.
@@ -231,6 +238,11 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
   const inSight = (): Spot => {
     const { x, y, width, height } = host.current!.getBoundingClientRect()
     return { ...spotAt({ x: x + width / 2, y: y + height / 2 }), near: true }
+  }
+  /** The middle of a card on the page, or else where the board shows nearest to it. */
+  const onCard = (id: string): Point => {
+    const [card, view] = [drawnCard(id)!, host.current!].map((el) => el.getBoundingClientRect())
+    return { x: Math.min(Math.max(card.x + card.width / 2, view.left), view.right), y: Math.min(Math.max(card.y + card.height / 2, view.top), view.bottom) }
   }
   // The same object at each draw, for what reads it by its context.
   const kit = useRef({} as BoardKit).current
@@ -262,17 +274,25 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
           return card as TypedCard | null
         }),
       ),
+    endTyping,
+    // With what is typed in it so far, which goes on after.
+    showWhole: async (card) => (await typing.save()) && setWhole(card),
   } satisfies BoardKit)
   const onContextMenu = (e: MouseEvent<HTMLElement>) => {
     // Something on the board had one of its own.
     if (e.defaultPrevented || nodes.some((n) => n.dragging || n.resizing)) return
     // No button: it was a key.
     const byKeys = e.button < 0
-    if (!byKeys && !(e.target as HTMLElement).closest('.react-flow')) return
-    const spot = byKeys ? inSight() : spotOf(e)
+    const on = (e.target as HTMLElement).closest('.react-flow__node-card, .react-flow') as HTMLElement | null
+    if (!byKeys && !on) return
     setTool(SELECT)
-    pick([])
-    setMenu({ at: spot.page, label: 'Story Board menu', byKeys, items: <SpotEntries spot={spot} /> })
+    const were = picked.map((n) => n.id)
+    const ids = byKeys || (on!.dataset.id && were.includes(on!.dataset.id)) ? were : on!.dataset.id ? [on!.dataset.id] : []
+    pick(ids)
+    const spot = byKeys ? inSight() : spotOf(e)
+    const cards = board.cards.filter((c) => ids.includes(c.id))
+    if (!cards.length) return setMenu({ at: spot.page, label: 'Story Board menu', byKeys, items: <SpotEntries spot={spot} /> })
+    setMenu({ at: byKeys ? onCard(cards[0].id) : spot.page, label: 'Card menu', byKeys, items: <CardEntries cards={cards} /> })
   }
   useEffect(() => {
     // The browser gives it to where text was last selected, which can be anywhere: what has the keyboard says whether it is for the board.
@@ -424,6 +444,17 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
       </ReactFlow>
       {edge(last, board.cards.at(-1))}
       <ToolColumn tool={tool} onTool={setTool} />
+      {whole && (
+        <WholeCard
+          key={whole.id}
+          card={whole}
+          onHeight={(height) => {
+            setWhole(null)
+            const place = { height: Math.max(ONLY_NAME_UNDER, height) }
+            if (!typing.place(whole.id, place)) changes.change((text) => placeCards(text, new Map([[whole.id, place]])))
+          }}
+        />
+      )}
       {menu && (
         <KitContext.Provider value={kit}>
           <BoardMenu menu={menu} onClose={() => setMenu(null)} giveKeyboard={giveKeyboard} />

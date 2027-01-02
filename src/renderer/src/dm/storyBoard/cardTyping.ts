@@ -81,7 +81,7 @@ export class CardTyping {
   }
 
   /** Card `id` got another place. True when that is only here: the card isn't on the board yet, or no longer. */
-  place(id: string, place: Rect): boolean {
+  place(id: string, place: Partial<Rect>): boolean {
     const { now } = this
     if (now?.card.id !== id || this.onBoard()) return false
     this.put({ ...now, card: { ...now.card, ...place } })

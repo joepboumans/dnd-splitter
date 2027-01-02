@@ -61,7 +61,7 @@ interface FaceProps<T extends BoardCard['type'] = BoardCard['type']> {
 }
 
 /** What a card shows: not drawn again at each step of a drag. */
-const Face = memo(function Face({ card, ...props }: FaceProps) {
+export const Face = memo(function Face({ card, ...props }: FaceProps) {
   if (card.type === 'file') return <FileCard card={card} {...props} />
   return card.type === 'text' ? <TextCard card={card} {...props} /> : <WebCard card={card} {...props} />
 })
