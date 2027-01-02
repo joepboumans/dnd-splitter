@@ -1122,7 +1122,8 @@ app.on('before-quit', (event) => {
   // The DM View closes first, and quits the app again once it has: it stays while a Story Board can't be saved and the DM chooses so (`dmHeldOpen`, #525).
   if (dmWindow) {
     event.preventDefault()
-    return dmWindow.close()
+    // Not at once: this can be a second quit, in the middle of that closing, and closing what is already gone stops the app with an error box.
+    return void setImmediate(() => dmWindow?.close())
   }
   quitting = true
   autosaver.flush()

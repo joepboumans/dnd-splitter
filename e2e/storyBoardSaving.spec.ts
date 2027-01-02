@@ -4,7 +4,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { IPC } from '../src/shared/api'
 import { apart, box, inside, right, windowBox } from './boxes'
 import { notesSection, vaultFold, vaultWindow } from './dmPanels'
-import { browserWindowShowing, tellStatus } from './electronApp'
+import { browserWindowShowing, tellStatus, withApp } from './electronApp'
 import { dragEntry } from './notesFolder'
 import { boardCard, boardEntry, boardWindow, canvas, noteCard, openBoard, openFromTree, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, textCard, withBoards } from './storyBoards'
 
@@ -331,6 +331,19 @@ test('quitting the app saves what was just changed on a board, and asks first wh
     expect(fileOf(folder)).toBe(SALT_ROAD_BOARD)
   })
 })
+
+for (const gone of ['page', 'window'])
+  test(`a second Quit in the middle of the DM View’s closing, right as its ${gone} is gone, still ends the app (#525)`, () =>
+    withApp(async (app) => {
+      const ended = closed(app)
+      await app.evaluate(({ app }, [w, gone]) => {
+        // Before the app itself hears that it is gone.
+        if (gone === 'page') w!.webContents.prependOnceListener('destroyed', () => app.quit())
+        else w!.prependOnceListener('closed', () => app.quit())
+        app.quit()
+      }, [await browserWindowShowing(app, 'dm.html'), gone] as const)
+      await ended
+    }))
 
 /** Runs `body` with a board's change that can't be saved, which must not be in the file after. */
 const withUnsaved = (body: (dm: Page, app: ElectronApplication) => Promise<void>) =>
