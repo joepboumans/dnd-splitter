@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-21 adeeda0
+status: verified: 2027-01-02 da906386
 title: Combat turn
 description: "Next and Previous turn: refresh, movement, and durations ending or coming back."
 consumes: [../objects/combat/combat-and-combatant.md]
@@ -30,8 +30,8 @@ Concentrating mark brought back takes back the removal offer its ending raised.
    `src/core/combat.ts:245`, `:259`).
 2. `stepMovement`; forward only: `refreshAtTurnStart` (`src/core/combat.ts:250`).
 3. `stepDurations`: Conditions, every Map's markers and Concentrating marks via `stepTurnEnds`; `offerCastMarkers` for
-   marks that ended; `endedNotice` (`src/core/session/combat.ts:775`).
-4. One undo step for the Project (`undo: 'project'`, `src/core/session/index.ts:200`).
+   marks that ended; `endedNotice` (`src/core/session/combat.ts:782`).
+4. One undo step for the Project (`undo: 'project'`, `src/core/session/index.ts:201`).
 
 ## If you change this
 

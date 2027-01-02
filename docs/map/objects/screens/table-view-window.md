@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2027-01-01 8588a834
+status: verified: 2027-01-02 da906386
 title: Table View window
 entity: src/renderer/src/player/main.ts
 description: "The display-only window the players see."
@@ -63,8 +63,9 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
   `src/renderer/src/player/`.
 - `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md) (`onTheme`) and which images to load ahead (`onLoadAhead`), which come by themselves.
 
-Citations: `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/renderer/src/player/strip.ts:208`; `src/renderer/src/player/main.ts:45`, `:76`, `:91`, `:106`, `:154`, `:161`, `:236`, `:273`, `:295`, `:302`, `:324`, `:358`; `src/renderer/src/render/mapPieces.ts:59`, `:69`, `:83`, `:150`; `src/main/index.ts:133`; `src/main/tableViewWindow.ts:10`, `:46`, `:77`, `:139`, `:183`, `:266`; `src/renderer/src/player/transition.ts:125`, `:209`; `src/core/types.ts:915`;
-`src/core/session/index.ts:802`, `:1274`; `src/core/session/state.ts:240`.
+Citations: `src/renderer/src/player/main.ts:77`, `:131`, `:175`, `:189`, `:211`, `:218`, `:240`, `:311`; `src/renderer/src/player/incoming.ts:8`, `:10`, `:36`, `:80`, `:112`, `:130`, `:135`; `src/renderer/src/player/transition.ts:126`, `:210`; `src/renderer/src/player/strip.ts:208`;
+`src/renderer/src/render/mapImages.ts:19`, `:31`, `:37`, `:62`, `:73`, `:78`; `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/main/index.ts:132`; `src/main/tableViewWindow.ts:10`, `:45`, `:62`, `:73`, `:135`, `:180`, `:200`, `:240`, `:296`;
+`src/core/types.ts:921`; `src/core/session/index.ts:804`, `:1277`; `src/core/session/state.ts:240`.
 
 ## Connected to
 

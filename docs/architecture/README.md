@@ -365,7 +365,7 @@ The four pushes:
 | `DmViewModel` | The Map tabs, the open Map's live prep, Reveal State and Table View rectangle, display, Combat across every Map, Backdrop, Undo availability, the Window arrangement and an `unsent` diff against the open Map's last Send. | DM View via `model:dm`. |
 | `TableViewWindowModel` | The shown Map's last Send, plus the shown Map's live Effect Markers and the Marker Textures the DM chose, live Combat (Turn Order Strip and Conditions of Tokens players see), the running Pings players see, the Ruler and the live display; the Handouts come with the last Send; `null` means black. | Table View window via `model:player`. |
 | `MapPieceImage[]` | The ids and file types of the open Map's images, and nothing else of it (`Session.openMapImages()`, #517). | Table View window via `map:load-ahead`, before each `model:player` but those of a drag. |
-| `AppStatus` | Project path/dirty/error, displays and Table Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM View via `app:status`. |
+| `AppStatus` | Project path/dirty/error, displays and Table Display choice, detected/overridden resolution, diagonal unit, panel widths, Appearance, Animations, Check for updates and a downloaded update waiting to install. | DM View with each `model:dm`, and via `app:status` when only the status changed. |
 
 ### Send vs live
 
@@ -387,8 +387,7 @@ sequenceDiagram
   Main->>Session: dispatch(command)
   Session-->>Main: CommandResult, updated state
   Main->>Main: changed(): autosave.schedule() and broadcast()
-  Main-->>DM: model:dm (live DM state, Unsent Changes)
-  Main-->>DM: app:status (dirty)
+  Main-->>DM: model:dm (live DM state, Unsent Changes), with the status (dirty)
   Main-->>Player: map:load-ahead (which images the open Map has) and model:player
   Player->>Player: load those images ahead, without showing them (#517)
   Note over Player: The model is built from the shown Map's last Send, so Map,<br/>Areas, Clearings, Fog Edge, Tokens and the Table View rectangle do not change.<br/>Its Effect Markers and Combat stay live.
@@ -401,7 +400,7 @@ sequenceDiagram
   Session->>Session: the open Map's sent = snapshotForSend(),<br/>it becomes the shown Map, then drop the Tokens' Paths,<br/>in undo and redo too
   Main->>Main: changed(): autosave.schedule() and broadcast()
   Main-->>Player: model:player (the new Sent state, with the Path of each Token<br/>clear of Fog somewhere along it)
-  Main-->>DM: model:dm (Unsent Changes cleared) and app:status
+  Main-->>DM: model:dm (Unsent Changes cleared), with the status
   Note over Player: The first Send ends the black screen of a window shown from Settings.<br/>On the same Map, the Table View rectangle eases to its<br/>Sent position and a Token with a Path glides along it,<br/>under any Fog on the way (ADR-0026), other Tokens<br/>jump. Another Map, or a new Map Piece, waits until its images<br/>are loaded (5 s at most), which they mostly are as the open Map<br/>is loaded ahead (#517); then all of the Send shows in one frame.<br/>Until then the old picture stays, and Combat on it goes on live (#516).
 
   Note over DM,Player: Show and Send (#518): in the Send box while nothing was Sent and the Table View window is Hidden
@@ -409,7 +408,7 @@ sequenceDiagram
   Preload->>Main: IPC dm:show-and-send
   Main->>Session: dispatch(send)
   Main->>Main: autosave.schedule(), then TableViewWindow.show() (see Displays), which broadcasts once for both
-  Main-->>DM: model:dm (Unsent Changes cleared) and app:status (shown)
+  Main-->>DM: model:dm (Unsent Changes cleared), with the status (shown)
   Note over Player: Its page asks for the model once it is ready,<br/>so the window appears with this Map and never black.
   Note over DM,Main: A send that fails opens no window, and the DM View shows the error.
 
@@ -423,7 +422,7 @@ sequenceDiagram
   Main->>Session: apply and record undo history
   Main->>Main: changed(): autosave.schedule() and broadcast()
   Main-->>Player: model:player with the committed marker
-  Main-->>DM: model:dm and app:status
+  Main-->>DM: model:dm with the status
 
   Note over DM,Player: Combat tracker change (ADR-0013)
   DM->>Preload: dispatch(nextTurn, changeHp, addCondition, ...)
@@ -500,7 +499,7 @@ sequenceDiagram
   Main->>Main: register IPC, create DM window, openTray(), tableViewWindow.place()
   Note over Player: The Table View window starts Hidden.<br/>Nothing is shown until the DM opens it (see Displays).
   DM->>Main: app:ready as soon as the page is there, while Pixi still starts, so the Map's images load meanwhile (#513)
-  Main-->>DM: broadcast(): model:dm and app:status
+  Main-->>DM: broadcast(): model:dm with the status
   Main-->>DM: library:intake when the open added items or found clashes
   DM->>Main: app:map-drawn after the first frame with every Map Piece of the open Map
   Main-->>Player: model:player only when the window exists
@@ -514,7 +513,7 @@ sequenceDiagram
   Main-->>DM: library:intake: "Added N Stat Blocks…", and clashes (with ids and images) for Resolve duplicates
   Main->>Session: dispatch(blackOutTableViewWindow)
   Main->>Main: replaceSession(): flush autosave, set filePath, sync display, saveNow, broadcast
-  Main-->>DM: model:dm and app:status
+  Main-->>DM: model:dm with the status
   DM->>Main: invoke library:resolve-clashes(choices by clash id, ids it no longer holds are ignored), answered with the Library
   Main-->>Player: model:player = null (black) until the next Send
 
@@ -534,14 +533,14 @@ sequenceDiagram
   DM->>Main: invoke newProject() (asks first in the app's dialog when never saved to a file and not empty: New Project, Save as… then new, or Cancel)
   Main->>Session: session.emptyProject() keeps the Table Display settings
   Main->>Main: replaceSession(next, null): flush autosave, then save to userData/unsaved
-  Main-->>DM: model:dm (empty DM View) and app:status
+  Main-->>DM: model:dm (empty DM View), with the status
   Main-->>Player: model:player = null (black)
 
   Note over Main,Player: Open sample, from File or the guided tour (#282)
   DM->>Main: invoke openSample() (asks first like New Project)
   Main->>Session: session.emptyProject(), then dispatch the bundled Map (resources/sample-map.png), Grid, one Area, two Goblins, then clearHistory()
   Main->>Main: replaceSession(sample, null), the New Project path
-  Main-->>DM: model:dm and app:status
+  Main-->>DM: model:dm with the status
   Main-->>Player: model:player = null (black)
   DM->>Main: invoke markTourSeen() (dm:tour-seen) when the tour ends or is skipped
   Main->>Main: settings.tourSeen = true in settings.json, and app:status carries it
@@ -561,7 +560,7 @@ sequenceDiagram
   Main->>Main: showSaveDialog
   Main->>Session: dispatch(arrangeWindows) with the Window arrangement of the empty Project, whose windows stay (#401)
   Main->>Main: replaceSession()
-  Main-->>DM: model:dm and app:status
+  Main-->>DM: model:dm with the status
   Main-->>Player: black until Send
 
   Note over Main,Store: Autosave on every changed() dispatch
@@ -606,7 +605,7 @@ sequenceDiagram
   else Table View window is hidden
     Main->>Main: remember display choice, syncDisplayResolution()
   end
-  Main-->>DM: broadcast(): app:status and model:dm
+  Main-->>DM: broadcast(): model:dm with the status
 
   DM->>Main: invoke showTableViewWindow(), or showAndSend(), which first Sends (#518)
   Main->>Main: TableViewWindow.show(): shown = true
@@ -614,7 +613,7 @@ sequenceDiagram
   Main->>Windows: make it, not on the screen yet: on the Table Display, or a normal window
   Main-->>Player: load player.html
   Main->>Session: syncDisplayResolution() when the physical display is known
-  Main-->>DM: broadcast(): app:status
+  Main-->>DM: broadcast(): model:dm with the status
 
   Player->>Main: app:ready as soon as the page is there, while Pixi still starts
   Main-->>Player: app:theme (the Theme in use, before the model)
@@ -633,12 +632,12 @@ sequenceDiagram
   DM->>Main: invoke hideTableViewWindow()
   Main->>Windows: destroy the Table View window, also one that is not on the screen yet, and the old one after a switch
   Main->>Main: shown = false, needsDisplayPick = false
-  Main-->>DM: broadcast(): app:status
+  Main-->>DM: broadcast(): model:dm with the status
 
   Note over Player: Escape on a Fullscreen Table View window
   Player->>Main: before-input-event Escape
   Main->>Windows: make a Windowed one, and keep this one until it appears
-  Main-->>DM: broadcast(): app:status
+  Main-->>DM: broadcast(): model:dm with the status
 
   Note over Main,Display: Display hot-plug and resolution changes
   Display->>Main: display-added / display-removed / display-metrics-changed

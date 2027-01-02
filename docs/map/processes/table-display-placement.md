@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2027-01-01 84600299
+status: verified: 2027-01-02 da906386
 title: Table Display placement
 description: "Where the Table View window opens, and keeping Table Scale in step with the display."
 consumes: [../objects/screens/table-display.md]
@@ -25,12 +25,12 @@ display, or the choice is asked again. The DM is asked to pick only once they wa
 
 ## Steps
 
-1. `TableViewWindow.place` → `decideTableDisplay` (`src/main/tableViewWindow.ts:113`; `src/main/displays.ts:16`).
-2. `syncDisplayResolution` → `tableScaleResolution` → `setDisplay`, autosave (`src/main/index.ts:259`; `src/main/displays.ts:35`). The module calls it through
-   its `changed`, after everything that may have moved the window (`tableDisplayChanged`, `src/main/index.ts:276`).
-3. Show (also by Show and Send, #518) / hide / pick a display: `show`, `hide`, `moveTo` (`src/main/tableViewWindow.ts:89`, `:97`, `:104`). Each opens a new window (`open`, `:139`), invisible until
-   its Map is drawn (`appear`, `:183`); after a switch the old one stays until the new one, under it, has drawn on the screen (see [Table View window](../objects/screens/table-view-window.md)).
-4. `display-added` / `-removed` / `-metrics-changed` → `displaysChanged` places it again or resyncs (`src/main/index.ts:1060`; `src/main/tableViewWindow.ts:129`).
+1. `TableViewWindow.place` → `decideTableDisplay` (`src/main/tableViewWindow.ts:109`; `src/main/displays.ts:16`).
+2. `syncDisplayResolution` → `tableScaleResolution` → `setDisplay`, autosave (`src/main/index.ts:261`; `src/main/displays.ts:35`). The module calls it through
+   its `changed`, after everything that may have moved the window (`tableDisplayChanged`, `src/main/index.ts:278`).
+3. Show (also by Show and Send, #518) / hide / pick a display: `show`, `hide`, `moveTo` (`src/main/tableViewWindow.ts:85`, `:93`, `:100`). Each opens a new window (`open`, `:135`), invisible until
+   its Map is drawn (`appear`, `:180`); after a switch the old one stays until the new one, under it, has drawn on the screen (see [Table View window](../objects/screens/table-view-window.md)).
+4. `display-added` / `-removed` / `-metrics-changed` → `displaysChanged` places it again or resyncs (`src/main/index.ts:1084`; `src/main/tableViewWindow.ts:125`).
 
 ## If you change this
 
