@@ -145,6 +145,7 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError, onFilesA
         if (inIt(e)) acts.current?.onKey(e)
         if (!leavesBoard(e.nativeEvent)) e.stopPropagation()
       }}
+      onContextMenu={(e) => inIt(e) && acts.current?.onContextMenu(e)}
       onEsc={() => acts.current?.onEsc() ?? false}
       actions={
         <>

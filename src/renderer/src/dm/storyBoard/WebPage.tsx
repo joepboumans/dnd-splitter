@@ -8,6 +8,7 @@ export const wholeAddress = (text: string) => (/\s/.test(text.trim()) ? null : w
 
 export const WEB_PAGE: BoardTool = {
   name: 'Web page',
+  inMenu: 'Web page…',
   icon: GlobeIcon,
   hint: 'Click where the card of a web page goes, then give its address',
   use: (spot, kit) => kit.openMenu({ at: spot.page, label: 'Web page', asks: true, items: <AskAddress spot={spot} /> }),

@@ -1,5 +1,5 @@
 import { DotsSixIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
-import { useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, type KeyboardEvent, type MouseEventHandler, type ReactNode, type RefObject } from 'react'
 import { FloatingBox } from './FloatingBox'
 import { useFloatingRoom } from './floatingRoom'
 import { drawnZ, focusItemWindow, isBoardWindow, keepItemWindow, leastOf, placeItemWindow, toggleKept, type ItemWindow } from './itemWindowList'
@@ -17,7 +17,7 @@ export function useUnsaved(unsaved: Unsaved, id: number, dirty: boolean, save: (
 }
 
 /** The frame of an Item window (`FloatingBox`): its title bar, a double click on which keeps it open or takes a Story Board to full screen and back, and Esc. */
-export function WindowFrame({ win, state, name, plain = false, inFolder, title, dirty, box, historyInput, before, actions, onKey, onEsc, children }: {
+export function WindowFrame({ win, state, name, plain = false, inFolder, title, dirty, box, historyInput, before, actions, onKey, onContextMenu, onEsc, children }: {
   win: ItemWindow
   state: ItemWindowsState
   name: string
@@ -35,6 +35,7 @@ export function WindowFrame({ win, state, name, plain = false, inFolder, title, 
   actions?: ReactNode
   /** Every key pressed in it, also while none of what is in it has the focus. */
   onKey?: (e: KeyboardEvent<HTMLElement>) => void
+  onContextMenu?: MouseEventHandler<HTMLElement>
   /** Takes an Esc for something open in the window; false to let it close the window. */
   onEsc: (box: HTMLElement) => boolean
   children: ReactNode
@@ -63,6 +64,7 @@ export function WindowFrame({ win, state, name, plain = false, inFolder, title, 
         e.stopPropagation()
         if (!onEsc(e.currentTarget)) state.closeByEsc(id)
       }}
+      onContextMenu={onContextMenu}
       {...historyInput}
       barTitle={full ? 'Double-click to leave full screen' : board ? 'Drag to move, double-click for full screen' : kept ? 'Drag to move' : 'Drag to move, double-click to keep open'}
       onBarDoubleClick={() => (board ? state.fullScreen(id) : setWindows((ws) => keepItemWindow(ws, id)))}

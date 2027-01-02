@@ -1,6 +1,6 @@
 import { Background, ConnectionMode, ReactFlow, ReactFlowProvider, SelectionMode, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore } from '@xyflow/react'
 import '@xyflow/react/base.css'
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type Ref } from 'react'
 import { fileKind, type FileKind } from '../../../../core/noteLinks'
 import { addCards, placeCards, removeCards, type BoardCard, type StoryBoard } from '../../../../core/storyBoard'
 import type { Point, Rect } from '../../../../core/types'
@@ -12,7 +12,7 @@ import { KitContext, type BoardKit, type NewCard, type OpenMenu, type Spot } fro
 import { isFar } from './boardLooks'
 import { BoardMenu } from './BoardMenu'
 import { edgesOf, useBoardNodes, type BoardNode } from './boardNodes'
-import { SELECT, ToolColumn } from './boardTools'
+import { SELECT, SpotEntries, ToolColumn } from './boardTools'
 import { Card, ONLY_NAME_UNDER, type CardNode } from './Card'
 import type { TypedCard, Typing } from './cardTyping'
 import { Frame } from './Frame'
@@ -43,6 +43,8 @@ export interface BoardActs {
   showAll: () => void
   /** A key pressed anywhere in the window. */
   onKey: (e: KeyboardEvent<HTMLElement>) => void
+  /** A right-click anywhere in the window, or the Menu key or Shift+F10 pressed in it. */
+  onContextMenu: (e: MouseEvent<HTMLElement>) => void
   /** Ends the typing in a card, or else puts the tool away and lets go of what is picked; false when there is none of these. */
   onEsc: () => boolean
 }
@@ -261,6 +263,17 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
         }),
       ),
   } satisfies BoardKit)
+  const onContextMenu = (e: MouseEvent<HTMLElement>) => {
+    // Something on the board had one of its own.
+    if (e.defaultPrevented || nodes.some((n) => n.dragging || n.resizing)) return
+    // No button: it was a key.
+    const byKeys = e.button < 0
+    if (!byKeys && !(e.target as HTMLElement).closest('.react-flow')) return
+    const spot = byKeys ? inSight() : spotOf(e)
+    setTool(SELECT)
+    pick([])
+    setMenu({ at: spot.page, label: 'Story Board menu', byKeys, items: <SpotEntries spot={spot} /> })
+  }
   useEffect(() => {
     // The browser gives it to where text was last selected, which can be anywhere: what has the keyboard says whether it is for the board.
     const onPaste = (e: ClipboardEvent) => {
@@ -273,7 +286,7 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
   })
-  useImperativeHandle(acts, () => ({ showAll: () => void flow.fitView(SHOW_ALL), onKey, onEsc }))
+  useImperativeHandle(acts, () => ({ showAll: () => void flow.fitView(SHOW_ALL), onKey, onContextMenu, onEsc }))
   /** The last click was the tool's: a double-click that began with it is no double-click on what lies there. */
   const byTool = useRef(false)
 

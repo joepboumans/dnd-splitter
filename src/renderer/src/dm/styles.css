@@ -1146,6 +1146,7 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .react-flow__node.selected .board-card { --edge: var(--accent); }
 /* What opens over the board (BoardMenu.tsx): its menus, and what a tool asks. */
 .board-menu { outline: none; }
+.board-menu[role='menu'] { min-width: 190px; }
 /* Its list is as high with little in it as with much, or it would move away from the mouse at a window's edge. */
 .board-menu .list { width: min(360px, 90vw); height: min(300px, 60vh); overflow-y: auto; scrollbar-width: thin; }
 .board-menu .list li { flex: none; min-height: 30px; white-space: nowrap; }

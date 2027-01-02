@@ -9,6 +9,7 @@ import { KIND_ICONS } from './Card'
 
 export const NOTE_OR_IMAGE: BoardTool = {
   name: 'Note or image',
+  inMenu: 'Note or image…',
   icon: FileTextIcon,
   hint: 'Click where the card of a Note or image goes, then find it by its name',
   use: (spot, kit) => kit.openMenu({ at: spot.page, label: 'Note or image', asks: true, items: <FindFile spot={spot} /> }),

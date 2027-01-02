@@ -24,6 +24,8 @@ export interface OpenMenu {
   label: string
   /** It asks something, in a field, and is no menu. */
   asks?: boolean
+  /** Opened with the keyboard, which then begins at its first entry. */
+  byKeys?: boolean
   /** What is in it, which uses the board by `useBoard` and `useKit`. */
   items: ReactNode
 }
@@ -46,11 +48,13 @@ export interface BoardKit {
 export const KitContext = createContext<BoardKit | null>(null)
 export const useKit = () => useContext(KitContext)!
 
-/** A tool of the column at the left of the board. Its part of the board's menu comes from the same. */
+/** A tool of the column at the left of the board. The menu of an empty spot offers the same, for that spot. */
 export interface BoardTool {
   name: string
   icon: Icon
   hint: string
+  /** What the menu of an empty spot calls it; without this it isn't in there. */
+  inMenu?: string
   /** What a click on the board does with it in hand; by then Select is back. Only Select has none. */
   use?: (spot: Spot, kit: BoardKit) => void
 }
