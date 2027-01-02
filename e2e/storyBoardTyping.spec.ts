@@ -362,7 +362,8 @@ test('a link picked from the list, a Library item and its card show in a text ca
     await list.getByRole('option').filter({ hasText: 'Ferry' }).click()
     await expect(editor).toBeFocused()
     await dm.keyboard.type(' about [[@', { delay: 40 })
-    await expect(list).toBeVisible()
+    // The Library's list, not the one of Notes that may be there since the brackets: while another is on its way, Enter is a new line.
+    await expect(list.getByRole('option', { selected: true })).toContainText('[[@')
     await dm.keyboard.type('Seasi', { delay: 40 })
     await dm.keyboard.press('Enter')
     await dm.keyboard.type('\n\n![[@Seasick]]')
