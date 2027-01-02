@@ -311,6 +311,8 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
   useImperativeHandle(acts, () => ({ showAll: () => void flow.fitView(SHOW_ALL), onKey, onContextMenu, onEsc }))
   /** The last click was the tool's: a double-click that began with it is no double-click on what lies there. */
   const byTool = useRef(false)
+  /** A box was drawn around cards since the last press: the click at its end is no tool's. */
+  const boxed = useRef(false)
 
   // Names keep their size on the screen from afar: only then, as each change of `--k` has every card styled and drawn again.
   const { viewportStore } = useReactFlowStoreApi()
@@ -355,7 +357,10 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
         ref={host}
         className={`board-canvas${far ? ' far' : ''}${followed ? ' following' : ''}${tool === SELECT ? '' : ' with-tool'}`}
         // React Flow keeps a press with Shift, which draws a box, from giving the window the keyboard.
-        onPointerDownCapture={(e) => e.shiftKey && giveKeyboard()}
+        onPointerDownCapture={(e) => {
+          boxed.current = false
+          if (e.shiftKey) giveKeyboard()
+        }}
         // Over the text of a picked card the wheel scrolls that, where there is more of it than shows; with Ctrl it always zooms.
         onWheelCapture={(e) => {
           const text = (e.target as HTMLElement).closest('.react-flow__node.selected .board-text, .board-typing .item-window-body')
@@ -363,7 +368,7 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
         }}
         // With a tool in hand a click anywhere on the board is that tool's, on a card and the links in it too.
         onClickCapture={(e) => {
-          const its = !!tool.use && !!(e.target as HTMLElement).closest('.react-flow')
+          const its = !!tool.use && !boxed.current && !!(e.target as HTMLElement).closest('.react-flow')
           if (e.detail < 2) byTool.current = its
           if (!its) return
           e.preventDefault()
@@ -432,6 +437,7 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
           onNodeClick={(_e, { id }) => pick([id])}
           selectionKeyCode="Shift"
           selectionMode={SelectionMode.Partial}
+          onSelectionStart={() => void (boxed.current = true)}
           nodesConnectable={false}
           nodesFocusable={false}
           edgesFocusable={false}
