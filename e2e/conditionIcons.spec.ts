@@ -304,7 +304,7 @@ test('a turns-left number of two digits is as tall as one, on a wider, pill-shap
       await expect.poll(async () => (await drawn(page)).icons[0]).toEqual(['restrained:built-in:17', 'prone:built-in:7', 'blinded:built-in:12', 'poisoned:built-in:48', 'charmed:built-in:7'])
       if (shots) {
         const { at, d } = await badgeOf(page, 'restrained', 0)
-        await page.evaluate(() => window.__mapDrawn?.())
+        await page.evaluate(() => window.__changesDrawn?.())
         await page.screenshot({ path: `${shots}/review-two-digits-${screen}.png`, clip: { x: at.x - 3.5 * d, y: at.y - 1.5 * d, width: 7 * d, height: 4 * d } })
       }
       const one = await figures(page, 'prone', 0.36, 0)

@@ -406,6 +406,7 @@ export interface DndSplitterApi {
   onNotesListChanged(listener: () => void): () => void
   /** The mouse Back/Forward buttons as Windows sends them to the app window (`app-command`), not to the page. */
   onAppCommand(listener: (command: 'browser-backward' | 'browser-forward') => void): () => void
+  /** With each `onDmModel` too, in the same moment, so a page that takes both draws them at once. */
   onStatus(listener: (status: AppStatus) => void): () => void
   // Both screens
   /** A Map Piece image of the open Project, by the id a Map Piece in either screen's model names. */
@@ -421,13 +422,13 @@ export interface DndSplitterApi {
   /** The Map is drawn: this window just showed the first frame that has every Map Piece of its Map in it (#510). */
   mapDrawn(): void
   // Table View window
-  /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). `number` is for `playerModelDrawn`. */
-  onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean, number: number) => void): () => void
+  /** Null means black: nothing has been Sent yet. `animations` is this computer's switch (#285). `modelNumber` is for `playerModelDrawn`. */
+  onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean, modelNumber: number) => void): () => void
   /**
    * The model with this number is drawn with all its Map's images, or is black (#514). The window stays invisible until then. Resolves to
    * whether players see it now; false when a newer model is on its way, which then has to be told of too.
    */
-  playerModelDrawn(number: number): Promise<boolean>
+  playerModelDrawn(modelNumber: number): Promise<boolean>
   /** The images of the open Map, to load ahead so that a Send shows it at once (#517). All the window is told of a Map before its Send. */
   onLoadAhead(listener: (images: MapPieceImage[]) => void): () => void
   /** The Theme in use (#422): once the window is ready, before its first model, and at every change; apart from Send. */

@@ -79,18 +79,30 @@ export async function windowFor(app: ElectronApplication, page: string): Promise
 }
 
 /**
+ * Asks main something, and once more when main lost its answer ("Resulting promise was garbage collected"). It does when it clears its memory
+ * in the middle of a long stretch of work, as with large pictures. Only for what may be asked twice.
+ */
+export const ask = <T>(question: () => Promise<T>): Promise<T> =>
+  question().catch((error: Error) => {
+    if (error.message.includes('garbage collected')) return question()
+    throw error
+  })
+
+/**
  * The main-process window showing `page`, or a handle to null while there is none. Looked up in the main process,
  * so a window being destroyed (the Table View window switching Mode) never leaves a stale handle. Its page goes a
  * moment before the window itself does, and asking that page for its URL throws, so it counts as gone. While the Table View
  * window switches there are two (#515): this is the one players see.
  */
 export function browserWindowShowing(app: ElectronApplication, page: string): Promise<JSHandle<BrowserWindow | null>> {
-  return app.evaluateHandle(
-    ({ BrowserWindow }, page) => {
-      const showing = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && w.webContents.getURL().includes(page))
-      return showing.find((w) => w.isVisible()) ?? showing[0] ?? null
-    },
-    page,
+  return ask(() =>
+    app.evaluateHandle(
+      ({ BrowserWindow }, page) => {
+        const showing = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.webContents?.isDestroyed() === false && w.webContents.getURL().includes(page))
+        return showing.find((w) => w.isVisible()) ?? showing[0] ?? null
+      },
+      page,
+    ),
   )
 }
 
@@ -100,14 +112,15 @@ export function browserWindowShowing(app: ElectronApplication, page: string): Pr
  */
 export async function tellStatus(app: ElectronApplication, dm: Page, over: Partial<AppStatus>): Promise<void> {
   const page = await browserWindowShowing(app, 'dm.html')
-  await page.evaluate((w, [channel]) => {
+  await page.evaluate((w, [channel, withModel]) => {
     const contents = w!.webContents as Electron.WebContents & { over?: object }
     if (!contents.over) {
       const send = contents.send.bind(contents)
-      contents.send = (to, ...args) => send(to, ...(to === channel ? [{ ...args[0], ...contents.over }] : args))
+      // The status is the whole of its own message, and the last part of the model's.
+      contents.send = (to, ...args) => send(to, ...(to === channel || to === withModel ? [...args.slice(0, -1), { ...args.at(-1), ...contents.over }] : args))
     }
     contents.over = {}
-  }, [IPC.status] as const)
+  }, [IPC.status, IPC.dmModel] as const)
   const status = await dm.evaluate(() => new Promise<AppStatus>((done) => {
     const stop = window.dndSplitter.onStatus((s) => (stop(), done(s)))
     window.dndSplitter.ready()

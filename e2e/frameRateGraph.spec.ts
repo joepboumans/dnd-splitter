@@ -123,6 +123,12 @@ test('F7 shows and hides the frame rate of the last 30 seconds', () =>
 test('in a narrow window the graph stands on the Send box where that wraps above the Hotbar, and is no wider than the room beside the Combat column', () =>
   withApp(async (app, dm) => {
     await fight(app, dm, 1280, 800)
+    // Something Sent and the window Hidden: Show Table View is Send's widest button. Show and Send just fits beside the column of a 700 px window on Linux.
+    await dm.evaluate(async () => {
+      await window.dndSplitter.showAndSend()
+      await window.dndSplitter.hideTableViewWindow()
+    })
+    await expect(sendBox(dm).getByRole('button', { name: 'Show Table View' })).toBeVisible()
     await dm.keyboard.press('F7')
     await pan(dm)
     for (const width of [700, 560]) {

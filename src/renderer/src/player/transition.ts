@@ -1,4 +1,5 @@
 // The Send transition on the Table View window: pure timing logic, no Pixi, so it can be unit-tested.
+import { sameJson } from '../../../core/sameJson'
 import type { EffectMarkerView, TableViewWindowModel, PlayerTokenView, Point } from '../../../core/types'
 
 /**
@@ -209,7 +210,7 @@ export function snapsOnReceive(previous: TableViewWindowModel | null, next: Tabl
 export function whileMapLoads(shown: TableViewWindowModel, next: TableViewWindowModel): TableViewWindowModel {
   const display = { ...next.display, scale: next.display.squarePx / shown.calibration.pixelsPerSquare }
   const old = { ...shown, display, combat: next.combat, combatConditions: next.combatConditions }
-  if (shown.map?.id !== next.map?.id || JSON.stringify(shown.calibration) !== JSON.stringify(next.calibration)) return old
+  if (shown.map?.id !== next.map?.id || !sameJson(shown.calibration, next.calibration)) return old
   const { effectMarkers, markerTextures, pings, ruler } = next
   // Out of Combat a Token's only marks are its Wounds, which wait for a Send.
   const inCombat = !!shown.combat || !!next.combat

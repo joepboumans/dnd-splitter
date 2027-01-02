@@ -254,7 +254,7 @@ async function holdStill(page: Page, now: number | null) {
     while (scene.parent) scene = scene.parent
     visit(scene as unknown as Part)
     await Promise.all(drawn)
-    await window.__mapDrawn!()
+    await window.__changesDrawn!()
   }, now)
 }
 

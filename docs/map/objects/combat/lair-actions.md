@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-21 5c58031
+status: verified: 2027-01-02 da906386
 title: Lair Actions
 entity: src/core/session/combat.ts
 description: "What the Lair can do on its turn: from Stat Blocks, Library lists and the Project (ADR-0031)."
@@ -44,7 +44,7 @@ Citations: `src/core/combat.ts:78`, `:86`; `src/core/session/state.ts:140`, `:19
 - **Hits:** `src/renderer/src/dm/LairActionsCard.tsx`, `Vault.tsx` (those on Stat Blocks too, Add to Lair), the Lair in the tracker, `src/main/libraryStore.ts`,
   `src/core/combatLair.test.ts`, `src/core/libraryLairActions.test.ts`; the import cycle when touching either file.
 - **Does not hit:** what players read: they see the Lair's card on the Turn Order Strip, never its actions
-  (`src/core/session/combatViews.ts:208`).
+  (`src/core/session/combatViews.ts:210`).
 
 ## Surfaces
 

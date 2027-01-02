@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-27 acf6860
+status: verified: 2027-01-02 da906386
 title: Embed and Link
 entity: src/core/noteLinks.ts
 description: "Wikilinks, Markdown links, embeds, Link previews and Library references in a Note."

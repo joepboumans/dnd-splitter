@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2026-12-21 5c58031
+status: verified: 2027-01-02 da906386
 title: Group
 entity: src/core/groups.ts
 description: "Monster Combatants joined by hand to share one initiative roll (ADR-0015)."

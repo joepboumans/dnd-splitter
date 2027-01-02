@@ -78,6 +78,7 @@ let settings: Settings
 let dmWindow: BrowserWindow | null = null
 let quitting = false
 const tableViewWindow = new TableViewWindow({
+  quitting: () => quitting,
   pickedDisplayId: () => settings.playerDisplayId,
   changed: tableDisplayChanged,
   appeared: () => reportTime('table-view-visible'),
@@ -121,11 +122,9 @@ function rememberProject(path: string) {
 // ---------------------------------------------------------------- sync to windows
 
 function broadcast() {
-  if (dmWindow && !dmWindow.isDestroyed()) {
-    dmWindow.webContents.send(IPC.dmModel, session.dmModel(), openedProjects)
-  }
+  // The status goes along, so the DM View draws both at once: after Show and Send a frame between them had Show Table View in the Send box.
+  if (dmWindow && !dmWindow.isDestroyed()) dmWindow.webContents.send(IPC.dmModel, session.dmModel(), openedProjects, status())
   sendPlayerModel()
-  sendStatus()
   sheetSpells.follow()
 }
 
@@ -538,7 +537,7 @@ function registerIpc() {
     }),
   )
   ipcMain.handle(IPC.hideTableViewWindow, () => tableViewWindow.hide())
-  ipcMain.handle(IPC.playerModelDrawn, (event, number: number) => tableViewWindow.drawn(event.sender, number))
+  ipcMain.handle(IPC.playerModelDrawn, (event, modelNumber: number) => tableViewWindow.drawn(event.sender, modelNumber))
 
   ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 

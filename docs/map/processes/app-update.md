@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2027-01-01 2a6561d4
+status: verified: 2027-01-02 da906386
 title: App update
 description: "Checks GitHub Releases at start, downloads in the background, installs on quit or Restart now."
 consumes: []
@@ -27,13 +27,13 @@ reviews.
 
 ## Steps
 
-1. `new Updates(load, …, app.isPackaged)`: the first check calls `load`, then sets auto-download, install on quit, no prereleases
-   (`src/main/index.ts:88`; `src/main/updates.ts:15`, `:31`).
+1. `new Updates(load, …, app.isPackaged)`: the first check calls `load` (the next one again, if that failed), then sets auto-download, install on quit, no prereleases
+   (`src/main/index.ts:103`; `src/main/updates.ts:15`, `:38`).
 2. `updates.start(settings.checkForUpdates)` after the DM View's page is there (`UPDATE_CHECK_DELAY_MS`;
-   `src/main/index.ts:54`, `:1138`; `src/main/updates.ts:48`).
-3. `update-downloaded` → `readyVersion` → `sendStatus` (`src/main/updates.ts:37`).
+   `src/main/index.ts:68`, `:1082`; `src/main/updates.ts:54`).
+3. `update-downloaded` → `readyVersion` → `sendStatus` (`src/main/updates.ts:44`).
 4. DM: `dm:check-for-updates` → `check()`; `dm:restart-to-install` → `quitAndInstall`; `dm:set-check-for-updates`
-   (`src/main/index.ts:592`, `:594`, `:586`).
+   (`src/main/index.ts:492`, `:494`, `:486`).
 5. Release: tag `v*` → workflow builds a draft (`.github/workflows/release.yml:1`, `:8`, `:37`); feed: `package.json` `build.publish`.
 
 ## If you change this

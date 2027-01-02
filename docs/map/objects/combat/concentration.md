@@ -2,7 +2,7 @@
 type: object
 cluster: combat
 universe: live
-status: verified: 2027-01-01 ab5a0ff8
+status: verified: 2027-01-02 da906386
 title: Concentration
 entity: src/core/concentration.ts
 description: "A Combatant holding a concentration spell: save DCs and the markers it cast."

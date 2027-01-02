@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-21 10b2a53
+status: verified: 2027-01-02 da906386
 title: Backdrop
 entity: src/core/backdrop.ts
 description: "The flat colour past the Map edge where a revealed Inverse Area reaches."
@@ -28,8 +28,8 @@ this alone (#513). With several Map Pieces, their edge rings average into one co
 - Commands: `setBackdropColour`, `resetBackdropColour` (throws while the image is still loading), `provideMapPixels`
   (in `UNSAVED_COMMANDS`: not saved, no undo).
 
-Citations: `src/core/session/state.ts:102`, `:167`; `src/core/colour.ts:2`; `src/core/backdrop.ts:8`, `:30`, `:60`; `src/core/types.ts:156`,
-`:348`, `:357`; `src/core/session/index.ts:1142`, `:1146`, `:1152`.
+Citations: `src/core/session/state.ts:102`, `:167`; `src/core/colour.ts:2`; `src/core/backdrop.ts:8`, `:30`, `:60`; `src/core/types.ts:157`,
+`:349`, `:358`; `src/core/session/index.ts:1145`, `:1147`, `:1155`; `src/renderer/src/dm/MapView.ts:365`; `src/renderer/src/render/mapImage.ts:24`.
 
 ## Connected to
 
