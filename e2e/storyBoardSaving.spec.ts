@@ -1,15 +1,17 @@
 import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { IPC } from '../src/shared/api'
 import { apart, box, inside, right, windowBox } from './boxes'
 import { notesSection, vaultFold, vaultWindow } from './dmPanels'
+import { browserWindowShowing, tellStatus } from './electronApp'
 import { dragEntry } from './notesFolder'
 import { boardCard, boardEntry, boardWindow, canvas, noteCard, openBoard, openFromTree, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, textCard, withBoards } from './storyBoards'
 
 // A Story Board's file (#525): making one, and what becomes of the DM's changes when something goes wrong. Arranging cards is in storyBoardArrange.spec.ts.
 
 const shots = process.env.E2E_SHOTS
-const shot = async (dm: Page, name: string) => void (shots && (await dm.screenshot({ path: `${shots}/${name}.png` })))
+const shot = async (dm: Page, name: string) => void (shots && (await dm.screenshot({ path: `${shots}/${name}.png`, animations: 'disabled' })))
 
 const BIG: [number, number] = [1920, 1080]
 const fileOf = (folder: string, path = SALT_ROAD) => readFileSync(join(folder, path), 'utf8')
@@ -29,6 +31,11 @@ async function dragCard(dm: Page, card: Locator, [dx, dy]: [number, number], { h
   await dm.mouse.move(from.x + dx, from.y + dy, { steps: 4 })
   if (!hold) await dm.mouse.up()
 }
+const quit = (app: ElectronApplication) => app.evaluate(({ app }) => app.quit())
+/** By the X of its own window. */
+const pressX = async (app: ElectronApplication) => (await browserWindowShowing(app, 'dm.html')).evaluate((w) => w!.close())
+const closed = (app: ElectronApplication) => new Promise<void>((done) => app.once('close', () => done()))
+
 /** Nothing can be written over this file until what this gives back is called. */
 function block(file: string) {
   mkdirSync(`${file}.saving`)
@@ -256,9 +263,32 @@ test('a damaged file is never written over, and one deleted outside the app is n
     expect(existsSync(file)).toBe(false)
   }))
 
+test('a file another app empties right before it writes it keeps its board and what could not be saved, which goes in what that app wrote (#525)', () =>
+  withBoards(SALT_ROAD_NOTES, BIG, async (dm, folder) => {
+    const win = await openBoard(dm, SALT_ROAD)
+    const file = join(folder, SALT_ROAD)
+    const unblock = block(file)
+    await dragCard(dm, boardCard(win, 'The Reef Witch'), [60, 20])
+    await expect(title(win)).toHaveText('The salt road •')
+    const cards = await win.getByRole('article').count()
+    unblock()
+    writeFileSync(file, '')
+    await expect(win.locator('.board-notice')).toContainText('The board stays as it was until the file can be read again')
+    await expect(win.getByRole('article')).toHaveCount(cards)
+    await expect(title(win)).toHaveText('The salt road •')
+    await shot(dm, 'emptied')
+    expect(fileOf(folder)).toBe('')
+
+    writeFileSync(file, SALT_ROAD_BOARD.replace('Spring tide in **3 days**', 'Spring tide **tonight**'))
+    await expect.poll(() => (fileOf(folder) ? placeOf(fileOf(folder), 'witch')!.x : 0)).toBeGreaterThan(850)
+    expect(fileOf(folder)).toContain('Spring tide **tonight**')
+    await expect(win.getByText('Spring tide tonight')).toBeVisible()
+    await expect(win.locator('.board-notice')).toHaveCount(0)
+    await expect(title(win)).toHaveText('The salt road')
+    await expect(dm.getByText(/^Another app/)).toHaveCount(0)
+  }))
+
 test('quitting the app saves what was just changed on a board, and asks first when that can’t be (#525)', async () => {
-  const quit = (app: ElectronApplication) => app.evaluate(({ app }) => app.quit())
-  const closed = (app: ElectronApplication) => new Promise<void>((done) => app.once('close', () => done()))
   await withBoards(SALT_ROAD_NOTES, BIG, async (dm, folder, app) => {
     const win = await openBoard(dm, SALT_ROAD)
     const unblock = block(join(folder, SALT_ROAD))
@@ -272,7 +302,7 @@ test('quitting the app saves what was just changed on a board, and asks first wh
 
     // By the X of its own window as well.
     const ended = closed(app)
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!.close())
+    await pressX(app)
     await expect(question(dm)).toBeVisible()
     unblock()
     await question(dm).getByRole('button', { name: 'Save', exact: true }).click()
@@ -299,3 +329,72 @@ test('quitting the app saves what was just changed on a board, and asks first wh
     expect(fileOf(folder)).toBe(SALT_ROAD_BOARD)
   })
 })
+
+/** Runs `body` with a board's change that can't be saved, which must not be in the file after. */
+const withUnsaved = (body: (dm: Page, app: ElectronApplication) => Promise<void>) =>
+  withBoards(SALT_ROAD_NOTES, BIG, async (dm, folder, app) => {
+    const win = await openBoard(dm, SALT_ROAD)
+    block(join(folder, SALT_ROAD))
+    await dragCard(dm, boardCard(win, 'The Reef Witch'), [60, 20])
+    await expect(title(win)).toHaveText('The salt road •')
+    // Chromium closes the window of a page that is busy for over half a second, whatever that says later. It doesn't while a test is attached, so here the app never heeds it.
+    await (await browserWindowShowing(app, 'dm.html')).evaluate((w) => void w!.webContents.on('will-prevent-unload', (e) => e.preventDefault()))
+    await body(dm, app)
+    expect(fileOf(folder)).toBe(SALT_ROAD_BOARD)
+  })
+
+test('quitting asks about a change that can’t be saved however busy the page is, and brings a minimized DM View back for it; a page that stays busy closes at the second try, and one that crashed closes too (#525)', async () => {
+  const keepBusy = (dm: Page) => dm.evaluate(() => void setTimeout(() => { const end = performance.now() + 1500; while (performance.now() < end); }))
+
+  await withUnsaved(async (dm, app) => {
+    const state = async () => (await browserWindowShowing(app, 'dm.html')).evaluate((w) => ({ minimized: w!.isMinimized(), focused: w!.isFocused() }))
+    const quitFromTray = async () => {
+      await (await browserWindowShowing(app, 'dm.html')).evaluate((w) => w!.minimize())
+      await expect.poll(async () => (await state()).minimized).toBe(true)
+      await app.evaluate(() => globalThis.__appTray!.menu.items.find((item) => item.label === 'Quit')!.click())
+      await expect.poll(state).toEqual({ minimized: false, focused: true })
+    }
+    for (const leave of [() => quit(app), () => pressX(app), quitFromTray]) {
+      await keepBusy(dm)
+      await leave()
+      await expect(question(dm)).toContainText('This Story Board has changes that could not be saved.')
+      // Once more changes nothing while the question is there.
+      await quit(app)
+      await question(dm).getByRole('button', { name: 'Cancel' }).click()
+      await expect(question(dm)).toHaveCount(0)
+    }
+    const ended = closed(app)
+    await keepBusy(dm)
+    await pressX(app)
+    await quit(app)
+    await ended
+  })
+
+  await withUnsaved(async (_dm, app) => {
+    const ended = closed(app)
+    await (await browserWindowShowing(app, 'dm.html')).evaluate((w) => new Promise<void>((done) => {
+      w!.webContents.once('render-process-gone', () => done())
+      w!.webContents.forcefullyCrashRenderer()
+    }))
+    await pressX(app)
+    await ended
+  })
+})
+
+test('Restart now asks about a change that can’t be saved, once (#525)', () =>
+  withUnsaved(async (dm, app) => {
+    await tellStatus(app, dm, { updateReady: '99.0.0' })
+    // What electron-updater does once the installer runs.
+    await app.evaluate(({ app, ipcMain }, channel) => {
+      ipcMain.removeHandler(channel)
+      ipcMain.handle(channel, () => void setImmediate(() => app.quit()))
+    }, IPC.restartToInstall)
+    const restart = dm.getByRole('button', { name: 'Restart now' })
+    await restart.click()
+    await question(dm).getByRole('button', { name: 'Cancel' }).click()
+    await expect(question(dm)).toHaveCount(0)
+    const ended = closed(app)
+    await restart.click()
+    await question(dm).getByRole('button', { name: 'Leave without saving' }).click()
+    await ended
+  }))

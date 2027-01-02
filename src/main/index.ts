@@ -40,6 +40,7 @@ import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } 
 import { trayIcon, windowIcon } from './appIcon'
 import { importSheetFile, sheetChanged, storedPdfPath } from './characterSheetFiles'
 import { decideTableDisplay, physicalResolution, tableScaleResolution } from './displays'
+import { HeldOpen } from './heldOpen'
 import { identifyDisplays } from './identify'
 import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
@@ -223,6 +224,9 @@ function createDmWindow() {
     if (moveTimer) clearTimeout(moveTimer)
     moveTimer = setTimeout(sendStatus, 200)
   })
+  dmWindow.on('close', (event) => {
+    if (!dmWindow!.webContents.isCrashed() && dmHeldOpen.holds()) event.preventDefault()
+  })
   dmWindow.on('closed', () => {
     if (moveTimer) clearTimeout(moveTimer)
     dmWindow = null
@@ -241,6 +245,12 @@ function showDmView() {
   dmWindow?.show()
   dmWindow?.focus()
 }
+
+/** Every way to quit closes the DM View first, so it is held open here; it comes to the front, for the DM to see the question. */
+const dmHeldOpen = new HeldOpen(() => {
+  showDmView()
+  dmWindow!.webContents.send(IPC.askToLeave)
+})
 
 /** Closes the Table View window without treating it as the DM hiding it. */
 function destroyTableViewWindow() {
@@ -636,6 +646,8 @@ function registerIpc() {
     sendLibraryIntake()
     sheetSpells.tell()
   })
+
+  ipcMain.on(IPC.unsaved, (_event, unsaved: boolean) => dmHeldOpen.told(unsaved))
 }
 
 // ---------------------------------------------------------------- Library (ADR-0011)
@@ -1196,7 +1208,7 @@ app.whenReady().then(() => {
 })
 
 app.on('before-quit', (event) => {
-  // The DM View closes first, and quits the app again once it has: it stays while a Story Board can't be saved and the DM chooses so (#525).
+  // The DM View closes first, and quits the app again once it has: it stays while a Story Board can't be saved and the DM chooses so (`dmHeldOpen`, #525).
   if (dmWindow) {
     event.preventDefault()
     return dmWindow.close()

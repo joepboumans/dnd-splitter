@@ -23,11 +23,11 @@ normal window. Table Scale needs the panel's real pixels, so Electron's scaled s
 - `decideTableDisplay` → `use` / `ask` / `window`; `physicalResolution`; `tableScaleResolution`.
 - Mode is main's `tableViewWindowShown` plus whether a display was picked (Fullscreen) or not (Windowed).
 - The DM picks it on the Table View page of Settings (`TableViewSettings`, `src/renderer/src/dm/dialogs.tsx:225`), which opens by itself when the
-  app has to `ask` (`needsDisplayPick`, `src/main/index.ts:340`), once nothing lies over it such as a question or the guided tour (`src/renderer/src/dm/App.tsx:1103`).
+  app has to `ask` (`needsDisplayPick`, `src/main/index.ts:350`), once nothing lies over it such as a question or the guided tour (`src/renderer/src/dm/App.tsx:1116`).
 - Identify: `identifyDisplays` (`src/main/identify.ts`) numbers each screen.
 - Choice saved in settings as `playerDisplayId` (a stored key, so it keeps its old name), never in a Project.
 
-Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:69`, `:257`, `:336`, `:1184`.
+Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `src/main/index.ts:70`, `:267`, `:346`, `:1196`.
 
 ## Connected to
 
@@ -40,7 +40,7 @@ Citations: `src/main/displays.ts:16`, `:29`, `:35`; `src/main/identify.ts:30`; `
 
 - **Hits:** `src/main/displays.test.ts`, the display picker in the DM View, `e2e/tableView.spec.ts`.
 - **Does not hit:** core rules. It does reach the saved Project: a new resolution dispatches `setDisplay`, and
-  `SavedState.display` is saved (`src/main/index.ts:325`).
+  `SavedState.display` is saved (`src/main/index.ts:335`).
 
 ## Surfaces
 

@@ -29,7 +29,7 @@ Pings are dropped whenever the list is read, so no timer runs. Players see one o
 - Session takes a `now` clock so tests can drive time.
 
 Citations: `src/core/ping.ts:8`, `:11`, `:23`; `src/core/types.ts:157`; `src/core/session/index.ts:168`, `:247`, `:1059`,
-`:1348`; `src/main/index.ts:396`; `src/renderer/src/player/main.ts:212`; `src/renderer/src/render/ping.ts:45`.
+`:1348`; `src/main/index.ts:406`; `src/renderer/src/player/main.ts:212`; `src/renderer/src/render/ping.ts:45`.
 
 ## Connected to
 

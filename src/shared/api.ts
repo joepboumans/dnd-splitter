@@ -426,6 +426,10 @@ export interface DndSplitterApi {
   onPlayerModel(listener: (model: TableViewWindowModel | null, animations: boolean) => void): () => void
   /** The Theme in use (#422): once the window is ready, before its first model, and at every change; apart from Send. */
   onTheme(listener: (theme: Theme) => void): () => void
+  /** Whether the DM View has something that is not saved and may not be lost: while it has, main keeps it open and asks it to ask the DM (`onAskToLeave`, #525). */
+  setUnsaved(unsaved: boolean): void
+  /** The DM quits with something unsaved. Answer at once with `setUnsaved`, or the next try closes the app; then close the window when the DM leaves. */
+  onAskToLeave(listener: () => void): () => void
   /** Asks the main process to send the current models again. */
   ready(): void
 }
@@ -510,4 +514,6 @@ export const IPC = {
   markerTexture: 'marker:texture',
   handoutImage: 'handout:image',
   ready: 'app:ready',
+  unsaved: 'dm:unsaved',
+  askToLeave: 'app:ask-to-leave',
 } as const

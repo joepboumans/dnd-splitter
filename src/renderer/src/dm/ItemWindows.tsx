@@ -104,27 +104,53 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (m
   )
   /** Before a switch of Project, which takes them all; until it does, a window's edits still count as unsaved. */
   const leave = useCallback(() => leaveEdits(() => true), [leaveEdits])
-  /** The DM is leaving the app, whatever a Story Board could not save. */
+  /** Who has something that is not saved yet and that the app may not quit without asking about. */
+  const unsavedInApp = useRef(new Set<unknown>())
+  /** The DM is leaving the app, whatever could not be saved. */
   const leavesApp = useRef(false)
   const asksToLeave = useRef(false)
+  const appHeld = useCallback(() => !leavesApp.current && unsavedInApp.current.size > 0, [])
+  const tellMain = useCallback(() => api.setUnsaved(appHeld()), [appHeld])
+  /** `who` has something in a Story Board that is not saved, or no longer has. To be told at that very moment: main goes by it when this page is too busy to ask. */
+  const holdApp = useCallback(
+    (who: unknown, unsaved: boolean) => {
+      if (unsaved === unsavedInApp.current.has(who)) return
+      if (unsaved) unsavedInApp.current.add(who)
+      else unsavedInApp.current.delete(who)
+      tellMain()
+    },
+    [tellMain],
+  )
   /** Before the app quits (#525): asks about the Story Boards with changes that can't be saved, once at a time; false when the DM stays. */
   const leaveApp = useCallback(async () => {
     if (asksToLeave.current) return false
     asksToLeave.current = true
-    leavesApp.current = await leaveEdits(isBoardWindow)
+    const left = await leaveEdits(isBoardWindow)
     asksToLeave.current = false
+    if (!left) return false
+    leavesApp.current = true
+    tellMain()
     // Still here by then, as when an update can't be installed: the next time it asks again.
-    setTimeout(() => (leavesApp.current = false), 10_000)
-    return leavesApp.current
-  }, [leaveEdits])
-  /** For a Story Board with changes that are not saved yet, as the DM View closes: that waits for them. */
+    setTimeout(() => {
+      leavesApp.current = false
+      tellMain()
+    }, 10_000)
+    return true
+  }, [leaveEdits, tellMain])
+  const askToLeave = useCallback(() => {
+    // First, so that main knows this page answers.
+    tellMain()
+    void leaveApp().then((left) => left && window.close())
+  }, [leaveApp, tellMain])
+  useEffect(() => api.onAskToLeave(askToLeave), [askToLeave])
+  /** For a Story Board's window, as the DM View closes: main may not have heard yet of a change made right before. */
   const holdClosing = useCallback(
     (e: BeforeUnloadEvent) => {
-      if (leavesApp.current) return
+      if (!appHeld()) return
       e.preventDefault()
-      void leaveApp().then((left) => left && window.close())
+      askToLeave()
     },
-    [leaveApp],
+    [appHeld, askToLeave],
   )
   /** Switches Notes folder with `pick`, which says whether the DM picked one: that closes the open Notes, first asking about their unsaved edits. */
   const leaveNotesFor = useCallback(
@@ -209,7 +235,7 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (m
     [ask, setWindows],
   )
   const vaultState = useMemo<VaultState>(() => ({ ...vault, change: changeVault, toFront: vaultToFront, toggle: toggleVault, openItem: openFromVault }), [vault, changeVault, vaultToFront, toggleVault, openFromVault])
-  return { floating, setFloating, windows, setWindows, unsaved: unsaved.current, leave, leaveApp, holdClosing, leaveNotesFor, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, fullScreen, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
+  return { floating, setFloating, windows, setWindows, unsaved: unsaved.current, leave, leaveApp, holdApp, holdClosing, leaveNotesFor, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, fullScreen, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
 }
 /** The Vault window as it is now, and what changes it: all that `Vault` needs of the stack it shares with the Item windows. */
 export interface VaultState extends VaultWindow {

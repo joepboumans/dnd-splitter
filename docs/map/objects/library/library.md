@@ -30,7 +30,7 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
   `takeInProject` and `resolveClashes` (Project intake), `sheetSpellQuestions` and `settleSheetSpells` (an imported sheet's spells, #488), images, Condition Icons and Marker Textures.
 - Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`. The DM
   picks it in the Vault window's Import and export (`LibraryFolder`, `src/renderer/src/dm/LibraryTransfer.tsx`) or on the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx:8`),
-  which also opens it (`dm:open-folder`, `src/main/index.ts:872`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:467`), which first
+  which also opens it (`dm:open-folder`, `src/main/index.ts:884`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:475`), which first
   asks about unsaved edits in the Item windows with a Library item, a new one too.
 - In the DM View: `useLibrary` (`src/renderer/src/dm/useLibrary.ts`) holds it once for the Vault window and the Item windows, and
   `LibraryWindowBox` (`src/renderer/src/dm/LibraryWindow.tsx`) shows the card or the editor of an item of each kind (#398).
@@ -40,7 +40,7 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
   holds the filters in memory.
 
 Citations: `src/core/library.ts:16`, `:17`, `:120`, `:141`, `:555`, `:601`, `:861`; `src/main/libraryStore.ts:86`, `:93`,
-`:107`, `:218`, `:392`, `:430`, `:595`; `src/main/index.ts:646`, `:658`, `:678`, `:992`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
+`:107`, `:218`, `:392`, `:430`, `:595`; `src/main/index.ts:658`, `:670`, `:690`, `:1004`; `src/core/libraryMarkerTextures.ts:31`, `:41`.
 
 ## Connected to
 
@@ -58,7 +58,7 @@ Citations: `src/core/library.ts:16`, `:17`, `:120`, `:141`, `:555`, `:601`, `:86
   `src/core/library.test.ts`,
   `src/main/libraryStore.test.ts`.
 - **Does not hit:** placed Tokens, which keep their own Stat Block copies. It does reach open Projects through
-  Condition Icons and Marker Textures: the Library's win over the Project's (`useLibraryArt`, `src/main/index.ts:697`).
+  Condition Icons and Marker Textures: the Library's win over the Project's (`useLibraryArt`, `src/main/index.ts:709`).
 
 ## Surfaces
 

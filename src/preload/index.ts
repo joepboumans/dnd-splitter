@@ -89,6 +89,8 @@ const api: DndSplitterApi = {
   onPlayerModel: (listener) => subscribe(IPC.playerModel, listener),
   onTheme: (listener) => subscribe(IPC.theme, listener),
   ready: () => ipcRenderer.send(IPC.ready),
+  setUnsaved: (unsaved) => ipcRenderer.send(IPC.unsaved, unsaved),
+  onAskToLeave: (listener) => subscribe(IPC.askToLeave, listener),
 }
 
 contextBridge.exposeInMainWorld('dndSplitter', api)
