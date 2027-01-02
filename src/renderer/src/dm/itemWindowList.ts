@@ -5,7 +5,7 @@ import { libraryEntries } from '../../../core/libraryRefs'
 import { fileKind } from '../../../core/noteLinks'
 import { inTrash } from '../../../core/notePins'
 import type { Point, Rect } from '../../../core/types'
-import type { ItemKind } from '../../../core/windowArrangement'
+import type { BoardView, ItemKind } from '../../../core/windowArrangement'
 import { clampFloat } from '../../../shared/floatRect'
 import type { Room, Size } from './freeArea'
 import { boardSpot, freeSpot } from './freeSpot'
@@ -77,6 +77,10 @@ export interface ItemWindow {
   heading?: NoteTarget
   /** It came to the front without taking the focus, which stays on the row of the Notes tree the DM clicked, or where it was when the window came back with its Project (#401). */
   quiet?: boolean
+  /** Where a Story Board is moved and zoomed to; none until it is drawn. */
+  view?: BoardView
+  /** It fills the DM View, a Story Board only (#530); `at` and `size` are those of the window it goes back to. */
+  full?: boolean
 }
 
 /**
@@ -91,6 +95,10 @@ const toFront = (ws: ItemWindow[], id: number, othersZ: number, to: Partial<Item
 const isBoardPath = (path: string | null) => path !== null && fileKind(path) === 'Story Board'
 /** Whether window `w` shows a Story Board (#524): always kept open, as it is no Note to read and go on from. */
 export const isBoardWindow = (w: Pick<ItemWindow, 'item' | 'history'>) => !w.item && isBoardPath(currentNote(w.history))
+/** The Story Board that fills the DM View; of several the one last used, which covers the others. */
+export const coveringBoard = (ws: readonly ItemWindow[]): ItemWindow | undefined => ws.filter((w) => w.full).sort((a, b) => b.z - a.z)[0]
+/** Where window `w` is drawn in the stack: in full screen under all the others and the Vault, whatever was used last. */
+export const drawnZ = (w: ItemWindow) => (w.full ? w.z - 1_000_000 : w.z)
 /** The least window `w` can be used at. */
 export const leastOf = (w: ItemWindow) => (isBoardWindow(w) ? BOARD_WINDOW_LEAST : ITEM_WINDOW_LEAST)
 
@@ -130,14 +138,16 @@ export interface OpenHow {
   unsaved?: ReadonlySet<number>
   /** The highest place in the stack of the Vault and the windows that wait (`topZ`); the opened window goes above it. */
   othersZ: number
+  /** The Story Boards that are closed, as they were left (`Floating.closed`): one of them opens there again. */
+  closed?: readonly ItemWindow[]
 }
 
 /**
  * Opens an item (#394). One window per item: one already open comes to the front, and stays kept or not unless `keep`. Else
  * the item replaces the Reading window's, at its place and size, and a Note there goes on from the Notes read before it (Back). With `keep`, or without a Reading window, it opens in a new window
- * in a free spot; a Reading window with unsaved edits stays as it is, kept open from then on. A Story Board's window is always kept open, and large (`boardSpot`).
+ * in a free spot; a Reading window with unsaved edits stays as it is, kept open from then on. A Story Board's window is always kept open, and large (`boardSpot`) or as it was left.
  */
-export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep: asked = false, target, quiet = false, unsaved, othersZ }: OpenHow): ItemWindow[] {
+export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, keep: asked = false, target, quiet = false, unsaved, othersZ, closed }: OpenHow): ItemWindow[] {
   const board = 'path' in what && isBoardPath(what.path)
   const keep = asked || board
   const scroll = target && { heading: target }
@@ -145,7 +155,8 @@ export function openItemWindow(ws: ItemWindow[], what: OpenItem, { room, from, k
   if (open) return toFront(ws, open.id, othersZ, { ...scroll, quiet, kept: open.kept || keep })
   const reading = keep ? undefined : ws.find((w) => !w.kept)
   const replaced = reading && !unsaved?.has(reading.id) ? reading : undefined
-  const place = replaced ? { at: replaced.at, size: replaced.size } : placed(board ? boardSpot(room, BOARD_WINDOW_LEAST) : freeSpot(room, ws.map((w) => drawnBox(w, room)), from))
+  const left = closed?.find((w) => shows(w, what))
+  const place = left ? { at: left.at, size: left.size, view: left.view } : replaced ? { at: replaced.at, size: replaced.size } : placed(board ? boardSpot(room, BOARD_WINDOW_LEAST) : freeSpot(room, ws.map((w) => drawnBox(w, room)), from))
   const opened: ItemWindow = {
     // A replaced window's successor is a new one, so nothing of the last item (its scroll, its Edit) stays in it.
     id: Math.max(0, ...ws.map((w) => w.id)) + 1,
@@ -166,12 +177,22 @@ export const keepItemWindow = (ws: ItemWindow[], id: number): ItemWindow[] => ch
 /** The Keep open button: keeps the Reading window; a kept window becomes the Reading window, and the one there was is kept. */
 export const toggleKept = (ws: ItemWindow[], id: number): ItemWindow[] => ws.map((w) => (w.id === id ? { ...w, kept: !w.kept } : w.kept ? w : { ...w, kept: true }))
 
-/** What Esc closes: the window with the focus (`inside`), kept open or not; from the Map or the Vault (null) the Reading window, then an open Vault. */
+/**
+ * What Esc closes: the window with the focus (`inside`), kept open or not; from the Map or the Vault (null) the Reading window, then an
+ * open Vault, then the Story Board they lay over. That or any other in full screen only goes back to its window.
+ */
 export const closedByEsc = (ws: ItemWindow[], inside: number | null, vaultOpen = false): number | 'vault' | null =>
-  ws.find((w) => (inside === null ? !w.kept : w.id === inside))?.id ?? (inside === null && vaultOpen ? 'vault' : null)
+  inside !== null ? (ws.find((w) => w.id === inside)?.id ?? null) : (ws.find((w) => !w.kept)?.id ?? (vaultOpen ? 'vault' : (coveringBoard(ws)?.id ?? null)))
 
 /** The DM moved or resized window `id`. */
 export const placeItemWindow = (ws: ItemWindow[], id: number, at: Point, size: Size): ItemWindow[] => change(ws, id, { at, size })
+
+/** The DM moved or zoomed the Story Board in window `id`. */
+export const viewBoard = (ws: ItemWindow[], id: number, view: BoardView): ItemWindow[] =>
+  ws.some((w) => w.id === id && JSON.stringify(w.view) !== JSON.stringify(view)) ? change(ws, id, { view }) : ws
+
+/** The Story Board in window `id` fills the DM View, or goes back to its window. */
+export const toggleFullScreen = (ws: ItemWindow[], id: number): ItemWindow[] => ws.map((w) => (w.id === id ? { ...w, full: !w.full } : w))
 
 /**
  * Where a step (a link followed, Back, Forward) takes window `win`: Back and Forward go past the Notes other windows show.

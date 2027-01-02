@@ -15,10 +15,10 @@ import {
   closedByEsc,
   isBoardWindow,
   lastUsedNote,
-  moveInItemWindows,
   openItemWindow,
   stepItemWindow,
   stepOf,
+  toggleFullScreen,
   unsavedItem,
   type ItemWindow,
   type NoteTarget,
@@ -27,7 +27,7 @@ import {
 } from './itemWindowList'
 import { freeAreaNow, roomNow } from './freeArea'
 import { closeLinkPreview } from './noteEmbeds'
-import { NO_FLOATING, stackTop, type Floating } from './savedWindows'
+import { NO_FLOATING, stackTop, withMoved, withWindows, type Floating } from './savedWindows'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { dirOf, nameOf } from './noteFiles'
@@ -69,13 +69,9 @@ const unsavedIn = (edited: ItemWindow[]) => {
 export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (message: string) => void) {
   const [floating, setFloating] = useState(NO_FLOATING)
   const { windows, vault } = floating
-  /** Changes the Item windows; `othersZ` is the highest place in the stack of the rest, the Vault or a window that waits (`topZ`). */
+  /** Changes the Item windows; `othersZ` is the highest place in the stack of the rest, the Vault or a window that waits (`topZ`), and `closed` the Story Boards that are closed. */
   const setWindows = useCallback(
-    (change: (ws: ItemWindow[], othersZ: number) => ItemWindow[]) =>
-      setFloating((now) => {
-        const windows = change(now.windows, stackTop({ ...now, windows: [] }))
-        return windows === now.windows ? now : { ...now, windows }
-      }),
+    (change: (ws: ItemWindow[], othersZ: number, closed: ItemWindow[]) => ItemWindow[]) => setFloating((now) => withWindows(now, change(now.windows, stackTop({ ...now, windows: [] }), now.closed))),
     [],
   )
   const changeVault = useCallback((to: Partial<VaultWindow>) => setFloating((now) => ({ ...now, vault: { ...now.vault, ...to } })), [])
@@ -142,10 +138,10 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (m
   const vaultOpen = useRef(vault.open)
   vaultOpen.current = vault.open
   /** Opens an item, in a window or, for a file of another kind (`fileKind`), in the computer's default app. */
-  const open = useCallback((what: OpenItem, { underVault, ...how }: Omit<OpenHow, 'unsaved' | 'room' | 'othersZ'> & { underVault?: boolean }) => {
+  const open = useCallback((what: OpenItem, { underVault, ...how }: Omit<OpenHow, 'unsaved' | 'room' | 'othersZ' | 'closed'> & { underVault?: boolean }) => {
     if ('path' in what && fileKind(what.path) === 'File') return void api.openNoteFile(what.path).then((r) => r.ok || onError(r.error))
     const [edited, room] = [new Set(unsaved.current.keys()), roomNow(underVault)]
-    setWindows((ws, othersZ) => openItemWindow(ws, what, { ...how, room, unsaved: edited, othersZ }))
+    setWindows((ws, othersZ, closed) => openItemWindow(ws, what, { ...how, room, unsaved: edited, othersZ, closed }))
   }, [setWindows, onError])
   /** Opens an item from a row of the Vault, which folds first where the DM View is small (#400): drawn so before the room is measured, the item goes right under its bar. */
   const openFromVault = useCallback(
@@ -180,13 +176,14 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (m
   /** A Note or folder moved from `from` to `to`, or was deleted (`to` in `.trash`). */
   const noteMoved = useCallback(
     (from: string, to: string) => {
-      setWindows((ws) => moveInItemWindows(ws, from, to))
+      setFloating((now) => withMoved(now, from, to))
       setMoves((n) => n + 1)
     },
-    [setWindows],
+    [],
   )
   /** Whether a window with a Library item has unsaved edits. */
   const libraryUnsaved = useCallback(() => windowsRef.current.some((w) => w.item && unsaved.current.has(w.id)), [])
+  const fullScreen = useCallback((id: number) => setWindows((ws) => toggleFullScreen(ws, id)), [setWindows])
   /** Whether Esc on the Map has a window to close, the Vault included. */
   const escCloses = useCallback(() => closedByEsc(windowsRef.current, null, vaultOpen.current) !== null, [])
   /** Esc inside window `inside`, or on the Map or in the Vault (null). */
@@ -194,9 +191,10 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (m
     (inside: number | null) => {
       const id = closedByEsc(windowsRef.current, inside, vaultOpen.current)
       if (id === 'vault') changeVault({ open: false })
+      else if (id !== null && windowsRef.current.find((w) => w.id === id)?.full) fullScreen(id)
       else if (id !== null) void close(id)
     },
-    [close, changeVault],
+    [close, changeVault, fullScreen],
   )
   /** Follows a link in window `id`, or goes Back or Forward, asking first about its unsaved edits unless another window shows that Note. */
   const step = useCallback(
@@ -211,7 +209,7 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (m
     [ask, setWindows],
   )
   const vaultState = useMemo<VaultState>(() => ({ ...vault, change: changeVault, toFront: vaultToFront, toggle: toggleVault, openItem: openFromVault }), [vault, changeVault, vaultToFront, toggleVault, openFromVault])
-  return { floating, setFloating, windows, setWindows, unsaved: unsaved.current, leave, leaveApp, holdClosing, leaveNotesFor, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
+  return { floating, setFloating, windows, setWindows, unsaved: unsaved.current, leave, leaveApp, holdClosing, leaveNotesFor, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, fullScreen, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
 }
 /** The Vault window as it is now, and what changes it: all that `Vault` needs of the stack it shares with the Item windows. */
 export interface VaultState extends VaultWindow {
