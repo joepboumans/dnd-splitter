@@ -227,11 +227,11 @@ describe('a Story Board that can’t be saved', () => {
     expect(await board.save()).toBe(false)
     expect(board.now).toMatchObject({ unsaved: true })
     expect(disk.writes).toEqual([])
+    expect(new Set(told)).toEqual(new Set(['Act 1 could not be saved: its file is damaged. Your changes stay here and are tried again with the next one.']))
     board.file((disk.text = BOARD))
     expect(board.now).toMatchObject({ file: 'whole' })
     expect(await board.save()).toBe(true)
     expect(places(disk.text)).toEqual({ salt: 40, gaol: 200 })
-    expect(told).toEqual([])
   })
 
   it('never writes over a file it only then finds damaged', async () => {
@@ -255,7 +255,7 @@ describe('a Story Board that can’t be saved', () => {
     board.file(null)
     expect(board.now).toMatchObject({ file: 'gone', unsaved: true })
     expect(await board.save()).toBe(false)
-    expect(told.length).toBe(1)
+    expect(told.at(-1)).toBe('Act 1 could not be saved: its file is not in the Notes folder any more. Your changes stay here and are tried again with the next one.')
     board.file((disk.text = left))
     expect(await board.save()).toBe(true)
     board.undo()

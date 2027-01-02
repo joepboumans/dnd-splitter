@@ -434,7 +434,7 @@ export function App() {
     [],
   )
   const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]), setError)
-  const { leave: leaveItemWindows, leaveNotesFor, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
+  const { leave: leaveItemWindows, leaveApp, leaveNotesFor, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
   const { toggle: toggleVault, openItem: openFromVault } = vault
   /**
    * Switches Project with `action`, first asking about unsaved edits in the Item windows (#139), which would otherwise be
@@ -1160,7 +1160,7 @@ export function App() {
             <StatBlockDrop view={mapView} statBlock={dragged} calibration={model.calibration} onDrop={(at, offGrid) => void withTokenImage(dragged).then((placing) => dispatch(placeTokenCommand(placing, at, offGrid)))} />
           )}
         </div>
-        <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} shelf={shelf} pcs={model?.pcs ?? []} ask={ask} onError={setError} onFilesAdded={(paths) => paths.forEach((path) => notesUndo.remember(addedStep(path)))} headerActions={handoutActions} faded={windowsFade}>
+        <ItemWindows state={itemWindows} folder={notesFolder} notes={notesList} shelf={shelf} pcs={model?.pcs ?? []} ask={ask} onError={setError} onFilesAdded={(paths) => paths.forEach((path) => notesUndo.remember(addedStep(path)))} headerActions={handoutActions} faded={windowsFade} dropped={draggedNote}>
           {vault.open && <Vault vault={vault} entries={libraryRefs.entries} shelf={shelf} notes={vaultNotes} filters={vaultFilters} onFiltersChange={setVaultFilters} recentSpells={model?.recentSpells ?? []} casterName={casterName} placingId={placing?.statBlock.id ?? null} onPlace={placeEntry} onDrag={setDraggedId} onReload={() => void reloadLibrary()} onChooseFolder={() => void chooseLibraryFolder()} />}
         </ItemWindows>
         <div className="frame">
@@ -1392,7 +1392,7 @@ export function App() {
       {status?.updateReady && (
         <div className="update-notice" role="status">
           Update ready: restart to install
-          <button onClick={() => void api.restartToInstall()} title={`Quit, install version ${status.updateReady} and open the app again`}>
+          <button onClick={async () => void ((await leaveApp()) && api.restartToInstall())} title={`Quit, install version ${status.updateReady} and open the app again`}>
             Restart now
           </button>
         </div>

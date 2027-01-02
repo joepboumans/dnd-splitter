@@ -1196,6 +1196,11 @@ app.whenReady().then(() => {
 })
 
 app.on('before-quit', (event) => {
+  // The DM View closes first, and quits the app again once it has: it stays while a Story Board can't be saved and the DM chooses so (#525).
+  if (dmWindow) {
+    event.preventDefault()
+    return dmWindow.close()
+  }
   quitting = true
   autosaver.flush()
   if (!runningImport && !waitingImport) return

@@ -87,11 +87,15 @@ export class BoardChanges {
     this.show(this.shown, file)
   }
 
+  /** Something is not written yet. */
+  get pending() {
+    return this.shown?.text !== this.saved?.text
+  }
+
   private show(step: Step | undefined, file = this.now.file) {
     this.shown = step
-    const left = step?.text !== this.saved?.text
-    this.put({ text: step?.text, file, unsaved: left && this.now.unsaved, versions: this.versions })
-    if (left) void this.save()
+    this.put({ text: step?.text, file, unsaved: this.pending && this.now.unsaved, versions: this.versions })
+    if (this.pending) void this.save()
   }
 
   private put(to: Partial<BoardNow>) {
@@ -102,20 +106,18 @@ export class BoardChanges {
   }
 
   private async saveAll(): Promise<boolean> {
-    while (this.shown?.text !== this.saved?.text) {
-      if (this.now.file !== 'whole') return this.failed()
+    while (this.pending) {
+      if (this.now.file !== 'whole') return this.failed(this.now.file === 'damaged' ? 'its file is damaged' : 'its file is not in the Notes folder any more')
       const step = (this.writing = this.shown!)
       const r = await this.write(this.path, step.text, this.saved!.text)
-      if (!r.ok) {
-        this.tell(`${shownName(this.path)} could not be saved: ${r.error}. Your changes stay here and are tried again with the next one.`)
-        return this.failed()
-      }
+      if (!r.ok) return this.failed(r.error)
       this.file(r.value ?? step.text)
     }
     return true
   }
 
-  private failed() {
+  private failed(why: string) {
+    this.tell(`${shownName(this.path)} could not be saved: ${why}. Your changes stay here and are tried again with the next one.`)
     this.put({ unsaved: true })
     return false
   }

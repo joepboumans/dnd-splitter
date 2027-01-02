@@ -1,10 +1,15 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, type MutableRefObject } from 'react'
 import type { OpenHow } from '../itemWindowList'
+import type { BoardChanges } from './boardChanges'
 import type { BoardFiles } from './boardFiles'
 
 /** What the cards of a board need of its window. */
 export interface BoardHost {
   files: BoardFiles
+  /** Changes the board, and its file. */
+  changes: BoardChanges
+  /** The card that takes the keyboard once it is drawn. */
+  focusOn: MutableRefObject<string | null>
   /** The board's own path. */
   path: string
   /** Every file in the Notes folder. */

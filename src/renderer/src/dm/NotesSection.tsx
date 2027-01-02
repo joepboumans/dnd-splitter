@@ -16,8 +16,14 @@ import { NoMatch, ShowMore } from './VaultFound'
 /** How deep a row is in the tree, for the room and the guide lines before it (styles.css). */
 const atDepth = (depth: number) => ({ '--depth': depth }) as CSSProperties
 
-/** The inline name field in the tree: a new Note or folder in `parent`, or a new name for `path`. */
-type Naming = { kind: 'note' | 'folder'; parent: string } | { kind: 'rename'; path: string } | null
+/** What the tree can make, and what its name field then asks for. */
+const NEW_NAMES = { note: 'New Note name', board: 'New Story Board name', folder: 'New folder name' }
+type NewKind = keyof typeof NEW_NAMES
+/** The inline name field in the tree: something new in `parent`, or a new name for `path`. */
+type Naming = { kind: NewKind; parent: string } | { kind: 'rename'; path: string } | null
+
+/** Of a rename or move. */
+const UPDATES = 'Links to it in other Notes and Story Boards are updated'
 
 /** The least a menu keeps from the app window's edges (px). */
 const MENU_GAP = 4
@@ -26,11 +32,11 @@ const MENU_GAP = 4
 function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion, onOpenInObsidian, onRename, onFixName, onMove, onDelete, onClose }: {
   at: { x: number; y: number }
   path: string | null
-  /** The folder New Note here makes the Note in, for the hint. */
+  /** The folder New Note here and the like make it in, for the hint. */
   where: string
   /** It is a file in an Obsidian vault. */
   obsidian: boolean
-  onNew: (kind: 'note' | 'folder') => void
+  onNew: (kind: NewKind) => void
   onAddFiles: () => void
   onImportNotion: () => void
   onOpenInObsidian: () => void
@@ -61,6 +67,7 @@ function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion
   return createPortal(
     <div className="token-menu" ref={ref} role="menu" aria-label="Notes tree menu" onMouseDown={(e) => e.preventDefault()}>
       {item('New Note here', () => onNew('note'), false, `In ${where || 'the Notes folder'}`)}
+      {item('New Story Board here', () => onNew('board'), false, `In ${where || 'the Notes folder'}`)}
       {item('New folder here', () => onNew('folder'), false, `In ${where || 'the Notes folder'}`)}
       {item('Add files here…', onAddFiles, false, `Pick files on the computer to copy into ${where || 'the Notes folder'}`)}
       {item('Import from Notion…', onImportNotion, false, 'Copy the pages of a Notion export into a folder in the Notes folder, or update them')}
@@ -68,9 +75,9 @@ function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion
         <>
           <hr />
           {obsidian && item('Open in Obsidian', onOpenInObsidian)}
-          {item('Rename', onRename, false, 'F2. Links to it in other Notes are updated')}
-          {safe !== nameOf(path) && item('Rename to fix links', onFixName, false, `Renames it to ${safe}: links can't hold [ ] # ^ |. Links to it in other Notes are updated`)}
-          {item('Move to…', onMove, false, 'Pick a folder. Links to it in other Notes are updated')}
+          {item('Rename', onRename, false, `F2. ${UPDATES}`)}
+          {safe !== nameOf(path) && item('Rename to fix links', onFixName, false, `Renames it to ${safe}: links can't hold [ ] # ^ |. ${UPDATES}`)}
+          {item('Move to…', onMove, false, `Pick a folder. ${UPDATES}`)}
           <hr />
           {item('Delete', onDelete, true, 'Del. Moves it to .trash in the Notes folder; Ctrl+Z in the tree brings it back')}
         </>
@@ -111,7 +118,7 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
           </li>
         ))}
       </ul>
-      <p className="muted small">Links to it in other Notes are updated. Enter moves, Esc cancels.</p>
+      <p className="muted small">{UPDATES}. Enter moves, Esc cancels.</p>
     </Dialog>,
     document.body,
   )
@@ -185,7 +192,7 @@ export const NotesSection = memo(function NotesSection({ hidden, ...props }: Not
 })
 
 /**
- * The Notes folder's file tree (#308), like an editor's explorer: a right-click menu, New Note named in place, drag and drop
+ * The Notes folder's file tree (#308), like an editor's explorer: a right-click menu, New Note and New Story Board named in place, drag and drop
  * onto folders (files from the computer too, #326) and of Notes onto the Map, Move to…, F2 and Del, and Undo (Ctrl+Z in the
  * tree) for create, rename, move and delete. Delete moves to `.trash` in the Notes folder, after asking. While the DM
  * searches (#397) it lists what is found instead, each with its folder, with the same actions.
@@ -222,7 +229,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
   const deepest = useMemo(() => Math.max(1, ...(entries ?? []).map((e) => depthOf(e.path))), [entries])
   const isFolder = (path: string) => folders.includes(path)
   const target = picked ?? current
-  /** The folder a new Note goes in: the picked folder, or the folder of the picked or open Note. */
+  /** The folder a new Note or Story Board goes in: the picked folder, or the folder of the picked or open Note. */
   const folderFor = (path: string | null) => (path === null ? '' : dropFolder({ path, folder: isFolder(path) }))
 
   const check = <T,>(r: NotesResponse<T>): r is { ok: true; value: T } => {
@@ -237,7 +244,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
     return () => clearTimeout(timer)
   }, [dropTarget, collapsed])
 
-  function startNew(kind: 'note' | 'folder', parent: string) {
+  function startNew(kind: NewKind, parent: string) {
     // Named in its place in the tree, where a search would not show it.
     search?.onEnd()
     setCollapsed((c) => new Set([...c].filter((f) => parent !== f && !parent.startsWith(`${f}/`))))
@@ -301,8 +308,10 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
     const name = value.trim()
     if (!n || !name) return
     if (/[\\/]/.test(name)) return onError('A name cannot have / or \\ in it; use Move to… to put it in another folder')
-    if (n.kind === 'note') {
-      const path = joinPath(n.parent, /\.md$/i.test(name) ? name : `${name}.md`)
+    if (n.kind === 'note' || n.kind === 'board') {
+      const ending = n.kind === 'note' ? '.md' : '.canvas'
+      // An empty file is an empty Story Board too, as Obsidian makes them.
+      const path = joinPath(n.parent, name.toLowerCase().endsWith(ending) ? name : name + ending)
       if (!check(await api.createNote(path))) return
       await refresh()
       setPicked(path)
@@ -401,7 +410,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
   const showsAll = search !== null && allOf === search.query
   const listed = search ? (showsAll ? search.hits : search.hits.slice(0, search.short)) : (entries ?? [])
   const folded = (path: string) => !search && [...collapsed].some((c) => path.startsWith(`${c}/`))
-  const newLabel = naming?.kind === 'folder' ? 'New folder name' : 'New Note name'
+  const newLabel = naming && naming.kind !== 'rename' ? NEW_NAMES[naming.kind] : ''
   const rows: ReactElement[] = []
   if (naming && naming.kind !== 'rename' && naming.parent === '') rows.push(nameField('', 0, newLabel))
   for (const e of listed) {
@@ -516,6 +525,9 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
         </span>
         <button className="icon" aria-label="New Note" title={`New Note\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('note', folderFor(target))}>
           <FilePlusIcon size={16} />
+        </button>
+        <button className="icon" aria-label="New Story Board" title={`New Story Board\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('board', folderFor(target))}>
+          <GraphIcon size={16} />
         </button>
         <button className="icon" aria-label="New folder" title={`New folder\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('folder', folderFor(target))}>
           <FolderPlusIcon size={16} />
