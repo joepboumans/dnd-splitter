@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, cutOff, inside, onTopAt, right, themeColour, windowBox, type Box } from './boxes'
-import { closeVault, noteWindow } from './dmPanels'
+import { closeVault, noteWindow, redoButton, undoButton } from './dmPanels'
 import { boardCard, boardFrame, boardWindow, canvas, noteCard, openBoard, pressToMove, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, textCard, typedText, webCard, withBoards, zoomTo } from './storyBoards'
 
 // The right-click menus of a Story Board (#527): of an empty spot and of its cards. What the tools ask is in storyBoardTools.spec.ts.
@@ -497,4 +497,29 @@ test('the menu of the card the DM types in leaves the typing as it is, and what 
     await expect(editor).toHaveCount(0)
     await expect(boardCard(win, 'Text')).toHaveCount(0)
     await expect.poll(() => fileOf(folder, KINDS)).toBe(board)
+  }))
+
+test('a question that comes over a menu gives the keyboard back to the board, not to the Map (#527)', () =>
+  withBoards(SALT_ROAD_NOTES, BIG, async (dm, folder) => {
+    await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] }))
+    const win = await openBoard(dm, SALT_ROAD)
+    await closeVault(dm)
+    await pickCard(dm, boardCard(win, 'Lamp Keepers'))
+    await dm.keyboard.press('Enter')
+    await expect(typedText(win)).toBeFocused()
+    await dm.keyboard.type('Mine. ')
+    writeFileSync(join(folder, 'Story/Lamp Keepers.md'), 'Theirs.\n')
+    // The press ends the typing, and what another app wrote is asked about once the menu is there.
+    await rightClick(dm, await emptySpot(win))
+    const question = dm.getByRole('alertdialog')
+    await expect(question).toBeVisible()
+    await expect(spotMenu(dm)).toHaveCount(0)
+    await expect(question.getByRole('button', { name: 'Save over them' })).toBeFocused()
+    await dm.keyboard.press('Escape')
+    await expect(question).toHaveCount(0)
+    await expect(win).toBeFocused()
+    await expect(typedText(win)).toContainText('Mine.')
+    await dm.keyboard.press('Control+z')
+    await expect(undoButton(dm)).toBeEnabled()
+    await expect(redoButton(dm)).toBeDisabled()
   }))

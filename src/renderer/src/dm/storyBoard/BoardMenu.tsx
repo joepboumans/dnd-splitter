@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useCloseUnder } from '../dialogs'
 import { useCloseOutside, useMenuAt } from '../MoveToMap'
@@ -14,8 +14,16 @@ export function BoardMenu({ menu, onClose, giveKeyboard }: { menu: OpenMenu; onC
   // Its corner is a little before the mouse, or a double-click would close it: the second press would be beside it.
   useMenuAt(ref, { x: at.x - 4, y: at.y - 4 })
   useCloseOutside(ref, onClose)
-  useCloseUnder(onClose)
   const before = useRef<Element | null>(null)
+  const giveBack = useCallback(() => {
+    ;(before.current as HTMLElement).focus({ preventScroll: true })
+    giveKeyboard()
+  }, [giveKeyboard])
+  useCloseUnder(() => {
+    // A question gives the keyboard back to what has it as it comes: not to this, which is gone by then.
+    if (document.querySelector('[role=alertdialog]')) giveBack()
+    onClose()
+  })
   useLayoutEffect(() => {
     before.current ??= document.activeElement
     ;(ref.current!.querySelector<HTMLElement>(byKeys ? USED : 'input') ?? ref.current!).focus({ preventScroll: true })
@@ -23,11 +31,9 @@ export function BoardMenu({ menu, onClose, giveKeyboard }: { menu: OpenMenu; onC
   useEffect(
     () => () => {
       // A press elsewhere, or what was chosen here, has taken it along.
-      if (document.activeElement !== document.body) return
-      ;(before.current as HTMLElement).focus({ preventScroll: true })
-      giveKeyboard()
+      if (document.activeElement === document.body) giveBack()
     },
-    [giveKeyboard],
+    [giveBack],
   )
   return createPortal(
     <div
