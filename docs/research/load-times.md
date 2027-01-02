@@ -213,6 +213,21 @@ the app's windows come and go. `--hidden` starts it on a screen nobody sees, as 
 - The app tells the times itself, in the file that `DND_SPLITTER_TIMES` names, and only when that is set. So an AppImage of version 1.5.0 or older can't
   be measured.
 
+### On the owner's laptop (#509)
+
+Measured by the owner on 2027-01-02 at `bbd0701b` on the Ubuntu laptop below, with a 19 MB Project (a Map of 5504×3072). Median, and the range:
+
+| | Until the Map shows | From Show until the Table View window is visible |
+|---|---|---|
+| `npm start`, nothing changed (5 starts) | 1.53 s (1.50 to 1.91) | 0.64 s (0.62 to 0.79) |
+| `npm run dev` (4 of 5 starts) | 4.37 s (4.04 to 4.48) | 0.80 s (0.76 to 1.08) |
+
+- The 4.2 s of `npm run dev` above left out npm's own start, which is in these times. npm took some 0.4 s on a Windows PC's WSL; on the laptop
+  it was not measured.
+- **The fifth `npm run dev` never drew its Map.** A crash that looks the same was found in WSL, in 19 of 31 starts: React mounts the DM View twice in
+  development, and the first view's Pixi, when it started after the second's, emptied the pools both share as it was destroyed. Since #513
+  the second view draws soon enough for that to matter. A build mounts the view once, so `npm start` and the released app can't have it.
+
 ## How it was measured
 
 - Ubuntu laptop (i7-11800H, Intel UHD graphics, NVMe), on a hidden 1920×1080 GNOME session drawing on the real GPU.

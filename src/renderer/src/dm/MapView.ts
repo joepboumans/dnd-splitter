@@ -245,7 +245,9 @@ export class MapView {
     })
     await fonts
     if (this.destroyed) {
-      this.app.destroy(true)
+      // Not `destroy(true)`: that also empties the pools all Pixi apps of the page share. In development the view that took this one's
+      // place can be drawing by now, and it would crash on them.
+      this.app.destroy()
       return
     }
     this.host.appendChild(this.app.canvas)
