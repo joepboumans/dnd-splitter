@@ -103,6 +103,8 @@ test('the Unsent Changes can be read in full by pointing at their count or with 
   withApp(async (app, dm) => {
     await openMap(app, dm)
     await showTableViewWindow(dm)
+    // It appears once it has drawn (#514), over the DM View, and takes the pointer off the count when that is pointed at already.
+    await windowFor(app, 'player.html')
     await sendBox(dm).getByRole('button', { name: 'Send to table' }).click()
     await expect(unsent(dm)).toHaveText('Players see everything')
     await everythingUnsent(dm)

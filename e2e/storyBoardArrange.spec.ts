@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { bottom, box, right, themeColour, type Box } from './boxes'
 import { closeVault, helpDialog, noteWindow, openNotes, sendBox, toolButton, undoButton, vaultRow, vaultWindow } from './dmPanels'
+import { showTableViewWindow } from './electronApp'
 import { dragEntry } from './notesFolder'
 import { boardCard, boardFrame, boardLine, boardWindow, canvas, line, noteCard, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, withBoards, zoomOf } from './storyBoards'
 
@@ -351,7 +352,7 @@ test('a key pressed in a Story Board never reaches the Map, but those that open 
     // Something to Send, and a step to undo.
     await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] }))
     await expect(undoButton(dm)).toBeEnabled()
-    await sendBox(dm).getByRole('button', { name: 'Show Table View' }).click()
+    await showTableViewWindow(dm)
     const unsent = sendBox(dm).getByRole('button', { name: 'Send to table' })
     await expect(unsent).toBeVisible()
     const win = await openBoard(dm, SALT_ROAD)

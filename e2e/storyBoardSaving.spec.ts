@@ -404,3 +404,31 @@ test('Restart now asks about a change that can’t be saved, once (#525)', () =>
     await question(dm).getByRole('button', { name: 'Leave without saving' }).click()
     await ended
   }))
+
+for (const switching of [false, true])
+  test(`the Table View window${switching ? ', also while it switches,' : ''} stays while the DM is asked about a change that can’t be saved, and goes with the app (#515, #525)`, () =>
+    withUnsaved(async (dm, app) => {
+      const tableViews = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('player.html')).map((w) => w.isVisible()).sort())
+      // Fullscreen: nobody can close it by itself.
+      await dm.evaluate((id) => window.dndSplitter.chooseTableDisplay(id), await app.evaluate(({ screen }) => screen.getPrimaryDisplay().id))
+      await dm.evaluate(() => window.dndSplitter.showTableViewWindow())
+      await expect.poll(tableViews).toEqual([true])
+      if (switching) {
+        // The Windowed one never says that it has drawn, so for seconds players keep the other.
+        await app.evaluate(({ ipcMain }, channel) => {
+          ipcMain.removeHandler(channel)
+          ipcMain.handle(channel, () => new Promise(() => {}))
+        }, IPC.playerModelDrawn)
+        await dm.evaluate(() => window.dndSplitter.chooseTableDisplay(null))
+        await expect.poll(tableViews).toEqual([false, true])
+      }
+
+      await quit(app)
+      await question(dm).getByRole('button', { name: 'Cancel' }).click()
+      await expect(question(dm)).toHaveCount(0)
+      expect(await tableViews()).toContain(true)
+      const ended = closed(app)
+      await quit(app)
+      await question(dm).getByRole('button', { name: 'Leave without saving' }).click()
+      await ended
+    }))
