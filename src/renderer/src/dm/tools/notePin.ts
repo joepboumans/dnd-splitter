@@ -1,4 +1,4 @@
-// Pin on Map (#399): puts a Note Pin of the Note or image picked in the Vault where the DM clicks, once.
+// Pin on Map (#399): puts a Note Pin of the Note, image or Story Board picked in the Vault where the DM clicks, once.
 import { noteName } from '../../../../core/notePins'
 import { emptyPreview, run, type MapTool, type PointerInput, type ToolContext } from './context'
 

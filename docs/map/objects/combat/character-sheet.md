@@ -101,8 +101,8 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
   Without `actionLines` it asks for a Re-import, as the Combat options do (`ReimportNotice`).
   The window (`SheetItem` in `itemWindowList.ts`, `SheetWindowBox` in `ItemWindows.tsx`) holds only the PC's id and draws the PC there is
   now; `closeGoneSheets` closes it once the PC or its sheet is gone.
-  It is saved with the Project by that id and comes back with the other windows (#401; `src/core/windowArrangement.ts:21`,
-  `src/renderer/src/dm/savedWindows.ts:46`, `:77`).
+  It is saved with the Project by that id and comes back with the other windows (#401; `src/core/windowArrangement.ts:22`,
+  `src/renderer/src/dm/savedWindows.ts:63`, `:99`).
 - Spells are in both by name only, in columns, so that a long list reads well (`SpellNames`). A click on a name opens the spell under the row it is in, one at a time,
   only to read; the names after it still fill that row (`grid-auto-flow: dense`). `useOpenSpell` holds which, for each place that shows the sheet. Esc closes it: in the Details by
   `usePopoverEscape`, in the window by its `onEsc`, before the window. In `CanPrepare` the tick is a button of its own before the name.
@@ -111,10 +111,10 @@ may name a path: `importCharacterSheet` is a main-only Command. Best effort: wha
 
 Citations: `src/core/characterSheet.ts:90`, `:101`, `:108`, `:189`, `:202`, `:205`, `:211`, `:221`, `:247`, `:255`, `:260`, `:268`; `src/core/combatOptions.ts:61`, `:103`, `:108`, `:122`, `:131`, `:145`, `:159`, `:169`;
 `src/core/sheetTracking.ts:8`, `:52`, `:62`, `:83`, `:99`, `:107`, `:114`, `:131`, `:145`; `src/core/types.ts:164`;
-`src/core/session/combat.ts:282`, `:288`, `:293`, `:298`, `:303`, `:308`, `:765`; `src/core/session/index.ts:609`; `src/main/characterSheetFiles.ts:13`, `:19`, `:44`,
+`src/core/session/combat.ts:282`, `:288`, `:293`, `:298`, `:303`, `:308`, `:765`; `src/core/session/index.ts:610`; `src/main/characterSheetFiles.ts:13`, `:19`, `:44`,
 `:51`, `:59`, `:64`; `src/main/characterSheetReader.ts:9`, `:14`, `:162`, `:170`; `src/main/characterSheetSpells.ts:59`, `:96`, `:134`, `:185`, `:204`, `:317`;
 `src/main/characterSheetTooltips.ts:26`, `:101`;
-`src/main/index.ts:298`, `:956`; `src/renderer/src/dm/App.tsx:518`, `:1093`; `src/renderer/src/dm/Details.tsx:71`, `:241`;
+`src/main/index.ts:309`, `:989`; `src/renderer/src/dm/App.tsx:557`, `:1141`; `src/renderer/src/dm/Details.tsx:71`, `:241`;
 `src/core/characterSheet.ts:98`; `src/core/sheetSpellMatch.ts:8`, `:21`, `:37`, `:46`, `:65`; `src/core/pcSpells.ts:12`, `:46`; `src/core/spellAnswers.ts:16`, `:44`, `:50`;
 `src/core/sheetSpellIntake.ts:70`, `:164`, `:221`; `src/main/sheetSpellAsking.ts:27`; `src/renderer/src/dm/SheetSpellQuestions.tsx:21`; `src/renderer/src/dm/ResolveDuplicates.tsx:94`; `src/core/sheetSpellArea.ts:42`; `src/renderer/src/dm/spellSearch.ts:32`;
 `src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:21`; `src/renderer/src/dm/PcSpellDetails.tsx:19`; `src/renderer/src/dm/SpellNames.tsx:38`; `src/renderer/src/dm/useOpenSpell.ts:6`; `src/renderer/src/dm/RestButtons.tsx:12`.

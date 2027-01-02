@@ -33,8 +33,10 @@ export function useSavedWindows({ floating, setFloating, unsaved }: ItemWindowsS
 
   // Read for them afresh: the last list may be of another folder, and opening the Project may have added to the Library.
   const notesWait = floating.waiting.some((w) => !w.item)
+  const { closed } = floating
   useEffect(() => {
-    if (!notesWait) return
+    // Where the closed Story Boards were left goes with their files, so it is asked for them too.
+    if (!notesWait && !closed.length) return
     let current = true
     void api.listNotes().then((r) => {
       if (current && r.ok) setFloating((now) => bringBackNotes(now, r.value.filter((e) => !e.folder).map((e) => e.path)))
@@ -42,7 +44,7 @@ export function useSavedWindows({ floating, setFloating, unsaved }: ItemWindowsS
     return () => {
       current = false
     }
-  }, [notesWait, shown, notes, setFloating])
+  }, [notesWait, closed, shown, notes, setFloating])
   const itemsWait = floating.waiting.some((w) => w.item)
   useEffect(() => {
     if (!itemsWait) return

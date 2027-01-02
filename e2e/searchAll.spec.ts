@@ -24,7 +24,7 @@ test('Search all (#332): a hint until something is typed, readable rows of name,
       const options = box.getByRole('option')
 
       // Empty: only the hint.
-      await expect(box.getByText('Type to search Notes, Stat Blocks, Spells, Lair Actions and Conditions')).toBeVisible()
+      await expect(box.getByText('Type to search Notes, Story Boards, Stat Blocks, Spells, Lair Actions and Conditions')).toBeVisible()
       await expect(options).toHaveCount(0)
       if (shots) await box.screenshot({ path: `${shots}/search-empty.png` })
 

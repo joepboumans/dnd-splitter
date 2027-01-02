@@ -78,6 +78,21 @@ export async function windowFor(app: ElectronApplication, page: string): Promise
   return found
 }
 
+/** When the app has ended; to be asked before what ends it. */
+export const closed = (app: ElectronApplication) => new Promise<void>((done) => app.once('close', () => done()))
+
+/**
+ * Clicks the button that ends the app, and waits for that end. The app can be gone before it answers the click. An app that ends before the
+ * click was made did so unasked, and that still fails.
+ */
+export async function clickToEnd(app: ElectronApplication, button: Locator): Promise<void> {
+  const ended = closed(app)
+  await button.click().catch((error: Error) => {
+    if (!error.message.includes('performing click action')) throw error
+  })
+  await ended
+}
+
 /**
  * Asks main something, and once more when main lost its answer ("Resulting promise was garbage collected"). It does when it clears its memory
  * in the middle of a long stretch of work, as with large pictures. Only for what may be asked twice.

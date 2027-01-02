@@ -41,11 +41,26 @@ function splitHeading(target: string): { target: string; heading?: string } {
   return hash < 0 ? { target } : { target: target.slice(0, hash), heading: target.slice(hash + 1) }
 }
 
-/** Whether a file in the Notes folder is an image, by its extension. */
-export const isImagePath = (path: string): boolean => /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(path)
+/** What a file in the Notes folder opens as. A `File` is any other kind, which opens in the computer's default app. */
+export type FileKind = 'Note' | 'Image' | 'Story Board' | 'File'
 
-/** Whether a file in the Notes folder opens in the app and can be pinned; any other opens in the computer's default app. */
-export const isNoteOrImage = (path: string): boolean => /\.md$/i.test(path) || isImagePath(path)
+/** The one place that says what a file opens as, by its extension: everything that opens a file asks it. */
+export function fileKind(path: string): FileKind {
+  if (/\.md$/i.test(path)) return 'Note'
+  if (/\.canvas$/i.test(path)) return 'Story Board'
+  return /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(path) ? 'Image' : 'File'
+}
+
+export const isImagePath = (path: string): boolean => fileKind(path) === 'Image'
+
+/** Whether the Reading window shows it, and a Handout can: a Story Board has a window of its own and is never for players. */
+export const isNoteOrImage = (path: string): boolean => ['Note', 'Image'].includes(fileKind(path))
+
+/** The web page `text` is the address of, `http` or `https`; null for anything else, which the computer could open as a program. */
+export function webAddress(text: unknown): string | null {
+  const url = typeof text === 'string' && URL.canParse(text) ? new URL(text) : null
+  return url && /^https?:$/.test(url.protocol) ? url.href : null
+}
 
 export function parseLinks(markdown: string): NoteLink[] {
   const links: NoteLink[] = []
@@ -123,6 +138,20 @@ export function resolveLink(link: Pick<NoteLink, 'kind' | 'target'>, fromPath: s
   }
   return null
 }
+
+/** A Story Board's ending in a link, also with a stray space or bracket after it: `[[Plan.canvas ]]`, `[[[Plan.canvas]]]`. */
+const BOARD_ENDING = /\.canvas(?=[\s\]]*$)/i
+
+/** What a link is to: the kind of the file it leads to (`resolved`), or of the one it names when that is missing, a Note unless its ending says otherwise. */
+export function linkKind(link: Pick<NoteLink, 'target'>, resolved: string | null): FileKind {
+  if (resolved === null && BOARD_ENDING.test(link.target)) return 'Story Board'
+  const named = fileKind(resolved ?? link.target)
+  return resolved === null && named === 'File' ? 'Note' : named
+}
+
+/** The file a link names, as its text shows it: as written, but a Story Board without `.canvas`. */
+export const shownTarget = (link: Pick<NoteLink, 'target'>, resolved: string | null): string =>
+  linkKind(link, resolved) === 'Story Board' ? link.target.replace(BOARD_ENDING, '') : link.target
 
 /**
  * The Note at `fromPath` with its links rewritten after the files in `moves` (old path to new path) moved, including

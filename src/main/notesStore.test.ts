@@ -45,6 +45,28 @@ describe('the Notes folder', () => {
     expect(text('Loot.md')).toBe('gold, a +1 dagger')
   })
 
+  it('writes over only the text a change was made in, and gives the one that is there otherwise (#525)', () => {
+    put('Story.canvas', '{}')
+    expect(store.writeOver('Story.canvas', '{"nodes":[]}', '{}')).toBe(null)
+    expect(text('Story.canvas')).toBe('{"nodes":[]}')
+
+    put('Story.canvas', '{"edges":[]}')
+    expect(store.writeOver('Story.canvas', '{"nodes":[1]}', '{"nodes":[]}')).toBe('{"edges":[]}')
+    expect(text('Story.canvas')).toBe('{"edges":[]}')
+
+    // Deleted or moved by another app: saving never makes it again.
+    rmSync(join(folder, 'Story.canvas'))
+    expect(() => store.writeOver('Story.canvas', '{}', '{"edges":[]}')).toThrow('Story.canvas is no longer in the Notes folder')
+    expect(existsSync(join(folder, 'Story.canvas'))).toBe(false)
+    expect(() => store.writeOver('../outside.canvas', '{}', '')).toThrow(/outside the Notes folder/)
+
+    // Read as text and written again, these bytes would be lost.
+    const odd = Buffer.from([0x7b, 0x22, 0xe9, 0x22, 0x3a, 0x31, 0x7d])
+    writeFileSync(join(folder, 'Story.canvas'), odd)
+    expect(() => store.writeOver('Story.canvas', '{}', store.read('Story.canvas'))).toThrow(/not in UTF-8/)
+    expect(readFileSync(join(folder, 'Story.canvas'))).toEqual(odd)
+  })
+
   it('leaves no temporary file behind when a Note cannot be written', () => {
     // Nothing can be renamed over a folder; on Windows a read-only Note fails the same way.
     store.createFolder('Loot.md')
@@ -153,6 +175,132 @@ describe('renaming and moving', () => {
   })
 })
 
+describe('renaming and moving what a canvas points at (#522)', () => {
+  // As Obsidian writes a canvas: tabs, and a node or edge on each line.
+  const canvas = (...nodes: string[]) => `{\n\t"nodes":[\n\t\t${nodes.join(',\n\t\t')}\n\t],\n\t"edges":[]\n}`
+
+  it('rewrites the file of a card for a renamed Note and leaves its subpath, and a rename back restores it', () => {
+    const before = canvas('{"id":"1","type":"file","file":"NPCs/Cave.md","subpath":"#Cave.md","x":0,"y":0,"width":400,"height":400}')
+    put('NPCs/Cave.md', '# Cave.md')
+    put('Log.md', '[[Cave]]')
+    put('Story.canvas', before)
+
+    store.move('NPCs/Cave.md', 'NPCs/Grotto.md')
+
+    expect(text('Log.md')).toBe('[[Grotto]]')
+    expect(text('Story.canvas')).toBe(canvas('{"id":"1","type":"file","file":"NPCs/Grotto.md","subpath":"#Cave.md","x":0,"y":0,"width":400,"height":400}'))
+
+    store.move('NPCs/Grotto.md', 'NPCs/Cave.md')
+    expect(text('Story.canvas')).toBe(before)
+  })
+
+  it('rewrites the cards of everything in a moved folder', () => {
+    put('NPCs/Bob.md', '')
+    put('NPCs/Villains/Snik.md', '')
+    put('NPCs.md', '')
+    put('Story.canvas', canvas('{"id":"1","type":"file","file":"NPCs/Bob.md"}', '{"id":"2","type":"file","file":"NPCs/Villains/Snik.md"}', '{"id":"3","type":"file","file":"NPCs.md"}'))
+
+    store.move('NPCs', 'Towns/NPCs')
+
+    expect(text('Story.canvas')).toBe(canvas('{"id":"1","type":"file","file":"Towns/NPCs/Bob.md"}', '{"id":"2","type":"file","file":"Towns/NPCs/Villains/Snik.md"}', '{"id":"3","type":"file","file":"NPCs.md"}'))
+  })
+
+  it('rewrites a renamed image on a card and behind a group', () => {
+    put('maps/cave.png', '')
+    put('Story.canvas', canvas('{"id":"1","type":"file","file":"maps/cave.png"}', '{"id":"2","type":"group","label":"maps/cave.png","background":"maps/cave.png","backgroundStyle":"cover"}'))
+
+    store.move('maps/cave.png', 'maps/the "old" cave.png')
+
+    expect(text('Story.canvas')).toBe(
+      canvas('{"id":"1","type":"file","file":"maps/the \\"old\\" cave.png"}', '{"id":"2","type":"group","label":"maps/cave.png","background":"maps/the \\"old\\" cave.png","backgroundStyle":"cover"}'),
+    )
+  })
+
+  it('rewrites the links in a text card for a renamed Note, as in a Note', () => {
+    put('NPCs/Cave.md', '')
+    put('Boards/Story.canvas', canvas('{"id":"1","type":"text","text":"# \\"Start\\"\\n[[Cave#Loot|in]], [back](../NPCs/Cave.md)\\n[[@Goblin]]"}'))
+
+    store.move('NPCs/Cave.md', 'NPCs/The Grotto.md')
+
+    expect(text('Boards/Story.canvas')).toBe(canvas('{"id":"1","type":"text","text":"# \\"Start\\"\\n[[The Grotto#Loot|in]], [back](../NPCs/The%20Grotto.md)\\n[[@Goblin]]"}'))
+  })
+
+  it('rewrites the links in the text cards of a canvas that moves itself, and leaves the paths of its other cards', () => {
+    put('NPCs/Cave.md', '')
+    put('NPCs/Bob.md', '')
+    put('NPCs/Story.canvas', canvas('{"id":"1","type":"text","text":"[cave](Cave.md) [[Cave]]"}', '{"id":"2","type":"file","file":"NPCs/Cave.md"}'))
+
+    store.move('NPCs/Story.canvas', 'Boards/Act 1/Story.canvas')
+    expect(text('Boards/Act 1/Story.canvas')).toBe(canvas('{"id":"1","type":"text","text":"[cave](../../NPCs/Cave.md) [[Cave]]"}', '{"id":"2","type":"file","file":"NPCs/Cave.md"}'))
+
+    put('NPCs/Near.canvas', canvas('{"id":"1","type":"text","text":"[cave](Cave.md) [[NPCs/Cave]]"}', '{"id":"2","type":"file","file":"NPCs/Cave.md"}'))
+    store.move('NPCs', 'Towns/NPCs')
+    expect(text('Towns/NPCs/Near.canvas')).toBe(canvas('{"id":"1","type":"text","text":"[cave](Cave.md) [[Towns/NPCs/Cave]]"}', '{"id":"2","type":"file","file":"Towns/NPCs/Cave.md"}'))
+  })
+
+  it('keeps everything else in a canvas as it was written, and a canvas that nothing in the move touches byte for byte', () => {
+    // Laid out by another app: node and edge order, unknown fields and types, odd spacing, numbers and escapes all stay.
+    const other = (cave: string) =>
+      `{ "zoom" : 1.50, "nodes" : [\r\n {"file" : "${cave}", "9":1, "1":2, "type":"file", "id":"b", "color":"#FF0000", "meta":{"type":"file","file":"Cave.md"}},\r\n` +
+      ` {"id":"a","type":"timer","file":"Cave.md","text":"[[Cave]]"}, {"id":"c","type":"text","text":"caf\\u00e9 \\/ \\"file\\":\\"Cave.md\\"","file":"Cave.md"},\r\n` +
+      ` {"id":"d","type":"link","url":"Cave.md"}, {"id":"e","type":"file","file":"Gone.md"} ],\r\n "edges":[{"id":"z","fromNode":"b","toNode":"a","label":"Cave.md"},{"id":"y","fromNode":"a","toNode":"b"}] }\n`
+    put('Cave.md', '')
+    put('Bob.md', '')
+    put('Other.canvas', other('Cave.md'))
+
+    store.move('Bob.md', 'Rob.md')
+    expect(text('Other.canvas')).toBe(other('Cave.md'))
+
+    store.move('Cave.md', 'Grotto.md')
+    expect(text('Other.canvas')).toBe(other('Grotto.md'))
+  })
+
+  it('does not write a canvas that nothing in the move touches', () => {
+    put('Cave.md', '')
+    put('Bob.md', '')
+    put('Story.canvas', canvas('{"id":"1","type":"file","file":"Cave.md"}', '{"id":"2","type":"text","text":"[[Cave]]"}'))
+    const write = vi.spyOn(store, 'write')
+
+    store.move('Bob.md', 'Rob.md')
+
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it('leaves an empty or damaged canvas as it is, and still updates the Notes and other canvases', () => {
+    const damaged = {
+      'A empty.canvas': '',
+      'A half.canvas': '{"nodes":[{"id":"1","type":"file","file":"Cave.md"}',
+      'A null.canvas': 'null',
+      'A list.canvas': '[{"id":"1","type":"file","file":"Cave.md"}]',
+      'A no nodes.canvas': '{}',
+      'A nodes by id.canvas': '{"nodes":{"1":{"type":"file","file":"Cave.md"}}}',
+      'A odd fields.canvas': '{"nodes":[{"type":"file"},{"type":"file","file":7},{"type":"text","text":null},{"type":"group","background":["Cave.md"]}]}',
+    }
+    for (const [path, content] of Object.entries(damaged)) put(path, content)
+    put('Cave.md', '')
+    put('Log.md', '[[Cave]]')
+    put('Story.canvas', canvas('null', '"Cave.md"', '{"id":"1","type":"file","file":"Cave.md"}'))
+
+    store.move('Cave.md', 'Grotto.md')
+
+    for (const [path, content] of Object.entries(damaged)) expect(text(path)).toBe(content)
+    expect(text('Log.md')).toBe('[[Grotto]]')
+    expect(text('Story.canvas')).toBe(canvas('null', '"Cave.md"', '{"id":"1","type":"file","file":"Grotto.md"}'))
+  })
+
+  it('leaves canvases alone when a Note is deleted, so undoing that makes its card work again', () => {
+    const before = canvas('{"id":"1","type":"file","file":"NPCs/Bob.md"}')
+    put('NPCs/Bob.md', '')
+    put('Story.canvas', before)
+
+    const trashed = store.trash('NPCs/Bob.md')
+    expect(text('Story.canvas')).toBe(before)
+
+    store.move(trashed, 'NPCs/Bob.md')
+    expect(text('Story.canvas')).toBe(before)
+  })
+})
+
 describe('watching the open Note', () => {
   it('tells when the Note changes on disk', async () => {
     put('Open.md', 'v1')
@@ -161,6 +309,19 @@ describe('watching the open Note', () => {
 
     writeFileSync(join(folder, 'Open.md'), 'v2 from Obsidian')
     await vi.waitFor(() => expect(changed).toHaveBeenCalledWith('v2 from Obsidian'), { timeout: 3000 })
+    stop()
+  })
+
+  it('tells once that it was deleted, and its text when it is back (#524)', async () => {
+    put('Open.canvas', 'v1')
+    const changed = vi.fn()
+    const stop = store.watch('Open.canvas', changed)
+
+    rmSync(join(folder, 'Open.canvas'))
+    await vi.waitFor(() => expect(changed.mock.calls).toEqual([[null]]), { timeout: 3000 })
+    await new Promise((done) => setTimeout(done, 700))
+    writeFileSync(join(folder, 'Open.canvas'), 'v2')
+    await vi.waitFor(() => expect(changed.mock.calls).toEqual([[null], ['v2']]), { timeout: 3000 })
     stop()
   })
 })

@@ -35,7 +35,7 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   desktop as big as the real one; needs nothing extra). Write tests that fit 1920×1080: a DM's laptop is no bigger.
 - `npm run test:e2e:parallel` runs the whole suite in 12 shards, each on its own hidden screen, 4 at a time (6 to
   10 minutes; `E2E_SHARDS=<n>` to change the count). Each shard's own output is in `test-results/shard-<n>.log`.
-- The picture tours below are tagged `@pictures`. They run only when you name their spec, never in a full run.
+- The picture tours below are tagged `@pictures`, and the measurement of a Story Board `@measure`. They run only when you name their spec, never in a full run.
 - Within one screen, specs run one at a time (`workers: 1`): each launches the app, and two apps on one screen take
   each other's focus.
 - All hidden runs on this computer, from every worktree, share 4 places (`E2E_APPS=<n>` to change it; #455). A run that
@@ -86,6 +86,11 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   section or an editor, add a picture of it.
 - **The Settings and File pictures** are the same for File and every page of Settings, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/settingsPictures.spec.ts` (half a minute). When you add a page, add a picture of it.
+- **How smoothly a Story Board moves**: `npm run test:e2e:hidden -- e2e/storyBoardSpeed.spec.ts` (over a minute) pans and zooms a made-up board of
+  200 cards with real Notes, drags them and prints a table of the time between frames. Run it when you change what draws a board, put the table in the PR,
+  and keep the 95th percentile under 34 ms with a graphics card. Work of others on this computer makes frames longer, so run it at a quiet moment:
+  it prints how busy the processor was. `CI=1` before it draws in software, which has no limit. To look at that board yourself, `node scripts/bigBoard.mjs <empty folder>`
+  writes its Notes folder.
 
 ## Writing a UI test
 
@@ -128,6 +133,8 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
 - **A window of another size**: `resizeDm` also waits until the DM View's panels are in place. Its page has the new width a moment before
   the frame that moves them, and a box measured in between is of a page nobody sees.
+- **Where a Story Board is**: Show all and Full screen move it in the frame after the press. Press them with `pressToMove` (`e2e/storyBoards.ts`), or a zoom or
+  place read right after is the old one. `openBoard` gives a board in its place.
 - **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window once players
   see it, with what was Sent (#514).
 - **An animation**: move the clock it follows instead of waiting it out, with `growthClock`, `textureClock`, `mistClock` and
@@ -137,6 +144,10 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **An answer from main that got lost**: "Resulting promise was garbage collected" comes when main clears its memory in the middle of a long stretch of
   work, as with large pictures of a window (90 answers lost in 91 such stretches). Have main do such work in short parts, with `setImmediate` between them,
   and ask what may be asked twice through `ask` (`e2e/electronApp.ts`).
+- **The app's own end**: an app that ends at a click or a key can be gone before it answers that. Click with `clickToEnd` (`e2e/electronApp.ts`), which waits
+  for the end and still fails when the app ended before the click.
+- **An app that hangs** until the test's time is over may be showing the box of an error in main that nothing caught, which nobody sees on a hidden screen.
+  Have `withApp`'s `before` write down `process.on('uncaughtExceptionMonitor', …)` (#525).
 - **Pixels on both screens**: assert both on one reading. A reading is the slowest step, the more so the further apart
   its points are, as `pixelsAt` takes a picture of only the part they are in (#470).
 
@@ -174,9 +185,9 @@ Any other failure is real.
   past the bottom of the Item window's body instead of more than 120 above it; cause unknown
 - `vault.spec.ts`: "the Vault lists every item of each kind in its section…", once in the PR pipeline (#497), 24 of 24 on Windows: the Vault draws
   its list a moment after the section's button is pressed in, and the test waits only for the button, so it can read the list before
-- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", three times in the PR pipeline, 24 of 24 on Windows: a row was
-  1.16 px over its level's name instead of at most 1 (#497), and a level's name 1 px (#499) and 10 px (#501) over the end of the level above
-  it; the two are measured one after the other, cause unknown
+- `sheetWindow.spec.ts`: "a long spell list reads well at 440 px and wider…", four times in the PR pipeline (#497, #499, #501, #533): solved, and the app's
+  fault. A press on the corner that resizes a window also held down the arrow of the scrollbar under it, so the sheet scrolled 40 px or more while the test
+  measured a level's name and then its rows. Nothing overlapped. Now the corner only resizes: a new failure has another cause
 - `markerTextures.spec.ts`: "a colour repaints all of Cold…", once in the PR pipeline (#499), 10 of 10 on Windows: 28% of the crystals in the
   force colour were light on the Table View window instead of more than 35%; cause unknown
 - `sendBox.spec.ts`: "the Unsent Changes can be read in full by pointing at their count…", once in the PR pipeline (#501), 12 of 12 on Windows:

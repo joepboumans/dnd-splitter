@@ -261,7 +261,7 @@ test('deep folders and long names stay readable in the narrowest Vault, also whi
 
     // The menu is as it was, and a Note moves by being dropped on a folder.
     await noteEntry(dm, 'Rob').click({ button: 'right' })
-    await expect(dm.getByRole('menu', { name: 'Notes tree menu' }).getByRole('menuitem')).toHaveText(['New Note here', 'New folder here', 'Add files here…', 'Import from Notion…', 'Rename', 'Move to…', 'Delete'])
+    await expect(dm.getByRole('menu', { name: 'Notes tree menu' }).getByRole('menuitem')).toHaveText(['New Note here', 'New Story Board here', 'New folder here', 'Add files here…', 'Import from Notion…', 'Rename', 'Move to…', 'Delete'])
     await dm.keyboard.press('Escape')
     await noteEntry(dm, 'Rob').dragTo(noteEntry(dm, 'Cells'))
     await expect.poll(() => existsSync(join(folder, 'World/Sword Coast/Neverwinter/Protector’s Enclave/Hall of Justice/Cells/Rob.md'))).toBe(true)
@@ -269,12 +269,12 @@ test('deep folders and long names stay readable in the narrowest Vault, also whi
     await expect(count(dm, 'Cells')).toHaveText('2')
   }))
 
-test('New Note, New folder and Choose Notes folder stay in view while the tree scrolls, the only buttons there (#407)', () =>
+test('New Note, New Story Board, New folder and Choose Notes folder stay in view while the tree scrolls, the only buttons there (#407)', () =>
   withTree({ ...CAMPAIGN, ...Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`Session ${i + 20}.md`, 'x'])) }, [1280, 800], async (dm) => {
     const notes = notesSection(dm)
     const list = vaultWindow(dm).locator('.vault-rows')
     const head = notes.locator('.notes-tree-head')
-    const names = ['New Note', 'New folder', 'Choose Notes folder']
+    const names = ['New Note', 'New Story Board', 'New folder', 'Choose Notes folder']
     const inView = async () => {
       const [host, bar] = [await box(list), await box(head)]
       expect(Math.abs(bar.y - host.y)).toBeLessThanOrEqual(1)
@@ -292,7 +292,7 @@ test('New Note, New folder and Choose Notes folder stay in view while the tree s
       await vaultSection(dm, section).click()
       await expect(vaultRow(dm, 'Goblin')).toHaveCount(section === 'All' ? 1 : 0)
       // The Vault folds and searches, so the tree has neither.
-      await expect(head.getByRole('button'), section).toHaveCount(3)
+      await expect(head.getByRole('button'), section).toHaveCount(4)
       const before = await inView()
       await list.evaluate((el) => (el.scrollTop = 500))
       await settled(dm)

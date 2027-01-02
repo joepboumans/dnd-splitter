@@ -64,8 +64,8 @@ Pings and the Ruler are the exception: live by design (ADR-0008, ADR-0013).
 - `TableViewWindowModel` is the whole contract, but for the [Theme](theme.md) (`onTheme`) and which images to load ahead (`onLoadAhead`), which come by themselves.
 
 Citations: `src/renderer/src/player/main.ts:77`, `:131`, `:175`, `:189`, `:211`, `:218`, `:240`, `:311`; `src/renderer/src/player/incoming.ts:8`, `:10`, `:36`, `:80`, `:112`, `:130`, `:135`; `src/renderer/src/player/transition.ts:126`, `:210`; `src/renderer/src/player/strip.ts:208`;
-`src/renderer/src/render/mapImages.ts:19`, `:31`, `:37`, `:62`, `:73`, `:78`; `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/main/index.ts:132`; `src/main/tableViewWindow.ts:10`, `:45`, `:62`, `:73`, `:135`, `:180`, `:200`, `:240`, `:296`;
-`src/core/types.ts:921`; `src/core/session/index.ts:804`, `:1277`; `src/core/session/state.ts:240`.
+`src/renderer/src/render/mapImages.ts:19`, `:31`, `:37`, `:62`, `:73`, `:78`; `src/renderer/src/render/frames.ts:22`; `src/renderer/src/render/stillLayer.ts:60`; `src/main/index.ts:134`; `src/main/tableViewWindow.ts:10`, `:45`, `:62`, `:73`, `:135`, `:180`, `:200`, `:240`, `:296`;
+`src/core/types.ts:921`; `src/core/session/index.ts:808`, `:1281`; `src/core/session/state.ts:240`.
 
 ## Connected to
 

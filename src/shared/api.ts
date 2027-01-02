@@ -363,8 +363,11 @@ export interface DndSplitterApi {
   readNote(path: string): Promise<NotesResponse<string>>
   /** A file's bytes, such as an image a Note shows (`![[map.png]]`). */
   readNoteFile(path: string): Promise<NotesResponse<Uint8Array>>
-  /** Saves a Note; the last save wins against other apps. */
-  writeNote(path: string, text: string): Promise<NotesResponse>
+  /**
+   * Saves a Note; the last save wins against other apps. With `over` (a Story Board's save, #525) it writes only while the file still holds that text:
+   * else the answer is the text it holds now, and nothing was written. A file that is gone is then an error, and not made again.
+   */
+  writeNote(path: string, text: string, over?: string): Promise<NotesResponse<string | null>>
   /** Makes a Note (`.md`) with its folders; refuses one that exists. */
   createNote(path: string, text?: string): Promise<NotesResponse>
   createNoteFolder(path: string): Promise<NotesResponse>
@@ -398,10 +401,12 @@ export interface DndSplitterApi {
   isObsidianVault(): Promise<NotesResponse<boolean>>
   /** Opens a Note in Obsidian (`obsidian://open`); refused when the folder is not a vault. */
   openInObsidian(path: string): Promise<NotesResponse>
-  /** Watches the open Notes (the Item windows') for changes on disk, replacing the last watched ones; [] stops watching. */
+  /** Watches the open files of the Notes folder for changes on disk, replacing the last watched ones; [] stops watching. Only `dm/watchedFiles.ts` calls it. */
   watchNotes(paths: string[]): Promise<NotesResponse>
-  /** A watched Note's text after it changed on disk, by this app or another (Obsidian). */
-  onNoteChanged(listener: (change: { path: string; text: string }) => void): () => void
+  /** A watched file's text after it changed on disk, by this app or another (Obsidian); null when it was deleted. */
+  onNoteChanged(listener: (change: { path: string; text: string | null }) => void): () => void
+  /** Opens a web page in the computer's browser, from a Story Board's card (#524); refuses anything but `http` and `https`. */
+  openWebPage(url: string): Promise<NotesResponse>
   /** A file was added, moved, renamed or deleted in the Notes folder from this app, so a listing of it is stale. */
   onNotesListChanged(listener: () => void): () => void
   /** The mouse Back/Forward buttons as Windows sends them to the app window (`app-command`), not to the page. */
@@ -433,6 +438,10 @@ export interface DndSplitterApi {
   onLoadAhead(listener: (images: MapPieceImage[]) => void): () => void
   /** The Theme in use (#422): once the window is ready, before its first model, and at every change; apart from Send. */
   onTheme(listener: (theme: Theme) => void): () => void
+  /** Whether the DM View has something that is not saved and may not be lost: while it has, main keeps it open and asks it to ask the DM (`onAskToLeave`, #525). */
+  setUnsaved(unsaved: boolean): void
+  /** The DM quits with something unsaved. Answer at once with `setUnsaved`, or the next try closes the app; then close the window when the DM leaves. */
+  onAskToLeave(listener: () => void): () => void
   /** Asks the main process to send the current models again. */
   ready(): void
 }
@@ -503,6 +512,7 @@ export const IPC = {
   watchNotes: 'notes:watch',
   isObsidianVault: 'notes:is-obsidian-vault',
   openInObsidian: 'notes:open-in-obsidian',
+  openWebPage: 'notes:open-web-page',
   noteChanged: 'notes:changed',
   notesListChanged: 'notes:list-changed',
   appCommand: 'app:command',
@@ -519,5 +529,7 @@ export const IPC = {
   markerTexture: 'marker:texture',
   handoutImage: 'handout:image',
   ready: 'app:ready',
+  unsaved: 'dm:unsaved',
+  askToLeave: 'app:ask-to-leave',
   mapDrawn: 'app:map-drawn',
 } as const

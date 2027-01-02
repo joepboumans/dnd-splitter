@@ -30,7 +30,7 @@ unique ignoring case.
 - Session: `customConditions()` builds the Project's copy from the chips; `forgetCustomCondition`.
 
 Citations: `src/core/conditions.ts:48`, `:59`, `:64`; `src/core/libraryCustomConditions.ts:23`, `:51`, `:85`;
-`src/core/session/index.ts:667`, `:725`; `src/core/session/state.ts:314`.
+`src/core/session/index.ts:671`, `:729`; `src/core/session/state.ts:314`.
 
 ## Connected to
 

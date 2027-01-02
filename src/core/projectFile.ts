@@ -6,7 +6,7 @@ import { mapImageId } from './contentId'
 import { NO_WINDOWS } from './windowArrangement'
 
 /** Current `.dndsplit` format version. Bump it and add a step to MIGRATIONS when the JSON shape changes. */
-export const FORMAT_VERSION = 31
+export const FORMAT_VERSION = 32
 
 /** The Project JSON as stored in a file, before it is read into a Session. */
 type StoredState = Record<string, unknown>
@@ -251,6 +251,9 @@ const MIGRATIONS: Record<number, (state: StoredState, map: OldMap) => StoredStat
   // Format 31 saves the window arrangement (#401): the Vault window and the Item windows. Earlier Projects open with the
   // Vault closed and no windows.
   30: (state) => ({ ...state, windowArrangement: NO_WINDOWS }),
+  // Format 32 saves where each Story Board was left, open or closed (#530). Earlier Projects have none, so nothing changes; the bump
+  // stops older versions from opening one: they show a Story Board as a Note, save over it as text, and can show its pin to players.
+  31: (state) => state,
 }
 
 function migrate(state: StoredState, fromVersion: number, map: OldMap): StoredState {

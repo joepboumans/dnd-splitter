@@ -1,8 +1,11 @@
+import { noteName } from '../../../core/notePins'
 import type { NoteEntry } from '../../../shared/api'
 
 export const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-/** A Note's name as shown: its file name without `.md`. */
-export const shownName = (path: string) => nameOf(path).replace(/\.md$/i, '')
+/** A Note's name as shown. */
+export const shownName = noteName
+/** The question before a Note is saved over what another app, or another window, wrote in it. */
+export const changedElsewhere = (path: string) => `${noteName(path)} was changed elsewhere since it was opened here. Save over those changes?`
 /** The folder a path is in, '' for the top level of the Notes folder. */
 export const dirOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 export const joinPath = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)

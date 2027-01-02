@@ -22,6 +22,7 @@ never copies a card's Hits; if this table and a card disagree, fix the card, the
 | `library.json` or its schema | [Library](../objects/library/library.md), [Stat Block](../objects/library/stat-block.md), [Library import](../processes/library-import.md) |
 | a new outside format | [Converter](../objects/library/converter.md), [Library import](../processes/library-import.md) |
 | Notes, links or pins | [Note and Notes folder](../objects/notes/note.md), [Notes watch and move](../processes/notes-watch-and-move.md), [Note Pin](../objects/notes/note-pin.md) |
+| Story Boards, or how a file in the Notes folder opens | [Story Board](../objects/notes/story-board.md), [Note and Notes folder](../objects/notes/note.md), [Notes watch and move](../processes/notes-watch-and-move.md) |
 | Handouts | [Handout](../objects/notes/handout.md), [Send and Revert](../processes/send-and-revert.md) |
 | displays or Table Scale | [Table Display placement](../processes/table-display-placement.md), [Table View rectangle and Table Zoom](../objects/screens/table-view-rectangle-and-table-zoom.md) |
 | a DM View shortcut or control | [DM View](../objects/screens/dm-view.md) (and `docs/agents/conventions.md`) |

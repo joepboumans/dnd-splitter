@@ -1,8 +1,8 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
-import { EditorView, keymap } from '@codemirror/view'
+import { EditorView, keymap, tooltips } from '@codemirror/view'
 import { useContext, useEffect, useRef } from 'react'
 import { resolveLibraryRef } from '../../../core/libraryRefs'
-import { isNoteOrImage, resolveLink, type NoteLink } from '../../../core/noteLinks'
+import { resolveLink, type NoteLink } from '../../../core/noteLinks'
 import { api } from '../api'
 import { FormatBar } from './FormatBar'
 import { headingPosition, linkAt, livePreview, withLineEndingsOf, type LivePreviewHost } from './livePreview'
@@ -16,7 +16,7 @@ import { LibraryRefsContext } from './placeEffect'
 import type { NoteTarget } from './itemWindowList'
 
 /** A blob URL for a file in the Notes folder (revoke it when done), or null when it cannot be read. */
-async function noteFileUrl(path: string): Promise<string | null> {
+export async function noteFileUrl(path: string): Promise<string | null> {
   const r = await api.readNoteFile(path)
   return r.ok ? URL.createObjectURL(new Blob([r.value as Uint8Array<ArrayBuffer>])) : null
 }
@@ -25,22 +25,23 @@ async function noteFileUrl(path: string): Promise<string | null> {
  * The open Note, live (#298): Markdown renders as the DM types it, the file stays plain Markdown and is never
  * reformatted, line endings included; only a file that mixes them gets its first one throughout, at the first edit (#490).
  * Links follow on click or Ctrl+Enter, task ticks toggle, Ctrl+S saves. It takes `text` once; give it a new `key` to load other text. The formatting bar, `/` menu and shortcuts write Markdown (#309); tables are edited in their cells (#311).
- * Files dropped on it, and pasted images, are copied next to it and linked where they land (#326); a link to a file that
- * is neither a Note nor an image opens in the computer's default app.
+ * Files dropped on it, and pasted images, are copied next to it and linked where they land (#326).
  * `heading` scrolls to that heading (or line, from 1) whenever a new object is passed.
+ * `inCard` is for a card of a Story Board (#526): it has no formatting bar, and the cursor at once.
  */
-export function NoteView({ path, text, paths, heading, onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, onFilesAdded, onError }: {
+export function NoteView({ path, text, paths, heading, inCard = false, onChange, onSave, onFollowLink, onFollowLinkInNew, onCreateNote, onFilesAdded, onError }: {
   /** The Note's path in the Notes folder. */
   path: string
   text: string
   /** Every file in the Notes folder, to resolve links and images. */
   paths: readonly string[]
   heading?: NoteTarget | null
+  inCard?: boolean
   onChange: (text: string) => void
   onSave: () => void
-  /** Opens another Note or file the DM clicked a link to, with the heading the link names. */
+  /** Opens what the DM clicked a link to, a Note or any other file, with the heading the link names. */
   onFollowLink: (path: string, heading?: string) => void
-  /** Opens a Note the DM Ctrl+clicked a link to (in an Item window that is kept open, #394). */
+  /** Opens what the DM Ctrl+clicked a link to (in an Item window that is kept open, #394). */
   onFollowLinkInNew: (path: string, heading?: string) => void
   /** Makes the missing Note an Embed names, and opens it. */
   onCreateNote: (path: string) => void
@@ -99,15 +100,9 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
     if (v && at !== null) v.dispatch({ effects: EditorView.scrollIntoView(at, { y: 'start' }) })
   }
 
-  /** A file that is neither a Note nor an image opens in the computer's default app; the result is false when it did. */
-  const openElsewhere = (to: string) => {
-    if (isNoteOrImage(to)) return false
-    void api.openNoteFile(to).then((r) => r.ok || latest.current.onError(r.error))
-    return true
-  }
   const follow = (to: string, heading?: string) => {
     if (to === path) return heading && scrollTo(heading)
-    if (!openElsewhere(to)) latest.current.onFollowLink(to, heading)
+    latest.current.onFollowLink(to, heading)
   }
   /** Ctrl+Enter follows the link holding the cursor, the keyboard's way to a link; elsewhere it does what it did. */
   const followAtCursor = (v: EditorView) => {
@@ -139,7 +134,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
       resolve: (link) => resolveLink(link, path, known()),
       imageUrl,
       open: (link, to) => follow(to, link.heading),
-      openNew: (link, to) => void (openElsewhere(to) || latest.current.onFollowLinkInNew(to, link.heading)),
+      openNew: (link, to) => latest.current.onFollowLinkInNew(to, link.heading),
       library: libraryItem,
       openLibrary: (entry) => latest.current.libraryRefs.open(entry, { keep: true }),
     }
@@ -204,11 +199,17 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
           },
         }),
         EditorView.lineWrapping,
+        // The card, which scales with the board, would cut off the lists and the Link preview.
+        inCard ? tooltips({ parent: document.body }) : [],
         EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
         EditorView.updateListener.of((u) => u.docChanged && latest.current.onChange(forFile(u.state.sliceDoc()))),
       ],
     })
     view.current = v
+    if (inCard) {
+      v.dispatch({ selection: { anchor: v.state.doc.length }, scrollIntoView: true })
+      v.focus()
+    }
     // Add file… (#331), from the formatting bar or the `/` menu: main asks for the files and copies them next to this Note.
     const pick = async () => {
       const r = await api.pickNoteFiles(dirOf(path))
@@ -245,7 +246,7 @@ export function NoteView({ path, text, paths, heading, onChange, onSave, onFollo
       <div className="item-window-body">
         <div className="note-live" ref={host} />
       </div>
-      <FormatBar view={() => view.current} />
+      {!inCard && <FormatBar view={() => view.current} />}
     </>
   )
 }

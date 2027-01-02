@@ -31,8 +31,8 @@ async function setClock(windows: Page[], clock: Clock, set: { at?: number | null
   await Promise.all(windows.map(nextFrame))
 }
 
-/** Waits until `page` has drawn what follows its clocks, the previews of Marker Textures included. */
-const nextFrame = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+/** Waits until `page` has drawn what has just changed: what follows its clocks, the previews of Marker Textures included, or the place of a Story Board. */
+export const nextFrame = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
 /** Stops the clock Effect Markers grow and a placer's mist drifts by at `at`, in each of these windows; null lets it run again. */
 export const growthClock = (windows: Page[], at: number | null) => setClock(windows, 'date', { at })

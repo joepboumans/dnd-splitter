@@ -1,12 +1,12 @@
-import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, ImageIcon, MapPinIcon } from '@phosphor-icons/react'
+import { ArrowUUpLeftIcon, CaretDownIcon, CaretRightIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, GraphIcon, ImageIcon, MapPinIcon } from '@phosphor-icons/react'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from 'react'
 import { createPortal } from 'react-dom'
 import { linkSafeName } from '../../../core/linkSafeName'
-import { isImagePath, isNoteOrImage } from '../../../core/noteLinks'
+import { fileKind } from '../../../core/noteLinks'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
-import { useCloseOutside } from './MoveToMap'
+import { useCloseOutside, useMenuAt } from './MoveToMap'
 import { addedStep, depthOf, dirOf, dropFolder, folderCounts, joinPath, movedInto, nameOf, shownName } from './noteFiles'
 import { openOnClick } from './secondClick'
 import type { NotesList } from './useNotesList'
@@ -16,21 +16,24 @@ import { NoMatch, ShowMore } from './VaultFound'
 /** How deep a row is in the tree, for the room and the guide lines before it (styles.css). */
 const atDepth = (depth: number) => ({ '--depth': depth }) as CSSProperties
 
-/** The inline name field in the tree: a new Note or folder in `parent`, or a new name for `path`. */
-type Naming = { kind: 'note' | 'folder'; parent: string } | { kind: 'rename'; path: string } | null
+/** What the tree can make, and what its name field then asks for. */
+const NEW_NAMES = { note: 'New Note name', board: 'New Story Board name', folder: 'New folder name' }
+type NewKind = keyof typeof NEW_NAMES
+/** The inline name field in the tree: something new in `parent`, or a new name for `path`. */
+type Naming = { kind: NewKind; parent: string } | { kind: 'rename'; path: string } | null
 
-/** The least a menu keeps from the app window's edges (px). */
-const MENU_GAP = 4
+/** Of a rename or move. */
+const UPDATES = 'Links to it in other Notes and Story Boards are updated'
 
 /** The tree's right-click menu, at the pointer. `path` null: the empty part of the tree, the Notes folder itself. */
 function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion, onOpenInObsidian, onRename, onFixName, onMove, onDelete, onClose }: {
   at: { x: number; y: number }
   path: string | null
-  /** The folder New Note here makes the Note in, for the hint. */
+  /** The folder New Note here and the like make it in, for the hint. */
   where: string
   /** It is a file in an Obsidian vault. */
   obsidian: boolean
-  onNew: (kind: 'note' | 'folder') => void
+  onNew: (kind: NewKind) => void
   onAddFiles: () => void
   onImportNotion: () => void
   onOpenInObsidian: () => void
@@ -44,12 +47,7 @@ function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion
   const ref = useRef<HTMLDivElement>(null)
   useCloseOutside(ref, onClose)
   // Whole inside the app window, also from a row at its edge.
-  useLayoutEffect(() => {
-    const el = ref.current!
-    const { width, height } = el.getBoundingClientRect()
-    el.style.left = `${Math.max(0, Math.min(at.x, window.innerWidth - width - MENU_GAP))}px`
-    el.style.top = `${Math.max(0, Math.min(at.y, window.innerHeight - height - MENU_GAP))}px`
-  }, [at])
+  useMenuAt(ref, at)
   const item = (label: string, run: () => void, danger = false, hint?: string) => (
     <button role="menuitem" className={danger ? 'danger' : undefined} title={hint} onClick={() => (onClose(), run())}>
       {label}
@@ -61,6 +59,7 @@ function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion
   return createPortal(
     <div className="token-menu" ref={ref} role="menu" aria-label="Notes tree menu" onMouseDown={(e) => e.preventDefault()}>
       {item('New Note here', () => onNew('note'), false, `In ${where || 'the Notes folder'}`)}
+      {item('New Story Board here', () => onNew('board'), false, `In ${where || 'the Notes folder'}`)}
       {item('New folder here', () => onNew('folder'), false, `In ${where || 'the Notes folder'}`)}
       {item('Add files here…', onAddFiles, false, `Pick files on the computer to copy into ${where || 'the Notes folder'}`)}
       {item('Import from Notion…', onImportNotion, false, 'Copy the pages of a Notion export into a folder in the Notes folder, or update them')}
@@ -68,9 +67,9 @@ function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion
         <>
           <hr />
           {obsidian && item('Open in Obsidian', onOpenInObsidian)}
-          {item('Rename', onRename, false, 'F2. Links to it in other Notes are updated')}
-          {safe !== nameOf(path) && item('Rename to fix links', onFixName, false, `Renames it to ${safe}: links can't hold [ ] # ^ |. Links to it in other Notes are updated`)}
-          {item('Move to…', onMove, false, 'Pick a folder. Links to it in other Notes are updated')}
+          {item('Rename', onRename, false, `F2. ${UPDATES}`)}
+          {safe !== nameOf(path) && item('Rename to fix links', onFixName, false, `Renames it to ${safe}: links can't hold [ ] # ^ |. ${UPDATES}`)}
+          {item('Move to…', onMove, false, `Pick a folder. ${UPDATES}`)}
           <hr />
           {item('Delete', onDelete, true, 'Del. Moves it to .trash in the Notes folder; Ctrl+Z in the tree brings it back')}
         </>
@@ -111,7 +110,7 @@ function MovePicker({ path, folders, onPick, onClose }: { path: string; folders:
           </li>
         ))}
       </ul>
-      <p className="muted small">Links to it in other Notes are updated. Enter moves, Esc cancels.</p>
+      <p className="muted small">{UPDATES}. Enter moves, Esc cancels.</p>
     </Dialog>,
     document.body,
   )
@@ -141,9 +140,9 @@ export interface NotesSectionProps {
   current: string | null
   /** A click opens a Note or image in the Reading window; a double click or Ctrl+click in one that is kept open. */
   onOpen: (path: string, how: { keep: boolean }) => void
-  /** Starts pinning a Note or image: the next click on the Map puts a Note Pin there. Null without a Map. */
+  /** Starts pinning a Note, image or Story Board: the next click on the Map puts a Note Pin there. Null without a Map. */
   onPin: ((path: string) => void) | null
-  /** The Note or image the DM drags, or null once that ends. */
+  /** The Note, image or Story Board the DM drags, or null once that ends. */
   onDrag: (path: string | null) => void
   onChooseFolder: () => void
   /** Opens the import box, which the DM View holds: an import outlives the Vault. */
@@ -185,7 +184,7 @@ export const NotesSection = memo(function NotesSection({ hidden, ...props }: Not
 })
 
 /**
- * The Notes folder's file tree (#308), like an editor's explorer: a right-click menu, New Note named in place, drag and drop
+ * The Notes folder's file tree (#308), like an editor's explorer: a right-click menu, New Note and New Story Board named in place, drag and drop
  * onto folders (files from the computer too, #326) and of Notes onto the Map, Move to…, F2 and Del, and Undo (Ctrl+Z in the
  * tree) for create, rename, move and delete. Delete moves to `.trash` in the Notes folder, after asking. While the DM
  * searches (#397) it lists what is found instead, each with its folder, with the same actions.
@@ -222,7 +221,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
   const deepest = useMemo(() => Math.max(1, ...(entries ?? []).map((e) => depthOf(e.path))), [entries])
   const isFolder = (path: string) => folders.includes(path)
   const target = picked ?? current
-  /** The folder a new Note goes in: the picked folder, or the folder of the picked or open Note. */
+  /** The folder a new Note or Story Board goes in: the picked folder, or the folder of the picked or open Note. */
   const folderFor = (path: string | null) => (path === null ? '' : dropFolder({ path, folder: isFolder(path) }))
 
   const check = <T,>(r: NotesResponse<T>): r is { ok: true; value: T } => {
@@ -237,7 +236,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
     return () => clearTimeout(timer)
   }, [dropTarget, collapsed])
 
-  function startNew(kind: 'note' | 'folder', parent: string) {
+  function startNew(kind: NewKind, parent: string) {
     // Named in its place in the tree, where a search would not show it.
     search?.onEnd()
     setCollapsed((c) => new Set([...c].filter((f) => parent !== f && !parent.startsWith(`${f}/`))))
@@ -301,8 +300,10 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
     const name = value.trim()
     if (!n || !name) return
     if (/[\\/]/.test(name)) return onError('A name cannot have / or \\ in it; use Move to… to put it in another folder')
-    if (n.kind === 'note') {
-      const path = joinPath(n.parent, /\.md$/i.test(name) ? name : `${name}.md`)
+    if (n.kind === 'note' || n.kind === 'board') {
+      const ending = n.kind === 'note' ? '.md' : '.canvas'
+      // An empty file is an empty Story Board too, as Obsidian makes them.
+      const path = joinPath(n.parent, name.toLowerCase().endsWith(ending) ? name : name + ending)
       if (!check(await api.createNote(path))) return
       await refresh()
       setPicked(path)
@@ -316,8 +317,9 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
       setFocusOn({ path })
       undos.remember({ label: `Created folder ${name}`, created: path, folder: true })
     } else if (n.kind === 'rename') {
-      const keepMd = !isFolder(n.path) && /\.md$/i.test(n.path) && !/\.md$/i.test(name)
-      const to = joinPath(dirOf(n.path), keepMd ? `${name}.md` : name)
+      // The name field leaves a Note's and a Story Board's ending out, so it stays as it was.
+      const ending = (isFolder(n.path) ? null : /\.(md|canvas)$/i.exec(n.path))?.[0] ?? ''
+      const to = joinPath(dirOf(n.path), name.toLowerCase().endsWith(ending.toLowerCase()) ? name : name + ending)
       await move(n.path, to, `Renamed ${shownName(n.path)} to ${shownName(to)}`)
     }
   }
@@ -400,7 +402,7 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
   const showsAll = search !== null && allOf === search.query
   const listed = search ? (showsAll ? search.hits : search.hits.slice(0, search.short)) : (entries ?? [])
   const folded = (path: string) => !search && [...collapsed].some((c) => path.startsWith(`${c}/`))
-  const newLabel = naming?.kind === 'folder' ? 'New folder name' : 'New Note name'
+  const newLabel = naming && naming.kind !== 'rename' ? NEW_NAMES[naming.kind] : ''
   const rows: ReactElement[] = []
   if (naming && naming.kind !== 'rename' && naming.parent === '') rows.push(nameField('', 0, newLabel))
   for (const e of listed) {
@@ -411,9 +413,12 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
       continue
     }
     const into = dropFolder(e)
-    /** It opens in an Item window and can be pinned; any other file opens in its own app. */
-    const opens = !e.folder && isNoteOrImage(e.path)
-    const name = /\.md$/i.test(e.path) && !e.folder ? shownName(e.path) : nameOf(e.path)
+    /** Null for a folder. */
+    const kind = e.folder ? null : fileKind(e.path)
+    /** It opens in an Item window and can be pinned on the Map; any other file opens in its own app. */
+    const opens = kind !== null && kind !== 'File'
+    const name = e.folder ? nameOf(e.path) : shownName(e.path)
+    const hint = opens ? `Click to open it${kind === 'Story Board' ? '' : ', double-click or Ctrl+click to keep it open'}. Drag it onto the Map to pin it` : 'Click to open it in its own app'
     const count = e.folder ? (counts.get(e.path) ?? 0) : 0
     const counted = `${count} ${count === 1 ? 'Note or file' : 'Notes and files'}`
     rows.push(
@@ -446,9 +451,9 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
         <button
           className="notes-entry"
           data-path={e.path}
-          title={e.folder ? `${e.path}\n${counted}` : `${e.path}\n${opens ? 'Click to open it, double-click or Ctrl+click to keep it open. Drag it onto the Map to pin it' : 'Click to open it in its own app'}`}
+          title={`${e.path}\n${e.folder ? counted : hint}`}
           aria-current={e.path === current ? 'page' : undefined}
-          aria-description={e.folder ? counted : undefined}
+          aria-description={e.folder ? counted : kind === 'Story Board' ? kind : undefined}
           aria-expanded={e.folder ? !collapsed.has(e.path) : undefined}
           onKeyDown={(ev) => {
             if (ev.key !== 'F2' && ev.key !== 'Delete') return
@@ -468,14 +473,14 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
             setCollapsed(next)
           }}
         >
-          {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : isImagePath(e.path) ? <ImageIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
+          {e.folder ? collapsed.has(e.path) ? <CaretRightIcon size={14} /> : <CaretDownIcon size={14} /> : kind === 'Image' ? <ImageIcon size={14} className="muted" /> : kind === 'Story Board' ? <GraphIcon size={14} className="muted" /> : <FileTextIcon size={14} className="muted" />}
           <span className="cut-short">{name}</span>
           {e.folder && (
             <span className="count" aria-hidden>
               {count}
             </span>
           )}
-          {search && <span className="about muted small">{dirOf(e.path)}</span>}
+          {search && <span className="about muted small">{[kind === 'Story Board' && kind, dirOf(e.path)].filter(Boolean).join(' · ')}</span>}
         </button>
         {opens && (
           <button className="icon small" aria-label={`Pin ${name} on Map`} disabled={!onPin} title={`Pin on Map\n${onPin ? `Then click the Map where ${name} goes. Only you see the pin. Esc cancels.` : 'Import a Map first'}`} onClick={() => onPin?.(e.path)}>
@@ -511,6 +516,9 @@ function NotesTree({ search, folder, list: { entries, obsidian, refresh }, curre
         </span>
         <button className="icon" aria-label="New Note" title={`New Note\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('note', folderFor(target))}>
           <FilePlusIcon size={16} />
+        </button>
+        <button className="icon" aria-label="New Story Board" title={`New Story Board\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('board', folderFor(target))}>
+          <GraphIcon size={16} />
         </button>
         <button className="icon" aria-label="New folder" title={`New folder\nIn ${folderFor(target) || 'the Notes folder'}`} onClick={() => startNew('folder', folderFor(target))}>
           <FolderPlusIcon size={16} />

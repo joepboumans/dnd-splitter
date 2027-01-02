@@ -29,7 +29,7 @@ earlier strokes. Each stroke is checked on the way in (`validStroke`).
   together (`ClearGround`).
 
 Citations: `src/core/types.ts:52`; `src/core/clearings.ts:6`, `:45`, `:59`; `src/core/session/areas.ts:75`, `:78`;
-`src/core/session/state.ts:162`; `src/core/tokens.ts:47`, `:57`, `:85`; `src/core/ping.ts:11`; `src/core/session/index.ts:1826`.
+`src/core/session/state.ts:162`; `src/core/tokens.ts:47`, `:57`, `:85`; `src/core/ping.ts:11`; `src/core/session/index.ts:1830`.
 
 ## Connected to
 

@@ -53,8 +53,8 @@ the hidden part of the way (#245).
 - Token Images have mipmaps, so one drawn small shows no patterns (#502).
 
 Citations: `src/core/session/state.ts:51`, `:79`, `:341`; `src/core/session/tokens.ts:29`, `:42`, `:60`, `:77`, `:122`,
-`:196`, `:208`; `src/core/tokens.ts:11`, `:19`, `:33`, `:57`, `:70`, `:85`; `src/core/movement.ts:1`; `src/core/session/index.ts:301`,
-`:1251`, `:1838`, `:1854`; `src/renderer/src/player/transition.ts:126`; `src/renderer/src/render/tokens.ts:43`, `:62`, `:148`, `:157`, `:411`, `:461`, `:481`, `:610`; `src/renderer/src/render/smoothShapes.ts:70`, `:370`; `src/renderer/src/render/tokenText.ts:39`, `:55`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:89`, `:789`.
+`:196`, `:208`; `src/core/tokens.ts:11`, `:19`, `:33`, `:57`, `:70`, `:85`; `src/core/movement.ts:1`; `src/core/session/index.ts:302`,
+`:1255`, `:1842`, `:1858`; `src/renderer/src/player/transition.ts:126`; `src/renderer/src/render/tokens.ts:43`, `:62`, `:148`, `:157`, `:411`, `:461`, `:481`, `:610`; `src/renderer/src/render/smoothShapes.ts:70`, `:370`; `src/renderer/src/render/tokenText.ts:39`, `:55`; `src/renderer/src/render/edgedLine.ts:25`; `src/renderer/src/dm/MapView.ts:89`, `:789`.
 
 ## Connected to
 

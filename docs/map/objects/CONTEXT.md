@@ -11,4 +11,4 @@ One card per noun, grouped by how an editor asks. Each cluster has a generated `
 | [effects](effects/_index.md) | Effect Marker, Spell area |
 | [combat](combat/_index.md) | Combat, Conditions and Custom Conditions, Concentration, Group, Lair Actions, Health, tracker views |
 | [library](library/_index.md) | Library, Stat Block, Feature Template, Spell, Converter, Condition Icon |
-| [notes](notes/_index.md) | Note, Note Pin, Handout, Embed and Link |
+| [notes](notes/_index.md) | Note, Story Board, Note Pin, Handout, Embed and Link |

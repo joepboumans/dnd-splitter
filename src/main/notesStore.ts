@@ -3,6 +3,7 @@ import { open, readFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { linkSafeName } from '../core/linkSafeName'
 import { rewriteLinks } from '../core/noteLinks'
+import { rewriteBoardPaths } from '../core/storyBoard'
 import type { NoteEntry } from '../shared/api'
 import { relinked } from './notionImport/stamp'
 import { writeFileAtomic } from './projectStore'
@@ -71,6 +72,20 @@ export class NotesStore {
 
   write(path: string, content: string | Uint8Array) {
     writeFileAtomic(this.savePath(path), typeof content === 'string' ? new TextEncoder().encode(content) : content)
+  }
+
+  /**
+   * Writes `content` only where the file still holds the text `over`, with nothing between the look and the writing; else gives the text it
+   * holds now. Refuses a file that is gone, which `write` would make again, and one whose bytes would not survive being read as text.
+   */
+  writeOver(path: string, content: string, over: string): string | null {
+    const file = this.inside(path)
+    if (!existsSync(file)) throw new Error(`${path} is no longer in the Notes folder`)
+    const bytes = readFileSync(file)
+    if (bytes.equals(Buffer.from(over))) return (this.write(path, content), null)
+    const now = bytes.toString('utf8')
+    if (now === over) throw new Error(`${path} is not in UTF-8, so saving it here would damage it`)
+    return now
   }
 
   createNote(path: string, content: string | Uint8Array = '') {
@@ -155,7 +170,7 @@ export class NotesStore {
     mkdirSync(absolute, { recursive: true })
   }
 
-  /** Renames or moves a Note, file or folder, then rewrites the links to what moved in every Note. */
+  /** Renames or moves a Note, file or folder, then rewrites the links to what moved in every Note and `.canvas` file. */
   move(from: string, to: string) {
     const source = this.inside(from)
     const target = this.inside(to)
@@ -170,10 +185,12 @@ export class NotesStore {
     }
     mkdirSync(dirname(target), { recursive: true })
     renameSync(source, target)
-    for (const path of before.filter((p) => p.toLowerCase().endsWith('.md'))) {
+    for (const path of before) {
+      const rewrite = { '.md': rewriteLinks, '.canvas': rewriteBoardPaths }[extname(path).toLowerCase()]
+      if (!rewrite) continue
       const now = moves.get(path) ?? path
       const text = this.read(now)
-      const rewritten = rewriteLinks(text, path, before, moves)
+      const rewritten = rewrite(text, path, before, moves)
       if (rewritten !== text) this.write(now, relinked(Buffer.from(text), Buffer.from(rewritten)))
     }
   }
@@ -204,8 +221,8 @@ export class NotesStore {
     return this.isObsidianVault() ? `obsidian://open?path=${encodeURIComponent(absolute)}` : null
   }
 
-  /** Calls `changed` with the Note's text whenever it changes on disk, by this app or another (Obsidian); returns a stop function. */
-  watch(path: string, changed: (text: string) => void): () => void {
+  /** Calls `changed` with the file's text whenever it changes on disk, by this app or another (Obsidian), and with null when it was deleted; returns a stop function. */
+  watch(path: string, changed: (text: string | null) => void): () => void {
     const absolute = this.inside(path)
     // Polling, because editors save by replacing the file, which a native watcher on the file loses track of. Our own
     // poll, not fs.watchFile, whose first look is late: a change before it would never count.
@@ -215,11 +232,22 @@ export class NotesStore {
       return s && `${s.mtimeMs}:${s.size}:${s.ino}`
     }
     let seen = stamp()
+    let gone = false
     const timer = setInterval(() => {
       const now = stamp()
-      if (!now || now === seen) return
+      if (now === seen) return void (gone = false)
+      // Gone only at the second look: an app may delete a file to write it anew.
+      if (!now && !gone) return void (gone = true)
+      let text: string | null
+      try {
+        text = now ? readFileSync(absolute, 'utf8') : null
+      } catch {
+        // Gone or locked since: the next look tries again.
+        return
+      }
+      gone = false
       seen = now
-      changed(readFileSync(absolute, 'utf8'))
+      changed(text)
     }, 300)
     timer.unref()
     return () => clearInterval(timer)

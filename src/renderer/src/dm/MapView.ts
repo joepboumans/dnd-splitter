@@ -404,7 +404,7 @@ export class MapView {
     this.drawOverlays()
   }
 
-  /** The Note or image Pin on Map pins, by its path; null when none is picked. */
+  /** The Note, image or Story Board Pin on Map pins, by its path; null when none is picked. */
   setPinning(path: string | null) {
     this.pinning = path
     this.drawOverlays()

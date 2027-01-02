@@ -132,6 +132,22 @@ async function drag(dm: Page, from: { x: number; y: number }, dx: number, dy: nu
   await dm.mouse.up()
 }
 
+test('dragging the corner of the Vault changes only its size: the arrow of the scrollbar under it isn’t pressed too, which would scroll the rows all the while', () =>
+  withApp(async (app, dm) => {
+    await resizeDm(app, dm, 1280, 800)
+    const vault = await openVault(dm, 'Spells')
+    const rows = vault.locator('.vault-rows')
+    expect(await rows.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(500)
+    const at = await box(vault)
+    await dm.mouse.move(right(at) - 4, bottom(at) - 4)
+    await dm.mouse.down()
+    // As slow as by hand: the scrolling began softly.
+    await dm.mouse.move(right(at) - 4, bottom(at) - 104, { steps: 30 })
+    await dm.mouse.up()
+    await expect.poll(() => box(vault)).toEqual({ ...at, height: at.height - 100 })
+    expect(await rows.evaluate((el) => el.scrollTop)).toBe(0)
+  }))
+
 test('a click on a row opens the item in the Reading window, the next in its place; a double click or Ctrl+click keeps it open, also where the window opens over the row (#396)', () =>
   withApp(async (app, dm) => {
     await resizeDm(app, dm, 1280, 800)

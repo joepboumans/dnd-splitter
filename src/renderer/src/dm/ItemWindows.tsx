@@ -1,7 +1,7 @@
 import { ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, FloppyDiskIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { isImagePath } from '../../../core/noteLinks'
+import { fileKind, isImagePath, isNoteOrImage } from '../../../core/noteLinks'
 import { noteName } from '../../../core/notePins'
 import type { PcView } from '../../../core/types'
 import { api } from '../api'
@@ -13,11 +13,12 @@ import { back, currentNote, forward, openInHistory, under, type NoteHistory } fr
 import { NoteImage, NoteView } from './NoteView'
 import {
   closedByEsc,
+  isBoardWindow,
   lastUsedNote,
-  moveInItemWindows,
   openItemWindow,
   stepItemWindow,
   stepOf,
+  toggleFullScreen,
   unsavedItem,
   type ItemWindow,
   type NoteTarget,
@@ -26,13 +27,14 @@ import {
 } from './itemWindowList'
 import { freeAreaNow, roomNow } from './freeArea'
 import { closeLinkPreview } from './noteEmbeds'
-import { NO_FLOATING, stackTop, type Floating } from './savedWindows'
+import { NO_FLOATING, stackTop, withMoved, withWindows, type Floating } from './savedWindows'
 import { useHistoryInput } from './useHistoryInput'
 import { useLastNoteEditor } from './lastNoteEditor'
 import { dirOf, nameOf } from './noteFiles'
 import type { LibraryShelf } from './useLibrary'
 import { useNoteFile } from './useNoteFile'
 import { useOpenSpell } from './useOpenSpell'
+import { StoryBoardWindow } from './storyBoard/StoryBoardWindow'
 import type { NotesList } from './useNotesList'
 import { VAULT_FOLDS_UNDER, firstVaultBox, toggledSection, type VaultSection, type VaultWindow } from './vaultSections'
 
@@ -56,23 +58,20 @@ const raiseVault = (now: Floating, to: Partial<VaultWindow> = {}): Floating => (
 /** The question about the windows with unsaved edits that are to close: names one, or counts them. */
 const unsavedIn = (edited: ItemWindow[]) => {
   const [{ item }] = edited
-  return edited.length > 1 ? `${edited.length} windows have edits you have not saved.` : item ? unsavedItem(item.kind) : UNSAVED
+  if (edited.length > 1) return `${edited.length} windows have edits you have not saved.`
+  return item ? unsavedItem(item.kind) : isBoardWindow(edited[0]) ? 'This Story Board has changes that could not be saved.' : UNSAVED
 }
 
 /**
  * The windows floating over the DM View's Map: the Item windows (#318, #394) and the Vault (#396), which share one stack.
  * What is open, and every way to open, change and close one that asks about unsaved edits. `mapTakesEsc` says whether an Esc inside a window goes to the Map (`escapeTakenBy`).
  */
-export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
+export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean, onError: (message: string) => void) {
   const [floating, setFloating] = useState(NO_FLOATING)
   const { windows, vault } = floating
-  /** Changes the Item windows; `othersZ` is the highest place in the stack of the rest, the Vault or a window that waits (`topZ`). */
+  /** Changes the Item windows; `othersZ` is the highest place in the stack of the rest, the Vault or a window that waits (`topZ`), and `closed` the Story Boards that are closed. */
   const setWindows = useCallback(
-    (change: (ws: ItemWindow[], othersZ: number) => ItemWindow[]) =>
-      setFloating((now) => {
-        const windows = change(now.windows, stackTop({ ...now, windows: [] }))
-        return windows === now.windows ? now : { ...now, windows }
-      }),
+    (change: (ws: ItemWindow[], othersZ: number, closed: ItemWindow[]) => ItemWindow[]) => setFloating((now) => withWindows(now, change(now.windows, stackTop({ ...now, windows: [] }), now.closed))),
     [],
   )
   const changeVault = useCallback((to: Partial<VaultWindow>) => setFloating((now) => ({ ...now, vault: { ...now.vault, ...to } })), [])
@@ -93,13 +92,66 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   /** Asks about the unsaved edits in the windows `picked` picks; false when the DM keeps them. */
   const leaveEdits = useCallback(
     async (picked: (w: ItemWindow) => boolean) => {
-      const edited = windowsRef.current.filter((w) => picked(w) && unsaved.current.has(w.id))
+      const edited: ItemWindow[] = []
+      for (const w of windowsRef.current) {
+        if (!picked(w) || !unsaved.current.has(w.id)) continue
+        // A Story Board saves by itself: it has something left only when that fails now too.
+        if (!isBoardWindow(w) || !(await unsaved.current.get(w.id)!())) edited.push(w)
+      }
       return !edited.length || leaveUnsaved(ask, unsavedIn(edited), saveAll(edited.map((w) => unsaved.current.get(w.id)!)))
     },
     [ask],
   )
   /** Before a switch of Project, which takes them all; until it does, a window's edits still count as unsaved. */
   const leave = useCallback(() => leaveEdits(() => true), [leaveEdits])
+  /** Who has something that is not saved yet and that the app may not quit without asking about. */
+  const unsavedInApp = useRef(new Set<unknown>())
+  /** The DM is leaving the app, whatever could not be saved. */
+  const leavesApp = useRef(false)
+  const asksToLeave = useRef(false)
+  const appHeld = useCallback(() => !leavesApp.current && unsavedInApp.current.size > 0, [])
+  const tellMain = useCallback(() => api.setUnsaved(appHeld()), [appHeld])
+  /** `who` has something in a Story Board that is not saved, or no longer has. To be told at that very moment: main goes by it when this page is too busy to ask. */
+  const holdApp = useCallback(
+    (who: unknown, unsaved: boolean) => {
+      if (unsaved === unsavedInApp.current.has(who)) return
+      if (unsaved) unsavedInApp.current.add(who)
+      else unsavedInApp.current.delete(who)
+      tellMain()
+    },
+    [tellMain],
+  )
+  /** Before the app quits (#525): asks about the Story Boards with changes that can't be saved, once at a time; false when the DM stays. */
+  const leaveApp = useCallback(async () => {
+    if (asksToLeave.current) return false
+    asksToLeave.current = true
+    const left = await leaveEdits(isBoardWindow)
+    asksToLeave.current = false
+    if (!left) return false
+    leavesApp.current = true
+    tellMain()
+    // Still here by then, as when an update can't be installed: the next time it asks again.
+    setTimeout(() => {
+      leavesApp.current = false
+      tellMain()
+    }, 10_000)
+    return true
+  }, [leaveEdits, tellMain])
+  const askToLeave = useCallback(() => {
+    // First, so that main knows this page answers.
+    tellMain()
+    void leaveApp().then((left) => left && window.close())
+  }, [leaveApp, tellMain])
+  useEffect(() => api.onAskToLeave(askToLeave), [askToLeave])
+  /** For a Story Board's window, as the DM View closes: main may not have heard yet of a change made right before. */
+  const holdClosing = useCallback(
+    (e: BeforeUnloadEvent) => {
+      if (!appHeld()) return
+      e.preventDefault()
+      askToLeave()
+    },
+    [appHeld, askToLeave],
+  )
   /** Switches Notes folder with `pick`, which says whether the DM picked one: that closes the open Notes, first asking about their unsaved edits. */
   const leaveNotesFor = useCallback(
     async (pick: () => Promise<boolean>) => {
@@ -111,10 +163,12 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   )
   const vaultOpen = useRef(vault.open)
   vaultOpen.current = vault.open
-  const open = useCallback((what: OpenItem, { underVault, ...how }: Omit<OpenHow, 'unsaved' | 'room' | 'othersZ'> & { underVault?: boolean }) => {
+  /** Opens an item, in a window or, for a file of another kind (`fileKind`), in the computer's default app. */
+  const open = useCallback((what: OpenItem, { underVault, ...how }: Omit<OpenHow, 'unsaved' | 'room' | 'othersZ' | 'closed'> & { underVault?: boolean }) => {
+    if ('path' in what && fileKind(what.path) === 'File') return void api.openNoteFile(what.path).then((r) => r.ok || onError(r.error))
     const [edited, room] = [new Set(unsaved.current.keys()), roomNow(underVault)]
-    setWindows((ws, othersZ) => openItemWindow(ws, what, { ...how, room, unsaved: edited, othersZ }))
-  }, [setWindows])
+    setWindows((ws, othersZ, closed) => openItemWindow(ws, what, { ...how, room, unsaved: edited, othersZ, closed }))
+  }, [setWindows, onError])
   /** Opens an item from a row of the Vault, which folds first where the DM View is small (#400): drawn so before the room is measured, the item goes right under its bar. */
   const openFromVault = useCallback(
     (what: OpenItem, { keep, quiet = false }: { keep: boolean; quiet?: boolean }) => {
@@ -128,12 +182,11 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   const closeWhere = useCallback(
     async (picked: (w: ItemWindow) => boolean) => {
       const closing = windowsRef.current.filter(picked)
-      const edited = closing.filter((w) => unsaved.current.has(w.id))
-      if (edited.length && !(await leaveUnsaved(ask, unsavedIn(edited), saveAll(edited.map((w) => unsaved.current.get(w.id)!))))) return false
+      if (closing.some((w) => unsaved.current.has(w.id)) && !(await leaveEdits(picked))) return false
       setWindows((ws) => ws.filter((w) => !closing.some((c) => c.id === w.id)))
       return true
     },
-    [ask, setWindows],
+    [leaveEdits, setWindows],
   )
   const close = useCallback((id: number) => closeWhere((w) => w.id === id), [closeWhere])
   /** Closes the windows showing `path` (#329), once it is shown to players. */
@@ -149,13 +202,14 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
   /** A Note or folder moved from `from` to `to`, or was deleted (`to` in `.trash`). */
   const noteMoved = useCallback(
     (from: string, to: string) => {
-      setWindows((ws) => moveInItemWindows(ws, from, to))
+      setFloating((now) => withMoved(now, from, to))
       setMoves((n) => n + 1)
     },
-    [setWindows],
+    [],
   )
   /** Whether a window with a Library item has unsaved edits. */
   const libraryUnsaved = useCallback(() => windowsRef.current.some((w) => w.item && unsaved.current.has(w.id)), [])
+  const fullScreen = useCallback((id: number) => setWindows((ws) => toggleFullScreen(ws, id)), [setWindows])
   /** Whether Esc on the Map has a window to close, the Vault included. */
   const escCloses = useCallback(() => closedByEsc(windowsRef.current, null, vaultOpen.current) !== null, [])
   /** Esc inside window `inside`, or on the Map or in the Vault (null). */
@@ -163,9 +217,10 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     (inside: number | null) => {
       const id = closedByEsc(windowsRef.current, inside, vaultOpen.current)
       if (id === 'vault') changeVault({ open: false })
+      else if (id !== null && windowsRef.current.find((w) => w.id === id)?.full) fullScreen(id)
       else if (id !== null) void close(id)
     },
-    [close, changeVault],
+    [close, changeVault, fullScreen],
   )
   /** Follows a link in window `id`, or goes Back or Forward, asking first about its unsaved edits unless another window shows that Note. */
   const step = useCallback(
@@ -180,7 +235,7 @@ export function useItemWindows(ask: Ask, mapTakesEsc: () => boolean) {
     [ask, setWindows],
   )
   const vaultState = useMemo<VaultState>(() => ({ ...vault, change: changeVault, toFront: vaultToFront, toggle: toggleVault, openItem: openFromVault }), [vault, changeVault, vaultToFront, toggleVault, openFromVault])
-  return { floating, setFloating, windows, setWindows, unsaved: unsaved.current, leave, leaveNotesFor, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
+  return { floating, setFloating, windows, setWindows, unsaved: unsaved.current, leave, leaveApp, holdApp, holdClosing, leaveNotesFor, open, close, closeNote, saveNotes, noteMoved, moves, libraryUnsaved, fullScreen, escCloses, closeByEsc, mapTakesEsc, step, vault: vaultState }
 }
 /** The Vault window as it is now, and what changes it: all that `Vault` needs of the stack it shares with the Item windows. */
 export interface VaultState extends VaultWindow {
@@ -198,9 +253,9 @@ export type ItemWindowsState = ReturnType<typeof useItemWindows>
  * The Item windows floating over the DM Map: each shows one Note as one live view (#298), moves by its header,
  * resizes by its corner and closes; links open in the same window (with Back and Forward), Ctrl+click in one that is kept
  * open. The next opened item replaces the Reading window, the one that is not kept (`openItemWindow`).
- * Or one Library item (#337), its card or its editor; or a PC's Character Sheet, to read (#402). DM-only, and saved with the Project (#401, `useSavedWindows`).
+ * Or one Library item (#337), its card or its editor; a PC's Character Sheet, to read (#402); or a Story Board (#524). DM-only, and saved with the Project (#401, `useSavedWindows`).
  */
-export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, onFilesAdded, headerActions, faded, children }: {
+export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, onFilesAdded, headerActions, faded, dropped, children }: {
   state: ItemWindowsState
   /** The Library, for the windows showing its items. */
   shelf: LibraryShelf
@@ -218,6 +273,8 @@ export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, on
   headerActions?: (path: string) => ReactNode
   /** What fades and lets clicks through to the Map: all the windows while the DM places something, or the Item windows only while they drag a Note, which the Vault's folders take too. */
   faded: 'all' | 'windows' | null
+  /** The Note, image or Story Board the DM drags from the Vault: a Story Board doesn't fade for it but takes it (#525). */
+  dropped: string | null
   /** The Vault, in the same stack. */
   children?: ReactNode
 }) {
@@ -229,6 +286,8 @@ export function ItemWindows({ state, folder, notes, shelf, pcs, ask, onError, on
           <SheetWindowBox key={w.id} win={w} pc={pcs.find((pc) => pc.id === w.item?.id)} state={state} />
         ) : w.item ? (
           <LibraryWindowBox key={w.id} win={w} item={w.item} shelf={shelf} ask={ask} state={state} />
+        ) : isBoardWindow(w) ? (
+          <StoryBoardWindow key={w.id} win={w} notes={notes} state={state} dropped={dropped} onError={onError} onFilesAdded={onFilesAdded} />
         ) : (
         <NoteWindowBox
           key={w.id}
@@ -331,7 +390,11 @@ function NoteWindowBox({ win, folder, notes, state, onError, onFilesAdded, heade
               heading={heading}
               onChange={setDraft}
               onSave={() => void save()}
-              onFollowLink={(path, name) => void navigate((h) => openInHistory(h, path), name ? { name } : undefined)}
+              onFollowLink={(path, name) => {
+                const target = name ? { name } : undefined
+                if (isNoteOrImage(path)) void navigate((h) => openInHistory(h, path), target)
+                else state.open({ path }, { target })
+              }}
               onFollowLinkInNew={(path, name) => state.open({ path }, { keep: true, target: name ? { name } : undefined })}
               onCreateNote={(path) =>
                 void api.createNote(path).then(async (r) => {

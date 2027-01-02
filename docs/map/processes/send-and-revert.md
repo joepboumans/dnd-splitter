@@ -25,9 +25,9 @@ outside the snapshot, so Revert keeps it. Each Map keeps its own last Send, so s
 
 1. Send (`case 'send'`): `snapshotForSend()`, prune Handout images, Shown Map = Open Map, clear every Token's Path,
    in undo and redo too (`dropSentPaths`). The snapshot keeps a Path only as players may see it travelled (`sentPath`,
-   ADR-0026) (`src/core/session/index.ts:1159`, `:1226`, `:1251`, `:1854`).
+   ADR-0026) (`src/core/session/index.ts:1163`, `:1230`, `:1255`, `:1858`).
 2. Players: `playerModel()` reads `SentState` plus live markers and combat; Tokens that only pass through on their Path are
-   apart, in `passingTokens` (`src/core/session/index.ts:1277`).
+   apart, in `passingTokens` (`src/core/session/index.ts:1281`).
 3. On the table: a Send on the Map players see shows at once. Another Map, or a new Map Piece on the same one, waits for its images, which mostly are
    there as the Open Map is loaded ahead (#517), and then everything Sent changes in one frame (#516, `take()` in `src/renderer/src/player/incoming.ts:80`). Until then players keep the old picture,
    Fog and Tokens included; `whileMapLoads` (`src/renderer/src/player/transition.ts:210`) says what still goes on live in it. A later Send
@@ -35,12 +35,12 @@ outside the snapshot, so Revert keeps it. Each Map keeps its own last Send, so s
    then the Backdrop is where it would be.
 4. Revert: does nothing before a first Send or with nothing unsent; else rebuilds Areas, Tokens, pieces, Clearings,
    Fog Edge, Backdrop and pins from `SentState`, and records the discarded live state in the undo step
-   (`src/core/session/index.ts:482`).
-5. Black out: `blackOutTableViewWindow` clears every Map's Send (on opening another Project) (`:1166`).
+   (`src/core/session/index.ts:483`).
+5. Black out: `blackOutTableViewWindow` clears every Map's Send (on opening another Project) (`:1170`).
 6. Which button the Send box has: `sendBoxState` (`src/renderer/src/dm/sendBoxRules.ts:17`). With the Table View window Hidden nothing can be Sent
-   (`dm:dispatch` refuses it, `src/main/index.ts:299`, and Enter does nothing), so Show Table View is in Send's place. While no Map of the Project was Sent
+   (`dm:dispatch` refuses it, `src/main/index.ts:310`, and Enter does nothing), so Show Table View is in Send's place. While no Map of the Project was Sent
    (`shownMapId` is null, not `nothingSent`, which is about the Open Map) it is **Show and Send** (#518).
-7. Show and Send: one call, `dm:show-and-send` (`src/main/index.ts:528`). It Sends in the Session and then shows the window, where Show Table View would,
+7. Show and Send: one call, `dm:show-and-send` (`src/main/index.ts:539`). It Sends in the Session and then shows the window, where Show Table View would,
    so its first picture is that Map. A Send that fails opens no window. Show Table View in Settings never Sends.
 
 ## If you change this

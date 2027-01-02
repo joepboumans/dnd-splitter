@@ -28,6 +28,7 @@ import { converterById } from '../core/converters'
 import { pdfName, type SheetChange } from '../core/characterSheet'
 import { type ClashChoice, parseLibrary } from '../core/library'
 import sampleLibrary from '../core/sampleLibrary.json'
+import { webAddress } from '../core/noteLinks'
 import type { SpellChoice } from '../core/spellAnswers'
 import type { WindowArrangement } from '../core/windowArrangement'
 import { build } from '../../package.json'
@@ -38,6 +39,7 @@ import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } 
 import { trayIcon, windowIcon } from './appIcon'
 import { importSheetFile, sheetChanged, storedPdfPath } from './characterSheetFiles'
 import { physicalResolution, tableScaleResolution } from './displays'
+import { HeldOpen } from './heldOpen'
 import { identifyDisplays } from './identify'
 import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
@@ -229,6 +231,9 @@ function createDmWindow() {
     if (moveTimer) clearTimeout(moveTimer)
     moveTimer = setTimeout(sendStatus, 200)
   })
+  dmWindow.on('close', (event) => {
+    if (!dmWindow!.webContents.isCrashed() && dmHeldOpen.holds()) event.preventDefault()
+  })
   dmWindow.on('closed', () => {
     if (moveTimer) clearTimeout(moveTimer)
     dmWindow = null
@@ -247,6 +252,12 @@ function showDmView() {
   dmWindow?.show()
   dmWindow?.focus()
 }
+
+/** Every way to quit closes the DM View first, so it is held open here; it comes to the front, for the DM to see the question. */
+const dmHeldOpen = new HeldOpen(() => {
+  showDmView()
+  dmWindow!.webContents.send(IPC.askToLeave)
+})
 
 /** The Table Display's real panel resolution, or null when Windowed. */
 function detectedResolution() {
@@ -550,6 +561,8 @@ function registerIpc() {
     sheetSpells.tell()
   })
 
+  ipcMain.on(IPC.unsaved, (_event, unsaved: boolean) => dmHeldOpen.told(unsaved))
+
   ipcMain.on(IPC.mapDrawn, (event, at: number) => {
     if (event.sender !== dmWindow?.webContents) return
     reportTime('map-drawn', at)
@@ -643,7 +656,8 @@ async function bytesCall(run: () => Uint8Array | Promise<Uint8Array>): Promise<B
 }
 
 let notes: NotesStore | null = null
-let stopWatchingNotes: (() => void)[] = []
+/** The files watched in the Notes folder, each with what stops it. */
+const watchedNotes = new Map<string, () => void>()
 
 /** The store for the open Project's Notes folder (#272); refuses when none is picked or it is gone. */
 function notesStore(): NotesStore {
@@ -654,10 +668,21 @@ function notesStore(): NotesStore {
   return notes
 }
 
+/** Watches these files and no others. One watched already goes on, so that no change to it is missed; `[]` comes before another Notes folder. */
 function watchNotes(paths: string[]) {
-  for (const stop of stopWatchingNotes) stop()
-  stopWatchingNotes = []
-  for (const path of paths) stopWatchingNotes.push(notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text })))
+  for (const [path, stop] of watchedNotes) {
+    if (paths.includes(path)) continue
+    stop()
+    watchedNotes.delete(path)
+  }
+  for (const path of paths) {
+    if (watchedNotes.has(path)) continue
+    try {
+      watchedNotes.set(path, notesStore().watch(path, (text) => dmWindow?.webContents.send(IPC.noteChanged, { path, text })))
+    } catch {
+      // A Story Board can name a file outside the Notes folder: the store refuses it, and the others are still watched.
+    }
+  }
 }
 
 /** The Notion import that waits for the DM's choices; the renderer only gets the list. */
@@ -730,7 +755,8 @@ function registerNotesIpc() {
   handle(IPC.listNotes, () => notesStore().list())
   handle(IPC.readNote, (path: string) => notesStore().read(path))
   handle(IPC.readNoteFile, (path: string) => notesStore().readBytes(path))
-  handle(IPC.writeNote, (path: string, text: string) => {
+  handle(IPC.writeNote, (path: string, text: string, over?: string) => {
+    if (over !== undefined) return notesStore().writeOver(path, text, over)
     notesStore().write(path, text)
     return null
   })
@@ -799,6 +825,13 @@ function registerNotesIpc() {
   })
   handle(IPC.watchNotes, (paths: string[]) => {
     watchNotes(paths)
+    return null
+  })
+  // The address comes from a file another app may have written, so only a web page opens.
+  handle(IPC.openWebPage, async (address: unknown) => {
+    const url = webAddress(address)
+    if (!url) throw new Error('Only a web page (http or https) can be opened')
+    await shell.openExternal(url)
     return null
   })
 }
@@ -1086,6 +1119,12 @@ app.whenReady().then(() => {
 })
 
 app.on('before-quit', (event) => {
+  // The DM View closes first, and quits the app again once it has: it stays while a Story Board can't be saved and the DM chooses so (`dmHeldOpen`, #525).
+  if (dmWindow) {
+    event.preventDefault()
+    // Not at once: this can be a second quit, in the middle of that closing, and closing what is already gone stops the app with an error box.
+    return void setImmediate(() => dmWindow?.close())
+  }
   quitting = true
   autosaver.flush()
   if (!runningImport && !waitingImport) return

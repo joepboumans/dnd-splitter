@@ -4,6 +4,6 @@
 - [Grid and Calibration](grid-and-calibration.md) - Squares, Off-Grid and how a Map is calibrated to them. (verified: 2027-01-02 da906386)
 - [Map Piece](map-piece.md) - An image placed on a Map; a Map is built from pieces (ADR-0017). (verified: 2027-01-02 da906386)
 - [Map](map.md) - One battle map in a Project; Open Map vs Shown Map. (verified: 2027-01-02 da906386)
-- [Project file](project-file.md) - The self-contained .dndsplit format and its versions (ADR-0005). (verified: 2027-01-02 da906386)
+- [Project file](project-file.md) - The self-contained .dndsplit format and its versions (ADR-0005). (verified: 2027-01-02 8abb2fc8)
 - [Project](project.md) - What the DM opens and saves: one or more Maps plus combat and notes state. (verified: 2027-01-02 da906386)
 - [Session](session.md) - The one stateful object: dispatch, undo/redo, Send, Revert, screen models (ADR-0034). (verified: 2027-01-02 da906386)

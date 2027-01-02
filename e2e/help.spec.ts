@@ -13,7 +13,7 @@ test('the help opens from the Dock and with ?, and ? closes it again', () =>
     // The help button is not a tool: the Hotbar still has its tools, and Select stays the active one.
     await button.click()
     await expect(help).toBeVisible()
-    for (const section of ['Tools', 'General', 'Table View rectangle and Table Zoom', 'Areas', 'Effect Markers', 'Tokens', 'Combat', 'View', 'Table View window']) {
+    for (const section of ['Tools', 'General', 'Story Board', 'Table View rectangle and Table Zoom', 'Areas', 'Effect Markers', 'Tokens', 'Combat', 'View', 'Table View window']) {
       await expect(help.getByRole('heading', { name: section, exact: true })).toBeVisible()
     }
     await expect(help.getByRole('row', { name: /^▾ or right-click a Map tab .*Map Pieces….*Calibrate…/ })).toBeVisible()
@@ -23,6 +23,12 @@ test('the help opens from the Dock and with ?, and ? closes it again', () =>
     await expect(help.getByRole('row', { name: /^Open sheet .*Click a spell to read it, also one that the Combat options leave out/ })).toBeVisible()
     if (shots) await help.getByRole('row', { name: /^Open sheet / }).screenshot({ path: `${shots}/help-open-sheet.png` })
     await expect(help.getByRole('row', { name: /^T Open or close the Combat Tracker/ }).first()).toBeVisible()
+    for (const row of [/^New Story Board /, /^Tools at the left \(Story Board\) .*the Note stays/, /^Right-click an empty spot, .*Shift\+F10 .*\(Story Board\) /, /^Right-click a card, .*Shift\+F10 .*\(Story Board\) /, /^Paste a web address \(Story Board\) /, /^Drag from the Vault \(Story Board\) /, /^Double-click an empty spot \(Story Board\) /, /^Double-click a card \/ Enter on a picked one \(Story Board\) .*window of its own/, /^Click outside the card \/ Esc while you type \(Story Board\) .*stays open/, /^Ctrl\+Z while you type \(Story Board\) /, /^Click \/ Shift\+drag \(Story Board\) /, /^Drag a card /, /^Drag a corner of a picked card /, /^Mouse wheel \/ Ctrl\+wheel \(Story Board\) .*picked card/, /^Arrow keys \(Story Board\) /, /^Tab \/ Shift\+Tab \(Story Board\) /, /^Del \(Story Board\) .*Notes stay/, /^Ctrl\+Z \/ Ctrl\+Shift\+Z \(Story Board\) /, /^Esc \(Story Board\) /])
+      await expect(help.getByRole('row', { name: row })).toHaveCount(1)
+    if (shots) {
+      await help.getByRole('row', { name: /^Arrow keys \(Story Board\)/ }).scrollIntoViewIfNeeded()
+      await dm.screenshot({ path: `${shots}/help-story-board.png` })
+    }
     await dm.mouse.click(5, 300)
     await expect(help).toBeHidden()
 

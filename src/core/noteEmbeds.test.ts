@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { embedStatus, noteSection, parseFrontMatter } from './noteEmbeds'
+import { embedStatus, noteFrom, noteSection, parseFrontMatter } from './noteEmbeds'
 
 describe('an Embed of one heading: the section', () => {
   const note = '# Items\nIntro\n## Flame Tongue\nA sword.\n### Lore\nOld.\n## Frost Brand\nCold.\n# Other\nX'
@@ -15,6 +15,14 @@ describe('an Embed of one heading: the section', () => {
 
   it('is null for a heading the Note does not have', () => {
     expect(noteSection(note, 'Vorpal')).toBeNull()
+  })
+})
+
+describe("a Story Board's card of one heading (#524)", () => {
+  it('runs from the heading to the end of the Note, and is null for a heading the Note does not have', () => {
+    const note = '# Items\r\nIntro\r\n## Flame Tongue\r\nA sword.\r\n# Other\r\nX\r\n'
+    expect(noteFrom(note, ' flame tongue')).toBe('## Flame Tongue\nA sword.\n# Other\nX\n')
+    expect(noteFrom(note, 'Vorpal')).toBeNull()
   })
 })
 

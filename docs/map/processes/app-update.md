@@ -28,12 +28,12 @@ reviews.
 ## Steps
 
 1. `new Updates(load, …, app.isPackaged)`: the first check calls `load` (the next one again, if that failed), then sets auto-download, install on quit, no prereleases
-   (`src/main/index.ts:103`; `src/main/updates.ts:15`, `:38`).
+   (`src/main/index.ts:105`; `src/main/updates.ts:15`, `:38`).
 2. `updates.start(settings.checkForUpdates)` after the DM View's page is there (`UPDATE_CHECK_DELAY_MS`;
-   `src/main/index.ts:68`, `:1082`; `src/main/updates.ts:54`).
+   `src/main/index.ts:70`, `:1115`; `src/main/updates.ts:54`).
 3. `update-downloaded` → `readyVersion` → `sendStatus` (`src/main/updates.ts:44`).
 4. DM: `dm:check-for-updates` → `check()`; `dm:restart-to-install` → `quitAndInstall`; `dm:set-check-for-updates`
-   (`src/main/index.ts:492`, `:494`, `:486`).
+   (`src/main/index.ts:503`, `:505`, `:497`).
 5. Release: tag `v*` → workflow builds a draft (`.github/workflows/release.yml:1`, `:8`, `:37`); feed: `package.json` `build.publish`.
 
 ## If you change this

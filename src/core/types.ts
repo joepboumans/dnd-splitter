@@ -194,7 +194,7 @@ export type Command =
   | { type: 'renameMap'; mapId: string; name: string }
   /** Moves a Map to `toIndex` in the Project's order of Maps. */
   | { type: 'reorderMaps'; mapId: string; toIndex: number }
-  /** Pins a Note or image (a path in the Notes folder) at a point of the open Map, DM-only (#317). Undoable. Returns its id. */
+  /** Pins a Note, image or Story Board (a path in the Notes folder) at a point of the open Map, DM-only (#317). Undoable. Returns its id. */
   | { type: 'addNotePin'; path: string; x: number; y: number }
   /** Moves a Note Pin of the open Map. Undoable. */
   | { type: 'moveNotePin'; pinId: string; x: number; y: number }
@@ -205,7 +205,7 @@ export type Command =
    * every Map, follow it to `to`. Not undoable, like the move itself, and applied to the undo history too.
    */
   | { type: 'moveNotePins'; from: string; to: string }
-  /** Shows a Note Pin of the open Map to players as a Handout (#319), `width` Map px wide (6 Squares unless given), or resizes it. Undoable; players get it on Send. */
+  /** Shows a Note Pin of the open Map to players as a Handout (#319), `width` Map px wide (6 Squares unless given), or resizes it; refused for a Story Board's. Undoable; players get it on Send. */
   | { type: 'showHandout'; pinId: string; width?: number }
   /** Takes a Note Pin's Handout off the Table View window on the next Send. Undoable. */
   | { type: 'hideHandout'; pinId: string }
@@ -987,14 +987,14 @@ export interface MapTabView {
   inCombatCount: number
 }
 
-/** A Note or image pinned at a point of a Map (#317), in Map coordinates; only the DM sees it. */
+/** A Note, image or Story Board (#531) pinned at a point of a Map (#317), in Map coordinates; only the DM sees it. */
 export interface NotePin {
   id: string
   /** The Note's path in the Notes folder; in `.trash` once deleted. */
   path: string
   x: number
   y: number
-  /** Set while the DM shows it to players (#319): its Handout's width and middle in Map pixels, starting at the pin (#324); `stats`: Show HP and AC (#327). */
+  /** Set while the DM shows it to players (#319): its Handout's width and middle in Map pixels, starting at the pin (#324); `stats`: Show HP and AC (#327). Never on a Story Board's. */
   handout?: { width: number; x: number; y: number; stats?: true }
 }
 

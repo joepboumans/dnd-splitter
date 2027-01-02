@@ -64,7 +64,7 @@ const api: DndSplitterApi = {
   listNotes: () => ipcRenderer.invoke(IPC.listNotes),
   readNote: (path) => ipcRenderer.invoke(IPC.readNote, path),
   readNoteFile: (path) => ipcRenderer.invoke(IPC.readNoteFile, path),
-  writeNote: (path, text) => ipcRenderer.invoke(IPC.writeNote, path, text),
+  writeNote: (path, text, over) => ipcRenderer.invoke(IPC.writeNote, path, text, over),
   createNote: (path, text) => ipcRenderer.invoke(IPC.createNote, path, text),
   createNoteFolder: (path) => ipcRenderer.invoke(IPC.createNoteFolder, path),
   addNoteFile: (folder, name, bytes) => ipcRenderer.invoke(IPC.addNoteFile, folder, name, bytes),
@@ -78,6 +78,7 @@ const api: DndSplitterApi = {
   watchNotes: (paths) => ipcRenderer.invoke(IPC.watchNotes, paths),
   isObsidianVault: () => ipcRenderer.invoke(IPC.isObsidianVault),
   openInObsidian: (path) => ipcRenderer.invoke(IPC.openInObsidian, path),
+  openWebPage: (url) => ipcRenderer.invoke(IPC.openWebPage, url),
   onNoteChanged: (listener) => subscribe(IPC.noteChanged, listener),
   onNotesListChanged: (listener) => subscribe(IPC.notesListChanged, listener),
   onAppCommand: (listener) => subscribe(IPC.appCommand, listener),
@@ -96,6 +97,8 @@ const api: DndSplitterApi = {
   onLoadAhead: (listener) => subscribe(IPC.loadAhead, listener),
   onTheme: (listener) => subscribe(IPC.theme, listener),
   ready: () => ipcRenderer.send(IPC.ready),
+  setUnsaved: (unsaved) => ipcRenderer.send(IPC.unsaved, unsaved),
+  onAskToLeave: (listener) => subscribe(IPC.askToLeave, listener),
   // With the time here: main can be busy when it arrives.
   mapDrawn: () => ipcRenderer.send(IPC.mapDrawn, Date.now()),
 }

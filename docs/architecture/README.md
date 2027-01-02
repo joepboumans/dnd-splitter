@@ -65,7 +65,7 @@ flowchart LR
   app <-->|read and write| projectFiles
   app <-->|read and write| settings
   app <-->|"read Library, store images,<br/>take in a Project's Custom Conditions,<br/>Stat Blocks and Lair Actions"| libraryFolder
-  app <-->|"list, read, write, move, delete (to .trash) Notes;<br/>watch the open Notes;<br/>Open in Obsidian (obsidian://)"| notesFolder
+  app <-->|"list, read, write, move, delete (to .trash) Notes;<br/>watch the open Notes and Story Boards;<br/>Open in Obsidian (obsidian://)"| notesFolder
   importFiles -->|"import Maps, Map Pieces,<br/>Library entries or Character Sheets"| app
   app <-->|"HTTPS when downloading an Open5e<br/>document's creatures or spells"| open5e
 ```
@@ -90,7 +90,7 @@ flowchart TB
     pagePart["page.ts<br/>loads a window's page,<br/>and how closed off it is"]
     projectStore["projectStore.ts<br/>Autosaver, settings, atomic file writes"]
     libraryStore["libraryStore.ts<br/>Library files, image prep,<br/>file and Open5e imports, Custom Conditions,<br/>a Project's Stat Blocks on open"]
-    notesStore["notesStore.ts<br/>Notes folder files, link rewrites on move,<br/>delete to .trash, watch the open Notes"]
+    notesStore["notesStore.ts<br/>Notes folder files, link and .canvas rewrites on move,<br/>delete to .trash, watch the open files"]
     sheetFiles["characterSheetFiles.ts<br/>A Character Sheet's PDF on disk: import,<br/>changed since the import, which stored paths to follow"]
     sheetReader["characterSheetReader.ts<br/>Reads an MPMB sheet's PDF into a Character Sheet,<br/>with characterSheetSpells.ts, characterSheetTooltips.ts<br/>and pdfFields.ts"]
     sheetSpellAsking["sheetSpellAsking.ts<br/>What to ask about the spells of each sheet imported,<br/>one import at a time"]
@@ -98,6 +98,7 @@ flowchart TB
     displayParts["displays.ts, identify.ts<br/>Table Display choice, physical resolution"]
     trayParts["tray.ts, appIcon.ts<br/>Tray icon and its menu,<br/>the logo on windows and tray"]
     updatesPart["updates.ts<br/>Updates: wraps electron-updater,<br/>loaded for the check after the start, Restart now"]
+    heldOpen["heldOpen.ts<br/>Keeps the DM View open while it has<br/>something unsaved on a Story Board"]
   end
 
   subgraph preload["Preload (sandboxed, contextIsolation)"]
@@ -119,8 +120,9 @@ flowchart TB
     dmFreeArea["freeArea<br/>what the fixed panels leave uncovered of the Map,<br/>what a new Item window opens clear of, and boxes as drawn"]
     dmPins["NotePins<br/>Note Pins in HTML over the DM Map"]
     dmHandouts["HandoutOutline, handoutContent<br/>Handout outlines; reads shown Notes"]
-    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note, a Library item or a Character Sheet;<br/>one Reading window, and those kept open (#394)<br/>WindowFrame: the frame of each, with its title bar and Esc<br/>LibraryWindow: a Library item's card, or its editor in EditorForm (#398)<br/>useLibrary: the Library as last read, for the Vault and those windows<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>NotesSection, useNotesUndo, noteFiles: its tree of the Notes folder, with counts (#407) and Undo (#399)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>savedWindows, useSavedWindows: saved in the Project and back when it opens (#401)<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
+    dmWindows["ItemWindows, itemWindowList, freeSpot<br/>Item windows over the DM Map: a Note, a Library item, a Character Sheet or a Story Board;<br/>one Reading window, and those kept open (#394)<br/>WindowFrame: the frame of each, with its title bar and Esc<br/>LibraryWindow: a Library item's card, or its editor in EditorForm (#398)<br/>useLibrary: the Library as last read, for the Vault and those windows<br/>Vault, vaultSections: the Vault window in the same stack (#396)<br/>NotesSection, useNotesUndo, noteFiles: its tree of the Notes folder, with counts (#407) and Undo (#399)<br/>FloatingBox, floatingRoom: their frame, and where it may lie<br/>savedWindows, useSavedWindows: saved in the Project and back when it opens (#401)<br/>StatBlockDrop: a Stat Block's row dropped on the Map"]
     dmPanels["On this Map, selected Areas, Combat column<br/>(Combat Tracker or Turn bar, Turn box and Details in tabs), Send box"]
+    dmBoard["storyBoard/<br/>StoryBoardWindow: a Story Board's Item window (#524), its files (boardFiles) and what it says of a damaged or missing one<br/>BoardChanges: the one way a change enters the file, and its Undo (#525)<br/>CardTyping: what the DM types in a card, until it is saved (#526)<br/>boardTools, BoardMenu, CardMenu: the tool column and the right-click menus (#527)<br/>Board, boardNodes, Card, CardText, Line, Frame: drawn and arranged with React Flow, loaded when the first board opens"]
     dmNotes["Parts of a Note's window: NoteView editor with FormatBar, noteTables (table cells),<br/>noteEmbeds (Embed widgets, Link previews), noteCompletion ([[, [[@ and / lists),<br/>libraryCard (Library reference cards, from StatBlockView and SpellCard)"]
   end
 
@@ -139,7 +141,7 @@ flowchart TB
   subgraph core["Core domain (pure TypeScript, no Electron)"]
     session["session/<br/>Session: commands to models,<br/>undo/redo, Send, Revert, save/load;<br/>combat, markers, tokens, areas,<br/>handouts handle their own Commands;<br/>combatViews builds the Combat views"]
     types["types.ts<br/>Command, DmViewModel,<br/>TableViewWindowModel"]
-    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, ruler, tableScale, tokens, turnBox, turnFolds, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs,<br/>characterSheet, combatOptions, sheetSpellMatch, sheetSpellArea, sheetSpellIntake,<br/>sheetTracking, pcSpells, spellAnswers,<br/>spells, spellWording, spellFill, spellImport"]
+    domain["library, converters, combat, concentration,<br/>conditions, movement, grid, mapPieces, effectMarkers,<br/>ping, ruler, tableScale, tokens, turnBox, turnFolds, turnOrderStrip,<br/>noteLinks, linkSafeName, noteEmbeds, noteTables, notePins, libraryRefs, storyBoard,<br/>characterSheet, combatOptions, sheetSpellMatch, sheetSpellArea, sheetSpellIntake,<br/>sheetTracking, pcSpells, spellAnswers,<br/>spells, spellWording, spellFill, spellImport"]
   end
 
   dmMain --> dmMap
@@ -156,6 +158,9 @@ flowchart TB
   dmPins --> dmHandouts
   dmMain --> dmWindows
   dmWindows --> dmNotes
+  dmWindows --> dmBoard
+  dmBoard -- "a card's text, drawn and cleaned as an Embed" --> dmNotes
+  dmBoard --> domain
   dmWindows --> dmMap
   dmWindows --> sharedParts
   dmWindows -- "Library item cards and editors, the Character Sheet" --> dmPanels
@@ -196,6 +201,7 @@ flowchart TB
   tableViewPart --> trayParts
   mainIndex --> trayParts
   mainIndex --> updatesPart
+  mainIndex --> heldOpen
   mainIndex --> api
   mainIndex --> sharedParts
   session --> types
@@ -321,11 +327,13 @@ flowchart LR
   animationsNote -.-> handlers
   updateNote["Updates (#281): dm:set-check-for-updates (a device setting in settings.json),<br/>dm:check-for-updates and dm:restart-to-install go to Updates, which wraps electron-updater<br/>and GitHub Releases; a downloaded version comes back in app:status as updateReady."]
   updateNote -.-> handlers
+  quitNote["Quitting (#525): dm:unsaved tells main when the DM View has something on a Story Board that is not saved, and when it no longer has.<br/>While it has, main holds the DM View's closing itself (HeldOpen), brings that to the front and sends app:ask-to-leave:<br/>the DM View answers at once with dm:unsaved, saves or asks the DM, and closes its window when the DM leaves.<br/>One that has not answered by the next try, or has crashed, closes."]
+  quitNote -.-> handlers
   openFolderNote["Open folder (#405): dm:open-folder takes only the word library or notes, never a path.<br/>Main looks up where that folder is (settings.json, or the Session for the Notes folder), refuses what is not a folder,<br/>and shows it in the system’s file browser."]
   openFolderNote -.-> handlers
-  arrangeNote["Window arrangement (#401): dm:arrange-windows saves the Vault window and the Item windows at every change.<br/>Main dispatches arrangeWindows and autosaves, and sends only app:status: the DM View has them already.<br/>Every model:dm has as its second value which of the opened Projects it is of; dm:arrange-windows gives that back,<br/>and main drops it when another Project was opened since. The DM View reads the arrangement<br/>from the first model of each Project."]
+  arrangeNote["Window arrangement (#401): dm:arrange-windows saves the Vault window and the Item windows at every change,<br/>and where each Story Board was left, open or closed (#530).<br/>Main dispatches arrangeWindows and autosaves, and sends only app:status: the DM View has them already.<br/>Every model:dm has as its second value which of the opened Projects it is of; dm:arrange-windows gives that back,<br/>and main drops it when another Project was opened since. The DM View reads the arrangement<br/>from the first model of each Project."]
   arrangeNote -.-> handlers
-  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write,<br/>notes:create-note, notes:create-folder, notes:add-file, notes:pick-files, notes:import-notion, notes:resolve-notion-import, notes:open-file, notes:move, notes:trash, notes:watch (every Note open in an Item window, and every file a shown Handout read),<br/>notes:is-obsidian-vault and notes:open-in-obsidian are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:trash moves the item into the folder's .trash and answers its path there; notes:move back undoes it.<br/>notes:changed is a main-to-renderer event with a watched Note's new text.<br/>notes:list-changed is a main-to-renderer event after notes:create-note, add-file, pick-files, import-notion, resolve-notion-import, move or trash succeed, so the Map's pins list the folder again.<br/>app:command (#313) forwards the DM window's browser-backward/forward app-command (Windows mouse buttons) to the Item window under the pointer.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>notes:add-file (#326) saves the bytes of a file dropped or pasted in the renderer under a free name, never overwriting;<br/>notes:pick-files (#331) shows the computer's file dialog in main and copies the picked files the same way (paths never come from the renderer);<br/>notes:import-notion (#289) shows the file dialog in main for a Notion export's zip, copies its pages, images and attachments into a folder of the Notes folder (or updates the Notes there) and answers the summary, or null on Cancel;<br/>when Notes changed on both sides it writes nothing and answers their list: main keeps the import, and notes:resolve-notion-import finishes it with the DM's choices or drops it;<br/>notes:notion-progress (#372) is a main-to-renderer event with how far that import is, from 0 to 1;<br/>notes:open-file hands a file inside the Notes folder to shell.openPath."]
+  notesNote["Notes (#272): notes:choose-folder, notes:list, notes:read, notes:read-file, notes:write (a Story Board's with the text it was made in: answered with what the file holds by now when that is another, #525),<br/>notes:create-note, notes:create-folder, notes:add-file, notes:pick-files, notes:import-notion, notes:resolve-notion-import, notes:open-file, notes:move, notes:trash, notes:watch (every Note open in an Item window, every file a shown Handout read, and each open Story Board with the files it shows: one list, which watchedFiles.ts puts together),<br/>notes:is-obsidian-vault, notes:open-in-obsidian and notes:open-web-page are invoke channels<br/>answered from NotesStore on the Project's Notes folder, outside the Session; paths outside it are refused.<br/>notes:choose-folder sets the folder on the Session (setNotesFolder) and as the last one in settings.json.<br/>notes:trash moves the item into the folder's .trash and answers its path there; notes:move back undoes it.<br/>notes:changed is a main-to-renderer event with a watched file's new text, or null when it was deleted, which only a Story Board heeds.<br/>notes:list-changed is a main-to-renderer event after notes:create-note, add-file, pick-files, import-notion, resolve-notion-import, move or trash succeed, so the Map's pins list the folder again.<br/>app:command (#313) forwards the DM window's browser-backward/forward app-command (Windows mouse buttons) to the Item window under the pointer.<br/>notes:open-in-obsidian builds the obsidian://open link itself and hands it to shell.openExternal.<br/>notes:add-file (#326) saves the bytes of a file dropped or pasted in the renderer under a free name, never overwriting;<br/>notes:pick-files (#331) shows the computer's file dialog in main and copies the picked files the same way (paths never come from the renderer);<br/>notes:import-notion (#289) shows the file dialog in main for a Notion export's zip, copies its pages, images and attachments into a folder of the Notes folder (or updates the Notes there) and answers the summary, or null on Cancel;<br/>when Notes changed on both sides it writes nothing and answers their list: main keeps the import, and notes:resolve-notion-import finishes it with the DM's choices or drops it;<br/>notes:notion-progress (#372) is a main-to-renderer event with how far that import is, from 0 to 1;<br/>notes:open-file hands a file inside the Notes folder to shell.openPath;<br/>notes:open-web-page (#524) hands the address on a Story Board's web page card to shell.openExternal, and refuses all but http and https, as another app may have written it."]
   notesNote -.-> handlers
 ```
 
@@ -353,6 +361,7 @@ Notes and images, all watched through `notes:watch`) and when the Notes list cha
 and on coming back to the window, for files deleted in another app); it renders the Note with its Embeds, cuts it down to plain formatting and hands the
 Session the HTML and image bytes, never paths (`setHandoutContent`); a change since the last Send is an Unsent Change.
 Send copies it into the Map's last Send, saved with the Project; the Table View window cuts the HTML down again.
+A Story Board never goes to players (#531): the Session refuses to show its pin, drops the mark from a Project file that has one, and the DM View leaves links to boards out of a shown Note's HTML.
 
 `provideMapPixels`, `ping`, `setRuler`, `clearRuler` and `setHandoutContent` broadcast models without scheduling an autosave, because none is Project data. With
 `provideMapPixels` the DM View hands the Session a small copy of a Map Piece image, shrunk from the one the Map is drawn with, so it
@@ -573,7 +582,12 @@ sequenceDiagram
   DM->>Main: invoke saveProjectAs()
   Main->>Main: showSaveDialog, cancel pending autosave, remember path
   Main->>Store: saveNow()
-  Main->>Main: before-quit: autosaver.flush()
+  Main->>Main: before-quit: close the DM View, as its X, the tray's Quit and Restart now do
+  opt the DM View told dm:unsaved of a Story Board (#525)
+    Main->>DM: app:ask-to-leave, the DM View held open and in front
+    DM->>Main: dm:unsaved at once (else the next try closes it), save or ask, and close the window unless the DM wants to go back
+  end
+  Main->>Main: before-quit again, once it is closed: autosaver.flush()
 ```
 
 On Linux a packaged build starts through `scripts/linux-launcher.sh`, which has the executable's name; Electron is
@@ -802,7 +816,7 @@ only stateful object.
   `session/combatViews.ts`; `session/markerTextures.ts` keeps the Marker Textures the DM chose; they share the Project state types in `session/state.ts`; outside
   `session/`, nothing imports them, ADR-0034), `types.ts` (the `Command` union and both screen models), `sameJson.ts` (whether two models hold the same),
   `projectFile.ts` (the `.dndsplit` format, one or more Maps since format 18), `windowArrangement.ts` (the DM View's windows as saved, #401). Main also imports `areaEffects` (a type), `characterSheet`, `conditions`, `converters`, `imageInfo`, `library`, `libraryCustomConditions`, `libraryFeatureTemplates`,
-  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `sheetSpellIntake`, `spellAnswers`, `spellWording` and `tableScale` directly; renderers
+  `libraryLairActions`, `libraryMarkerTextures`, `linkSafeName`, `markerTexture`, `noteEmbeds`, `noteLinks`, `open5eWeb`, `sheetSpellIntake`, `spellAnswers`, `spellWording`, `storyBoard` and `tableScale` directly; renderers
   and `shared` import submodules directly.
 - **Imports:** no other module. **Imported by:** main, shared (types), renderer-dm, renderer-player, renderer-render.
 
@@ -814,7 +828,7 @@ place that constructs a `Session`. It marshals between core and the renderers th
 - **Entrypoints:** `index.ts` (lifecycle, the DM View's window, IPC handlers, `broadcast()`), with `tableViewWindow.ts` (the life of the
   Table View window; `page.ts` loads a window's page), `projectStore.ts` (`Autosaver`,
   settings, atomic writes), `libraryStore.ts` (Library folder, images, imports, Open5e, Custom Conditions, Lair Actions, Marker Textures),
-  `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts` (an imported Note keeps counting as unedited, through `notionImport/stamp.ts`), delete into the folder's `.trash`, watching a Note),
+  `notesStore.ts` (the Notes folder: files, link-safe names for added files with `core/linkSafeName.ts`, link rewrites on move with `core/noteLinks.ts` (an imported Note keeps counting as unedited, through `notionImport/stamp.ts`), and in `.canvas` files with `core/storyBoard.ts`, delete into the folder's `.trash`, writing a Story Board only over the text that the change was made in (`writeOver`, #525), watching a file for a change or its deletion),
   `characterSheetFiles.ts` (a Character Sheet's PDF on disk: importing it, whether it changed since, and which stored
   paths main follows; it loads the reader at the first import, so a start does without pdf-lib),
   `characterSheetReader.ts` (`readCharacterSheet`: a More Purple More Better sheet's PDF bytes to a Character Sheet reading;
@@ -825,6 +839,7 @@ place that constructs a `Session`. It marshals between core and the renderers th
   imports that wait, so a window sends only choices),
   `notionImport/` (Notion import, one step per file: `readExport.ts` the zip into entries, a piece at a time through `zipFile.ts`, with attachments kept in temporary files, `planNotes.ts` page id to Note path and where files go, `importFolder.ts` which folder an earlier import is in, `matchNotes.ts` and `matchFiles.ts` each page and file to the DM's own and its final path, `linkTargets.ts` what a link to each is written as, `convertNotes.ts` what each Note says, from `convertPage.ts` a page's text and `readDatabase.ts` a database's rows and their properties out of its table (`readCsv.ts`) and row pages, `pageSource.ts` what it says in Notion whatever the DM moved, `stamp.ts` its front matter, `compareNotes.ts` which side changed, `keepLinks.ts` older links stay on the Note they opened, `writeNotes.ts` all or nothing: Notes and files through `NotesStore`, its backup and putting back directly on disk, `takeTurns.ts` keeps the app responsive and lets it stop the import; `index.ts` runs them),
   `displays.ts`, `identify.ts`, `tray.ts` (the tray icon: Show DM View, Quit), `appIcon.ts` (the logo for windows and tray)
+  `heldOpen.ts` (whether the DM View may close: not while it has something unsaved on a Story Board, unless it doesn't answer, #525)
   and `updates.ts` (electron-updater behind a small seam, loaded at the first check).
 - **Imports:** core, shared. **Imported by:** nothing.
 
@@ -863,12 +878,20 @@ Notes use too: `StatBlockView.tsx`, and `SpellCard.tsx`, whose `SpellLines` also
 uses for an imported sheet's spells (ADR-0041).
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
-  `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
+  `NotePins.tsx` (the open Map's Note Pins, of Notes, images and Story Boards, drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
   `ItemWindows.tsx` (Item windows over the Map, one per Note, with `NoteView` and `useNoteFile`; or
-  one per Library item, #337, #398, from `LibraryWindow.tsx`, saving through `api.library`; or a PC's Character Sheet to read, #402), whose rules are in
-  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395); `Vault.tsx` (the Vault window in the same stack, #396, which folds to its title bar, #400: its rows, searched and filtered with core's rules for the Library, from `vaultSections.ts`, what a search says around them from `VaultFound.tsx`, Place through
+  one per Library item, #337, #398, from `LibraryWindow.tsx`, saving through `api.library`; or a PC's Character Sheet to read, #402; or a Story Board, #524, below), whose rules are in
+  `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395; a Story Board's in `boardSpot`); `Vault.tsx` (the Vault window in the same stack, #396, which folds to its title bar, #400: its rows, searched and filtered with core's rules for the Library, from `vaultSections.ts`, what a search says around them from `VaultFound.tsx`, Place through
   `App`, a dragged row dropped by `StatBlockDrop.tsx`; its Notes from `NotesSection.tsx`, with the list `useNotesList.ts` reads once for it and the windows and the Undo `useNotesUndo.ts` holds for each folder, #399), sharing its frame with them (`FloatingBox.tsx`; `WindowFrame.tsx` has the title bar of an Item window), which stays whole below the Dock (`floatingRoom.ts`); `keptFocus.ts` keeps the focus in a window whose focused button or text goes,
-  `savedWindows.ts` and `useSavedWindows.ts` (the windows as the Project saves them, and bringing them back, #401),
+  `savedWindows.ts` and `useSavedWindows.ts` (the windows as the Project saves them, and bringing them back, #401; where a closed Story Board was left, #530),
+  `storyBoard/` (a Story Board's window, #524: `StoryBoardWindow.tsx` is its frame, loaded with the app, and `Board.tsx` is what draws the board in it, a chunk of its own with React Flow
+  that `lazy` loads when the first board opens, so only `Board.tsx` and what it draws may import `@xyflow/react`. `Card.tsx`, `CardText.tsx`, `Line.tsx`, `Frame.tsx` and `Sides.tsx`, where
+  lines end, draw a part each; `boardHost.ts` is what they need of the window, `boardFiles.ts` holds the files it shows and follows them on disk, `boardLooks.ts` the colours and when only names show.
+  `boardChanges.ts` is the one way in which a change enters the board and its file, with its Undo (#525); `boardNodes.ts` has what is picked and dragged, and `boardKeys.ts` which keys go on to the DM View, the only ones `App` listens to while a board is in full screen (#530).
+  `cardTyping.ts` holds what the DM types in a card and saves it, in the board or in its Note (#526); `TypeInCard.tsx` is the editor there, `NoteView.tsx` without its formatting bar.
+  `boardTools.tsx` has the one list of tools, for the column and the menu of an empty spot (#527); `NoteOrImage.tsx` and `WebPage.tsx` are the two that ask something first. `boardKit.ts` is what tools and menus can do with the board, `BoardMenu.tsx` what opens over it,
+  `CardMenu.tsx` what is in a card's menu, and `WholeCard.tsx` measures how tall a Note's card must be for all of its text.
+  What a board holds, and each change to its text, comes from core's `storyBoard.ts`, which knows nothing of React Flow; what a file opens as from `fileKind` in core's `noteLinks.ts`, which every way to open one asks),
   `FrameRate.tsx` (F7: the frame rate graph over the Send box, #495), `HandoutOutline.tsx` (a shown pin's Handout outline, the windows' Show to players / Hide, and reading what it shows),
   `tools/index.ts` (`createTool`) with tool metadata in `tools/rail.ts` (`RAIL_GROUPS`, and
   `MAP_SETUP_TOOLS` for Map Pieces and Calibrate, which open from the Map tab's menu).

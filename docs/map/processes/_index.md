@@ -5,7 +5,7 @@
 - [Combat turn](combat-turn.md) - Next and Previous turn: refresh, movement, and durations ending or coming back. (verified: 2027-01-02 da906386)
 - [Dispatch](dispatch.md) - A Command from the DM View through Session to both screens, then autosave. (verified: 2027-01-02 da906386)
 - [Library import](library-import.md) - Stat Blocks and Spells into the Library: from files, from Open5e, from an opened Project, and from a Character Sheet. (verified: 2027-01-02 da906386)
-- [Notes watch and move](notes-watch-and-move.md) - Open Notes follow edits on disk; moving a Note rewrites links and moves its pins. (verified: 2027-01-02 da906386)
+- [Notes watch and move](notes-watch-and-move.md) - Open Notes and Story Boards follow edits on disk; moving a Note rewrites the links and `.canvas` files that point at it, and moves its pins. (verified: 2027-01-02 52694930)
 - [Save and Load](save-and-load.md) - Autosave, Save as, opening a Project and reopening the last one at start. (verified: 2027-01-02 da906386)
 - [Send and Revert](send-and-revert.md) - The DM pushes the Open Map to players, or throws away what was not sent. (verified: 2027-01-02 da906386)
 - [Table Display placement](table-display-placement.md) - Where the Table View window opens, and keeping Table Scale in step with the display. (verified: 2027-01-02 da906386)

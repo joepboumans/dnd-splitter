@@ -115,6 +115,8 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 /* The Map fills the window (ADR-0038). Everything drawn on it stays under the panels: it is a layer of its own. */
 .workspace { flex: 1; position: relative; min-height: 0; overflow: hidden; }
 .map-host { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+/* A Story Board in full screen hides the Map and the panels, out of reach of Tab too. They keep their places, by which the windows find theirs. */
+.workspace.covered > :not(.item-windows) { visibility: hidden; }
 /* The panels, over the Map; clicks between them pass through to it. No z-index here: a dialog inside a panel must reach
    above the others. */
 .frame { position: absolute; inset: 0; display: flex; pointer-events: none; }
@@ -1079,14 +1081,23 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .note-pin:hover .pin-split { display: flex; }
 .pin-split button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; font-size: 12px; white-space: nowrap; box-shadow: var(--shadow-pin); }
 .pin-split .pin-split-main { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+/* A Story Board's pin has nothing beside it (#531). */
+.pin-split .pin-split-main:only-child { border-radius: var(--radius-control); }
 .pin-split button { padding: 4px 6px; }
 .pin-split .pin-split-eye { border-radius: 0; border-left: 1px solid var(--line); }
 .pin-split .pin-split-side { border-radius: 0 var(--radius-control) var(--radius-control) 0; border-left: 1px solid var(--line); }
 
 /* Item windows (#318) and the Vault (#396), sized by FloatingBox.tsx: over the pins, under the Map's corner boxes. */
 .item-windows { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+/* With a Story Board in full screen in it (#530): over every panel, under the menus. It fills the DM View whatever its own place and size, which are inline. */
+.item-windows:has(> .full) { z-index: 20; }
+.item-window.full { inset: 0 !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; border: 0; border-radius: 0; box-shadow: none; resize: none; }
+.full > .floating-bar, .full > .floating-bar:active { cursor: default; }
 :is(.item-window, .vault):focus { outline: none; }
 .item-window, .vault { position: absolute; pointer-events: auto; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); overflow: hidden; resize: both; box-shadow: var(--shadow-window); }
+/* Unseen, over the corner that resizes it: without it a press there also holds down the arrow of the scrollbar under the corner, and what is in the window scrolls
+   away while the DM drags. As large as a scrollbar is wide at most. */
+.item-window:not(.full)::after, .vault:not(.folded)::after { content: ''; position: absolute; right: 0; bottom: 0; width: 17px; height: 17px; }
 .item-window .floating-bar { container: item-window-bar / inline-size; }
 .item-window .floating-bar button { white-space: nowrap; }
 @container item-window-bar (max-width: 339px) { .item-window .floating-bar > svg { display: none; } }
@@ -1107,8 +1118,120 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .item-window-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 18px 32px; }
 .item-window-body .note-image { max-width: 100%; }
 .item-window-note { display: contents; }
-/* While the DM places something, the windows fade and clicks go through them to the Map; while they drag a Note only the Item windows do. */
-.item-windows[data-faded='all'] > *, .item-windows[data-faded] > .item-window { opacity: 0.25; transition: opacity var(--motion-press); pointer-events: none; }
+/* A Story Board (#524): its cards, lines and Frames, drawn by React Flow (storyBoard/). The format's six colours are the Theme's: a deep tone on a
+   light one, a pale one on a dark one, with some of its text in it. They read on the board and carry its background as text (storyBoardLooks.spec.ts). */
+.story-board { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); border-top: 1px solid var(--line);
+  --board-colour-1: color-mix(in srgb, light-dark(#b3261e, #f38ba8) 88%, var(--text)); --board-colour-2: color-mix(in srgb, light-dark(#9a4a00, #fab387) 88%, var(--text));
+  --board-colour-3: color-mix(in srgb, light-dark(#705800, #f9e2af) 88%, var(--text)); --board-colour-4: color-mix(in srgb, light-dark(#2f6b2f, #a6e3a1) 88%, var(--text));
+  --board-colour-5: color-mix(in srgb, light-dark(#0b6868, #94e2d5) 88%, var(--text)); --board-colour-6: color-mix(in srgb, light-dark(#6a3fa0, #cba6f7) 88%, var(--text));
+  --board-line: color-mix(in srgb, var(--muted) 85%, var(--bg)); }
+.board-notice { flex: none; margin: 0; padding: 8px 18px; background: var(--notice-bg); }
+.board-canvas { position: relative; flex: 1; min-height: 0; }
+/* Where Tab comes in and goes out. */
+.board-canvas > span { position: absolute; }
+.board-canvas .react-flow { color-scheme: inherit; --xy-background-color: transparent; }
+/* While it moves, the board is one picture that the graphics card shifts and scales; else all in view was drawn again in each frame (#524). Sharp again once it stands still. */
+.board-canvas[data-moving] .react-flow__viewport { will-change: transform; }
+.board-canvas .react-flow__pane { cursor: grab; }
+.board-canvas .react-flow__pane.dragging { cursor: grabbing; }
+/* The board is moved by an empty spot in a Frame too. */
+.board-canvas .react-flow__node-frame { pointer-events: none !important; }
+/* Picked cards (#525): one box drawn around several, then each card by itself. */
+.board-canvas .react-flow__selection { border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.board-canvas .react-flow__nodesselection { display: none; }
+.board-canvas .react-flow__node-card { cursor: grab; }
+.board-canvas .react-flow__node-card:active { cursor: grabbing; }
+.board-canvas.with-tool .react-flow * { cursor: crosshair; }
+/* The tool column (boardTools.tsx), with the room that COLUMN in Board.tsx keeps clear of it. In the lowest window its buttons are lower, so they all show. */
+.board-tools { position: absolute; z-index: 1; left: 12px; top: 50%; transform: translateY(-50%); max-height: calc(100% - 16px); display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); box-shadow: var(--shadow-menu); }
+.board-tools button { flex: 0 1 36px; min-height: 0; width: 36px; padding: 0; }
+.board-tools button:not([aria-pressed='true'], :hover) { background: none; border-color: transparent; }
+.react-flow__node.selected .board-card { --edge: var(--accent); }
+/* What opens over the board (BoardMenu.tsx): its menus, and what a tool asks. */
+.board-menu { outline: none; }
+.board-menu[role='menu'] { min-width: 190px; }
+.board-menu [role='menuitem'] { display: flex; justify-content: space-between; gap: 24px; }
+.board-menu kbd { color: var(--muted); font: 12px/1.7 var(--font-text); }
+/* Its list is as high with little in it as with much, or it would move away from the mouse at a window's edge. */
+.board-menu .list { width: min(360px, 90vw); height: min(300px, 60vh); overflow-y: auto; scrollbar-width: thin; }
+.board-menu .list li { flex: none; min-height: 30px; white-space: nowrap; }
+.board-menu .list li[role='option'] { cursor: pointer; }
+.board-menu .list li[role='option']:hover:not(.selected) { background: var(--panel-2); }
+.board-address { display: flex; flex-direction: column; gap: 6px; width: min(340px, 90vw); padding: 4px; }
+.board-menu .board-address button { text-align: center; }
+.board-find-name { flex: none; max-width: 65%; overflow: hidden; text-overflow: ellipsis; }
+.board-find-folder { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; }
+.board-card:focus { outline: none; }
+.board-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -3.5px; }
+/* The squares on the corners of the one picked card, which resize it. Its edges move it, as any part of it does. */
+.board-canvas .react-flow__resize-control.line, .board-canvas:not(.following) .react-flow__resize-control { display: none; }
+.board-canvas .react-flow__resize-control.handle { width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--bg); border-radius: 0; background: var(--accent); }
+/* With one card picked, what it isn't joined to fades. */
+.following .react-flow__node-card:not(.joined) .board-card { opacity: .38; }
+.following .react-flow__edge:not(.joined) { opacity: .25; }
+/* From afar, where hundreds of lines are in sight, a line with its arrowheads faded as one made zooming two to three times slower. */
+.far.following .react-flow__edge:not(.joined) { opacity: 1; }
+.far.following .react-flow__edge:not(.joined) .board-line { stroke-opacity: .25; marker: none; }
+.following .board-line-text:not(.joined) { display: none; }
+/* The middle of a side, where a line ends: a point, as the line would end at the far side of anything larger. */
+.board-canvas .react-flow__handle { width: 0; height: 0; min-width: 0; min-height: 0; border: 0; }
+.board-line { stroke: var(--c, var(--board-line)); stroke-width: 2.25; }
+.board-line-text { position: absolute; padding: 1px 7px; border-radius: var(--radius-chip); background: var(--bg); color: var(--c, var(--text)); font: 500 13px/1.45 var(--font-text); white-space: nowrap; }
+.board-frame { width: 100%; height: 100%; border: 1.5px solid var(--c, var(--board-line)); border-radius: var(--radius-window); background: color-mix(in srgb, var(--c, var(--board-line)) 7%, transparent); }
+/* Above its Frame, and as wide at most: a longer one takes more lines. */
+.board-frame-title { position: absolute; left: 0; bottom: calc(100% + 6px); max-width: 100%; margin: 0; padding: 2px 11px; border-radius: var(--radius-control); background: var(--c, var(--board-line)); color: var(--bg); font: 600 15px/1.5 var(--font-heading); overflow-wrap: anywhere; }
+/* A card. A Note's is a sheet with its corner folded, as its Note Pin's. */
+.board-card { --edge: var(--c, color-mix(in srgb, var(--muted) 45%, var(--panel))); position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--panel); border: 1.5px solid var(--edge); border-radius: var(--radius-card); font: 14px/1.5 var(--font-text); }
+/* One drawn out of sight, to see how tall all of its text is (WholeCard.tsx). */
+.board-measure { position: fixed; top: 0; left: 0; visibility: hidden; }
+.board-measure .board-card { height: auto; }
+.board-card.sheet { clip-path: polygon(0 0, calc(100% - 17px) 0, 100% 17px, 100% 100%, 0 100%); }
+.board-card.sheet::after { content: ''; position: absolute; top: -1.5px; right: -1.5px; width: 18px; height: 18px; background: linear-gradient(to top right, var(--edge) 50%, transparent 50%); border-bottom-left-radius: var(--radius-chip); }
+.board-card:is(.text, .only-name) { background: var(--panel-2); }
+.board-name { flex: none; min-width: 0; padding: 9px 26px 3px 13px; background: none; border: 0; color: var(--heading); font: 600 15.5px/1.3 var(--font-heading); text-align: left; overflow-wrap: anywhere; }
+button.board-name:hover span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.board-kind { flex: none; color: var(--c, var(--muted)); }
+/* Only its name: on as many lines as it takes, past its box if need be. */
+.board-card.only-name { height: auto; min-height: 100%; justify-content: center; }
+.board-card.only-name .board-name { display: flex; align-items: center; gap: 8px; padding: 2px 20px 2px 12px; font-size: 14.5px; line-height: 1.2; }
+.board-card.missing { border-style: dashed; color: var(--muted); }
+.board-card.missing .board-name { flex-wrap: wrap; gap: 0 8px; color: inherit; }
+.board-card.missing em { font: 13px var(--font-text); }
+.board-image { display: block; flex: 1; min-height: 0; width: 100%; object-fit: cover; }
+.board-card.web { justify-content: center; }
+.board-card.web .board-name { display: flex; align-items: center; gap: 6px; padding: 2px 13px 0; color: var(--text); }
+.board-card.web small { padding: 0 13px 4px; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+/* The wheel zooms, so a longer text shows its scrollbar while the mouse is on it. Its place is always free, or the text would jump. */
+.board-text { flex: 1; min-height: 0; overflow: hidden; overflow-wrap: break-word; padding: 2px 4px 10px 13px; scrollbar-gutter: stable; scrollbar-width: thin; }
+.board-card.text .board-text { padding-top: 9px; }
+.board-card:hover .board-text { overflow-y: auto; }
+.board-text > :first-child { margin-top: 0; }
+.board-text > :last-child { margin-bottom: 0; }
+.board-text :is(h1, h2, h3, h4, h5, h6) { margin: 11px 0 3px; font-size: 14.5px; line-height: 1.35; }
+.board-text p { margin: 0 0 7px; }
+.board-text :is(ul, ol) { margin: 0 0 7px; padding-left: 20px; }
+.board-text a { color: var(--gold); }
+.board-text blockquote { margin: 7px 0; padding-left: 10px; border-left: 2px solid var(--rule); color: var(--muted); }
+.board-text img { max-width: 100%; }
+.board-text pre { overflow: hidden; white-space: pre-wrap; }
+.board-text table:not(.note-properties) { margin: 6px 0; border-collapse: collapse; }
+.board-text table:not(.note-properties) :is(th, td) { padding: 2px 8px; border: 1px solid var(--line); text-align: left; }
+/* The card the DM types in (#526): the Note's own editor, its text as large and where it is to read. */
+.board-typing { flex: 1; align-self: stretch; min-height: 0; display: flex; flex-direction: column; cursor: text; }
+.board-typing .item-window-body:has(> .note-live) { padding: 0 4px 0 13px; scrollbar-gutter: stable; scrollbar-width: thin; }
+.board-typing .note-live .cm-editor { min-height: 0; }
+.board-typing .note-live .cm-scroller { font-size: 14px; line-height: 1.5; }
+.board-typing .note-live .cm-content { padding: 0 0 10px; }
+.board-card.text .note-live .cm-content { padding-top: 9px; }
+/* From afar a card is its name, as large on the screen at any zoom (`--k`), past its box if need be. */
+.far .board-line-text { display: none; }
+.far .board-card { overflow: visible; clip-path: none; align-items: center; justify-content: center; }
+.far .board-card .board-name { position: relative; z-index: 1; width: max-content; max-width: max(100%, calc(110px * var(--k))); padding: 0; color: var(--c, var(--heading)); font-size: calc(13px * var(--k)); line-height: 1.2; text-align: center; }
+.far .board-card.picture .board-name { position: absolute; bottom: 0; padding: calc(1px * var(--k)) calc(5px * var(--k)); background: color-mix(in srgb, var(--bg) 78%, transparent); }
+.far .board-card.picture .board-image { border-radius: var(--radius-card); }
+.far .board-frame-title { bottom: calc(100% + 4px * var(--k)); font-size: calc(13px * var(--k)); line-height: 1.3; }
+/* While the DM places something, the windows fade and clicks go through them to the Map; while they drag a Note only the Item windows do, and not a Story Board, which takes it. */
+.item-windows[data-faded='all'] > *, .item-windows[data-faded] > .item-window:not(:has(> .story-board)) { opacity: 0.25; transition: opacity var(--motion-press); pointer-events: none; }
 /* Where the Token of a Stat Block dragged from the Vault lands, a circle on the Map. */
 .token-landing { position: absolute; z-index: 4; transform: translate(-50%, -50%); border: 2px dashed var(--map-token); border-radius: 50%; background: color-mix(in srgb, var(--map-token) 20%, transparent); pointer-events: none; }
 /* The Vault (Vault.tsx): its sections, then the rows of the one that shows. */

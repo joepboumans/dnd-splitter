@@ -29,19 +29,19 @@ kept out of `PrepState` (image bytes, Reveal State, the last Send) is never undo
 - Out: `dmModel()` and `playerModel()` (null while the Table View window is black); `save()` and `Session.load()`.
 - `SessionContext` is what the area files may use of Session.
 
-Citations: `src/core/session/index.ts:107`, `:128`, `:256`, `:405`, `:422`, `:482`, `:525`, `:593`, `:863`, `:1277`,
-`:1365`; `src/core/session/state.ts:203`, `:334`; `src/core/types.ts:185` (`Command`), `:921`, `:1001` (the models).
+Citations: `src/core/session/index.ts:108`, `:129`, `:257`, `:406`, `:423`, `:483`, `:526`, `:594`, `:867`, `:1281`,
+`:1369`; `src/core/session/state.ts:203`, `:334`; `src/core/types.ts:185` (`Command`), `:921`, `:1001` (the models).
 
 ## Connected to
 
 - **owns:** [Project](project.md) state, every [Map](map.md), [Unsent Changes](../screens/unsent-changes.md).
-- **owned-by:** `src/main/index.ts`, the only place that constructs one (`:70`) and dispatches to it (`:300`).
+- **owned-by:** `src/main/index.ts`, the only place that constructs one (`:72`) and dispatches to it (`:311`).
 - **joins:** [Project file](project-file.md) through `save()` / `load()`.
 - **looks-like-but-is-not:** a game session; `docs/map` sessions of agents.
 
 ## If you change this
 
-- **Hits:** `src/core/types.ts` (`Command`, both models), `COMMAND_TRAITS`, the IPC handler in `src/main/index.ts:296`,
+- **Hits:** `src/core/types.ts` (`Command`, both models), `COMMAND_TRAITS`, the IPC handler in `src/main/index.ts:307`,
   `src/core/session.test.ts` and the `*Session.test.ts` files, [Project file](project-file.md) when state that is
   saved changes shape.
 - **Does not hit:** the renderers' drawing code, unless a model changes shape; `src/main/projectStore.ts` (it saves
