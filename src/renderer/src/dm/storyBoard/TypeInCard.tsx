@@ -6,8 +6,23 @@ import type { Typing } from './cardTyping'
 /** What belongs to the editor or its card and is drawn outside it. */
 const ITS_OWN = '.cm-tooltip, .react-flow__resize-control'
 
+/** Presses keys again that came before the editor was there: a letter is typed in it, any other goes to what has the keyboard by then. */
+// shortcut: a Ctrl+V among them pastes nothing, which no page may do by itself; read the clipboard once a DM is that quick.
+async function pressAgain(keys: KeyboardEvent[]) {
+  for (const key of keys) {
+    const letter = key.key.length === 1 && ((!key.ctrlKey && !key.altKey && !key.metaKey) || key.getModifierState('AltGraph'))
+    for (const type of ['keydown', 'keyup']) {
+      // What the last one did is drawn first, as between two presses of the DM's; no press of theirs comes in between.
+      await null
+      const at = document.activeElement!
+      if (!letter || !at.closest('.cm-content')) at.dispatchEvent(new KeyboardEvent(type, key))
+      else if (type === 'keydown') document.execCommand('insertText', false, key.key)
+    }
+  }
+}
+
 /** The editor in the card the DM types in. What is typed is held and saved by the board's window (`CardTyping`); a press outside it, and the keyboard going elsewhere, end it. */
-export function TypeInCard({ typed: { card, loads } }: { typed: Typing }) {
+export function TypeInCard({ typed: { card, loads, early } }: { typed: Typing }) {
   const { typing, path, paths, open, create, filesAdded, onError } = useBoard()
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -24,6 +39,8 @@ export function TypeInCard({ typed: { card, loads } }: { typed: Typing }) {
       window.removeEventListener('mousedown', keep, true)
     }
   }, [typing])
+  // The editor in it is there by now, with the cursor.
+  useEffect(() => void pressAgain(early.splice(0)), [early])
   const [from, begins] = card.type === 'text' ? [path] : [card.path, card.heading]
   const heading = useMemo(() => (begins ? { name: begins } : undefined), [begins])
   const target = (heading?: string) => (heading ? { name: heading } : undefined)

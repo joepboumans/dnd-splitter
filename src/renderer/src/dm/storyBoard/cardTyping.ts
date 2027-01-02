@@ -15,6 +15,8 @@ export interface Typing {
   unsaved: boolean
   /** Counts the texts that came from elsewhere, each for a new editor. */
   loads: number
+  /** The keys that were pressed before its editor was there, which takes them out. */
+  early: KeyboardEvent[]
 }
 
 /**
@@ -29,6 +31,8 @@ export class CardTyping {
   /** The text as it is saved, or was when the DM began. */
   private saved = ''
   private saving?: Promise<boolean>
+  /** The keys pressed since `start`, until it can begin. */
+  private held: KeyboardEvent[] | null = null
   private listeners = new Set<() => void>()
 
   constructor(
@@ -48,12 +52,25 @@ export class CardTyping {
 
   /** Begins in `card`, which need not be on the board yet, once what is typed in another is saved. */
   async start(card: TypedCard) {
-    if (this.now?.card.id === card.id || !(await this.stop())) return
-    const text = card.type === 'text' ? card.text : await this.files.text(card.path)
-    // Gone, as its card says, or another card was quicker.
-    if (text === null || this.now) return
-    this.text = this.saved = text
-    this.put({ card, unsaved: false, loads: 0 })
+    if (this.now?.card.id === card.id) return
+    const early = (this.held = [])
+    try {
+      if (!(await this.stop())) return
+      const text = card.type === 'text' ? card.text : await this.files.text(card.path)
+      // Gone, as its card says, or the DM went for another card meanwhile.
+      if (text === null || this.held !== early) return
+      this.text = this.saved = text
+      this.put({ card, unsaved: false, loads: 0, early })
+    } finally {
+      // Whatever happened, or no key would ever reach the board again.
+      if (this.held === early) this.held = null
+    }
+  }
+
+  /** Takes a key pressed while `start` waits, for the editor to come; false when it doesn't, and the key is the board's. */
+  hold(key: KeyboardEvent): boolean {
+    this.held?.push(key)
+    return !!this.held
   }
 
   edit = (text: string) => {
@@ -87,7 +104,7 @@ export class CardTyping {
     const text = card.type === 'text' ? card.text : this.files.get(card.path)
     const other = !now.unsaved && typeof text === 'string' && text !== this.saved
     if (other) this.text = this.saved = text
-    this.put({ card, unsaved: now.unsaved, loads: now.loads + (other ? 1 : 0) })
+    this.put({ ...now, card, loads: now.loads + (other ? 1 : 0) })
   }
 
   private async saveAll(): Promise<boolean> {

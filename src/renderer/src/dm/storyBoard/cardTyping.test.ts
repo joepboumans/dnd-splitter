@@ -202,6 +202,36 @@ describe('typing in a Note’s card', () => {
     expect(disk['The ferry.md']).toBe(FERRY)
   })
 
+  it('holds the keys pressed while another is still being saved or its file is read, for its editor, and none before or after that', async () => {
+    const { typing, card, state } = opened()
+    const press = (key: string) => typing.hold({ key } as KeyboardEvent)
+    const early = () => typing.now?.early.map(({ key }) => key)
+    expect(press('a')).toBe(false)
+    await typing.start(card('salt'))
+    expect([press('b'), early()]).toEqual([false, []])
+    await typing.stop()
+
+    const reading = typing.start(card('ferry'))
+    expect([press('c'), press('Delete')]).toEqual([true, true])
+    await reading
+    expect([press('d'), early()]).toEqual([false, ['c', 'Delete']])
+
+    typing.edit('Mine')
+    const saving = typing.start(card('salt'))
+    expect(press('e')).toBe(true)
+    await saving
+    expect([typing.now?.card.id, early(), typing.text]).toEqual(['salt', ['e'], 'Salt'])
+
+    // Nothing to type them in.
+    await typing.start(card('ferry'))
+    typing.edit('Mine too')
+    state.fails = 'EACCES: permission denied'
+    const fails = typing.start(card('salt'))
+    expect(press('f')).toBe(true)
+    await fails
+    expect([press('g'), typing.now?.card.id, early()]).toEqual([false, 'ferry', []])
+  })
+
   it('stays in the card when it can’t be saved, and no other card is typed in meanwhile', async () => {
     const { typing, disk, card, told, state } = opened()
     await typing.start(card('ferry'))

@@ -7,6 +7,7 @@ import type { Point, Rect } from '../../../../core/types'
 import type { BoardView } from '../../../../core/windowArrangement'
 import { undoKey } from '../fields'
 import { useBoard } from './boardHost'
+import { MODIFIERS } from './boardKeys'
 import { isFar } from './boardLooks'
 import { edgesOf, useBoardNodes, type BoardNode } from './boardNodes'
 import { Card, ONLY_NAME_UNDER, type CardNode } from './Card'
@@ -169,6 +170,8 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     // The editor's own, Ctrl+Z too, also when it does nothing with them. But a Tab it has no use for goes to the next card.
     if ((e.target as HTMLElement).closest('.board-typing') && (e.key !== 'Tab' || e.defaultPrevented)) return
+    // Not for the board: the card the DM went for is about to have its editor. Shift and the like do nothing by themselves.
+    if (!MODIFIERS.has(e.key) && typing.hold(e.nativeEvent)) return (e.preventDefault(), e.stopPropagation())
     const step = undoKey(e.nativeEvent)
     const by = ARROWS[e.key]
     if (step) {

@@ -2,7 +2,7 @@
 type Press = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey'>
 
 /** React Flow listens for these itself, in the page. */
-const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'])
+export const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'])
 
 /**
  * Whether a key pressed in a Story Board goes on to the DM View: the Vault's J and L, Search all, saving a Note and the help. Any other would

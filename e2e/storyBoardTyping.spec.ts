@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { bottom, box, cutOff, inside, onTopAt, right, themeColour, windowBox, type Box } from './boxes'
-import { closeVault, noteWindow, undoButton, vaultFold } from './dmPanels'
+import { closeVault, helpDialog, noteWindow, undoButton, vaultFold, vaultWindow } from './dmPanels'
 import { text } from './noteInWindow'
 import { boardCard, canvas, noteCard, openBoard, openFromTree, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, typedText, withBoards, zoomOf, zoomTo } from './storyBoards'
 
@@ -486,3 +486,62 @@ test('a Note another app changes before anything is typed is followed in its car
     await dm.keyboard.press('Escape')
     await expect.poll(() => fileOf(folder, 'Story/Ferry.md')).toBe('Left at dawn.\nNine aboard.')
   }))
+
+test('keys pressed before the editor is there are typed in the card and never the board’s: while the Note before it is being saved, and while its own is read (#526)', () => {
+  const notes = Object.fromEntries(['One', 'Two', 'Low', 'Far'].map((name) => [`Story/${name}.md`, `${name}.\n`]))
+  const cards = [noteCard('one', 'Story/One.md', [0, 0, 260, 220]), noteCard('two', 'Story/Two.md', [300, 0, 260, 220]), noteCard('low', 'Story/Low.md', [600, 0, 260, 48]), noteCard('far', 'Story/Far.md', [6000, 0, 260, 220])]
+  return withBoards({ [BOARD]: canvas(cards), ...notes }, BIG, async (dm, folder) => {
+    const win = await openBoard(dm, BOARD)
+    await closeVault(dm)
+    const before = fileOf(folder)
+    const editor = typedText(win)
+    /** All at once, as fast as they can come. */
+    const press = (...keys: string[]) => Promise.all(keys.map((key) => dm.keyboard.press(key)))
+    // On the board J opens the Vault and ? the help, Delete takes the card off and the arrow moves it.
+    const KEYS = ['j', 'Delete', 'ArrowLeft', 'k', 'L', 'Backspace', ' ', 'Enter', '?']
+    const TYPED = 'k \n?j'
+    const typedIn = async (name: string, text = `${name}.\n${TYPED}`) => {
+      await expect(editor).toBeFocused()
+      await expect(editor).toContainText('?')
+      await dm.keyboard.press('Control+s')
+      await expect.poll(() => fileOf(folder, `Story/${name}.md`)).toBe(text)
+      await expect(vaultWindow(dm)).toHaveCount(0)
+      await expect(helpDialog(dm)).toHaveCount(0)
+      // For the next to wait for.
+      await dm.keyboard.type('x')
+    }
+    await box(boardCard(win, 'One')).then((b) => dm.mouse.dblclick(b.x + 4, bottom(b) - 4))
+    await expect(editor).toBeFocused()
+    await expect.poll(() => zoomOf(win)).toBe(1)
+    await dm.keyboard.type('x')
+    await press('Tab', 'Enter', ...KEYS)
+    await typedIn('Two')
+    await press('Tab', 'Enter', ...KEYS)
+    await typedIn('Low')
+    const one = await lowIn(boardCard(win, 'One'))
+    await Promise.all([dm.mouse.dblclick(one.x, one.y), press(...KEYS)])
+    await typedIn('One', `One.\nx${TYPED}`)
+    // Only the low card was made larger for it. After an Esc among them the keys are the board's.
+    const larger = nodesOf(before).map((n) => (n.id === 'low' ? { ...n, height: 220 } : n))
+    expect(nodesOf(fileOf(folder))).toEqual(larger)
+    await press('Tab', 'Enter', 'j', 'Escape', 'ArrowRight')
+    await expect(editor).toHaveCount(0)
+    await expect.poll(() => nodesOf(fileOf(folder))).toEqual(larger.map((n) => (n.id === 'two' ? { ...n, x: 312 } : n)))
+    await expect.poll(() => fileOf(folder, 'Story/Two.md')).toBe('Two.\nk \n?xjj')
+    await press('Control+z')
+    await press('Control+z')
+    await expect.poll(() => fileOf(folder)).toBe(before)
+
+    // Opened where it was left, which is not near the last card: that one is not read yet.
+    await win.getByRole('button', { name: 'Close' }).click()
+    await expect(win).toHaveCount(0)
+    await openBoard(dm, BOARD)
+    await closeVault(dm)
+    await expect(boardCard(win, 'Far')).toHaveCount(0)
+    await box(boardCard(win, 'Low')).then((b) => dm.mouse.click(b.x + 4, bottom(b) - 4))
+    await press('Tab', 'Enter', ...KEYS)
+    await typedIn('Far')
+    await dm.keyboard.press('Escape')
+    await expect.poll(() => fileOf(folder)).toBe(before)
+  })
+})
