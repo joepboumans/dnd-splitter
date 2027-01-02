@@ -186,14 +186,17 @@ function Canvas({ id, board, view, onView, dropped, acts }: BoardProps) {
   }, [viewportStore, sizeNames])
   // The spot in the middle stays there when the board gets another size: full screen, a corner dragged, a smaller DM View (#530).
   const [start] = useState(view)
+  // As it was left is drawn for a board of no size, with the spot at its top left corner, so its first size brings that to the middle.
+  const size = useRef(start && { width: 0, height: 0 })
   useEffect(() => {
-    // As it was left is drawn for a board of no size, with the spot at its top left corner, so its first size brings that to the middle.
-    let size = start ? { width: 0, height: 0 } : viewportStore.getState()
+    // Not anew when `flow` is another object, as it is once the board can be moved.
+    size.current ??= viewportStore.getState()
     const keepSpot = () => {
       const { width, height, transform: [x, y, zoom] } = viewportStore.getState()
-      if (width === size.width && height === size.height) return
-      const by = { x: (width - size.width) / 2, y: (height - size.height) / 2 }
-      size = { width, height }
+      const was = size.current!
+      if (width === was.width && height === was.height) return
+      const by = { x: (width - was.width) / 2, y: (height - was.height) / 2 }
+      size.current = { width, height }
       void flow.setViewport({ x: x + by.x, y: y + by.y, zoom })
     }
     keepSpot()

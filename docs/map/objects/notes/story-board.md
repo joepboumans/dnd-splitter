@@ -38,6 +38,10 @@ Only the DM sees it: the core refuses to show a board's [Note Pin](note-pin.md) 
 - The window: `StoryBoardWindow` (`src/renderer/src/dm/storyBoard/StoryBoardWindow.tsx:21`), always kept open (`isBoardWindow`, `src/renderer/src/dm/itemWindowList.ts:93`), first at two
   thirds of the free area, over windows but no panel (`boardSpot`, `src/renderer/src/dm/freeSpot.ts:110`). It keeps showing the board as last read, with the DM's changes, while the file is damaged, and says "Not found" when it is deleted.
   A key pressed in it goes to `Board`, and on to the DM View only when `leavesBoard` lets it (`src/renderer/src/dm/storyBoard/boardKeys.ts:11`), so the Map's shortcuts stay out.
+- Full screen (#530): `full` on its `ItemWindow`, switched by `toggleFullScreen`. `coveringBoard` is the one that covers the Map, of several the one last used. CSS makes it fill the DM View (`.item-window.full`), so `at` and `size` stay those of the window it goes back to,
+  and `drawnZ` draws it under every other window. Meanwhile `.workspace.covered` hides the Map and the panels, so nothing shows through or takes the focus, and `App` lets only the keys of `leavesBoard` through, wherever the focus is. While the DM places something the board fades, and the Map is there again.
+  With the focus nowhere the board takes it, but only after the windows that open had their turn: two that take it in one render go on taking it from each other.
+- Where it was left (#530): `onView` in `Board` gives the spot in the middle and the zoom at each end of a move (`BoardView`), and `viewBoard` puts them in the window. The spot stays in the middle when the board gets another size. Once its window closes it is in `Floating.closed`, where `openItemWindow` finds it again.
 - Its files: `BoardFiles` (`src/renderer/src/dm/storyBoard/boardFiles.ts:19`) reads the board, its cards' Notes and images and what those embed, each once, and again when it changes on disk.
   Each part that draws one asks for it with `useBoardFiles` (`:97`) and is drawn again only for that one. `watchFiles` (`src/renderer/src/dm/watchedFiles.ts:7`) puts what every window wants watched in one list.
 - What is drawn: `Board` (`src/renderer/src/dm/storyBoard/Board.tsx:46`: what the mouse and the keys do), `Card.tsx` (a Note's or image's card under 72 high shows only its name, `:20`), `CardText.tsx` (`renderNote`, so cleaned as an Embed),
@@ -54,15 +58,15 @@ Citations: in the lines above.
 ## Connected to
 
 - **owns:** its cards, lines and Frames, in the file.
-- **owned-by:** the [Notes folder](note.md); the [Project](../project/project.md) saves only that its window is open.
+- **owned-by:** the [Notes folder](note.md); the [Project](../project/project.md) saves where each was left, never what is on it.
 - **joins:** [Note and Notes folder](note.md) (what a card shows), [Embed and Link](embed-and-link.md) (how its text is drawn, and links to it), [Note Pin](note-pin.md) (by path), [DM View](../screens/dm-view.md) (its window).
 - **looks-like-but-is-not:** the [Map](../project/map.md) (a battlemap, drawn with Pixi); a [Group](../combat/group.md), which a Frame is not.
 
 ## If you change this
 
 - **Hits:** `src/core/storyBoard.ts` and its test, `src/renderer/src/dm/storyBoard/`, `e2e/storyBoard.spec.ts` (what it does), `e2e/storyBoardArrange.spec.ts` (its mouse and keys), `e2e/storyBoardSaving.spec.ts` (what another app does meanwhile, and what can't be saved), `e2e/storyBoardLooks.spec.ts` (how it looks, in every Theme),
-  `e2e/storyBoardPins.spec.ts` and `src/core/storyBoardPinSession.test.ts` (its pins, links and Search all, and that players never get it), `e2e/storyBoardSpeed.spec.ts` when what draws it changes, `HELP_SECTIONS` in `src/renderer/src/dm/App.tsx`, `NotesStore.move`.
-- **Does not hit:** the Table View window and Send, as only the DM sees it; the Project file's format.
+  `e2e/storyBoardPins.spec.ts` and `src/core/storyBoardPinSession.test.ts` (its pins, links and Search all, and that players never get it), `e2e/storyBoardFullScreen.spec.ts` (what it covers, the keys, Esc), `e2e/storyBoardLeft.spec.ts` (what the Project keeps of it), `e2e/storyBoardSpeed.spec.ts` when what draws it changes, `HELP_SECTIONS` in `src/renderer/src/dm/App.tsx`, `NotesStore.move`.
+- **Does not hit:** the Table View window and Send, as only the DM sees it; the Project file's format, unless what it keeps of a board changes (`BoardView`, `src/core/windowArrangement.ts`).
 
 ## Surfaces
 

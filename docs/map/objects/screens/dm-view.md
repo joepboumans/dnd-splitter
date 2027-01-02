@@ -58,7 +58,8 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   nearest the place left of where it first opens (`Room.wishedCorner`); then right against them, without the 10 px margin; and overlaps when nothing
   fits. `roomNow` (`src/renderer/src/dm/freeArea.ts`) measures the panels (`PANELS`, those with
   `windowsAvoid`), and the open windows count where they are drawn. Dragging and resizing avoid nothing.
-- A [Story Board](../notes/story-board.md)'s window (#524) is always kept open too, and opens large, over windows but not over panels (`boardSpot` in `freeSpot.ts`).
+- A [Story Board](../notes/story-board.md)'s window (#524) is always kept open too, and opens large, over windows but not over panels (`boardSpot` in `freeSpot.ts`), or where it was left (`OpenHow.closed`, #530).
+  In full screen it lies over the Map and every panel and under the other windows and the Vault; the Map's keys then do nothing, and Esc from the Vault or with the focus nowhere leaves full screen last (`closedByEsc`).
   A key pressed in it never does anything on the Map, but for those `leavesBoard` lets through (#525).
 - The Vault window (#396, `src/renderer/src/dm/Vault.tsx`) is one more window in that stack; `useItemWindows` holds where it is, its
   section and whether it is open. Its box on screen is that of `.vault`. While the DM places something or drags one of its

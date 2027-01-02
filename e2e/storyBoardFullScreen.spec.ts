@@ -369,4 +369,13 @@ test('Esc lets go of what is picked, then leaves full screen, then closes the wi
     await dm.evaluate(() => (document.activeElement as HTMLElement).blur())
     await dm.keyboard.press('Escape')
     await expect.poll(() => box(win)).toEqual(window)
+
+    // The guided tour points at the panels, so the board goes back to its window for it.
+    await fullButton(win).click()
+    await isFull(dm, win)
+    await dm.keyboard.press('?')
+    await helpDialog(dm).getByRole('button', { name: 'Take the tour again' }).click()
+    await expect(dm.getByRole('dialog', { name: 'Guided tour' })).toBeVisible()
+    await expect(sendBox(dm)).toBeVisible()
+    expect(await box(win)).toEqual(window)
   }))

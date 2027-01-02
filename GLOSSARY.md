@@ -516,6 +516,7 @@ Marker Texture, and edits it there. It can also show a PC's Character Sheet, onl
 a Note Pin, Search all, a Library reference or, for a Character Sheet, Open sheet in the PC's Details opens it. It is either the Reading window or kept open;
 an item is open in one window at a time. A new one opens right under the Vault window when that folded for it, else in a free spot, as near as can be to an open Vault window, where it covers no other window, the Vault window or a fixed panel,
 smaller if needed; only when nothing fits does it overlap. It always shows whole in the DM View, below the Dock.
+A Story Board's is large and always kept open, and can fill the DM View (full screen): it then covers the Map and every panel, and the Vault window and the other Item windows lie on it.
 _Avoid_: Note window (its old name), popup, pinned window
 
 **Reading window**:
@@ -526,7 +527,8 @@ _Avoid_: Preview, pinned window (a pin is a Note Pin on the Map)
 
 **Window arrangement**:
 The Vault window and the Item windows as the DM has them: what each shows, its place, size and order, which are kept
-open, and whether the Vault window is open or folded and at which section. It is saved with the Project and comes back with
+open, and whether the Vault window is open or folded and at which section. Of each Story Board it also has the spot in the middle of the window and the zoom, and where
+it was left after it closed, for as long as its file is there. Full screen is no part of it. It is saved with the Project and comes back with
 it, but it is no change of the Project: no Undo, no Unsent Change, and players never see it. A window whose Notes folder or
 Library can't be found is not shown until that is back; one whose item is gone is left out, and so is a new item until the DM saves it.
 _Avoid_: Layout, workspace, session, panel widths (which are kept per computer)

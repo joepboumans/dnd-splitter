@@ -115,6 +115,7 @@ shortcut and how to use it. The **Help** button (? icon) at the end of the Dock,
    and edit it, and pin it, an image or a Story Board to a spot on the Map with **Pin on Map** or by dragging it there. Each folder shows how many Notes and files are in it. Right-click for New Note, New Story Board, Rename, Move to…,
    Delete, Add files here… and Import from Notion…. Only you see Notes and their pins, until you show one to players. A Story Board is never shown to them.
    **New Story Board** makes one: a large board on which you drag Notes and images from the Vault and arrange them. Each change is saved at once, in a `.canvas` file that Obsidian opens too.
+   It can fill the whole DM View (**Full screen**, or double-click its title bar), and opens again where you left it.
 
    All but the Notes are your **Library**, which every Project shares. On first use it holds a sample of SRD 5.1 creatures. A
    monster or NPC opens as its Stat Block, laid out in sections: ability scores, details, traits, actions, reactions and
