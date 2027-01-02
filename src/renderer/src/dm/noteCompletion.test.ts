@@ -3,7 +3,7 @@ import { CompletionContext, type Completion, type CompletionResult } from '@code
 import { EditorState } from '@codemirror/state'
 import { noteLinkSource } from './noteCompletion'
 
-const PATHS = ['Session 1.md', 'Session 2.md', 'NPCs/Bob.md', 'Places/Bob.md', 'Rules.md', 'maps/Cave.png', 'Cave.md', '.trash/Session 0.md', '.trash/old.png']
+const PATHS = ['Session 1.md', 'Session 2.md', 'NPCs/Bob.md', 'Places/Bob.md', 'Rules.md', 'maps/Cave.png', 'Cave.md', 'Story/Cave.canvas', 'Story/Chapter 1.canvas', 'Files/rules.pdf', '.trash/Session 0.md', '.trash/old.png']
 const NOTES: Record<string, string> = { 'Session 1.md': '# Session 1\n\n## The ambush\n\n```\n# not a heading\n```\n' }
 
 /** What the picker offers with the DM's text typed up to the cursor, in the Note at `from`. */
@@ -23,8 +23,15 @@ describe('the [[ picker', () => {
     expect((await pick('[[ses2')).labels[0]).toBe('Session 2')
   })
 
-  it('lists every Note, no images, for a bare [[', async () => {
-    expect((await pick('[[')).labels.sort()).toEqual(['Bob', 'Bob', 'Cave', 'Rules', 'Session 1', 'Session 2'])
+  it('lists every Note and Story Board, no images or other files, for a bare [[', async () => {
+    expect((await pick('[[')).labels.sort()).toEqual(['Bob', 'Bob', 'Cave', 'Cave', 'Chapter 1', 'Rules', 'Session 1', 'Session 2'])
+  })
+
+  it('shows a Story Board by its name without .canvas, and links it with it, as Obsidian does (#531)', async () => {
+    const { labels, details, inserted } = await pick('[[Chap')
+    expect({ labels, details, inserted }).toEqual({ labels: ['Chapter 1'], details: ['Story'], inserted: ['[[Chapter 1.canvas]]'] })
+    // A Note of the same name keeps its own link.
+    expect((await pick('[[Cave')).inserted).toEqual(['[[Cave]]', '[[Cave.canvas]]'])
   })
 
   it('adds the folder when two Notes share a name', async () => {
@@ -56,7 +63,7 @@ describe('the [[ picker', () => {
 })
 
 describe('the ![[ picker', () => {
-  it('lists images and Notes to embed', async () => {
+  it('lists images and Notes to embed, and no Story Board, which shows as a link', async () => {
     const { labels, inserted } = await pick('![[Cave')
     expect(labels.sort()).toEqual(['Cave', 'Cave.png'])
     expect(inserted.sort()).toEqual(['![[Cave.png]]', '![[Cave]]'])

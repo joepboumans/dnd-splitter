@@ -31,7 +31,7 @@ applies the Commands. PCs carry no HP: players track their own.
   `addToCombat`, `removeCombatant`, initiative and order, turns, PCs, reactions, legendary and lair use.
 
 Citations: `src/core/combat.ts:38`, `:64`, `:86`, `:95`, `:187`, `:245`, `:259`; `src/core/session/state.ts:128`, `:193`;
-`src/core/session/combat.ts:100`, `:480`, `:501`; `src/core/combatSetup.ts:316`; `src/core/session/index.ts:192`, `:199`.
+`src/core/session/combat.ts:100`, `:480`, `:501`; `src/core/combatSetup.ts:316`; `src/core/session/index.ts:193`, `:200`.
 
 ## Connected to
 

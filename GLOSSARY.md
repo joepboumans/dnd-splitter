@@ -204,7 +204,7 @@ _Avoid_: Library (which is only the shared part), Obsidian vault (which can be a
 **Vault window**:
 The one window over the Map that lists the Vault in sections, Notes first; the app calls it the Vault. Behind a line stand
 what the others are made with: Feature Templates, Marker Textures, and the Library's import and export. A row opens its
-item in an Item window; a new one, by the + beside the search, opens its editor in one; a Stat Block or Spell is placed from its row, and a Note or image is pinned from its row there (see **Notes tree**). Its search is over
+item in an Item window; a new one, by the + beside the search, opens its editor in one; a Stat Block or Spell is placed from its row, and a Note, image or Story Board is pinned from its row there (see **Notes tree**). Its search is over
 the section that shows, or over everything in All, the best match of the name first, Notes by name or folder; a search in All shows the first few of each kind, and the rest on request. While
 the DM places something it fades with the Item windows, and clicks go through them to the Map. Esc closes it after the
 Reading window. It folds to its title bar by a button there, and on a DM View under 1600 px wide by itself when an item
@@ -475,7 +475,7 @@ _Avoid_: Page, document, entry
 **Notes tree**:
 The Vault window's Notes section: the Notes folder's files and subfolders, which the DM opens, makes, renames, moves,
 deletes and adds there, with an Undo of its own for each Notes folder until the app quits. A folder's count is of every Note and other file in it, subfolders too. A Note opens from it in an Item window, as one live view: it reads rendered and the
-DM edits it in place. Pin on Map on its row, or dragging the row onto the Map, makes a Note Pin.
+DM edits it in place. Pin on Map on its row, or dragging the row onto the Map, makes a Note Pin, also for an image or a Story Board.
 _Avoid_: Notes drawer (its old place), Notes panel, sidebar, journal
 
 **Embed**:
@@ -506,8 +506,8 @@ is in it and moves with it until it is dragged out again; deleting the Frame lea
 _Avoid_: Group (which is for Combat), section, container
 
 **Note Pin**:
-A Note or image from the Notes folder placed at a spot on a Map, drawn as a slip of paper with a folded corner. Only the DM sees it; the Note itself stays in the
-Notes folder. One Note can be pinned more than once.
+A Note, image or Story Board from the Notes folder placed at a spot on a Map, drawn as a slip of paper with a folded corner. Only the DM sees it; the file itself stays in the
+Notes folder. One file can be pinned more than once. The DM can show a Note's or an image's pin to players as a Handout, a Story Board's never.
 _Avoid_: Marker (which is for Effect Markers), bookmark
 
 **Item window**:

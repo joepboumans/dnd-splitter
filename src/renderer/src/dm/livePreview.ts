@@ -6,8 +6,8 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type Command, t
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { LibraryEntry } from '../../../core/libraryRefs'
-import { isImagePath, parseLinks, type NoteLink } from '../../../core/noteLinks'
-import { embedsNote } from './noteRender'
+import { isImagePath, parseLinks, shownTarget, type NoteLink } from '../../../core/noteLinks'
+import { embedIsLink, embedsNote } from './noteRender'
 
 /**
  * The Note view's live preview (#298) for CodeMirror 6, Typora-like: Markdown renders in place from the Lezer tree,
@@ -393,9 +393,7 @@ export function previewDecorations(
         const start = l.from + link.start
         const end = start + link.text.length
         const embedded = link.embed ? host.resolve(link) : null
-        // `![[rules.pdf]]`, a file the app can't show in place, reads as a link that opens it (#369).
-        const opensFile = link.kind === 'wiki' && !!embedded && !isImagePath(embedded) && !embedsNote(link, embedded)
-        if (link.embed && !opensFile) {
+        if (link.embed && !embedIsLink(link, embedded)) {
           // An Embed of a Note is drawn by noteEmbeds (#312).
           if (embedsNote(link, embedded)) continue
           if (near(start, end)) mark(start, end, 'cm-lp-mark')
@@ -422,9 +420,11 @@ export function previewDecorations(
 /** What a rendered wikilink or Library reference shows, and its classes; `missing` when it leads nowhere. */
 export function shownLink(host: Pick<LivePreviewHost, 'resolve' | 'library'>, link: NoteLink): { text: string; cls: string; missing: boolean } {
   const entry = link.kind === 'library' ? (host.library?.(link) ?? null) : null
-  const missing = (link.kind === 'library' ? entry : host.resolve(link)) === null
+  const resolved = link.kind === 'library' ? null : host.resolve(link)
+  const missing = (entry ?? resolved) === null
+  const target = link.kind === 'library' ? link.target : shownTarget(link, resolved)
   return {
-    text: link.alias ?? entry?.name ?? (link.target ? link.target + (link.heading ? ` › ${link.heading}` : '') : (link.heading ?? '')),
+    text: link.alias ?? entry?.name ?? (target ? target + (link.heading ? ` › ${link.heading}` : '') : (link.heading ?? '')),
     cls: missing ? 'cm-lp-link cm-lp-missing' : 'cm-lp-link cm-lp-wikilink',
     missing,
   }

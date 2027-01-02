@@ -339,6 +339,7 @@ Notes and images, all watched through `notes:watch`) and when the Notes list cha
 and on coming back to the window, for files deleted in another app); it renders the Note with its Embeds, cuts it down to plain formatting and hands the
 Session the HTML and image bytes, never paths (`setHandoutContent`); a change since the last Send is an Unsent Change.
 Send copies it into the Map's last Send, saved with the Project; the Table View window cuts the HTML down again.
+A Story Board never goes to players (#531): the Session refuses to show its pin, drops the mark from a Project file that has one, and the DM View leaves links to boards out of a shown Note's HTML.
 
 `provideMapPixels`, `ping`, `setRuler`, `clearRuler` and `setHandoutContent` broadcast models without scheduling an autosave, because none is Project data. With
 `provideMapPixels` the DM View hands the Session a small decoded copy of a Map Piece image so it can sample the
@@ -817,7 +818,7 @@ Notes use too: `StatBlockView.tsx`, and `SpellCard.tsx`, whose `SpellLines` also
 uses for an imported sheet's spells (ADR-0041).
 
 - **Entrypoints:** `main.tsx` (mounts `App.tsx`, the state hub), `MapView.ts` (Pixi scene and input routing),
-  `NotePins.tsx` (the open Map's Note Pins drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
+  `NotePins.tsx` (the open Map's Note Pins, of Notes, images and Story Boards, drawn in HTML over the Map, placed with `MapView`'s `toScreen`/`toMap`),
   `ItemWindows.tsx` (Item windows over the Map, one per Note, with `NoteView` and `useNoteFile`; or
   one per Library item, #337, #398, from `LibraryWindow.tsx`, saving through `api.library`; or a PC's Character Sheet to read, #402; or a Story Board, #524, below), whose rules are in
   `itemWindowList.ts` (what an open replaces, what Esc closes, which is on top, #394) and `freeSpot.ts` (where a new one opens and how large, #395; a Story Board's in `boardSpot`); `Vault.tsx` (the Vault window in the same stack, #396, which folds to its title bar, #400: its rows, searched and filtered with core's rules for the Library, from `vaultSections.ts`, what a search says around them from `VaultFound.tsx`, Place through

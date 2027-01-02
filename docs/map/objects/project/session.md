@@ -29,8 +29,8 @@ kept out of `PrepState` (image bytes, Reveal State, the last Send) is never undo
 - Out: `dmModel()` and `playerModel()` (null while the Table View window is black); `save()` and `Session.load()`.
 - `SessionContext` is what the area files may use of Session.
 
-Citations: `src/core/session/index.ts:105`, `:126`, `:254`, `:403`, `:420`, `:480`, `:523`, `:591`, `:856`, `:1270`,
-`:1358`; `src/core/session/state.ts:203`, `:334`; `src/core/types.ts:185` (`Command`), `:918`, `:998` (the models).
+Citations: `src/core/session/index.ts:106`, `:127`, `:255`, `:404`, `:421`, `:481`, `:524`, `:592`, `:860`, `:1274`,
+`:1362`; `src/core/session/state.ts:203`, `:334`; `src/core/types.ts:185` (`Command`), `:918`, `:998` (the models).
 
 ## Connected to
 

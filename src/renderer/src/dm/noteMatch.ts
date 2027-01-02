@@ -1,6 +1,7 @@
 import { hasArea, type CatalogueSpell, type WithArea } from '../../../core/areaEffects'
 import type { LibraryEntry, LibraryKind } from '../../../core/libraryRefs'
-import { isImagePath } from '../../../core/noteLinks'
+import { fileKind, type FileKind } from '../../../core/noteLinks'
+import { noteName } from '../../../core/notePins'
 
 /** A Note to search: its path in the Notes folder, its headings and, once read, its text. */
 export interface SearchableNote {
@@ -56,16 +57,14 @@ export function headingsOf(text: string): string[] {
   return headings
 }
 
-const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
-
 /** A Library item found by its name. */
 export interface LibraryHit {
   entry: LibraryEntry
 }
 export type SearchHit = NoteHit | LibraryHit
 
-/** What a hit is, to label its row: a Note, an Image in the Notes folder, or the Library item's kind. */
-export const hitKind = (hit: SearchHit): 'Note' | 'Image' | LibraryKind => ('entry' in hit ? hit.entry.kind : isImagePath(hit.path) ? 'Image' : 'Note')
+/** What a hit is, to label its row: what its file in the Notes folder opens as, or the Library item's kind. */
+export const hitKind = (hit: SearchHit): FileKind | LibraryKind => ('entry' in hit ? hit.entry.kind : fileKind(hit.path))
 
 /** A Library item that can be placed on the Map: a Stat Block, or a Spell with an area. */
 export type PlaceableEntry = Extract<LibraryEntry, { kind: 'Stat Block' }> | (Extract<LibraryEntry, { kind: 'Spell' }> & { spell: WithArea<CatalogueSpell> })
@@ -90,7 +89,7 @@ export function searchNotes(query: string, notes: readonly SearchableNote[], inT
   if (!q) return []
   const hits: { hit: SearchHit; score: number; order: number }[] = []
   for (const { path, headings } of notes) {
-    const name = fuzzyScore(q, nameOf(path))
+    const name = fuzzyScore(q, noteName(path))
     if (name !== null) hits.push({ hit: { path }, score: name, order: hits.length })
     for (const heading of headings) {
       const score = fuzzyScore(q, heading)

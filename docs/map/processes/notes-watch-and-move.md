@@ -9,7 +9,7 @@ produces: [../objects/notes/embed-and-link.md, ../objects/notes/note-pin.md]
 
 # Notes watch and move
 
-Open Notes follow changes made outside the app, and moving a Note keeps every link and pin pointing at it.
+Open Notes follow changes made outside the app, and moving a Note, image or Story Board keeps every link and pin pointing at it.
 
 ## Input → Movement → Output
 
@@ -30,10 +30,10 @@ what another app wrote in it stays, its layout too; one that is empty or damaged
    A deleted file is told as `null`, at the second look: a [Story Board](../objects/notes/story-board.md) then says "Not found", an open Note keeps its text.
 2. Calls that add, move or delete files send `IPC.notesListChanged` (`src/main/index.ts:800`).
 3. `NotesStore.move` renames, then `rewriteLinks` in every `.md` and `rewriteBoardPaths` in every `.canvas`
-   (`src/main/notesStore.ts:160`; `src/core/noteLinks.ts:147`; `src/core/storyBoard.ts:136`). Undo is a move back, so it
+   (`src/main/notesStore.ts:160`; `src/core/noteLinks.ts:157`; `src/core/storyBoard.ts:136`). Undo is a move back, so it
    does the same. A delete rewrites neither (`trash`, `src/main/notesStore.ts:188`).
 4. DM View dispatches `moveNotePins`; Session moves pins in every Map, undo step and Sent Handout
-   (`src/renderer/src/dm/App.tsx:799`; `src/core/session/index.ts:892`).
+   (`src/renderer/src/dm/App.tsx:799`; `src/core/session/index.ts:896`).
 5. The Item windows follow: the moved Note's keeps its place, and the others read theirs again for the rewritten links
    (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:154`).
 6. Switching Projects stops all watches (`src/main/index.ts:177`).

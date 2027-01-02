@@ -53,7 +53,7 @@ export function fileKind(path: string): FileKind {
 
 export const isImagePath = (path: string): boolean => fileKind(path) === 'Image'
 
-/** Whether it can be pinned on a Map. */
+/** Whether the Reading window shows it, and a Handout can: a Story Board has a window of its own and is never for players. */
 export const isNoteOrImage = (path: string): boolean => ['Note', 'Image'].includes(fileKind(path))
 
 /** The web page `text` is the address of, `http` or `https`; null for anything else, which the computer could open as a program. */
@@ -138,6 +138,16 @@ export function resolveLink(link: Pick<NoteLink, 'kind' | 'target'>, fromPath: s
   }
   return null
 }
+
+/** What a link is to: the kind of the file it leads to (`resolved`), or of the one it names when that is missing, a Note unless its ending says otherwise. */
+export function linkKind(link: Pick<NoteLink, 'target'>, resolved: string | null): FileKind {
+  const named = fileKind(resolved ?? link.target)
+  return resolved === null && named === 'File' ? 'Note' : named
+}
+
+/** The file a link names, as its text shows it: as written, but a Story Board without `.canvas`. */
+export const shownTarget = (link: Pick<NoteLink, 'target'>, resolved: string | null): string =>
+  linkKind(link, resolved) === 'Story Board' ? link.target.replace(/\.canvas$/i, '') : link.target
 
 /**
  * The Note at `fromPath` with its links rewritten after the files in `moves` (old path to new path) moved, including

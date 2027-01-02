@@ -29,7 +29,7 @@ file from a newer app is refused instead of misread.
   (`src/core/projectFile.ts:253`, `src/core/windowArrangement.ts:17`, `src/core/session/state.ts:320`).
 - `writeProjectFile` / `readProjectFile`; Session's `save()` keeps only images still in use.
 
-Citations: `src/core/projectFile.ts:9`, `:21`, `:256`, `:262`, `:295`, `:316`, `:326`; `src/core/session/index.ts:523`, `:591`.
+Citations: `src/core/projectFile.ts:9`, `:21`, `:256`, `:262`, `:295`, `:316`, `:326`; `src/core/session/index.ts:524`, `:592`.
 
 ## Connected to
 
