@@ -8,8 +8,9 @@ import type { BoardView } from '../../../../core/windowArrangement'
 import { undoKey } from '../fields'
 import { useBoard } from './boardHost'
 import { MODIFIERS } from './boardKeys'
-import type { BoardKit, NewCard, Spot } from './boardKit'
+import { KitContext, type BoardKit, type NewCard, type OpenMenu, type Spot } from './boardKit'
 import { isFar } from './boardLooks'
+import { BoardMenu } from './BoardMenu'
 import { edgesOf, useBoardNodes, type BoardNode } from './boardNodes'
 import { SELECT, ToolColumn } from './boardTools'
 import { Card, ONLY_NAME_UNDER, type CardNode } from './Card'
@@ -77,6 +78,7 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
   const lines = useMemo(() => edgesOf(board), [board])
 
   const [tool, setTool] = useState(SELECT)
+  const [menu, setMenu] = useState<OpenMenu | null>(null)
   const typedId = typed?.card.id
   const picked = nodes.filter((n) => n.selected)
   /** Cards are being picked by a box drawn around them. */
@@ -212,24 +214,24 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
   }
   useImperativeHandle(acts, () => ({ showAll: () => void flow.fitView(SHOW_ALL), onKey, onEsc }))
 
-  const giveKeyboard = () => {
-    const win = host.current!.closest<HTMLElement>('.item-window')!
-    if (!win.contains(document.activeElement)) win.focus({ preventScroll: true })
-  }
-  const spotOf = (e: { clientX: number; clientY: number }): Spot => ({ on: flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }) })
-  const kit: BoardKit = {
+  const giveKeyboard = useCallback(() => {
+    // None once the board is closed.
+    const win = host.current?.closest<HTMLElement>('.item-window')
+    if (!win?.contains(document.activeElement)) win?.focus({ preventScroll: true })
+  }, [])
+  const spotAt = (page: Point): Spot => ({ on: flow.screenToFlowPosition(page), page })
+  const spotOf = ({ clientX, clientY }: { clientX: number; clientY: number }) => spotAt({ x: clientX, y: clientY })
+  // The same object at each draw, for what reads it by its context.
+  const kit = useRef({} as BoardKit).current
+  Object.assign(kit, {
+    openMenu: setMenu,
     newCard: (holds, { on }) => {
       const { width, height } = newSize(holds)
       return { id: newId(), ...holds, x: on.x - width / 2, y: on.y - height / 2, width, height }
     },
+    add: (holds, spot) => changes.change((text) => addCards(text, [kit.newCard(holds, spot)])),
     typeIn,
-  }
-  const drop = (path: string, spot: Spot) => {
-    const card = kit.newCard({ type: 'file', path }, spot)
-    changes.change((text) => addCards(text, [card]))
-    // From the Vault's tree, whose own Undo would take the next Ctrl+Z.
-    giveKeyboard()
-  }
+  } satisfies BoardKit)
   /** The last click was the tool's: a double-click that began with it is no double-click on what lies there. */
   const byTool = useRef(false)
 
@@ -312,7 +314,9 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
         if (!dropped) return
         e.preventDefault()
         e.stopPropagation()
-        drop(dropped, spotOf(e))
+        kit.add({ type: 'file', path: dropped }, spotOf(e))
+        // From the Vault's tree, whose own Undo would take the next Ctrl+Z.
+        giveKeyboard()
       }}
     >
       {edge(first, board.cards[0])}
@@ -365,6 +369,11 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
       </ReactFlow>
       {edge(last, board.cards.at(-1))}
       <ToolColumn tool={tool} onTool={setTool} />
+      {menu && (
+        <KitContext.Provider value={kit}>
+          <BoardMenu menu={menu} onClose={() => setMenu(null)} giveKeyboard={giveKeyboard} />
+        </KitContext.Provider>
+      )}
     </div>
   )
 }

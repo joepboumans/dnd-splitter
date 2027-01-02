@@ -1,6 +1,6 @@
 // Move to Map (ADR-0029), a Token action: the Token's menu on a right-click on the Map, and the button in its detail
 // window. Which Maps it offers is `moveToMapChoices` in mapTabRules.ts; this only draws them and takes the choice.
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { DmViewModel, Point } from '../../../core/types'
 import type { Dispatch } from '../../../shared/api'
 import { moveToMapChoices } from './mapTabRules'
@@ -34,6 +34,18 @@ export function useCloseOutside(ref: RefObject<HTMLElement | null>, onClose: () 
       window.removeEventListener('wheel', onPressElsewhere, true)
     }
   }, [ref])
+}
+
+/** The least a menu keeps from the app window's edges (px). */
+const MENU_GAP = 4
+/** Places a floating menu at the page point `at`, whole inside the window, also as what is in it changes. */
+export function useMenuAt(ref: RefObject<HTMLElement | null>, at: Point) {
+  useLayoutEffect(() => {
+    const el = ref.current!
+    const { width, height } = el.getBoundingClientRect()
+    el.style.left = `${Math.max(0, Math.min(at.x, window.innerWidth - width - MENU_GAP))}px`
+    el.style.top = `${Math.max(0, Math.min(at.y, window.innerHeight - height - MENU_GAP))}px`
+  })
 }
 
 /** The Map choices, one menu item each; in a Project of one Map, a disabled line saying why there are none. */

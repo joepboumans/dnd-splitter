@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { apart, bottom, box, inside, onTopAt, right, themeColour, type Box } from './boxes'
+import { apart, bottom, box, cutOff, inside, onTopAt, right, themeColour, windowBox, type Box } from './boxes'
 import { closeVault } from './dmPanels'
-import { boardFrame, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, typedText, withBoards, zoomOf, zoomTo } from './storyBoards'
+import { boardCard, boardFrame, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, typedText, withBoards, zoomOf, zoomTo } from './storyBoards'
 
 // The tool column of a Story Board (#527): what each tool puts on the board, and where. Its right-click menus are in storyBoardMenus.spec.ts.
 
@@ -24,7 +24,7 @@ const emptySpot = async (win: Locator) => {
   return { x: right(above) - 120, y: (bottom(above) + under.y) / 2 }
 }
 
-const TOOLS = ['Select', 'Text']
+const TOOLS = ['Select', 'Text', 'Note or image']
 
 for (const [size, full] of [[BIG, false], [[1280, 800], false], [[1280, 800], true]] as [[number, number], boolean][])
   test(`the tool column stands halfway up the left of the board and covers nothing after Show all, at ${size[0]}${full ? ' in full screen' : ''} (#527)`, () =>
@@ -66,9 +66,9 @@ for (const [size, full] of [[BIG, false], [[1280, 800], false], [[1280, 800], tr
       if (!full) return
       // Wheel and double-click on it are not the board's.
       const zoom = await zoomOf(win)
-      await dm.mouse.move(at.x + 2, at.y + 2)
+      await dm.mouse.move(at.x + 2, middle(at).y)
       await dm.mouse.wheel(0, -300)
-      await dm.mouse.dblclick(at.x + 2, at.y + 2)
+      await dm.mouse.dblclick(at.x + 2, middle(at).y)
       await expect(typedText(win)).toHaveCount(0)
       expect(await zoomOf(win)).toBe(zoom)
     }))
@@ -172,4 +172,102 @@ test('from afar a card of the tool column comes at its full size to be typed in,
     await dm.mouse.dblclick(right(await box(card)) - 20, bottom(await box(card)) - 5)
     await expect(typedText(win)).toBeFocused()
     await expect.poll(async () => apart(await box(card), await box(column(win)))).toBe(true)
+  }))
+
+const FIND_NOTES = { ...SALT_ROAD_NOTES, 'Ferry prices.md': 'Two silver.\n', 'Maps/North/Ferry deck.png': SALT_ROAD_NOTES['Story/The old watch.png'], 'Story/Ferry plot.canvas': SALT_ROAD_BOARD, 'Story/Ferry rules.pdf': 'x' }
+const search = (dm: Page) => dm.getByRole('dialog', { name: 'Note or image', exact: true })
+const names = (found: Locator) => found.locator('.board-find-name').allTextContents()
+
+test('the Note or image tool searches the names of Notes and images, shows their folders, and puts the one picked where the DM clicked (#527)', () =>
+  withBoards(FIND_NOTES, BIG, async (dm, folder) => {
+    const win = await openBoard(dm, SALT_ROAD)
+    await closeVault(dm)
+    const spot = await emptySpot(win)
+    const find = search(dm)
+    const field = find.getByRole('combobox', { name: 'Search Notes and images' })
+    const found = find.getByRole('option')
+    await tool(win, 'Note or image').click()
+    await expect(find).toHaveCount(0)
+    await dm.mouse.click(spot.x, spot.y)
+    await expect(field).toBeFocused()
+    await expect(tool(win, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    // Every Note and image at first, and no other file.
+    await expect(found).toHaveCount(Object.keys(FIND_NOTES).filter((path) => /\.(md|png)$/.test(path)).length)
+
+    await dm.keyboard.type('ferry')
+    await expect(found).toHaveCount(3)
+    expect((await names(find)).sort()).toEqual(['Ferry deck.png', 'Ferry prices', 'The missing ferry'])
+    await expect(found.filter({ hasText: 'The missing ferry' }).locator('.board-find-folder')).toHaveText('Story')
+    await expect(found.filter({ hasText: 'Ferry deck' }).locator('.board-find-folder')).toHaveText('Maps/North')
+    await expect(found.filter({ hasText: 'Ferry prices' }).locator('.board-find-folder')).toHaveText('')
+    await shot(dm, 'search')
+    const panel = await box(find)
+    // Under the mouse, so the second click of a double-click doesn't close it.
+    expect(await onTopAt(find, spot)).toBe(true)
+    expect(Math.hypot(panel.x - spot.x, panel.y - spot.y)).toBeLessThan(8)
+    expect(inside(panel, await windowBox(dm))).toBe(true)
+    await expect(find).toHaveCSS('background-color', await themeColour(dm, 'panel'))
+    for (const row of await found.all()) {
+      const [r, name, where] = [await box(row), await box(row.locator('.board-find-name')), await box(row.locator('.board-find-folder'))]
+      expect(r.height).toBeGreaterThanOrEqual(28)
+      expect(right(name)).toBeLessThanOrEqual(where.x)
+      expect(inside(name, r) && inside(where, r)).toBe(true)
+    }
+    await expect(find.locator('.board-find-folder').first()).toHaveCSS('color', await themeColour(dm, 'muted'))
+    expect(await cutOff(find)).toEqual([])
+
+    // The arrows go through what it found, Enter takes one.
+    await expect(found.first()).toHaveAttribute('aria-selected', 'true')
+    await dm.keyboard.press('ArrowDown')
+    await expect(found.nth(1)).toHaveAttribute('aria-selected', 'true')
+    const second = (await names(find))[1]
+    await dm.keyboard.press('Enter')
+    await expect(find).toHaveCount(0)
+    const made = boardCard(win, second).last()
+    await expect(made).toBeVisible()
+    const b = await box(made)
+    expect(Math.hypot(middle(b).x - spot.x, middle(b).y - spot.y)).toBeLessThan(3)
+    await expect.poll(() => nodesOf(fileOf(folder)).at(-1)).toMatchObject({ type: 'file', width: 260 })
+    await dm.keyboard.press('Control+z')
+    await expect.poll(() => fileOf(folder)).toBe(SALT_ROAD_BOARD)
+
+    // By the mouse too, an image at its own size.
+    await tool(win, 'Note or image').click()
+    await dm.mouse.click(spot.x, spot.y)
+    await dm.keyboard.type('deck')
+    await found.filter({ hasText: 'Ferry deck' }).click()
+    await expect.poll(() => nodesOf(fileOf(folder)).at(-1)).toMatchObject({ type: 'file', file: 'Maps/North/Ferry deck.png', width: 260, height: 180 })
+    await dm.keyboard.press('Control+z')
+    await expect.poll(() => fileOf(folder)).toBe(SALT_ROAD_BOARD)
+
+    // Nothing found says so and is nothing to pick; Esc closes only the search, and the next Esc is the board's.
+    await tool(win, 'Note or image').click()
+    await dm.mouse.click(spot.x, spot.y)
+    await dm.keyboard.type('zzz')
+    await expect(find).toContainText('Nothing matches.')
+    expect((await box(find)).height).toBeCloseTo(panel.height, 0)
+    await dm.keyboard.press('Enter')
+    await expect(find).toBeVisible()
+    await dm.keyboard.press('Escape')
+    await expect(find).toHaveCount(0)
+    await expect(win).toBeVisible()
+    expect(fileOf(folder)).toBe(SALT_ROAD_BOARD)
+    await dm.keyboard.press('Escape')
+    await expect(win).toHaveCount(0)
+  }))
+
+test('the search of the Note or image tool stays whole inside the DM View, also at its edge (#527)', () =>
+  withBoards(SALT_ROAD_NOTES, [1280, 800], async (dm) => {
+    const win = await openBoard(dm, SALT_ROAD)
+    await win.getByRole('button', { name: 'Full screen' }).click()
+    const area = await box(canvasOf(win))
+    for (const [x, y] of [[right(area) - 12, bottom(area) - 12], [right(area) - 12, middle(area).y], [middle(area).x, bottom(area) - 12], [middle(area).x, area.y + 20]]) {
+      await tool(win, 'Note or image').click()
+      // A double-click picks nothing of what opens under it.
+      await dm.mouse.dblclick(x, y)
+      await expect(search(dm)).toBeVisible()
+      expect(inside(await box(search(dm)), await windowBox(dm))).toBe(true)
+      await dm.keyboard.press('Escape')
+      await expect(search(dm)).toHaveCount(0)
+    }
   }))

@@ -1144,6 +1144,15 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .board-tools button { flex: 0 1 36px; min-height: 0; width: 36px; padding: 0; }
 .board-tools button:not([aria-pressed='true'], :hover) { background: none; border-color: transparent; }
 .react-flow__node.selected .board-card { --edge: var(--accent); }
+/* What opens over the board (BoardMenu.tsx): its menus, and what a tool asks. */
+.board-menu { outline: none; }
+/* Its list is as high with little in it as with much, or it would move away from the mouse at a window's edge. */
+.board-menu .list { width: min(360px, 90vw); height: min(300px, 60vh); overflow-y: auto; scrollbar-width: thin; }
+.board-menu .list li { flex: none; min-height: 30px; white-space: nowrap; }
+.board-menu .list li[role='option'] { cursor: pointer; }
+.board-menu .list li[role='option']:hover:not(.selected) { background: var(--panel-2); }
+.board-find-name { flex: none; max-width: 65%; overflow: hidden; text-overflow: ellipsis; }
+.board-find-folder { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; }
 .board-card:focus { outline: none; }
 .board-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -3.5px; }
 /* The squares on the corners of the one picked card, which resize it. Its edges move it, as any part of it does. */

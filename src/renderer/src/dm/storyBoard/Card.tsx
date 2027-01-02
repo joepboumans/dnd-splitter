@@ -22,7 +22,7 @@ type CardOf<T extends BoardCard['type']> = Extract<BoardCard, { type: T }>
 /** A Note's or image's card lower than this shows only its name. */
 export const ONLY_NAME_UNDER = 72
 
-const ICONS: Record<FileKind, Icon> = { Note: FileTextIcon, Image: ImageIcon, 'Story Board': GraphIcon, File: FileIcon }
+export const KIND_ICONS: Record<FileKind, Icon> = { Note: FileTextIcon, Image: ImageIcon, 'Story Board': GraphIcon, File: FileIcon }
 
 /** A card on a Story Board. It fills the box the file gives it, or the one the DM is making it. */
 export const Card = memo(function Card({ id, data: { card, typed }, selected, height }: NodeProps<CardNode>) {
@@ -76,7 +76,7 @@ function FileCard({ card, far, low, typed, box }: FaceProps<'file'>) {
   const missing = typed ? false : shows ? held === null : !paths.includes(path)
   const onlyName = !shows || missing || low
   const name = shownName(path) + (heading ? ` › ${heading}` : '')
-  const KindIcon = ICONS[kind]
+  const KindIcon = KIND_ICONS[kind]
   const label = (
     <>
       {onlyName && !far && <KindIcon size={17} className="board-kind" />}
