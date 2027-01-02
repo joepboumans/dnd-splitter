@@ -1137,9 +1137,11 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .board-canvas .react-flow__resize-control.line, .board-canvas:not(.following) .react-flow__resize-control { display: none; }
 .board-canvas .react-flow__resize-control.handle { width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--bg); border-radius: 0; background: var(--accent); }
 /* With one card picked, what it isn't joined to fades. */
-.board-canvas :is(.board-card, .react-flow__edge) { transition: opacity var(--motion-press); }
 .following .react-flow__node-card:not(.joined) .board-card { opacity: .38; }
 .following .react-flow__edge:not(.joined) { opacity: .25; }
+/* From afar, where hundreds of lines are in sight, a line with its arrowheads faded as one made zooming two to three times slower. */
+.far.following .react-flow__edge:not(.joined) { opacity: 1; }
+.far.following .react-flow__edge:not(.joined) .board-line { stroke-opacity: .25; marker: none; }
 .following .board-line-text:not(.joined) { display: none; }
 /* The middle of a side, where a line ends: a point, as the line would end at the far side of anything larger. */
 .board-canvas .react-flow__handle { width: 0; height: 0; min-width: 0; min-height: 0; border: 0; }
