@@ -1,0 +1,59 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { NoteView } from '../NoteView'
+import { useBoard } from './boardHost'
+import type { Typing } from './cardTyping'
+
+/** What belongs to the editor or its card and is drawn outside it. */
+const ITS_OWN = '.cm-tooltip, .react-flow__resize-control'
+
+/** The editor in the card the DM types in. What is typed is held and saved by the board's window (`CardTyping`); a press outside it, and the keyboard going elsewhere, end it. */
+export function TypeInCard({ typed: { card, loads } }: { typed: Typing }) {
+  const { typing, path, paths, open, create, filesAdded, onError } = useBoard()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // Some presses don't take the keyboard along, such as one with Shift on the board. Once it is elsewhere a press is no reason to try again what could not be saved.
+    const onPress = ({ target }: PointerEvent) => {
+      if (!box.current!.contains(target as Node) && !(target as Element).closest(ITS_OWN) && box.current!.contains(document.activeElement)) void typing.stop()
+    }
+    // The editor's lists, which hang outside the card, and the card's corners leave it the keyboard.
+    const keep = (e: MouseEvent) => (e.target as Element).closest(ITS_OWN) && e.preventDefault()
+    window.addEventListener('pointerdown', onPress, true)
+    window.addEventListener('mousedown', keep, true)
+    return () => {
+      window.removeEventListener('pointerdown', onPress, true)
+      window.removeEventListener('mousedown', keep, true)
+    }
+  }, [typing])
+  const [from, begins] = card.type === 'text' ? [path] : [card.path, card.heading]
+  const heading = useMemo(() => (begins ? { name: begins } : undefined), [begins])
+  const target = (heading?: string) => (heading ? { name: heading } : undefined)
+  return (
+    <div
+      ref={box}
+      // React Flow leaves the mouse, and the keys, to what has these.
+      className="board-typing nodrag nokey"
+      // It listens for Shift in the whole page, which would begin a box around cards.
+      onKeyDown={(e) => e.key === 'Shift' && e.stopPropagation()}
+      onBlur={({ currentTarget, relatedTarget }) => {
+        // Not when the app's window goes to the back, or for a question about the text itself.
+        if (document.hasFocus() && !currentTarget.contains(relatedTarget) && !relatedTarget?.closest('[role=alertdialog]')) void typing.stop()
+      }}
+    >
+      <NoteView
+        key={`${from} ${loads}`}
+        inCard
+        path={from}
+        text={typing.text}
+        paths={paths}
+        heading={heading}
+        onChange={typing.edit}
+        onSave={() => void typing.save()}
+        onFollowLink={(to, heading) => open(to, { target: target(heading) })}
+        onFollowLinkInNew={(to, heading) => open(to, { keep: true, target: target(heading) })}
+        onCreateNote={create}
+        onFilesAdded={filesAdded}
+        onError={onError}
+      />
+    </div>
+  )
+}

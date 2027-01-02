@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isImagePath } from '../../../core/noteLinks'
-import { noteName } from '../../../core/notePins'
 import { api } from '../api'
 import { useAsk } from './dialogs'
+import { changedElsewhere } from './noteFiles'
 
 /**
  * The open Note's text as read, the DM's edits to it, and saving them; for an Item window
@@ -67,8 +67,7 @@ export function useNoteFile(current: string, folder: string | null, moves: numbe
     const { draft } = live.current
     if (draft === null || draft === live.current.text) return true
     const onDisk = await api.readNote(current)
-    const question = `${noteName(current)} was changed elsewhere since it was opened here. Save over those changes?`
-    if (onDisk.ok && onDisk.value !== live.current.text && !(await ask(question, 'Save over them'))) return false
+    if (onDisk.ok && onDisk.value !== live.current.text && !(await ask(changedElsewhere(current), 'Save over them'))) return false
     const r = await api.writeNote(current, draft)
     if (!r.ok) return (onError(r.error), false)
     put({ text: draft })

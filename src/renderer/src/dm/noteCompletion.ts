@@ -1,4 +1,4 @@
-import { autocompletion, completionKeymap, startCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
+import { autocompletion, closeCompletion, completionKeymap, completionStatus, currentCompletions, startCompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
 import { Prec, type Extension } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { libraryRefName, type LibraryEntry } from '../../../core/libraryRefs'
@@ -155,7 +155,19 @@ export function noteCompletion(host: NoteCompletionHost, more: ((ctx: Completion
         },
       ],
     }),
-    Prec.highest(keymap.of(completionKeymap.filter((b) => b.key !== 'Ctrl-Space'))),
+    Prec.highest(
+      keymap.of([
+        // Asked for by the last letter but not shown yet: there is no list for the Esc to close, so it goes on.
+        {
+          key: 'Escape',
+          run: (view) => {
+            if (completionStatus(view.state) === 'pending' && !currentCompletions(view.state).length) closeCompletion(view)
+            return false
+          },
+        },
+        ...completionKeymap.filter((b) => b.key !== 'Ctrl-Space'),
+      ]),
+    ),
     hashIntoLink,
   ]
 }

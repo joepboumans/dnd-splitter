@@ -32,10 +32,10 @@ So is it when the DM arranges the board (#525), which also waits for no poll: ea
    What an open Story Board gets goes to its `BoardChanges.file` (`src/renderer/src/dm/storyBoard/boardChanges.ts:85`): its own writing comes back as known, and a change that was not saved yet is made again in another app's.
 2. Calls that add, move or delete files send `IPC.notesListChanged` (`src/main/index.ts:732`).
 3. `NotesStore.move` renames, then `rewriteLinks` in every `.md` and `rewriteBoardPaths` in every `.canvas`
-   (`src/main/notesStore.ts:174`; `src/core/noteLinks.ts:157`; `src/core/storyBoard.ts:191`). Undo is a move back, so it
+   (`src/main/notesStore.ts:174`; `src/core/noteLinks.ts:157`; `src/core/storyBoard.ts:203`). Undo is a move back, so it
    does the same. A delete rewrites neither (`trash`, `src/main/notesStore.ts:202`).
 4. DM View dispatches `moveNotePins`; Session moves pins in every Map, undo step and Sent Handout
-   (`src/renderer/src/dm/App.tsx:824`; `src/core/session/index.ts:903`).
+   (`src/renderer/src/dm/App.tsx:828`; `src/core/session/index.ts:903`).
 5. The Item windows follow: the moved Note's keeps its place, and the others read theirs again for the rewritten links
    (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:207`).
 6. Switching Projects stops all watches (`src/main/index.ts:192`).

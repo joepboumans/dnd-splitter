@@ -23,7 +23,7 @@ normal window. Table Scale needs the panel's real pixels, so Electron's scaled s
 - `decideTableDisplay` → `use` / `ask` / `window`; `physicalResolution`; `tableScaleResolution`.
 - Mode is `shown` of main's `TableViewWindow` plus whether a display was picked (`displayId`: Fullscreen) or not (Windowed).
 - The DM picks it on the Table View page of Settings (`TableViewSettings`, `src/renderer/src/dm/dialogs.tsx:225`), which opens by itself when the
-  app has to `ask` (`needsDisplayPick`, `src/main/tableViewWindow.ts:113`), once nothing lies over it such as a question or the guided tour (`src/renderer/src/dm/App.tsx:1117`).
+  app has to `ask` (`needsDisplayPick`, `src/main/tableViewWindow.ts:113`), once nothing lies over it such as a question or the guided tour (`src/renderer/src/dm/App.tsx:1121`).
 - Identify: `identifyDisplays` (`src/main/identify.ts`) numbers each screen.
 - Choice saved in settings as `playerDisplayId` (a stored key, so it keeps its old name), never in a Project.
 

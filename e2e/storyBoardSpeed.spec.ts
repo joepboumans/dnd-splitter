@@ -5,10 +5,10 @@ import { box } from './boxes'
 import { closeVault } from './dmPanels'
 import { resizeDm, withApp } from './electronApp'
 import { importMap, setFolder, withNotes } from './notesFolder'
-import { openBoard, showAll, zoomOf } from './storyBoards'
+import { openBoard, showAll, typedText, zoomOf } from './storyBoards'
 
 /**
- * How smoothly a Story Board of 200 cards moves (#524), and the cards on it that are dragged (#525). It is no check of each change: run it
+ * How smoothly a Story Board of 200 cards moves (#524), and the cards on it that are dragged (#525) or typed in (#526). It is no check of each change: run it
  * when what draws a board changes, and put the table it prints in the PR.
  *
  *   npm run test:e2e:hidden -- e2e/storyBoardSpeed.spec.ts
@@ -37,8 +37,8 @@ async function frames(dm: Page, move: () => Promise<void>) {
 }
 
 test('200 cards, panned, zoomed and dragged @measure', async () => {
-  // Thirteen moves, each measured twice.
-  test.setTimeout(180_000)
+  // Sixteen moves, each measured twice.
+  test.setTimeout(210_000)
   await withNotes(bigBoard(), async (folder) => {
     await withApp(async (app, dm) => {
       await resizeDm(app, dm, 1920, 1080)
@@ -84,12 +84,15 @@ test('200 cards, panned, zoomed and dragged @measure', async () => {
         for (let now = await zoomOf(win); Math.abs(now - to) > 0.03; now = await zoomOf(win)) await dm.mouse.wheel(0, now < to ? -20 : 20)
       }
 
-      /** The card nearest to the middle, and the others that are picked, in circles for `ms`. It is picked after it. */
-      const drag = async (ms: number) => {
-        const from = await win.locator('.react-flow__node-card').evaluateAll((cards, { x, y }) => {
+      /** The middle of the card that is nearest to a spot. */
+      const cardAt = (spot: { x: number; y: number }, cards = '.react-flow__node-card') =>
+        win.locator(cards).evaluateAll((cards, { x, y }) => {
           const middles = cards.map((c) => c.getBoundingClientRect()).map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))
           return middles.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
-        }, middle)
+        }, spot)
+      /** The card nearest to the middle, and the others that are picked, in circles for `ms`. It is picked after it. */
+      const drag = async (ms: number) => {
+        const from = await cardAt(middle)
         await dm.mouse.move(from.x, from.y)
         await dm.mouse.down()
         for (const end = performance.now() + ms; performance.now() < end; ) {
@@ -140,6 +143,17 @@ test('200 cards, panned, zoomed and dragged @measure', async () => {
       await zoomTo(1)
       await measure('pan, whole cards at 100%', '1', () => pan(2500))
       await measure('drag, whole cards at 100%', '1', () => drag(2500))
+      // Up and to the left, as the wheel over the text typed in would scroll that.
+      const typedIn = await cardAt({ x: middle.x - 300, y: middle.y - 200 }, '.react-flow__node-card:has(.sheet .board-text)')
+      // Low in it, clear of its links.
+      await dm.mouse.dblclick(typedIn.x, typedIn.y + 100)
+      await expect(typedText(win)).toBeFocused()
+      await measure('typing', '1', async () => {
+        for (const end = performance.now() + 2500; performance.now() < end; ) await dm.keyboard.type('and so on ')
+      })
+      await measure('zoom, whole cards, one typed in', '0.55 to 1.5', () => zoom(0.55, 1.5, 2500))
+      await measure('zoom past 50%, one typed in', '0.35 to 0.7', () => zoom(0.35, 0.7, 2500))
+      await expect(typedText(win)).toBeFocused()
       await showAll(win).click()
 
       const drawnBy = await dm.evaluate(() => {
