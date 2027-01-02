@@ -2,7 +2,7 @@ import { DotsSixIcon, PushPinIcon, XIcon } from '@phosphor-icons/react'
 import { useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { FloatingBox } from './FloatingBox'
 import { useFloatingRoom } from './floatingRoom'
-import { focusItemWindow, isBoardWindow, keepItemWindow, leastOf, placeItemWindow, toggleKept, type ItemWindow } from './itemWindowList'
+import { drawnZ, focusItemWindow, isBoardWindow, keepItemWindow, leastOf, placeItemWindow, toggleKept, type ItemWindow } from './itemWindowList'
 import type { ItemWindowsState, Unsaved } from './ItemWindows'
 import type { useHistoryInput } from './useHistoryInput'
 
@@ -16,7 +16,7 @@ export function useUnsaved(unsaved: Unsaved, id: number, dirty: boolean, save: (
   }, [dirty, save, unsaved, id])
 }
 
-/** The frame of an Item window (`FloatingBox`): its title bar, a double click on which keeps it open, and Esc. */
+/** The frame of an Item window (`FloatingBox`): its title bar, a double click on which keeps it open or takes a Story Board to full screen and back, and Esc. */
 export function WindowFrame({ win, state, name, plain = false, inFolder, title, dirty, box, historyInput, before, actions, onKey, onEsc, children }: {
   win: ItemWindow
   state: ItemWindowsState
@@ -40,19 +40,21 @@ export function WindowFrame({ win, state, name, plain = false, inFolder, title, 
   children: ReactNode
 }) {
   const { setWindows } = state
-  const { id, kept } = win
+  const { id, kept, full } = win
+  const board = isBoardWindow(win)
   return (
     <FloatingBox
       box={box}
-      className={plain ? 'item-window plain-bar' : 'item-window'}
+      className={`item-window${plain ? ' plain-bar' : ''}${full ? ' full' : ''}`}
       label={`Item window ${name}`}
       place={{ ...win.at, w: win.size.width, h: win.size.height }}
       least={leastOf(win)}
       room={useFloatingRoom(false)}
-      z={win.z}
+      z={drawnZ(win)}
       quiet={win.quiet}
       onUsed={() => setWindows((ws, othersZ) => focusItemWindow(ws, id, othersZ))}
-      onPlace={({ x, y, w, h }) => setWindows((ws) => placeItemWindow(ws, id, { x, y }, { width: w, height: h }))}
+      // In full screen it is as large as the DM View, and keeps the place it goes back to.
+      onPlace={({ x, y, w, h }) => !full && setWindows((ws) => placeItemWindow(ws, id, { x, y }, { width: w, height: h }))}
       onKeyDown={(e) => {
         onKey?.(e)
         // Esc closes the window with focus, as its X does; an editor popup that took the Esc (the [[ or / list) stays first.
@@ -62,8 +64,8 @@ export function WindowFrame({ win, state, name, plain = false, inFolder, title, 
         if (!onEsc(e.currentTarget)) state.closeByEsc(id)
       }}
       {...historyInput}
-      barTitle={kept ? 'Drag to move' : 'Drag to move, double-click to keep open'}
-      onBarDoubleClick={() => setWindows((ws) => keepItemWindow(ws, id))}
+      barTitle={full ? 'Double-click to leave full screen' : board ? 'Drag to move, double-click for full screen' : kept ? 'Drag to move' : 'Drag to move, double-click to keep open'}
+      onBarDoubleClick={() => (board ? state.fullScreen(id) : setWindows((ws) => keepItemWindow(ws, id)))}
       bar={
         <>
           {!plain && <DotsSixIcon size={16} className="muted" />}
@@ -76,7 +78,7 @@ export function WindowFrame({ win, state, name, plain = false, inFolder, title, 
             </strong>
           </span>
           {actions}
-          {!isBoardWindow(win) && (
+          {!board && (
             <button
               className="toggle icon"
               aria-label="Keep open"

@@ -1,9 +1,10 @@
 import { Background, ConnectionMode, ReactFlow, ReactFlowProvider, SelectionMode, useOptionsStore, useReactFlow, useReactFlowStoreApi, useViewportStore } from '@xyflow/react'
 import '@xyflow/react/base.css'
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, type FocusEvent, type KeyboardEvent, type Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type Ref } from 'react'
 import { fileKind, type FileKind } from '../../../../core/noteLinks'
 import { addCards, placeCards, removeCards, type BoardCard, type StoryBoard } from '../../../../core/storyBoard'
 import type { Point } from '../../../../core/types'
+import type { BoardView } from '../../../../core/windowArrangement'
 import { undoKey } from '../fields'
 import { useBoard } from './boardHost'
 import { isFar } from './boardLooks'
@@ -37,6 +38,10 @@ export interface BoardActs {
 interface BoardProps {
   id: string
   board: StoryBoard
+  /** Where it was left; without that the whole board is in view at first. */
+  view: BoardView | undefined
+  /** The DM moved or zoomed it, or asked for the whole board. */
+  onView: (view: BoardView) => void
   /** The Note, image or Story Board the DM drags from the Vault. */
   dropped: string | null
   acts: Ref<BoardActs>
@@ -51,7 +56,7 @@ export default function Board(props: BoardProps) {
   )
 }
 
-function Canvas({ id, board, dropped, acts }: BoardProps) {
+function Canvas({ id, board, view, onView, dropped, acts }: BoardProps) {
   const { changes, focusOn } = useBoard()
   const flow = useReactFlow<BoardNode, LineEdge>()
   const far = useViewportStore(isFar)
@@ -179,6 +184,21 @@ function Canvas({ id, board, dropped, acts }: BoardProps) {
     sizeNames()
     return viewportStore.subscribe(sizeNames)
   }, [viewportStore, sizeNames])
+  // The spot in the middle stays there when the board gets another size: full screen, a corner dragged, a smaller DM View (#530).
+  const [start] = useState(view)
+  useEffect(() => {
+    // As it was left is drawn for a board of no size, with the spot at its top left corner, so its first size brings that to the middle.
+    let size = start ? { width: 0, height: 0 } : viewportStore.getState()
+    const keepSpot = () => {
+      const { width, height, transform: [x, y, zoom] } = viewportStore.getState()
+      if (width === size.width && height === size.height) return
+      const by = { x: (width - size.width) / 2, y: (height - size.height) / 2 }
+      size = { width, height }
+      void flow.setViewport({ x: x + by.x, y: y + by.y, zoom })
+    }
+    keepSpot()
+    return viewportStore.subscribe(keepSpot)
+  }, [viewportStore, flow, start])
   const setMoving = (moving: boolean) => {
     host.current!.toggleAttribute('data-moving', moving)
     sizeNames()
@@ -221,13 +241,20 @@ function Canvas({ id, board, dropped, acts }: BoardProps) {
         // A side is where a line starts as well as where one ends.
         connectionMode={ConnectionMode.Loose}
         zIndexMode="manual"
-        fitView
+        fitView={!start}
+        defaultViewport={start && { x: -start.x * start.zoom, y: -start.y * start.zoom, zoom: start.zoom }}
         fitViewOptions={SHOW_ALL}
         minZoom={0.1}
         maxZoom={2}
         zoomOnDoubleClick={false}
         onMoveStart={() => setMoving(true)}
-        onMoveEnd={() => setMoving(false)}
+        onMoveEnd={() => {
+          setMoving(false)
+          const { width, height, transform: [x, y, zoom] } = viewportStore.getState()
+          // In hundredths: working it out again gives the same spot, so a board that only got another size is not moved.
+          const spot = (size: number, from: number) => Math.round(((size / 2 - from) / zoom) * 100) / 100
+          onView({ x: spot(width, x), y: spot(height, y), zoom })
+        }}
         // Less is a click with an unsteady hand.
         nodeDragThreshold={3}
         onNodeDragStop={(_e, _node, moved) => place(moved)}

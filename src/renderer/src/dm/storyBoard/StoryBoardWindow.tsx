@@ -1,9 +1,10 @@
-import { CornersOutIcon } from '@phosphor-icons/react'
+import { ArrowsInIcon, ArrowsOutIcon, CornersOutIcon, VaultIcon } from '@phosphor-icons/react'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { readBoard } from '../../../../core/storyBoard'
+import type { BoardView } from '../../../../core/windowArrangement'
 import { api } from '../../api'
 import type { ItemWindowsState } from '../ItemWindows'
-import type { ItemWindow } from '../itemWindowList'
+import { coveringBoard, viewBoard, type ItemWindow } from '../itemWindowList'
 import { dirOf, nameOf, shownName } from '../noteFiles'
 import { currentNote } from '../noteHistory'
 import type { NotesList } from '../useNotesList'
@@ -17,7 +18,7 @@ import { leavesBoard } from './boardKeys'
 /** What draws a board, with React Flow: loaded when the first one opens, so the app starts no slower for it. */
 const Board = lazy(() => import('./Board'))
 
-/** An Item window showing a Story Board (#524), to arrange its cards in (#525): each change is saved at once. */
+/** An Item window showing a Story Board (#524), to arrange its cards in (#525): each change is saved at once. It can fill the DM View (#530). */
 export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
   win: ItemWindow
   notes: NotesList
@@ -28,7 +29,8 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
 }) {
   const path = currentNote(win.history)!
   const { paths, refresh } = notes
-  const { open, moves, holdClosing } = state
+  const { open, moves, holdClosing, setWindows, vault } = state
+  const { id, full } = win
   const [files] = useState(() => new BoardFiles())
   const [changes] = useState(() => new BoardChanges(path, (...to) => files.write(...to), onError))
   useEffect(() => files.open(), [files])
@@ -81,6 +83,15 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
 
   const box = useRef<HTMLElement>(null)
   const acts = useRef<BoardActs>(null)
+  const onView = useCallback((view: BoardView) => setWindows((ws) => viewBoard(ws, id, view)), [setWindows, id])
+  // While it covers the Map the keyboard is its own when nothing else has it, as after the Vault or a window over it closed.
+  const covers = coveringBoard(state.windows)?.id === id
+  useEffect(() => {
+    if (!covers) return
+    // Once a window that just opened has taken it: two that take it in one go would take it from each other for ever.
+    const timer = setTimeout(() => document.activeElement === document.body && box.current!.focus({ preventScroll: true }))
+    return () => clearTimeout(timer)
+  })
   return (
     <WindowFrame
       win={win}
@@ -102,6 +113,14 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
           <button className="icon" aria-label="Show all" title="Show all: the whole board" onClick={() => acts.current?.showAll()}>
             <CornersOutIcon size={16} />
           </button>
+          {full && (
+            <button className="toggle icon" aria-label="Vault" aria-pressed={vault.open} title="Vault (L)" onClick={() => vault.toggle()}>
+              <VaultIcon size={16} />
+            </button>
+          )}
+          <button className="icon" aria-label={full ? 'Leave full screen' : 'Full screen'} title={full ? 'Leave full screen (Esc)' : 'Full screen: over the Map and every panel'} onClick={() => state.fullScreen(id)}>
+            {full ? <ArrowsInIcon size={16} /> : <ArrowsOutIcon size={16} />}
+          </button>
         </>
       }
     >
@@ -120,7 +139,7 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError }: {
           paths && (
             <BoardContext.Provider value={host}>
               <Suspense>
-                <Board id={`board-${win.id}`} board={board} dropped={dropped} acts={acts} />
+                <Board id={`board-${id}`} board={board} view={win.view} onView={onView} dropped={dropped} acts={acts} />
               </Suspense>
             </BoardContext.Provider>
           )

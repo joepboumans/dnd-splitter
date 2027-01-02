@@ -56,7 +56,7 @@ import { noteEditors } from './lastNoteEditor'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { ItemWindows, useItemWindows } from './ItemWindows'
-import { closeGoneSheets, closeOnLibrarySwitch, lastUsedNote, libraryItems, type OpenHow } from './itemWindowList'
+import { closeGoneSheets, closeOnLibrarySwitch, coveringBoard, lastUsedNote, libraryItems, type OpenHow } from './itemWindowList'
 import type { LairList } from './LairActionsCard'
 import { useKept } from './useKept'
 import { useLibrary, type LibraryShelf } from './useLibrary'
@@ -88,6 +88,7 @@ import { intakeMessage, ResolveDuplicatesDialog } from './ResolveDuplicates'
 import { SheetSpellQuestions } from './SheetSpellQuestions'
 import { hotbarPlace, MARGIN } from './hotbarPlace'
 import { sendBoxState } from './sendBoxRules'
+import { leavesBoard } from './storyBoard/boardKeys'
 
 /** A Stat Block of the Library to place Tokens of, with its Token Image when that is ready. */
 async function withTokenImage(statBlock: LibraryStatBlockView): Promise<Placing> {
@@ -439,14 +440,19 @@ export function App() {
     [],
   )
   openDialogRef.current = openDialog
+  const fullScreenRef = useRef(false)
   /** Whose an Esc is, by where the focus is (`escapeTakenBy`). */
   const escTaker = useCallback(
-    (focus: EscFocus) => escapeTakenBy(focus, { busy: !!viewRef.current?.hasWorkInProgress(), placing: isPlacingTool(toolRef.current) }),
+    // What is half drawn on the Map waits under a Story Board in full screen.
+    (focus: EscFocus) => escapeTakenBy(focus, { busy: !fullScreenRef.current && !!viewRef.current?.hasWorkInProgress(), placing: isPlacingTool(toolRef.current) }),
     [],
   )
   const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]), setError)
   const { leave: leaveItemWindows, leaveApp, leaveNotesFor, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
   const { toggle: toggleVault, openItem: openFromVault } = vault
+  /** A Story Board fills the DM View (#530): the Map's keys do nothing. */
+  const fullScreen = !!coveringBoard(itemWindows.windows)
+  fullScreenRef.current = fullScreen
   /**
    * Switches Project with `action`, first asking about unsaved edits in the Item windows (#139), which would otherwise be
    * lost or saved into the other Project's Notes folder.
@@ -900,8 +906,8 @@ export function App() {
   )
 
   // Ctrl+Z in a text field: the field's own undo first, then the Project undo (#139). The Start combat screen keeps
-  // the keyboard to itself, so there it stops at the field.
-  useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && projectUndo(step)), [projectUndo])
+  // the keyboard to itself, so there it stops at the field, as in full screen, where the DM can't see the Map.
+  useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && !fullScreenRef.current && projectUndo(step)), [projectUndo])
 
   const [frameRateShown, setFrameRateShown] = useState(false)
 
@@ -920,6 +926,8 @@ export function App() {
       if (dialogShows() && openDialogRef.current !== 'help') return
       // One press, one thing: something inside a window (a completion list, a menu) took this Esc, or it is held.
       if (esc && (e.defaultPrevented || e.repeat)) return
+      // Nor is any key the Map's while a Story Board in full screen hides it, wherever the focus is.
+      if (fullScreenRef.current && !leavesBoard(e)) return
       if (e.key === 'F7' && !e.repeat && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) return setFrameRateShown((shown) => !shown)
       // Ctrl+Space (never a bare Space) opens the search, from text fields and the Note editor too.
       if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
@@ -939,7 +947,8 @@ export function App() {
       const inField = !!target.closest('input, textarea, select, [contenteditable="true"]')
       // A search field with text in it is cleared first, by the browser.
       const filledSearch = target.matches('input[type=search]') && !!(target as HTMLInputElement).value
-      const escFocus: EscFocus = target.closest('.item-window') ? 'window' : inVault ? (filledSearch ? 'filled search' : 'vault') : inField && !closesFogEdge ? 'field' : 'map'
+      // Over a Story Board in full screen nowhere is as in the Vault: what lies on the board closes first, then it goes back to its window.
+      const escFocus: EscFocus = target.closest('.item-window') ? 'window' : inVault ? (filledSearch ? 'filled search' : 'vault') : inField && !closesFogEdge ? 'field' : fullScreenRef.current ? 'vault' : 'map'
       const escTakenBy = escTaker(escFocus)
       if (esc ? !escTakenBy : inField && !undoOnSlider) return
       const ctrl = e.ctrlKey || e.metaKey
@@ -1163,7 +1172,7 @@ export function App() {
       <MapColoursContext.Provider value={onTheMap}>
       <AnimationsContext.Provider value={animations}>
       <SpellTexturesContext.Provider value={model?.markerTextures.spells ?? NO_TEXTURES}>
-      <main className="workspace">
+      <main className={`workspace${fullScreen && windowsFade !== 'all' ? ' covered' : ''}`}>
         {/* The Map fills the window; the panels lie over it in the frame, which lets clicks between them through (ADR-0038). */}
         <div className="map-host" ref={hostRef}>
           {model?.map && <NotePinsLayer view={mapView} folder={notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openPin} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}
