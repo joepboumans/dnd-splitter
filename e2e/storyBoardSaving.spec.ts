@@ -23,6 +23,8 @@ const title = (win: Locator) => win.locator('.item-window-title')
 
 /** Drags a card by its lower edge, and lets go unless `hold`. */
 async function dragCard(dm: Page, card: Locator, [dx, dy]: [number, number], { hold = false } = {}) {
+  // As it is on the screen: a notice above the board makes that lower, and only in the frame that is drawn then is the same spot in its middle again (#530).
+  await dm.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   const b = await box(card)
   const from = { x: b.x + b.width / 2, y: b.y + b.height - 6 }
   await dm.mouse.move(from.x, from.y)

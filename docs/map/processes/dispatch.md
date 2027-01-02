@@ -38,7 +38,7 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
    `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:405`–`:407`, `:112`, `:167`).
    `arrangeWindows` comes over its own channel, `dm:arrange-windows`, with the number of the Project it is of; main drops one of an
    earlier Project, and saves the rest without a broadcast (#401; `src/main/index.ts:415`–`:421`, `src/preload/index.ts:60`, `src/shared/api.ts:506`).
-7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:650`).
+7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:660`).
 
 ## If you change this
 

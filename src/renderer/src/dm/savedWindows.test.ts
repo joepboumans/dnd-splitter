@@ -4,8 +4,8 @@ import type { LibraryEntry } from '../../../core/libraryRefs'
 import type { SavedItemWindow, WindowArrangement } from '../../../core/windowArrangement'
 import type { Room } from './freeArea'
 import { currentNote } from './noteHistory'
-import { focusItemWindow, libraryItems, openItemWindow, showSavedItem, topItemWindow } from './itemWindowList'
-import { arrangementOf, bringBackLibraryItems, bringBackNotes, nameLibraryItems, NO_FLOATING, openedArrangement, setNotesAside, stackTop, type Floating } from './savedWindows'
+import { focusItemWindow, libraryItems, openItemWindow, placeItemWindow, showSavedItem, toggleFullScreen, topItemWindow, viewBoard, type ItemWindow } from './itemWindowList'
+import { arrangementOf, bringBackLibraryItems, bringBackNotes, nameLibraryItems, NO_FLOATING, openedArrangement, setNotesAside, stackTop, withMoved, withWindows, type Floating } from './savedWindows'
 
 /** A DM View of 1920x1080 without panels. */
 const room: Room = { window: { width: 1920, height: 1080 }, top: 0, panels: [], wishedCorner: { x: 1910, y: 20 } }
@@ -13,7 +13,7 @@ const box = (x: number) => ({ x, y: 80, width: 400, height: 500 })
 const note = (path: string, kept = true): SavedItemWindow => ({ item: { path }, box: box(100), kept })
 const goblin: SavedItemWindow = { item: { kind: 'Stat Block', id: 'goblin', name: 'Goblin' }, box: box(300), kept: true }
 const sheet: SavedItemWindow = { item: { kind: 'Character Sheet', id: 'pc-1' }, box: box(500), kept: true }
-const saved = (windows: SavedItemWindow[], above = 0): WindowArrangement => ({ vault: { open: true, folded: true, section: 'Spell', box: { x: 9, y: 70, width: 330, height: 560 }, above }, windows })
+const saved = (windows: SavedItemWindow[], above = 0): WindowArrangement => ({ vault: { open: true, folded: true, section: 'Spell', box: { x: 9, y: 70, width: 330, height: 560 }, above }, windows, closedBoards: [] })
 const statBlock = (id: string, name: string) => ({ kind: 'Stat Block', id, name }) as LibraryEntry
 const goblins = [statBlock('goblin', 'Goblin')]
 
@@ -98,7 +98,7 @@ describe('the windows #398 added, in the arrangement (#401)', () => {
     const making = { ...two, windows: openItemWindow(two.windows, { kind: 'Stat Block', id: null }, { room, othersZ: stackTop(two) }) }
     // A click brings the Vault on top of all three.
     const now = { ...making, vault: { ...making.vault, z: stackTop(making) + 1 } }
-    expect(arrangementOf(now)).toEqual({ vault: { ...saved([]).vault, above: 2 }, windows: [note('Cave.md'), note('Bob.md')] })
+    expect(arrangementOf(now)).toEqual({ vault: { ...saved([]).vault, above: 2 }, windows: [note('Cave.md'), note('Bob.md')], closedBoards: [] })
 
     const id = now.windows.find((w) => w.item)!.id
     const made = nameLibraryItems({ ...now, windows: showSavedItem(now.windows, id, 'bugbear') }, [statBlock('bugbear', 'Bugbear')])
@@ -172,5 +172,76 @@ describe('the window of a Story Board in the arrangement (#524)', () => {
 
   it('a file that opens in its own app does not come back as a Note', () => {
     expect(bringBackNotes(open([note('rules.pdf')]), ['rules.pdf'])).toMatchObject({ windows: [], waiting: [] })
+  })
+})
+
+describe('where a Story Board was left (#530)', () => {
+  const [one, two] = ['Chapter 1.canvas', 'Story/Chapter 2.canvas']
+  const view = { x: 400, y: -20, zoom: 0.65 }
+  const change = (now: Floating, to: (ws: ItemWindow[]) => ItemWindow[]) => withWindows(now, to(now.windows))
+  /** Opens a file as the DM does. */
+  const show = (now: Floating, path: string) => change(now, (ws) => openItemWindow(ws, { path }, { room, othersZ: stackTop({ ...now, windows: [] }), closed: now.closed }))
+  const windowOf = (now: Floating, path: string) => now.windows.find((w) => currentNote(w.history) === path)!
+  const close = (now: Floating, path: string) => change(now, (ws) => ws.filter((w) => w !== windowOf(now, path)))
+  /** A board at a place, size, spot and zoom the DM gave it. */
+  const left = (path: string) => {
+    const now = show(NO_FLOATING, path)
+    const { id } = windowOf(now, path)
+    return change(now, (ws) => viewBoard(placeItemWindow(ws, id, { x: 30, y: 70 }, { width: 900, height: 700 }), id, view))
+  }
+  const saved1 = { item: { path: one }, box: { x: 30, y: 70, width: 900, height: 700 }, kept: true, view }
+
+  it('opens again as it was closed, each board at its own place, whatever else opened since', () => {
+    let now = close(show(left(one), 'Cave.md'), one)
+    expect(now.windows.map((w) => currentNote(w.history))).toEqual(['Cave.md'])
+    now = show(show(now, two), one)
+    expect(windowOf(now, one)).toMatchObject({ at: { x: 30, y: 70 }, size: { width: 900, height: 700 }, view, kept: true })
+    expect(windowOf(now, two).at).not.toEqual({ x: 30, y: 70 })
+    expect(windowOf(now, two).view).toBeUndefined()
+    expect(now.closed).toEqual([])
+    // Only a Story Board is remembered.
+    expect(close(now, 'Cave.md').closed).toEqual([])
+  })
+
+  it('is saved open and closed, and comes back', () => {
+    expect(arrangementOf(left(one))).toMatchObject({ windows: [saved1], closedBoards: [] })
+    const closed = arrangementOf(close(left(one), one))
+    expect(closed).toMatchObject({ windows: [], closedBoards: [saved1] })
+    const opened = openedArrangement(NO_FLOATING, closed, [])
+    expect(opened.windows).toEqual([])
+    expect(arrangementOf(opened)).toEqual(closed)
+    expect(windowOf(show(opened, one), one)).toMatchObject({ at: { x: 30, y: 70 }, view })
+    expect(bringBackNotes(openedArrangement(NO_FLOATING, arrangementOf(left(one)), []), [one]).windows).toMatchObject([{ view, quiet: true }])
+  })
+
+  it('goes along when the board or its folder is renamed or moved, open or closed, and goes when it is deleted', () => {
+    const open = withMoved(left(two), 'Story', 'Tale')
+    expect(arrangementOf(open).windows).toMatchObject([{ item: { path: 'Tale/Chapter 2.canvas' }, view }])
+    const closed = withMoved(close(left(two), two), two, 'Chapter two.canvas')
+    expect(arrangementOf(closed).closedBoards).toMatchObject([{ item: { path: 'Chapter two.canvas' }, view }])
+    for (const now of [left(one), close(left(one), one)]) expect(withMoved(now, one, `.trash/${one}`)).toMatchObject({ windows: [], closed: [] })
+  })
+
+  it('goes when the file is gone from the Notes folder, and not before that was read', () => {
+    const closed = close(close(show(left(one), two), one), two)
+    expect(closed.closed).toHaveLength(2)
+    expect(bringBackNotes(closed, ['Cave.md', two]).closed.map((w) => currentNote(w.history))).toEqual([two])
+    // Nothing gone: the same object, which draws and saves nothing.
+    expect(bringBackNotes(closed, [two, one])).toBe(closed)
+    expect(arrangementOf(setNotesAside(closed, new Set())).closedBoards).toHaveLength(2)
+  })
+
+  it('full screen is not saved, and the board is back in its window when the Notes folder was away or it was closed', () => {
+    const full = change(left(one), (ws) => toggleFullScreen(ws, ws[0].id))
+    expect(full.windows[0].full).toBe(true)
+    expect(arrangementOf(full)).toEqual(arrangementOf(left(one)))
+    expect(bringBackNotes(setNotesAside(full, new Set()), [one]).windows[0].full).toBeFalsy()
+    expect(show(close(full, one), one).windows[0].full).toBeFalsy()
+  })
+
+  it('a change that closes no board leaves those that are closed the same object', () => {
+    const now = close(left(one), one)
+    expect(withWindows(now, [...now.windows]).closed).toBe(now.closed)
+    expect(withWindows(now, now.windows)).toBe(now)
   })
 })

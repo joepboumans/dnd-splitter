@@ -32,7 +32,7 @@ In a table a link's `|` is written `\|`; its cell shows the link until the DM ed
 - The `[[` list has Notes and Story Boards, the `![[` list Notes and images (`src/renderer/src/dm/noteCompletion.ts:75`).
 - Safe names for links: `src/core/linkSafeName.ts`.
 - An Embed and a Link preview keep their own text size, whatever the Note's is (#406): `.note-embed` and `.note-preview`
-  in `src/renderer/src/dm/styles.css:1002`, `:1015`.
+  in `src/renderer/src/dm/styles.css:1004`, `:1017`.
 
 Citations: `src/core/noteLinks.ts:7`, `:28`, `:65`, `:118`, `:157`; `src/renderer/src/dm/noteRender.ts:62`; `src/core/noteEmbeds.ts:13`, `:34`, `:40`, `:69`;
 `src/core/libraryRefs.ts:10`, `:21`, `:34`.

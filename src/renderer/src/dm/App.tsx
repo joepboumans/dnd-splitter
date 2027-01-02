@@ -56,7 +56,7 @@ import { noteEditors } from './lastNoteEditor'
 import { NotePinsLayer } from './NotePins'
 import { HandoutToggle } from './HandoutOutline'
 import { ItemWindows, useItemWindows } from './ItemWindows'
-import { closeGoneSheets, closeOnLibrarySwitch, lastUsedNote, libraryItems, type OpenHow } from './itemWindowList'
+import { closeGoneSheets, closeOnLibrarySwitch, coveringBoard, lastUsedNote, libraryItems, type OpenHow } from './itemWindowList'
 import type { LairList } from './LairActionsCard'
 import { useKept } from './useKept'
 import { useLibrary, type LibraryShelf } from './useLibrary'
@@ -88,6 +88,7 @@ import { intakeMessage, ResolveDuplicatesDialog } from './ResolveDuplicates'
 import { SheetSpellQuestions } from './SheetSpellQuestions'
 import { hotbarPlace, MARGIN } from './hotbarPlace'
 import { sendBoxState } from './sendBoxRules'
+import { leavesBoard } from './storyBoard/boardKeys'
 
 /** A Stat Block of the Library to place Tokens of, with its Token Image when that is ready. */
 async function withTokenImage(statBlock: LibraryStatBlockView): Promise<Placing> {
@@ -147,7 +148,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Click / Ctrl+click / drag / right-click a Note Pin', action: 'Open its Note in the Reading window (or bring the Note’s window to the front, whole in view) / open it in a window that is kept open / move the pin (a shown card stays where it is) / unpin it. A pin whose Note was deleted reads Not found. A Story Board’s pin opens it in its own window' },
       { keys: 'Rest the pointer on a Note Pin', action: 'A split button of icons: Open here (the Reading window; Ctrl+click a window that is kept open), the eye (Show to players / Hide, after Send, like the Item window\'s) and Keep open (a window that is kept open). Show closes the Note\'s window. A Story Board’s pin has only Open here, as players never see it' },
       { keys: 'Item window', action: 'One Note, Stat Block, Spell, Lair Actions, Condition, Feature Template or Marker Texture floating over the Map, edited there, or a PC\'s Character Sheet, to read; one window per item. The next item you open takes the place of the last one, in the Reading window, unless you kept that open or it has unsaved edits: then it opens beside it. A new window opens in a free spot, beside the Vault where that stands now or near the top right while it is closed, and clear of the pin you clicked where it can be: it covers no other window or panel, and is smaller where there is less room. Only when nothing fits does it lie over another. The window you last used is on top, the Vault among them. All come back where you left them when you open the Project, also on another computer; a smaller window shows them moved and shrunk into view until you move or resize one yourself. Text you did not save does not come back, nor does a new item before its first Save, nor do the Notes you read before. While you place something the windows fade and clicks go through them to the Map. Drag its title bar to move it, over others too, its corner to resize it; the buttons go Back and Forward (past Notes open in another window; in the Reading window also to the Notes opened there before), Open in Obsidian (in an Obsidian vault), Save, Keep open and Close. A Note\'s window has Back, Forward and Save only while they can be used, and its buttons are faint until the pointer or the focus is in the window. Show to players closes the window, asking first when it has unsaved edits (Save, Leave without saving or Cancel). Mouse Back / Forward and Alt+← / Alt+→ go back and forward too: in the window you work in, else the one under the pointer; the keys, right after a click in the Notes tree, in the window that opened' },
-      { keys: 'Keep open or double-click the title bar (Item window)', action: 'Keep the window: the next item then opens beside it, and Esc on the Map leaves it. Click Keep open again to let the next item replace it' },
+      { keys: 'Keep open or double-click the title bar (Item window)', action: 'Keep the window: the next item then opens beside it, and Esc on the Map leaves it. A Story Board is always kept open. Click Keep open again to let the next item replace it' },
       { keys: 'Esc (Item window)', action: 'Close the Item window that has focus, kept open or not (in its text, on a header button, or a Library item\'s card), as its X does, asking first about unsaved edits; other windows stay. An open [[ or / list, format menu or Link preview closes first, and a Library item in Edit goes back to its card. While you place something, or draw or drag on the Map, Esc ends only that and every window stays' },
       { keys: 'Edit / Save / Cancel or Esc (Item window of a Library item)', action: 'A Stat Block, Spell, Lair Actions, Condition or Feature Template opened from the Vault, Search all or a Library reference shows its card; Edit swaps in its editor, Save writes it to the Library (placed Tokens keep their copy), Cancel or Esc goes back to the card. Closing it with unsaved edits (typed or made with a button) asks first, as do another Project and another Library folder. If library.json loses the item or breaks meanwhile, your edits stay: Save puts it back, or says why not. A new item is only its editor until you save it, and Cancel or Esc closes that' },
       { keys: 'Duplicate / the bin (Item window of a Library item)', action: 'Add a copy of a Stat Block, to make a variant, and open it / delete the item from the Library, after a second click: what is on the Map or in a Project keeps its own copy' },
@@ -177,7 +178,7 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     title: 'Story Board',
     rows: [
-      { keys: 'Click a Story Board (Vault, Notes)', action: 'Open it in a large window, which is always kept open: its cards, the lines between them and its Frames, the whole board in view. Its Note Pin on the Map, a link to it in a Note ([[Chapter 1.canvas]], or with a ! before it) and Search all do the same. Players never see it, and a Handout leaves the links to it out. Changes made to its file in another app, such as Obsidian, show by themselves' },
+      { keys: 'Click a Story Board (Vault, Notes)', action: 'Open it in a large window, which is always kept open: its cards, the lines between them and its Frames, the first time with the whole board in view and after that as you left it. Its Note Pin on the Map, a link to it in a Note ([[Chapter 1.canvas]], or with a ! before it) and Search all do the same. Players never see it, and a Handout leaves the links to it out. Changes made to its file in another app, such as Obsidian, show by themselves' },
       { keys: 'New Story Board (Vault, Notes)', action: 'Above the tree, or New Story Board here in the menu of a folder: type its name in the tree and press Enter, and it opens. It is a .canvas file in the Notes folder, which Obsidian opens too. Renaming, moving and deleting it go as for a Note, also while it is open' },
       { keys: 'Drag from the Vault (Story Board)', action: 'Put a Note, an image or another Story Board on the board, as a card where you drop it. The same one can be there more than once' },
       { keys: 'Click / Shift+drag (Story Board)', action: 'Pick a card, which then lies on top of the others / pick every card the box you draw touches. With one card picked, the cards and lines that it is not joined to fade' },
@@ -187,10 +188,12 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Tab / Shift+Tab (Story Board)', action: 'Pick the next or previous card, moving the board to it where needed; past the last one it goes on to the next part of the window' },
       { keys: 'Del (Story Board)', action: 'Take the picked cards and their lines off the board, without asking: Ctrl+Z brings them back. Their Notes stay in the Notes folder' },
       { keys: 'Ctrl+Z / Ctrl+Shift+Z (Story Board)', action: 'Undo or redo the last move, size, new card or Del on this board (apart from the Map’s Undo), until you close its window or another app changes its file' },
-      { keys: 'Esc (Story Board)', action: 'Let go of the picked cards, as a click on an empty spot does; with none picked, close the window' },
+      { keys: 'Esc (Story Board)', action: 'Let go of the picked cards, as a click on an empty spot does; with none picked, leave full screen, or close the window. From the Vault over a board in full screen it closes the Reading window, then the Vault, then leaves full screen' },
       { keys: 'Mouse wheel / Ctrl+wheel (Story Board)', action: 'Zoom in or out around the mouse, from 10% to 200%. Below 50% a card shows only its name, in larger letters, and the texts on the lines are hidden. Over a picked card with a longer text the wheel scrolls that; Ctrl+wheel always zooms' },
       { keys: 'Drag an empty spot (Story Board)', action: 'Move the board' },
       { keys: 'Show all (Story Board)', action: 'In its title bar: bring the whole board in view' },
+      { keys: 'Full screen or double-click the title bar (Story Board)', action: 'Fill the DM View with the board, over the Map and every panel, or go back to its window. The Vault, which then has a button in the title bar, and the Item windows lie on top of it. The Map’s keys do nothing meanwhile, and Enter Sends nothing; L, J, Ctrl+Space, Ctrl+S and ? still work. While you place a Stat Block or Spell the board fades, and clicks go through it to the Map' },
+      { keys: 'Where you left it (Story Board)', action: 'The Project keeps the place and size of its window, the spot in the middle of it and the zoom, also after you close it. A board that is open when you quit is back the next time, in its window and not in full screen' },
       { keys: 'Click / double-click or Ctrl+click a card’s name (Story Board)', action: 'Open its Note or image in the Reading window / in a window that is kept open. A link on a card opens as in a Note’s window, and a web page in your browser' },
       { keys: 'Point at a card with a longer text (Story Board)', action: 'Show its scrollbar; drag that to read on' },
       { keys: 'Saving (Story Board)', action: 'Each change is saved at once. When that fails a message says why: the change stays on the board and is tried again with the next one, and closing the window asks first. What another app changed in the file meanwhile is kept' },
@@ -439,14 +442,19 @@ export function App() {
     [],
   )
   openDialogRef.current = openDialog
+  const fullScreenRef = useRef(false)
   /** Whose an Esc is, by where the focus is (`escapeTakenBy`). */
   const escTaker = useCallback(
-    (focus: EscFocus) => escapeTakenBy(focus, { busy: !!viewRef.current?.hasWorkInProgress(), placing: isPlacingTool(toolRef.current) }),
+    // What is half drawn on the Map waits under a Story Board in full screen.
+    (focus: EscFocus) => escapeTakenBy(focus, { busy: !fullScreenRef.current && !!viewRef.current?.hasWorkInProgress(), placing: isPlacingTool(toolRef.current) }),
     [],
   )
   const itemWindows = useItemWindows(ask, useCallback(() => escTaker('window') === 'map', [escTaker]), setError)
   const { leave: leaveItemWindows, leaveApp, leaveNotesFor, setWindows: setItemWindows, open: openItem, closeNote: closeItemWindows, escCloses, closeByEsc, vault, saveNotes, noteMoved, libraryUnsaved: itemWindowsLibraryUnsaved } = itemWindows
   const { toggle: toggleVault, openItem: openFromVault } = vault
+  /** A Story Board fills the DM View (#530): the Map's keys do nothing. */
+  const fullScreen = !!coveringBoard(itemWindows.windows)
+  fullScreenRef.current = fullScreen
   /**
    * Switches Project with `action`, first asking about unsaved edits in the Item windows (#139), which would otherwise be
    * lost or saved into the other Project's Notes folder.
@@ -558,6 +566,8 @@ export function App() {
   }, [status?.tourSeen])
   const startTour = () => {
     setOpenDialog(null)
+    // It points at the panels, which a Story Board in full screen hides.
+    setItemWindows((ws) => ws.map((w) => ({ ...w, full: false })))
     setTouring(true)
   }
   const endTour = () => {
@@ -900,8 +910,8 @@ export function App() {
   )
 
   // Ctrl+Z in a text field: the field's own undo first, then the Project undo (#139). The Start combat screen keeps
-  // the keyboard to itself, so there it stops at the field.
-  useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && projectUndo(step)), [projectUndo])
+  // the keyboard to itself, so there it stops at the field, as in full screen, where the DM can't see the Map.
+  useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && !fullScreenRef.current && projectUndo(step)), [projectUndo])
 
   const [frameRateShown, setFrameRateShown] = useState(false)
 
@@ -920,6 +930,8 @@ export function App() {
       if (dialogShows() && openDialogRef.current !== 'help') return
       // One press, one thing: something inside a window (a completion list, a menu) took this Esc, or it is held.
       if (esc && (e.defaultPrevented || e.repeat)) return
+      // Nor is any key the Map's while a Story Board in full screen hides it, wherever the focus is.
+      if (fullScreenRef.current && !leavesBoard(e)) return
       if (e.key === 'F7' && !e.repeat && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) return setFrameRateShown((shown) => !shown)
       // Ctrl+Space (never a bare Space) opens the search, from text fields and the Note editor too.
       if (e.code === 'Space' && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !openDialogRef.current) {
@@ -939,7 +951,8 @@ export function App() {
       const inField = !!target.closest('input, textarea, select, [contenteditable="true"]')
       // A search field with text in it is cleared first, by the browser.
       const filledSearch = target.matches('input[type=search]') && !!(target as HTMLInputElement).value
-      const escFocus: EscFocus = target.closest('.item-window') ? 'window' : inVault ? (filledSearch ? 'filled search' : 'vault') : inField && !closesFogEdge ? 'field' : 'map'
+      // Over a Story Board in full screen nowhere is as in the Vault: what lies on the board closes first, then it goes back to its window.
+      const escFocus: EscFocus = target.closest('.item-window') ? 'window' : inVault ? (filledSearch ? 'filled search' : 'vault') : inField && !closesFogEdge ? 'field' : fullScreenRef.current ? 'vault' : 'map'
       const escTakenBy = escTaker(escFocus)
       if (esc ? !escTakenBy : inField && !undoOnSlider) return
       const ctrl = e.ctrlKey || e.metaKey
@@ -1163,7 +1176,7 @@ export function App() {
       <MapColoursContext.Provider value={onTheMap}>
       <AnimationsContext.Provider value={animations}>
       <SpellTexturesContext.Provider value={model?.markerTextures.spells ?? NO_TEXTURES}>
-      <main className="workspace">
+      <main className={`workspace${fullScreen && windowsFade !== 'all' ? ' covered' : ''}`}>
         {/* The Map fills the window; the panels lie over it in the frame, which lets clicks between them through (ADR-0038). */}
         <div className="map-host" ref={hostRef}>
           {model?.map && <NotePinsLayer view={mapView} folder={notesFolder} pins={model.notePins} rotation={model.tableViewRect.rotation} squarePx={model.calibration.pixelsPerSquare} dispatch={dispatch} onOpen={openPin} onShow={(pin) => closeShownNote(pin.path)} onWatch={setHandoutFiles} />}

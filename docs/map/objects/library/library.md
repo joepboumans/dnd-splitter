@@ -30,7 +30,7 @@ so a hand-edited file survives. Opening a Project adds what the Library lacks (A
   `takeInProject` and `resolveClashes` (Project intake), `sheetSpellQuestions` and `settleSheetSpells` (an imported sheet's spells, #488), images, Condition Icons and Marker Textures.
 - Folder: `settings.libraryFolder`; the default is the app's own folder, seeded with `src/core/sampleLibrary.json`. The DM
   picks it in the Vault window's Import and export (`LibraryFolder`, `src/renderer/src/dm/LibraryTransfer.tsx`) or on the Folders page of Settings (`src/renderer/src/dm/settingsPages.tsx:8`),
-  which also opens it (`dm:open-folder`, `src/main/index.ts:884`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:467`), which first
+  which also opens it (`dm:open-folder`, `src/main/index.ts:884`). Both go through `chooseLibraryFolder` (`src/renderer/src/dm/App.tsx:475`), which first
   asks about unsaved edits in the Item windows with a Library item, a new one too.
 - In the DM View: `useLibrary` (`src/renderer/src/dm/useLibrary.ts`) holds it once for the Vault window and the Item windows, and
   `LibraryWindowBox` (`src/renderer/src/dm/LibraryWindow.tsx`) shows the card or the editor of an item of each kind (#398).

@@ -115,6 +115,8 @@ button.toggle:not(.icon) { display: inline-flex; align-items: center; gap: 4px; 
 /* The Map fills the window (ADR-0038). Everything drawn on it stays under the panels: it is a layer of its own. */
 .workspace { flex: 1; position: relative; min-height: 0; overflow: hidden; }
 .map-host { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+/* A Story Board in full screen hides the Map and the panels, out of reach of Tab too. They keep their places, by which the windows find theirs. */
+.workspace.covered > :not(.item-windows) { visibility: hidden; }
 /* The panels, over the Map; clicks between them pass through to it. No z-index here: a dialog inside a panel must reach
    above the others. */
 .frame { position: absolute; inset: 0; display: flex; pointer-events: none; }
@@ -1087,6 +1089,10 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 
 /* Item windows (#318) and the Vault (#396), sized by FloatingBox.tsx: over the pins, under the Map's corner boxes. */
 .item-windows { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+/* With a Story Board in full screen in it (#530): over every panel, under the menus. It fills the DM View whatever its own place and size, which are inline. */
+.item-windows:has(> .full) { z-index: 20; }
+.item-window.full { inset: 0 !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; border: 0; border-radius: 0; box-shadow: none; resize: none; }
+.full > .floating-bar, .full > .floating-bar:active { cursor: default; }
 :is(.item-window, .vault):focus { outline: none; }
 .item-window, .vault { position: absolute; pointer-events: auto; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); overflow: hidden; resize: both; box-shadow: var(--shadow-window); }
 .item-window .floating-bar { container: item-window-bar / inline-size; }

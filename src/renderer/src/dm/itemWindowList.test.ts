@@ -6,6 +6,8 @@ import {
   closeGoneSheets,
   closeOnLibrarySwitch,
   closedByEsc,
+  coveringBoard,
+  drawnZ,
   focusItemWindow,
   keepItemWindow,
   lastUsedNote,
@@ -14,8 +16,10 @@ import {
   placeItemWindow,
   showSavedItem,
   stepItemWindow,
+  toggleFullScreen,
   toggleKept,
   topItemWindow,
+  viewBoard,
   type ItemWindow,
   type OpenHow,
   type OpenItem,
@@ -368,5 +372,52 @@ describe('the window of a Story Board (#524)', () => {
     const ws = read(kept('Cave.md', 'Bob.md'), board)
     expect(named(ws, board)).toMatchObject({ at: { x: 10, y: 10 }, size: { width: 1267, height: 1060 } })
     expect(named(read(read([], board), 'Cave.md'), 'Cave.md')).toMatchObject({ at, size: usual })
+  })
+})
+
+describe('a Story Board in full screen (#530)', () => {
+  const [board, other] = ['Story/The salt road.canvas', 'Chapter 1.canvas']
+  const full = (ws: ItemWindow[], path: string) => toggleFullScreen(ws, named(ws, path).id)
+  /** The windows as they are drawn, from the bottom up. */
+  const drawn = (ws: ItemWindow[]) => shown([...ws].sort((a, b) => drawnZ(a) - drawnZ(b)))
+
+  it('lies under every other window, also once it is used, and is back in its place among them after', () => {
+    let ws = full(read(read([], board), 'Cave.md'), board)
+    expect(coveringBoard(ws)).toBe(named(ws, board))
+    expect(drawn(ws)).toEqual([board, 'Cave.md'])
+    ws = focusItemWindow(ws, named(ws, board).id, othersZ)
+    expect(drawn(ws)).toEqual([board, 'Cave.md'])
+    // Under the Vault too, which was never open here.
+    expect(drawnZ(named(ws, board))).toBeLessThan(othersZ)
+    ws = full(ws, board)
+    expect(coveringBoard(ws)).toBeUndefined()
+    expect(drawn(ws)).toEqual(['Cave.md', board])
+    expect(named(ws, board)).toMatchObject({ at: { x: 10, y: 10 }, size: { width: 1267, height: 1060 } })
+  })
+
+  it('of two, the one used last covers the other, which stays as it is', () => {
+    const ws = full(full(read(read([], board), other), board), other)
+    expect(drawn(ws)).toEqual([board, other])
+    expect(coveringBoard(ws)).toBe(named(ws, other))
+    expect(coveringBoard(read(ws, board))).toMatchObject({ id: named(ws, board).id })
+    expect(coveringBoard(full(ws, other))).toBe(named(ws, board))
+  })
+
+  it('Esc from elsewhere closes the Reading window and the Vault over it first, then leaves it', () => {
+    const ws = full(read(read([], board), 'Cave.md'), board)
+    const { id } = named(ws, board)
+    expect(closedByEsc(ws, null, true)).toBe(named(ws, 'Cave.md').id)
+    const alone = ws.filter((w) => w.id === id)
+    expect(closedByEsc(alone, null, true)).toBe('vault')
+    expect(closedByEsc(alone, null, false)).toBe(id)
+    expect(closedByEsc(full(alone, board), null, false)).toBeNull()
+  })
+
+  it('the spot and zoom it is left at are kept with its window; the same ones change nothing', () => {
+    const ws = read([], board)
+    const view = { x: 1, y: 2, zoom: 0.5 }
+    const moved = viewBoard(ws, ws[0].id, view)
+    expect(moved[0].view).toEqual(view)
+    expect(viewBoard(moved, ws[0].id, { ...view })).toBe(moved)
   })
 })

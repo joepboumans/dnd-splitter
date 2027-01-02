@@ -34,7 +34,7 @@ file, so nothing is lost. Opening another Project blacks out the Table View wind
 3. `Session.save` keeps only images still in use → `writeProjectFile` (`src/core/session/index.ts:524`).
 4. Open: dialog → `Session.load` → `blackOutTableViewWindow` → [Library intake](library-import.md) → `replaceSession`
    (flush, swap, remember the path, save, broadcast) (`src/main/index.ts:498`, `:172`).
-5. `readProjectFile` refuses newer formats and runs `MIGRATIONS` (`src/core/projectFile.ts:316`, `:258`).
+5. `readProjectFile` refuses newer formats and runs `MIGRATIONS` (`src/core/projectFile.ts:319`, `:261`).
 6. Start: `openLastProject` from `settings.lastProjectPath` (`src/main/index.ts:1167`); quit: the DM View closes first and may ask about a Story Board that can't be saved (#525), then `autosaver.flush()` (`:1210`, `:1217`).
 
 ## If you change this

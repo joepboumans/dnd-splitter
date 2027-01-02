@@ -278,6 +278,7 @@ part('E', 'Notes', async ({ dm, stop, step, button, dialog }) => {
   const board = boardWindow(dm, 'The salt road')
   await stop('story-board', boardCard(board, 'The missing ferry'), () => openBoard(dm, SALT_ROAD), stay)
   await stop('story-board-picked', board.locator('.react-flow__resize-control.handle').first(), () => boardCard(board, 'The Reef Witch').click({ position: { x: 20, y: 12 } }))
+  await stop('story-board-full-screen', board.getByRole('button', { name: 'Leave full screen' }), () => board.getByRole('button', { name: 'Full screen', exact: true }).click())
   await stop('story-board-names', board.locator('.board-canvas.far'), async () => {
     const at = (await board.locator('.board-canvas').boundingBox())!
     await dm.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
