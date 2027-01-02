@@ -103,6 +103,9 @@ for (const zoom of [0.6, 1, 2])
         expect(await onTopAt(list, { x: l.x + 20, y: bottom(l) - 12 })).toBe(true)
         expect(l.width).toBeGreaterThan(240)
         await expect(list).toHaveCSS('background-color', await themeColour(dm, 'panel'))
+        // A press on its edge is still in the list.
+        await dm.mouse.click(l.x + l.width / 2, l.y + 2)
+        await expect(editor).toBeFocused()
         await dm.keyboard.press('Escape')
         await expect(list).toHaveCount(0)
         await expect(editor).toBeFocused()
@@ -414,6 +417,59 @@ test('from afar a card comes at its full size to be typed in, and one that is re
     // Nothing but the board itself was moved to show the cursor.
     const scrolled = () => win.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((e) => (e.scrollTop || e.scrollLeft) && !e.closest('.board-card')).map((e) => e.className))
     await expect.poll(scrolled).toEqual([])
+
+    // A new one made from afar; its text keeps to the card when the board is zoomed out again.
+    await zoomTo(dm, win, 0.3)
+    const at = await emptySpot(win)
+    await dm.mouse.dblclick(at.x - 40, at.y - 40)
+    await expect(editor).toBeFocused()
+    await expect.poll(() => zoomOf(win)).toBe(1)
+    const card = win.getByRole('article').last()
+    expect(inside(await box(card), canvasBox)).toBe(true)
+    await dm.keyboard.type('Six')
+    await zoomTo(dm, win, 0.4, card)
+    const [whole, typed] = [await box(card), await box(card.locator('.board-typing'))]
+    expect(typed.width).toBeGreaterThan(whole.width * 0.95)
+    expect(inside(typed, whole)).toBe(true)
+  }))
+
+test('a long Note is typed in from where its card begins; the wheel scrolls its text, and Ctrl+Z in a cell of its table undoes that (#526)', () =>
+  withBoards({ [BOARD]: canvas([{ ...noteCard('n', 'Story/Long.md', [0, 0, 300, 260]), subpath: '#Exits' }]), 'Story/Long.md': `# Long\n\n${'Filler line.\n\n'.repeat(40)}## Exits\n\n| Door | Leads to |\n| --- | --- |\n| North | Cave |\n\n${'More of it.\n\n'.repeat(40)}The last line.\n` }, BIG, async (dm, folder) => {
+    const win = await openBoard(dm, BOARD)
+    await closeVault(dm)
+    const long = fileOf(folder, 'Story/Long.md')
+    const card = boardCard(win, 'Long › Exits')
+    await doubleClick(dm, card)
+    const editor = typedText(win)
+    await expect(editor).toBeFocused()
+    const cell = card.locator('.cm-note-table td').first()
+    await expect(cell).toBeVisible()
+    expect(inside(await box(cell), await box(card))).toBe(true)
+    await shot(dm, 'typing-long')
+
+    const [place, zoom, inCell] = [await box(card), await zoomOf(win), middle(await box(cell))]
+    await dm.mouse.move(inCell.x, inCell.y)
+    await dm.mouse.wheel(0, 120)
+    await expect.poll(async () => (await cell.boundingBox())?.y ?? 0).toBeLessThan(inCell.y - 60)
+    expect(await zoomOf(win)).toBe(zoom)
+    await dm.mouse.wheel(0, -120)
+    await expect.poll(async () => middle(await box(cell)).y).toBe(inCell.y)
+    expect(await box(card)).toEqual(place)
+
+    await dm.mouse.click(inCell.x, inCell.y)
+    await dm.keyboard.press('End')
+    await dm.keyboard.type('ern')
+    await expect(cell.locator('input')).toHaveValue('Northern')
+    for (let i = 0; i < 6; i++) await dm.keyboard.press('Control+z')
+    await expect(cell.locator('input')).toHaveValue('North')
+    await expect(boardCard(win, 'Long › Exits')).toBeVisible()
+    await dm.keyboard.type('s')
+    await dm.keyboard.press('Escape')
+    if (await editor.count()) await dm.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+    await expect(win).toBeVisible()
+    await expect.poll(() => fileOf(folder, 'Story/Long.md')).toMatch(/\| *(Norths|sNorth) *\| *Cave *\|/)
+    expect(fileOf(folder, 'Story/Long.md').split('\n').length).toBe(long.split('\n').length)
   }))
 
 test('a Note another app changes before anything is typed is followed in its card (#526)', () =>

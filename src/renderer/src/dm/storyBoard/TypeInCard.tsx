@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { NoteView } from '../NoteView'
 import { useBoard } from './boardHost'
 import type { Typing } from './cardTyping'
@@ -24,7 +24,8 @@ export function TypeInCard({ typed: { card, loads } }: { typed: Typing }) {
       window.removeEventListener('mousedown', keep, true)
     }
   }, [typing])
-  const from = card.type === 'text' ? path : card.path
+  const [from, begins] = card.type === 'text' ? [path] : [card.path, card.heading]
+  const heading = useMemo(() => (begins ? { name: begins } : undefined), [begins])
   const target = (heading?: string) => (heading ? { name: heading } : undefined)
   return (
     <div
@@ -44,6 +45,7 @@ export function TypeInCard({ typed: { card, loads } }: { typed: Typing }) {
         path={from}
         text={typing.text}
         paths={paths}
+        heading={heading}
         onChange={typing.edit}
         onSave={() => void typing.save()}
         onFollowLink={(to, heading) => open(to, { target: target(heading) })}

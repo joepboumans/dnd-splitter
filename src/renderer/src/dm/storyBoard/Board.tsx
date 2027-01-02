@@ -67,6 +67,7 @@ function Canvas({ id, board, typed, dropped, acts }: BoardProps) {
   const { nodes, setNodes, onNodesChange } = useBoardNodes(board)
   const lines = useMemo(() => edgesOf(board), [board])
 
+  const typedId = typed?.card.id
   const picked = nodes.filter((n) => n.selected)
   /** Cards are being picked by a box drawn around them. */
   const boxing = useOptionsStore((s) => s.userSelectionActive)
@@ -142,6 +143,8 @@ function Canvas({ id, board, typed, dropped, acts }: BoardProps) {
 
   /** Types in a card (#526). An image or other file opens in its own window, and so does a Note with unsaved edits there. */
   const typeIn = (card: BoardCard) => {
+    // What could not be saved is still there.
+    if (card.id === typedId) return drawnCard(card.id)?.querySelector<HTMLElement>('.cm-content')?.focus()
     if (card.type === 'link') return
     if (card.type === 'file') {
       if (fileKind(card.path) !== 'Note') return open(card.path, { keep: true })
@@ -156,7 +159,6 @@ function Canvas({ id, board, typed, dropped, acts }: BoardProps) {
     bringInSight(card, isFar({ transform: [0, 0, flow.getZoom()] }) ? 1 : undefined)
     void typing.start(card)
   }
-  const typedId = typed?.card.id
   useEffect(() => void (typedId && pick([typedId])), [typedId, pick])
 
   const onKey = (e: KeyboardEvent<HTMLElement>) => {

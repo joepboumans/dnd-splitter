@@ -139,19 +139,18 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError, onFilesA
             {board ? 'This file was damaged by another app. The board stays as it was until the file can be read again, and what you change is saved then.' : 'This file is damaged, so its Story Board can’t be shown. The file is left as it is.'}
           </p>
         )}
-        {file === 'gone' ? (
+        {file === 'gone' && (
           <p className="board-notice" role="alert">
             Not found: {path}
           </p>
-        ) : (
-          board &&
-          paths && (
-            <BoardContext.Provider value={host}>
-              <Suspense>
-                <Board id={`board-${win.id}`} board={board} typed={typed} dropped={dropped} acts={acts} />
-              </Suspense>
-            </BoardContext.Provider>
-          )
+        )}
+        {/* What the DM was typing when it went stays in its card. */}
+        {(file !== 'gone' || typed) && board && paths && (
+          <BoardContext.Provider value={host}>
+            <Suspense>
+              <Board id={`board-${win.id}`} board={board} typed={typed} dropped={dropped} acts={acts} />
+            </Suspense>
+          </BoardContext.Provider>
         )}
       </div>
     </WindowFrame>
