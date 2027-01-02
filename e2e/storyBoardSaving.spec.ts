@@ -367,8 +367,11 @@ test('quitting asks about a change that can’t be saved however busy the page i
     }
     const ended = closed(app)
     await keepBusy(dm)
-    await pressX(app)
-    await quit(app)
+    // Both at once: a page that has answered in between is rightly asked again, and then this never closes.
+    await app.evaluate(({ app }, w) => {
+      w!.close()
+      app.quit()
+    }, await browserWindowShowing(app, 'dm.html'))
     await ended
   })
 
@@ -376,7 +379,8 @@ test('quitting asks about a change that can’t be saved however busy the page i
     const ended = closed(app)
     await (await browserWindowShowing(app, 'dm.html')).evaluate((w) => new Promise<void>((done) => {
       w!.webContents.once('render-process-gone', () => done())
-      w!.webContents.forcefullyCrashRenderer()
+      // Not `forcefullyCrashRenderer`: Linux then first writes a core dump of some 800 MB, and the page is not gone until that is done. In the PR pipeline it was not within 108 seconds.
+      process.kill(w!.webContents.getOSProcessId(), 'SIGKILL')
     }))
     await pressX(app)
     await ended
