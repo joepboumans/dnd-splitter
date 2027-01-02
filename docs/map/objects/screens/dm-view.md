@@ -51,7 +51,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   (`src/renderer/src/dm/FilePopup.tsx:9`, #405) are pop-ups over all that, one at a time (`DOCK_POPUPS`, `src/renderer/src/dm/Dock.tsx:27`):
   `src/renderer/src/dm/DockPopup.tsx:9` places them under the Dock and catches the clicks outside them, so they reach neither the Map nor a
   panel. The Dock rises above that (`.dock.over`, `src/renderer/src/dm/styles.css:105`); its button of a panel that shows closes only the
-  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1146`). `App` keeps the page last used (`:406`).
+  pop-up (`toggleInDock`, `src/renderer/src/dm/App.tsx:1154`). `App` keeps the page last used (`:410`).
 - Item windows float over the Map (#394): one Reading window that the next opened item replaces, and those the DM keeps
   open, as a PC's [Character Sheet](../combat/character-sheet.md) always opens (#402). `src/renderer/src/dm/itemWindowList.ts:150` holds the rules, `src/renderer/src/dm/ItemWindows.tsx:260` draws them.
 - A new Item window opens in a free spot (#395): `src/renderer/src/dm/freeSpot.ts` (pure) tries sizes from 400×560 down to 280×200
@@ -84,7 +84,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
 - The Project saves these windows (#401): `src/renderer/src/dm/savedWindows.ts` (pure) turns them into the `WindowArrangement` and back (`arrangementOf`, `:69`;
   `openedArrangement`, `:83`), and
   `src/renderer/src/dm/useSavedWindows.ts` saves every change with `api.arrangeWindows` (`:74`) and brings them back when a Project opens, which it
-  sees by the `opened` number that comes with each model (`:27`; `src/renderer/src/dm/App.tsx:664`). A Library item is saved with the last name the Library had
+  sees by the `opened` number that comes with each model (`:27`; `src/renderer/src/dm/App.tsx:668`). A Library item is saved with the last name the Library had
   for it, also when that is another Library now (`nameLibraryItems`, `src/renderer/src/dm/savedWindows.ts:49`). Character Sheets show at once. A Note waits for the Notes folder and a Library item for
   the Library (`Floating.waiting`, `src/renderer/src/dm/savedWindows.ts:16`): unseen but saved, for as long as those can't be read, and left out when the item is gone (`bringBackNotes`, `:126`; `bringBackLibraryItems`, `:136`; `setNotesAside`, `:146`). They come back
   `quiet`, without the focus. What is found by name is all that has an Item window (`libraryItems`, `src/renderer/src/dm/itemWindowList.ts`), so a new kind goes in
@@ -109,7 +109,7 @@ bar (ADR-0033): tools sit in the Hotbar at the bottom centre (ADR-0038).
   a gauge, not a panel: it is not in `PANELS`, and clicks go through it.
 - Theme applied from settings (`applyTheme`).
 
-Citations: `src/renderer/src/dm/App.tsx:103`, `:382`, `:390`, `:475`, `:665`, `:928`, `:992`, `:1195`, `:1248`, `:591`;
+Citations: `src/renderer/src/dm/App.tsx:103`, `:386`, `:394`, `:479`, `:669`, `:936`, `:1000`, `:1203`, `:1256`, `:595`;
 `src/renderer/src/dm/panelArrangement.ts:13`, `:32`, `:64`, `:95`; `src/renderer/src/dm/usePanelArrangement.ts:10`;
 `src/renderer/src/dm/help.ts:22`; `src/renderer/src/dm/dialogs.tsx:33`; `src/renderer/src/dm/escape.ts:14`, `:27`, `:39`;
 `src/renderer/src/dm/MapTabs.tsx:151`; `src/main/index.ts:314`, `:126`;

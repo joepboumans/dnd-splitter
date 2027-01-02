@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2027-01-02 8abb2fc8
+status: verified: 2027-01-02 0022e181
 title: Story Board
 entity: src/core/storyBoard.ts
 description: "A `.canvas` file in the Notes folder, shown as cards, lines and Frames in a large Item window (#523)."
@@ -46,7 +46,7 @@ Only the DM sees it: the core refuses to show a board's [Note Pin](note-pin.md) 
   `use` and the menus reach the board by the `BoardKit` (`src/renderer/src/dm/storyBoard/boardKit.ts:34`), one object as long as the board is open: `add` a card at a spot, `typeIn`, `typeInNew` (a New Note, with the keys pressed while it is being made), `openMenu`. What `openMenu` shows is drawn by `BoardMenu` (`src/renderer/src/dm/storyBoard/BoardMenu.tsx:11`) in the page, whole inside the DM View; it has the keyboard and gives it back.
   `onContextMenu` in `Board` opens the two menus, by the mouse or a key; an event that another handler took (`defaultPrevented`) is left alone. `CardEntries` (`src/renderer/src/dm/storyBoard/CardMenu.tsx:12`) has what fits the cards. "Show whole Note" draws the card out of sight to see how tall it is (`src/renderer/src/dm/storyBoard/WholeCard.tsx:8`), as from afar or low its text isn't on the board.
   A web address, asked for or pasted, goes through `wholeAddress` (`src/renderer/src/dm/storyBoard/WebPage.tsx:7`). Pasting is listened for in the page and judged by what has the keyboard, as the browser gives it to where text was last selected.
-- The window: `StoryBoardWindow` (`src/renderer/src/dm/storyBoard/StoryBoardWindow.tsx:24`), always kept open (`isBoardWindow`, `src/renderer/src/dm/itemWindowList.ts:97`), first at two
+- The window: `StoryBoardWindow` (`src/renderer/src/dm/storyBoard/StoryBoardWindow.tsx:27`), always kept open (`isBoardWindow`, `src/renderer/src/dm/itemWindowList.ts:97`), first at two
   thirds of the free area, over windows but no panel (`boardSpot`, `src/renderer/src/dm/freeSpot.ts:110`). It keeps showing the board as last read, with the DM's changes, while the file is damaged or emptied by another app (`emptied`, `src/renderer/src/dm/storyBoard/boardChanges.ts:129`), and says "Not found" when it is deleted, with the board still there while the DM types.
   A key pressed in it goes to `Board`, and on to the DM View only when `leavesBoard` lets it (`src/renderer/src/dm/storyBoard/boardKeys.ts:11`), so the Map's shortcuts stay out.
 - Full screen (#530): `full` on its `ItemWindow`, switched by `toggleFullScreen`. `coveringBoard` is the one that covers the Map, of several the one last used. CSS makes it fill the DM View (`.item-window.full`), so `at` and `size` stay those of the window it goes back to,
@@ -54,13 +54,13 @@ Only the DM sees it: the core refuses to show a board's [Note Pin](note-pin.md) 
   With the focus nowhere the board takes it, but only after the windows that open had their turn: two that take it in one render go on taking it from each other.
 - Where it was left (#530): `onView` in `Board` gives the spot in the middle and the zoom at each end of a move (`BoardView`), and `viewBoard` puts them in the window. The spot stays in the middle when the board gets another size. Once its window closes it is in `Floating.closed`, where `openItemWindow` finds it again.
 - Its files: `BoardFiles` (`src/renderer/src/dm/storyBoard/boardFiles.ts:19`) reads the board, its cards' Notes and images and what those embed, each once, and again when it changes on disk.
-  Each part that draws one asks for it with `useBoardFiles` (`:114`) and is drawn again only for that one. `watchFiles` (`src/renderer/src/dm/watchedFiles.ts:7`) puts what every window wants watched in one list.
-- What is drawn: `Board` (`src/renderer/src/dm/storyBoard/Board.tsx:60`: what the mouse and the keys do), `Card.tsx` (a Note's or image's card under 72 high shows only its name, `:23`), `CardText.tsx` (`renderNote`, so cleaned as an Embed),
+  Each part that draws one asks for it with `useBoardFiles` (`:119`) and is drawn again only for that one. `watchFiles` (`src/renderer/src/dm/watchedFiles.ts:7`) puts what every window wants watched in one list.
+- What is drawn: `Board` (`src/renderer/src/dm/storyBoard/Board.tsx:69`: what the mouse and the keys do), `Card.tsx` (a Note's or image's card under 72 high shows only its name, `:23`), `CardText.tsx` (`renderNote`, so cleaned as an Embed),
   `Line.tsx`, `Frame.tsx`. What is picked, and where a card is while the DM has hold of it, is only in `useBoardNodes` (`boardNodes.ts:17`), never in the file. React Flow ends a line at the handles it finds in a card once that is drawn (`Sides.tsx:5`), and at those it is told of (`node`, `src/renderer/src/dm/storyBoard/boardNodes.ts:54`) for a card out of view, which is not drawn.
-- The looks: `src/renderer/src/dm/styles.css:1118`. The format's six colours are mixed for the Theme in use, a hex colour is drawn as it is (`boardColour`, `src/renderer/src/dm/storyBoard/boardLooks.ts:7`).
+- The looks: `src/renderer/src/dm/styles.css:1121`. The format's six colours are mixed for the Theme in use, a hex colour is drawn as it is (`boardColour`, `src/renderer/src/dm/storyBoard/boardLooks.ts:7`).
   Below 50% (`isFar`, `:4`) cards show only names, which keep their size on the screen by `--k`.
-- Smooth with 200 cards: while the board moves it is one layer on the graphics card (`data-moving`, `styles.css:1131`), and `--k` may lag a quarter behind (`sizeNames`, `Board.tsx:226`), as each change of it draws
-  every card again. With a card picked the lines fade by their own colour there, as fading each with its arrowheads took two to three times longer (`styles.css:1150`). `e2e/storyBoardSpeed.spec.ts` measures it, dragging too.
+- Smooth with 200 cards: while the board moves it is one layer on the graphics card (`data-moving`, `styles.css:1134`), and `--k` may lag a quarter behind (`sizeNames`, `Board.tsx:318`), as each change of it draws
+  every card again. With a card picked the lines fade by their own colour there, as fading each with its arrowheads took two to three times longer (`styles.css:1172`). `e2e/storyBoardSpeed.spec.ts` measures it, dragging too.
 - Opened from the Notes tree, a [Note Pin](note-pin.md), a [link](embed-and-link.md) in a Note and Search all, which finds it by name and not by its text, and says "Story Board" (`hitKind`, `src/renderer/src/dm/noteMatch.ts:67`; #531).
 - A web page opens in the browser through `IPC.openWebPage` (`src/main/index.ts:831`), which takes only `http` and `https` (`webAddress`, `src/core/noteLinks.ts:60`).
 

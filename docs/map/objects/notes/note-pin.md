@@ -29,14 +29,14 @@ A Story Board's pin is never for players, and the core sees to that whatever the
 - Looks (#429): a slip of paper with a folded corner (`Slip` in `NotePins.tsx`), in the Theme's `gold` and the
   `accent-ink` that reads on it; the two swapped while shown to players, grey and dashed when missing. Its square stays 28 px.
 - A click opens its Note in the Reading window, Ctrl+click or Keep open in its split button in a window that is kept open
-  (`openPin`, `src/renderer/src/dm/App.tsx:503`; `src/renderer/src/dm/NotePins.tsx:134`, `:199`, `:215`), which leaves the pin as drawn, its whole name too, in sight (`pinBox`, `:13`). In the interface "Pin" means only this: a window is "kept open" (#394).
+  (`openPin`, `src/renderer/src/dm/App.tsx:507`; `src/renderer/src/dm/NotePins.tsx:134`, `:199`, `:215`), which leaves the pin as drawn, its whole name too, in sight (`pinBox`, `:13`). In the interface "Pin" means only this: a window is "kept open" (#394).
 - What it pins is asked of its path (`fileKind`, `src/core/noteLinks.ts:48`), never saved. A Story Board's pin has a `GraphIcon`, and its split button only Open here (`src/renderer/src/dm/NotePins.tsx:172`, `:202`, `:214`): a board has one window, which is always kept open.
 - Made from the Vault window's Notes (#399): Pin on Map on a Note's, image's or Story Board's row, then one click on the Map (`notePinTool`, `src/renderer/src/dm/tools/notePin.ts:5`),
-  or by dragging the row there, also over an Item window. Other files and folders cannot be pinned (`opens`, `src/renderer/src/dm/NotesSection.tsx:427`; `drop`, `src/renderer/src/dm/NotePins.tsx:99`).
+  or by dragging the row there, also over an Item window. Other files and folders cannot be pinned (`opens`, `src/renderer/src/dm/NotesSection.tsx:419`; `drop`, `src/renderer/src/dm/NotePins.tsx:99`).
 - Format 21's single `notePath` becomes a pin at the Map's centre on load.
 
 Citations: `src/core/types.ts:991`; `src/core/session/state.ts:177`, `:179`; `src/core/session/index.ts:135`, `:501`, `:656`, `:885`,
-`:891`, `:898`, `:903`; `src/renderer/src/dm/NotePins.tsx:16`; `src/renderer/src/dm/styles.css:1068`, `:1075`, `:1259`; `src/core/notePins.ts:2`, `:5`, `:11`.
+`:891`, `:898`, `:903`; `src/renderer/src/dm/NotePins.tsx:16`; `src/renderer/src/dm/styles.css:1068`, `:1075`, `:1284`; `src/core/notePins.ts:2`, `:5`, `:11`.
 
 ## Connected to
 

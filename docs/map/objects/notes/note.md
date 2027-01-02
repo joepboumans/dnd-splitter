@@ -33,7 +33,7 @@ Moving a file rewrites the links to it in every Note and `.canvas` file; an impo
   stacking, `:93`; a renamed or deleted Note, `:224`) and `src/renderer/src/dm/ItemWindows.tsx:69` (`useItemWindows`: every
   way to open or close one, asking about unsaved edits). They show Library items, Character Sheets and [Story Boards](story-board.md) too. A new one opens in a free spot
   (`src/renderer/src/dm/freeSpot.ts`, [DM View](../screens/dm-view.md)).
-- The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:172`): it opens, makes, renames, moves, deletes and
+- The tree is the Vault window's Notes section (#399, `src/renderer/src/dm/NotesSection.tsx:164`): it opens, makes, renames, moves, deletes and
   adds files. Its Undo is held outside it, for each Notes folder until the app quits, so it goes on while the Vault is closed
   (`src/renderer/src/dm/useNotesUndo.ts:13`; rules in `noteFiles.ts`). The focus stays in the tree after a click or an action. `useNotesList.ts:24` reads the folder once for the tree and the windows, so links in
   an open Note know a renamed one at once. Pin on Map is a tool of one click (`tools/notePin.ts:5`).
@@ -43,7 +43,7 @@ Moving a file rewrites the links to it in every Note and `.canvas` file; an impo
 - A search of the Vault finds Notes and files by name or folder, the best name first (`foundNotes`, `src/renderer/src/dm/vaultSections.ts`); what it finds takes the place of
   the tree, with the same actions, and New Note ends it. Their text is searched only by Search all.
 - A move or delete in the tree first saves what is typed in the Item windows, so nothing is lost
-  (`src/renderer/src/dm/NotesSection.tsx:255`, `:269`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:199`). A window follows its Note, and the others
+  (`src/renderer/src/dm/NotesSection.tsx:247`, `:261`; `saveNotes`, `src/renderer/src/dm/ItemWindows.tsx:199`). A window follows its Note, and the others
   read theirs again, as main has rewritten the links in them (`noteMoved`, `:207`).
 - How its text looks (#406): `src/renderer/src/dm/livePreview.ts` marks the lines (headings, `:279`; the small gap under
   one, in a quote too, `isGap`, `:149`; list items set in by their marks' room, `listItemLook`, `:203`) and
@@ -54,8 +54,8 @@ Moving a file rewrites the links to it in every Note and `.canvas` file; an impo
   used in `src/renderer/src/dm/NoteView.tsx:142`). So a CRLF Note stays CRLF, and a file that mixes both gets one kind at its first edit. Opened and saved without
   typing, any file stays as it is.
 - The frame of an Item window with a Note or an image (#408): `WindowFrame` (`src/renderer/src/dm/WindowFrame.tsx:20`) gives it a `plain` title bar, which
-  `.plain-bar` (`src/renderer/src/dm/styles.css:1102`) draws as one line without a border: the folder where there is room for it whole (`:1112`), the name, and only
-  the buttons that can be used (`src/renderer/src/dm/ItemWindows.tsx:348`, `:364`), faint until the pointer or the focus is in the window (`styles.css:1103`). Any part of it but a
+  `.plain-bar` (`src/renderer/src/dm/styles.css:1105`) draws as one line without a border: the folder where there is room for it whole (`:1115`), the name, and only
+  the buttons that can be used (`src/renderer/src/dm/ItemWindows.tsx:348`, `:364`), faint until the pointer or the focus is in the window (`styles.css:1106`). Any part of it but a
   button drags the window (`src/renderer/src/dm/FloatingBox.tsx:83`).
 - A Note's text scrolls between that and the formatting bar (`src/renderer/src/dm/FormatBar.tsx:26`), one row along the bottom of its window
   (`src/renderer/src/dm/NoteView.tsx:246`; `styles.css:1034`). The bar's menus open upwards (`styles.css:1042`) in the browser's top layer (`onTop`, `FormatBar.tsx:54`),

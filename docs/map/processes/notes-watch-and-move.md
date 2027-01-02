@@ -35,7 +35,7 @@ So is it when the DM arranges the board (#525), which also waits for no poll: ea
    (`src/main/notesStore.ts:174`; `src/core/noteLinks.ts:157`; `src/core/storyBoard.ts:203`). Undo is a move back, so it
    does the same. A delete rewrites neither (`trash`, `src/main/notesStore.ts:202`).
 4. DM View dispatches `moveNotePins`; Session moves pins in every Map, undo step and Sent Handout
-   (`src/renderer/src/dm/App.tsx:828`; `src/core/session/index.ts:903`).
+   (`src/renderer/src/dm/App.tsx:832`; `src/core/session/index.ts:903`).
 5. The Item windows follow: the moved Note's keeps its place, and the others read theirs again for the rewritten links
    (`noteMoved`, `src/renderer/src/dm/ItemWindows.tsx:207`).
 6. Switching Projects stops all watches (`src/main/index.ts:192`).
