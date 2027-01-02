@@ -1151,6 +1151,8 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .board-menu .list li { flex: none; min-height: 30px; white-space: nowrap; }
 .board-menu .list li[role='option'] { cursor: pointer; }
 .board-menu .list li[role='option']:hover:not(.selected) { background: var(--panel-2); }
+.board-address { display: flex; flex-direction: column; gap: 6px; width: min(340px, 90vw); padding: 4px; }
+.board-menu .board-address button { text-align: center; }
 .board-find-name { flex: none; max-width: 65%; overflow: hidden; text-overflow: ellipsis; }
 .board-find-folder { flex: 1; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; }
 .board-card:focus { outline: none; }

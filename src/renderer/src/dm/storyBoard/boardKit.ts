@@ -13,6 +13,8 @@ export interface Spot {
   on: Point
   /** On the page, for what opens there. */
   page: Point
+  /** The DM pointed at no spot, so this is the middle of what shows: a card comes under those that lie there, and is picked. */
+  near?: boolean
 }
 
 /** What is open over the board: a right-click menu, or what a tool asks of the DM. */

@@ -17,6 +17,7 @@ import { Card, ONLY_NAME_UNDER, type CardNode } from './Card'
 import type { TypedCard, Typing } from './cardTyping'
 import { Frame } from './Frame'
 import { Line, type LineEdge } from './Line'
+import { wholeAddress } from './WebPage'
 
 // The one file that React Flow is loaded with, and only when a board opens (StoryBoardWindow.tsx): import it nowhere else but in what this draws.
 
@@ -174,6 +175,9 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
     void typing.start(card)
   }
   useEffect(() => void (typedId && pick([typedId])), [typedId, pick])
+  /** The last card that was put on the board without pointing at a spot. */
+  const [added, setAdded] = useState<string>()
+  useEffect(() => void (added && pick([added])), [added, pick])
 
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     // The editor's own, Ctrl+Z too, also when it does nothing with them. But a Tab it has no use for goes to the next card.
@@ -214,8 +218,6 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
     setTool(SELECT)
     return picked.length > 0 || tool !== SELECT
   }
-  useImperativeHandle(acts, () => ({ showAll: () => void flow.fitView(SHOW_ALL), onKey, onEsc }))
-
   const giveKeyboard = useCallback(() => {
     // None once the board is closed.
     const win = host.current?.closest<HTMLElement>('.item-window')
@@ -223,18 +225,30 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
   }, [])
   const spotAt = (page: Point): Spot => ({ on: flow.screenToFlowPosition(page), page })
   const spotOf = ({ clientX, clientY }: { clientX: number; clientY: number }) => spotAt({ x: clientX, y: clientY })
+  /** The middle of what shows, for who has no mouse to point with. */
+  const inSight = (): Spot => {
+    const { x, y, width, height } = host.current!.getBoundingClientRect()
+    return { ...spotAt({ x: x + width / 2, y: y + height / 2 }), near: true }
+  }
   // The same object at each draw, for what reads it by its context.
   const kit = useRef({} as BoardKit).current
   Object.assign(kit, {
     host: boardHost,
     openMenu: setMenu,
-    newCard: (holds, { on }) => {
+    newCard: (holds, { on, near }) => {
       const { width, height } = newSize(holds)
-      return { id: newId(), ...holds, x: on.x - width / 2, y: on.y - height / 2, width, height }
+      const card = { id: newId(), ...holds, x: on.x - width / 2, y: on.y - height / 2, width, height }
+      for (let over; near && (over = board.cards.find((c) => c.x < card.x + width && card.x < c.x + c.width && c.y < card.y + height && card.y < c.y + c.height)); ) card.y = over.y + over.height + STEP
+      return card
     },
     add: (holds, spot) => {
       const card = kit.newCard(holds, spot)
       changes.change((text) => addCards(text, [card]))
+      if (spot.near) {
+        bringInSight(card)
+        focusOn.current = card.id
+        setAdded(card.id)
+      }
       return card
     },
     typeIn,
@@ -247,6 +261,19 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
         }),
       ),
   } satisfies BoardKit)
+  useEffect(() => {
+    // The browser gives it to where text was last selected, which can be anywhere: what has the keyboard says whether it is for the board.
+    const onPaste = (e: ClipboardEvent) => {
+      const at = document.activeElement!
+      const url = host.current!.closest('.item-window')!.contains(at) && !at.closest('input, .cm-editor') && wholeAddress(e.clipboardData!.getData('text/plain'))
+      if (!url) return
+      e.preventDefault()
+      kit.add({ type: 'link', url }, inSight())
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  })
+  useImperativeHandle(acts, () => ({ showAll: () => void flow.fitView(SHOW_ALL), onKey, onEsc }))
   /** The last click was the tool's: a double-click that began with it is no double-click on what lies there. */
   const byTool = useRef(false)
 

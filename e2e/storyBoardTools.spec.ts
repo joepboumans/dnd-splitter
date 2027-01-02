@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, cutOff, inside, onTopAt, right, themeColour, windowBox, type Box } from './boxes'
-import { closeVault, openNotes } from './dmPanels'
+import { closeVault, openNotes, redoButton, undoButton, vaultSearch } from './dmPanels'
 import { boardCard, boardEntry, boardFrame, canvas, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, typedText, withBoards, zoomOf, zoomTo } from './storyBoards'
 
 // The tool column of a Story Board (#527): what each tool puts on the board, and where. Its right-click menus are in storyBoardMenus.spec.ts.
@@ -24,7 +26,7 @@ const emptySpot = async (win: Locator) => {
   return { x: right(above) - 120, y: (bottom(above) + under.y) / 2 }
 }
 
-const TOOLS = ['Select', 'Text', 'Note or image', 'New Note']
+const TOOLS = ['Select', 'Text', 'Note or image', 'New Note', 'Web page']
 
 for (const [size, full] of [[BIG, false], [[1280, 800], false], [[1280, 800], true]] as [[number, number], boolean][])
   test(`the tool column stands halfway up the left of the board and covers nothing after Show all, at ${size[0]}${full ? ' in full screen' : ''} (#527)`, () =>
@@ -326,3 +328,140 @@ test('a new Note of a board at the top of the Notes folder is made there too, an
       await expect(boardCard(win, name)).toHaveCount(0)
     }
   }))
+
+/** A page that counts who asks for it. */
+async function withPage(body: (url: string, asked: string[]) => Promise<void>) {
+  const asked: string[] = []
+  const server = createServer((req, res) => (asked.push(req.url!), res.end('<title>Tides</title>')))
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  await body(`http://127.0.0.1:${(server.address() as AddressInfo).port}/tides`, asked).finally(() => server.close())
+}
+/**
+ * Pastes `text`. Not through the clipboard, which the DM's own apps use too. In a field the browser gives it to that, and else to where text was
+ * last selected, whatever has the keyboard: a real Ctrl+V on the board goes to a row of the Vault.
+ */
+const paste = (dm: Page, text: string) =>
+  dm.evaluate((text) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', text)
+    const at = document.activeElement!.closest('input, .cm-content') ?? document.querySelector('nav')!
+    at.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, text)
+const NO_WEB_PAGE = ['javascript:alert(1)', 'file:///etc/passwd', 'obsidian://open?path=x', 'mailto:a@b.c', 'example.com/tides', 'https://', 'https://example.com and more']
+/** Whether the site's name on it is the large text, and the address the small one. */
+async function looksLikeAWebPage(dm: Page, card: Locator, zoom: number) {
+  const [site, address] = [card.locator('.board-name span'), card.locator('small')]
+  await expect(site).toHaveCSS('font-size', '15.5px')
+  await expect(address).toHaveCSS('font-size', '12px')
+  await expect(address).toHaveCSS('color', await themeColour(dm, 'muted'))
+  const [b, s, a] = [await box(card), await box(site), await box(address)]
+  expect(inside(s, b) && inside(a, b) && bottom(s) <= a.y + 1).toBe(true)
+  expect(Math.abs(b.width - 220 * zoom) + Math.abs(b.height - 64 * zoom)).toBeLessThan(2)
+}
+
+test('the Web page tool asks for an address, takes only http and https, and never asks the page for anything (#527)', () =>
+  withPage((url, asked) =>
+    withBoards(SALT_ROAD_NOTES, BIG, async (dm, folder) => {
+      const win = await openBoard(dm, SALT_ROAD)
+      await closeVault(dm)
+      // Something of the Map to undo, which the board and its fields leave alone.
+      await dm.evaluate(() => window.dndSplitter.dispatch({ type: 'addArea', name: 'All', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 700, y: 700 } }] }))
+      await expect(undoButton(dm)).toBeEnabled()
+      const spot = await emptySpot(win)
+      const ask = dm.getByRole('dialog', { name: 'Web page', exact: true })
+      const field = ask.getByRole('textbox', { name: 'Address' })
+      const button = ask.getByRole('button', { name: 'Add web page' })
+      await tool(win, 'Web page').click()
+      await dm.mouse.click(spot.x, spot.y)
+      await expect(field).toBeFocused()
+      await expect(button).toBeDisabled()
+      await expect(ask).toContainText('http:// or https://')
+      await dm.keyboard.press('Control+z')
+      await expect(redoButton(dm)).toBeDisabled()
+      for (const no of NO_WEB_PAGE) {
+        await field.fill(no)
+        await expect(button, no).toBeDisabled()
+        await dm.keyboard.press('Enter')
+        await expect(ask).toBeVisible()
+      }
+      await shot(dm, 'web-page')
+      const panel = await box(ask)
+      expect(await onTopAt(ask, spot)).toBe(true)
+      for (const part of [field, button, ask.locator('p')]) expect(inside(await box(part), panel)).toBe(true)
+      expect((await box(field)).width).toBeGreaterThan(280)
+      expect(await cutOff(ask)).toEqual([])
+      expect(fileOf(folder)).toBe(SALT_ROAD_BOARD)
+
+      await field.fill(`  ${url}  `)
+      await expect(button).toBeEnabled()
+      await dm.keyboard.press('Enter')
+      await expect(ask).toHaveCount(0)
+      const made = boardCard(win, 'Web page 127.0.0.1')
+      await expect(made).toBeVisible()
+      await looksLikeAWebPage(dm, made, await zoomOf(win))
+      const b = await box(made)
+      expect(Math.hypot(middle(b).x - spot.x, middle(b).y - spot.y)).toBeLessThan(3)
+      await shot(dm, 'web-page-made')
+      await expect.poll(() => nodesOf(fileOf(folder)).at(-1)).toMatchObject({ type: 'link', url, width: 220, height: 64 })
+      await dm.keyboard.press('Control+z')
+      await expect(made).toHaveCount(0)
+      await expect.poll(() => fileOf(folder)).toBe(SALT_ROAD_BOARD)
+      await expect(undoButton(dm)).toBeEnabled()
+      await expect(redoButton(dm)).toBeDisabled()
+      expect(asked).toEqual([])
+    }),
+  ))
+
+test('a web address pasted on the board becomes the same card, in sight and clear of the others; nothing else does (#527)', () =>
+  withPage((url, asked) =>
+    withBoards(SALT_ROAD_NOTES, BIG, async (dm, folder) => {
+      const win = await openBoard(dm, SALT_ROAD)
+      // Nor anywhere else than on the board.
+      await vaultSearch(dm).focus()
+      await paste(dm, url)
+      await closeVault(dm)
+      const spot = await emptySpot(win)
+      await dm.mouse.click(spot.x, spot.y)
+      for (const no of [...NO_WEB_PAGE, `${url}\n${url}`, '']) await paste(dm, no)
+      expect(fileOf(folder)).toBe(SALT_ROAD_BOARD)
+
+      // The Reef Witch is in the middle of what shows: the card comes under it, with the keyboard.
+      await zoomTo(dm, win, 1, boardCard(win, 'The Reef Witch'))
+      const [area, witch] = [await box(canvasOf(win)), await box(boardCard(win, 'The Reef Witch'))]
+      await dm.mouse.move(area.x + 200, area.y + 100)
+      await dm.mouse.down()
+      await dm.mouse.move(area.x + 200 + middle(area).x - middle(witch).x, area.y + 100 + middle(area).y - middle(witch).y, { steps: 4 })
+      await dm.mouse.up()
+      await paste(dm, ` ${url}\n`)
+      const made = boardCard(win, 'Web page 127.0.0.1')
+      await expect(made).toBeFocused()
+      await expect(picked(win)).toHaveCount(1)
+      await expect(canvasOf(win)).not.toHaveAttribute('data-moving')
+      await looksLikeAWebPage(dm, made, 1)
+      await shot(dm, 'pasted')
+      const b = await box(made)
+      expect(inside(b, area)).toBe(true)
+      for (const other of await win.getByRole('article').filter({ visible: true }).all())
+        if ((await other.getAttribute('aria-label')) !== 'Web page 127.0.0.1') expect(apart(b, await box(other)), (await other.getAttribute('aria-label'))!).toBe(true)
+      await expect.poll(() => nodesOf(fileOf(folder)).at(-1)).toMatchObject({ type: 'link', url, width: 220, height: 64 })
+
+      // Undo takes it off; the keys stay the board's.
+      await dm.keyboard.press('Control+z')
+      await expect(made).toHaveCount(0)
+      await expect.poll(() => fileOf(folder)).toBe(SALT_ROAD_BOARD)
+      await dm.keyboard.press('Control+Shift+z')
+      await expect(made).toBeVisible()
+      await dm.keyboard.press('Control+z')
+      await expect.poll(() => fileOf(folder)).toBe(SALT_ROAD_BOARD)
+
+      // In a card the DM types in, it is text.
+      await boardCard(win, 'Text').filter({ hasText: 'Spring tide' }).dblclick({ position: { x: 190, y: 40 } })
+      await expect(typedText(win)).toBeFocused()
+      await dm.keyboard.press('Control+End')
+      await paste(dm, ` ${url}`)
+      await dm.keyboard.press('Escape')
+      await expect.poll(() => nodesOf(fileOf(folder)).find((n) => n.id === 'tide')!.text).toBe(`Spring tide in **3 days** ${url}`)
+      expect(nodesOf(fileOf(folder))).toHaveLength(nodesOf(SALT_ROAD_BOARD).length)
+      expect(asked).toEqual([])
+    }),
+  ))

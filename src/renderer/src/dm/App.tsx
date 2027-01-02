@@ -918,8 +918,12 @@ export function App() {
   )
 
   // Ctrl+Z in a text field: the field's own undo first, then the Project undo (#139). The Start combat screen keeps
-  // the keyboard to itself, so there it stops at the field, as in full screen, where the DM can't see the Map.
-  useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && !fullScreenRef.current && projectUndo(step)), [projectUndo])
+  // the keyboard to itself, so there it stops at the field, as in full screen, where the DM can't see the Map, and in
+  // a Story Board and what it asks, which have an Undo of their own.
+  useEffect(
+    () => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && !fullScreenRef.current && !document.activeElement!.closest('.story-board, .board-menu') && projectUndo(step)),
+    [projectUndo],
+  )
 
   const [frameRateShown, setFrameRateShown] = useState(false)
 

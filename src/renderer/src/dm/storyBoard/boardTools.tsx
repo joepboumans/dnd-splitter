@@ -1,6 +1,7 @@
 import { CursorIcon, FilePlusIcon, TextTIcon } from '@phosphor-icons/react'
 import type { BoardTool } from './boardKit'
 import { NOTE_OR_IMAGE } from './NoteOrImage'
+import { WEB_PAGE } from './WebPage'
 
 export const SELECT: BoardTool = { name: 'Select', icon: CursorIcon, hint: 'Pick cards and move them' }
 
@@ -24,6 +25,7 @@ const TOOLS: readonly BoardTool[] = [
   TEXT,
   NOTE_OR_IMAGE,
   NEW_NOTE,
+  WEB_PAGE,
 ]
 
 /** The tool column at the left of the board (#527). Tab goes past it: a tool needs the mouse, and the menu of an empty spot has the same for the keyboard. */
