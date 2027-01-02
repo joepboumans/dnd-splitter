@@ -2,6 +2,7 @@ import type { Icon } from '@phosphor-icons/react'
 import { createContext, useContext, type ReactNode } from 'react'
 import type { BoardCard } from '../../../../core/storyBoard'
 import type { Point } from '../../../../core/types'
+import type { BoardHost } from './boardHost'
 
 /** What a new card holds. */
 export type NewCard = { type: 'file'; path: string } | { type: 'text'; text: string } | { type: 'link'; url: string }
@@ -27,14 +28,17 @@ export interface OpenMenu {
 
 /** What tools and menus can do with a board: the same object as long as it is open. */
 export interface BoardKit {
+  host: BoardHost
   /** Opens this in the place of what is open; null closes that. */
   openMenu: (menu: OpenMenu | null) => void
   /** A card at its first size, with its middle at `spot`. It is not on the board yet. */
   newCard: (holds: NewCard, spot: Spot) => BoardCard
   /** Puts such a card on the board. */
-  add: (holds: NewCard, spot: Spot) => void
+  add: (holds: NewCard, spot: Spot) => BoardCard
   /** Types in a card, which need not be on the board yet. */
   typeIn: (card: BoardCard) => void
+  /** Types in a new card once it is made, with the keys the DM presses until then; null when it could not be. */
+  typeInNew: (making: Promise<BoardCard | null>) => void
 }
 
 export const KitContext = createContext<BoardKit | null>(null)

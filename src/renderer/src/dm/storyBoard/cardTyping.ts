@@ -50,12 +50,14 @@ export class CardTyping {
     return () => void this.listeners.delete(listener)
   }
 
-  /** Begins in `card`, which need not be on the board yet, once what is typed in another is saved. */
-  async start(card: TypedCard) {
-    if (this.now?.card.id === card.id) return
+  /** Begins in `making`, a card which need not be on the board yet, or one that is still being made (null: it could not be), once what is typed in another is saved. */
+  async start(making: TypedCard | Promise<TypedCard | null>) {
+    if ('id' in making && this.now?.card.id === making.id) return
     const early = (this.held = [])
     try {
       if (!(await this.stop())) return
+      const card = await making
+      if (!card) return
       const text = card.type === 'text' ? card.text : await this.files.text(card.path)
       // Gone, as its card says, or the DM went for another card meanwhile.
       if (text === null || this.held !== early) return

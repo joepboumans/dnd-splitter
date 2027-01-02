@@ -1,4 +1,4 @@
-import { CursorIcon, TextTIcon } from '@phosphor-icons/react'
+import { CursorIcon, FilePlusIcon, TextTIcon } from '@phosphor-icons/react'
 import type { BoardTool } from './boardKit'
 import { NOTE_OR_IMAGE } from './NoteOrImage'
 
@@ -11,11 +11,19 @@ const TEXT: BoardTool = {
   use: (spot, kit) => kit.typeIn(kit.newCard({ type: 'text', text: '' }, spot)),
 }
 
+const NEW_NOTE: BoardTool = {
+  name: 'New Note',
+  icon: FilePlusIcon,
+  hint: 'Click where the card of a new Note goes. The Note is made in the folder of this board',
+  use: (spot, kit) => kit.typeInNew(kit.host.newNote().then((path) => (path === null ? null : kit.add({ type: 'file', path }, spot)))),
+}
+
 /** The tools of a Story Board, in the column's order. */
 const TOOLS: readonly BoardTool[] = [
   SELECT,
   TEXT,
   NOTE_OR_IMAGE,
+  NEW_NOTE,
 ]
 
 /** The tool column at the left of the board (#527). Tab goes past it: a tool needs the mouse, and the menu of an empty spot has the same for the keyboard. */

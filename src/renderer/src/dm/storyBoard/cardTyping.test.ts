@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { placeCards, readBoard, removeCards, type BoardCard } from '../../../../core/storyBoard'
 import { BoardChanges } from './boardChanges'
-import { CardTyping } from './cardTyping'
+import { CardTyping, type TypedCard } from './cardTyping'
 
 const BOARD = `{
 	"nodes":[
@@ -230,6 +230,25 @@ describe('typing in a Note’s card', () => {
     expect(press('f')).toBe(true)
     await fails
     expect([press('g'), typing.now?.card.id, early()]).toEqual([false, 'ferry', []])
+  })
+
+  it('holds them from the start for a card that is still being made, and lets them go to the board again when it could not be', async () => {
+    const { typing, card } = opened()
+    const press = (key: string) => typing.hold({ key } as KeyboardEvent)
+    await typing.start(card('salt'))
+    let make!: (card: TypedCard | null) => void
+    const starting = typing.start(new Promise((made) => (make = made)))
+    expect(press('a')).toBe(true)
+    await new Promise((later) => setTimeout(later))
+    expect([press('b'), typing.now]).toEqual([true, null])
+    make(card('ferry'))
+    await starting
+    expect([typing.now!.card.id, typing.text, typing.now!.early.map(({ key }) => key)]).toEqual(['ferry', FERRY, ['a', 'b']])
+
+    const failing = typing.start(Promise.resolve(null))
+    expect(press('c')).toBe(true)
+    await failing
+    expect([press('d'), typing.now]).toEqual([false, null])
   })
 
   it('stays in the card when it can’t be saved, and no other card is typed in meanwhile', async () => {

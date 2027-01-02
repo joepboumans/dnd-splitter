@@ -97,6 +97,15 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError, onFilesA
         await refresh()
         open({ path }, {})
       },
+      newNote: async () => {
+        // Never over a Note that exists: it takes the next free name.
+        const r = await api.addNoteFile(dirOf(path), 'New Note.md', new Uint8Array())
+        if (!r.ok) return (onError(r.error), null)
+        // One of that name may have been on the board, and gone since.
+        await files.readAgain(r.value)
+        void refresh()
+        return r.value
+      },
       openWebPage: (url) => void api.openWebPage(url).then(check),
       editedInWindow: (path) => {
         const edited = latest.current.windows.some((w) => shows(w, { path }) && state.unsaved.has(w.id))

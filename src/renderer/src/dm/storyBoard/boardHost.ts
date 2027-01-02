@@ -21,6 +21,8 @@ export interface BoardHost {
   open: (path: string, how: Pick<OpenHow, 'keep' | 'target'>) => void
   /** Makes the missing Note an Embed names, and opens it. */
   create: (path: string) => void
+  /** Makes an empty Note with a free name in the board's folder; its path, or null when it could not be made. */
+  newNote: () => Promise<string | null>
   openWebPage: (url: string) => void
   /** Brings the Note's own window to the front when it has unsaved edits; false when there is none. */
   editedInWindow: (path: string) => boolean

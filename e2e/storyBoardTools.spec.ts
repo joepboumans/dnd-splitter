@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apart, bottom, box, cutOff, inside, onTopAt, right, themeColour, windowBox, type Box } from './boxes'
-import { closeVault } from './dmPanels'
-import { boardCard, boardFrame, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, typedText, withBoards, zoomOf, zoomTo } from './storyBoards'
+import { closeVault, openNotes } from './dmPanels'
+import { boardCard, boardEntry, boardFrame, canvas, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, typedText, withBoards, zoomOf, zoomTo } from './storyBoards'
 
 // The tool column of a Story Board (#527): what each tool puts on the board, and where. Its right-click menus are in storyBoardMenus.spec.ts.
 
@@ -24,7 +24,7 @@ const emptySpot = async (win: Locator) => {
   return { x: right(above) - 120, y: (bottom(above) + under.y) / 2 }
 }
 
-const TOOLS = ['Select', 'Text', 'Note or image']
+const TOOLS = ['Select', 'Text', 'Note or image', 'New Note']
 
 for (const [size, full] of [[BIG, false], [[1280, 800], false], [[1280, 800], true]] as [[number, number], boolean][])
   test(`the tool column stands halfway up the left of the board and covers nothing after Show all, at ${size[0]}${full ? ' in full screen' : ''} (#527)`, () =>
@@ -269,5 +269,60 @@ test('the search of the Note or image tool stays whole inside the DM View, also 
       expect(inside(await box(search(dm)), await windowBox(dm))).toBe(true)
       await dm.keyboard.press('Escape')
       await expect(search(dm)).toHaveCount(0)
+    }
+  }))
+
+test('the New Note tool makes a Note with a free name in the board’s folder, typed in at once; Undo takes only its card off (#527)', () =>
+  withBoards({ ...SALT_ROAD_NOTES, 'Story/New Note.md': 'Mine.\n' }, BIG, async (dm, folder) => {
+    const win = await openBoard(dm, SALT_ROAD)
+    await closeVault(dm)
+    const spot = await emptySpot(win)
+    const made = boardCard(win, 'New Note 1')
+    await tool(win, 'New Note').click()
+    await expect(made).toHaveCount(0)
+    await dm.mouse.click(spot.x, spot.y)
+    // Not waiting for its file, nor for its editor.
+    await dm.keyboard.type('The tide turns at dusk')
+    await expect(typedText(win)).toHaveText('The tide turns at dusk')
+    await expect(typedText(win)).toBeFocused()
+    await expect(tool(win, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    const zoom = await zoomOf(win)
+    const b = await box(made)
+    expect(Math.hypot(middle(b).x - spot.x, middle(b).y - spot.y)).toBeLessThan(4)
+    expect(Math.abs(b.width - 260 * zoom) + Math.abs(b.height - 220 * zoom)).toBeLessThan(2)
+    await expect(made.getByRole('button', { name: 'New Note 1' })).toBeVisible()
+    await shot(dm, 'new-note')
+    await dm.keyboard.press('Escape')
+    await expect.poll(() => fileOf(folder, 'Story/New Note 1.md')).toBe('The tide turns at dusk')
+    await expect.poll(() => nodesOf(fileOf(folder)).at(-1)).toMatchObject({ type: 'file', file: 'Story/New Note 1.md', width: 260, height: 220 })
+    expect(fileOf(folder, 'Story/New Note.md')).toBe('Mine.\n')
+    await expect(made).toContainText('The tide turns at dusk')
+
+    // One step for the card; the Note keeps what is typed in it.
+    await dm.keyboard.press('Control+z')
+    await expect(made).toHaveCount(0)
+    await expect.poll(() => fileOf(folder)).toBe(SALT_ROAD_BOARD)
+    expect(fileOf(folder, 'Story/New Note 1.md')).toBe('The tide turns at dusk')
+    await dm.keyboard.press('Control+Shift+z')
+    await expect(made).toBeVisible()
+    await openNotes(dm)
+    await expect(boardEntry(dm, 'Story/New Note 1.md')).toBeVisible()
+  }))
+
+test('a new Note of a board at the top of the Notes folder is made there too, and empty it stays (#527)', () =>
+  withBoards({ 'Plot.canvas': canvas([textCard('a', 'Here', [0, 0, 200, 64])]) }, [1280, 800], async (dm, folder) => {
+    const win = await openBoard(dm, 'Plot.canvas')
+    await closeVault(dm)
+    const at = middle(await box(canvasOf(win)))
+    for (const name of ['New Note', 'New Note 1']) {
+      await tool(win, 'New Note').click()
+      await dm.mouse.click(at.x, at.y + 150)
+      await expect(typedText(win)).toBeFocused()
+      // Nothing typed, the Note is there all the same.
+      await dm.keyboard.press('Escape')
+      await expect.poll(() => nodesOf(fileOf(folder, 'Plot.canvas')).at(-1)!.file).toBe(`${name}.md`)
+      expect(fileOf(folder, `${name}.md`)).toBe('')
+      await dm.keyboard.press('Control+z')
+      await expect(boardCard(win, name)).toHaveCount(0)
     }
   }))

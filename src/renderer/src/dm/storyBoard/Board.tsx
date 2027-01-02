@@ -14,7 +14,7 @@ import { BoardMenu } from './BoardMenu'
 import { edgesOf, useBoardNodes, type BoardNode } from './boardNodes'
 import { SELECT, ToolColumn } from './boardTools'
 import { Card, ONLY_NAME_UNDER, type CardNode } from './Card'
-import type { Typing } from './cardTyping'
+import type { TypedCard, Typing } from './cardTyping'
 import { Frame } from './Frame'
 import { Line, type LineEdge } from './Line'
 
@@ -70,7 +70,8 @@ export default function Board(props: BoardProps) {
 }
 
 function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
-  const { files, changes, typing, focusOn, open, editedInWindow } = useBoard()
+  const boardHost = useBoard()
+  const { files, changes, typing, focusOn, open, editedInWindow } = boardHost
   const flow = useReactFlow<BoardNode, LineEdge>()
   const far = useViewportStore(isFar)
   const host = useRef<HTMLDivElement>(null)
@@ -153,6 +154,8 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
   const edge = (ref: typeof first, card: BoardCard | undefined) =>
     card && <span ref={ref} tabIndex={0} onFocus={(e: FocusEvent) => !host.current!.contains(e.relatedTarget) && goTo(card)} />
 
+  /** Too small to read, it comes at its full size. */
+  const bringToType = (card: Rect) => bringInSight(card, isFar({ transform: [0, 0, flow.getZoom()] }) ? 1 : undefined)
   /** Types in a card (#526). An image or other file opens in its own window, and so does a Note with unsaved edits there. */
   const typeIn = (card: BoardCard) => {
     // What could not be saved is still there.
@@ -167,8 +170,7 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
         card = { ...card, ...size }
       }
     }
-    // Too small to read, it comes at its full size.
-    bringInSight(card, isFar({ transform: [0, 0, flow.getZoom()] }) ? 1 : undefined)
+    bringToType(card)
     void typing.start(card)
   }
   useEffect(() => void (typedId && pick([typedId])), [typedId, pick])
@@ -224,13 +226,26 @@ function Canvas({ id, board, view, onView, typed, dropped, acts }: BoardProps) {
   // The same object at each draw, for what reads it by its context.
   const kit = useRef({} as BoardKit).current
   Object.assign(kit, {
+    host: boardHost,
     openMenu: setMenu,
     newCard: (holds, { on }) => {
       const { width, height } = newSize(holds)
       return { id: newId(), ...holds, x: on.x - width / 2, y: on.y - height / 2, width, height }
     },
-    add: (holds, spot) => changes.change((text) => addCards(text, [kit.newCard(holds, spot)])),
+    add: (holds, spot) => {
+      const card = kit.newCard(holds, spot)
+      changes.change((text) => addCards(text, [card]))
+      return card
+    },
     typeIn,
+    typeInNew: (making) =>
+      void typing.start(
+        making.then((card) => {
+          // The board may be closed by now.
+          if (card && host.current) bringToType(card)
+          return card as TypedCard | null
+        }),
+      ),
   } satisfies BoardKit)
   /** The last click was the tool's: a double-click that began with it is no double-click on what lies there. */
   const byTool = useRef(false)
