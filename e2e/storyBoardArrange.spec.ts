@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { bottom, box, right, themeColour, type Box } from './boxes'
 import { closeVault, helpDialog, noteWindow, openNotes, sendBox, toolButton, undoButton, vaultRow, vaultWindow } from './dmPanels'
 import { dragEntry } from './notesFolder'
-import { boardCard, boardFrame, boardLine, boardWindow, canvas, line, noteCard, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, withBoards, zoomOf } from './storyBoards'
+import { boardCard, boardFrame, boardLine, boardWindow, canvas, line, noteCard, openBoard, SALT_ROAD, SALT_ROAD_BOARD, SALT_ROAD_NOTES, showAll, textCard, typedText, withBoards, zoomOf } from './storyBoards'
 
 // Arranging the cards of a Story Board (#525), by mouse and by keyboard. How it is saved when other things happen is in storyBoardSaving.spec.ts.
 
@@ -357,8 +357,8 @@ test('a key pressed in a Story Board never reaches the Map, but those that open 
     const win = await openBoard(dm, SALT_ROAD)
     await closeVault(dm)
     const at = await lowIn(boardCard(win, 'The Reef Witch'))
-    const pressAll = async () => {
-      for (const key of ['r', 'f', 't', 'n', 'g', 'v', '+', '[', 'Enter', 'ArrowLeft', 'Delete', 'Control+z', 'Control+z', 'Control+y', 'F7']) await dm.keyboard.press(key)
+    const pressAll = async (enter = ['Enter']) => {
+      for (const key of ['r', 'f', 't', 'n', 'g', 'v', '+', '[', ...enter, 'ArrowLeft', 'Delete', 'Control+z', 'Control+z', 'Control+y', 'F7']) await dm.keyboard.press(key)
       await expect(toolButton(dm, 'Select')).toHaveAttribute('aria-pressed', 'true')
       await expect(unsent).toBeVisible()
       await expect(undoButton(dm)).toBeEnabled()
@@ -368,7 +368,15 @@ test('a key pressed in a Story Board never reaches the Map, but those that open 
     await pressAll()
     await dm.mouse.click(at.x, at.y)
     await expect(picked(win)).toHaveCount(1)
+    // On a picked card Enter begins to type (#526), in which they are letters.
+    await pressAll([])
+    await dm.mouse.click(at.x, at.y)
+    await dm.keyboard.press('Enter')
+    await expect(typedText(win)).toBeFocused()
     await pressAll()
+    await expect(typedText(win)).toBeFocused()
+    await dm.keyboard.press('Escape')
+    await expect(typedText(win)).toHaveCount(0)
 
     await dm.keyboard.press('l')
     await expect(vaultWindow(dm)).toBeVisible()

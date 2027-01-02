@@ -85,8 +85,8 @@ test('200 cards, panned, zoomed and dragged @measure', async () => {
       }
 
       /** The middle of the card that is nearest to a spot. */
-      const cardAt = (spot: { x: number; y: number }) =>
-        win.locator('.react-flow__node-card').evaluateAll((cards, { x, y }) => {
+      const cardAt = (spot: { x: number; y: number }, cards = '.react-flow__node-card') =>
+        win.locator(cards).evaluateAll((cards, { x, y }) => {
           const middles = cards.map((c) => c.getBoundingClientRect()).map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))
           return middles.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
         }, spot)
@@ -144,8 +144,9 @@ test('200 cards, panned, zoomed and dragged @measure', async () => {
       await measure('pan, whole cards at 100%', '1', () => pan(2500))
       await measure('drag, whole cards at 100%', '1', () => drag(2500))
       // Up and to the left, as the wheel over the text typed in would scroll that.
-      const typedIn = await cardAt({ x: middle.x - 300, y: middle.y - 200 })
-      await dm.mouse.dblclick(typedIn.x, typedIn.y)
+      const typedIn = await cardAt({ x: middle.x - 300, y: middle.y - 200 }, '.react-flow__node-card:has(.sheet .board-text)')
+      // Low in it, clear of its links.
+      await dm.mouse.dblclick(typedIn.x, typedIn.y + 100)
       await expect(typedText(win)).toBeFocused()
       await measure('typing', '1', async () => {
         for (const end = performance.now() + 2500; performance.now() < end; ) await dm.keyboard.type('and so on ')
