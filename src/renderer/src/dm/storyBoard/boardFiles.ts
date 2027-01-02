@@ -41,6 +41,13 @@ export class BoardFiles {
     else revoke(path, held)
   }
 
+  /** Writes `text` to the board at `path` if that still holds `over`; the answer is null, or else what it holds by now (`api.writeNote`). */
+  async write(path: string, text: string, over: string) {
+    const r = await api.writeNote(path, text, over)
+    if (r.ok) this.put(path, r.value ?? text)
+    return r
+  }
+
   /** Calls `listener` after any of them came in or changed; returns what stops that. */
   onChange(listener: () => void) {
     this.listeners.add(listener)

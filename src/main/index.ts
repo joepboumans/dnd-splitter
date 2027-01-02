@@ -823,7 +823,8 @@ function registerNotesIpc() {
   handle(IPC.listNotes, () => notesStore().list())
   handle(IPC.readNote, (path: string) => notesStore().read(path))
   handle(IPC.readNoteFile, (path: string) => notesStore().readBytes(path))
-  handle(IPC.writeNote, (path: string, text: string) => {
+  handle(IPC.writeNote, (path: string, text: string, over?: string) => {
+    if (over !== undefined) return notesStore().writeOver(path, text, over)
     notesStore().write(path, text)
     return null
   })

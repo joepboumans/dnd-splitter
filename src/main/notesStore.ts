@@ -74,6 +74,20 @@ export class NotesStore {
     writeFileAtomic(this.savePath(path), typeof content === 'string' ? new TextEncoder().encode(content) : content)
   }
 
+  /**
+   * Writes `content` only where the file still holds the text `over`, with nothing between the look and the writing; else gives the text it
+   * holds now. Refuses a file that is gone, which `write` would make again, and one whose bytes would not survive being read as text.
+   */
+  writeOver(path: string, content: string, over: string): string | null {
+    const file = this.inside(path)
+    if (!existsSync(file)) throw new Error(`${path} is no longer in the Notes folder`)
+    const bytes = readFileSync(file)
+    if (bytes.equals(Buffer.from(over))) return (this.write(path, content), null)
+    const now = bytes.toString('utf8')
+    if (now === over) throw new Error(`${path} is not in UTF-8, so saving it here would damage it`)
+    return now
+  }
+
   createNote(path: string, content: string | Uint8Array = '') {
     const absolute = this.savePath(path)
     mkdirSync(dirname(absolute), { recursive: true })

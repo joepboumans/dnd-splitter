@@ -361,8 +361,11 @@ export interface DndSplitterApi {
   readNote(path: string): Promise<NotesResponse<string>>
   /** A file's bytes, such as an image a Note shows (`![[map.png]]`). */
   readNoteFile(path: string): Promise<NotesResponse<Uint8Array>>
-  /** Saves a Note; the last save wins against other apps. */
-  writeNote(path: string, text: string): Promise<NotesResponse>
+  /**
+   * Saves a Note; the last save wins against other apps. With `over` (a Story Board's save, #525) it writes only while the file still holds that text:
+   * else the answer is the text it holds now, and nothing was written. A file that is gone is then an error, and not made again.
+   */
+  writeNote(path: string, text: string, over?: string): Promise<NotesResponse<string | null>>
   /** Makes a Note (`.md`) with its folders; refuses one that exists. */
   createNote(path: string, text?: string): Promise<NotesResponse>
   createNoteFolder(path: string): Promise<NotesResponse>
