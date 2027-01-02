@@ -327,6 +327,28 @@ test('while a Stat Block is placed from the Vault the board in full screen fades
     await isFull(dm, win)
     expect(await unsentNow(dm)).toBe(placed)
     await expect.poll(() => focused(dm)).toBe('Item window The salt road')
+
+    // So it goes for a row that is dragged to the Map, and for a Spell.
+    const had = (await unsentNow(dm))!
+    await vaultRow(dm, 'Goblin').hover()
+    await dm.mouse.down()
+    await dm.mouse.move(900, 700, { steps: 8 })
+    await expect(win).toHaveCSS('opacity', '0.25')
+    await expect(mapHost(dm)).toBeVisible()
+    await dm.mouse.move(840, 640, { steps: 3 })
+    await dm.mouse.up()
+    await expect.poll(() => unsentNow(dm)).not.toBe(had)
+    await expect(win).toHaveCSS('opacity', '1')
+    await expect(mapHost(dm)).toBeHidden()
+    await vaultSection(dm, 'Spells').click()
+    await vaultSearch(dm).fill('Fireball')
+    await vaultRow(dm, 'Fireball').hover()
+    await vaultPlace(dm, 'Fireball').click()
+    await expect(win).toHaveCSS('opacity', '0.25')
+    await expect(sendBox(dm)).toBeVisible()
+    await dm.keyboard.press('Escape')
+    await expect(win).toHaveCSS('opacity', '1')
+    await isFull(dm, win)
   }))
 
 test('Esc lets go of what is picked, then leaves full screen, then closes the window; one press one step, also from the Vault and from nowhere (#530)', () =>
