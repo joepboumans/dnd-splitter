@@ -7,7 +7,7 @@ import { showTableViewWindow, unsent, windowFor } from './electronApp'
 import { dragEntry } from './notesFolder'
 import { dispatch, is, pixelsAt } from './pixels'
 import { solidPng } from './pngFixture'
-import { boardCard, openBoard, openFromTree, SALT_ROAD, SALT_ROAD_NOTES, boardWindow, showAll, withBoards, zoomOf } from './storyBoards'
+import { boardCard, canvas, noteCard, openBoard, openFromTree, SALT_ROAD, SALT_ROAD_NOTES, boardWindow, showAll, textCard, typedText, withBoards, zoomOf } from './storyBoards'
 
 // A Story Board in full screen (#530): what it covers and what lies on it, whose the keys are, and the steps of Esc.
 
@@ -349,6 +349,70 @@ test('while a Stat Block is placed from the Vault the board in full screen fades
     await dm.keyboard.press('Escape')
     await expect(win).toHaveCSS('opacity', '1')
     await isFull(dm, win)
+  }))
+
+test('while typing in full screen each Esc does one thing: closes the list, ends the typing and saves, lets go of the card, leaves full screen, closes the window; Ctrl+Z and the keys of the Map never leave the card (#526, #530)', () =>
+  withBoards({ 'Typing.canvas': canvas([noteCard('n', 'Ferry.md', [0, 0, 260, 220]), textCard('t', 'Salt', [300, 0, 260, 100])]), 'Ferry.md': 'Left at dusk.\n' }, BIG, async (dm, folder, app) => {
+    await readyToSend(dm, app)
+    const fileOf = (path: string) => readFileSync(join(folder, path), 'utf8')
+    const before = fileOf('Typing.canvas')
+    const win = await openBoard(dm, 'Typing.canvas')
+    await closeVault(dm)
+    const place = await box(win)
+    await fullButton(win).click()
+    await isFull(dm, win)
+    await dm.evaluate(() => {
+      const w = window as unknown as { __models: number }
+      w.__models = 0
+      window.dndSplitter.onDmModel(() => w.__models++)
+    })
+    const editor = typedText(win)
+    const picked = win.locator('.react-flow__node.selected')
+    const list = dm.locator('.cm-tooltip-autocomplete')
+    const type = async (name: string, text: string) => {
+      await box(boardCard(win, name)).then((b) => dm.mouse.dblclick(b.x + b.width / 2, b.y + b.height - 14))
+      await expect(editor).toBeFocused()
+      await dm.keyboard.type(text, { delay: 20 })
+    }
+
+    await type('Ferry', 'Nine r t Enter ')
+    for (let i = 0; i < 8; i++) await dm.keyboard.press('Control+z')
+    await expect(editor).toHaveText('Left at dusk.')
+    for (const key of ['Delete', 'Control+y', 'F7', 'Control+End']) await dm.keyboard.press(key)
+    await dm.keyboard.type('[[Fer', { delay: 20 })
+    await expect(list.getByRole('option').filter({ hasText: 'Ferry' })).toBeVisible()
+    const at = await box(list)
+    expect(await onTopAt(list, { x: at.x + 20, y: at.y + at.height - 12 })).toBe(true)
+    expect(inside(at, await windowBox(dm))).toBe(true)
+    await shot(dm, 'full-typing')
+
+    await dm.keyboard.press('Escape')
+    await expect(list).toHaveCount(0)
+    await expect(editor).toBeFocused()
+    expect(fileOf('Ferry.md')).toBe('Left at dusk.\n')
+    await dm.keyboard.press('Escape')
+    await expect(editor).toHaveCount(0)
+    await expect.poll(() => fileOf('Ferry.md')).toMatch(/\[\[Fer\]{0,2}$/)
+    await expect(picked).toHaveCount(1)
+    await isFull(dm, win)
+    await dm.keyboard.press('Escape')
+    await expect(picked).toHaveCount(0)
+    await isFull(dm, win)
+
+    // A text is the board's to undo, and with nothing left to undo nothing else is.
+    await type('Text', ' road')
+    await dm.keyboard.press('Escape')
+    await expect.poll(() => fileOf('Typing.canvas')).toBe(before.replace('Salt', 'Salt road'))
+    for (let i = 0; i < 4; i++) await dm.keyboard.press('Control+z')
+    await expect.poll(() => fileOf('Typing.canvas')).toBe(before)
+    await dm.keyboard.press('Escape')
+    await expect(picked).toHaveCount(0)
+    await isFull(dm, win)
+    expect(await dm.evaluate(() => (window as unknown as { __models: number }).__models)).toBe(0)
+    await dm.keyboard.press('Escape')
+    await expect.poll(() => box(win)).toEqual(place)
+    await dm.keyboard.press('Escape')
+    await expect(win).toHaveCount(0)
   }))
 
 test('Esc lets go of what is picked, then leaves full screen, then closes the window; one press one step, also from the Vault and from nowhere (#530)', () =>

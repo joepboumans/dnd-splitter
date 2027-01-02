@@ -1,8 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { bottom, box, inside, right, windowBox } from './boxes'
 import { closeVault, noteEntry, notesSection, openFile, openNotes, vaultWindow } from './dmPanels'
+import { resizeDm, withApp } from './electronApp'
+import { importMap, setFolder, withNotes } from './notesFolder'
 import { boardCard, boardWindow, canvas, noteCard, openBoard, textCard, typedText, withBoards } from './storyBoards'
 
 // What the DM types on a Story Board's cards never gets lost (#526): each test reads the files on disk. Typing itself is in storyBoardTyping.spec.ts.
@@ -22,6 +25,7 @@ const textOf = (folder: string, id: string, path = BOARD) => (JSON.parse(fileOf(
 const question = (dm: Page) => dm.getByRole('alertdialog')
 const answer = (dm: Page, name: string) => question(dm).getByRole('button', { name, exact: true }).click()
 const title = (win: Locator) => win.locator('.item-window-title')
+const fullScreen = (win: Locator) => win.getByRole('button', { name: 'Full screen', exact: true })
 const close = (win: Locator) => win.getByRole('button', { name: 'Close' }).click()
 const closed = (app: ElectronApplication) => new Promise<void>((done) => app.once('close', () => done()))
 const quit = (app: ElectronApplication) => app.evaluate(({ app }) => app.quit())
@@ -302,15 +306,74 @@ for (const [name, typed, saved] of [
   ['Text', ' road', (folder: string) => textOf(folder, 't') === 'Salt road'],
   ['Ferry', 'Nine aboard.', (folder: string) => fileOf(folder, NOTE) === 'Left at dusk.\nNine aboard.'],
 ] as const)
-  test(`quitting the app right after the last letter in a ${name === 'Text' ? 'text' : 'Note'} saves it first (#526)`, () =>
-    withBoards(FILES, BIG, async (dm, folder, app) => {
+  for (const full of [false, true])
+    test(`quitting the app${full ? ' by the X of the DM View, in full screen,' : ''} right after the last letter in a ${name === 'Text' ? 'text' : 'Note'} saves it first (#526)`, () =>
+      withBoards(FILES, BIG, async (dm, folder, app) => {
+        const win = await opened(dm)
+        if (full) await fullScreen(win).click()
+        await type(dm, win, name, typed)
+        const ended = closed(app)
+        await (full ? app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('dm.html'))!.close()) : quit(app))
+        await ended
+        expect(saved(folder)).toBe(true)
+      }))
+
+test('what is typed stays in its card while the board goes to full screen and back and the DM View gets another size, and is in the file after a restart in the middle of it (#526, #530)', async () => {
+  const userData = mkdtempSync(join(tmpdir(), 'dnd-splitter-e2e-'))
+  await withNotes(FILES, async (folder) => {
+    await withApp(async (app, dm) => {
+      await resizeDm(app, dm, ...BIG)
+      await setFolder(dm, folder)
+      await importMap(dm)
+      // A new Project has no file until its first autosave.
+      await expect.poll(() => !!JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8')).lastProjectPath, { timeout: 10_000 }).toBe(true)
       const win = await opened(dm)
-      await type(dm, win, name, typed)
-      const ended = closed(app)
-      await quit(app)
-      await ended
-      expect(saved(folder)).toBe(true)
-    }))
+      const inSight = async () => expect.poll(async () => inside(await box(boardCard(win, 'Ferry')), await box(win.locator('.board-canvas')))).toBe(true)
+      // Its buttons end the typing, but not while the Note can't be saved.
+      const unblock = block(join(folder, NOTE))
+      await type(dm, win, 'Ferry', 'One.')
+      await fullScreen(win).click()
+      await expect(win.getByRole('button', { name: 'Leave full screen' })).toBeVisible()
+      await expect(typedText(win)).toContainText('One.')
+      await expect(title(win)).toHaveText('Typing •')
+      await inSight()
+      const goOn = async (text: string) => {
+        await typedText(win).locator('.cm-line').last().click()
+        await dm.keyboard.press('Control+End')
+        await dm.keyboard.type(text)
+      }
+      await goOn(' Two.')
+      await resizeDm(app, dm, 1280, 800)
+      await inSight()
+      await expect(typedText(win)).toBeFocused()
+      await dm.keyboard.type(' Three.')
+      await resizeDm(app, dm, ...BIG)
+      await expect(typedText(win)).toBeFocused()
+      await dm.keyboard.type(' Four.')
+      await win.getByRole('button', { name: 'Leave full screen' }).click()
+      await expect(fullScreen(win)).toBeVisible()
+      await goOn(' Five.')
+      expect(fileOf(folder, NOTE)).toBe('Left at dusk.\n')
+      unblock()
+      await fullScreen(win).click()
+      await expect(typedText(win)).toHaveCount(0)
+      await expect.poll(() => fileOf(folder, NOTE)).toBe('Left at dusk.\nOne. Two. Three. Four. Five.')
+      await type(dm, win, 'Ferry', ' Six.')
+    }, userData)
+    expect(fileOf(folder, NOTE)).toBe('Left at dusk.\nOne. Two. Three. Four. Five. Six.')
+    expect(fileOf(folder, BOARD)).toBe(FILES[BOARD])
+    await withApp(async (app, dm) => {
+      await resizeDm(app, dm, ...BIG)
+      const win = boardWindow(dm, 'Typing')
+      await expect(boardCard(win, 'Ferry')).toContainText('Six.')
+      await expect(typedText(win)).toHaveCount(0)
+      await expect(title(win)).toHaveText('Typing')
+      await type(dm, win, 'Text', ' road')
+    }, userData)
+    expect(textOf(folder, 't')).toBe('Salt road')
+  })
+  rmSync(userData, { recursive: true, force: true })
+})
 
 test('a new card keeps its text when the window closes or its board changes right after it is made (#526)', () =>
   withBoards(FILES, BIG, async (dm, folder) => {
