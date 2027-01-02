@@ -1095,6 +1095,9 @@ button.toggle.used-tick[aria-pressed='true'] { background: transparent; color: v
 .full > .floating-bar, .full > .floating-bar:active { cursor: default; }
 :is(.item-window, .vault):focus { outline: none; }
 .item-window, .vault { position: absolute; pointer-events: auto; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-window); overflow: hidden; resize: both; box-shadow: var(--shadow-window); }
+/* Unseen, over the corner that resizes it: without it a press there also holds down the arrow of the scrollbar under the corner, and what is in the window scrolls
+   away while the DM drags. As large as a scrollbar is wide at most. */
+.item-window:not(.full)::after, .vault:not(.folded)::after { content: ''; position: absolute; right: 0; bottom: 0; width: 17px; height: 17px; }
 .item-window .floating-bar { container: item-window-bar / inline-size; }
 .item-window .floating-bar button { white-space: nowrap; }
 @container item-window-bar (max-width: 339px) { .item-window .floating-bar > svg { display: none; } }
