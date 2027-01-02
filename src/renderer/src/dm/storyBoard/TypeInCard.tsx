@@ -4,7 +4,7 @@ import { useBoard } from './boardHost'
 import type { Typing } from './cardTyping'
 
 /** What belongs to the editor or its card and is drawn outside it. */
-const ITS_OWN = '.cm-tooltip, .react-flow__resize-control'
+const ITS_OWN = '.cm-tooltip, .note-table-menu, .react-flow__resize-control'
 
 /** Presses keys again that came before the editor was there: a letter is typed in it, any other goes to what has the keyboard by then. */
 // shortcut: a Ctrl+V among them pastes nothing, which no page may do by itself; read the clipboard once a DM is that quick.
@@ -28,9 +28,10 @@ export function TypeInCard({ typed: { card, loads, early } }: { typed: Typing })
   useEffect(() => {
     // Some presses don't take the keyboard along, such as one with Shift on the board. Once it is elsewhere a press is no reason to try again what could not be saved.
     const onPress = ({ target }: PointerEvent) => {
-      if (!box.current!.contains(target as Node) && !(target as Element).closest(ITS_OWN) && box.current!.contains(document.activeElement)) void typing.stop()
+      const its = (el: Element | null) => box.current!.contains(el) || !!el?.closest(ITS_OWN)
+      if (!its(target as Element) && its(document.activeElement)) void typing.stop()
     }
-    // The editor's lists, which hang outside the card, and the card's corners leave it the keyboard.
+    // The editor's lists and menu, which hang outside the card, and the card's corners leave it the keyboard.
     const keep = (e: MouseEvent) => (e.target as Element).closest(ITS_OWN) && e.preventDefault()
     window.addEventListener('pointerdown', onPress, true)
     window.addEventListener('mousedown', keep, true)
@@ -52,8 +53,8 @@ export function TypeInCard({ typed: { card, loads, early } }: { typed: Typing })
       // It listens for Shift in the whole page, which would begin a box around cards.
       onKeyDown={(e) => e.key === 'Shift' && e.stopPropagation()}
       onBlur={({ currentTarget, relatedTarget }) => {
-        // Not when the app's window goes to the back, or for a question about the text itself.
-        if (document.hasFocus() && !currentTarget.contains(relatedTarget) && !relatedTarget?.closest('[role=alertdialog]')) void typing.stop()
+        // Not when the app's window goes to the back, or for a question about the text itself or the menu of its table.
+        if (document.hasFocus() && !currentTarget.contains(relatedTarget) && !relatedTarget?.closest(`[role=alertdialog], ${ITS_OWN}`)) void typing.stop()
       }}
     >
       <NoteView

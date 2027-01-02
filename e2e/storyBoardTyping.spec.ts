@@ -472,6 +472,47 @@ test('a long Note is typed in from where its card begins; the wheel scrolls its 
     expect(fileOf(folder, 'Story/Long.md').split('\n').length).toBe(long.split('\n').length)
   }))
 
+test('a table’s right-click menu works in a card as in a Note’s window: the typing goes on, by mouse and keyboard, and a press outside both ends it (#526)', () =>
+  withBoards({ [BOARD]: canvas([noteCard('n', 'Story/Doors.md', [0, 0, 400, 300])]), 'Story/Doors.md': '| Door | Leads to |\n| --- | --- |\n| North | Cave |\n\nEnd.\n' }, BIG, async (dm, folder) => {
+    const win = await openBoard(dm, BOARD)
+    await closeVault(dm)
+    const editor = typedText(win)
+    const card = boardCard(win, 'Doors')
+    const menu = dm.getByRole('menu', { name: 'Table' })
+    const cells = card.locator('.cm-note-table td')
+    await doubleClick(dm, card)
+    await expect(editor).toBeFocused()
+
+    await cells.first().click({ button: 'right' })
+    await expect(menu).toBeVisible()
+    await expect(editor).toHaveCount(1)
+    await shot(dm, 'table-menu')
+    const [m, c] = [await box(menu), middle(await box(cells.first()))]
+    expect(Math.abs(m.x - c.x) + Math.abs(m.y - c.y)).toBeLessThan(4)
+    expect(inside(m, await windowBox(dm))).toBe(true)
+    expect(await onTopAt(menu, { x: m.x + m.width / 2, y: bottom(m) - 12 })).toBe(true)
+    await menu.getByRole('menuitem', { name: 'Insert row below' }).click()
+    await expect(menu).toHaveCount(0)
+    await expect(cells).toHaveCount(4)
+    await dm.keyboard.type('South')
+    await expect(cells.nth(2).locator('input')).toHaveValue('South')
+
+    // Esc closes only the menu.
+    await cells.first().click({ button: 'right' })
+    await expect(menu.getByRole('menuitem').first()).toBeFocused()
+    await dm.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(cells.first().locator('input')).toBeFocused()
+
+    await cells.first().click({ button: 'right' })
+    await expect(menu).toBeVisible()
+    const empty = await emptySpot(win)
+    await dm.mouse.click(empty.x, empty.y)
+    await expect(menu).toHaveCount(0)
+    await expect(editor).toHaveCount(0)
+    await expect.poll(() => fileOf(folder, 'Story/Doors.md')).toMatch(/\| North +\| Cave +\|\n\| South +\| +\|\n\nEnd\.\n$/)
+  }))
+
 test('a Note another app changes before anything is typed is followed in its card (#526)', () =>
   withBoards({ [BOARD]: canvas([noteCard('n', 'Story/Ferry.md', [0, 0, 260, 220])]), 'Story/Ferry.md': 'Left at dusk.\n' }, BIG, async (dm, folder) => {
     const win = await openBoard(dm, BOARD)
