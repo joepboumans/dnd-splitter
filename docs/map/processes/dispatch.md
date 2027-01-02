@@ -26,7 +26,7 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 
 ## Steps
 
-1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:431`).
+1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:434`).
 2. Main refuses a Send while the Table View window is hidden, and `MAIN_ONLY_COMMANDS` always: main sends those itself
    (`src/main/index.ts:391`, `:390`, `src/core/types.ts:164`).
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
@@ -37,8 +37,8 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
    `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:395`–`:397`, `:111`, `:166`).
    `arrangeWindows` comes over its own channel, `dm:arrange-windows`, with the number of the Project it is of; main drops one of an
-   earlier Project, and saves the rest without a broadcast (#401; `src/main/index.ts:405`–`:411`, `src/preload/index.ts:60`, `src/shared/api.ts:499`).
-7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:639`).
+   earlier Project, and saves the rest without a broadcast (#401; `src/main/index.ts:405`–`:411`, `src/preload/index.ts:60`, `src/shared/api.ts:502`).
+7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:650`).
 
 ## If you change this
 

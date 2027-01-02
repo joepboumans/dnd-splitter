@@ -179,7 +179,7 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Click a Story Board (Vault, Notes)', action: 'Open it in a large window, which is always kept open: its cards, the lines between them and its Frames, the whole board in view. Its Note Pin on the Map, a link to it in a Note ([[Chapter 1.canvas]], or with a ! before it) and Search all do the same. Players never see it, and a Handout leaves the links to it out. Changes made to its file in another app, such as Obsidian, show by themselves' },
       { keys: 'New Story Board (Vault, Notes)', action: 'Above the tree, or New Story Board here in the menu of a folder: type its name in the tree and press Enter, and it opens. It is a .canvas file in the Notes folder, which Obsidian opens too. Renaming, moving and deleting it go as for a Note, also while it is open' },
-      { keys: 'Drag a Note, image or Story Board from the Vault (Story Board)', action: 'Put it on the board as a card where you drop it. The same one can be on a board more than once' },
+      { keys: 'Drag from the Vault (Story Board)', action: 'Put a Note, an image or another Story Board on the board, as a card where you drop it. The same one can be there more than once' },
       { keys: 'Click / Shift+drag (Story Board)', action: 'Pick a card, which then lies on top of the others / pick every card the box you draw touches. With one card picked, the cards and lines that it is not joined to fade' },
       { keys: 'Drag a card (Story Board)', action: 'Move it, by any part of it; of several picked cards, all of them' },
       { keys: 'Drag a corner of a picked card (Story Board)', action: 'Make it larger or smaller. A low card shows only its name' },

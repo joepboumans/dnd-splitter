@@ -27,7 +27,7 @@ refuses to overwrite assets of an already published release, and publishes a dra
 
 1. `new Updates(autoUpdater, …, app.isPackaged)`: auto-download, install on quit, no prereleases
    (`src/main/index.ts:90`; `src/main/updates.ts:15`).
-2. `updates.start(settings.checkForUpdates)` at ready (`src/main/index.ts:1182`; `src/main/updates.ts:40`).
+2. `updates.start(settings.checkForUpdates)` at ready (`src/main/index.ts:1183`; `src/main/updates.ts:40`).
 3. `update-downloaded` → `readyVersion` → `sendStatus` (`src/main/updates.ts:31`).
 4. DM: `dm:check-for-updates` → `check()`; `dm:restart-to-install` → `quitAndInstall`; `dm:set-check-for-updates`
    (`src/main/index.ts:592`, `:594`, `:586`).

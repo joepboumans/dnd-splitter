@@ -23,7 +23,7 @@ test('the help opens from the Dock and with ?, and ? closes it again', () =>
     await expect(help.getByRole('row', { name: /^Open sheet .*Click a spell to read it, also one that the Combat options leave out/ })).toBeVisible()
     if (shots) await help.getByRole('row', { name: /^Open sheet / }).screenshot({ path: `${shots}/help-open-sheet.png` })
     await expect(help.getByRole('row', { name: /^T Open or close the Combat Tracker/ }).first()).toBeVisible()
-    for (const row of [/^New Story Board /, /^Drag a Note, image or Story Board from the Vault \(Story Board\) /, /^Click \/ Shift\+drag \(Story Board\) /, /^Drag a card /, /^Drag a corner of a picked card /, /^Mouse wheel \/ Ctrl\+wheel \(Story Board\) .*picked card/, /^Arrow keys \(Story Board\) /, /^Tab \/ Shift\+Tab \(Story Board\) /, /^Del \(Story Board\) .*Notes stay/, /^Ctrl\+Z \/ Ctrl\+Shift\+Z \(Story Board\) /, /^Esc \(Story Board\) /])
+    for (const row of [/^New Story Board /, /^Drag from the Vault \(Story Board\) /, /^Click \/ Shift\+drag \(Story Board\) /, /^Drag a card /, /^Drag a corner of a picked card /, /^Mouse wheel \/ Ctrl\+wheel \(Story Board\) .*picked card/, /^Arrow keys \(Story Board\) /, /^Tab \/ Shift\+Tab \(Story Board\) /, /^Del \(Story Board\) .*Notes stay/, /^Ctrl\+Z \/ Ctrl\+Shift\+Z \(Story Board\) /, /^Esc \(Story Board\) /])
       await expect(help.getByRole('row', { name: row })).toHaveCount(1)
     if (shots) {
       await help.getByRole('row', { name: /^Arrow keys \(Story Board\)/ }).scrollIntoViewIfNeeded()

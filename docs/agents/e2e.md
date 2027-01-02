@@ -86,8 +86,8 @@ The full suite is too slow for the owner's PC, which all worktrees share, so it 
   section or an editor, add a picture of it.
 - **The Settings and File pictures** are the same for File and every page of Settings, at both sizes:
   `E2E_SHOTS=<folder> npm run test:e2e:hidden -- e2e/settingsPictures.spec.ts` (half a minute). When you add a page, add a picture of it.
-- **How smoothly a Story Board moves**: `npm run test:e2e:hidden -- e2e/storyBoardSpeed.spec.ts` (half a minute) pans and zooms a made-up board of
-  200 cards with real Notes and prints a table of the time between frames. Run it when you change what draws a board, put the table in the PR,
+- **How smoothly a Story Board moves**: `npm run test:e2e:hidden -- e2e/storyBoardSpeed.spec.ts` (over a minute) pans and zooms a made-up board of
+  200 cards with real Notes, drags them and prints a table of the time between frames. Run it when you change what draws a board, put the table in the PR,
   and keep the 95th percentile under 34 ms with a graphics card. Work of others on this computer makes frames longer, so run it at a quiet moment:
   it prints how busy the processor was. `CI=1` before it draws in software, which has no limit. To look at that board yourself, `node scripts/bigBoard.mjs <empty folder>`
   writes its Notes folder.

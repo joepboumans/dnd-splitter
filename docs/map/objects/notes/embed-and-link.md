@@ -17,7 +17,7 @@ matter (`src/core/noteEmbeds.ts`, #312), and Library references (`src/core/libra
 
 Obsidian's syntax, so the same folder works in both apps. Links resolve against every path in the Notes folder;
 moving a file rewrites links to it (`rewriteLinks`), and in `.canvas` files also the cards and group backgrounds that
-point at it (`rewriteBoardPaths`, `src/core/storyBoard.ts:136`; the links in a text card follow the same rules as a Note's).
+point at it (`rewriteBoardPaths`, `src/core/storyBoard.ts:191`; the links in a text card follow the same rules as a Note's).
 Embeds nest at most `EMBED_DEPTH` (3) deep and stop on a loop.
 A link to a Library name (Stat Block, Spell, Lair Actions, Condition) opens that entry.
 A link to a [Story Board](story-board.md) must name `.canvas`, as in Obsidian, and shows without it (`shownTarget`). `![[Chapter 1.canvas]]` is that same link and not the board (`embedIsLink`),
