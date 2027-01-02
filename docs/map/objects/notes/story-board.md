@@ -11,7 +11,7 @@ description: "A `.canvas` file in the Notes folder, shown as cards, lines and Fr
 # Story Board
 
 A `.canvas` file in the Notes folder (JSON Canvas 1.0, [ADR-0042](../../../adr/0042-a-story-board-is-a-canvas-file.md)), shown in an Item window of its own.
-In the code a board's `node` is a card or a Frame (`group` in the file) and its `edge` a line. The DM arranges its cards (#525): adds, picks, moves, resizes and takes them off, and types in them (#526).
+In the code a board's `node` is a card or a Frame (`group` in the file) and its `edge` a line. The DM arranges its cards (#525): adds, picks, moves, resizes and takes them off, and types in them (#526). New cards come from a column of tools, and menus on a right-click or the Menu key (#527).
 
 ## Why this shape
 
@@ -42,6 +42,10 @@ Only the DM sees it: the core refuses to show a board's [Note Pin](note-pin.md) 
 - Typing: `CardTyping` (`src/renderer/src/dm/storyBoard/cardTyping.ts:27`), in one card at a time: `start`, `save`, `stop`, and `follow` when the board or a file changed. A card it holds that is not in the file, a new one or one another app took off, is drawn all the same.
   A text goes in the file by `typeCard` (`src/core/storyBoard.ts:166`), a Note by `BoardFiles.write`. `TypeInCard` (`src/renderer/src/dm/storyBoard/TypeInCard.tsx:25`) is the Note's own editor (`inCard`, `src/renderer/src/dm/NoteView.tsx:39`), whose lists hang in the page, as the card would cut them off; a press outside it and the keyboard going elsewhere end it.
   `typeIn` in `Board` is where it begins. Of its keys `Board` takes only Esc and a Tab that the editor has no use for. A key pressed before the editor is there, while its Note is read or the one before it is saved, is not the board's either: `hold` keeps it, and the editor gets it (`pressAgain`).
+- Tools and menus (#527): `TOOLS` (`src/renderer/src/dm/storyBoard/boardTools.tsx:26`) is the one list of tools, each a `BoardTool` of its own; `ToolColumn` and the menu of an empty spot (`SpotEntries`) are both made from it. With a tool in hand `Board` takes the click before what lies there gets it (`onClickCapture`), puts Select back and calls the tool's `use`.
+  `use` and the menus reach the board by the `BoardKit` (`src/renderer/src/dm/storyBoard/boardKit.ts:34`), one object as long as the board is open: `add` a card at a spot, `typeIn`, `typeInNew` (a New Note, with the keys pressed while it is being made), `openMenu`. What `openMenu` shows is drawn by `BoardMenu` (`src/renderer/src/dm/storyBoard/BoardMenu.tsx:11`) in the page, whole inside the DM View; it has the keyboard and gives it back.
+  `onContextMenu` in `Board` opens the two menus, by the mouse or a key; an event that another handler took (`defaultPrevented`) is left alone. `CardEntries` (`src/renderer/src/dm/storyBoard/CardMenu.tsx:12`) has what fits the cards. "Show whole Note" draws the card out of sight to see how tall it is (`src/renderer/src/dm/storyBoard/WholeCard.tsx:8`), as from afar or low its text isn't on the board.
+  A web address, asked for or pasted, goes through `wholeAddress` (`src/renderer/src/dm/storyBoard/WebPage.tsx:7`). Pasting is listened for in the page and judged by what has the keyboard, as the browser gives it to where text was last selected.
 - The window: `StoryBoardWindow` (`src/renderer/src/dm/storyBoard/StoryBoardWindow.tsx:24`), always kept open (`isBoardWindow`, `src/renderer/src/dm/itemWindowList.ts:97`), first at two
   thirds of the free area, over windows but no panel (`boardSpot`, `src/renderer/src/dm/freeSpot.ts:110`). It keeps showing the board as last read, with the DM's changes, while the file is damaged or emptied by another app (`emptied`, `src/renderer/src/dm/storyBoard/boardChanges.ts:129`), and says "Not found" when it is deleted, with the board still there while the DM types.
   A key pressed in it goes to `Board`, and on to the DM View only when `leavesBoard` lets it (`src/renderer/src/dm/storyBoard/boardKeys.ts:11`), so the Map's shortcuts stay out.
@@ -71,7 +75,7 @@ Citations: in the lines above.
 
 ## If you change this
 
-- **Hits:** `src/core/storyBoard.ts` and its test, `src/renderer/src/dm/storyBoard/`, `e2e/storyBoard.spec.ts` (what it does), `e2e/storyBoardArrange.spec.ts` (its mouse and keys), `e2e/storyBoardSaving.spec.ts` (what another app does meanwhile, and what can't be saved), `e2e/storyBoardTyping.spec.ts` and `e2e/storyBoardTypingSaved.spec.ts` (the same two for typing), `e2e/storyBoardLooks.spec.ts` (how it looks, in every Theme),
+- **Hits:** `src/core/storyBoard.ts` and its test, `src/renderer/src/dm/storyBoard/`, `e2e/storyBoard.spec.ts` (what it does), `e2e/storyBoardArrange.spec.ts` (its mouse and keys), `e2e/storyBoardSaving.spec.ts` (what another app does meanwhile, and what can't be saved), `e2e/storyBoardTyping.spec.ts` and `e2e/storyBoardTypingSaved.spec.ts` (the same two for typing), `e2e/storyBoardTools.spec.ts` and `e2e/storyBoardMenus.spec.ts` (the tool column, and the menus), `e2e/storyBoardLooks.spec.ts` (how it looks, in every Theme),
   `e2e/storyBoardPins.spec.ts` and `src/core/storyBoardPinSession.test.ts` (its pins, links and Search all, and that players never get it), `e2e/storyBoardFullScreen.spec.ts` (what it covers, the keys, Esc), `e2e/storyBoardLeft.spec.ts` (what the Project keeps of it), `e2e/storyBoardSpeed.spec.ts` when what draws it changes, `HELP_SECTIONS` in `src/renderer/src/dm/App.tsx`, `NotesStore.move`.
 - **Does not hit:** the Table View window and Send, as only the DM sees it; the Project file's format, unless what it keeps of a board changes (`BoardView`, `src/core/windowArrangement.ts`).
 

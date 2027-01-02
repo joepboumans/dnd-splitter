@@ -497,7 +497,7 @@ _Avoid_: Library link, mention
 **Story Board**:
 A file in the Notes folder on which the DM lays out the story by hand: cards with a Note, an image, a short text or a web
 page, joined by lines that can carry a text. It opens in an Item window of its own that is always kept open, and can fill
-the DM View. The DM types in a card where it lies: in its Note itself, or in the text on the card. Each change is saved at once, and the board has an Undo of its own until its window closes;
+the DM View. Cards come from the tool column at its left, from its right-click menu, or dragged from the Vault. The DM types in a card where it lies: in its Note itself, or in the text on the card. Each change is saved at once, and the board has an Undo of its own until its window closes;
 what is typed in a Note is not in it. Only the DM sees it; a Note Pin can pin it to a Map.
 _Avoid_: Mind map (a Map is a battlemap), canvas, graph, whiteboard
 
