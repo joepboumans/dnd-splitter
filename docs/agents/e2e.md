@@ -128,12 +128,15 @@ A busy computer takes seconds over what takes milliseconds alone, so wait for th
 - **What players see**: `followSends` gives a wait for the last Send to arrive and its reveal, glides and fades to end.
 - **A window of another size**: `resizeDm` also waits until the DM View's panels are in place. Its page has the new width a moment before
   the frame that moves them, and a box measured in between is of a page nobody sees.
-- **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window with
-  its first model.
+- **A window that is up**: `withApp` and `windowFor` give the DM View with its Map's canvas, and the Table View window once players
+  see it, with what was Sent (#514).
 - **An animation**: move the clock it follows instead of waiting it out, with `growthClock`, `textureClock`, `mistClock` and
   `ringClock` (Concentration rings) in `e2e/clocks.ts`, or `markersFullSize` for Effect Markers that need not grow in; keep a real
   wait where a test is about nothing happening.
 - **Text and Wounds on Tokens** are drawn for their size a moment after the last zoom or move: `tokensSharp` in `e2e/electronApp.ts`.
+- **An answer from main that got lost**: "Resulting promise was garbage collected" comes when main clears its memory in the middle of a long stretch of
+  work, as with large pictures of a window (90 answers lost in 91 such stretches). Have main do such work in short parts, with `setImmediate` between them,
+  and ask what may be asked twice through `ask` (`e2e/electronApp.ts`).
 - **Pixels on both screens**: assert both on one reading. A reading is the slowest step, the more so the further apart
   its points are, as `pixelsAt` takes a picture of only the part they are in (#470).
 
@@ -151,6 +154,10 @@ Any other failure is real.
   v1.5.0 and 6 of 16 after #502: always 52 pixels at 1300×700 that change after the first picture, cause unknown
 - `frameLimit.spec.ts`: "the first picture of the DM View at a new size is right…, at 100%", once in the PR pipeline (#507): the page was still
   520 px off the window's width 5 seconds after the window was unmaximized; cause unknown
+- `turnOrderStrip.spec.ts`: "the cards lie on the pixels of the screen…, at 150%", on Windows with 4 apps at once 16 of 36 runs before #514
+  and 21 of 36 after: always at its first step, "5 cards on the left edge". It may look before the Strip has moved to that edge; not checked
+- `tableViewAppears.spec.ts`: "the Table View window appears Fullscreen with its Map and Fog on it…", once on Windows with 4 apps at once (#518): the app
+  hung until the test's 60 seconds were over. 42 other runs of it passed, and 34 of 34 before #518; cause unknown
 - `motion.spec.ts`: "what opens inside a panel, a dialog or a window opens in 180 ms…", once in the PR pipeline, whose
   drawing is slow (#469)
 - `appIcon.spec.ts`: "the tray icon and its Show DM View bring the DM View back…" (the DM View came back without the focus) and

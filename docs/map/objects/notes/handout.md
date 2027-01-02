@@ -2,7 +2,7 @@
 type: object
 cluster: notes
 universe: live
-status: verified: 2026-12-21 2ef0fcd
+status: verified: 2027-01-02 da906386
 title: Handout
 entity: src/core/session/handouts.ts
 description: "A Note Pin's card shown to players through Send (#319)."
@@ -30,7 +30,7 @@ changes; the Note's path and Show HP and AC never reach players.
   `src/renderer/src/dm/HandoutOutline.tsx` and `handoutContent.ts`.
 
 Citations: `src/core/session/handouts.ts:8`, `:17`, `:24`, `:80`, `:93`, `:102`; `src/core/session/state.ts:261`, `:268`;
-`src/core/types.ts:157`, `:984`; `src/renderer/src/dm/HandoutOutline.tsx:46`.
+`src/core/types.ts:157`, `:998`; `src/renderer/src/dm/HandoutOutline.tsx:46`.
 
 ## Connected to
 

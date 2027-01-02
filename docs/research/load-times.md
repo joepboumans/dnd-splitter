@@ -1,7 +1,8 @@
 # Load times and drawing: measurements
 
 Measured on 2026-12-29 at `b157198a` (v1.4.0), on the owner's laptop. The drawing half is built (#495, ADR-0040). What to do about
-loading, with the open questions, is in #500. Dragging a Token and a turning Concentration ring (#502) were measured on another
+loading is in #509, and #508 has what was put off: keeping decoded Maps, and a faster autosave. To measure the start again:
+[the command](#measuring-the-start). Dragging a Token and a turning Concentration ring (#502) were measured on another
 computer: see [their own part](#a-moving-token-and-a-turning-concentration-ring-502).
 
 ## The slow laptop: drawing without need (fixed in #495)
@@ -93,6 +94,83 @@ goes, with one window drawing at a time; "apart" is 8 Squares or more from each 
   its drifting Fog, drawn with every frame, is nearly all of it. Without a ring it takes 12 to 15 ms longer than before, by those 20 draw calls.
 - Not measured: the laptop. #502 asks for a p95 of at least 55 fps there for both kinds of drag; F7 shows it.
 
+## Builds and `npm run dev` (#512)
+
+Measured on 2027-01-01 on a Windows PC (Ryzen 7 5800X), not on the laptop: `2a6561d4` against the same with #512. Before and after took
+turns, with no other build or test running; a round in which one did run was thrown away whole. Median, and the range:
+
+| | Rounds | Before | After |
+|---|---|---|---|
+| A whole build | 6 | 11.35 s (11.0 to 12.4) | 7.08 s (6.7 to 7.3) |
+| `npm run dev`, until the DM View shows | 6 | 4.97 s (4.9 to 5.0) | 4.65 s (4.6 to 4.7) |
+| The same with Vite's cache empty, as after an install | 5 | 5.67 s (5.65 to 5.7) | 5.68 s (5.6 to 5.7) |
+
+`npm run dev` was timed with an empty Project, npm's own start included.
+
+- **The unused icons are out of the build.** It read 7884 modules to show 103 icons. An import from the main file of an icon package reads
+  every icon in it, also when only its `IconContext` is used, and the unused ones are dropped at the very end. Without Phosphor's 3547 are
+  left, and 1348 without Lucide's as well. Phosphor's imports stay as they were: `onlyUsedIcons` in
+  `electron.vite.config.ts` points each to the icon's own file. The two Lucide icons are imported from theirs.
+- **The app is the same.** The built DM View has the same 101 Phosphor icons with the same drawings as before, and the same number of
+  lines. Only the order and the names the bundler makes up differ.
+- **`npm run dev` prepares the DM View's modules while Electron starts** (`prepareDmView`). Vite's own setting for it, `server.warmup`,
+  was as quick with a filled cache, but made a start with an empty one 0.3 s slower (5.63 → 5.96 s, each of 4 rounds). It begins while Vite
+  still searches the code for packages to bundle, and both need the same thread: that search took 2.5 to 2.9 s instead of 0.6 to 0.7. So now it waits
+  for the search to end. The cache is also empty after a start from another worktree with the same `node_modules`, as they share it.
+- **Hot reload is as quick as before**: a stylesheet shows after about 50 ms, a component after 140 to 230.
+- Tried and left out: preparing every file of the DM View by name, not just the first, which was slower than that in each of 6 rounds
+  (an earlier run, in which other work may have run beside it).
+
+## Show until the Table View window is visible (#514)
+
+Measured on 2027-01-01 on the same Windows PC, `5c0a0e2b` against the same with #514: a Sent Map of 5504×3072 (17 MB), old and new in turn, 4 starts of
+each with 3 Shows Windowed (1280×720) and 3 Fullscreen (2560×1440). Median, and the range, in ms:
+
+| | | Before | After |
+|---|---|---|---|
+| Windowed | the window is visible | 125 (120 to 135), black | 493 (443 to 590), with its Map |
+| | its Map is on it | 430 (400 to 474) | the same moment |
+| Fullscreen | the window is visible | 129 (114 to 166), black | 561 (469 to 584), with its Map |
+| | its Map is on it | 450 (413 to 538) | the same moment |
+
+- So players see the Map 60 to 110 ms later than before, and nothing before it. About 40 to 50 ms of that is the picture being handed over.
+- **An invisible window gets one frame a second**, after its first few. Waiting for two of them took 1.1 to 1.9 s, and `backgroundThrottling: false` did not
+  help. Taking a picture (`capturePage`) has the page begin a frame at once, but that picture is the one of before, 8 of 8 times on Windows and Linux. So main
+  takes them until the page begins its third frame: 20 to 49 ms, and the new picture 9 of 9 times (`handOver` in `src/main/tableViewWindow.ts`).
+
+## A Sent Map replaces another (#516)
+
+Measured on 2027-01-01 on the same Windows PC, `7012e4ee` against the same with #516: a Map of 5504×3072 (17 MB) Sent while a small one is on the table,
+old and new in turn, 3 starts of each with 4 Sends. From the Send until players see it: median, and the range, in ms:
+
+| | Before | After |
+|---|---|---|
+| the old Map goes | 35 (32 to 37) | 267 (256 to 311) |
+| the new Map is there | 266 (256 to 294) | the same moment |
+| no Map in between, only the Backdrop with the new Fog and Tokens | 233 (221 to 258) | 0 |
+
+So the new Map comes just as soon, and players keep the old one until then.
+
+## The open Map is loaded ahead (#517)
+
+Measured on 2027-01-01 on the same Windows PC, which has a graphics card, `cdce10fc` against the same with #515 and #517: a Map of 5504×3072 (17 MB) opened
+while a small one is on the table, and Sent 1.1 s later. Old and new in turn, 2 starts of each with 5 Sends, with the PC in light use beside it
+(under a fifth of the processor). Median, and the range, in ms:
+
+| | Before | After |
+|---|---|---|
+| From the Send until players see the Map | 275 (224 to 434) | 21.5 (15 to 36) |
+| From opening it until the DM View has it | 294 (242 to 437) | 288 (242 to 446) |
+| The longest time without a new picture on the table while it loads | 71 (57 to 142) | 69 (57 to 110) |
+
+- **The image goes to graphics memory ahead too.** Loaded ahead but handed over only in the frame that draws it, the Send took 57 ms (51 to 68) instead of 18
+  (16 to 28), one start of each.
+- **The DM View goes first.** Without the wait of 0.3 s both windows loaded the image at once, and the DM View had it after 335 ms instead of 270.
+- **Memory**, with one-colour Maps of the same size, for the whole app: with another Map open than the shown one, the graphics card holds 731 MB instead of 637, so
+  94 MB more, and the Table View window's own memory is 178 MB instead of 112. After opening 12 more Maps in a row it is the same (710 to 719 MB, and 179 to 182),
+  and once that Map is Sent it is back at 638 MB and 118.
+- A freed image is closed as well. Before, the one of the Map that left the table stayed until the browser cleaned up: 181 MB instead of 118 after that Send.
+
 ## Summary
 
 The app itself starts in about 1.4 s, even with a 19 MB Map. The long waits come from **how it is started**: every way the
@@ -113,11 +191,48 @@ every time**, and a full save that **freezes the main process** shortly after ea
 | Showing the Table View window, until its Map shows | 600 to 650 ms, each time |
 | Autosave, main process frozen | 52 ms with one 19 MB Map, about 205 ms with four |
 
+## Measuring the start
+
+```sh
+npm run measure:start                                        # npm start and npm run dev, 5 starts each
+npm run measure:start -- start dev ~/DnD-Splitter.AppImage   # with an AppImage too (on Linux), or more than one
+npm run measure:start -- start --starts 15                   # only npm start, 15 times
+```
+
+It starts the app in each way in turn and prints the median and the spread of the time from the start command, `npm` included, until the DM
+View has drawn the first frame with every Map Piece of the open Map in it. A second later the app shows the Table View window by itself, and a second table
+has the time from that Show until the window is visible, which is when it has its Map (#514). If nothing was Sent yet, Show is not timed. Close the app and heavy programs first, and leave the computer alone:
+the app's windows come and go. `--hidden` starts it on a screen nobody sees, as the e2e tests do.
+
+- **It uses a copy of your last Project**, Library, settings and Notes folder, in a temporary folder that is gone afterwards. Your own files are
+  only read. In the copy the check for updates is off, so an AppImage can't replace itself; what that check costs is not in the time.
+- **A first start of each way is not counted.** It builds what has to be built, and fills Electron's caches, as they are for a DM who started the app
+  before. `npm run dev` leaves its own files in the build folder, so each `npm start` after it gets such a first start again: the time is that
+  of an `npm start` with nothing to build.
+- **A start that crashes, or takes over a minute,** is shown with what the app said and not counted.
+- The app tells the times itself, in the file that `DND_SPLITTER_TIMES` names, and only when that is set. So an AppImage of version 1.5.0 or older can't
+  be measured.
+
+### On the owner's laptop (#509)
+
+Measured by the owner on 2027-01-02 at `bbd0701b` on the Ubuntu laptop below, with a 19 MB Project (a Map of 5504×3072). Median, and the range:
+
+| | Until the Map shows | From Show until the Table View window is visible |
+|---|---|---|
+| `npm start`, nothing changed (5 starts) | 1.53 s (1.50 to 1.91) | 0.64 s (0.62 to 0.79) |
+| `npm run dev` (4 of 5 starts) | 4.37 s (4.04 to 4.48) | 0.80 s (0.76 to 1.08) |
+
+- The 4.2 s of `npm run dev` above left out npm's own start, which is in these times. npm took some 0.4 s on a Windows PC's WSL; on the laptop
+  it was not measured.
+- **The fifth `npm run dev` never drew its Map.** A crash that looks the same was found in WSL, in 19 of 31 starts: React mounts the DM View twice in
+  development, and the first view's Pixi, when it started after the second's, emptied the pools both share as it was destroyed. Since #513
+  the second view draws soon enough for that to matter. A build mounts the view once, so `npm start` and the released app can't have it.
+
 ## How it was measured
 
 - Ubuntu laptop (i7-11800H, Intel UHD graphics, NVMe), on a hidden 1920×1080 GNOME session drawing on the real GPU.
 - A real Project with one 5504×3072 PNG of 19 MB; the same Map four times with 20 Tokens (76 MB); a Project of 0.9 MB.
-- Timestamps logged from a scratch copy, from launch to the first frame with the Map's image in it. Medians of 3 to 5
+- Before there was a command for it: timestamps logged from a scratch copy, from launch to the first frame with the Map's image in it. Medians of 3 to 5
   starts, but one for `npm start` and for the first `npm run dev`. In-app times are 1 to 4 readings each.
 - `npm run dev` was timed from `electron-vite`, without npm's own start.
 - Apart from the cold-disk row, files were already in memory. Not measured: Windows, WSL (but for the
@@ -139,7 +254,7 @@ An empty Project gets its first model at 797 ms, so the Map image is about 560 m
 
 ## Causes
 
-1. **`npm start` always builds.** `electron-vite preview` builds first unless given `--skipBuild`.
+1. **`npm start` always builds** (until #511). `electron-vite preview` builds first unless given `--skipBuild`.
 2. **The AppImage reads everything through a compressed file system.** The same files unpacked start in 1.4 s.
 3. **The Map image waits for everything else, then loads twice.** `MapView.init` must finish before `api.ready()`
    (`App.tsx`), and only the model that follows asks for the image. `MapPieceLayer` fetches it to draw and

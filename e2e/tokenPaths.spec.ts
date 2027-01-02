@@ -157,7 +157,7 @@ async function filmed(player: Page, colours: string[]) {
         while (!film.stop) {
           drew = false
           // Just after the Map was drawn, so its canvas still holds that frame.
-          await window.__mapDrawn!()
+          await window.__changesDrawn!()
           // With only the mist moving not every tick draws one, and then the canvas is empty.
           if (!drew) continue
           context.drawImage(canvas, 0, 0)
@@ -193,7 +193,7 @@ async function filmed(player: Page, colours: string[]) {
     async stop(name: string, after = 3): Promise<Frame[]> {
       const frames = await player.evaluate(async (after) => {
         const { film, filming } = window as unknown as { film: { frames: Frame[]; stop: boolean }; filming: Promise<void> }
-        for (let n = 0; n < after; n++) await window.__mapDrawn!()
+        for (let n = 0; n < after; n++) await window.__changesDrawn!()
         film.stop = true
         await filming
         return film.frames

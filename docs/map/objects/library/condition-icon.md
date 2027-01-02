@@ -2,7 +2,7 @@
 type: object
 cluster: library
 universe: live
-status: verified: 2026-12-31 f416078
+status: verified: 2027-01-02 da906386
 title: Condition Icon
 entity: src/main/libraryStore.ts
 description: "The picture drawn for a Condition; uploads kept with the Library (ADR-0032)."
@@ -32,7 +32,7 @@ one, this computer's Library wins (`iconOf`). Unused images are deleted from the
   `fiveEIcons` plus files in the Project.
 
 Citations: `src/core/conditions.ts:31`, `:106`, `:109`, `:114`, `:119`; `src/main/libraryStore.ts:482`, `:492`, `:509`;
-`src/core/session/index.ts:313`, `:314`, `:702`, `:713`, `:755`; `src/core/session/state.ts:316`; `src/renderer/src/render/conditionIcons.ts:20`, `:88`;
+`src/core/session/index.ts:315`, `:316`, `:704`, `:715`, `:757`; `src/core/session/state.ts:316`; `src/renderer/src/render/conditionIcons.ts:20`, `:88`;
 `src/renderer/src/render/tokens.ts:523`, `:566`, `:610`; `src/renderer/src/render/tokenText.ts:55`.
 
 ## Connected to

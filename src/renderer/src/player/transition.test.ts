@@ -3,7 +3,7 @@ import { DEFAULT_FOG_EDGE } from '../../../core/fogEdge'
 import { Session } from '../../../core/session'
 import { fakePng } from '../../../core/testing'
 import type { EffectMarkerView, TableViewWindowModel, PlayerTokenView, Point } from '../../../core/types'
-import { MarkerFades, snapsOnReceive, TokenGlides, TableViewRectTransition } from './transition'
+import { MarkerFades, snapsOnReceive, TokenGlides, TableViewRectTransition, whileMapLoads } from './transition'
 
 function marker(id: string, label = ''): EffectMarkerView {
   return { id, kind: 'sphere', origin: { x: 0, y: 0 }, sizeFt: 20, widthFt: 5, rotation: 0, colour: '#ff0000', label, hiddenFromPlayers: false, radiusPx: 100, outline: [] }
@@ -459,5 +459,75 @@ describe('Sends the DM makes, as players see them', () => {
       expect(glides.running).toBe(false)
       expect(where()).toEqual(from === west ? undefined : from)
     }
+  })
+})
+
+describe('what players see while the images of a Sent Map load (#516)', () => {
+  const goblin = { id: 'goblin', name: 'Goblin', size: 'small' as const, ac: 15, hp: 7, speed: '30 ft.' }
+
+  /** A Map of 100 px Squares that players see all of, with two Tokens in Combat, Sent. */
+  function table() {
+    const session = new Session()
+    session.dispatch({ type: 'importImageMap', bytes: fakePng(2000, 2000), name: 'Crypt' })
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 100, offsetX: 0, offsetY: 0 } })
+    const area = session.dispatch({ type: 'addArea', name: 'Hall', shapes: [{ kind: 'rectangle', from: { x: 0, y: 0 }, to: { x: 2000, y: 2000 } }] }).createdId!
+    session.dispatch({ type: 'setRevealed', areaIds: [area], revealed: true })
+    const [first, second] = [150, 550].map((x) => session.dispatch({ type: 'addToken', statBlock: goblin, at: { x, y: 150 } }).createdId!)
+    session.dispatch({ type: 'startCombat', initiatives: { [first]: 20, [second]: 10 } })
+    session.dispatch({ type: 'send' })
+    const shown = session.playerModel()!
+    return { session, area, first, second, shown, next: () => session.playerModel()! }
+  }
+  /** What is Sent and not live, of a model. */
+  const sent = ({ map, areas, clearings, fogEdge, tableViewRect, calibration, backdropColour, gridOverlay, handouts, tokens, passingTokens }: TableViewWindowModel) =>
+    ({ map, areas, clearings, fogEdge, tableViewRect, calibration, backdropColour, gridOverlay, handouts, tokens: tokens.map(({ marks: _marks, ...t }) => t), passingTokens })
+  const active = (model: TableViewWindowModel) => model.tokens.filter((t) => t.marks?.active).map((t) => t.id)
+
+  it('is the old Map as it was Sent, with Combat and Effect Markers as they are now, when it only gets another Map Piece', () => {
+    const { session, area, first, second, shown, next } = table()
+    session.dispatch({ type: 'addMapPiece', bytes: fakePng(500, 500), format: 'image', name: 'Cellar' })
+    session.dispatch({ type: 'setRevealed', areaIds: [area], revealed: false })
+    session.dispatch({ type: 'addArea', name: 'Cellar', shapes: [{ kind: 'rectangle', from: { x: 500, y: 0 }, to: { x: 2500, y: 500 } }] })
+    session.dispatch({ type: 'moveToken', tokenId: second, to: { x: 950, y: 150 } })
+    session.dispatch({ type: 'send' })
+    expect(active(whileMapLoads(shown, next()))).toEqual([first])
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 500, y: 500 }, sizeFt: 20 } })
+    session.dispatch({ type: 'nextTurn' })
+
+    const now = whileMapLoads(shown, next())
+    expect(sent(now)).toEqual(sent(shown))
+    expect(now.combat).toEqual(next().combat)
+    expect(now.combat!.combatants.map((c) => c.active)).toEqual([false, true])
+    expect(now.effectMarkers.map((m) => m.origin)).toEqual([{ x: 500, y: 500 }])
+  })
+
+  it('puts nothing of another Map on the old one, and still goes on with Combat and the settings of the Table Display', () => {
+    const { session, shown, next } = table()
+    session.dispatch({ type: 'addMap', bytes: fakePng(1000, 1000), name: 'Tower' })
+    session.dispatch({ type: 'setCalibration', calibration: { pixelsPerSquare: 50, offsetX: 0, offsetY: 0 } })
+    session.dispatch({ type: 'addEffectMarker', marker: { kind: 'sphere', origin: { x: 500, y: 500 }, sizeFt: 20 } })
+    session.dispatch({ type: 'send' })
+    session.dispatch({ type: 'nextTurn' })
+    session.dispatch({ type: 'setDisplay', stripEdge: 'top', widthPx: 1280, heightPx: 720 })
+
+    const now = whileMapLoads(shown, next())
+    expect(sent(now)).toEqual(sent(shown))
+    expect(now.effectMarkers).toEqual([])
+    expect(now.combat).toEqual(next().combat)
+    expect(now.display).toMatchObject({ stripEdge: 'top', widthPx: 1280, heightPx: 720, squarePx: next().display.squarePx })
+    // A Square of 100 Map pixels is as large on the table as one of 50.
+    expect(now.display.scale).toBeCloseTo(next().display.scale / 2)
+  })
+
+  it('leaves Wounds out of Combat for when the Map shows, as those wait for a Send too', () => {
+    const { session, first, shown, next } = table()
+    session.dispatch({ type: 'endCombat' })
+    const calm = next()
+    expect(active(whileMapLoads(shown, calm))).toEqual([])
+    session.dispatch({ type: 'addMapPiece', bytes: fakePng(500, 500), format: 'image', name: 'Cellar' })
+    session.dispatch({ type: 'changeHp', tokenId: first, delta: -6 })
+    session.dispatch({ type: 'send' })
+    expect(next().tokens.find((t) => t.id === first)!.marks?.health).toBeTruthy()
+    expect(whileMapLoads(calm, next()).tokens).toEqual(calm.tokens)
   })
 })

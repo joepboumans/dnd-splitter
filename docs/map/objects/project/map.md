@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-21 c37dbe8
+status: verified: 2027-01-02 da906386
 title: Map
 entity: src/core/session/state.ts
 description: "One battle map in a Project; Open Map vs Shown Map."
@@ -26,7 +26,7 @@ Each Map's id is a content hash of its first image, made unique within the Proje
 - Session: `openMapId` and `shownMapId`; a deleted Shown Map stays visible to players until the next Send.
 - Importing into a Project that has Maps becomes `addMap`.
 
-Citations: `src/core/session/state.ts:152`, `:298`; `src/core/session/index.ts:279`, `:280`, `:426`, `:1500`;
+Citations: `src/core/session/state.ts:152`, `:298`; `src/core/session/index.ts:282`, `:428`, `:1507`;
 `src/core/contentId.ts:12`.
 
 ## Connected to
@@ -40,10 +40,10 @@ Citations: `src/core/session/state.ts:152`, `:298`; `src/core/session/index.ts:2
 
 ## If you change this
 
-- **Hits:** every area file in `src/core/session/`, `SentState` if players see it, Revert (`src/core/session/index.ts:481`),
+- **Hits:** every area file in `src/core/session/`, `SentState` if players see it, Revert (`src/core/session/index.ts:483`),
   [Project file](project-file.md), the Map tabs (`src/renderer/src/dm/MapTabs.tsx`).
 - **Does not hit:** Combat's own rules, which are Project-wide. Removing a Map does drop the Combatants of its Tokens
-  (`dropCombatantsWithoutTokens`, `src/core/session/index.ts:926`).
+  (`dropCombatantsWithoutTokens`, `src/core/session/index.ts:933`).
 
 ## Surfaces
 

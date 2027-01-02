@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-27 acf6860
+status: verified: 2027-01-02 da906386
 title: Grid and Calibration
 entity: src/core/grid.ts
 description: "Squares, Off-Grid and how a Map is calibrated to them."
@@ -28,7 +28,7 @@ the DM View's drag previews both use it, so what the DM sees mid-drag is what Se
 - Default: 70 px per Square.
 
 Citations: `src/core/types.ts:31`; `src/core/grid.ts:8`, `:11`, `:19`, `:26`, `:31`, `:41`; `src/core/mapSize.ts:12`;
-`src/core/session/index.ts:103`.
+`src/core/session/index.ts:105`.
 
 ## Connected to
 

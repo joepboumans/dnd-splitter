@@ -1,8 +1,7 @@
 /// <reference types="electron-vite/node" />
 import { join, basename, dirname, extname, sep } from 'node:path'
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
-import { autoUpdater } from 'electron-updater'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell, type Display } from 'electron'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell } from 'electron'
 import { MAIN_ONLY_COMMANDS, Session, UNSAVED_COMMANDS, usableResolution, type Command } from '../core'
 import {
   IPC,
@@ -38,12 +37,14 @@ import { usablePanelWidths, type ResizablePanel } from '../shared/panelWidths'
 import { currentTheme, readThemeFile, themeFile, usableAppearance, type Theme } from '../shared/theme'
 import { trayIcon, windowIcon } from './appIcon'
 import { importSheetFile, sheetChanged, storedPdfPath } from './characterSheetFiles'
-import { decideTableDisplay, physicalResolution, tableScaleResolution } from './displays'
+import { physicalResolution, tableScaleResolution } from './displays'
 import { identifyDisplays } from './identify'
 import { editLibrary, ensureLibraryFolder, LibraryStore, readImageSource, readMarkerTextureSource, readPickedFile } from './libraryStore'
 import { NotesStore } from './notesStore'
 import { importNotionExport, NotPutBackError, type NotionImportStep } from './notionImport'
+import { loadPage, webPreferences } from './page'
 import { SheetSpellAsking } from './sheetSpellAsking'
+import { TableViewWindow } from './tableViewWindow'
 import { openTray } from './tray'
 import { Updates } from './updates'
 import { Autosaver, readFileIfExists, readSettings, writeFileAtomic, writeSettings, type Settings } from './projectStore'
@@ -52,7 +53,19 @@ if (process.env.DND_SPLITTER_USER_DATA) app.setPath('userData', process.env.DND_
 // The id the installer gives the shortcut, so a running window groups with it when it is pinned to the taskbar.
 if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(build.appId)
 
+/** Adds to the file `npm run measure:start` names when the app got somewhere (#510). Without that variable the app says nothing of it. */
+function reportTime(event: 'started' | 'map-drawn' | 'show' | 'table-view-visible', at = Date.now()) {
+  if (process.env.DND_SPLITTER_TIMES) appendFileSync(process.env.DND_SPLITTER_TIMES, `${JSON.stringify({ event, at, pid: process.pid })}\n`)
+}
+reportTime('started')
+// On the hidden screen (`--hidden`) Windows takes the window for covered, and a covered window draws no Map.
+if (process.env.DND_SPLITTER_TIMES) app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
+
 const AUTOSAVE_DELAY_MS = 800
+/** How long after the Map is drawn an app that is measured shows the Table View window, as a DM does: once the start is over. */
+const MEASURED_SHOW_DELAY_MS = 1000
+/** How long after the DM View's page is there the check for updates starts: loading the updater holds main up while the Map loads (#513). */
+const UPDATE_CHECK_DELAY_MS = 3000
 
 let session = new Session()
 /** Counts the Projects opened, for the DM View to know the one it draws from the one before. */
@@ -63,12 +76,13 @@ let recoveryFile: string | null = null
 let lastError: string | null = null
 let settings: Settings
 let dmWindow: BrowserWindow | null = null
-let tableViewWindow: BrowserWindow | null = null
-let tableDisplayId: number | null = null
-let needsDisplayPick = false
-/** False while the Table View window is Hidden: at startup, so prep happens out of the players' sight, and after the DM hides it. */
-let tableViewWindowShown = false
 let quitting = false
+const tableViewWindow = new TableViewWindow({
+  quitting: () => quitting,
+  pickedDisplayId: () => settings.playerDisplayId,
+  changed: tableDisplayChanged,
+  appeared: () => reportTime('table-view-visible'),
+})
 
 const userDataFile = (name: string) => join(app.getPath('userData'), name)
 const unsavedDir = () => userDataFile('unsaved')
@@ -86,7 +100,7 @@ function savePath(): string {
 }
 const settingsPath = () => userDataFile('settings.json')
 
-const updates = new Updates(autoUpdater, () => sendStatus(), console.error, app.getVersion(), app.isPackaged)
+const updates = new Updates(async () => (await import('electron-updater')).default.autoUpdater, () => sendStatus(), console.error, app.getVersion(), app.isPackaged)
 
 const autosaver = new Autosaver(() => saveNow(), AUTOSAVE_DELAY_MS)
 
@@ -108,23 +122,23 @@ function rememberProject(path: string) {
 // ---------------------------------------------------------------- sync to windows
 
 function broadcast() {
-  if (dmWindow && !dmWindow.isDestroyed()) {
-    dmWindow.webContents.send(IPC.dmModel, session.dmModel(), openedProjects)
-  }
+  // The status goes along, so the DM View draws both at once: after Show and Send a frame between them had Show Table View in the Send box.
+  if (dmWindow && !dmWindow.isDestroyed()) dmWindow.webContents.send(IPC.dmModel, session.dmModel(), openedProjects, status())
   sendPlayerModel()
-  sendStatus()
   sheetSpells.follow()
 }
 
-function sendPlayerModel() {
-  if (tableViewWindow && !tableViewWindow.isDestroyed()) {
-    tableViewWindow.webContents.send(IPC.playerModel, session.playerModel(), settings.animations)
-  }
+/** `dragging`: only what follows the DM's pointer changed. */
+function sendPlayerModel({ dragging = false } = {}) {
+  if (!tableViewWindow.shown) return
+  // Before the model, so that an image both name is not freed in between.
+  if (!dragging) tableViewWindow.send(IPC.loadAhead, session.openMapImages())
+  tableViewWindow.sendModel(session.playerModel(), settings.animations, { dragging })
 }
 
 /** The Table View window's own channel for the Theme (#422): never part of the Project or of what is Sent. */
 function sendTheme() {
-  if (tableViewWindow && !tableViewWindow.isDestroyed()) tableViewWindow.webContents.send(IPC.theme, currentTheme(settings.appearance))
+  tableViewWindow.send(IPC.theme, currentTheme(settings.appearance))
 }
 
 /** Every monitor numbered and named by position (see nameDisplays), in number order. */
@@ -143,9 +157,9 @@ function status(): AppStatus {
       const { widthPx, heightPx } = physicalResolution(display)
       return { id, number, name, width: widthPx, height: heightPx, dmView: id === dmDisplayId }
     }),
-    tableDisplayId,
-    needsDisplayPick,
-    tableViewWindowShown,
+    tableDisplayId: tableViewWindow.displayId,
+    needsDisplayPick: tableViewWindow.needsDisplayPick,
+    tableViewWindowShown: tableViewWindow.shown,
     detectedResolution: detectedResolution(),
     resolutionOverride: settings.resolutionOverride,
     diagonalUnit: settings.diagonalUnit,
@@ -198,13 +212,6 @@ function sampleProject(): Session {
 
 // ---------------------------------------------------------------- windows
 
-function loadPage(win: BrowserWindow, page: 'dm' | 'player') {
-  if (process.env.ELECTRON_RENDERER_URL) win.loadURL(`${process.env.ELECTRON_RENDERER_URL}/${page}.html`)
-  else win.loadFile(join(__dirname, `../renderer/${page}.html`))
-}
-
-const webPreferences = () => ({ preload: join(__dirname, '../preload/index.js'), sandbox: true, contextIsolation: true })
-
 function createDmWindow() {
   dmWindow = new BrowserWindow({
     width: 1400,
@@ -241,79 +248,9 @@ function showDmView() {
   dmWindow?.focus()
 }
 
-/** Closes the Table View window without treating it as the DM hiding it. */
-function destroyTableViewWindow() {
-  const win = tableViewWindow
-  tableViewWindow = null
-  if (win && !win.isDestroyed()) {
-    win.removeAllListeners('close')
-    win.removeAllListeners('closed')
-    win.destroy()
-  }
-}
-
-/** Opens the Table View window fullscreen on `display`, or as a normal window when there is none. */
-function openTableViewWindow(display: Display | null) {
-  destroyTableViewWindow()
-  tableDisplayId = display?.id ?? null
-  const bounds = display?.bounds ?? { width: 1280, height: 720 }
-  const win = new BrowserWindow({
-    ...bounds,
-    title: 'DnD Splitter — Table View',
-    icon: windowIcon,
-    backgroundColor: '#000000',
-    frame: !display,
-    fullscreen: !!display,
-    autoHideMenuBar: true,
-    show: false,
-    webPreferences: webPreferences(),
-  })
-  // Wayland never paints a window that is not on screen, so there `ready-to-show` never fires (#27); the page
-  // having loaded is the fallback. The black background covers the moment before the first frame.
-  let shown = false
-  const showOnce = () => {
-    if (shown || win.isDestroyed()) return
-    shown = true
-    // Fullscreen appears without taking the keyboard from the DM View; the DM clicks it to press Escape on it.
-    if (display) win.showInactive()
-    else win.show()
-  }
-  win.once('ready-to-show', showOnce)
-  win.webContents.once('did-finish-load', showOnce)
-  if (display) {
-    // Fullscreen on the Table Display, players never close it; the DM hides it from the DM View.
-    win.on('close', (event) => {
-      if (!quitting) event.preventDefault()
-    })
-    dropToWindowedOnEscape(win)
-  }
-  // A Windowed Table View window is a normal window: its X hides the Table View window.
-  win.on('closed', () => {
-    if (tableViewWindow !== win) return
-    tableViewWindow = null
-    if (!quitting) markTableViewWindowHidden()
-  })
-  tableViewWindow = win
-  loadPage(win, 'player')
-  syncDisplayResolution()
-}
-
-/** Escape on a Fullscreen Table View window drops it to Windowed; the Table Display dropdown puts it back. */
-function dropToWindowedOnEscape(win: BrowserWindow) {
-  win.webContents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || input.key !== 'Escape') return
-    event.preventDefault()
-    // Reopening destroys this window, so wait until its input event has finished.
-    setImmediate(() => {
-      if (tableViewWindow === win) openTableViewWindow(null)
-      broadcast()
-    })
-  })
-}
-
 /** The Table Display's real panel resolution, or null when Windowed. */
 function detectedResolution() {
-  const display = screen.getAllDisplays().find((d) => d.id === tableDisplayId)
+  const display = screen.getAllDisplays().find((d) => d.id === tableViewWindow.displayId)
   return display ? physicalResolution(display) : null
 }
 
@@ -331,43 +268,15 @@ function syncDisplayResolution() {
   }
 }
 
-/** Works out which display the Table View window belongs on, and moves it there once the DM has shown it. */
-function placeTableViewWindow() {
-  const decision = decideTableDisplay(screen.getAllDisplays(), screen.getPrimaryDisplay().id, settings.playerDisplayId)
-  if (decision.kind === 'ask') {
-    // Only ask the DM to pick a Table Display (in Settings, Table View) once they want the Table View window up.
-    needsDisplayPick = tableViewWindowShown
-  } else {
-    needsDisplayPick = false
-    const target = decision.kind === 'use' ? decision.display : null
-    const alreadyThere = tableViewWindow && !tableViewWindow.isDestroyed() && tableDisplayId === (target?.id ?? null)
-    if (tableViewWindowShown && !alreadyThere) openTableViewWindow(target)
-    else if (!tableViewWindowShown) {
-      tableDisplayId = target?.id ?? null
-      syncDisplayResolution()
-    }
-  }
-  broadcast()
+/** Shows the Table View window for `npm run measure:start`, where nobody does it (#514). */
+function measureShow() {
+  reportTime('show')
+  tableViewWindow.show()
 }
 
-/** Opens the Table View window on the display the DM picked (see chooseTableDisplay). */
-function showTableViewWindow() {
-  if (tableViewWindowShown) return
-  tableViewWindowShown = true
-  openTableViewWindow(screen.getAllDisplays().find((d) => d.id === tableDisplayId) ?? null)
-  broadcast()
-}
-
-/** Closes the Table View window; showing it again opens it on the Table Display picked in Settings, Table View. */
-function hideTableViewWindow() {
-  if (!tableViewWindowShown) return
-  destroyTableViewWindow()
-  markTableViewWindowHidden()
-}
-
-function markTableViewWindowHidden() {
-  tableViewWindowShown = false
-  needsDisplayPick = false
+/** What depends on the Table Display or the Table View window may have changed. */
+function tableDisplayChanged() {
+  syncDisplayResolution()
   broadcast()
 }
 
@@ -387,11 +296,11 @@ function registerIpc() {
   ipcMain.handle(IPC.dispatch, (_event, command: Command): DispatchResponse => {
     try {
       if (MAIN_ONLY_COMMANDS.has(command.type)) throw new Error(`A window cannot send ${command.type}`)
-      if (command.type === 'send' && !tableViewWindowShown) throw new Error('Show the Table View window before Sending')
+      if (command.type === 'send' && !tableViewWindow.shown) throw new Error('Show the Table View window before Sending')
       const result = session.dispatch(command)
       // An in-progress Effect Marker or Ruler drag only changes what players see: nothing to save, and the DM View draws its
       // own, so at pointer rate only the Table View window is updated.
-      if (command.type === 'showInProgressEffectMarker' || (command.type === 'setRuler' && command.dragging)) sendPlayerModel()
+      if (command.type === 'showInProgressEffectMarker' || (command.type === 'setRuler' && command.dragging)) sendPlayerModel({ dragging: true })
       else if (UNSAVED_COMMANDS.has(command.type)) broadcast()
       else changed()
       return { ok: true, result }
@@ -531,14 +440,7 @@ function registerIpc() {
   ipcMain.handle(IPC.chooseTableDisplay, (_event, displayId: number | null) => {
     settings.playerDisplayId = displayId
     writeSettings(settingsPath(), settings)
-    needsDisplayPick = false
-    const display = screen.getAllDisplays().find((d) => d.id === displayId) ?? null
-    if (tableViewWindowShown) openTableViewWindow(display)
-    else {
-      tableDisplayId = display?.id ?? null
-      syncDisplayResolution()
-    }
-    broadcast()
+    tableViewWindow.moveTo(displayId)
   })
 
   // Like the diagonal, these describe the physical Table Display, so they apply at once (ADR 0006).
@@ -547,8 +449,7 @@ function registerIpc() {
     if (resolution && !usable) throw new Error('Resolution must be positive')
     settings.resolutionOverride = usable
     writeSettings(settingsPath(), settings)
-    syncDisplayResolution()
-    broadcast()
+    tableDisplayChanged()
   })
 
   ipcMain.handle(IPC.setDiagonalUnit, (_event, unit: Settings['diagonalUnit']) => {
@@ -593,7 +494,7 @@ function registerIpc() {
   ipcMain.handle(IPC.restartToInstall, async () => {
     // The installer doesn't wait for the app to close.
     await stopImport()
-    updates.restart()
+    await updates.restart()
   })
 
   ipcMain.handle(IPC.exportTheme, async (_event, theme: Theme): Promise<ThemeExportResponse> => {
@@ -622,8 +523,21 @@ function registerIpc() {
     }
   })
 
-  ipcMain.handle(IPC.showTableViewWindow, () => showTableViewWindow())
-  ipcMain.handle(IPC.hideTableViewWindow, () => hideTableViewWindow())
+  ipcMain.handle(IPC.showTableViewWindow, () => tableViewWindow.show())
+  ipcMain.handle(
+    IPC.showAndSend,
+    respond(() => {
+      // Sent first, so the window's first picture is this Map, and a Send that fails opens none.
+      const result = session.dispatch({ type: 'send' })
+      autosaver.schedule()
+      // Showing it tells both windows. Told before that, the DM View would offer Show Table View while the window is made.
+      if (tableViewWindow.shown) broadcast()
+      else tableViewWindow.show()
+      return { ok: true, result }
+    }),
+  )
+  ipcMain.handle(IPC.hideTableViewWindow, () => tableViewWindow.hide())
+  ipcMain.handle(IPC.playerModelDrawn, (event, modelNumber: number) => tableViewWindow.drawn(event.sender, modelNumber))
 
   ipcMain.handle(IPC.identifyDisplays, () => identifyDisplays(namedDisplays().map(({ number, name, display }) => ({ number, name, bounds: display.bounds }))))
 
@@ -634,6 +548,12 @@ function registerIpc() {
     if (event.sender !== dmWindow?.webContents) return
     sendLibraryIntake()
     sheetSpells.tell()
+  })
+
+  ipcMain.on(IPC.mapDrawn, (event, at: number) => {
+    if (event.sender !== dmWindow?.webContents) return
+    reportTime('map-drawn', at)
+    if (process.env.DND_SPLITTER_TIMES && session.playerModel()?.map) setTimeout(measureShow, MEASURED_SHOW_DELAY_MS)
   })
 }
 
@@ -1158,19 +1078,10 @@ app.whenReady().then(() => {
   createDmWindow()
   const tray = openTray(trayIcon, { showDmView, quit: () => dmWindow?.close() }, console.error)
   app.on('will-quit', () => tray?.destroy())
-  placeTableViewWindow()
-  updates.start(settings.checkForUpdates)
+  tableViewWindow.place()
+  dmWindow?.webContents.once('did-finish-load', () => setTimeout(() => updates.start(settings.checkForUpdates), UPDATE_CHECK_DELAY_MS))
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed'] as const) {
-    screen.on(event as 'display-added', () => {
-      const stillThere = screen.getAllDisplays().some((d) => d.id === tableDisplayId)
-      // A Windowed Table View window stays where the DM put it; only the DM makes it Fullscreen.
-      const windowed = tableViewWindowShown && tableDisplayId === null
-      if (needsDisplayPick || (!windowed && (tableDisplayId === null || !stillThere))) placeTableViewWindow()
-      else {
-        syncDisplayResolution()
-        broadcast()
-      }
-    })
+    screen.on(event as 'display-added', () => tableViewWindow.displaysChanged())
   }
 })
 

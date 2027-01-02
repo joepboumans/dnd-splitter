@@ -1,6 +1,6 @@
 ---
 type: process
-status: verified: 2026-12-27 19868fa
+status: verified: 2027-01-02 da906386
 title: Dispatch
 description: "A Command from the DM View through Session to both screens, then autosave."
 consumes: [../objects/project/session.md]
@@ -26,19 +26,19 @@ Commands (a marker drag, a Ruler drag) send only the player model: no DM model a
 
 ## Steps
 
-1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:11`, `src/shared/api.ts:429`).
+1. Renderer: `api.dispatch(command)` → `ipcRenderer.invoke('dm:dispatch')` (`src/preload/index.ts:12`, `src/shared/api.ts:441`).
 2. Main refuses a Send while the Table View window is hidden, and `MAIN_ONLY_COMMANDS` always: main sends those itself
-   (`src/main/index.ts:390`, `:389`, `src/core/types.ts:164`).
+   (`src/main/index.ts:299`, `:298`, `src/core/types.ts:164`).
 3. `Session.dispatch` → `run`: undo, redo and Revert first; `COMMAND_TRAITS` decides the undo step; `structuredClone`
-   of `prep` before, restored on a throw (`src/core/session/index.ts:408`, `:421`, `:126`, `:433`, `:441`).
+   of `prep` before, restored on a throw (`src/core/session/index.ts:410`, `:423`, `:128`, `:435`, `:443`).
 4. `apply` switches on the type, handing area Commands to `src/core/session/combat.ts`, `markers.ts`, `tokens.ts`, `areas.ts`,
-   `handouts.ts` (`src/core/session/index.ts:856`).
-5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:411`–`:415`).
+   `handouts.ts` (`src/core/session/index.ts:863`).
+5. After: `markShownCards`, `followLiveHealth`, drag end (`src/core/session/index.ts:413`–`:417`).
 6. Main: `showInProgressEffectMarker`, and `setRuler` while `dragging` → `sendPlayerModel`; `UNSAVED_COMMANDS` → `broadcast`; else `changed()` =
-   `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:394`–`:396`, `:110`, `:165`).
+   `autosaver.schedule()` + `broadcast()` (`src/main/index.ts:303`–`:305`, `:124`, `:179`).
    `arrangeWindows` comes over its own channel, `dm:arrange-windows`, with the number of the Project it is of; main drops one of an
-   earlier Project, and saves the rest without a broadcast (#401; `src/main/index.ts:404`–`:410`, `src/preload/index.ts:60`, `src/shared/api.ts:496`).
-7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:627`).
+   earlier Project, and saves the rest without a broadcast (#401; `src/main/index.ts:313`–`:318`, `src/preload/index.ts:62`, `src/shared/api.ts:509`).
+7. Renderers redraw from `model:dm` / `model:player` (`src/renderer/src/dm/App.tsx:628`, `src/renderer/src/player/incoming.ts:54`).
 
 ## If you change this
 

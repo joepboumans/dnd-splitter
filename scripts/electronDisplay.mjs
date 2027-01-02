@@ -1,8 +1,8 @@
-// Picks Electron's display backend on Linux (ADR 0007). Plain JavaScript so that the Node launcher
-// (run-electron-vite.mjs) can use it as it is.
+// Picks Electron's display backend on Linux (ADR 0007). Plain JavaScript so that the Node launchers
+// (start.mjs and run-electron-vite.mjs) can use it as it is.
 //
 // Electron picks its display backend before any app code runs, so the choice has to be made by whoever starts
-// Electron: the launcher for `npm run dev` / `npm start`, the e2e tests, and linux-launcher.sh for the AppImage.
+// Electron: the launchers for `npm start` and `npm run dev`, the e2e tests, and linux-launcher.sh for the AppImage.
 // That script holds electronDisplaySetup's rule for the switches once more, in shell: change both. It adds nothing to the
 // environment.
 import { readFileSync } from 'node:fs'

@@ -2,7 +2,7 @@
 type: object
 cluster: project
 universe: live
-status: verified: 2026-12-22 3b2d4e4
+status: verified: 2027-01-02 da906386
 title: Map Piece
 entity: src/core/mapPieces.ts
 description: "An image placed on a Map; a Map is built from pieces (ADR-0017)."
@@ -26,7 +26,7 @@ and moving a piece never resamples it.
   middle (`pieceCentre`), for Session and the DM View's drag alike. `moveMapPiece` can move and turn it as one step.
 
 Citations: `src/core/session/state.ts:111`; `src/core/mapPieces.ts:22`, `:46`, `:59`, `:67`, `:107`;
-`src/core/session/index.ts:1521`.
+`src/core/session/index.ts:1528`.
 
 ## Connected to
 

@@ -69,8 +69,15 @@ test('the DM can show and hide the Table View window, and its X hides it in Wind
     await expect.poll(() => hasTableViewWindow(app)).toBe(false)
     await expect(await show()).toBeVisible()
     await dm.keyboard.press('Escape')
-    // The Send box says why nothing can be Sent, and offers Show Table View in Send's place (ADR-0033).
+    // Nothing was Sent, so the Send box offers Show and Send in Send's place. Once something was, it offers Show Table View and says
+    // why nothing can be Sent (ADR-0033, #518).
     const sendBox = dm.getByRole('region', { name: 'Send box' })
+    await expect(send).toHaveCount(0)
+    await sendBox.getByRole('button', { name: 'Show and Send' }).click()
+    await expect.poll(() => tableViewWindowVisible(app), { timeout: 20_000 }).toBe(true)
+    await expect(unsent(dm)).toHaveText('Players see everything')
+    await (await hide()).click()
+    await dm.keyboard.press('Escape')
     await expect(await readUnsent(dm)).toHaveText('The Table View window is hidden, so nothing can be Sent.')
     await expect(send).toHaveCount(0)
 

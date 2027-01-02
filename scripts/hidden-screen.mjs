@@ -1,5 +1,5 @@
-// Runs Playwright on a screen nobody sees, so the tests never take the desktop's focus or cursor: on Linux an Xvfb
-// screen with a window manager, on Windows a separate desktop (scripts/hidden-desktop.ps1).
+// Runs Playwright, or any command, on a screen nobody sees, so it never takes the desktop's focus or cursor: on Linux an
+// Xvfb screen with a window manager, on Windows a separate desktop (scripts/hidden-desktop.ps1).
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { takePlace } from './e2e-places.mjs'
@@ -57,16 +57,22 @@ export async function playwrightHidden(args, { onWait, ...options } = {}) {
 }
 
 function runHidden(args, { env = {}, stdio } = {}) {
+  const command = process.platform === 'win32' ? [process.execPath, 'node_modules/@playwright/test/cli.js'] : ['sh', 'scripts/playwright.sh']
+  return onHiddenScreen([...command, ...args], { env: { ...env, E2E_HIDDEN: '1' }, stdio })
+}
+
+/** Runs a command on a hidden screen of its own, from the repo's root, and resolves to its exit code. */
+export function onHiddenScreen(command, { env = {}, stdio } = {}) {
   if (process.platform === 'win32') {
     // The command line goes through the environment: PowerShell would mangle quotes in an argument.
-    const command = [process.execPath, 'node_modules/@playwright/test/cli.js', ...args].map(quoteForWindows).join(' ')
+    const line = command.map(quoteForWindows).join(' ')
     const script = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'scripts/hidden-desktop.ps1', '-OwnerId', String(process.pid)]
-    return run('powershell.exe', script, { env: { ...env, E2E_HIDDEN: '1', HIDDEN_DESKTOP_COMMAND: command }, stdio })
+    return run('powershell.exe', script, { env: { ...env, HIDDEN_DESKTOP_COMMAND: line }, stdio })
   }
-  if (process.platform !== 'linux') throw new Error('Hidden e2e tests run on Linux and Windows only')
+  if (process.platform !== 'linux') throw new Error('There is a hidden screen on Linux and Windows only')
   // One pixel higher than the tests' largest window: Chromium makes a window exactly as big as the screen a pixel smaller.
   const screen = ['-a', '-s', '-screen 0 1920x1081x24', 'sh', 'scripts/with-window-manager.sh']
-  return run('xvfb-run', [...screen, 'sh', 'scripts/playwright.sh', ...args], { env: { ...env, E2E_HIDDEN: '1' }, stdio })
+  return run('xvfb-run', [...screen, ...command], { env, stdio })
 }
 
 /** Quotes one argument the way Windows programs split their command line. */

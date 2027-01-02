@@ -2,7 +2,7 @@
 type: object
 cluster: screens
 universe: live
-status: verified: 2026-12-27 acf6860
+status: verified: 2027-01-02 da906386
 title: Theme
 entity: src/shared/theme.ts
 description: "The colours of the DM View's own controls and of what both screens draw on the Map; a device setting."
@@ -37,8 +37,8 @@ PCs and sides, Concentration), the Grid, the Ruler, the Fog and the Backdrop are
 - `movedFromDark`: `readSettings` moves Dark to Default once; `movedToDefaultTheme` in the settings remembers it.
 
 Citations: `src/shared/theme.ts:1`, `:9`, `:15`, `:42`, `:49`, `:62`, `:78`, `:91`, `:148`, `:151`, `:171`, `:194`, `:200`, `:221`;
-`src/renderer/src/render/mapColours.ts:8`, `:15`; `src/main/projectStore.ts:72`, `:101`; `src/main/index.ts:38`, `:126`, `:573`; `src/renderer/src/dm/App.tsx:359`, `:667`;
-`src/renderer/src/player/main.ts:265`.
+`src/renderer/src/render/mapColours.ts:8`, `:15`; `src/main/projectStore.ts:72`, `:101`; `src/main/index.ts:37`, `:140`, `:474`; `src/renderer/src/dm/App.tsx:360`, `:671`;
+`src/renderer/src/player/main.ts:53`.
 
 ## Connected to
 

@@ -12,6 +12,7 @@ import type {
   EffectMarkerView,
   FogEdge,
   MapInfo,
+  MapPieceImage,
   MapPieceView,
   MapPixels,
   MapTabView,
@@ -57,6 +58,7 @@ import { isWebp, readImageInfo } from '../imageInfo'
 import { parseDd2vtt } from '../dd2vtt'
 import { PingList, pointClearOfFog } from '../ping'
 import { rulerView } from '../ruler'
+import { sameJson } from '../sameJson'
 import { pixelsPerInch } from '../tableScale'
 import { storedCharacterSheet } from '../characterSheet'
 import { setTracking, storedSheetTracking, trackingAfterImport } from '../sheetTracking'
@@ -796,6 +798,11 @@ export class Session {
   /** A Map Piece image as imported, for renderers to load, or null if the Project has no image with that id. */
   mapImageBytes(imageId: string): Uint8Array | null {
     return this.mapImages.get(imageId)?.bytes ?? null
+  }
+
+  /** The images of the open Map, for the Table View window to load before the Send: that window is told nothing else of it (#517). */
+  openMapImages(): MapPieceImage[] {
+    return this.openMapState.pieces.map((p) => ({ imageId: p.imageId, mime: this.imageOf(p).mime }))
   }
 
   /** Undoes or redoes one step, first opening the Map it touched (ADR-0029). */
@@ -1856,11 +1863,6 @@ function sentPath(t: Token, before: SentState | null, sent: SentState): TokenPat
 function quarterTurn(rotation: Rotation): Rotation {
   if (![0, 90, 180, 270].includes(rotation)) throw new Error('A Map Piece turns in steps of 90°')
   return rotation
-}
-
-/** Deep equality for plain JSON-like state, with keys in the order the Session writes them. */
-function sameJson(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 /** Display pixels per inch, which is one Square at Table Scale. */

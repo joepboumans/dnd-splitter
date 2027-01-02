@@ -1,6 +1,6 @@
 import { expect, test, type ElectronApplication } from '@playwright/test'
 import { openTableViewSettings } from './dmPanels'
-import { browserWindowShowing, tableViewBrowserWindow, showTableViewWindow, withApp } from './electronApp'
+import { browserWindowShowing, tableViewBrowserWindow, showTableViewWindow, windowFor, withApp } from './electronApp'
 import { solidPng } from './pngFixture'
 
 /** The Table View Mode as the window manager sees it, or null while it is Hidden. */
@@ -29,6 +29,8 @@ test('Escape on a Fullscreen Table View window drops it to Windowed, and the Tab
     const firstMonitor = (await options.allTextContents()).find((o) => o !== 'Windowed')!
     await showTableViewWindow(dm, firstMonitor)
     await expect.poll(() => tableViewMode(app), { timeout: 20_000 }).toBe('Fullscreen')
+    // Once players see it: it is made some time before (#514).
+    await windowFor(app, 'player.html')
     // WSLg's compositor focuses a window going fullscreen whatever the app asks; WSL is a testing setup only (ADR 0007).
     if (!process.env.WSL_DISTRO_NAME) expect(await focusedPage(app)).toContain('dm.html')
 
@@ -44,7 +46,10 @@ test('Escape on a Fullscreen Table View window drops it to Windowed, and the Tab
     await expect(settings.getByLabel('Table Display')).toHaveValue('')
     await expect(settings.getByRole('button', { name: 'Hide Table View' })).toBeVisible()
 
-    // Picking a monitor in the Table Display dropdown makes it Fullscreen there again.
+    // Picking a monitor in the Table Display dropdown makes it Fullscreen there again, and the DM View keeps the keyboard then too.
+    await (await browserWindowShowing(app, 'dm.html')).evaluate((w) => w!.focus())
     await settings.getByLabel('Table Display').selectOption({ label: firstMonitor })
     await expect.poll(() => tableViewMode(app), { timeout: 20_000 }).toBe('Fullscreen')
+    await expect.poll(() => app.windows().filter((w) => w.url().includes('player.html')).length).toBe(1)
+    if (!process.env.WSL_DISTRO_NAME) expect(await focusedPage(app)).toContain('dm.html')
   }))

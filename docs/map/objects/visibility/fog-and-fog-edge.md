@@ -2,7 +2,7 @@
 type: object
 cluster: visibility
 universe: live
-status: verified: 2026-12-31 773c792
+status: verified: 2027-01-02 da906386
 title: Fog and Fog Edge
 entity: src/core/fogEdge.ts
 description: "What covers unrevealed ground and how its edge is drawn (ADR-0035)."
@@ -37,7 +37,7 @@ Each style keeps every number, so switching style and back restores the DM's set
 - The mist is worked out at a quarter of the window's resolution (`mistFilter.ts`), its edge at the full one.
 
 Citations: `src/core/types.ts:58`, `:61`; `src/core/fogEdge.ts:5`, `:8`, `:35`, `:55`; `src/core/session/areas.ts:82`;
-`src/core/session/index.ts:431`, `:599`; `src/renderer/src/render/fog.ts:45`, `:74`, `:469`, `:552`; `src/renderer/src/render/fogEdge.ts:41`;
+`src/core/session/index.ts:433`, `:601`; `src/renderer/src/render/fog.ts:45`, `:74`, `:469`, `:552`; `src/renderer/src/render/fogEdge.ts:41`;
 `src/renderer/src/render/mistFilter.ts:6`.
 
 ## Connected to
