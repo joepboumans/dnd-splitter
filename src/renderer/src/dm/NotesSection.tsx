@@ -6,7 +6,7 @@ import { fileKind } from '../../../core/noteLinks'
 import type { NoteEntry, NotesResponse } from '../../../shared/api'
 import { api } from '../api'
 import { Dialog, type Ask } from './dialogs'
-import { useCloseOutside } from './MoveToMap'
+import { useCloseOutside, useMenuAt } from './MoveToMap'
 import { addedStep, depthOf, dirOf, dropFolder, folderCounts, joinPath, movedInto, nameOf, shownName } from './noteFiles'
 import { openOnClick } from './secondClick'
 import type { NotesList } from './useNotesList'
@@ -24,9 +24,6 @@ type Naming = { kind: NewKind; parent: string } | { kind: 'rename'; path: string
 
 /** Of a rename or move. */
 const UPDATES = 'Links to it in other Notes and Story Boards are updated'
-
-/** The least a menu keeps from the app window's edges (px). */
-const MENU_GAP = 4
 
 /** The tree's right-click menu, at the pointer. `path` null: the empty part of the tree, the Notes folder itself. */
 function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion, onOpenInObsidian, onRename, onFixName, onMove, onDelete, onClose }: {
@@ -50,12 +47,7 @@ function TreeMenu({ at, path, where, obsidian, onNew, onAddFiles, onImportNotion
   const ref = useRef<HTMLDivElement>(null)
   useCloseOutside(ref, onClose)
   // Whole inside the app window, also from a row at its edge.
-  useLayoutEffect(() => {
-    const el = ref.current!
-    const { width, height } = el.getBoundingClientRect()
-    el.style.left = `${Math.max(0, Math.min(at.x, window.innerWidth - width - MENU_GAP))}px`
-    el.style.top = `${Math.max(0, Math.min(at.y, window.innerHeight - height - MENU_GAP))}px`
-  }, [at])
+  useMenuAt(ref, at)
   const item = (label: string, run: () => void, danger = false, hint?: string) => (
     <button role="menuitem" className={danger ? 'danger' : undefined} title={hint} onClick={() => (onClose(), run())}>
       {label}

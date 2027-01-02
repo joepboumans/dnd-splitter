@@ -133,7 +133,7 @@ test('a double-click on an empty spot makes a text card there to type in; a clic
     expect(Math.abs(middle(b).x - spot.x) + Math.abs(middle(b).y - spot.y)).toBeLessThan(3)
     await expect(card).toHaveCSS('border-top-color', await themeColour(dm, 'accent'))
     await expect(editor).toHaveCSS('caret-color', await themeColour(dm, 'accent'))
-    await expect(win.getByRole('toolbar')).toHaveCount(0)
+    await expect(win.getByRole('toolbar', { name: 'Formatting' })).toHaveCount(0)
     await expect(win.locator('.note-format-bar')).toHaveCount(0)
 
     await dm.keyboard.type('The tide turns at **six**')

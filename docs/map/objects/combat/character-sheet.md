@@ -114,7 +114,7 @@ Citations: `src/core/characterSheet.ts:90`, `:101`, `:108`, `:189`, `:202`, `:20
 `src/core/session/combat.ts:282`, `:288`, `:293`, `:298`, `:303`, `:308`, `:765`; `src/core/session/index.ts:610`; `src/main/characterSheetFiles.ts:13`, `:19`, `:44`,
 `:51`, `:59`, `:64`; `src/main/characterSheetReader.ts:9`, `:14`, `:162`, `:170`; `src/main/characterSheetSpells.ts:59`, `:96`, `:134`, `:185`, `:204`, `:317`;
 `src/main/characterSheetTooltips.ts:26`, `:101`;
-`src/main/index.ts:309`, `:989`; `src/renderer/src/dm/App.tsx:553`, `:1133`; `src/renderer/src/dm/Details.tsx:71`, `:241`;
+`src/main/index.ts:309`, `:989`; `src/renderer/src/dm/App.tsx:557`, `:1141`; `src/renderer/src/dm/Details.tsx:71`, `:241`;
 `src/core/characterSheet.ts:98`; `src/core/sheetSpellMatch.ts:8`, `:21`, `:37`, `:46`, `:65`; `src/core/pcSpells.ts:12`, `:46`; `src/core/spellAnswers.ts:16`, `:44`, `:50`;
 `src/core/sheetSpellIntake.ts:70`, `:164`, `:221`; `src/main/sheetSpellAsking.ts:27`; `src/renderer/src/dm/SheetSpellQuestions.tsx:21`; `src/renderer/src/dm/ResolveDuplicates.tsx:94`; `src/core/sheetSpellArea.ts:42`; `src/renderer/src/dm/spellSearch.ts:32`;
 `src/renderer/src/dm/ConcentrateButton.tsx:12`; `src/renderer/src/dm/CanPrepare.tsx:21`; `src/renderer/src/dm/PcSpellDetails.tsx:19`; `src/renderer/src/dm/SpellNames.tsx:38`; `src/renderer/src/dm/useOpenSpell.ts:6`; `src/renderer/src/dm/RestButtons.tsx:12`.

@@ -1,5 +1,5 @@
 import { ArrowsInIcon, ArrowsOutIcon, CornersOutIcon, VaultIcon } from '@phosphor-icons/react'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react'
 import { readBoard } from '../../../../core/storyBoard'
 import type { BoardView } from '../../../../core/windowArrangement'
 import { api } from '../../api'
@@ -19,6 +19,9 @@ import { leavesBoard } from './boardKeys'
 
 /** What draws a board, with React Flow: loaded when the first one opens, so the app starts no slower for it. */
 const Board = lazy(() => import('./Board'))
+
+/** Whether it happened in the window itself, and not in a menu over it. */
+const inIt = (e: SyntheticEvent) => e.currentTarget.contains(e.target as Node)
 
 /** An Item window showing a Story Board (#524), to arrange its cards in (#525): each change is saved at once. It can fill the DM View (#530). */
 export function StoryBoardWindow({ win, notes, state, dropped, onError, onFilesAdded }: {
@@ -97,6 +100,15 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError, onFilesA
         await refresh()
         open({ path }, {})
       },
+      newNote: async () => {
+        // Never over a Note that exists: it takes the next free name.
+        const r = await api.addNoteFile(dirOf(path), 'New Note.md', new Uint8Array())
+        if (!r.ok) return (onError(r.error), null)
+        // One of that name may have been on the board, and gone since.
+        await files.readAgain(r.value)
+        void refresh()
+        return r.value
+      },
       openWebPage: (url) => void api.openWebPage(url).then(check),
       editedInWindow: (path) => {
         const edited = latest.current.windows.some((w) => shows(w, { path }) && state.unsaved.has(w.id))
@@ -130,9 +142,10 @@ export function StoryBoardWindow({ win, notes, state, dropped, onError, onFilesA
       dirty={unsaved || !!typed?.unsaved}
       box={box}
       onKey={(e) => {
-        acts.current?.onKey(e)
+        if (inIt(e)) acts.current?.onKey(e)
         if (!leavesBoard(e.nativeEvent)) e.stopPropagation()
       }}
+      onContextMenu={(e) => inIt(e) && acts.current?.onContextMenu(e)}
       onEsc={() => acts.current?.onEsc() ?? false}
       actions={
         <>

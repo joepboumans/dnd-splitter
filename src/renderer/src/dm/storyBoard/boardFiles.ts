@@ -32,6 +32,11 @@ export class BoardFiles {
     return this.held.get(path)
   }
 
+  /** Whether any of them is still being read for the first time. */
+  get reading() {
+    return [...this.held.values()].includes(undefined)
+  }
+
   /** Reads `path` again, when it is one of these. */
   async readAgain(path: string) {
     if (!this.held.has(path)) return

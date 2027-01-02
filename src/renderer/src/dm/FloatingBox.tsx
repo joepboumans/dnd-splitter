@@ -33,7 +33,7 @@ export function FloatingBox({ box, className, label, place, least, room, z, quie
   barTitle: string
   onBarDoubleClick?: () => void
   children: ReactNode
-} & Pick<HTMLAttributes<HTMLElement>, 'onKeyDown' | 'onPointerEnter' | 'onPointerLeave' | 'onMouseDown' | 'onMouseUp'>) {
+} & Pick<HTMLAttributes<HTMLElement>, 'onKeyDown' | 'onContextMenu' | 'onPointerEnter' | 'onPointerLeave' | 'onMouseDown' | 'onMouseUp'>) {
   const { x, y, w, h } = clampFloat(place, room, least)
   // The corner stops at the edges of the room, or the window would move away from under it.
   const most = { w: room.x + room.width - x, h: room.y + room.height - y }

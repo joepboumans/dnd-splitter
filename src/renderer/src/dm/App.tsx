@@ -180,6 +180,10 @@ const HELP_SECTIONS: HelpSection[] = [
     rows: [
       { keys: 'Click a Story Board (Vault, Notes)', action: 'Open it in a large window, which is always kept open: its cards, the lines between them and its Frames, the first time with the whole board in view and after that as you left it. Its Note Pin on the Map, a link to it in a Note ([[Chapter 1.canvas]], or with a ! before it) and Search all do the same. Players never see it, and a Handout leaves the links to it out. Changes made to its file in another app, such as Obsidian, show by themselves' },
       { keys: 'New Story Board (Vault, Notes)', action: 'Above the tree, or New Story Board here in the menu of a folder: type its name in the tree and press Enter, and it opens. It is a .canvas file in the Notes folder, which Obsidian opens too. Renaming, moving and deleting it go as for a Note, also while it is open' },
+      { keys: 'Tools at the left (Story Board)', action: 'Pick one, then click where its card goes, on another card too; then Select is back. Text: a card with a text of its own, to type in at once. Note or image: find one by its name, with its folder beside it. New Note: makes an empty Note with a free name in the folder of this board, and you type in its card at once; Undo takes only the card off, and the Note stays. Web page: asks for its address, which starts with http:// or https://, and never loads the page. With a tool in hand a drag still moves the board, and Esc puts it away' },
+      { keys: 'Right-click an empty spot, or the Menu key or Shift+F10 with nothing picked (Story Board)', action: 'The same as the tools, for a card right there; by the keyboard it comes in the middle of what shows, under the cards that are there. The arrow keys and Enter choose, Esc closes the menu' },
+      { keys: 'Right-click a card, or the Menu key or Shift+F10 on a picked one (Story Board)', action: 'Open it in its own window, show its whole Note (the card becomes as tall as its text) or only its name, or take it off the board. With several picked it takes all of them off. In the card you type in, the typing goes on' },
+      { keys: 'Paste a web address (Story Board)', action: 'Put a card of that page in the middle of what shows, with the name of its site. Anything else is not pasted on the board; in a card you type in it goes in the text' },
       { keys: 'Drag from the Vault (Story Board)', action: 'Put a Note, an image or another Story Board on the board, as a card where you drop it. The same one can be there more than once' },
       { keys: 'Double-click an empty spot (Story Board)', action: 'Put a card with a text of its own there, and type in it. One you leave empty is not made' },
       { keys: 'Double-click a card / Enter on a picked one (Story Board)', action: 'Type in it: in its Note itself, or in the text on the card. A low card of a Note is made larger first, and from afar the board comes closer. The [[ and / lists are as in a Note’s window. An image opens in a window of its own, and so does a Note with unsaved edits in its window' },
@@ -192,7 +196,7 @@ const HELP_SECTIONS: HelpSection[] = [
       { keys: 'Tab / Shift+Tab (Story Board)', action: 'Pick the next or previous card, moving the board to it where needed; past the last one it goes on to the next part of the window' },
       { keys: 'Del (Story Board)', action: 'Take the picked cards and their lines off the board, without asking: Ctrl+Z brings them back. Their Notes stay in the Notes folder' },
       { keys: 'Ctrl+Z / Ctrl+Shift+Z (Story Board)', action: 'Undo or redo the last move, size, new card, text or Del on this board (apart from the Map’s Undo), until you close its window or another app changes its file' },
-      { keys: 'Esc (Story Board)', action: 'Stop typing; else let go of the picked cards, as a click on an empty spot does; with none picked, leave full screen, or close the window. From the Vault over a board in full screen it closes the Reading window, then the Vault, then leaves full screen' },
+      { keys: 'Esc (Story Board)', action: 'Stop typing; else put the tool away and let go of the picked cards (a click on an empty spot lets go of them too); with none of these, leave full screen, or close the window. From the Vault over a board in full screen it closes the Reading window, then the Vault, then leaves full screen' },
       { keys: 'Mouse wheel / Ctrl+wheel (Story Board)', action: 'Zoom in or out around the mouse, from 10% to 200%. Below 50% a card shows only its name, in larger letters, and the texts on the lines are hidden. Over a picked card with a longer text the wheel scrolls that; Ctrl+wheel always zooms' },
       { keys: 'Drag an empty spot (Story Board)', action: 'Move the board' },
       { keys: 'Show all (Story Board)', action: 'In its title bar: bring the whole board in view' },
@@ -918,8 +922,12 @@ export function App() {
   )
 
   // Ctrl+Z in a text field: the field's own undo first, then the Project undo (#139). The Start combat screen keeps
-  // the keyboard to itself, so there it stops at the field, as in full screen, where the DM can't see the Map.
-  useEffect(() => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && !fullScreenRef.current && projectUndo(step)), [projectUndo])
+  // the keyboard to itself, so there it stops at the field, as in full screen, where the DM can't see the Map, and in
+  // a Story Board and what it asks, which have an Undo of their own.
+  useEffect(
+    () => trackFieldUndo((step) => openDialogRef.current !== 'startCombat' && !fullScreenRef.current && !document.activeElement!.closest('.story-board, .board-menu') && projectUndo(step)),
+    [projectUndo],
+  )
 
   const [frameRateShown, setFrameRateShown] = useState(false)
 

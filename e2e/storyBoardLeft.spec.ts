@@ -131,10 +131,11 @@ test('after a restart a board that was open is back where it was left, not in fu
       await shot(dm, 'left-after')
       const other = await openBoard(dm, OTHER)
       await expectLeft(other, left.closed, 'Bram the guide')
-      // Show all is a move too.
+      // Show all is a move too. It leaves 40 px more at the left than at the right, for the tools.
       await pressToMove(showAll(other))
       await expect.poll(async () => ofPath(arrangement().windows, OTHER)?.view?.zoom).toBeCloseTo(await zoomOf(other), 3)
-      await expect.poll(() => near(ofPath(arrangement().windows, OTHER)?.view, { x: (-1000 + 3200) / 2, y: (2000 + 2664) / 2 })).toBe(true)
+      const zoom = await zoomOf(other)
+      await expect.poll(() => near(ofPath(arrangement().windows, OTHER)?.view, { x: (-1000 + 3200) / 2 - 20 / zoom, y: (2000 + 2664) / 2 })).toBe(true)
     }, userData)
   }))
 
